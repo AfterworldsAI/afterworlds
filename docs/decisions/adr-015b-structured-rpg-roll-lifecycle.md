@@ -130,8 +130,9 @@
 > the move reassessed rather than replayed. It is #211's M2 dependency on this ADR. Three of its
 > decisions are Owner questions rather than engineering: 15b-47 (a held action does not block
 > ordinary input), 15b-48 (who owns encounter state) and 15b-50 (effects become final at each pause,
-> amending Group 15). The committed-movement roster in 15b-46 is
-> an interpretation of SRD 5.2.1 that needs explicit acceptance. Nothing in Group 18 executes until
+> amending Group 15). The Owner decided the committed-movement roster in 15b-46 on 2026-11-28:
+> Forceful Blow and Instinctive Pounce say the character "can move", so their movement is ordinary;
+> Trampling Charge, Charging Horn and Engulf stay committed. Nothing in Group 18 executes until
 > the Owner accepts it and it is recorded here. Groups 1 to 17 are unchanged; where Group 18 narrows
 > one of them, it says so. 15b-50 amends Group 15's final delivery transaction for Group 18 sequences
 > only: each delivered Turn that reaches a pause commits the effects and audit rows accepted so far.
@@ -841,8 +842,8 @@ profiles, which are certified per subject). Gate 3 is untouched.
 
 **Why this Group exists.** #211's M2 needs an action paused at a trigger point: a goblin breaking past
 a fighter is stopped right before it leaves his reach while he decides on an Opportunity Attack; a
-companion's readied action shuts a door in its face when it reaches the doorway; a Barbarian's
-Instinctive Pounce takes a hit and carries on. The sequence lifecycle above already pauses for a
+companion's readied action shuts a door in its face when it reaches the doorway; a centaur's
+Trampling Charge takes a hit and carries on. The sequence lifecycle above already pauses for a
 mechanical decision, delivers the Turn that reached the pause, keeps the ledger through a blocked
 narration and resumes through `orchestrate_rpg_resume`. Four things are missing, and Group 18 adds
 only those:
@@ -924,8 +925,9 @@ continuation, normalized rather than hidden in one opaque blob (the 15b-18 rule 
 - the declared route intent, as squares, and the destination;
 - the route actually travelled so far, step by step, with the movement spent on each step;
 - the trigger that paused it and the revision staged at the pause;
-- for committed movement, the granting roster entry (15b-46) and its terms;
-- the intended action at the end of the move, if one was declared (the Pounce's attack, the Gore).
+- for movement a feature grants, the granting feature and its terms (Forceful Blow's half Speed
+  straight toward the target), and for committed movement, its roster entry (15b-46);
+- the intended action at the end of the move, if one was declared (an attack after a Pounce, the Gore).
 
 The continuation records intent, not authority. On resume, adjudication reassesses it against the
 state as it now stands: the mover's Hit Points, conditions and Speed; the current revision's
@@ -944,8 +946,20 @@ is offered the attack. All of these must hold:
   (default 5 ft, `glossary.reach`); a reactor with only ranged attacks has no Opportunity Attack;
 - the mover moves using its own action, Bonus Action, Reaction or speed, so forced movement and
   teleportation never qualify;
-- the mover did not Disengage, and the movement's granting feature does not exempt it (Forceful Blow,
-  Trampling Charge, Charging Horn, Engulf).
+- the mover did not Disengage, and the movement's granting feature does not exempt it.
+
+Exemption belongs to the granting feature, not to the movement kind (15b-45): ordinary movement can be
+exempt and committed movement need not be. The exemptions are a code-owned list, reviewed like the
+15c creature roster, each citing its record:
+
+| Exempt movement | Record › component | Kind |
+|---|---|---|
+| Forceful Blow's move toward the target ("without provoking Opportunity Attacks") | `classes.barbarian.brutal_strike` › `forceful_blow` | ordinary |
+| Trampling Charge (Centaur Trooper) | `monsters.centaur.centaur_trooper` › `bonus_actions` | committed |
+| Charging Horn (Unicorn) | `monsters.unicorn.unicorn` › `legendary_actions` | committed |
+| Engulf (Gelatinous Cube) | `monsters.gelatinous_cube.gelatinous_cube` › `actions` | committed |
+
+Instinctive Pounce (`classes.barbarian.instinctive_pounce` › `instinctive_pounce`) is not exempt.
 
 When every check holds, the reactor's choice is a decision (15b-39): the Sojourner's for their own
 character, every time, since Sojourn never takes a Reaction for them (Owner, 2026-11-25); the
@@ -992,18 +1006,20 @@ mover's continuation is the GameMaster's choice, made in the same adjudication. 
 
 | Kind | What it is | At an interruption |
 |---|---|---|
-| Ordinary | Moving with a Speed, Dash included, and a Ready's move up to Speed | Stops and asks after a material change, as above |
+| Ordinary | Moving with a Speed, Dash included; a Ready's move up to Speed; movement a feature says the character "can move" (Instinctive Pounce, Forceful Blow's move toward the target; Owner, 2026-11-28) | Stops and asks after a material change, as above; a feature's terms still bind the route |
 | Committed | Movement a roster entry bundles into one effect (15b-46) | Never asks; continues as 15b-46 says |
 | Forced | Being pushed, pulled or hurled (Shove, Forceful Blow's push) | Not a route: a typed update the effect sets; never a continuation and never a trigger for an Opportunity Attack |
 
-**Decision (15b-46): committed movement.** Committed movement is identified only by a code-owned
-roster, reviewed like the 15c creature roster, each entry citing its record. Movement no entry names is
-ordinary. Proposed entries:
+**Decision (15b-46): committed movement (Owner, 2026-11-28).** Committed movement is identified only by
+a code-owned roster, reviewed like the 15c creature roster, each entry citing its record. Movement no
+entry names is ordinary. The Owner's reading of SRD 5.2.1: a feature whose text says the character
+"can move" (Instinctive Pounce: "you can move up to half your Speed"; Forceful Blow: "You can then
+move up to half your Speed") grants optional movement the Sojourner directs, so it is ordinary and
+asks "keep going?" after a material change. The three entries whose text says the creature "moves"
+as part of one effect are committed:
 
 | Entry | Record › component | Exempt from Opportunity Attacks |
 |---|---|---|
-| Forceful Blow's move toward the target | `classes.barbarian.brutal_strike` › `forceful_blow` | yes ("without provoking Opportunity Attacks") |
-| Instinctive Pounce | `classes.barbarian.instinctive_pounce` › `instinctive_pounce` | no |
 | Trampling Charge (Centaur Trooper) | `monsters.centaur.centaur_trooper` › `bonus_actions` | yes |
 | Charging Horn (Unicorn) | `monsters.unicorn.unicorn` › `legendary_actions` | yes |
 | Engulf (Gelatinous Cube) | `monsters.gelatinous_cube.gelatinous_cube` › `actions` | yes |
@@ -1103,7 +1119,8 @@ sequence Groups 1 to 17 describe behaves exactly as today.
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.
 
 **Acceptance this Group serves (#211).** 13, the goblin and mill door in both directions; 14,
-ordinary and committed moves (the Pounce through a hit, the Pounce stopped by a readied door-close,
+ordinary and committed moves (the Pounce that takes a hit and asks "keep going?", the Pounce stopped
+by a readied door-close, a Trampling Charge that a readied attack hits and that completes its route,
 the swerved Gore); 15, a held action that resolves once the geometry is established.
 
 **Rationale.**
