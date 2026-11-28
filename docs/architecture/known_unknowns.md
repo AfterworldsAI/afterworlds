@@ -61,6 +61,7 @@ These were open questions during design or early construction. Decisions are rec
 | Hosted deployment, accounts and administrator authority | Owner Decision D1 (CRD Issue 22 [#206](https://github.com/AfterworldsAI/afterworlds/issues/206), 2026-10-17): hosted subscriptions run remotely in production; BYOK users need accounts for Cloud Services only; the Owner is the sole initial full administrator via controlled bootstrap. Foundation: [prerequisite #205](https://github.com/AfterworldsAI/afterworlds/issues/205), ADR-021. | The local-first shell (CRD Issue 19) remains the local product; local BYOK never needs an account. Multiworker coordination, the notice/email processor, actual host/backup configuration and initial-market legal/financial applicability remain open gates (see “Remote launch gates” below). |
 | Story vs account-wide export/deletion scope | Owner Decision D2 (2026-10-17): both Story and account-wide export/deletion are required v1 scope, with the accepted retention schedule (D4) and field/store matrix. | CRD Issue 22 owns fulfillment; the lifecycle exception is recorded in ADR-0004/0006/013/014a/015/015b/018. |
 | React for the initial frontend | Deferred to before CRD Issue 19 per CRD Item 4. All Issues 1–18 are backend/pipeline and are unblocked. | CRD Item 4 establishes this must be resolved before frontend skeleton work (CRD Issue 19). No decision required before CRD Issue 18. |
+| Encounter-state ownership (Initiative order, combatant turns, Reactions, Readied actions) | 15c's `TurnCoordination`, extended with Initiative order, movement spent, Reactions spent, Readied actions and encounter end; every change an appended event | Owner, 2026-11-28, accepting ADR-015b 15b-48 for #211's M2. See the entry under Open. |
 
 ---
 
@@ -233,11 +234,10 @@ events and final audit content are removed through a guarded lifecycle path (ADR
 amendment). That is disposal of a no-longer-existing Story, not cancellation, expiration, rewind,
 retry or refund; an unfenceable in-flight operation is a visible deletion-deadline failure.
 
-**ADR-015b Group 18 amendment (2026-11-28, proposed; touched, not resolved):** 15b-47 proposes that a
-held action (refinement failed with materially different outcomes, nothing committed) does not block
-ordinary input and can be withdrawn by the Sojourner's later intent with an appended event. Nothing was
-committed, so nothing is rewound; this is proposed as outside this policy, which stays deferred for
-sequences with committed mechanics.
+**ADR-015b Group 18 amendment (2026-11-28, accepted; not touched):** the Owner replaced the proposed
+held action with a route choice (15b-47): when refinement leaves a route open, the Sojourner picks it as
+an ordinary pending interaction. Nothing is withdrawn or rewound, so this policy stays deferred as
+written.
 
 ---
 
@@ -803,6 +803,11 @@ These are recorded dependencies, not implementation choices; no code resolves th
 ---
 
 ### Encounter-state ownership (Initiative order, combatant turns, Reactions, Readied actions)
+
+**RESOLVED (2026-11-28) by the Owner's acceptance of ADR-015b 15b-48:** encounter state lives on 15c's
+`TurnCoordination`, extended with recorded Initiative order (`begin_turn` checked against it),
+movement spent, Reactions spent, Readied actions and encounter end, every change an appended event in
+the delivered Turn's transaction. The entry is kept below for traceability.
 
 **Resolve during:** before the mapper's M2 (#211) builds interrupted actions; the decision belongs to
 the CRD Issue 15 and 15c owner. **Surfaced during:** #211 design review (2026-11-26) and the ADR-015b

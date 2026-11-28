@@ -124,18 +124,18 @@
 > - **Known Unknown now reachable in production, not resolved:** an abandoned sequence holds shared
 >   rule changes and adoption (*Pending-roll rewind/cancel policy*).
 
-> **Status note (2026-11-28, interrupted-actions amendment for the mapper's M2 — proposed):** Group 18
-> (15b-38 to 15b-50) below proposes how an action paused at a trigger point is executed: an
-> Opportunity Attack or a readied action interrupting a move, in either direction, with the rest of
-> the move reassessed rather than replayed. It is #211's M2 dependency on this ADR. Three of its
-> decisions are Owner questions rather than engineering: 15b-47 (a held action does not block
-> ordinary input), 15b-48 (who owns encounter state) and 15b-50 (effects become final at each pause,
-> amending Group 15). The Owner decided the committed-movement roster in 15b-46 on 2026-11-28:
-> Forceful Blow and Instinctive Pounce say the character "can move", so their movement is ordinary;
-> Trampling Charge, Charging Horn and Engulf stay committed. Nothing in Group 18 executes until
-> the Owner accepts it and it is recorded here. Groups 1 to 17 are unchanged; where Group 18 narrows
-> one of them, it says so. 15b-50 amends Group 15's final delivery transaction for Group 18 sequences
-> only: each delivered Turn that reaches a pause commits the effects and audit rows accepted so far.
+> **Status note (2026-11-28, interrupted-actions amendment for the mapper's M2 — accepted):** Group 18
+> (15b-38 to 15b-50) below says how an action paused at a trigger point is executed: an Opportunity
+> Attack or a readied action interrupting a move, in either direction, with the rest of the move
+> reassessed rather than replayed. It is #211's M2 dependency on this ADR. The Owner accepted it on
+> 2026-11-28 with four calls: 15b-46, the committed roster (Forceful Blow and Instinctive Pounce say
+> the character "can move", so their movement is ordinary; Trampling Charge, Charging Horn and Engulf
+> stay committed); 15b-47, replaced as proposed: a route left open after refinement is the
+> Sojourner's choice, asked with the map shown briefly, and play waits for it; 15b-48, encounter state
+> on 15c's `TurnCoordination`, as proposed; 15b-50, delivery checkpoints, as proposed. Groups 1 to 17
+> are unchanged; where Group 18 narrows one of them, it says so. 15b-50 amends Group 15's final
+> delivery transaction for Group 18 sequences only: each delivered Turn that reaches a pause commits
+> the effects and audit rows accepted so far.
 
 ---
 
@@ -838,7 +838,7 @@ profiles, which are certified per subject). Gate 3 is untouched.
 
 ---
 
-### Group 18 — Interrupted actions (proposed amendment, 2026-11-28)
+### Group 18 — Interrupted actions (amendment, accepted 2026-11-28)
 
 **Why this Group exists.** #211's M2 needs an action paused at a trigger point: a goblin breaking past
 a fighter is stopped right before it leaves his reach while he decides on an Opportunity Attack; a
@@ -1040,26 +1040,31 @@ separate:
 3. **What changed, and when?** Changes apply in order: a door closed earlier in Initiative is closed
    from the first step; a readied response applies at its trigger.
 
-**Decision (15b-47): a held action (Owner question).** When refinement fails twice and the coarse
-facts leave materially different outcomes (two routes, one leaving a reach), the action is held: no
-spatial update, no roll, no Reaction offered, spent or erased, and the narration ends the beat there
-(#211, "When refinement fails twice"). The held intent is recorded as a continuation with no committed
-steps. Proposed:
+**Decision (15b-47): a route left open is the mover's choice (Owner, 2026-11-28).** When refinement
+fails twice and the coarse facts leave materially different outcomes for a move (two routes to the same
+square, one leaving a goblin's reach), nothing that depends on the route resolves until the route is
+chosen: no spatial update, no roll, no Reaction offered, spent or erased (#211, "When refinement fails
+twice"). Play does not carry on past it. The Owner's reason is to record accurately what the Sojourner
+wanted.
 
-- A sequence whose only unresolved item is a held action does **not** block ordinary in-character
-  input. This narrows 15b-31 for that one state; it is not a pending interaction, and the
-  Sojourner has nothing to answer.
-- Every later in-world Turn's preparation retries the refinement first. Once the geometry is
-  established, the held action resolves in that Turn before anything the new input asks.
-- If the Sojourner's new input replaces the held intent ("I go back instead"), the held action is
-  withdrawn with an appended event. Nothing was committed, so nothing is rewound. This is not the
-  cancellation policy 15b-33 defers, which covers sequences with committed mechanics.
+- **The Sojourner's character.** The Turn is delivered with a pending decision for that character:
+  which route they meant, offered as the distinct candidates ("Path A or Path B"). It is an ordinary
+  pending interaction, so 15b-19 and 15b-31 stand unchanged: the sequence waits for the answer, which
+  is recorded as a decision event (15b-35).
+- **The map pops up for the choice.** The client opens the map view briefly to show the candidates,
+  even when the Sojourner isn't using it, and returns the view to how it was once they choose. The
+  candidates come from the player view only and are drawn at the precision the record holds (squares
+  where it is gridded, zone to zone where it is coarse). They reveal nothing the Sojourner doesn't
+  know: a route over an unspotted pit is shown only as a route. Showing the view changes display only;
+  it never generates, rerolls, moves or reveals anything (#211 acceptance 2, 4 and 12).
+- **Resolving the choice.** Adjudication then resolves the move on the chosen route against the true
+  scene, exactly as it resolves a drawn route, and the outcome that differed follows from it (an
+  Opportunity Attack only on the route that leaves the reach).
+- **A GameMaster-controlled mover.** Its route is the GameMaster's choice, made in the same adjudication
+  and recorded as a decision event (15b-44); nothing is offered to the Sojourner.
 
-The alternative, keeping 15b-31 as written, blocks the Sojourner until refinement succeeds, with
-nothing for them to answer.
-
-**Decision (15b-48): encounter state (Owner question: its owner is CRD Issue 15 and 15c).** Proposed:
-extend 15c's `TurnCoordination` (contract G1), which already holds the active turn, the turn instance
+**Decision (15b-48): encounter state (Owner, 2026-11-28, for CRD Issue 15 and 15c).** Accepted as
+proposed: extend 15c's `TurnCoordination` (contract G1), which already holds the active turn, the turn instance
 counter and once-per-turn uses, into the story's encounter state:
 
 - **Initiative order**, recorded when combat starts from the dice rails' Initiative rolls
@@ -1087,7 +1092,7 @@ interruption are intermediate operations: one event each, no provider call, no s
 Turns that reach a pause and the final resume Turn are provider-backed, each on the ordinary
 access-path and settlement flow.
 
-**Decision (15b-50): delivery checkpoints (Owner question; amends Group 15's final delivery
+**Decision (15b-50): delivery checkpoints (Owner, 2026-11-28, as proposed; amends Group 15's final delivery
 transaction for Group 18 sequences).** Group 15 applies a sequence's effects and projects its audit rows once, when narration
 completes it. An interrupted action can deliver several Turns before it completes: a goblin's
 Opportunity Attack hits the Sojourner's fighter, and the Turn delivered with "Keep going?" has already
@@ -1121,7 +1126,7 @@ identical revisions, ledger events and outcomes. Opening the view reads the play
 **Acceptance this Group serves (#211).** 13, the goblin and mill door in both directions; 14,
 ordinary and committed moves (the Pounce that takes a hit and asks "keep going?", the Pounce stopped
 by a readied door-close, a Trampling Charge that a readied attack hits and that completes its route,
-the swerved Gore); 15, a held action that resolves once the geometry is established.
+the swerved Gore); 15, a route the Sojourner chooses when refinement leaves the outcome open.
 
 **Rationale.**
 
@@ -1563,7 +1568,7 @@ Two transaction boundaries apply, and Phase 2 must not conflate them:
    Turn, the derived `rpg_roll_audit` rows, and the sheet mutations — exactly as ADR-015 Decision 1 already
    specifies. It does **not** remove the previously committed `ready_for_narration` sequence or its event
    ledger; those were committed by the intermediate transaction, not the final one, and survive.
-3. **Delivery checkpoint** (Group 18, proposed, 15b-50): for a sequence that carries a move
+3. **Delivery checkpoint** (Group 18, accepted, 15b-50): for a sequence that carries a move
    continuation or a Reaction, each delivered Turn that reaches a pause applies and projects the events
    accepted since the previous checkpoint, with the same rollback as item 2. Its final delivery then
    applies only the events after the last checkpoint. Other sequences are unchanged.
@@ -1777,7 +1782,7 @@ Exact names follow repository conventions; validation precedes atomic consumptio
 | 18 | Intermediate mechanical interactions are not retrieval-memory content. |
 | 19 | Owns app construction, route conventions, current-node resolution, story lock, access-path helper, settlement wiring, error envelope, and generated contracts. |
 | 19b | Downstream consumer of the completed public API contract; its implementation remains outside this issue. |
-| #211 (mapper) | Group 18 (proposed): the mapper answers geometric queries and stores the revision a delivered Turn staged, including the `sequence_id` of a paused action; Sojourn adjudicates every trigger, Reaction and continuation. |
+| #211 (mapper) | Group 18 (accepted 2026-11-28): the mapper answers geometric queries and stores the revision a delivered Turn staged, including the `sequence_id` of a paused action; Sojourn adjudicates every trigger, Reaction and continuation. |
 
 ---
 
@@ -1795,10 +1800,10 @@ Exact names follow repository conventions; validation precedes atomic consumptio
   the 15c economy. One product policy is surfaced, not decided: never accepting a GameMaster-declared
   costless contest in an active turn.
 
-- **Encounter-state ownership** (Group 18, proposed; new open entry in `known_unknowns.md`): 15b-48
-  proposes extending 15c's `TurnCoordination` as the owner, which is the CRD Issue 15 and 15c owner's
-  decision. Not resolved until the Owner accepts it.
-- **Pending-roll rewind/cancel policy** (Group 18, touched): withdrawing a held action with no
-  committed mechanics (15b-47) is proposed as outside that policy; the policy itself stays deferred.
+- **Encounter-state ownership** (Group 18; resolved 2026-11-28): the Owner accepted 15b-48, which makes
+  15c's extended `TurnCoordination` the owner. Recorded as resolved in `known_unknowns.md`.
+- **Pending-roll rewind/cancel policy** (Group 18; not touched): the Owner replaced the held action
+  with a route choice (15b-47), an ordinary pending interaction, so Group 18 withdraws nothing and the
+  policy stays deferred as written.
 
 No other listed Known Unknown is touched or resolved by this document.
