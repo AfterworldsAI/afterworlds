@@ -127,9 +127,10 @@
 > **Status note (2026-11-28, interrupted-actions amendment for the mapper's M2 — proposed):** Group 18
 > (15b-38 to 15b-50) below proposes how an action paused at a trigger point is executed: an
 > Opportunity Attack or a readied action interrupting a move, in either direction, with the rest of
-> the move reassessed rather than replayed. It is #211's M2 dependency on this ADR. Two of its
+> the move reassessed rather than replayed. It is #211's M2 dependency on this ADR. Three of its
 > decisions are Owner questions rather than engineering: 15b-47 (a held action does not block
-> ordinary input) and 15b-48 (who owns encounter state). The committed-movement roster in 15b-46 is
+> ordinary input), 15b-48 (who owns encounter state) and 15b-50 (effects become final at each pause,
+> amending Group 15). The committed-movement roster in 15b-46 is
 > an interpretation of SRD 5.2.1 that needs explicit acceptance. Nothing in Group 18 executes until
 > the Owner accepts it and it is recorded here. Groups 1 to 17 are unchanged; where Group 18 narrows
 > one of them, it says so. 15b-50 amends Group 15's final delivery transaction for Group 18 sequences
@@ -1070,8 +1071,8 @@ interruption are intermediate operations: one event each, no provider call, no s
 Turns that reach a pause and the final resume Turn are provider-backed, each on the ordinary
 access-path and settlement flow.
 
-**Decision (15b-50): delivery checkpoints (amends Group 15's final delivery transaction for Group 18
-sequences).** Group 15 applies a sequence's effects and projects its audit rows once, when narration
+**Decision (15b-50): delivery checkpoints (Owner question; amends Group 15's final delivery
+transaction for Group 18 sequences).** Group 15 applies a sequence's effects and projects its audit rows once, when narration
 completes it. An interrupted action can deliver several Turns before it completes: a goblin's
 Opportunity Attack hits the Sojourner's fighter, and the Turn delivered with "Keep going?" has already
 narrated the damage. Those effects must be authoritative from that Turn, not deferred to a completion
