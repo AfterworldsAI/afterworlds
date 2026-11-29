@@ -950,12 +950,94 @@ class TurnUse(_Model):
     key: str = Field(min_length=1)
 
 
-class TurnCoordination(_Model):
-    """A story's actor-turn coordination (CRD Issue 15c, contract G1).
+class InitiativeEntry(_Model):
+    """One combatant's place in the recorded Initiative order (ADR-015b
+    15b-48): its subject and the Initiative total the dice rails gave it."""
 
-    Changed only by explicit GameMaster ``begin_turn``/``end_turn`` edges;
-    nothing schedules whose turn is next. Holds no hit points, conditions,
-    effects or pending state.
+    subject: SubjectReference
+    total: int
+
+
+class Encounter(_Model):
+    """A story's encounter state (ADR-015b 15b-48, issue #211 M2).
+
+    ``order`` is the recorded Initiative order, highest total first, ties
+    already settled and recorded when combat started. ``upcoming`` is the
+    index in ``order`` of the combatant whose turn is next, and ``round`` the
+    round that turn belongs to. ``movement_spent_ft`` is what the active
+    turn's subject has moved in it. Holds no Hit Points, conditions or
+    effects.
+    """
+
+    encounter_id: UUID
+    order: tuple[InitiativeEntry, ...] = Field(min_length=1)
+    upcoming: int = Field(default=0, ge=0)
+    round: int = Field(default=1, ge=1)
+    movement_spent_ft: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        subjects = [e.subject for e in self.order]
+        if len(set(subjects)) != len(subjects):
+            raise ValueError("a combatant appears once in the Initiative order")
+        if any(s.kind not in ("character", "creature") for s in subjects):
+            raise ValueError("only characters and creatures take combatant turns")
+        totals = [e.total for e in self.order]
+        if totals != sorted(totals, reverse=True):
+            raise ValueError("the Initiative order runs from highest total down")
+        if self.upcoming >= len(self.order):
+            raise ValueError("the upcoming combatant is a place in the order")
+        return self
+
+    @property
+    def next_subject(self) -> SubjectReference:
+        return self.order[self.upcoming].subject
+
+    def advanced(self) -> Encounter:
+        """After the upcoming combatant's turn begins: the next one is up,
+        wrapping to a new round, and no movement is spent yet."""
+        following = self.upcoming + 1
+        wrapped = following == len(self.order)
+        return self.model_copy(
+            update={
+                "upcoming": 0 if wrapped else following,
+                "round": self.round + 1 if wrapped else self.round,
+                "movement_spent_ft": 0,
+            }
+        )
+
+    def without(self, subject: SubjectReference) -> Encounter:
+        """After *subject* leaves the order: the same combatant stays next,
+        or, when the leaver was the last of the round, the next round
+        starts at the top. Raises ``ValueError`` when it is not in the order
+        or is the only combatant."""
+        index = next(
+            (i for i, e in enumerate(self.order) if e.subject == subject), None
+        )
+        if index is None:
+            raise ValueError("not in the Initiative order")
+        if len(self.order) == 1:
+            raise ValueError("the last combatant can't leave; end the encounter")
+        order = self.order[:index] + self.order[index + 1 :]
+        upcoming, round_ = self.upcoming, self.round
+        if index < upcoming:
+            upcoming -= 1
+        elif upcoming == len(order):
+            upcoming, round_ = 0, round_ + 1
+        return self.model_copy(
+            update={"order": order, "upcoming": upcoming, "round": round_}
+        )
+
+
+class TurnCoordination(_Model):
+    """A story's actor-turn coordination (CRD Issue 15c, contract G1), and
+    its encounter state while combat is tracked (ADR-015b 15b-48).
+
+    Changed only by explicit GameMaster edges (``begin_turn``/``end_turn``,
+    starting and ending an encounter) and the movement a delivered Turn
+    spends. Outside an encounter nothing schedules whose turn is next; inside
+    one, a turn begins only for the next combatant in the recorded order.
+    Holds no hit points, conditions, effects or pending state.
     """
 
     active: ActiveTurn | None = None
@@ -963,6 +1045,7 @@ class TurnCoordination(_Model):
     #: Once-per-turn uses taken in the active turn (Cleave); a new turn
     #: clears them.
     uses: tuple[TurnUse, ...] = ()
+    encounter: Encounter | None = None
 
 
 class ZeroHitPointTreatment(_Model):

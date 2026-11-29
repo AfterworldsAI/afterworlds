@@ -263,6 +263,7 @@ def _make_rig(
     snapshot: Snapshot | None = None,
     *,
     adjudicated: bool = True,
+    coordination_reader: Any = None,
 ) -> _Rig:
     story_id, node_id = _seed_story(session_factory)
     state, sheet = _seed_character(session_factory, story_id)
@@ -294,7 +295,12 @@ def _make_rig(
     seen = _LedgerAtCall()
     planner, writer = _Planner(), _Writer()
     planner.seen = writer.seen = seen
-    spatial = SpatialTurnService(session_factory, _mover, clock=lambda: NOW)
+    spatial = SpatialTurnService(
+        session_factory,
+        _mover,
+        clock=lambda: NOW,
+        coordination_reader=coordination_reader,
+    )
     orch = OrchestratorService(
         intent_classifier=FakeIntentClassifier(
             make_intent(IntentType.IN_CHARACTER_ACTION)

@@ -109,6 +109,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from afterworlds.api.access_path import NoServerCredentials
 from afterworlds.api.fake_pipeline import FakeProviderResolver
 from afterworlds.models.context import AssembledContext
+from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import StoryMode
 from afterworlds.models.intent_classification import IntentClassificationResult
 from afterworlds.models.retrieval import RetrievalQueryRequest
@@ -293,7 +294,9 @@ def _make_spatial_turn_service(
     the party token whose ref names the story's character
     (``character:<sheet id>``); it is priced from the recorded character
     state and the movement rules of the character's exact bound authority.
-    The read never commits, so the scene view stays read-only."""
+    The read never commits, so the scene view stays read-only. A move in an
+    encounter is priced against the movement left in the mover's turn
+    (ADR-015b 15b-48)."""
 
     def profile_for(story_id: UUID) -> tuple[MoverProfile, MovementRules] | None:
         session = session_factory()
@@ -312,8 +315,18 @@ def _make_spatial_turn_service(
             session.rollback()
             session.close()
 
+    def coordination_for(story_id: UUID) -> TurnCoordination:
+        session = session_factory()
+        try:
+            return read_coordination(session, story_id).document
+        finally:
+            session.rollback()
+            session.close()
+
     return SpatialTurnService(
-        session_factory, mover_from_token_ref("character", profile_for)
+        session_factory,
+        mover_from_token_ref("character", profile_for),
+        coordination_reader=coordination_for,
     )
 
 

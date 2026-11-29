@@ -312,8 +312,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                             "description": (
                                 "For begin_turn and end_turn: the character or"
                                 " creature whose turn begins or ends. For"
-                                " creature_species: the creature. Null"
-                                " otherwise."
+                                " creature_species: the creature. For"
+                                " leave_encounter: the combatant leaving the"
+                                " Initiative order (fled, gone or out of the"
+                                " fight). Null otherwise."
                             ),
                         },
                         "species": {
@@ -389,6 +391,35 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " opposition. The engine compares the totals and"
                                 " applies no effect; hiding, persuading,"
                                 " grappling and shoving use their own operations."
+                            ),
+                        },
+                        "encounter": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "combatants": {
+                                            "type": "array",
+                                            "items": _SUBJECT_SCHEMA,
+                                            "minItems": 1,
+                                        },
+                                        "surprised": _SUBJECT_LIST,
+                                        "tie_order": _SUBJECT_LIST,
+                                    },
+                                    "required": ["combatants"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For start_encounter: every combatant (at most"
+                                " one character, the acting one), those"
+                                " surprised as combat starts, and tie_order:"
+                                " every combatant once, in the order you settle"
+                                " any Initiative tie. The engine rolls each"
+                                " Initiative and records the order; the next"
+                                " turn begins in a later Turn, for the first"
+                                " combatant in it. Null otherwise."
                             ),
                         },
                         "attestation": {

@@ -15,6 +15,8 @@ from afterworlds.persistence.orm.base import Base
 
 _REPO = Path(__file__).resolve().parents[2]
 _NEW = ("rpg_turn_coordination", "rpg_turn_edges")
+#: Columns a later migration adds (0048: encounter events' payload).
+_LATER = {"rpg_turn_edges": {"payload"}}
 _STORY = (
     "INSERT INTO stories (story_id, title, mode, created_at, updated_at) "
     "VALUES ('s1', 't', 'rpg', 'now', 'now')"
@@ -68,7 +70,9 @@ def test_upgrade_creates_the_orm_tables_and_downgrade_removes_them(
     after = _tables(db)
     for table in _NEW:
         assert after[table] == sorted(
-            c.name for c in Base.metadata.tables[table].columns
+            c.name
+            for c in Base.metadata.tables[table].columns
+            if c.name not in _LATER.get(table, set())
         ), table
     assert {t: c for t, c in after.items() if t not in _NEW} == before
     command.downgrade(_cfg(db), "0040")

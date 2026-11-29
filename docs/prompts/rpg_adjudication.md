@@ -1,10 +1,10 @@
-# RPG Adjudication Pass Prompt Contract v5
+# RPG Adjudication Pass Prompt Contract v6
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
-*Last updated: October 2026*
+*Last updated: November 2026*
 
 ---
 
@@ -88,6 +88,15 @@ One proposal per required roll:
     contests; use their own operations (or a `difficulty_check`), which the
     engine refuses if not yet executable. On an active turn the initiator
     spends its action; the other participant spends nothing.
+  - `start_encounter` — combat starts. Fill `encounter`: every combatant
+    (at most one character, the acting one), those surprised, and
+    `tie_order`, every combatant once in the order you settle an Initiative
+    tie. The engine rolls every Initiative (one roll for identical
+    creatures) and records the order. Propose it alone, with no turn active
+    and no encounter tracked; the first turn begins in a later response.
+  - `end_encounter` — combat is over. No turn may be active.
+  - `leave_encounter` — a combatant leaves the fight (fled, gone, or out of
+    it for good): name it in `subject`. Its turn may not be the active one.
   - `creature_species` — the story has established the species of a creature
     whose stat block leaves it open (a Humanoid such as a bandit or a mage;
     the scene lists its `species_options`). Name it in `subject` and the
@@ -96,7 +105,9 @@ One proposal per required roll:
     spares an Elf, so the engine refuses that attack on such a creature until
     its species is recorded, in an earlier response.
 
-  You decide whose turn begins and when; the engine keeps no turn order.
+  Outside an encounter you decide whose turn begins and when. During one the
+  engine keeps the Initiative order: `begin_turn` names the combatant the
+  scene shows is next, and the engine refuses any other.
   Attacks, first aid, and creature attacks and effects are actions of the
   acting subject's own active turn: begin it first. The engine counts what
   each turn spends (its one action, one Bonus Action and once-per-turn
@@ -148,7 +159,8 @@ One proposal per required roll:
   none); `targets` must be exactly those. Leave `enemies_in_area` null for
   any other entry. Null otherwise.
 - `subject` — for `begin_turn`, `end_turn`, `stabilize`, `stable_recovery`,
-  `knockout_recovery` and `creature_species`: `{kind, subject_id}`, the
+  `knockout_recovery`, `creature_species` and `leave_encounter`:
+  `{kind, subject_id}`, the
   character or creature the operation concerns. Null otherwise.
 - `species` — for `creature_species` only: one of the creature's
   `species_options` from the scene. Null otherwise.
@@ -160,6 +172,8 @@ One proposal per required roll:
   when the acting character does not perceive the opposition (its own check
   then looks like an ordinary check, and the other participant's roll must be
   hidden). Null otherwise.
+- `encounter` — for `start_encounter` only: `combatants`, `surprised` and
+  `tie_order`, each a list of `{kind, subject_id}`. Null otherwise.
 - `attestation` — for `stable_recovery` and `knockout_recovery` only: the
   `instance_id` named in the creature's state and, for `stable_recovery`,
   `elapsed_hours` (1–4; 4 means four or more), the total since it began. You

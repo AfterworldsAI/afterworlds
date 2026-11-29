@@ -50,6 +50,7 @@ from afterworlds.models.rpg import (
     AdjudicationProposalOutput,
     ContestResolution,
     DiceResult,
+    EncounterEvent,
     ResolvedAdjudicationRecord,
     RollProposal,
     SubjectRef,
@@ -74,6 +75,7 @@ from afterworlds.pipeline.rpg import (
     creature_attacks,
     creature_effects,
     economy,
+    encounters,
 )
 from afterworlds.pipeline.rpg.caller import (
     PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME,
@@ -137,6 +139,10 @@ class UnknownPromptError(ValueError):
 
 
 _EDGE_OPERATIONS = ("begin_turn", "end_turn")
+#: Encounter operations (issue #211 M2), checked against the coordination's
+#: encounter state like edges.
+_ENCOUNTER_OPERATIONS = ("start_encounter", "end_encounter", "leave_encounter")
+_COORDINATED = (*_EDGE_OPERATIONS, *_ENCOUNTER_OPERATIONS)
 
 
 def _ledger(
@@ -149,8 +155,24 @@ def _ledger(
     """*document* after the proposals' actor-turn edges and action/once-per-
     turn uses, in order, or a typed refusal for the first that is not legal
     (contract G1; :mod:`.economy`). Checked before any die."""
-    begun = False
+    begun = started = False
     for index, proposal in enumerate(proposals):
+        if started and proposal.operation in _COORDINATED:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                "combat started this Turn and its Initiative order is not known "
+                "until its dice are rolled: the next turn edge or encounter "
+                "event comes in a later Turn",
+            )
+        if proposal.operation in _ENCOUNTER_OPERATIONS:
+            try:
+                document = _encounter_checked(document, proposal)
+            except EdgeRefused as exc:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION, str(exc)
+                ) from exc
+            started = proposal.operation == "start_encounter"
+            continue
         sel = proposal.weapon_attack
         if sel is not None and sel.cleave:
             _cleave_follows(proposals, index)
@@ -170,6 +192,20 @@ def _ledger(
             raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, str(exc)) from exc
         begun = begun or kind == "begin"
     return document
+
+
+def _encounter_checked(
+    document: TurnCoordination, proposal: RollProposal
+) -> TurnCoordination:
+    """*document* after an encounter operation checked before any die, or
+    :class:`EdgeRefused`."""
+    if proposal.operation == "start_encounter":
+        if proposal.encounter is None:
+            raise EdgeRefused("start_encounter names its combatants")
+        return encounters.provisional(document, proposal.encounter)
+    if proposal.operation == "end_encounter":
+        return encounters.apply(document, EncounterEvent(kind="end"))[0]
+    return encounters.apply(document, encounters.leave_event(proposal))[0]
 
 
 def _uses(
@@ -697,7 +733,7 @@ class RpgAdjudicationPassService:
         # order before any die is rolled.
         openers = self._multiattacks(proposals, subjects)
         if coordination is None and any(
-            p.operation in _EDGE_OPERATIONS
+            p.operation in _COORDINATED
             or _uses(TurnCoordination(), p, sheet, subjects, i, openers)
             for i, p in enumerate(proposals)
         ):
@@ -863,6 +899,8 @@ class RpgAdjudicationPassService:
                         ),
                         use.key,
                     )
+            if record.encounter_event is not None and document is not None:
+                document, _ = encounters.apply(document, record.encounter_event)
             if record.turn_edge is not None and document is not None:
                 ref = record.turn_edge.subject
                 document, _ = apply_edge(
@@ -964,6 +1002,8 @@ class RpgAdjudicationPassService:
                     proposal.contest.initiator.subject,
                     proposal.contest.resister.subject,
                 ]
+            if proposal.encounter is not None:
+                named += list(proposal.encounter.combatants)
             for ref in named:
                 if ref is not None:
                     refs[(ref.kind, str(ref.subject_id))] = ref
@@ -1121,7 +1161,7 @@ class RpgAdjudicationPassService:
         an actor-turn edge (contract G1)."""
         if not proposals:
             return None
-        if not any(p.operation in _EDGE_OPERATIONS for p in proposals):
+        if not any(p.operation in _COORDINATED for p in proposals):
             if self._coordination_loader is not None:
                 return self._coordination_loader(story_id)
             return None

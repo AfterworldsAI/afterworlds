@@ -39,6 +39,7 @@ from afterworlds.mapper import coords, store
 from afterworlds.mapper.models import MapRecord, Revision, Snapshot, SpatialUpdate
 from afterworlds.mapper.updates import apply_all
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
+from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.pipeline.rpg.movement import (
     EFFECT_HELD,
@@ -60,6 +61,7 @@ from afterworlds.pipeline.rpg.movement import (
     route_from_words,
     under_conditions,
 )
+from afterworlds.services.dnd5e_state.coordination import EdgeRefused, spent_ft
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 
 #: Words that ask to move. A place named without one of these (``"I shoot
@@ -97,6 +99,13 @@ class Mover:
 #: when the story has no priced token on the map.
 MoverResolver = Callable[[UUID, Snapshot], "Mover | None"]
 
+#: ``story_id -> TurnCoordination``: the story's encounter state (ADR-015b
+#: 15b-48), read to price a move against the movement left in its turn.
+CoordinationReader = Callable[[UUID], TurnCoordination]
+
+#: A move refused because the Initiative order says another combatant acts.
+NOT_YOUR_TURN = "it isn't your turn in the Initiative order"
+
 
 class RouteRefused(Exception):
     """A drawn route the server won't accept: player-safe ``reason``."""
@@ -118,6 +127,16 @@ class SceneTurn:
     mover: Mover | None
     intent: MoveIntent | None
     warnings: tuple[str, ...] = ()
+    #: The movement the mover had spent in its active encounter turn when
+    #: the Turn read it, or ``None`` outside an encounter (15b-48).
+    spent_ft: int | None = None
+
+    @property
+    def mover_subject(self) -> SubjectReference | None:
+        if self.mover is None:
+            return None
+        kind, subject_id = self.mover.roller
+        return SubjectReference(kind=kind, subject_id=UUID(subject_id))  # type: ignore[arg-type]
 
     @property
     def truth(self) -> Snapshot:
@@ -160,10 +179,32 @@ class SpatialTurnService:
         mover_resolver: MoverResolver,
         *,
         clock: Callable[[], datetime] | None = None,
+        coordination_reader: CoordinationReader | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._mover_resolver = mover_resolver
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._coordination_reader = coordination_reader
+
+    def _priced(
+        self, story_id: UUID, mover: Mover | None
+    ) -> tuple[Mover | None, int | None, bool]:
+        """*mover* priced against what it has left in its encounter turn:
+        ``(mover, spent, its_turn)``. Outside an encounter (or with no reader
+        wired) nothing is spent and every move is its own."""
+        if mover is None or self._coordination_reader is None:
+            return mover, None, True
+        kind, subject_id = mover.roller
+        subject = SubjectReference(kind=kind, subject_id=UUID(subject_id))  # type: ignore[arg-type]
+        document = self._coordination_reader(story_id)
+        try:
+            spent = spent_ft(document, subject)
+        except EdgeRefused:
+            return mover, None, False
+        if spent is None:
+            return mover, None, True
+        profile = replace(mover.profile, spent_ft=spent)
+        return replace(mover, profile=profile), spent, True
 
     # -- reads ---------------------------------------------------------------
 
@@ -181,7 +222,12 @@ class SpatialTurnService:
             return None
         record, revision = scene
         player = player_snapshot(revision.snapshot)
-        mover = self._mover_resolver(story_id, revision.snapshot)
+        mover, _, its_turn = self._priced(
+            story_id, self._mover_resolver(story_id, revision.snapshot)
+        )
+        if not its_turn and mover is not None:
+            # Another combatant acts: nothing is reachable for this one.
+            mover = replace(mover, profile=replace(mover.profile, held=NOT_YOUR_TURN))
         return self._view(record, revision, player, mover)
 
     @staticmethod
@@ -220,12 +266,21 @@ class SpatialTurnService:
         record, revision = scene
         truth = revision.snapshot
         player = player_snapshot(truth)
-        mover = self._mover_resolver(story_id, truth)
+        mover, spent, its_turn = self._priced(
+            story_id, self._mover_resolver(story_id, truth)
+        )
         text = text_view(player, label=record.label)
         if mover is None:
             if drawn is not None:
                 raise RouteRefused(NOT_YOURS)
             return SceneTurn(record, revision, player, text, None, None)
+        if not its_turn:
+            if drawn is not None:
+                raise RouteRefused(NOT_YOUR_TURN)
+            # Words that ask to move are not a move out of turn: the Planner
+            # is told, and nothing moves.
+            note = (NOT_YOUR_TURN,) if _MOVE_VERBS.search(user_input) else ()
+            return SceneTurn(record, revision, player, text, mover, None, note)
         words = (
             route_from_words(user_input, player, mover.profile, mover.rules)
             if _MOVE_VERBS.search(user_input)
@@ -248,7 +303,9 @@ class SpatialTurnService:
                 disengage=words.disengage,
                 source="words",
             )
-        return SceneTurn(record, revision, player, text, mover, intent, tuple(warnings))
+        return SceneTurn(
+            record, revision, player, text, mover, intent, tuple(warnings), spent
+        )
 
     def check(self, story_id: UUID, drawn: DrawnRoute) -> tuple[MoveIntent, Preview]:
         """The route pre-check before a Turn exists: ownership, shape,
@@ -259,9 +316,13 @@ class SpatialTurnService:
             raise RouteRefused(STALE)
         record, revision = scene
         player = player_snapshot(revision.snapshot)
-        mover = self._mover_resolver(story_id, revision.snapshot)
+        mover, _, its_turn = self._priced(
+            story_id, self._mover_resolver(story_id, revision.snapshot)
+        )
         if mover is None:
             raise RouteRefused(NOT_YOURS)
+        if not its_turn:
+            raise RouteRefused(NOT_YOUR_TURN)
         intent = self._drawn_intent(record, revision, player, mover, drawn)
         result = preview(player, mover.profile, mover.rules, intent)
         if result.refused is not None:
@@ -406,6 +467,8 @@ def mover_from_token_ref(
 
 
 __all__ = [
+    "NOT_YOUR_TURN",
+    "CoordinationReader",
     "DrawnRoute",
     "Mover",
     "MoverResolver",

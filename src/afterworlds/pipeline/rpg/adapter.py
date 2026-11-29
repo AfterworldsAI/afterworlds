@@ -36,6 +36,7 @@ from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import (
+    EncounterEvent,
     ResolvedAdjudicationRecord,
     RollProposal,
     SheetEffect,
@@ -49,6 +50,7 @@ from afterworlds.pipeline.rpg import (
     creature_attacks,
     creature_effects,
     creature_types,
+    encounters,
     familiars,
     lifecycle,
     mastery,
@@ -66,6 +68,12 @@ _Outcome = Literal[
 ]
 
 _EDGES = (Operation.BEGIN_TURN.value, Operation.END_TURN.value)
+#: Encounter operations (issue #211 M2): the coordination's encounter state.
+_ENCOUNTER = (
+    Operation.START_ENCOUNTER.value,
+    Operation.END_ENCOUNTER.value,
+    Operation.LEAVE_ENCOUNTER.value,
+)
 _ATTESTATIONS = (Operation.STABLE_RECOVERY.value, Operation.KNOCKOUT_RECOVERY.value)
 #: Operations whose validity turns on a subject's zero-HP lifecycle state.
 _LIFECYCLE = (Operation.STABILIZE.value, *_ATTESTATIONS)
@@ -107,6 +115,9 @@ _OPERATION_LABELS = {
     Operation.BEGIN_TURN.value: "Turn begins",
     Operation.END_TURN.value: "Turn ends",
     Operation.INITIATIVE.value: "Initiative",
+    Operation.START_ENCOUNTER.value: "Combat begins",
+    Operation.END_ENCOUNTER.value: "Combat ends",
+    Operation.LEAVE_ENCOUNTER.value: "Leaves combat",
     Operation.STABLE_RECOVERY.value: "Recovery",
     Operation.KNOCKOUT_RECOVERY.value: "Recovery",
     Operation.DEATH_SAVING_THROW.value: "Death saving throw",
@@ -209,6 +220,9 @@ class D20RulesSystemAdapter:
                 lifecycle.dying(subject) or unconscious
             ):
                 lifecycle.prepare(subject)
+            return
+        if proposal.operation in _ENCOUNTER:
+            self._prepare_encounter(proposal, character, subjects or {})
             return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
@@ -408,6 +422,10 @@ class D20RulesSystemAdapter:
                 subjects or {},
                 coordination,
             )
+        if proposal.operation in _ENCOUNTER:
+            return self._resolve_encounter(
+                proposal, character, dice_service, gm_cheating, subjects or {}
+            )
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             struck = creature_attacks.roll(
                 creature_attacks.prepare(proposal, character, subjects or {}),
@@ -556,6 +574,94 @@ class D20RulesSystemAdapter:
             gm_cheating_at_roll=gm_cheating,
         )
 
+    @staticmethod
+    def _prepare_encounter(
+        proposal: RollProposal,
+        character: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> encounters.PreparedStart | None:
+        """Validate an encounter operation before any die (issue #211 M2).
+        Its legality against the tracked encounter is the service's, from the
+        coordination the Turn read."""
+        if proposal.operation == Operation.START_ENCOUNTER.value:
+            return encounters.prepare_start(proposal, character, subjects)
+        if character.index is None:
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_AUTHORITY,
+                "the character's exact binding authority was not resolved",
+            )
+        certify(Operation(proposal.operation or ""), character.index)
+        if proposal.encounter is not None:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{proposal.operation} names no combatants",
+            )
+        if proposal.operation == Operation.LEAVE_ENCOUNTER.value:
+            encounters.leave_event(proposal)
+        elif proposal.subject is not None:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION, "end_encounter names no subject"
+            )
+        return None
+
+    def _resolve_encounter(
+        self,
+        proposal: RollProposal,
+        character: TurnCharacter,
+        dice_service: DiceService,
+        gm_cheating: bool,
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> ResolvedAdjudicationRecord:
+        """An encounter operation's record and the event it applies. Start
+        rolls every combatant's Initiative on the dice rails; end and leave
+        roll nothing."""
+        source: Literal["hidden", "ai"] = (
+            "hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai"
+        )
+        prepared = self._prepare_encounter(proposal, character, subjects)
+        if prepared is not None:
+            rolled = encounters.roll_start(prepared, dice_service)
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="; ".join(g.expression for g in prepared.groups),
+                raw_rolls=rolled.raw_rolls,
+                modifiers_json=rolled.provenance_json(),
+                total=0,
+                outcome="undetermined",
+                sheet_effects=(),
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+                encounter_event=rolled.event,
+            )
+        if proposal.operation == Operation.LEAVE_ENCOUNTER.value:
+            event = encounters.leave_event(proposal)
+        else:
+            event = EncounterEvent(kind="end")
+        return ResolvedAdjudicationRecord(
+            check_label=proposal.check_label,
+            visibility=proposal.visibility,
+            expression="",
+            raw_rolls=(),
+            modifiers_json=json.dumps(
+                {
+                    "operation": proposal.operation,
+                    "subject": (
+                        proposal.subject.model_dump(mode="json")
+                        if proposal.subject is not None
+                        else None
+                    ),
+                },
+                sort_keys=True,
+            ),
+            total=0,
+            outcome="undetermined",
+            sheet_effects=(),
+            source=source,
+            gm_cheating_at_roll=gm_cheating,
+            encounter_event=event,
+        )
+
     def _resolve_edge(
         self,
         proposal: RollProposal,
@@ -659,7 +765,9 @@ class D20RulesSystemAdapter:
 
         if record.contest_resolution is not None:
             return contests.writer_view(record)
-        if not record.expression:  # an edge or attestation: no roll, no number
+        # An edge, an attestation or an encounter event: no number for the
+        # Writer (an encounter's Initiative order is the coordination's).
+        if not record.expression or record.encounter_event is not None:
             return WriterAdjudicationView(
                 check_label=public_label(record),
                 visibility=record.visibility,

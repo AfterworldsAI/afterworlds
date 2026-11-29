@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from dataclasses import asdict
 from types import SimpleNamespace
@@ -336,6 +337,24 @@ def test_dash_doubles_the_budget() -> None:
     assert p.refused is None and p.uses_dash and p.cost_ft == 35
     out = _resolve(_truth(), MoveIntent(route=route, dash=True))
     assert out.status == "completed" and out.dash
+
+
+def test_movement_already_spent_this_turn_comes_off_the_budget() -> None:
+    """In an encounter turn the mover has only what it hasn't spent (issue
+    #211 M2): 20 feet spent leaves 10 plain, and the 30-foot way to the door
+    needs Dash."""
+    spent = dataclasses.replace(HERO, spent_ft=20)
+    player = views.player_snapshot(_truth())
+    reach = allowance(player, spent, rules())
+    assert reach.speed_ft == 10
+    assert reach.costs["C4"] == 5 and "uses your Dash" not in (
+        reach.warnings.get("C4") or ""
+    )
+    assert reach.warnings["E3"] == "uses your Dash"
+    plain = preview(player, spent, rules(), MoveIntent(route=BY_E3))
+    assert plain.refused == "over the movement budget"
+    dashed = _resolve(_truth(), MoveIntent(route=BY_E3, dash=True), profile=spent)
+    assert dashed.status == "completed" and dashed.movement_spent_ft == 30
 
 
 def test_doors_open_as_the_route_passes_and_locked_ones_refuse() -> None:

@@ -44,6 +44,7 @@ from collections.abc import Callable
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID, uuid4
@@ -98,6 +99,7 @@ from afterworlds.services.dnd5e_state.errors import (
 from afterworlds.services.rules_authority.outcomes import AuthorityOutcome
 
 if TYPE_CHECKING:
+    from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
     from afterworlds.models.rpg import RpgVisibleState, SheetEffect
     from afterworlds.models.session import (
         BranchingSessionState,
@@ -126,6 +128,7 @@ if TYPE_CHECKING:
         WritingOocConfigExtractorService,
     )
     from afterworlds.pipeline.writing.visible_state import WritingVisibleStateService
+    from afterworlds.services.dnd5e_state.coordination import AppliedEdge
     from afterworlds.services.dnd5e_state.turn import RpgTurnHold, TurnCharacter
 from afterworlds.pipeline._stable_prefix_renderer import RenderedBlock
 from afterworlds.pipeline.contradiction.models import (
@@ -1548,6 +1551,7 @@ class OrchestratorService:
                 rpg_session_id=rpg_session_id,
                 rpg_character_id=rpg_character_id,
                 rpg_sheet=rpg_sheet,
+                moved=_encounter_move(_scene, movement),
                 branching_state=_pre_branching_state,
                 story_mode=story_mode,
                 selected_branch_context=_pre_selected_context,
@@ -1565,6 +1569,11 @@ class OrchestratorService:
                 return persisted
             assert self._spatial is not None  # noqa: S101 — set with _scene
             try:
+                moved = _encounter_move(_scene, movement)
+                if moved is not None and not _edges_committed(adj_result, rpg_sheet):
+                    # No adjudication read the coordination this Turn: the
+                    # move's spend commits alone (15b-48).
+                    self._commit_move(session, story_id, moved, writer_turn_id)
                 self._spatial.stage(
                     session, _scene, movement, turn_id=writer_turn_id, node_id=node_id
                 )
@@ -1620,6 +1629,7 @@ class OrchestratorService:
         rpg_session_id: UUID | None = None,
         rpg_character_id: UUID | None = None,
         rpg_sheet: TurnCharacter | None = None,
+        moved: EncounterMove | None = None,
         delivery: Delivery | None = None,
         branching_state: BranchingSessionState | None = None,
         story_mode: StoryMode = StoryMode.WRITING,
@@ -2678,7 +2688,11 @@ class OrchestratorService:
                     )
             try:
                 self._commit_turn_edges(
-                    session, adj_result, writer_result.turn_id, rpg_sheet.sheet_id
+                    session,
+                    adj_result,
+                    writer_result.turn_id,
+                    rpg_sheet.sheet_id,
+                    moved=moved,
                 )
             except Exception as exc:  # noqa: BLE001
                 return _error(
@@ -4506,22 +4520,31 @@ class OrchestratorService:
         adj_result: AdjudicationPassResult,
         turn_id: UUID,
         actor_id: UUID,
+        *,
+        moved: EncounterMove | None = None,
     ) -> None:
-        """Replay the records' actor-turn edges onto the coordination the turn
-        read and commit them with the Turn (CRD Issue 15c, contract G1). A
-        concurrent change raises, so the outer transaction rolls back."""
+        """Replay the records' actor-turn edges, uses and encounter events
+        (issue #211 M2) onto the coordination the turn read and commit them
+        with the Turn (CRD Issue 15c, contract G1). A concurrent change
+        raises, so the outer transaction rolls back."""
         from datetime import UTC, datetime
 
         from afterworlds.models.dnd5e_state import SubjectReference
+        from afterworlds.pipeline.rpg import encounters
         from afterworlds.services.dnd5e_state import coordination
 
         read = adj_result.coordination
         if read is None:
-            return
+            return  # a move's spend, if any, commits on its own (_commit_move)
         document = read.document
         edges = []
         begun = False
         del actor_id  # every use names its subject
+        if moved is not None:
+            # The move resolved before adjudication, so it comes first.
+            document, event = _moved_on(document, moved)
+            if event is not None:
+                edges.append(event)
         for record in adj_result.proposals:
             for use in record.turn_uses:
                 document, used = coordination.use_event(
@@ -4530,6 +4553,9 @@ class OrchestratorService:
                     use.key,
                 )
                 edges.append(used)
+            if record.encounter_event is not None:
+                document, event = encounters.apply(document, record.encounter_event)
+                edges.append(event)
             if record.turn_edge is None:
                 continue
             ref = record.turn_edge.subject
@@ -4546,6 +4572,29 @@ class OrchestratorService:
             read,
             document,
             tuple(edges),
+            turn_id=turn_id,
+            now=datetime.now(tz=UTC).isoformat(),
+        )
+
+    @staticmethod
+    def _commit_move(
+        session: Session, story_id: UUID, moved: EncounterMove, turn_id: UUID
+    ) -> None:
+        """Record an encounter move's spend when no adjudication read the
+        coordination this Turn (15b-48): compare-and-swap like any edge."""
+        from datetime import UTC, datetime
+
+        from afterworlds.services.dnd5e_state import coordination
+
+        read = coordination.read(session, story_id)
+        document, event = _moved_on(read.document, moved)
+        if event is None:
+            return
+        coordination.commit(
+            session,
+            read,
+            document,
+            (event,),
             turn_id=turn_id,
             now=datetime.now(tz=UTC).isoformat(),
         )
@@ -5069,6 +5118,57 @@ def _any_cache_read(
         if isinstance(count, int) and count > 0:
             return True
     return False
+
+
+@dataclass(frozen=True)
+class EncounterMove:
+    """A Turn's resolved move, for encounter state (ADR-015b 15b-48): who
+    moved, the movement it spent, and what it had spent in its encounter
+    turn when the move was priced (``None``: no encounter then)."""
+
+    subject: SubjectReference
+    feet: int
+    spent_at_pricing: int | None
+
+
+def _encounter_move(
+    scene: SceneTurn | None, movement: MoveOutcome | None
+) -> EncounterMove | None:
+    if scene is None or movement is None or not movement.movement_spent_ft:
+        return None
+    subject = scene.mover_subject
+    if subject is None:
+        return None
+    return EncounterMove(subject, movement.movement_spent_ft, scene.spent_ft)
+
+
+def _edges_committed(
+    adj_result: AdjudicationPassResult | None, rpg_sheet: TurnCharacter | None
+) -> bool:
+    """Whether the Turn's edge commit carries its move (it read the
+    coordination)."""
+    return (
+        adj_result is not None
+        and adj_result.coordination is not None
+        and rpg_sheet is not None
+    )
+
+
+def _moved_on(
+    document: TurnCoordination, moved: EncounterMove
+) -> tuple[TurnCoordination, AppliedEdge | None]:
+    """*document* after the Turn's move, and its event (``None`` outside an
+    encounter). Raises when the encounter state moved since the move was
+    priced, so the outer transaction rolls back."""
+    from afterworlds.services.dnd5e_state import coordination
+
+    if moved.spent_at_pricing is None:
+        if document.encounter is not None:
+            raise RuntimeError("combat started after the move was priced")
+        return document, None
+    if coordination.spent_ft(document, moved.subject) != moved.spent_at_pricing:
+        raise RuntimeError("the movement spent this turn moved after pricing")
+    return coordination.record_move(document, moved.subject, moved.feet)
 
 
 def _timed[T](fn: Callable[[], T]) -> tuple[T, int]:

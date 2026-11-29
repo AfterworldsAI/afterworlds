@@ -112,8 +112,9 @@ def _superseded_c8_index() -> Any:
     return index_for(inputs)
 
 
-#: The 14 CRD Issue 15c operations, certified on C9 itself. The CRD Issue
-#: 15b contest is certified only with the S1 supplement (tested below).
+#: The 14 CRD Issue 15c operations and #211 M2's three encounter operations,
+#: certified on C9 itself. The CRD Issue 15b contest is certified only with
+#: the S1 supplement (tested below).
 EXECUTABLE = [
     op
     for op, cap in MANIFEST.items()
@@ -123,7 +124,7 @@ EXECUTABLE = [
 
 def test_every_executable_operation_certifies_on_the_selected_c9_successor() -> None:
     index = real_index()
-    assert len(EXECUTABLE) == 14
+    assert len(EXECUTABLE) == 17
     assert (
         index.binding.package_uuid,
         index.binding.release_version,
