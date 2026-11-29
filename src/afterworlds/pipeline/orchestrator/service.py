@@ -2567,7 +2567,11 @@ class OrchestratorService:
                     assert sequences is not None  # noqa: S101 — checked pre-Writer
                     sequences.start(
                         session,
-                        adj_result.sequence,
+                        _start_after_move(
+                            adj_result.sequence,
+                            adj_result,
+                            moved if _edges_committed(adj_result, rpg_sheet) else None,
+                        ),
                         story_id=story_id,
                         session_id=rpg_session_id,
                         node_id=node_id,
@@ -5152,6 +5156,37 @@ def _edges_committed(
         and adj_result.coordination is not None
         and rpg_sheet is not None
     )
+
+
+def _start_after_move(
+    start: Any, adj_result: AdjudicationPassResult, moved: EncounterMove | None
+) -> Any:
+    """A paused Turn's sequence, resting on the coordination its own move
+    leaves (15b-48).
+
+    The move resolved before adjudication and commits with this announce
+    Turn (``_commit_turn_edges``), so the sequence's saved coordination read
+    is the post-move revision and document; resuming rechecks it. A paused
+    Turn carries no resolved proposals, so the move is the only edge that
+    commit writes."""
+    read = adj_result.coordination
+    if moved is None or read is None:
+        return start
+    if adj_result.proposals:
+        raise RuntimeError("a paused Turn carries no resolved proposals")
+    document, event = _moved_on(read.document, moved)
+    if event is None:
+        return start
+    from dataclasses import replace
+
+    reads = {
+        **start.reads,
+        "coordination": {
+            "revision": read.revision + 1,
+            "document": document.model_dump(mode="json"),
+        },
+    }
+    return replace(start, reads=reads)
 
 
 def _moved_on(

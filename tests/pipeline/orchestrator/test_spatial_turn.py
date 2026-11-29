@@ -264,6 +264,8 @@ def _make_rig(
     *,
     adjudicated: bool = True,
     coordination_reader: Any = None,
+    adjudication: Any = None,
+    sequences: Any = None,
 ) -> _Rig:
     story_id, node_id = _seed_story(session_factory)
     state, sheet = _seed_character(session_factory, story_id)
@@ -275,12 +277,14 @@ def _make_rig(
 
     wired: dict[str, Any] = (
         {
-            "rpg_adjudication_service": _NoRolls(),
+            "rpg_adjudication_service": adjudication or _NoRolls(),
             "rpg_session_sheet_resolver": lambda _sid: (state, sheet),
         }
         if adjudicated
         else {}
     )
+    if sequences is not None:
+        wired["rpg_sequence_service"] = sequences
     with session_factory() as s:
         store.begin_scene(
             s,

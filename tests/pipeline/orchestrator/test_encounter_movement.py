@@ -19,11 +19,13 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.orchestrator.service import EncounterMove, _moved_on
+from afterworlds.pipeline.rpg.models import AdjudicationPassResult
 from afterworlds.pipeline.rpg.spatial_turn import (
     NOT_YOUR_TURN,
     DrawnRoute,
     RouteRefused,
 )
+from afterworlds.pipeline.rpg.steps import SequenceStart
 from afterworlds.services.dnd5e_state import coordination
 from tests.pipeline.orchestrator.test_spatial_turn import (
     BY_E3,
@@ -165,6 +167,90 @@ def test_outside_an_encounter_a_move_logs_no_spend(wired: _Rig) -> None:
     result = wired.turn("I go.", DrawnRoute(squares=BY_E3))
     assert result.disposition is PipelineDisposition.DELIVERED
     assert _kinds(wired) == []
+
+
+# -- a Turn that moves and then pauses for the Sojourner --------------------
+
+
+class _Pausing:
+    """Adjudication that reads the coordination and pauses for a roll, as a
+    move-and-attack Turn does: its sequence rests on the coordination read."""
+
+    def is_adjudicable(self, sheet: object) -> bool:
+        return True
+
+    def __init__(self, session_factory: Any) -> None:
+        self._factory = session_factory
+        self.story_id: UUID | None = None
+
+    def adjudicate(self, *args: object, **kwargs: object) -> Any:
+        assert self.story_id is not None
+        with self._factory() as s:
+            read = coordination.read(s, self.story_id)
+        reads = {
+            "coordination": {
+                "revision": read.revision,
+                "document": read.document.model_dump(mode="json"),
+            }
+        }
+        start = SequenceStart(
+            sequence_id=uuid4(),
+            proposals=(),
+            reads=reads,
+            gm_cheating=False,
+            player_rolls=True,
+            records=(),
+            steps=(),
+            pause=None,  # type: ignore[arg-type]  # the orchestrator never reads it
+        )
+        return AdjudicationPassResult(
+            proposals=(), writer_views=(), coordination=read, sequence=start
+        )
+
+
+class _Sequences:
+    """Captures the sequence a paused Turn starts."""
+
+    def __init__(self) -> None:
+        self.started: list[SequenceStart] = []
+
+    def unresolved(self, story_id: UUID) -> None:
+        return None
+
+    def start(self, session: Any, start: SequenceStart, **kwargs: object) -> None:
+        self.started.append(start)
+
+
+def test_a_paused_turn_s_sequence_rests_on_the_coordination_after_its_move(
+    session_factory: Any,
+) -> None:
+    """The move commits with the announce Turn, so the sequence's saved read
+    must be the coordination that commit leaves; resuming rechecks it."""
+    sequences = _Sequences()
+    pausing = _Pausing(session_factory)
+    rig = _make_rig(
+        session_factory,
+        coordination_reader=_reader(session_factory),
+        adjudication=pausing,
+        sequences=sequences,
+    )
+    pausing.story_id = rig.story_id
+    try:
+        _seed_encounter(rig, hero_first=True)
+        result = rig.turn("I close in and swing.", DrawnRoute(squares=BY_E3))
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        assert _kinds(rig) == ["start_encounter", "begin", "move"]
+        [start] = sequences.started
+        with rig.session_factory() as s:
+            now = coordination.read(s, rig.story_id)
+        assert start.reads["coordination"] == {
+            "revision": now.revision,
+            "document": now.document.model_dump(mode="json"),
+        }
+    finally:
+        rig.orch.close()
 
 
 # -- the spend is checked against what was priced ---------------------------
