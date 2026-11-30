@@ -1354,6 +1354,9 @@ def _player_reason(stopped_by: str | None) -> str | None:
         "pit": "a hidden pit",
         "creature": "an unseen creature",
         "opportunity_attack": "an Opportunity Attack",
+        # Issue #211 M2b2, interim: a resumed move that would fall stops
+        # short, since the fall's die is not yet on the sequence's ledger.
+        "deferred": "a step this Turn can't yet resolve",
     }.get(kind, kind)
 
 

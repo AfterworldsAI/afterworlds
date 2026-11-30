@@ -52,6 +52,7 @@ from afterworlds.models.rpg import (
     DiceResult,
     EncounterEvent,
     ResolvedAdjudicationRecord,
+    RollInstructionSnapshot,
     RollProposal,
     SubjectRef,
     TurnUseRef,
@@ -92,7 +93,7 @@ from afterworlds.pipeline.rpg.config import (
     ADJUDICATION_MAX_TOKENS,
     AdjudicationConfig,
 )
-from afterworlds.pipeline.rpg.dice import DecisionRequest, RollRequest
+from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, RollRequest
 from afterworlds.pipeline.rpg.dice import decide as dice_decide
 from afterworlds.pipeline.rpg.dice import request as dice_request
 from afterworlds.pipeline.rpg.models import (
@@ -219,16 +220,85 @@ def _lapses(
     proposal: RollProposal,
     records: list[ResolvedAdjudicationRecord],
     mover: TurnCharacter,
+    kept: frozenset[int] = frozenset(),
 ) -> bool:
     """Whether *proposal*, a Reaction decision or the mover's end_turn in a
     Turn whose move triggered one, lapses: an earlier Opportunity Attack
-    changed the mover, so the move stopped before reaching it."""
+    changed the mover, so the move stopped before reaching it. *kept* are
+    the operations after which the Sojourner chose to keep going."""
     if not (_coordinated(proposal) and proposal.operation != "begin_turn"):
         return False
     if proposal.operation in _ENCOUNTER_OPERATIONS:
         return False
     ref = SubjectReference(kind="character", subject_id=mover.subject_id)
-    return reactions.stopped_by(records, ref) is not None
+    return reactions.stopped_by(records, ref, kept) is not None
+
+
+def _triggered(proposals: list[RollProposal]) -> bool:
+    """Whether the Turn's move triggered Opportunity Attacks (issue #211
+    M2b): only such a Turn carries Reaction decisions."""
+    return any(
+        p.reaction_to is not None or p.operation == Operation.DECLINE_REACTION.value
+        for p in proposals
+    )
+
+
+def _can_continue(mover: TurnCharacter) -> bool:
+    """Whether the mover could go on moving (ADR-015b 15b-45): it has Hit
+    Points left and its conditions leave it a walking Speed. A state that
+    can't be read counts as unable, so the move stops as it would without
+    the question."""
+    from afterworlds.pipeline.rpg.movement import (
+        RulesChanged,
+        profile_from_state,
+        under_conditions,
+    )
+
+    hp = mover.stored.state.hit_points
+    if hp is None or hp.current <= 0:
+        return False
+    profile = profile_from_state(str(mover.subject_id), mover.stored.state)
+    if profile is None:
+        return False
+    try:
+        limited = under_conditions(profile, mover)
+    except RulesChanged:
+        return False
+    return limited is not None and limited.walk_ft > 0
+
+
+def _keep_going(
+    dice_service: DiceService,
+    proposal: RollProposal,
+    index: int,
+    mover: TurnCharacter,
+    operation: Callable[[int, bool], AbstractContextManager[None]] | None,
+) -> bool:
+    """The Sojourner's "keep going?" after an Opportunity Attack changed
+    their character mid-move (ADR-015b 15b-45): asked as that operation's
+    decision, so a sequence pauses for it and replays it. A creature's
+    attack asks no decision, so the operation's first index is free. With
+    no decision source (no sequence can be persisted) the move stops there,
+    as before."""
+    if operation is None:
+        return False
+    with operation(index, False):
+        choice = dice_decide(
+            dice_service,
+            DecisionRequest(
+                decider=("character", str(mover.subject_id)),
+                prompt=(
+                    f"{proposal.check_label} hit you as you moved. Keep going "
+                    "along the rest of your route, or stop here?"
+                ),
+                options=(
+                    DecisionOption(reactions.KEEP_GOING, "Keep going", ()),
+                    DecisionOption(reactions.STOP_HERE, "Stop here", ()),
+                ),
+                source_refs=(reactions.KEEP_GOING_SOURCE,),
+            ),
+        )
+    return choice == reactions.KEEP_GOING
 
 
 def _encounter_checked(
@@ -579,9 +649,13 @@ class RpgAdjudicationPassService:
 
         *triggers* are the Opportunity Attacks code found the Turn's move
         triggers (issue #211 M2b; the ledger shows them to the GameMaster).
-        Each is decided, taken or declined, in their order; one that changes
-        the mover stops the move there and the later ones lapse. The result's
-        ``stopped_by`` names it.
+        Each is decided, taken or declined, in their order. After one that
+        changes the mover, the Sojourner is asked whether to keep going
+        (15b-45) when a sequence can hold the question and they can still
+        move; otherwise, or if they stop, the move stops there and the later
+        ones lapse. The result's ``stopped_by`` names it. A pause (their
+        answer, or their own saving throw) starts a sequence that holds the
+        rest of the move (issue #211 M2b2).
 
         *sequences* says whether the caller can persist a sequence (its
         action-resolution service is wired). Without one the pass behaves as
@@ -761,28 +835,16 @@ class RpgAdjudicationPassService:
         mover: SubjectReference,
         sequences: bool,
     ) -> AdjudicationPassResult:
-        """A Turn whose move triggered Opportunity Attacks, resolved whole.
+        """A Turn whose move triggered Opportunity Attacks.
 
-        It holds only Reaction decisions and the mover's end_turn, so nothing
-        in it is the Sojourner's to roll or decide: every die is a creature's
-        and no executed creature attack asks a decision. The one die that
-        could be the Sojourner's, the mover's save against an attack's rider
-        when the story's dice are player-rolled, is refused here, before any
-        die: pausing an interrupted move comes with M2b2. Any other pause
-        would mark a defect in that check and fails closed."""
-        if sequences and session_state.dice_handling is DiceHandling.PLAYER_ROLLS:
-            for p in prepared.proposals:
-                if p.reaction_to is None or p.creature_attack is None:
-                    continue
-                struck = creature_attacks.prepare(p, prepared.sheet, prepared.subjects)
-                if struck.rider_save is not None:
-                    raise AdjudicationRefusal(
-                        RefusalKind.UNSUPPORTED_CAPABILITY,
-                        f"{p.check_label!r}: its {struck.fact.entry} asks the "
-                        "mover for a saving throw the Sojourner rolls, and a "
-                        "move an Opportunity Attack interrupts cannot yet pause "
-                        "for it",
-                    )
+        Its Reaction decisions resolve in trigger order with creature dice.
+        Two things can pause it for the Sojourner (issue #211 M2b2): an
+        attack whose hit asks the mover for a saving throw the Sojourner
+        rolls, and "keep going?" after an attack changed the mover while
+        they can still move (ADR-015b 15b-45). The pause starts a sequence
+        like any other, and the result names the trigger it paused at
+        (``stopped_by``): the move goes as far as that interruption point
+        with this Turn, and the rest waits for the sequence."""
         records: list[ResolvedAdjudicationRecord] = []
         dice: DiceService = dice_service
         if sequences:
@@ -792,20 +854,53 @@ class RpgAdjudicationPassService:
                 actor=("character", str(prepared.sheet.subject_id)),
                 player_rolls=(session_state.dice_handling is DiceHandling.PLAYER_ROLLS),
             )
+        read = {
+            "subjects": tuple(prepared.subjects.values()),
+            "coordination": prepared.coordination,
+            "discovery": prepared.discovery,
+        }
         try:
             views = self.resolve_turn(
                 prepared, session_state.gm_cheating, dice, records
             )
         except PlayerInputRequired as pause:
-            raise PreflightGapError(
-                "an interrupted move's Turn asked the Sojourner for input, which "
-                "its decisions cannot need"
-            ) from pause
+            assert isinstance(dice, SequenceDice)  # only a sequence pauses
+            op = (
+                pause.roll.operation_index
+                if isinstance(pause.roll, RollInstructionSnapshot)
+                else int(pause.decision[1]) if pause.decision is not None else -1
+            )
+            if not 0 <= op < len(prepared.proposals):
+                raise PreflightGapError(
+                    "an interrupted move paused outside its operations"
+                ) from pause
+            at = prepared.proposals[op].reaction_to
+            if at is None:
+                raise PreflightGapError(
+                    "an interrupted move paused at an operation that is not an "
+                    "Opportunity Attack"
+                ) from pause
+            start = SequenceStart(
+                sequence_id=dice.sequence_id,
+                proposals=tuple(prepared.proposals),
+                reads=prepared.reads(),
+                gm_cheating=session_state.gm_cheating,
+                player_rolls=dice.player_rolls,
+                records=tuple(records),
+                steps=tuple(dice.new_steps),
+                pause=pause,
+            )
+            return usage.model_copy(
+                update={
+                    **read,
+                    "writer_views": (start.announcement(),),
+                    "sequence": start,
+                    "stopped_by": at,
+                }
+            )
         return usage.model_copy(
             update={
-                "subjects": tuple(prepared.subjects.values()),
-                "coordination": prepared.coordination,
-                "discovery": prepared.discovery,
+                **read,
                 "proposals": tuple(records),
                 "writer_views": tuple(views),
                 "stopped_by": reactions.stopped_by(records, mover),
@@ -963,6 +1058,11 @@ class RpgAdjudicationPassService:
         begun = False
         method = getattr(type(dice_service), "operation", None)
         operation = None if method is None else lambda i, h: method(dice_service, i, h)
+        # Issue #211 M2b2: the operations after which the Sojourner chose to
+        # keep moving, asked live so a sequence replays its answers.
+        triggered = _triggered(proposals)
+        mover = SubjectReference(kind="character", subject_id=sheet.subject_id)
+        kept: set[int] = set()
         for index, proposal in enumerate(proposals):
             if index < done:
                 record = records[index]
@@ -977,6 +1077,7 @@ class RpgAdjudicationPassService:
                     gm_cheating,
                     dice_service,
                     operation,
+                    frozenset(kept),
                 )
                 if document is not None and not skipped:
                     # A Cleave or follow-up attack that is not triggered takes
@@ -1030,6 +1131,15 @@ class RpgAdjudicationPassService:
             current, current_subjects = advanced(
                 current, current_subjects, record.sheet_effects
             )
+            if (
+                triggered
+                and reactions.material(record, mover)
+                and reactions.stopped_by(records[:index], mover, frozenset(kept))
+                is None
+                and _can_continue(current)
+                and _keep_going(dice_service, proposal, index, current, operation)
+            ):
+                kept.add(index)
         return views
 
     def _resolve_one(
@@ -1043,12 +1153,13 @@ class RpgAdjudicationPassService:
         gm_cheating: bool,
         dice_service: DiceService,
         operation: Callable[[int, bool], AbstractContextManager[None]] | None,
+        kept: frozenset[int] = frozenset(),
     ) -> tuple[ResolvedAdjudicationRecord, bool]:
         """One operation's record, and whether it was skipped (an extra
         attack whose trigger did not happen)."""
         sel = proposal.weapon_attack
         creature = proposal.creature_attack
-        if _lapses(proposal, records, current):
+        if _lapses(proposal, records, current, kept):
             # The move stopped at an earlier Opportunity Attack that changed
             # the mover (issue #211 M2b): no later trigger is reached, and
             # the mover's turn is not ended for them.

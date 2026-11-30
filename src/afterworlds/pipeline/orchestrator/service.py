@@ -1476,6 +1476,40 @@ class OrchestratorService:
                         ctx.pass_forward_ledger.add(
                             "rpg_movement", outcome_text(movement)
                         )
+                    if adj_result.sequence is not None:
+                        # Issue #211 M2b2: the move paused at *stop* for the
+                        # Sojourner; the sequence holds the rest of it.
+                        if movement is None or stop is None:
+                            return self._pipeline_error(
+                                intent_result,
+                                latency,
+                                turn_start,
+                                "an interrupted move paused with no stop",
+                                input_safety_result=input_safety,
+                                planner_result=planner_result,
+                            )
+                        from dataclasses import replace as _replace
+
+                        try:
+                            _rest = _spatial.continuation(
+                                _scene, triggers, movement, stop
+                            )
+                        except ValueError as exc:
+                            return self._pipeline_error(
+                                intent_result,
+                                latency,
+                                turn_start,
+                                f"the paused move could not be recorded: {exc}",
+                                input_safety_result=input_safety,
+                                planner_result=planner_result,
+                            )
+                        adj_result = adj_result.model_copy(
+                            update={
+                                "sequence": _replace(
+                                    adj_result.sequence, continuation=_rest
+                                )
+                            }
+                        )
                 if movement is not None and movement.fall is not None:
                     # Issue #211: the fall's damage and Prone are Sojourn's,
                     # audited and applied with the Turn like any roll.
@@ -1625,7 +1659,16 @@ class OrchestratorService:
                     # move's spend commits alone (15b-48).
                     self._commit_move(session, story_id, moved, writer_turn_id)
                 self._spatial.stage(
-                    session, _scene, movement, turn_id=writer_turn_id, node_id=node_id
+                    session,
+                    _scene,
+                    movement,
+                    turn_id=writer_turn_id,
+                    node_id=node_id,
+                    sequence_id=(
+                        adj_result.sequence.sequence_id
+                        if adj_result is not None and adj_result.sequence is not None
+                        else None
+                    ),
                 )
             except Exception as exc:  # noqa: BLE001
                 return self._pipeline_error(
@@ -3385,6 +3428,21 @@ class OrchestratorService:
             coordination=delivery.prepared.coordination,
             discovery=delivery.prepared.discovery,
         )
+        # Issue #211 M2b2: the rest of a move the sequence paused, walked
+        # against the map and the mover as they now stand.
+        try:
+            rest = self._remainder(story_id, delivery)
+        except Exception as exc:  # noqa: BLE001
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                f"the rest of the paused move could not be resolved: {exc}",
+                planner_skipped=True,
+            )
+        scene, movement = rest if rest is not None else (None, None)
+        if movement is not None:
+            ctx.pass_forward_ledger.add("rpg_movement", outcome_text(movement))
         if adj_result.writer_views:
             ctx.pass_forward_ledger.add(
                 "rpg_adjudication", _serialize_adj_views(adj_result)
@@ -3392,8 +3450,11 @@ class OrchestratorService:
         # The code-owned continuation frame (15b-24): system-authored, no new
         # Sojourner prose, and no mechanical fact (those are the views above).
         ctx.pass_forward_ledger.add("rpg_resume_continuation", _CONTINUATION_FRAME)
-        result = self._run_with_transaction(
-            lambda session: self._narrative_persist(
+
+        writer_turn_id = uuid4()
+
+        def _persist(session: Session) -> OrchestrationResult:
+            persisted = self._narrative_persist(
                 session,
                 ctx,
                 story_id,
@@ -3406,7 +3467,7 @@ class OrchestratorService:
                 request_risk_signal,
                 latency,
                 turn_start,
-                writer_turn_id=uuid4(),
+                writer_turn_id=writer_turn_id,
                 adj_result=adj_result,
                 rpg_session_id=bundle.session_id,
                 rpg_character_id=bundle.character_id,
@@ -3414,7 +3475,36 @@ class OrchestratorService:
                 delivery=delivery,
                 story_mode=StoryMode.RPG,
                 rpg_play_status=RpgPlayStatus.IN_PLAY,
-            ),
+                moved=_encounter_move(scene, movement),
+            )
+            if (
+                movement is None
+                or scene is None
+                or persisted.disposition is not PipelineDisposition.DELIVERED
+            ):
+                return persisted
+            assert self._spatial is not None  # noqa: S101 — set with scene
+            try:
+                self._spatial.stage(
+                    session,
+                    scene,
+                    movement,
+                    turn_id=writer_turn_id,
+                    node_id=node_id,
+                    sequence_id=sequence_id,
+                )
+            except Exception as exc:  # noqa: BLE001
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"spatial record update failed: {exc}",
+                    planner_skipped=True,
+                )
+            return persisted
+
+        result = self._run_with_transaction(
+            _persist,
             intent_result,
             latency,
             turn_start,
@@ -3424,6 +3514,87 @@ class OrchestratorService:
         )
         self._maybe_ingest_retrieval_memory(result, story_id, StoryMode.RPG)
         return result
+
+    def _remainder(
+        self, story_id: UUID, delivery: Any
+    ) -> tuple[SceneTurn, MoveOutcome] | None:
+        """The rest of the move a sequence paused (issue #211 M2b2,
+        ADR-015b 15b-41), or ``None`` when nothing is left to walk: the
+        Sojourner stopped, or a hit stopped them again.
+
+        The continuation is intent, not authority. The route from the
+        interruption point is prepared against the current map revision,
+        and the mover is priced from its state after the sequence's effects
+        (a hit that left it Prone crawls on), against the movement its
+        encounter turn has left. A later trigger's stop cuts it. A rest that
+        would fall stops on the square before the fall, since the fall's die
+        is not yet on the sequence's ledger (interim)."""
+        from dataclasses import replace
+
+        from afterworlds.pipeline.rpg.movement import planned
+        from afterworlds.pipeline.rpg.spatial_turn import (
+            DrawnRoute,
+            price_character,
+        )
+        from afterworlds.services.dnd5e_state.turn import advanced
+
+        continuation = delivery.continuation
+        if continuation is None:
+            return None
+        squares, stop = continuation.remaining(delivery.stopped_by)
+        if len(squares) < 2 or stop == 0:
+            return None
+        if self._spatial is None:
+            raise RuntimeError("no spatial service is wired")
+        scene = self._spatial.prepare(
+            story_id,
+            "",
+            DrawnRoute(
+                squares=squares,
+                dash=continuation.dash,
+                disengage=continuation.disengage,
+            ),
+        )
+        if scene is None or scene.mover is None or scene.intent is None:
+            raise RuntimeError("the paused move's map or mover is gone")
+        intent = scene.intent
+        prepared = delivery.prepared
+        after, _ = advanced(
+            prepared.sheet,
+            dict(prepared.subjects),
+            tuple(e for r in delivery.records for e in r.sheet_effects),
+        )
+        priced = price_character(after)
+        if priced is None:
+            raise RuntimeError("the mover can't be priced after the sequence")
+        profile, rules = priced
+        mover = replace(
+            scene.mover,
+            profile=replace(
+                profile,
+                token_id=scene.mover.profile.token_id,
+                spent_ft=scene.mover.profile.spent_ft,
+            ),
+            rules=rules,
+        )
+        scene = replace(scene, mover=mover)
+        at = None if stop is None else (stop, str(delivery.stopped_by))
+        try:
+            outcome = self._spatial.resolve(scene, dice=_NoFallDice(), stop=at)
+        except _FallAhead:
+            _, travelled = planned(
+                scene.truth, scene.player, mover.profile, mover.rules, intent
+            )
+            if len(travelled) < 3:
+                return None
+            outcome = self._spatial.resolve(
+                scene,
+                dice=_NoFallDice(),
+                stop=(len(travelled) - 2, "deferred:fall"),
+            )
+        if outcome is None:
+            return None
+        return scene, outcome
 
     # ------------------------------------------------------------------
     # OOC path
@@ -5203,6 +5374,18 @@ def _encounter_move(
     if subject is None:
         return None
     return EncounterMove(subject, movement.movement_spent_ft, scene.spent_ft)
+
+
+class _FallAhead(Exception):  # noqa: N818 — a signal, not an error
+    """A resumed move reached a fall (issue #211 M2b2, interim)."""
+
+
+class _NoFallDice:
+    """The dice a resumed move walks with: its only roll is a fall, which
+    stops it short instead (the die is not yet on the sequence's ledger)."""
+
+    def roll(self, expression: str) -> Any:
+        raise _FallAhead(expression)
 
 
 def _edges_committed(

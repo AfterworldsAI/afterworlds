@@ -78,6 +78,7 @@ __all__ = [
     "AcceptedRoll",
     "NewStep",
     "SequenceDice",
+    "MoveContinuation",
     "SequenceStart",
     "decision_view",
     "roll_view",
@@ -455,6 +456,58 @@ class CompletedSequence:
 
 
 @dataclass(frozen=True)
+class MoveContinuation:
+    """The unfinished part of a move a sequence paused (ADR-015b 15b-41,
+    issue #211 M2b2): the Sojourner's ordinary move, as intent only. The
+    move's squares are its planned travelled squares; it went as far as
+    ``paused_at`` (the paused trigger's interruption point) with the
+    announce Turn. Each trigger on the route is named with its step, so the
+    rest of the move is cut where a later one stopped it. Resume walks the
+    rest against the state as it then stands; it never replays it."""
+
+    mover_token: str
+    travelled: tuple[str, ...]
+    paused_at: int
+    triggers: tuple[tuple[str, int], ...]
+    dash: bool = False
+    disengage: bool = False
+    kind: str = "ordinary"
+
+    def dump(self) -> dict[str, Any]:
+        return {
+            "mover_token": self.mover_token,
+            "travelled": list(self.travelled),
+            "paused_at": self.paused_at,
+            "triggers": [list(t) for t in self.triggers],
+            "dash": self.dash,
+            "disengage": self.disengage,
+            "kind": self.kind,
+        }
+
+    @classmethod
+    def load(cls, data: dict[str, Any]) -> MoveContinuation:
+        return cls(
+            mover_token=str(data["mover_token"]),
+            travelled=tuple(str(s) for s in data["travelled"]),
+            paused_at=int(data["paused_at"]),
+            triggers=tuple((str(t), int(i)) for t, i in data["triggers"]),
+            dash=bool(data["dash"]),
+            disengage=bool(data["disengage"]),
+            kind=str(data["kind"]),
+        )
+
+    def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:
+        """The squares still to move, from the interruption point, and the
+        index among them where a later trigger stopped the move (``None``
+        when it runs on). A stop at the paused trigger itself leaves nothing
+        to move (index 0)."""
+        rest = self.travelled[self.paused_at :]
+        if stopped_by is None:
+            return rest, None
+        return rest, max(0, dict(self.triggers)[stopped_by] - self.paused_at)
+
+
+@dataclass(frozen=True)
 class SequenceStart:
     """A turn whose resolution paused for the Sojourner (CRD Issue 15b):
     everything the announce transaction persists as a new sequence. Nothing
@@ -472,6 +525,8 @@ class SequenceStart:
     #: Backend dice drawn before the pause, in order.
     steps: tuple[NewStep, ...]
     pause: PlayerInputRequired
+    #: The move the pause interrupted (issue #211 M2b2), if any.
+    continuation: MoveContinuation | None = None
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,

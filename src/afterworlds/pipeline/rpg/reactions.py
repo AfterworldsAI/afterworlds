@@ -72,6 +72,9 @@ __all__ = [
     "material",
     "opportunity_triggers",
     "stopped_by",
+    "KEEP_GOING",
+    "KEEP_GOING_SOURCE",
+    "STOP_HERE",
     "trigger_id",
 ]
 
@@ -458,6 +461,14 @@ def _check(
         )
 
 
+#: The Sojourner's "keep going?" after an Opportunity Attack changed their
+#: character mid-move (ADR-015b 15b-45, issue #211 M2b2): Afterworlds
+#: interaction policy, not an SRD rule, so its source names the decision.
+KEEP_GOING = "keep_going"
+STOP_HERE = "stop"
+KEEP_GOING_SOURCE = "adr-015b.15b-45.keep_going"
+
+
 def material(record: ResolvedAdjudicationRecord, mover: SubjectReference) -> bool:
     """Whether *record* is a taken Opportunity Attack that changed the
     mover's sheet: hit points or a condition. The move stops there. The
@@ -475,10 +486,15 @@ def material(record: ResolvedAdjudicationRecord, mover: SubjectReference) -> boo
 def stopped_by(
     records: tuple[ResolvedAdjudicationRecord, ...] | list[ResolvedAdjudicationRecord],
     mover: SubjectReference,
+    kept: frozenset[int] | set[int] = frozenset(),
 ) -> str | None:
     """The trigger the move stopped at: the first material Opportunity
-    Attack, or ``None`` when the move completes."""
-    for record in records:
+    Attack after which the Sojourner did not keep going (*kept*: those
+    operations' indices, ADR-015b 15b-45), or ``None`` when the move
+    completes."""
+    for index, record in enumerate(records):
+        if index in kept:
+            continue
         if material(record, mover):
             assert record.reaction is not None
             return record.reaction.trigger_id

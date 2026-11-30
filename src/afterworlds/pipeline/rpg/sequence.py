@@ -42,6 +42,7 @@ from uuid import UUID, uuid4
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from afterworlds.models.dnd5e_state import SubjectReference
 from afterworlds.models.enums import (
     ActionResolutionStatus,
     ResolvedStepKind,
@@ -71,6 +72,7 @@ from afterworlds.models.rpg import (
     SheetEffect,
 )
 from afterworlds.pipeline.rpg import dice as dice_engine
+from afterworlds.pipeline.rpg import reactions
 from afterworlds.pipeline.rpg.capability import ADAPTER_VERSION, AdjudicationRefusal
 from afterworlds.pipeline.rpg.models import (
     ActionAdjustmentIneligibleError,
@@ -96,6 +98,7 @@ from afterworlds.pipeline.rpg.steps import (
     AcceptedDecision,
     AcceptedRoll,
     CompletedSequence,
+    MoveContinuation,
     NewStep,
     SequenceDice,
     SequenceStart,
@@ -173,6 +176,11 @@ class Delivery:
     events: tuple[ActionResolutionEvent, ...]
     prepared: PreparedTurn
     revision: int
+    #: The move the sequence paused (issue #211 M2b2), if any, and where it
+    #: stopped: the trigger whose hit the Sojourner did not keep going past,
+    #: or ``None`` when the rest of the route is theirs to walk.
+    continuation: MoveContinuation | None = None
+    stopped_by: str | None = None
 
 
 @dataclass
@@ -192,10 +200,14 @@ class _Plan:
     player_rolls: bool
     revisions: dict[str, int] = field(default_factory=dict)
     pending_decision: tuple[int, int] | None = None
+    continuation: MoveContinuation | None = None
 
     def dump(self) -> str:
         return _dump(
             {
+                "continuation": (
+                    None if self.continuation is None else self.continuation.dump()
+                ),
                 "proposals": [p.model_dump(mode="json") for p in self.proposals],
                 "gm_cheating": self.gm_cheating,
                 "player_rolls": self.player_rolls,
@@ -210,7 +222,9 @@ class _Plan:
     def load(cls, raw: str) -> _Plan:
         data = json.loads(raw)
         pending = data.get("pending_decision")
+        moved = data.get("continuation")
         return cls(
+            continuation=None if moved is None else MoveContinuation.load(moved),
             proposals=[RollProposal.model_validate(p) for p in data["proposals"]],
             gm_cheating=bool(data["gm_cheating"]),
             player_rolls=bool(data["player_rolls"]),
@@ -420,6 +434,7 @@ class ActionResolutionService:
             proposals=list(start.proposals),
             gm_cheating=start.gm_cheating,
             player_rolls=start.player_rolls,
+            continuation=start.continuation,
         )
         row = ActionResolutionSequenceORM(
             sequence_id=str(start.sequence_id),
@@ -724,7 +739,19 @@ class ActionResolutionService:
                 for x in json.loads(e.provisional_effects_json)
             ),
         )
-        return Delivery(bundle, records, events, prepared, identity[3])
+        continuation, stopped_by = plan.continuation, None
+        if continuation is not None:
+            mover = SubjectReference(kind="character", subject_id=identity[1])
+            stopped_by = reactions.stopped_by(records, mover, _kept(events))
+        return Delivery(
+            bundle,
+            records,
+            events,
+            prepared,
+            identity[3],
+            continuation=continuation,
+            stopped_by=stopped_by,
+        )
 
     def complete(self, session: Session, delivery: Delivery, turn_id: UUID) -> None:
         """Inside the delivery transaction: the final ``rpg_roll_audit`` rows
@@ -1459,6 +1486,22 @@ def _append(
         )
     )
     session.flush()
+
+
+def _kept(events: tuple[ActionResolutionEvent, ...]) -> frozenset[int]:
+    """The operations after which the Sojourner chose to keep moving: the
+    answers to "keep going?" (issue #211 M2b2), each recorded on the
+    operation whose hit asked it."""
+    kept = set()
+    for event in events:
+        payload = event.payload
+        if not isinstance(payload, MechanicalDecisionEventPayload):
+            continue
+        if payload.decision_snapshot.source_rule_refs != (reactions.KEEP_GOING_SOURCE,):
+            continue
+        if payload.accepted_decision_option_id == reactions.KEEP_GOING:
+            kept.add(int(json.loads(event.mechanical_provenance)["operation_index"]))
+    return frozenset(kept)
 
 
 def _ledger_records(

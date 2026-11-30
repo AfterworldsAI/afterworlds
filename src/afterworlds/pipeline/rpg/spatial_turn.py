@@ -70,6 +70,7 @@ from afterworlds.pipeline.rpg.reactions import (
     creature_tokens,
     opportunity_triggers,
 )
+from afterworlds.pipeline.rpg.steps import MoveContinuation
 from afterworlds.services.dnd5e_state.coordination import EdgeRefused, spent_ft
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
@@ -448,9 +449,10 @@ class SpatialTurnService:
                 "note": (
                     "This move triggers the Opportunity Attacks below. Decide "
                     "each: its reactor's creature_attack with reaction_to, or "
-                    "decline_reaction. One that hits stops the move at its "
-                    "interruption_point. A creature takes at most one of its "
-                    "triggers; once it takes one, its later ones need no "
+                    "decline_reaction. After one that hits, the Sojourner "
+                    "chooses whether to keep going; if they stop, the move "
+                    "ends at its interruption_point. A creature takes at most "
+                    "one of its triggers; once it takes one, its later ones need no "
                     "decision."
                 ),
                 "opportunity_attacks": [t.ledger() for t in triggers],
@@ -463,11 +465,12 @@ class SpatialTurnService:
         scene: SceneTurn,
         *,
         dice: DiceService,
-        stop: OpportunityTrigger | None = None,
+        stop: OpportunityTrigger | tuple[int, str] | None = None,
     ) -> MoveOutcome | None:
         """Resolve the intended move against the true scene; ``None`` when
         the Turn has no move. *stop* is the Opportunity Attack that changed
-        the mover: the move ends at its interruption point."""
+        the mover: the move ends at its interruption point (or a travelled
+        index and the reason it ends there)."""
         if scene.intent is None or scene.mover is None:
             return None
         return resolve(
@@ -479,7 +482,46 @@ class SpatialTurnService:
             dice=dice,
             roller=scene.mover.roller,
             revision=scene.revision.revision,
-            stop=(stop.step, stop.trigger_id) if stop is not None else None,
+            stop=(
+                (stop.step, stop.trigger_id)
+                if isinstance(stop, OpportunityTrigger)
+                else stop
+            ),
+        )
+
+    @staticmethod
+    def continuation(
+        scene: SceneTurn,
+        triggers: tuple[OpportunityTrigger, ...],
+        outcome: MoveOutcome,
+        paused: OpportunityTrigger,
+    ) -> MoveContinuation:
+        """The rest of a move a sequence paused at *paused* (issue #211
+        M2b2, ADR-015b 15b-41): its planned squares, where *outcome* left
+        the mover (the interruption point, or the square it stepped back
+        to), and every trigger's step."""
+        assert scene.intent is not None and scene.mover is not None
+        _, travelled = planned(
+            scene.truth,
+            scene.player,
+            scene.mover.profile,
+            scene.mover.rules,
+            scene.intent,
+        )
+        at = [
+            i
+            for i, square in enumerate(travelled[: paused.step + 1])
+            if square == outcome.final_square
+        ]
+        if not at:
+            raise ValueError("the paused move ended off its own route")
+        return MoveContinuation(
+            mover_token=scene.mover.profile.token_id,
+            travelled=tuple(coords.label(s) for s in travelled),
+            paused_at=at[-1],
+            triggers=tuple((t.trigger_id, t.step) for t in triggers),
+            dash=scene.intent.dash,
+            disengage=scene.intent.disengage,
         )
 
     @staticmethod
@@ -505,9 +547,12 @@ class SpatialTurnService:
         *,
         turn_id: UUID,
         node_id: UUID | None = None,
+        sequence_id: UUID | None = None,
     ) -> Revision | None:
         """Stage the next revision in the Turn's transaction. Raises
-        ``UpdateRefused`` when the record moved on since preparation."""
+        ``UpdateRefused`` when the record moved on since preparation.
+        *sequence_id* names the sequence that holds a paused move (ADR-015b
+        15b-40)."""
         updates = self.updates_for(scene, outcome)
         if not updates:
             return None
@@ -519,6 +564,7 @@ class SpatialTurnService:
             now=self._clock(),
             turn_id=turn_id,
             node_id=node_id,
+            sequence_id=sequence_id,
         )
 
 
