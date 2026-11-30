@@ -165,6 +165,10 @@ class ActionResolutionSequenceORM(Base):
             unique=True,
             sqlite_where=sa.text("status IN ('active', 'ready_for_narration')"),
         ),
+        sa.CheckConstraint(
+            "delivered_through >= 0",
+            name="ck_action_resolution_sequences_delivered_through",
+        ),
     )
 
     sequence_id: Mapped[str] = mapped_column(sa.String(36), primary_key=True)
@@ -213,6 +217,11 @@ class ActionResolutionSequenceORM(Base):
     updated_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
     schema_version: Mapped[int] = mapped_column(
         sa.Integer, nullable=False, server_default="1"
+    )
+    #: How many resolved operations a delivered Turn already applied
+    #: (ADR-015b 15b-50 checkpoints); 0 until the first checkpoint.
+    delivered_through: Mapped[int] = mapped_column(
+        sa.Integer, nullable=False, server_default="0", default=0
     )
 
 

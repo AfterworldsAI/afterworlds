@@ -93,6 +93,7 @@ __all__ = [
     "LanguageGrant",
     "OptionChoice",
     "OriginSelection",
+    "ReactionSpent",
     "RecordChoice",
     "RestAnchors",
     "SavingThrowGrant",
@@ -958,6 +959,20 @@ class InitiativeEntry(_Model):
     total: int
 
 
+class ReactionSpent(_Model):
+    """A Reaction a combatant took (ADR-015b 15b-42, 15b-48): spent until the
+    start of its own next turn (``glossary.reaction`` › ``reaction``)."""
+
+    subject: SubjectReference
+    ends: TurnBoundEnd
+
+    @model_validator(mode="after")
+    def _until_its_next_turn(self) -> Self:
+        if self.ends.boundary != "start" or self.ends.of != self.subject:
+            raise ValueError("a Reaction is spent until the start of its taker's turn")
+        return self
+
+
 class Encounter(_Model):
     """A story's encounter state (ADR-015b 15b-48, issue #211 M2).
 
@@ -965,8 +980,9 @@ class Encounter(_Model):
     already settled and recorded when combat started. ``upcoming`` is the
     index in ``order`` of the combatant whose turn is next, and ``round`` the
     round that turn belongs to. ``movement_spent_ft`` is what the active
-    turn's subject has moved in it. Holds no Hit Points, conditions or
-    effects.
+    turn's subject has moved in it. ``reactions_spent`` holds each Reaction
+    taken and not yet renewed by its taker's next turn. Holds no Hit Points,
+    conditions or effects.
     """
 
     encounter_id: UUID
@@ -974,6 +990,7 @@ class Encounter(_Model):
     upcoming: int = Field(default=0, ge=0)
     round: int = Field(default=1, ge=1)
     movement_spent_ft: int = Field(default=0, ge=0)
+    reactions_spent: tuple[ReactionSpent, ...] = ()
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -987,7 +1004,15 @@ class Encounter(_Model):
             raise ValueError("the Initiative order runs from highest total down")
         if self.upcoming >= len(self.order):
             raise ValueError("the upcoming combatant is a place in the order")
+        spenders = [r.subject for r in self.reactions_spent]
+        if len(set(spenders)) != len(spenders):
+            raise ValueError("a combatant has one Reaction to spend")
+        if not set(spenders) <= set(subjects):
+            raise ValueError("only a combatant in the order spends a Reaction")
         return self
+
+    def reaction_spent(self, subject: SubjectReference) -> bool:
+        return any(r.subject == subject for r in self.reactions_spent)
 
     @property
     def next_subject(self) -> SubjectReference:
@@ -995,14 +1020,20 @@ class Encounter(_Model):
 
     def advanced(self) -> Encounter:
         """After the upcoming combatant's turn begins: the next one is up,
-        wrapping to a new round, and no movement is spent yet."""
+        wrapping to a new round, no movement is spent yet, and the starting
+        combatant has its Reaction again."""
         following = self.upcoming + 1
         wrapped = following == len(self.order)
+        starting = self.next_subject
         return self.model_copy(
             update={
                 "upcoming": 0 if wrapped else following,
                 "round": self.round + 1 if wrapped else self.round,
                 "movement_spent_ft": 0,
+                # Its Reaction comes back at the start of its turn.
+                "reactions_spent": tuple(
+                    r for r in self.reactions_spent if r.subject != starting
+                ),
             }
         )
 
@@ -1025,7 +1056,14 @@ class Encounter(_Model):
         elif upcoming == len(order):
             upcoming, round_ = 0, round_ + 1
         return self.model_copy(
-            update={"order": order, "upcoming": upcoming, "round": round_}
+            update={
+                "order": order,
+                "upcoming": upcoming,
+                "round": round_,
+                "reactions_spent": tuple(
+                    r for r in self.reactions_spent if r.subject != subject
+                ),
+            }
         )
 
 
