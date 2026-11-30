@@ -1350,7 +1350,63 @@ def _player_reason(stopped_by: str | None) -> str | None:
     if stopped_by is None:
         return None
     kind = stopped_by.split(":", 1)[0]
-    return {"pit": "a hidden pit", "creature": "an unseen creature"}.get(kind, kind)
+    return {
+        "pit": "a hidden pit",
+        "creature": "an unseen creature",
+        "opportunity_attack": "an Opportunity Attack",
+    }.get(kind, kind)
+
+
+def planned(
+    truth: Snapshot,
+    player: Snapshot,
+    profile: MoverProfile,
+    rules: MovementRules,
+    intent: MoveIntent,
+) -> tuple[Walk, tuple[Square, ...]]:
+    """The walk *intent* makes and every square it passes, from where it
+    starts, jumped ones included. Deterministic and dice-free: only a fall
+    at its end rolls, in :func:`resolve` (issue #211 M2b checks Opportunity
+    Attack triggers on these squares before any die)."""
+    # What the mover could have known refuses the route first (the server
+    # pre-checks the same preview); hidden things only stop it.
+    w = walk(player, player, profile, rules, intent)
+    if w.refused is None:
+        w = walk(truth, player, profile, rules, intent)
+    mover = truth.token(profile.token_id)
+    start = (
+        mover.square
+        if mover is not None and mover.square is not None
+        else intent.route[0]
+    )
+    if w.refused is not None:
+        return w, (start,)
+    return w, (start, *(sq for s in w.steps for sq in (*s.through, s.square)))
+
+
+def opened_doors(w: Walk) -> tuple[tuple[int, str], ...]:
+    """Each door *w* opens, with the travelled square (see :func:`planned`)
+    from which it stands open: the square the mover opens it from."""
+    out: list[tuple[int, str]] = []
+    position = 0
+    for s in w.steps:
+        if s.door_opened is not None:
+            out.append((position, s.door_opened))
+        position += len(s.through) + 1
+    return tuple(out)
+
+
+def steps_through(w: Walk, index: int) -> int:
+    """How many of *w*'s steps end at or before travelled square *index*: a
+    move stopped there. A square passed over mid-jump stops it at the
+    take-off square."""
+    position, count = 0, 0
+    for s in w.steps:
+        position += len(s.through) + 1
+        if position > index:
+            break
+        count += 1
+    return count
 
 
 def resolve(
@@ -1363,23 +1419,45 @@ def resolve(
     dice: DiceService,
     roller: tuple[str, str],
     revision: int,
+    stop: tuple[int, str] | None = None,
 ) -> MoveOutcome:
     """Resolve *intent* against the true scene and return the outcome with
-    the typed updates to stage with the Turn."""
-    # What the mover could have known refuses the route first (the server
-    # pre-checks the same preview); hidden things only stop it.
-    w = walk(player, player, profile, rules, intent)
-    if w.refused is None:
-        w = walk(truth, player, profile, rules, intent)
-    mover = truth.token(profile.token_id)
-    start = (
-        mover.square
-        if mover is not None and mover.square is not None
-        else intent.route[0]
-    )
-    # Every square passed over, jumped ones included: the record only saves a
-    # move made of adjacent steps.
-    travelled = (start, *(sq for s in w.steps for sq in (*s.through, s.square)))
+    the typed updates to stage with the Turn.
+
+    *stop* ``(index, by)`` ends the move at travelled square *index* (see
+    :func:`planned`), stopped by *by*: an Opportunity Attack that changed
+    the mover (issue #211 M2b). Where the mover cannot end there (an ally's
+    space), it ends on the last square before it where it fits. A door the
+    mover opens from a square up to the interruption point stays open, since
+    the attack comes as the mover leaves the reach, after it opened the door;
+    reveals and a fall happen only on the steps it still takes."""
+    w, travelled = planned(truth, player, profile, rules, intent)
+    start = travelled[0]
+    doors = tuple(s.door_opened for s in w.steps if s.door_opened is not None)
+    if stop is not None and w.refused is None:
+        if not 0 <= stop[0] < len(travelled) - 1:
+            # A trigger is a square the move goes on from, never its last.
+            raise ValueError(f"stop {stop[0]} is not a square the move leaves")
+        # The doors the interruption point's scene has open, as
+        # reactions.opportunity_triggers judged sight with them.
+        doors = tuple(d for i, d in opened_doors(w) if i <= stop[0])
+        kept = steps_through(w, stop[0])
+        # It ends on the last square passed where the mover fits, as a hidden
+        # thing's stop does: passing an ally is fine, ending on one is not.
+        mover = truth.token(profile.token_id)
+        assert mover is not None  # noqa: S101 — planned found the mover
+        while kept and footprint_free(truth, mover, w.steps[kept - 1].square):
+            kept -= 1
+        w = replace(
+            w,
+            steps=w.steps[:kept],
+            stopped_by=stop[1],
+            stopped_at=w.steps[kept - 1].square if kept else start,
+            pit_id=None,
+        )
+        # Every square passed over, jumped ones included: the record only
+        # saves a move made of adjacent steps.
+        travelled = (start, *(sq for s in w.steps for sq in (*s.through, s.square)))
     if w.refused is not None:
         return MoveOutcome(
             token_id=profile.token_id,
@@ -1400,14 +1478,11 @@ def resolve(
     updates: list[SpatialUpdate] = []
     # A door the route opens is opened first: the record refuses a step
     # through a closed door, and updates apply in order.
-    for s in w.steps:
-        if s.door_opened is not None:
-            updates.append(
-                SetFeatureState(
-                    base_revision=revision, feature_id=s.door_opened, state="open"
-                )
-            )
-            consequences.append(Consequence(kind="door_opened", detail=s.door_opened))
+    for door in doors:
+        updates.append(
+            SetFeatureState(base_revision=revision, feature_id=door, state="open")
+        )
+        consequences.append(Consequence(kind="door_opened", detail=door))
     if len(travelled) > 1:
         updates.append(
             MoveToken(
@@ -1429,7 +1504,7 @@ def resolve(
         landed, fall = _fall(pit.depth_ft, rules, dice, roller)
         consequences.extend(landed)
         citations.extend([CITATIONS["fall_damage"], CITATIONS["prone_on_landing"]])
-    if w.stopped_by is not None and w.pit_id is None:
+    if w.stopped_by is not None and w.pit_id is None and stop is None:
         # Found before the mover reached it: revealed, nothing fallen into.
         thing = w.stopped_by.split(":", 1)[1]
         updates.append(SetHidden(base_revision=revision, thing_id=thing, hidden=False))

@@ -52,8 +52,12 @@ __all__ = [
 #: CRD Issue 15b: the contest operation is added and every operation's dice
 #: may be the Sojourner's (an action-resolution sequence). No other governing
 #: set or fingerprint moved.
-MANIFEST_VERSION = "15b-manifest-6"
-ADAPTER_VERSION = "15b-d20-6"
+#: Issue #211 M2b (ADR-015b 15b-42, 15b-44): a GameMaster creature's
+#: Opportunity Attack on the Sojourner's move is a ``creature_attack`` that
+#: takes a code-checked trigger, and ``decline_reaction`` declines one; the
+#: creature attack's fingerprint moves with the Reaction procedure.
+MANIFEST_VERSION = "15b-manifest-7"
+ADAPTER_VERSION = "15b-d20-7"
 
 
 class RefusalKind(StrEnum):
@@ -101,6 +105,7 @@ class Operation(StrEnum):
     START_ENCOUNTER = "start_encounter"
     END_ENCOUNTER = "end_encounter"
     LEAVE_ENCOUNTER = "leave_encounter"
+    DECLINE_REACTION = "decline_reaction"
 
 
 class CapabilityStatus(StrEnum):
@@ -292,6 +297,15 @@ _ECONOMY_PROCEDURE: tuple[tuple[str, str], ...] = (
 #: the fingerprint (incompatible certification).
 CONTEST_COMPONENT: tuple[str, str] = ("play.d20_tests", "contest")
 _CONTEST_PROCEDURE: tuple[tuple[str, str], ...] = (CONTEST_COMPONENT,)
+#: An Opportunity Attack (issue #211 M2b, ADR-015b 15b-42): the attack a
+#: Reaction allows, one Reaction until its taker's next turn, the default
+#: reach the move leaves, and Disengage's exemption (pipeline/rpg/reactions.py).
+_REACTION_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.opportunity_attacks", "opportunity_attack"),
+    ("glossary.reaction", "reaction"),
+    ("glossary.reach", "default_reach"),
+    ("glossary.disengage", "no_opportunity_attacks"),
+)
 
 #: Actor-turn edges (contract G1): the turn structure they mark.
 _TURN_PROCEDURE: tuple[tuple[str, str], ...] = (
@@ -526,11 +540,14 @@ MANIFEST: dict[Operation, Capability] = {
             "clause (creature_clauses.py); damage under Advantage or Bloodied; "
             "usage limits and Recharge; Multiattack with replacements; a save's "
             "creature-type and Elf exclusions from the target's accepted type "
-            "(C8): a spared target takes the damage and makes no save. Not "
-            "executed (refused): speed changes, forced movement, legendary "
-            "actions, a type or species not established (creature_types.py)"
+            "(C8): a spared target takes the damage and makes no save; as an "
+            "Opportunity Attack (issue #211 M2b), one melee entry at the "
+            "trigger's reach against the mover, spending the creature's "
+            "Reaction instead of an action. Not executed (refused): speed "
+            "changes, forced movement, legendary actions, a type or species not "
+            "established (creature_types.py)"
         ),
-        fingerprint="26b90a5a9df851f99cf97b100ce9384a42adefaea83ea01e9e4e3ec75c7a3ecd",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="259d71a33f6ed10a16a7bfede3a03c394bb53af0d860771a48cf0733abf1e5b6",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SAVE_EFFECT: Capability(
         Operation.CREATURE_SAVE_EFFECT,
@@ -631,6 +648,19 @@ MANIFEST: dict[Operation, Capability] = {
         ),
         fingerprint="0683da892ee1d09afd217a94d40d3ca78be3741fa48c76f54ec507b16993fd8e",  # noqa: E501  # pragma: allowlist secret
     ),
+    Operation.DECLINE_REACTION: Capability(
+        Operation.DECLINE_REACTION,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "an Opportunity Attack trigger the scene lists, checked in code "
+            "(reactions.py), for a creature the GameMaster controls"
+        ),
+        effects=(
+            "the GameMaster's decision recorded with the Turn, no die rolled; "
+            "the Reaction is not spent and the move goes on"
+        ),
+        fingerprint="748b556e71bca9d2caac0cab17d8edd1d5d1b797239380f212dd3c92fe9a41c1",  # noqa: E501  # pragma: allowlist secret
+    ),
 }
 
 #: Explicit exclusions (unsupported capability, never coverage).
@@ -650,6 +680,11 @@ EXCLUSIONS: tuple[str, ...] = (
     "a combatant joining an encounter already under way, and Initiative ties "
     "among characters",
     "ammunition recovery after a fight (the source rule is kept, not executed)",
+    # Issue #211 M2b executes a GameMaster creature's Opportunity Attack on
+    # the Sojourner's ordinary move; the rest of ADR-015b Group 18 follows.
+    "Reactions other than a GameMaster creature's Opportunity Attack on the "
+    "Sojourner's move (the Sojourner's own, Ready, spell and feature "
+    "Reactions), and acting after an interrupted move in the same Turn",
 )
 
 
@@ -716,6 +751,7 @@ def _governing(
             *_ECONOMY_PROCEDURE,
             *_BLOODIED_PROCEDURE,
             *_CREATURE_TYPES,
+            *_REACTION_PROCEDURE,
         ),
         Operation.CREATURE_SPECIES: _CREATURE_TYPES[:-1],
         Operation.CONTEST: (*_CONTEST_PROCEDURE, *_ECONOMY_PROCEDURE),
@@ -724,6 +760,7 @@ def _governing(
         Operation.START_ENCOUNTER: _ENCOUNTER_PROCEDURE,
         Operation.END_ENCOUNTER: _ENCOUNTER_END_PROCEDURE,
         Operation.LEAVE_ENCOUNTER: _ENCOUNTER_END_PROCEDURE,
+        Operation.DECLINE_REACTION: _REACTION_PROCEDURE,
     }.get(operation, ())
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):

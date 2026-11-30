@@ -13,7 +13,9 @@ import sqlalchemy as sa
 from afterworlds.models.dnd5e_state import (
     Encounter,
     InitiativeEntry,
+    ReactionSpent,
     SubjectReference,
+    TurnBoundEnd,
     TurnCoordination,
 )
 from afterworlds.persistence.orm.dnd5e_state import RpgTurnEdgeORM
@@ -23,9 +25,11 @@ from afterworlds.services.dnd5e_state.coordination import (
     apply_edge,
     end_encounter,
     leave,
+    reaction_spent,
     record_move,
     spent_ft,
     start_encounter,
+    take_reaction,
 )
 from tests.services.dnd5e_state.conftest import NOW, Table, new_story
 
@@ -266,3 +270,85 @@ def test_the_log_refuses_an_encounter_event_without_its_payload(
             )
         )
         session.flush()
+
+
+def test_a_reaction_is_spent_until_the_start_of_its_taker_s_next_turn() -> None:
+    """15b-42, 15b-48: one Reaction, on anyone's turn, renewed when its
+    taker's own turn begins (``TurnBoundEnd(start, of=reactor)``)."""
+    doc = _turn(_started(), GOBLIN)
+    doc, event = take_reaction(doc, FIGHTER)  # on the goblin's turn
+    assert (event.kind, event.subject, event.payload) == ("reaction", FIGHTER, None)
+    assert reaction_spent(doc, FIGHTER) and not reaction_spent(doc, WOLF)
+    assert doc.encounter is not None
+    assert doc.encounter.reactions_spent == (
+        ReactionSpent(subject=FIGHTER, ends=TurnBoundEnd(boundary="start", of=FIGHTER)),
+    )
+    with pytest.raises(EdgeRefused, match="already took its Reaction"):
+        take_reaction(doc, FIGHTER)
+    doc = _end(doc, GOBLIN)
+    doc = _turn(doc, FIGHTER)  # its turn starts: the Reaction is back
+    assert not reaction_spent(doc, FIGHTER)
+    doc, _ = take_reaction(doc, FIGHTER)  # and can be spent on its own turn
+    doc, _ = take_reaction(doc, GOBLIN)
+    doc = _end(doc, FIGHTER)
+    doc = _turn(doc, WOLF)  # another's turn renews nothing
+    assert reaction_spent(doc, FIGHTER) and reaction_spent(doc, GOBLIN)
+
+
+def test_a_reaction_needs_an_encounter_and_a_combatant() -> None:
+    with pytest.raises(EdgeRefused, match="only in an encounter"):
+        take_reaction(TurnCoordination(), FIGHTER)
+    assert not reaction_spent(TurnCoordination(), FIGHTER)
+    stranger = SubjectReference(kind="creature", subject_id=uuid4())
+    with pytest.raises(EdgeRefused, match="not in the Initiative order"):
+        take_reaction(_started(), stranger)
+
+
+def test_leaving_or_ending_the_encounter_clears_a_spent_reaction() -> None:
+    doc, _ = take_reaction(_started(), WOLF)
+    doc, _ = leave(doc, WOLF)
+    assert doc.encounter is not None and doc.encounter.reactions_spent == ()
+    doc, _ = take_reaction(doc, GOBLIN)
+    doc, _ = end_encounter(doc)
+    assert doc.encounter is None
+
+
+def test_a_spent_reaction_is_a_combatant_s_and_only_once() -> None:
+    spent = ReactionSpent(
+        subject=GOBLIN, ends=TurnBoundEnd(boundary="start", of=GOBLIN)
+    )
+    with pytest.raises(ValueError, match="one Reaction"):
+        Encounter(encounter_id=EID, order=ORDER, reactions_spent=(spent, spent))
+    stranger = SubjectReference(kind="creature", subject_id=uuid4())
+    with pytest.raises(ValueError, match="combatant in the order"):
+        Encounter(
+            encounter_id=EID,
+            order=ORDER,
+            reactions_spent=(
+                ReactionSpent(
+                    subject=stranger, ends=TurnBoundEnd(boundary="start", of=stranger)
+                ),
+            ),
+        )
+    with pytest.raises(ValueError, match="until the start"):
+        ReactionSpent(subject=GOBLIN, ends=TurnBoundEnd(boundary="end", of=GOBLIN))
+
+
+def test_a_reaction_commits_logs_and_replays(table: Table) -> None:
+    with table.factory() as session:
+        story = new_story(session)
+        session.commit()
+    with table.factory() as session:
+        read = coordination.read(session, story)
+    doc, started = start_encounter(read.document, ORDER, encounter_id=EID)
+    doc, begun = apply_edge(doc, "begin", GOBLIN, begun_this_turn=False)
+    doc, reacted = take_reaction(doc, FIGHTER)
+    events = (started, begun, reacted)
+    with table.factory() as session:
+        coordination.commit(session, read, doc, events, turn_id=uuid4(), now=NOW)
+        session.commit()
+    with table.factory() as session:
+        stored = coordination.read(session, story).document
+        log = coordination.logged(session, story)
+    assert [e.kind for _, e in log] == ["start_encounter", "begin", "reaction"]
+    assert stored == doc and coordination.replay(log) == stored

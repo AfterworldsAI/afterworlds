@@ -327,6 +327,8 @@ def _make_spatial_turn_service(
         session_factory,
         mover_from_token_ref("character", profile_for),
         coordination_reader=coordination_for,
+        # Issue #211 M2b: the combatants an Opportunity Attack check reads.
+        subject_loader=_make_rpg_subject_loader(session_factory),
     )
 
 

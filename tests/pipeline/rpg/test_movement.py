@@ -1327,3 +1327,158 @@ def test_a_large_token_cannot_pass_through_rock_where_a_pit_may_stop_it() -> Non
     assert _resolve(hidden, MoveIntent(route=beside_mill), profile=big).refused == (
         movement.NO_ROOM
     )
+
+
+# -- issue #211 M2b: a move an Opportunity Attack stops --------------------
+
+RUNNING: tuple[Square, ...] = ((1, 4), (1, 5), (1, 6), (1, 7), (1, 8))
+
+
+def _resolve_stopped(
+    truth: Snapshot, intent: MoveIntent, index: int
+) -> movement.MoveOutcome:
+    out = resolve(
+        truth,
+        views.player_snapshot(truth),
+        HERO,
+        rules(),
+        intent,
+        dice=SystemRandomDiceService(5),
+        roller=("character", "hero"),
+        revision=4,
+        stop=(index, "opportunity_attack"),
+    )
+    _staged(truth, out)
+    return out
+
+
+def test_planned_lists_every_square_passed_before_any_die() -> None:
+    truth = _truth()
+    w, travelled = movement.planned(
+        truth, views.player_snapshot(truth), HERO, rules(), MoveIntent(route=STRAIGHT)
+    )
+    # The hidden pit ends the walk at E5; nothing is rolled here.
+    assert travelled == STRAIGHT[:4] and w.pit_id == "hidden-pit"
+    w, travelled = movement.planned(
+        truth, views.player_snapshot(truth), HERO, rules(), MoveIntent(route=RUNNING)
+    )
+    # The jumped B8 is listed: a trigger can fall on a square passed over.
+    assert travelled == RUNNING and len(w.steps) == 3
+    refused, at = movement.planned(
+        truth,
+        views.player_snapshot(truth),
+        HERO,
+        rules(),
+        MoveIntent(route=((1, 4), (9, 9))),
+    )
+    assert refused.refused is not None and at == ((1, 4),)
+
+
+def test_steps_through_stops_a_jump_at_its_take_off() -> None:
+    truth = _truth()
+    w, _ = movement.planned(
+        truth, views.player_snapshot(truth), HERO, rules(), MoveIntent(route=RUNNING)
+    )
+    assert [movement.steps_through(w, i) for i in range(5)] == [0, 1, 2, 2, 3]
+
+
+def test_a_stop_ends_the_move_before_the_pit_without_a_fall_or_reveal() -> None:
+    out = _resolve_stopped(_truth(), MoveIntent(route=STRAIGHT), 2)
+    assert out.status == "stopped" and out.stopped_by == "opportunity_attack"
+    assert out.final_square == (3, 4) and out.travelled == STRAIGHT[:3]
+    assert out.distance_ft == 10 and out.fall is None
+    assert not any(isinstance(u, SetHidden) for u in out.updates)
+    assert [c.kind for c in out.consequences] == []
+    facts = out.writer_facts()
+    assert facts["interruption_point"] == "D5"
+    assert facts["stopped_by"] == "an Opportunity Attack"
+
+
+def test_a_stop_mid_jump_lands_nowhere_and_keeps_the_take_off() -> None:
+    out = _resolve_stopped(_truth(), MoveIntent(route=RUNNING), 3)
+    assert out.final_square == (1, 6) and out.travelled == RUNNING[:3]
+    assert out.distance_ft == 10
+    assert ("glossary.long_jump", "jump_distance") not in out.citations
+
+
+def test_a_stop_at_the_start_leaves_the_mover_in_place() -> None:
+    out = _resolve_stopped(_truth(), MoveIntent(route=RUNNING), 0)
+    assert out.final_square == (1, 4) and out.travelled == ((1, 4),)
+    assert out.distance_ft == 0 and not any(
+        isinstance(u, MoveToken) for u in out.updates
+    )
+
+
+@pytest.mark.parametrize("index", [-1, 4, 9])
+def test_a_stop_must_be_a_square_the_move_leaves(index: int) -> None:
+    with pytest.raises(ValueError):
+        _resolve_stopped(_truth(), MoveIntent(route=RUNNING), index)
+
+
+def test_a_stop_on_an_ally_s_space_ends_where_the_mover_fits() -> None:
+    """Codex review on #217: an attack that lands as the hero passes through
+    an ally at C5 stops it at B5, the last square it fits, so the Turn
+    saves."""
+    truth = _placed(_truth(with_hidden=False), ALLY)
+    out = _resolve_stopped(truth, MoveIntent(route=((1, 4), (2, 4), (3, 4))), 1)
+    assert out.status == "stopped" and out.stopped_by == "opportunity_attack"
+    assert out.final_square == (1, 4) and out.distance_ft == 0
+    assert not [u for u in out.updates if isinstance(u, MoveToken)]
+
+
+def test_opened_doors_stand_open_from_the_square_they_are_opened_from() -> None:
+    truth = _with(
+        _truth(),
+        SetFeatureState(base_revision=0, feature_id="mill-door", state="closed"),
+    )
+    from afterworlds.mapper.models import MarkExplored, RefineArea
+
+    truth = _with(
+        truth,
+        RefineArea(base_revision=0, area="mill"),
+        MarkExplored(
+            base_revision=0,
+            squares=tuple((c, r) for c in range(8, 12) for r in range(10)),
+        ),
+    )
+    route = (*BY_E3, (8, 4))
+    w, travelled = movement.planned(
+        truth,
+        views.player_snapshot(truth),
+        HERO,
+        rules(),
+        MoveIntent(route=route, dash=True),
+    )
+    # Opened from H5, the square before the door, travelled index 6.
+    assert movement.opened_doors(w) == ((6, "mill-door"),)
+    assert travelled[6] == (7, 4)
+
+
+def _mill_door_closed() -> Snapshot:
+    from afterworlds.mapper.models import MarkExplored, RefineArea
+
+    return _with(
+        _truth(),
+        SetFeatureState(base_revision=0, feature_id="mill-door", state="closed"),
+        RefineArea(base_revision=0, area="mill"),
+        MarkExplored(
+            base_revision=0,
+            squares=tuple((c, r) for c in range(8, 12) for r in range(10)),
+        ),
+    )
+
+
+def test_a_stop_where_the_door_is_opened_keeps_it_open() -> None:
+    """Codex review on #217: the attack at H5 comes after the hero opened
+    the mill door from there, as the trigger's sight judged it, so the
+    stopped move stages the door open too."""
+    intent = MoveIntent(route=(*BY_E3, (8, 4)), dash=True)
+    out = _resolve_stopped(_mill_door_closed(), intent, 6)
+    assert out.final_square == (7, 4)
+    assert [u for u in out.updates if isinstance(u, SetFeatureState)] == [
+        SetFeatureState(base_revision=4, feature_id="mill-door", state="open")
+    ]
+    assert [c.kind for c in out.consequences] == ["door_opened"]
+    before = _resolve_stopped(_mill_door_closed(), intent, 5)
+    assert before.final_square == (6, 4)
+    assert not [u for u in before.updates if isinstance(u, SetFeatureState)]

@@ -53,6 +53,10 @@ class AdjudicationPassResult(BaseModel):
     #: holders, turn-bounded effects), whose absences it consumed. The
     #: orchestrator requires the story unchanged at commit.
     discovery: Any = None
+    #: Issue #211 M2b: the Opportunity Attack trigger at which the Turn's
+    #: move stops (one that changed the mover), or ``None``. The orchestrator
+    #: resolves the move through that trigger's interruption point only.
+    stopped_by: str | None = None
 
     provider: str | None = None
     model_identifier: str | None = None

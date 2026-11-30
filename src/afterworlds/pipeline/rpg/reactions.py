@@ -1,0 +1,485 @@
+"""Opportunity Attack triggers on a move (issue #211 M2b, ADR-015b 15b-42).
+
+Code checks every trigger before anyone is offered the attack. For each
+creature combatant whose token stands on the map, a trigger holds when:
+
+* an encounter is tracked and the creature is in its Initiative order, on
+  another side from the mover, with its Reaction unspent (15b-48);
+* it is not dead or Incapacitated, and it can see the mover at the
+  interruption point: the mapper's geometric sight from one of its squares
+  to one of the mover's, that square lit (with any light the mover carries
+  there), the creature not Blinded and the mover not Invisible, with any
+  door the move opened on the way standing open;
+* it has an eligible melee attack (15b-38): a printed melee (or melee or
+  ranged) entry of its Action section that the roster executes, with a use
+  left; a creature with only ranged attacks has none, and neither has a
+  familiar, which can't attack (Find Familiar);
+* the move, which the mover makes with its own speed, leaves that attack's
+  reach (``glossary.reach``; default 5 ft), measured between the nearest
+  squares the two occupy, and the mover did not Disengage.
+
+The interruption point is the last square inside the reach, since the attack
+occurs right before the mover leaves it (15b-40). Each attack's reach counts:
+a creature whose attacks reach differently (a Wyvern's Bite and Sting) has a
+trigger where the move leaves each, offering the attacks whose reach it
+leaves there, and a move that leaves a reach, comes back and leaves it again
+triggers again. The creature takes at most one, since taking one spends its
+Reaction; a declined one spends nothing. A move with no tracked
+encounter has no trigger, so a move outside combat is never interrupted.
+
+A trigger square in darkness is refused: whether the creature sees the mover
+there turns on senses (Darkvision) the accepted authority leaves untyped, so
+code cannot judge it and will not guess.
+
+This module decides nothing about the attack itself: the GameMaster decides
+whether each creature takes it (15b-44), and the 15c creature attack resolves
+it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from afterworlds.ingestion.mechanical.representation import (
+    ConditionKind,
+    CreatureAttackFact,
+    CreatureAttackRange,
+    EntrySection,
+)
+from afterworlds.mapper import coords
+from afterworlds.mapper.geometry import (
+    distance_to_token_ft,
+    lit_areas,
+    visible_squares,
+)
+from afterworlds.mapper.models import Snapshot, Square, Token, token_squares
+from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
+from afterworlds.models.rpg import (
+    ResolvedAdjudicationRecord,
+    RollProposal,
+    SubjectRef,
+)
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.conditions import effective
+from afterworlds.pipeline.rpg.familiars import is_familiar
+from afterworlds.services.dnd5e_state.coordination import reaction_spent
+from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
+
+__all__ = [
+    "OpportunityTrigger",
+    "creature_tokens",
+    "decisions",
+    "material",
+    "opportunity_triggers",
+    "stopped_by",
+    "trigger_id",
+]
+
+#: The reach of a melee attack that prints none (``glossary.reach``).
+DEFAULT_REACH_FT = 5
+_CREATURE = "creature:"
+
+
+@dataclass(frozen=True)
+class OpportunityTrigger:
+    """One creature's Opportunity Attack on the move, checked in code."""
+
+    trigger_id: str
+    reactor: SubjectReference
+    token_id: str
+    #: Index into the travelled squares of the interruption point: the step
+    #: from it to the next square leaves the reach.
+    step: int
+    square: Square
+    reach_ft: int
+    #: The creature's printed entries it may make the attack with: its
+    #: eligible melee entries whose reach the move leaves here.
+    entries: tuple[str, ...]
+
+    def ledger(self) -> dict[str, object]:
+        """What the GameMaster is shown to decide it."""
+        return {
+            "trigger_id": self.trigger_id,
+            "reactor": {
+                "kind": self.reactor.kind,
+                "subject_id": str(self.reactor.subject_id),
+            },
+            "token": self.token_id,
+            "interruption_point": coords.label(self.square),
+            "reach_ft": self.reach_ft,
+            "entries": list(self.entries),
+        }
+
+
+def trigger_id(token_id: str, step: int, square: Square) -> str:
+    """A trigger's id: the reactor and its interruption point, by its index
+    among the squares travelled and its label. A reactor can have more than
+    one trigger on a move (one where the move leaves each reach, or a reach
+    left again); it takes at most one."""
+    return f"opportunity_attack:{token_id}:{step}:{coords.label(square)}"
+
+
+def creature_tokens(snap: Snapshot) -> dict[str, SubjectReference]:
+    """Each placed creature token and the creature it stands for."""
+    from uuid import UUID
+
+    out: dict[str, SubjectReference] = {}
+    for token in snap.tokens:
+        if not token.ref.startswith(_CREATURE) or token.square is None:
+            continue
+        try:
+            subject_id = UUID(token.ref[len(_CREATURE) :])
+        except ValueError:
+            continue
+        out[token.token_id] = SubjectReference(kind="creature", subject_id=subject_id)
+    return out
+
+
+def _has(subject: TurnSubject, kind: ConditionKind) -> bool:
+    assert subject.index is not None
+    return any(e.condition is kind for e in effective(subject, subject.index))
+
+
+def _eligible(creature: TurnCreature) -> list[CreatureAttackFact]:
+    """The creature's melee attacks an Opportunity Attack can be made with.
+    A familiar has none: "A familiar can't attack" (Find Familiar)."""
+    from afterworlds.pipeline.rpg.creature_attacks import _attack_fact
+    from afterworlds.pipeline.rpg.creature_effects import usable
+    from afterworlds.pipeline.rpg.defense import facts_of
+    from afterworlds.pipeline.rpg.defense import template as template_of
+
+    assert creature.index is not None
+    if is_familiar(creature):
+        return []
+    out: list[CreatureAttackFact] = []
+    for fact in facts_of(creature.index, template_of(creature)):
+        if (
+            not isinstance(fact, CreatureAttackFact)
+            or fact.section is not EntrySection.ACTION
+            or fact.kind is CreatureAttackRange.RANGED
+        ):
+            continue
+        try:
+            _attack_fact(creature, fact.entry)
+            usable(creature, fact.entry)
+        except AdjudicationRefusal:
+            continue  # not executable here, or no use left: not offered
+        out.append(fact)
+    return out
+
+
+def _at(snap: Snapshot, token_id: str, square: Square, doors: set[str]) -> Snapshot:
+    """*snap* with token *token_id* standing on *square* and *doors* open."""
+    tokens = tuple(
+        t.model_copy(update={"square": square}) if t.token_id == token_id else t
+        for t in snap.tokens
+    )
+    features = tuple(
+        f.model_copy(update={"state": "open"}) if f.feature_id in doors else f
+        for f in snap.features
+    )
+    return snap.model_copy(update={"tokens": tokens, "features": features})
+
+
+def _sees(
+    snap: Snapshot, reactor: Token, mover: Token, lit: frozenset[str]
+) -> bool | None:
+    """Whether *reactor* geometrically sees any square *mover* occupies, one of
+    them lit (``None``: it sees only dark ones, so sight there is not
+    judged)."""
+    seen = {s for r in token_squares(reactor) for s in visible_squares(snap, r)}
+    visible = [s for s in token_squares(mover) if s in seen]
+    if not visible:
+        return False
+    for square in visible:
+        areas = [a for a in snap.areas if a.contains(square)]
+        if any(a.area_id in lit for a in areas):
+            return True
+    return None
+
+
+def _reach(attack: CreatureAttackFact) -> int:
+    return attack.reach_ft or DEFAULT_REACH_FT
+
+
+def _gap(mover: Token, anchor: Square, token: Token) -> int | None:
+    """The distance between *token* and *mover* standing at *anchor*: the
+    nearest pair of squares the two occupy, so a mover larger than one square
+    counts every square it fills."""
+    gaps = [
+        distance_to_token_ft(s, token)
+        for s in token_squares(mover.model_copy(update={"square": anchor}))
+    ]
+    if not gaps or any(g is None for g in gaps):
+        return None
+    return min(g for g in gaps if g is not None)
+
+
+def _crossings(
+    travelled: tuple[Square, ...],
+    mover: Token,
+    token: Token,
+    attacks: list[CreatureAttackFact],
+) -> list[tuple[int, list[CreatureAttackFact]]]:
+    """Each step of *travelled* (the mover's anchor squares) that leaves the
+    reach of one or more of *attacks* (15b-42), with those attacks: from
+    within an attack's reach of *token* to beyond it. A mover that comes back
+    into a reach and leaves it again leaves it again."""
+    out: list[tuple[int, list[CreatureAttackFact]]] = []
+    for i, (a, b) in enumerate(zip(travelled, travelled[1:], strict=False)):
+        da, db = _gap(mover, a, token), _gap(mover, b, token)
+        if da is None or db is None:
+            return []
+        crossed = [x for x in attacks if da <= _reach(x) < db]
+        if crossed:
+            out.append((i, crossed))
+    return out
+
+
+def opportunity_triggers(
+    snap: Snapshot,
+    *,
+    mover_token: str,
+    mover: TurnSubject,
+    travelled: tuple[Square, ...],
+    disengage: bool,
+    document: TurnCoordination,
+    creatures: dict[str, TurnCreature],
+    opened: tuple[tuple[int, str], ...] = (),
+) -> tuple[OpportunityTrigger, ...]:
+    """Every Opportunity Attack the move along *travelled* (the squares it
+    passes, in order, from where it starts) triggers, ordered by where it
+    interrupts the move and then by Initiative. *creatures* holds the
+    creature each token stands for, read for the Turn; a combatant whose
+    creature was not read refuses. *opened* holds each door the move opens,
+    with the travelled square from which it stands open: sight and light are
+    judged as the scene stands when the attack happens."""
+    encounter = document.encounter
+    if encounter is None or disengage or len(travelled) < 2:
+        return ()
+    moving = snap.token(mover_token)
+    if moving is None:
+        return ()
+    order = [e.subject for e in encounter.order]
+    if _has(mover, ConditionKind.INVISIBLE):
+        return ()
+    found: list[tuple[int, int, OpportunityTrigger]] = []
+    for token_id, subject in creature_tokens(snap).items():
+        token = snap.token(token_id)
+        assert token is not None
+        if token_id == mover_token or token.side == moving.side:
+            continue
+        if subject not in order or reaction_spent(document, subject):
+            continue
+        creature = creatures.get(token_id)
+        if creature is None:
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                f"combatant {token_id} was not read for its Opportunity Attack",
+            )
+        death = creature.stored.state.death_state
+        if death is not None and death.dead:
+            continue  # a dead creature takes no Reaction
+        if _has(creature, ConditionKind.INCAPACITATED) or _has(
+            creature, ConditionKind.BLINDED
+        ):
+            continue
+        attacks = _eligible(creature)
+        if not attacks:
+            continue
+        for step, crossed in _crossings(travelled, moving, token, attacks):
+            square = travelled[step]
+            # The scene as it is when the attack happens: a torch the mover
+            # carries lights the interruption point's area, and a door the
+            # move opened on the way no longer blocks sight.
+            scene = _at(snap, mover_token, square, {d for i, d in opened if i <= step})
+            placed = scene.token(mover_token)
+            assert placed is not None
+            sees = _sees(scene, token, placed, lit_areas(scene))
+            if sees is False:
+                continue
+            if sees is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"the mover leaves {token_id}'s reach at "
+                    f"{coords.label(square)}, which is dark: whether it sees the "
+                    "mover there turns on senses the accepted authority leaves "
+                    "untyped",
+                )
+            found.append(
+                (
+                    step,
+                    order.index(subject),
+                    OpportunityTrigger(
+                        trigger_id=trigger_id(token_id, step, square),
+                        reactor=subject,
+                        token_id=token_id,
+                        step=step,
+                        square=square,
+                        reach_ft=max(_reach(a) for a in crossed),
+                        entries=tuple(a.entry for a in crossed),
+                    ),
+                )
+            )
+    return tuple(t for _, _, t in sorted(found, key=lambda f: (f[0], f[1])))
+
+
+# ---------------------------------------------------------------------------
+# The GameMaster's decisions (15b-44)
+# ---------------------------------------------------------------------------
+
+_DECLINE = "decline_reaction"
+_ATTACK = "creature_attack"
+_END_TURN = "end_turn"
+
+
+def _ref(ref: SubjectRef) -> SubjectReference:
+    return SubjectReference(kind=ref.kind, subject_id=ref.subject_id)
+
+
+def decisions(
+    proposals: list[RollProposal],
+    triggers: tuple[OpportunityTrigger, ...],
+    mover: SubjectReference,
+) -> list[RollProposal]:
+    """*proposals* checked as the decisions on *triggers* and put in the
+    order code resolves them: the triggers' order, then the mover's
+    ``end_turn``, if any, last. Before any die.
+
+    With triggers, a Turn holds exactly one decision per trigger (its
+    reactor's Opportunity Attack on the mover, or its ``decline_reaction``)
+    and at most the mover's ``end_turn``: acting after an interrupted move
+    comes in a later Turn. A reactor takes at most one of its triggers, so
+    once it takes one, its later triggers need no decision and may only be
+    declined. Without triggers, no proposal is a Reaction decision. Anything
+    else is a typed refusal."""
+    if not triggers:
+        for p in proposals:
+            if p.reaction_to is not None or p.operation == _DECLINE:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{p.check_label!r} decides a Reaction, and no Opportunity "
+                    "Attack is on offer this Turn",
+                )
+        return proposals
+    by_id = {t.trigger_id: t for t in triggers}
+    decided: dict[str, RollProposal] = {}
+    ends: list[RollProposal] = []
+    for p in proposals:
+        if p.operation == _END_TURN and p.reaction_to is None:
+            if p.subject is None or _ref(p.subject) != mover or ends:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    "an interrupted move's Turn may end only the mover's turn, " "once",
+                )
+            ends.append(p)
+            continue
+        if p.reaction_to is None or p.operation not in (_ATTACK, _DECLINE):
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{p.check_label!r}: a Turn whose move triggers an Opportunity "
+                "Attack holds only the Reaction decisions and the mover's "
+                "end_turn; acting after the move comes in a later Turn",
+            )
+        trigger = by_id.get(p.reaction_to)
+        if trigger is None:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{p.check_label!r} names {p.reaction_to!r}, which is not an "
+                "Opportunity Attack this move triggers",
+            )
+        if trigger.trigger_id in decided:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{trigger.trigger_id} is decided more than once",
+            )
+        _check(p, trigger, mover)
+        decided[trigger.trigger_id] = p
+    taken: dict[SubjectReference, str] = {}
+    missing: list[str] = []
+    for t in triggers:
+        choice = decided.get(t.trigger_id)
+        earlier = taken.get(t.reactor)
+        if earlier is not None:
+            if choice is not None and choice.operation == _ATTACK:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{choice.check_label!r}: {t.token_id} takes {earlier}, which "
+                    f"spends its Reaction, so it cannot also take {t.trigger_id}",
+                )
+            continue  # moot once the earlier one is taken: no decision needed
+        if choice is None:
+            missing.append(t.trigger_id)
+        elif choice.operation == _ATTACK:
+            taken[t.reactor] = t.trigger_id
+    if missing:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"the move triggers {', '.join(missing)}, which the GameMaster did "
+            "not decide: each is taken or declined",
+        )
+    return [
+        *(decided[t.trigger_id] for t in triggers if t.trigger_id in decided),
+        *ends,
+    ]
+
+
+def _check(
+    proposal: RollProposal, trigger: OpportunityTrigger, mover: SubjectReference
+) -> None:
+    """One decision against the trigger code checked."""
+    if proposal.operation == _DECLINE:
+        if proposal.subject is None or _ref(proposal.subject) != trigger.reactor:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{trigger.trigger_id} is declined by its reactor only",
+            )
+        return
+    sel = proposal.creature_attack
+    if sel is None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION, "an Opportunity Attack names its attack"
+        )
+    problem = None
+    if _ref(sel.attacker) != trigger.reactor:
+        problem = "is made by the creature it triggers for"
+    elif _ref(sel.target) != mover:
+        problem = "targets the creature that moved"
+    elif sel.entry not in trigger.entries:
+        problem = f"is made with one of {', '.join(trigger.entries)}"
+    elif sel.range != "within_reach":
+        problem = "is made within reach, at the interruption point"
+    elif sel.multiattack or sel.follows_up:
+        problem = "is one melee attack, not part of a Multiattack or follow-up"
+    if problem is not None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"{proposal.check_label!r}: an Opportunity Attack {problem}",
+        )
+
+
+def material(record: ResolvedAdjudicationRecord, mover: SubjectReference) -> bool:
+    """Whether *record* is a taken Opportunity Attack that changed the
+    mover's sheet: hit points or a condition. The move stops there. The
+    mover is the Turn's acting character, whom an effect naming no subject
+    means."""
+    if record.reaction is None or not record.reaction.taken:
+        return False
+    return any(
+        e.subject_kind is None
+        or (e.subject_kind, e.subject_id) == (mover.kind, mover.subject_id)
+        for e in record.sheet_effects
+    )
+
+
+def stopped_by(
+    records: tuple[ResolvedAdjudicationRecord, ...] | list[ResolvedAdjudicationRecord],
+    mover: SubjectReference,
+) -> str | None:
+    """The trigger the move stopped at: the first material Opportunity
+    Attack, or ``None`` when the move completes."""
+    for record in records:
+        if material(record, mover):
+            assert record.reaction is not None
+            return record.reaction.trigger_id
+    return None

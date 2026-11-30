@@ -20,6 +20,8 @@ Outside an encounter nothing decides whose turn is next. Inside one (ADR-015b
   against what is left (:func:`record_move`);
 * ``leave`` takes a combatant out of the order (dead, fled, out of the
   fight), keeping the same combatant next (:func:`leave`);
+* ``reaction`` spends a combatant's Reaction until the start of its next
+  turn, whose ``begin`` gives it back (:func:`take_reaction`);
 * ``end_encounter`` clears the encounter state; a turn must not be active.
 
 A turn's events commit in its delivery transaction by compare-and-swap on the
@@ -40,7 +42,9 @@ from afterworlds.models.dnd5e_state import (
     ActiveTurn,
     Encounter,
     InitiativeEntry,
+    ReactionSpent,
     SubjectReference,
+    TurnBoundEnd,
     TurnCoordination,
     TurnUse,
 )
@@ -62,8 +66,10 @@ __all__ = [
     "read",
     "record_move",
     "replay",
+    "reaction_spent",
     "spent_ft",
     "start_encounter",
+    "take_reaction",
     "take_use",
     "use_event",
 ]
@@ -85,10 +91,10 @@ class StoredCoordination:
 class AppliedEdge:
     """One applied turn event: a ``begin``/``end`` edge, a once-per-turn
     ``use`` of ``key``, or an encounter event (``start_encounter``,
-    ``end_encounter``, ``leave``, ``move``). ``subject`` is ``None`` only for
-    the encounter's start and end; ``instance`` is the active turn's, or 0
-    when none is active; ``payload`` carries what replay needs beyond that
-    (the order, the feet moved)."""
+    ``end_encounter``, ``leave``, ``move``, ``reaction``). ``subject`` is
+    ``None`` only for the encounter's start and end; ``instance`` is the
+    active turn's, or 0 when none is active; ``payload`` carries what replay
+    needs beyond that (the order, the feet moved)."""
 
     kind: str
     subject: SubjectReference | None
@@ -251,6 +257,42 @@ def record_move(
     )
 
 
+def take_reaction(
+    document: TurnCoordination, subject: SubjectReference
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* after *subject* takes its Reaction, spent until the start of
+    its next turn, or :class:`EdgeRefused`: there must be an encounter with
+    *subject* in its order, and its Reaction unspent. Pure."""
+    encounter = document.encounter
+    if encounter is None:
+        raise EdgeRefused("a Reaction is taken only in an encounter")
+    if subject not in {e.subject for e in encounter.order}:
+        raise EdgeRefused(
+            f"{subject.kind} {subject.subject_id} is not in the Initiative order"
+        )
+    if encounter.reaction_spent(subject):
+        raise EdgeRefused(
+            f"{subject.kind} {subject.subject_id} already took its Reaction; it "
+            "has another at the start of its next turn"
+        )
+    spent = ReactionSpent(
+        subject=subject, ends=TurnBoundEnd(boundary="start", of=subject)
+    )
+    after = encounter.model_copy(
+        update={"reactions_spent": (*encounter.reactions_spent, spent)}
+    )
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "reaction", subject, _instance(document)
+    )
+
+
+def reaction_spent(document: TurnCoordination, subject: SubjectReference) -> bool:
+    """Whether *subject*'s Reaction is spent; ``False`` outside an encounter
+    (a Reaction is taken in none)."""
+    encounter = document.encounter
+    return encounter is not None and encounter.reaction_spent(subject)
+
+
 def spent_ft(document: TurnCoordination, subject: SubjectReference) -> int | None:
     """What *subject* has moved in its active combatant turn, ``None`` when
     no encounter is tracked. Raises :class:`EdgeRefused` in an encounter
@@ -335,6 +377,9 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
         if event.kind == "move":
             assert event.payload is not None
             document, _ = record_move(document, event.subject, event.payload["feet"])
+            continue
+        if event.kind == "reaction":
+            document, _ = take_reaction(document, event.subject)
             continue
         document, _ = apply_edge(
             document, event.kind, event.subject, begun_this_turn=turn_id in begun

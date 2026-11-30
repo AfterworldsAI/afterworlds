@@ -76,6 +76,7 @@ from afterworlds.pipeline.rpg import (
     creature_effects,
     economy,
     encounters,
+    reactions,
 )
 from afterworlds.pipeline.rpg.caller import (
     PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME,
@@ -111,6 +112,7 @@ from afterworlds.services.dnd5e_state.coordination import (
     EdgeRefused,
     StoredCoordination,
     apply_edge,
+    take_reaction,
     take_use,
 )
 from afterworlds.services.dnd5e_state.turn import (
@@ -143,6 +145,15 @@ _EDGE_OPERATIONS = ("begin_turn", "end_turn")
 #: encounter state like edges.
 _ENCOUNTER_OPERATIONS = ("start_encounter", "end_encounter", "leave_encounter")
 _COORDINATED = (*_EDGE_OPERATIONS, *_ENCOUNTER_OPERATIONS)
+
+
+def _coordinated(proposal: RollProposal) -> bool:
+    """Whether *proposal* is checked against the coordination: an edge, an
+    encounter operation or a Reaction decision (issue #211 M2b)."""
+    return proposal.operation in _COORDINATED or (
+        proposal.reaction_to is not None
+        or proposal.operation == Operation.DECLINE_REACTION.value
+    )
 
 
 def _ledger(
@@ -180,6 +191,16 @@ def _ledger(
         if creature is not None and creature.follows_up:
             creature_attacks.check_follow_up(proposals, index, actor, subjects)
         document = _spend(document, proposal, actor, subjects, index, openers)
+        if creature is not None and proposal.reaction_to is not None:
+            reactor = SubjectReference(
+                kind=creature.attacker.kind, subject_id=creature.attacker.subject_id
+            )
+            try:
+                document, _ = take_reaction(document, reactor)
+            except EdgeRefused as exc:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION, str(exc)
+                ) from exc
         if proposal.operation not in _EDGE_OPERATIONS or proposal.subject is None:
             continue
         kind = "begin" if proposal.operation == "begin_turn" else "end"
@@ -192,6 +213,22 @@ def _ledger(
             raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, str(exc)) from exc
         begun = begun or kind == "begin"
     return document
+
+
+def _lapses(
+    proposal: RollProposal,
+    records: list[ResolvedAdjudicationRecord],
+    mover: TurnCharacter,
+) -> bool:
+    """Whether *proposal*, a Reaction decision or the mover's end_turn in a
+    Turn whose move triggered one, lapses: an earlier Opportunity Attack
+    changed the mover, so the move stopped before reaching it."""
+    if not (_coordinated(proposal) and proposal.operation != "begin_turn"):
+        return False
+    if proposal.operation in _ENCOUNTER_OPERATIONS:
+        return False
+    ref = SubjectReference(kind="character", subject_id=mover.subject_id)
+    return reactions.stopped_by(records, ref) is not None
 
 
 def _encounter_checked(
@@ -527,6 +564,7 @@ class RpgAdjudicationPassService:
         story_id: UUID,
         originating_turn_id: UUID,
         sequences: bool = False,
+        triggers: tuple[reactions.OpportunityTrigger, ...] = (),
     ) -> AdjudicationPassResult:
         """Execute one adjudication pass and return a typed result.
 
@@ -538,6 +576,12 @@ class RpgAdjudicationPassService:
         records, and nothing has an effect until the sequence is narrated
         (CRD Issue 15b). A turn needing no player input resolves as in 15c.
         ``originating_turn_id`` is recorded by the sequence when persisted.
+
+        *triggers* are the Opportunity Attacks code found the Turn's move
+        triggers (issue #211 M2b; the ledger shows them to the GameMaster).
+        Each is decided, taken or declined, in their order; one that changes
+        the mover stops the move there and the later ones lapse. The result's
+        ``stopped_by`` names it.
 
         *sequences* says whether the caller can persist a sequence (its
         action-resolution service is wired). Without one the pass behaves as
@@ -633,7 +677,13 @@ class RpgAdjudicationPassService:
             cache_read_token_count=result.cache_read_token_count,
             cache_creation_token_count=result.cache_creation_token_count,
         )
+        mover = SubjectReference(kind="character", subject_id=sheet.subject_id)
+        proposals = reactions.decisions(proposals, triggers, mover)
         prepared = self.prepare_turn(story_id, sheet, proposals, decisions=sequences)
+        if triggers:
+            return self._interrupted(
+                usage, prepared, session_state, dice_service, mover, sequences
+            )
         if not sequences:
             records: list[ResolvedAdjudicationRecord] = []
             views = self.resolve_turn(
@@ -702,6 +752,66 @@ class RpgAdjudicationPassService:
             }
         )
 
+    def _interrupted(
+        self,
+        usage: AdjudicationPassResult,
+        prepared: PreparedTurn,
+        session_state: RpgSessionState,
+        dice_service: DiceService,
+        mover: SubjectReference,
+        sequences: bool,
+    ) -> AdjudicationPassResult:
+        """A Turn whose move triggered Opportunity Attacks, resolved whole.
+
+        It holds only Reaction decisions and the mover's end_turn, so nothing
+        in it is the Sojourner's to roll or decide: every die is a creature's
+        and no executed creature attack asks a decision. The one die that
+        could be the Sojourner's, the mover's save against an attack's rider
+        when the story's dice are player-rolled, is refused here, before any
+        die: pausing an interrupted move comes with M2b2. Any other pause
+        would mark a defect in that check and fails closed."""
+        if sequences and session_state.dice_handling is DiceHandling.PLAYER_ROLLS:
+            for p in prepared.proposals:
+                if p.reaction_to is None or p.creature_attack is None:
+                    continue
+                struck = creature_attacks.prepare(p, prepared.sheet, prepared.subjects)
+                if struck.rider_save is not None:
+                    raise AdjudicationRefusal(
+                        RefusalKind.UNSUPPORTED_CAPABILITY,
+                        f"{p.check_label!r}: its {struck.fact.entry} asks the "
+                        "mover for a saving throw the Sojourner rolls, and a "
+                        "move an Opportunity Attack interrupts cannot yet pause "
+                        "for it",
+                    )
+        records: list[ResolvedAdjudicationRecord] = []
+        dice: DiceService = dice_service
+        if sequences:
+            dice = SequenceDice(
+                backend=dice_service,
+                sequence_id=uuid4(),
+                actor=("character", str(prepared.sheet.subject_id)),
+                player_rolls=(session_state.dice_handling is DiceHandling.PLAYER_ROLLS),
+            )
+        try:
+            views = self.resolve_turn(
+                prepared, session_state.gm_cheating, dice, records
+            )
+        except PlayerInputRequired as pause:
+            raise PreflightGapError(
+                "an interrupted move's Turn asked the Sojourner for input, which "
+                "its decisions cannot need"
+            ) from pause
+        return usage.model_copy(
+            update={
+                "subjects": tuple(prepared.subjects.values()),
+                "coordination": prepared.coordination,
+                "discovery": prepared.discovery,
+                "proposals": tuple(records),
+                "writer_views": tuple(views),
+                "stopped_by": reactions.stopped_by(records, mover),
+            }
+        )
+
     def prepare_turn(
         self,
         story_id: UUID,
@@ -733,8 +843,7 @@ class RpgAdjudicationPassService:
         # order before any die is rolled.
         openers = self._multiattacks(proposals, subjects)
         if coordination is None and any(
-            p.operation in _COORDINATED
-            or _uses(TurnCoordination(), p, sheet, subjects, i, openers)
+            _coordinated(p) or _uses(TurnCoordination(), p, sheet, subjects, i, openers)
             for i, p in enumerate(proposals)
         ):
             raise AdjudicationRefusal(
@@ -901,6 +1010,14 @@ class RpgAdjudicationPassService:
                     )
             if record.encounter_event is not None and document is not None:
                 document, _ = encounters.apply(document, record.encounter_event)
+            taken = record.reaction is not None and record.reaction.taken
+            if taken and document is not None:
+                assert record.reaction is not None
+                ref = record.reaction.reactor
+                document, _ = take_reaction(
+                    document,
+                    SubjectReference(kind=ref.kind, subject_id=ref.subject_id),
+                )
             if record.turn_edge is not None and document is not None:
                 ref = record.turn_edge.subject
                 document, _ = apply_edge(
@@ -931,6 +1048,11 @@ class RpgAdjudicationPassService:
         attack whose trigger did not happen)."""
         sel = proposal.weapon_attack
         creature = proposal.creature_attack
+        if _lapses(proposal, records, current):
+            # The move stopped at an earlier Opportunity Attack that changed
+            # the mover (issue #211 M2b): no later trigger is reached, and
+            # the mover's turn is not ended for them.
+            return self._adapter.not_triggered(proposal, gm_cheating, "lapsed"), True
         skipped = (sel is not None and sel.cleave and not _cleaves(records)) or (
             creature is not None and creature.follows_up and not _follows_up(records)
         )
@@ -1161,7 +1283,7 @@ class RpgAdjudicationPassService:
         an actor-turn edge (contract G1)."""
         if not proposals:
             return None
-        if not any(p.operation in _COORDINATED for p in proposals):
+        if not any(_coordinated(p) for p in proposals):
             if self._coordination_loader is not None:
                 return self._coordination_loader(story_id)
             return None

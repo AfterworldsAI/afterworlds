@@ -298,7 +298,8 @@ class RpgTurnCoordinationORM(Base):
 class RpgTurnEdgeORM(Base):
     """Append-only: every actor-turn edge (``begin``/``end``), once-per-turn
     ``use`` and encounter event (``start_encounter``, ``end_encounter``,
-    ``leave``, ``move``; ADR-015b 15b-48) a delivered Turn applied, in order.
+    ``leave``, ``move``, ``reaction``; ADR-015b 15b-48) a delivered Turn
+    applied, in order.
 
     ``sequence`` is per story; ``coordination_revision`` is the revision the
     event was applied to; ``use_key`` names a use's source; ``payload`` holds
@@ -312,7 +313,7 @@ class RpgTurnEdgeORM(Base):
         sa.UniqueConstraint("story_id", "sequence", name="uq_rpg_turn_edges_sequence"),
         sa.CheckConstraint(
             "kind IN ('begin', 'end', 'use', 'start_encounter', 'end_encounter',"
-            " 'leave', 'move')",
+            " 'leave', 'move', 'reaction')",
             name="ck_rpg_turn_edges_kind",
         ),
         sa.CheckConstraint(

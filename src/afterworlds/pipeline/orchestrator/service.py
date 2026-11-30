@@ -165,6 +165,7 @@ from afterworlds.pipeline.rolling_summary import (
     RollingSummaryPassService,
 )
 from afterworlds.pipeline.rpg.movement import MoveOutcome
+from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
 from afterworlds.pipeline.rpg.setup_writer import RpgSetupWriterService
 from afterworlds.pipeline.rpg.spatial_turn import (
     DrawnRoute,
@@ -1268,6 +1269,7 @@ class OrchestratorService:
         # the Writer; a fall rolls on the dice rails. The Writer gets the
         # outcome; the Planner never did.
         movement: MoveOutcome | None = None
+        triggers: tuple[OpportunityTrigger, ...] = ()
         if _scene is not None and _scene.intent is not None:
             assert self._spatial is not None  # noqa: S101 — set with _scene
             if self._rpg_dice_service is None:
@@ -1281,10 +1283,21 @@ class OrchestratorService:
                 )
             _spatial, _move_dice = self._spatial, self._rpg_dice_service
             try:
-                movement, move_ms = _timed(
-                    lambda: _spatial.resolve(_scene, dice=_move_dice)
-                )
-                latency["rpg_movement"] = move_ms
+                # Issue #211 M2b: Opportunity Attacks the move triggers are
+                # checked before any die. With any, the GameMaster decides
+                # them and the move resolves after adjudication, stopped
+                # where one changed the mover.
+                triggers = _spatial.opportunities(_scene)
+                if triggers:
+                    ctx.pass_forward_ledger.add(
+                        "rpg_opportunity_attacks",
+                        _spatial.route_text(_scene, triggers),
+                    )
+                else:
+                    movement, move_ms = _timed(
+                        lambda: _spatial.resolve(_scene, dice=_move_dice)
+                    )
+                    latency["rpg_movement"] = move_ms
             except Exception as exc:  # noqa: BLE001
                 return self._pipeline_error(
                     intent_result,
@@ -1405,6 +1418,7 @@ class OrchestratorService:
                             story_id=story_id,
                             originating_turn_id=writer_turn_id,
                             sequences=self._rpg_sequence_service is not None,
+                            **({"triggers": triggers} if triggers else {}),
                         )
                     )
                     latency["rpg_adjudication"] = adj_ms
@@ -1438,6 +1452,30 @@ class OrchestratorService:
                     )
                 # All except branches return; adj_result is set at this point.
                 assert adj_result is not None  # noqa: S101 — mypy narrowing
+                if triggers:
+                    assert _scene is not None  # noqa: S101 — set with triggers
+                    stop = next(
+                        (t for t in triggers if t.trigger_id == adj_result.stopped_by),
+                        None,
+                    )
+                    try:
+                        movement, move_ms = _timed(
+                            lambda: _spatial.resolve(_scene, dice=_move_dice, stop=stop)
+                        )
+                        latency["rpg_movement"] = move_ms
+                    except Exception as exc:  # noqa: BLE001
+                        return self._pipeline_error(
+                            intent_result,
+                            latency,
+                            turn_start,
+                            f"movement resolution failed: {exc}",
+                            input_safety_result=input_safety,
+                            planner_result=planner_result,
+                        )
+                    if movement is not None:
+                        ctx.pass_forward_ledger.add(
+                            "rpg_movement", outcome_text(movement)
+                        )
                 if movement is not None and movement.fall is not None:
                     # Issue #211: the fall's damage and Prone are Sojourn's,
                     # audited and applied with the Turn like any roll.
@@ -1512,6 +1550,18 @@ class OrchestratorService:
                     rpg_session_state = _pre_ss2
                 except Exception:  # noqa: BLE001
                     rpg_play_status = None
+        if triggers and movement is None:
+            # An Opportunity Attack on the move is decided in adjudication;
+            # the move never resolves around it.
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                "the move triggers an Opportunity Attack, which needs an"
+                " in-play character with RPG adjudication wired to decide it",
+                input_safety_result=input_safety,
+                planner_result=planner_result,
+            )
         if movement is not None and movement.fall is not None and not fall_recorded:
             # A fall never goes unrecorded: its damage and Prone need an
             # in-play character and the adjudication path to audit them.
@@ -4527,10 +4577,10 @@ class OrchestratorService:
         *,
         moved: EncounterMove | None = None,
     ) -> None:
-        """Replay the records' actor-turn edges, uses and encounter events
-        (issue #211 M2) onto the coordination the turn read and commit them
-        with the Turn (CRD Issue 15c, contract G1). A concurrent change
-        raises, so the outer transaction rolls back."""
+        """Replay the records' actor-turn edges, uses, encounter events
+        (issue #211 M2) and Reactions taken (M2b) onto the coordination the
+        turn read and commit them with the Turn (CRD Issue 15c, contract G1).
+        A concurrent change raises, so the outer transaction rolls back."""
         from datetime import UTC, datetime
 
         from afterworlds.models.dnd5e_state import SubjectReference
@@ -4560,6 +4610,15 @@ class OrchestratorService:
             if record.encounter_event is not None:
                 document, event = encounters.apply(document, record.encounter_event)
                 edges.append(event)
+            if record.reaction is not None and record.reaction.taken:
+                # Issue #211 M2b: an Opportunity Attack spends its reactor's
+                # Reaction until the start of its next turn.
+                reactor = record.reaction.reactor
+                document, spent = coordination.take_reaction(
+                    document,
+                    SubjectReference(kind=reactor.kind, subject_id=reactor.subject_id),
+                )
+                edges.append(spent)
             if record.turn_edge is None:
                 continue
             ref = record.turn_edge.subject

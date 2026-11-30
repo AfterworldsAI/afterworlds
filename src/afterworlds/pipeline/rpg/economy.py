@@ -282,6 +282,10 @@ def costs(
         sel = proposal.creature_attack
         assert sel is not None
         by = SubjectReference(kind="creature", subject_id=sel.attacker.subject_id)
+        if proposal.reaction_to is not None:
+            # An Opportunity Attack spends the reactor's Reaction, which the
+            # coordination records (issue #211 M2b), not an action.
+            return []
         if sel.follows_up:
             # Part of the hit it follows (validated adjacent to it).
             return []
