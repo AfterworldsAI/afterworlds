@@ -472,9 +472,13 @@ class MoveContinuation:
     dash: bool = False
     disengage: bool = False
     kind: str = "ordinary"
+    #: The trigger the move paused at: effects of attacks up to it apply to
+    #: the whole rest of the move; later ones only from their own step.
+    paused_by: str = ""
 
     def dump(self) -> dict[str, Any]:
         return {
+            "paused_by": self.paused_by,
             "mover_token": self.mover_token,
             "travelled": list(self.travelled),
             "paused_at": self.paused_at,
@@ -494,6 +498,7 @@ class MoveContinuation:
             dash=bool(data["dash"]),
             disengage=bool(data["disengage"]),
             kind=str(data["kind"]),
+            paused_by=str(data.get("paused_by", "")),
         )
 
     def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:
@@ -505,6 +510,10 @@ class MoveContinuation:
         if stopped_by is None:
             return rest, None
         return rest, max(0, dict(self.triggers)[stopped_by] - self.paused_at)
+
+    def step_of(self, trigger_id: str) -> int | None:
+        """The travelled step of *trigger_id* on this move, if it is one."""
+        return dict(self.triggers).get(trigger_id)
 
 
 @dataclass(frozen=True)

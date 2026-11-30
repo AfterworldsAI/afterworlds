@@ -9,6 +9,7 @@ Reaction is logged with the delivered Turn.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from types import SimpleNamespace
 from typing import Any
@@ -17,14 +18,15 @@ from uuid import UUID, uuid4
 import pytest
 
 from afterworlds.entitlement.enums import RuntimeAccessPath
+from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.mapper import coords, fixture
 from afterworlds.models.dnd5e_state import (
     InitiativeEntry,
     SubjectReference,
     TurnCoordination,
 )
-from afterworlds.models.enums import RollVisibility
-from afterworlds.models.rpg import ReactionRef, RollProposal, SubjectRef
+from afterworlds.models.enums import ConditionVisibility, RollVisibility
+from afterworlds.models.rpg import ReactionRef, RollProposal, SheetEffect, SubjectRef
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.models import (
@@ -34,7 +36,7 @@ from afterworlds.pipeline.rpg.models import (
 from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
 from afterworlds.pipeline.rpg.sequence import Delivery
 from afterworlds.pipeline.rpg.spatial_turn import DrawnRoute
-from afterworlds.pipeline.rpg.steps import SequenceStart
+from afterworlds.pipeline.rpg.steps import MoveContinuation, SequenceStart
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.turn import TurnCreature
 from tests.pipeline.orchestrator.test_encounter_movement import _kinds, _reader
@@ -126,6 +128,7 @@ def _setup(
     adjudication: type[_Reacting] = _Reacting,
     sequences: Any = None,
     with_hidden: bool = False,
+    others: tuple[SubjectReference, ...] = (),
 ) -> tuple[_Rig, _Reacting, TurnCreature]:
     goblin = _creature(GOBLIN_TEMPLATE, hp=10)
     snapshot = fixture.build(
@@ -156,6 +159,7 @@ def _setup(
     order = (
         InitiativeEntry(subject=hero, total=15),
         InitiativeEntry(subject=goblin_ref, total=9),
+        *(InitiativeEntry(subject=o, total=5) for o in others),
     )
     with session_factory() as s:
         read = coordination.read(s, rig.story_id)
@@ -327,7 +331,11 @@ class _Sequences:
 
 
 def _paused(
-    session_factory: Any, route: DrawnRoute | None = None, *, with_hidden: bool = False
+    session_factory: Any,
+    route: DrawnRoute | None = None,
+    *,
+    with_hidden: bool = False,
+    others: tuple[SubjectReference, ...] = (),
 ) -> tuple[_Rig, _Sequences, TurnCreature]:
     sequences = _Sequences()
     rig, _, goblin = _setup(
@@ -335,6 +343,7 @@ def _paused(
         adjudication=_Pausing,
         sequences=sequences,
         with_hidden=with_hidden,
+        others=others,
     )
     result = rig.turn(
         "I slip past the goblin.", route or DrawnRoute(squares=PAST_GOBLIN)
@@ -346,7 +355,11 @@ def _paused(
 
 
 def _deliver(
-    rig: _Rig, sequences: _Sequences, stopped_by: str | None
+    rig: _Rig,
+    sequences: _Sequences,
+    stopped_by: str | None,
+    records: tuple[Any, ...] = (),
+    continuation: MoveContinuation | None = None,
 ) -> PipelineDisposition:
     assert sequences.started is not None
     with rig.session_factory() as s:
@@ -359,13 +372,13 @@ def _deliver(
             session_id=state.session_id,
             character_id=rig.sheet.sheet_id,
         ),
-        records=(),
+        records=records,
         events=(),
         prepared=SimpleNamespace(  # type: ignore[arg-type]
             sheet=rig.sheet, subjects={}, coordination=read, discovery=None
         ),
         revision=2,
-        continuation=sequences.started.continuation,
+        continuation=continuation or sequences.started.continuation,
         stopped_by=stopped_by,
     )
     result = rig.orch.orchestrate_rpg_resume(
@@ -456,3 +469,139 @@ def test_a_rest_that_would_fall_stops_on_the_square_before_it(
         p for p in rig.revisions()[-1].snapshot.pits if p.pit_id == fixture.HIDDEN_PIT
     )
     assert pit.hidden
+
+
+#: Past the goblin and on west: F8 (the goblin's trigger), E9, D8, D7, D6.
+PAST_AND_ON = ("B5", "C6", "D7", "E8", "F8", "E9", "D8", "D7", "D6")
+
+
+def _hit(
+    rig: _Rig,
+    goblin: TurnCreature,
+    trigger_id: str,
+    reactor: SubjectReference,
+    condition: ConditionKind,
+) -> Any:
+    """A taken Opportunity Attack at *trigger_id* that left the hero with
+    *condition*."""
+    ref = SubjectRef(kind="creature", subject_id=goblin.subject_id)
+    base = D20RulesSystemAdapter().resolve_roll(
+        RollProposal(
+            check_label="The goblin's Scimitar",
+            subsystem_tag="reaction",
+            visibility=RollVisibility.SHOWN,
+            operation="decline_reaction",
+            subject=ref,
+            reaction_to=trigger_id,
+        ),
+        rig.sheet,  # type: ignore[arg-type]
+        None,
+        None,
+        False,
+        {("creature", str(goblin.subject_id)): goblin},  # type: ignore[arg-type]
+    )
+    effect = SheetEffect(
+        target=condition.value,
+        operation="apply_condition",
+        value_json=json.dumps(
+            {
+                "instance_id": str(uuid4()),
+                "condition": condition.value,
+                "visibility": ConditionVisibility.VISIBLE.value,
+                "source": {"record_key": "test.hit", "component_key": "rider"},
+            }
+        ),
+        subject_kind="character",
+        subject_id=rig.sheet.sheet_id,
+    )
+    return base.model_copy(
+        update={
+            "reaction": ReactionRef(
+                trigger_id=trigger_id,
+                reactor=SubjectRef(kind=reactor.kind, subject_id=reactor.subject_id),
+                taken=True,
+            ),
+            "sheet_effects": (effect,),
+        }
+    )
+
+
+def _with_later(rig: _Rig, sequences: _Sequences, step: int) -> MoveContinuation:
+    """The paused move's continuation with one more trigger at *step*."""
+    assert sequences.started is not None
+    rest = sequences.started.continuation
+    assert rest is not None and rest.paused_by
+    return dataclasses.replace(
+        rest, triggers=(*rest.triggers, (f"opportunity_attack:other:{step}:x", step))
+    )
+
+
+def _spent(rig: _Rig) -> int:
+    hero_ref = SubjectReference(kind="character", subject_id=rig.sheet.sheet_id)
+    return coordination.spent_ft(_document(rig), hero_ref)
+
+
+def test_a_hit_that_makes_them_crawl_walks_as_far_as_they_can(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """Prone at F8 with 10 ft of their 30 left: they crawl one square."""
+    rig, sequences, goblin = _paused(
+        session_factory, DrawnRoute(squares=PAST_GOBLIN + ("D8",))
+    )
+    closing.append(rig)
+    rest = sequences.started.continuation if sequences.started else None
+    assert rest is not None
+    goblin_ref = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    prone = _hit(rig, goblin, rest.paused_by, goblin_ref, ConditionKind.PRONE)
+    assert _deliver(rig, sequences, None, (prone,)) is PipelineDisposition.DELIVERED
+    facts = _facts(rig.seen.writer)
+    assert facts["status"] == "stopped" and facts["final_position"] == "E9"
+    assert facts["stopped_by"] == "no movement left"
+    assert _spent(rig) == 30
+
+
+def test_a_later_hit_they_keep_going_past_changes_only_the_rest_after_it(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """Prone from a later attack at D8: walked F8 to D8 (10 ft), crawled D8
+    to D6 (20 ft), with Dash."""
+    other = SubjectReference(kind="creature", subject_id=uuid4())
+    rig, sequences, goblin = _paused(
+        session_factory, DrawnRoute(squares=PAST_AND_ON, dash=True), others=(other,)
+    )
+    closing.append(rig)
+    later = _with_later(rig, sequences, 6)
+    prone = _hit(rig, goblin, later.triggers[-1][0], other, ConditionKind.PRONE)
+    disposition = _deliver(rig, sequences, None, (prone,), later)
+    assert disposition is PipelineDisposition.DELIVERED
+    facts = _facts(rig.seen.writer)
+    assert facts["status"] == "completed" and facts["final_position"] == "D6"
+    assert facts["distance_travelled_ft"] == 20
+    assert _spent(rig) == 50
+    # Two stretches, each its own revision of the map, both the sequence's.
+    assert sequences.started is not None
+    tagged = [
+        r for r in rig.revisions() if r.sequence_id == sequences.started.sequence_id
+    ]
+    assert len(tagged) == 3
+
+
+def test_a_later_hit_that_stops_them_counts_only_from_its_own_square(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """Paralyzed by a later attack at D8: the move reaches D8 and stops there,
+    rather than being refused from F8 for the Speed 0 it leaves."""
+    other = SubjectReference(kind="creature", subject_id=uuid4())
+    rig, sequences, goblin = _paused(
+        session_factory, DrawnRoute(squares=PAST_AND_ON, dash=True), others=(other,)
+    )
+    closing.append(rig)
+    later = _with_later(rig, sequences, 6)
+    trigger = later.triggers[-1][0]
+    held = _hit(rig, goblin, trigger, other, ConditionKind.PARALYZED)
+    disposition = _deliver(rig, sequences, trigger, (held,), later)
+    assert disposition is PipelineDisposition.DELIVERED
+    facts = _facts(rig.seen.writer)
+    assert facts["status"] == "stopped" and facts["final_position"] == "D8"
+    assert facts["stopped_by"] == "an Opportunity Attack"
+    assert _spent(rig) == 30

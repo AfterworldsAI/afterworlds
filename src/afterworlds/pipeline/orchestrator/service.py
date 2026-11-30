@@ -3440,7 +3440,8 @@ class OrchestratorService:
                 f"the rest of the paused move could not be resolved: {exc}",
                 planner_skipped=True,
             )
-        scene, movement = rest if rest is not None else (None, None)
+        legs, movement = rest if rest is not None else ((), None)
+        scene = legs[0][0] if legs else None
         if movement is not None:
             ctx.pass_forward_ledger.add("rpg_movement", outcome_text(movement))
         if adj_result.writer_views:
@@ -3485,14 +3486,15 @@ class OrchestratorService:
                 return persisted
             assert self._spatial is not None  # noqa: S101 — set with scene
             try:
-                self._spatial.stage(
-                    session,
-                    scene,
-                    movement,
-                    turn_id=writer_turn_id,
-                    node_id=node_id,
-                    sequence_id=sequence_id,
-                )
+                for leg_scene, leg in legs:
+                    self._spatial.stage(
+                        session,
+                        leg_scene,
+                        leg,
+                        turn_id=writer_turn_id,
+                        node_id=node_id,
+                        sequence_id=sequence_id,
+                    )
             except Exception as exc:  # noqa: BLE001
                 return self._pipeline_error(
                     intent_result,
@@ -3517,23 +3519,27 @@ class OrchestratorService:
 
     def _remainder(
         self, story_id: UUID, delivery: Any
-    ) -> tuple[SceneTurn, MoveOutcome] | None:
+    ) -> tuple[tuple[tuple[SceneTurn, MoveOutcome], ...], MoveOutcome] | None:
         """The rest of the move a sequence paused (issue #211 M2b2,
-        ADR-015b 15b-41), or ``None`` when nothing is left to walk: the
-        Sojourner stopped, or a hit stopped them again.
+        ADR-015b 15b-41), leg by leg, and the whole of it as one outcome for
+        the Writer; ``None`` when nothing is left to walk (the Sojourner
+        stopped, or a hit stopped them again).
 
         The continuation is intent, not authority. The route from the
-        interruption point is prepared against the current map revision,
-        and the mover is priced from its state after the sequence's effects
-        (a hit that left it Prone crawls on), against the movement its
-        encounter turn has left. A later trigger's stop cuts it. A rest that
-        would fall stops on the square before the fall, since the fall's die
-        is not yet on the sequence's ledger (interim)."""
+        interruption point is prepared against the current map revision and
+        walked against the movement the mover's encounter turn has left. The
+        mover is priced, for each stretch, from its state after the attacks
+        it has passed: those up to the paused one for the first stretch,
+        then each later hit the Sojourner kept going past from its own step
+        (a hit that left them Prone crawls on from there). A later hit they
+        stopped at cuts the route; a stretch over their movement goes as far
+        as it can; one that would fall stops on the square before the fall,
+        since the fall's die is not yet on the sequence's ledger (interim)."""
         from dataclasses import replace
 
-        from afterworlds.pipeline.rpg.movement import planned
         from afterworlds.pipeline.rpg.spatial_turn import (
             DrawnRoute,
+            Mover,
             price_character,
         )
         from afterworlds.services.dnd5e_state.turn import advanced
@@ -3557,44 +3563,63 @@ class OrchestratorService:
         )
         if scene is None or scene.mover is None or scene.intent is None:
             raise RuntimeError("the paused move's map or mover is gone")
-        intent = scene.intent
+        base_mover = scene.mover
         prepared = delivery.prepared
-        after, _ = advanced(
-            prepared.sheet,
-            dict(prepared.subjects),
-            tuple(e for r in delivery.records for e in r.sheet_effects),
-        )
-        priced = price_character(after)
-        if priced is None:
-            raise RuntimeError("the mover can't be priced after the sequence")
-        profile, rules = priced
-        mover = replace(
-            scene.mover,
-            profile=replace(
-                profile,
-                token_id=scene.mover.profile.token_id,
-                spent_ft=scene.mover.profile.spent_ft,
-            ),
-            rules=rules,
-        )
-        scene = replace(scene, mover=mover)
-        at = None if stop is None else (stop, str(delivery.stopped_by))
-        try:
-            outcome = self._spatial.resolve(scene, dice=_NoFallDice(), stop=at)
-        except _FallAhead:
-            _, travelled = planned(
-                scene.truth, scene.player, mover.profile, mover.rules, intent
-            )
-            if len(travelled) < 3:
+        paused_step = continuation.step_of(continuation.paused_by)
+        if paused_step is None:
+            raise RuntimeError("the paused move names no trigger it paused at")
+
+        def step(record: Any) -> int | None:
+            if record.reaction is None:
                 return None
-            outcome = self._spatial.resolve(
-                scene,
-                dice=_NoFallDice(),
-                stop=(len(travelled) - 2, "deferred:fall"),
+            at: int | None = continuation.step_of(record.reaction.trigger_id)
+            return at
+
+        def mover_after(through: int) -> Mover:
+            effects = tuple(
+                e
+                for r in delivery.records
+                if (at := step(r)) is not None and at <= through
+                for e in r.sheet_effects
             )
-        if outcome is None:
+            after, _ = advanced(prepared.sheet, dict(prepared.subjects), effects)
+            priced = price_character(after)
+            if priced is None:
+                raise RuntimeError("the mover can't be priced after the sequence")
+            profile, rules = priced
+            return replace(
+                base_mover,
+                profile=replace(
+                    profile,
+                    token_id=base_mover.profile.token_id,
+                    spent_ft=base_mover.profile.spent_ft,
+                ),
+                rules=rules,
+            )
+
+        # Each later hit the Sojourner kept going past, before any stop,
+        # starts a stretch priced with its effects.
+        offset = continuation.paused_at
+        kept = sorted(
+            {
+                at
+                for r in delivery.records
+                if r.sheet_effects
+                and (at := step(r)) is not None
+                and paused_step < at
+                and (stop is None or at - offset < stop)
+            }
+        )
+        legs: list[tuple[Mover, int | None, str]] = []
+        start = paused_step
+        for at in kept:
+            legs.append((mover_after(start), at - offset, "opportunity_attack"))
+            start = at
+        legs.append((mover_after(start), stop, str(delivery.stopped_by)))
+        walked = self._spatial.walk_on(scene, tuple(legs))
+        if not walked:
             return None
-        return scene, outcome
+        return walked, _joined(walked)
 
     # ------------------------------------------------------------------
     # OOC path
@@ -5376,16 +5401,28 @@ def _encounter_move(
     return EncounterMove(subject, movement.movement_spent_ft, scene.spent_ft)
 
 
-class _FallAhead(Exception):  # noqa: N818 — a signal, not an error
-    """A resumed move reached a fall (issue #211 M2b2, interim)."""
+def _joined(walked: tuple[tuple[SceneTurn, MoveOutcome], ...]) -> MoveOutcome:
+    """A paused move's rest, walked in stretches, as one outcome for the
+    Writer and the encounter's movement spent: where it ended and why, and
+    all it travelled, spent and met on the way."""
+    from dataclasses import replace
 
-
-class _NoFallDice:
-    """The dice a resumed move walks with: its only roll is a fall, which
-    stops it short instead (the die is not yet on the sequence's ledger)."""
-
-    def roll(self, expression: str) -> Any:
-        raise _FallAhead(expression)
+    first, last = walked[0][1], walked[-1][1]
+    travelled = list(first.travelled)
+    for _, outcome in walked[1:]:
+        travelled.extend(outcome.travelled[1:])
+    return replace(
+        last,
+        route=walked[0][0].intent.route if walked[0][0].intent else last.route,
+        travelled=tuple(travelled),
+        distance_ft=sum(o.distance_ft for _, o in walked),
+        movement_spent_ft=sum(o.movement_spent_ft for _, o in walked),
+        consequences=tuple(c for _, o in walked for c in o.consequences),
+        updates=tuple(u for _, o in walked for u in o.updates),
+        warnings=tuple(w for _, o in walked for w in o.warnings),
+        citations=tuple(c for _, o in walked for c in o.citations),
+        dash=any(o.dash for _, o in walked),
+    )
 
 
 def _edges_committed(

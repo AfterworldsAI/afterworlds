@@ -1357,6 +1357,8 @@ def _player_reason(stopped_by: str | None) -> str | None:
         # Issue #211 M2b2, interim: a resumed move that would fall stops
         # short, since the fall's die is not yet on the sequence's ledger.
         "deferred": "a step this Turn can't yet resolve",
+        # A hit made the rest of the move cost more than the mover has left.
+        "out_of_movement": "no movement left",
     }.get(kind, kind)
 
 
