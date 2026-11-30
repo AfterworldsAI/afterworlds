@@ -1,0 +1,234 @@
+"""Opportunity Attack triggers on a move (issue #211 M2b, ADR-015b 15b-42).
+
+The mill yard: a goblin warrior at G8 and the hero passing by it. Code
+checks every trigger before the GameMaster is offered the attack.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from afterworlds.ingestion.mechanical.representation import ConditionKind
+from afterworlds.mapper import fixture
+from afterworlds.mapper.models import Snapshot, Square, Token
+from afterworlds.models.dnd5e_state import (
+    ConditionInstance,
+    InitiativeEntry,
+    SubjectReference,
+    TurnCoordination,
+)
+from afterworlds.models.enums import ConditionVisibility
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.reactions import (
+    OpportunityTrigger,
+    creature_tokens,
+    opportunity_triggers,
+    trigger_id,
+)
+from afterworlds.services.dnd5e_state import coordination
+from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
+from tests.pipeline.rpg.test_weapon_attacks import _attacker, _creature
+
+GOBLIN_TEMPLATE = "monsters.goblins.goblin_warrior"
+#: F8, beside the goblin at G8, then two squares west: the first step leaves
+#: its 5-ft reach.
+PAST = ((5, 7), (4, 7), (3, 7))
+
+
+def _with(subject: Any, *kinds: ConditionKind) -> Any:
+    instances = tuple(
+        ConditionInstance(
+            instance_id=f"c{i}",
+            condition=kind,
+            visibility=ConditionVisibility.VISIBLE,
+        )
+        for i, kind in enumerate(kinds)
+    )
+    state = subject.stored.state.model_copy(update={"conditions": instances})
+    return dataclasses.replace(
+        subject, stored=dataclasses.replace(subject.stored, state=state)
+    )
+
+
+@dataclasses.dataclass
+class _Yard:
+    snap: Snapshot
+    hero: TurnSubject
+    goblin: TurnCreature
+    document: TurnCoordination
+
+    @property
+    def goblin_ref(self) -> SubjectReference:
+        return SubjectReference(kind="creature", subject_id=self.goblin.subject_id)
+
+    def triggers(
+        self,
+        travelled: tuple[Square, ...] = PAST,
+        *,
+        disengage: bool = False,
+        creatures: dict[str, TurnCreature] | None = None,
+        hero: TurnSubject | None = None,
+    ) -> tuple[OpportunityTrigger, ...]:
+        return opportunity_triggers(
+            self.snap,
+            mover_token=fixture.HERO,
+            mover=hero or self.hero,
+            travelled=travelled,
+            disengage=disengage,
+            document=self.document,
+            creatures=(
+                creatures if creatures is not None else {fixture.GOBLIN: self.goblin}
+            ),
+        )
+
+
+def _yard(*, encounter: bool = True, goblin: TurnCreature | None = None) -> _Yard:
+    hero = _attacker()
+    goblin = goblin or _creature(GOBLIN_TEMPLATE, hp=10)
+    refs = fixture.FixtureRefs(
+        hero_ref=f"character:{hero.subject_id}",
+        goblin_ref=f"creature:{goblin.subject_id}",
+    )
+    snap = fixture.build(refs, with_hidden=False)
+    document = TurnCoordination()
+    if encounter:
+        order = (
+            InitiativeEntry(
+                subject=SubjectReference(kind="character", subject_id=hero.subject_id),
+                total=15,
+            ),
+            InitiativeEntry(
+                subject=SubjectReference(kind="creature", subject_id=goblin.subject_id),
+                total=9,
+            ),
+        )
+        document, _ = coordination.start_encounter(
+            document, order, encounter_id=uuid4()
+        )
+    return _Yard(snap, hero, goblin, document)
+
+
+def test_leaving_the_goblin_s_reach_triggers_its_opportunity_attack() -> None:
+    yard = _yard()
+    [trigger] = yard.triggers()
+    assert trigger.trigger_id == trigger_id(fixture.GOBLIN)
+    assert trigger.reactor == yard.goblin_ref
+    assert (trigger.step, trigger.square, trigger.reach_ft) == (0, (5, 7), 5)
+    # The Scimitar, its melee attack; never the Shortbow.
+    assert trigger.entries == ("Scimitar",)
+    assert trigger.ledger()["interruption_point"] == "F8"
+
+
+def test_outside_an_encounter_nothing_triggers() -> None:
+    assert _yard(encounter=False).triggers() == ()
+
+
+def test_disengaging_or_staying_in_reach_triggers_nothing() -> None:
+    yard = _yard()
+    assert yard.triggers(disengage=True) == ()
+    # F8 to F9 and G9: always within 5 ft of G8.
+    assert yard.triggers(((5, 7), (5, 8), (6, 8))) == ()
+    # Coming toward it is not leaving it.
+    assert yard.triggers(((3, 7), (4, 7), (5, 7))) == ()
+
+
+def test_a_spent_reaction_or_a_creature_outside_the_order_triggers_nothing() -> None:
+    yard = _yard()
+    spent, _ = coordination.take_reaction(yard.document, yard.goblin_ref)
+    assert dataclasses.replace(yard, document=spent).triggers() == ()
+    other = _yard()
+    hero = SubjectReference(kind="character", subject_id=other.hero.subject_id)
+    order = (InitiativeEntry(subject=hero, total=12),)
+    alone, _ = coordination.start_encounter(
+        TurnCoordination(), order, encounter_id=uuid4()
+    )
+    assert dataclasses.replace(other, document=alone).triggers() == ()
+
+
+def test_an_ally_does_not_take_an_opportunity_attack() -> None:
+    yard = _yard()
+    tokens = tuple(
+        t.model_copy(update={"side": "party"}) if t.token_id == fixture.GOBLIN else t
+        for t in yard.snap.tokens
+    )
+    friendly = dataclasses.replace(
+        yard, snap=yard.snap.model_copy(update={"tokens": tokens})
+    )
+    assert friendly.triggers() == ()
+
+
+@pytest.mark.parametrize(
+    "condition", [ConditionKind.BLINDED, ConditionKind.UNCONSCIOUS]
+)
+def test_a_blinded_or_incapacitated_goblin_takes_none(
+    condition: ConditionKind,
+) -> None:
+    goblin = _with(_creature(GOBLIN_TEMPLATE, hp=10), condition)
+    assert _yard(goblin=goblin).triggers() == ()
+
+
+def test_an_invisible_mover_is_not_seen() -> None:
+    yard = _yard()
+    assert yard.triggers(hero=_with(yard.hero, ConditionKind.INVISIBLE)) == ()
+
+
+def test_a_trigger_in_darkness_refuses_rather_than_guessing() -> None:
+    yard = _yard()
+    areas = tuple(
+        a.model_copy(update={"indoors": True}) if a.area_id == "yard" else a
+        for a in yard.snap.areas
+    )
+    dark = dataclasses.replace(yard, snap=yard.snap.model_copy(update={"areas": areas}))
+    with pytest.raises(AdjudicationRefusal) as refused:
+        dark.triggers()
+    assert refused.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert "F8" in str(refused.value)
+
+
+def test_a_combatant_not_read_refuses() -> None:
+    with pytest.raises(AdjudicationRefusal) as refused:
+        _yard().triggers(creatures={})
+    assert refused.value.kind is RefusalKind.MISSING_STATE
+
+
+def test_triggers_come_in_route_order_then_initiative() -> None:
+    yard = _yard()
+    second = _creature(GOBLIN_TEMPLATE, hp=10)
+    # A second goblin at C9, beside D8: the route leaves its reach at D8,
+    # after it leaves the first goblin's at F8.
+    token = Token(
+        token_id="goblin-2",
+        glyph="G",
+        ref=f"creature:{second.subject_id}",
+        side="hostile",
+        square=(2, 8),
+    )
+    snap = yard.snap.model_copy(update={"tokens": (*yard.snap.tokens, token)})
+    # The second goblin acts first in the order; the route still decides.
+    order = (
+        InitiativeEntry(
+            subject=SubjectReference(kind="creature", subject_id=second.subject_id),
+            total=20,
+        ),
+        *yard.document.encounter.order,  # type: ignore[union-attr]
+    )
+    document, _ = coordination.start_encounter(
+        TurnCoordination(), order, encounter_id=uuid4()
+    )
+    both = dataclasses.replace(yard, snap=snap, document=document)
+    route = ((5, 7), (4, 7), (3, 7), (2, 7), (1, 6))
+    creatures = {fixture.GOBLIN: yard.goblin, "goblin-2": second}
+    found = both.triggers(route, creatures=creatures)
+    assert [(t.token_id, t.step) for t in found] == [
+        (fixture.GOBLIN, 0),
+        ("goblin-2", 3),
+    ]
+
+
+def test_creature_tokens_names_each_placed_creature() -> None:
+    yard = _yard()
+    assert creature_tokens(yard.snap) == {fixture.GOBLIN: yard.goblin_ref}

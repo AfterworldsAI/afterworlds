@@ -1,0 +1,235 @@
+"""Opportunity Attack triggers on a move (issue #211 M2b, ADR-015b 15b-42).
+
+Code checks every trigger before anyone is offered the attack. For each
+creature combatant whose token stands on the map, a trigger holds when:
+
+* an encounter is tracked and the creature is in its Initiative order, on
+  another side from the mover, with its Reaction unspent (15b-48);
+* it is not Incapacitated, and it can see the mover at the interruption
+  point: the mapper's geometric sight from one of its squares, the mover's
+  square lit, the creature not Blinded and the mover not Invisible;
+* it has an eligible melee attack (15b-38): a printed melee (or melee or
+  ranged) entry of its Action section that the roster executes, with a use
+  left; a creature with only ranged attacks has none;
+* the move, which the mover makes with its own speed, leaves that attack's
+  reach (``glossary.reach``; default 5 ft), and the mover did not Disengage.
+
+The interruption point is the last square inside the reach, since the attack
+occurs right before the mover leaves it (15b-40). A move with no tracked
+encounter has no trigger, so a move outside combat is never interrupted.
+
+A trigger square in darkness is refused: whether the creature sees the mover
+there turns on senses (Darkvision) the accepted authority leaves untyped, so
+code cannot judge it and will not guess.
+
+This module decides nothing about the attack itself: the GameMaster decides
+whether each creature takes it (15b-44), and the 15c creature attack resolves
+it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from afterworlds.ingestion.mechanical.representation import (
+    ConditionKind,
+    CreatureAttackFact,
+    CreatureAttackRange,
+    EntrySection,
+)
+from afterworlds.mapper import coords
+from afterworlds.mapper.geometry import leaves_distance, lit_areas, visible_squares
+from afterworlds.mapper.models import Snapshot, Square, Token, token_squares
+from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.conditions import effective
+from afterworlds.services.dnd5e_state.coordination import reaction_spent
+from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
+
+__all__ = [
+    "OpportunityTrigger",
+    "creature_tokens",
+    "opportunity_triggers",
+    "trigger_id",
+]
+
+#: The reach of a melee attack that prints none (``glossary.reach``).
+DEFAULT_REACH_FT = 5
+_CREATURE = "creature:"
+
+
+@dataclass(frozen=True)
+class OpportunityTrigger:
+    """One creature's Opportunity Attack on the move, checked in code."""
+
+    trigger_id: str
+    reactor: SubjectReference
+    token_id: str
+    #: Index into the travelled squares of the interruption point: the step
+    #: from it to the next square leaves the reach.
+    step: int
+    square: Square
+    reach_ft: int
+    #: The creature's printed entries it may make the attack with: its
+    #: eligible melee entries at the reach that triggered.
+    entries: tuple[str, ...]
+
+    def ledger(self) -> dict[str, object]:
+        """What the GameMaster is shown to decide it."""
+        return {
+            "trigger_id": self.trigger_id,
+            "reactor": {
+                "kind": self.reactor.kind,
+                "subject_id": str(self.reactor.subject_id),
+            },
+            "token": self.token_id,
+            "interruption_point": coords.label(self.square),
+            "reach_ft": self.reach_ft,
+            "entries": list(self.entries),
+        }
+
+
+def trigger_id(token_id: str) -> str:
+    """A trigger's id: one per reactor per move."""
+    return f"opportunity_attack:{token_id}"
+
+
+def creature_tokens(snap: Snapshot) -> dict[str, SubjectReference]:
+    """Each placed creature token and the creature it stands for."""
+    from uuid import UUID
+
+    out: dict[str, SubjectReference] = {}
+    for token in snap.tokens:
+        if not token.ref.startswith(_CREATURE) or token.square is None:
+            continue
+        try:
+            subject_id = UUID(token.ref[len(_CREATURE) :])
+        except ValueError:
+            continue
+        out[token.token_id] = SubjectReference(kind="creature", subject_id=subject_id)
+    return out
+
+
+def _has(subject: TurnSubject, kind: ConditionKind) -> bool:
+    assert subject.index is not None
+    return any(e.condition is kind for e in effective(subject, subject.index))
+
+
+def _eligible(creature: TurnCreature) -> list[CreatureAttackFact]:
+    """The creature's melee attacks an Opportunity Attack can be made with."""
+    from afterworlds.pipeline.rpg.creature_attacks import _attack_fact
+    from afterworlds.pipeline.rpg.creature_effects import usable
+    from afterworlds.pipeline.rpg.defense import facts_of
+    from afterworlds.pipeline.rpg.defense import template as template_of
+
+    assert creature.index is not None
+    out: list[CreatureAttackFact] = []
+    for fact in facts_of(creature.index, template_of(creature)):
+        if (
+            not isinstance(fact, CreatureAttackFact)
+            or fact.section is not EntrySection.ACTION
+            or fact.kind is CreatureAttackRange.RANGED
+        ):
+            continue
+        try:
+            _attack_fact(creature, fact.entry)
+            usable(creature, fact.entry)
+        except AdjudicationRefusal:
+            continue  # not executable here, or no use left: not offered
+        out.append(fact)
+    return out
+
+
+def _sees(
+    snap: Snapshot, reactor: Token, square: Square, lit: frozenset[str]
+) -> bool | None:
+    """Whether *reactor* geometrically sees *square* (``None``: it would, but
+    the square is dark, so sight there is not judged)."""
+    if not any(square in visible_squares(snap, s) for s in token_squares(reactor)):
+        return False
+    areas = [a for a in snap.areas if a.contains(square)]
+    if not areas or not any(a.area_id in lit for a in areas):
+        return None
+    return True
+
+
+def opportunity_triggers(
+    snap: Snapshot,
+    *,
+    mover_token: str,
+    mover: TurnSubject,
+    travelled: tuple[Square, ...],
+    disengage: bool,
+    document: TurnCoordination,
+    creatures: dict[str, TurnCreature],
+) -> tuple[OpportunityTrigger, ...]:
+    """Every Opportunity Attack the move along *travelled* (the squares it
+    passes, in order, from where it starts) triggers, ordered by where it
+    interrupts the move and then by Initiative. *creatures* holds the
+    creature each token stands for, read for the Turn; a combatant whose
+    creature was not read refuses."""
+    encounter = document.encounter
+    if encounter is None or disengage or len(travelled) < 2:
+        return ()
+    moving = snap.token(mover_token)
+    if moving is None:
+        return ()
+    order = [e.subject for e in encounter.order]
+    if _has(mover, ConditionKind.INVISIBLE):
+        return ()
+    lit = lit_areas(snap)
+    found: list[tuple[int, int, OpportunityTrigger]] = []
+    for token_id, subject in creature_tokens(snap).items():
+        token = snap.token(token_id)
+        assert token is not None
+        if token_id == mover_token or token.side == moving.side:
+            continue
+        if subject not in order or reaction_spent(document, subject):
+            continue
+        creature = creatures.get(token_id)
+        if creature is None:
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                f"combatant {token_id} was not read for its Opportunity Attack",
+            )
+        if _has(creature, ConditionKind.INCAPACITATED) or _has(
+            creature, ConditionKind.BLINDED
+        ):
+            continue
+        attacks = _eligible(creature)
+        if not attacks:
+            continue
+        reach = max(a.reach_ft or DEFAULT_REACH_FT for a in attacks)
+        step = leaves_distance(travelled, token, reach)
+        if step is None:
+            continue
+        square = travelled[step]
+        sees = _sees(snap, token, square, lit)
+        if sees is False:
+            continue
+        if sees is None:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"the mover leaves {token_id}'s reach at {coords.label(square)}, "
+                "which is dark: whether it sees the mover there turns on senses "
+                "the accepted authority leaves untyped",
+            )
+        entries = tuple(
+            a.entry for a in attacks if (a.reach_ft or DEFAULT_REACH_FT) == reach
+        )
+        found.append(
+            (
+                step,
+                order.index(subject),
+                OpportunityTrigger(
+                    trigger_id=trigger_id(token_id),
+                    reactor=subject,
+                    token_id=token_id,
+                    step=step,
+                    square=square,
+                    reach_ft=reach,
+                    entries=entries,
+                ),
+            )
+        )
+    return tuple(t for _, _, t in sorted(found, key=lambda f: (f[0], f[1])))
