@@ -6,15 +6,17 @@ creature combatant whose token stands on the map, a trigger holds when:
 * an encounter is tracked and the creature is in its Initiative order, on
   another side from the mover, with its Reaction unspent (15b-48);
 * it is not dead or Incapacitated, and it can see the mover at the
-  interruption point: the mapper's geometric sight from one of its squares,
-  the mover's square lit (with any light the mover carries there), the
-  creature not Blinded and the mover not Invisible, with any door the move
-  opened on the way standing open;
+  interruption point: the mapper's geometric sight from one of its squares
+  to one of the mover's, that square lit (with any light the mover carries
+  there), the creature not Blinded and the mover not Invisible, with any
+  door the move opened on the way standing open;
 * it has an eligible melee attack (15b-38): a printed melee (or melee or
   ranged) entry of its Action section that the roster executes, with a use
-  left; a creature with only ranged attacks has none;
+  left; a creature with only ranged attacks has none, and neither has a
+  familiar, which can't attack (Find Familiar);
 * the move, which the mover makes with its own speed, leaves that attack's
-  reach (``glossary.reach``; default 5 ft), and the mover did not Disengage.
+  reach (``glossary.reach``; default 5 ft), measured between the nearest
+  squares the two occupy, and the mover did not Disengage.
 
 The interruption point is the last square inside the reach, since the attack
 occurs right before the mover leaves it (15b-40). Each attack's reach counts:
@@ -59,6 +61,7 @@ from afterworlds.models.rpg import (
 )
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.conditions import effective
+from afterworlds.pipeline.rpg.familiars import is_familiar
 from afterworlds.services.dnd5e_state.coordination import reaction_spent
 from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
 
@@ -138,13 +141,16 @@ def _has(subject: TurnSubject, kind: ConditionKind) -> bool:
 
 
 def _eligible(creature: TurnCreature) -> list[CreatureAttackFact]:
-    """The creature's melee attacks an Opportunity Attack can be made with."""
+    """The creature's melee attacks an Opportunity Attack can be made with.
+    A familiar has none: "A familiar can't attack" (Find Familiar)."""
     from afterworlds.pipeline.rpg.creature_attacks import _attack_fact
     from afterworlds.pipeline.rpg.creature_effects import usable
     from afterworlds.pipeline.rpg.defense import facts_of
     from afterworlds.pipeline.rpg.defense import template as template_of
 
     assert creature.index is not None
+    if is_familiar(creature):
+        return []
     out: list[CreatureAttackFact] = []
     for fact in facts_of(creature.index, template_of(creature)):
         if (
@@ -176,32 +182,52 @@ def _at(snap: Snapshot, token_id: str, square: Square, doors: set[str]) -> Snaps
 
 
 def _sees(
-    snap: Snapshot, reactor: Token, square: Square, lit: frozenset[str]
+    snap: Snapshot, reactor: Token, mover: Token, lit: frozenset[str]
 ) -> bool | None:
-    """Whether *reactor* geometrically sees *square* (``None``: it would, but
-    the square is dark, so sight there is not judged)."""
-    if not any(square in visible_squares(snap, s) for s in token_squares(reactor)):
+    """Whether *reactor* geometrically sees any square *mover* occupies, one of
+    them lit (``None``: it sees only dark ones, so sight there is not
+    judged)."""
+    seen = {s for r in token_squares(reactor) for s in visible_squares(snap, r)}
+    visible = [s for s in token_squares(mover) if s in seen]
+    if not visible:
         return False
-    areas = [a for a in snap.areas if a.contains(square)]
-    if not areas or not any(a.area_id in lit for a in areas):
-        return None
-    return True
+    for square in visible:
+        areas = [a for a in snap.areas if a.contains(square)]
+        if any(a.area_id in lit for a in areas):
+            return True
+    return None
 
 
 def _reach(attack: CreatureAttackFact) -> int:
     return attack.reach_ft or DEFAULT_REACH_FT
 
 
+def _gap(mover: Token, anchor: Square, token: Token) -> int | None:
+    """The distance between *token* and *mover* standing at *anchor*: the
+    nearest pair of squares the two occupy, so a mover larger than one square
+    counts every square it fills."""
+    gaps = [
+        distance_to_token_ft(s, token)
+        for s in token_squares(mover.model_copy(update={"square": anchor}))
+    ]
+    if not gaps or any(g is None for g in gaps):
+        return None
+    return min(g for g in gaps if g is not None)
+
+
 def _crossings(
-    travelled: tuple[Square, ...], token: Token, attacks: list[CreatureAttackFact]
+    travelled: tuple[Square, ...],
+    mover: Token,
+    token: Token,
+    attacks: list[CreatureAttackFact],
 ) -> list[tuple[int, list[CreatureAttackFact]]]:
-    """Each step of *travelled* that leaves the reach of one or more of
-    *attacks* (15b-42), with those attacks: from within an attack's reach of
-    *token* to beyond it. A mover that comes back into a reach and leaves it
-    again leaves it again."""
+    """Each step of *travelled* (the mover's anchor squares) that leaves the
+    reach of one or more of *attacks* (15b-42), with those attacks: from
+    within an attack's reach of *token* to beyond it. A mover that comes back
+    into a reach and leaves it again leaves it again."""
     out: list[tuple[int, list[CreatureAttackFact]]] = []
     for i, (a, b) in enumerate(zip(travelled, travelled[1:], strict=False)):
-        da, db = distance_to_token_ft(a, token), distance_to_token_ft(b, token)
+        da, db = _gap(mover, a, token), _gap(mover, b, token)
         if da is None or db is None:
             return []
         crossed = [x for x in attacks if da <= _reach(x) < db]
@@ -261,13 +287,15 @@ def opportunity_triggers(
         attacks = _eligible(creature)
         if not attacks:
             continue
-        for step, crossed in _crossings(travelled, token, attacks):
+        for step, crossed in _crossings(travelled, moving, token, attacks):
             square = travelled[step]
             # The scene as it is when the attack happens: a torch the mover
             # carries lights the interruption point's area, and a door the
             # move opened on the way no longer blocks sight.
             scene = _at(snap, mover_token, square, {d for i, d in opened if i <= step})
-            sees = _sees(scene, token, square, lit_areas(scene))
+            placed = scene.token(mover_token)
+            assert placed is not None
+            sees = _sees(scene, token, placed, lit_areas(scene))
             if sees is False:
                 continue
             if sees is None:

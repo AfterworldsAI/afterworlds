@@ -367,3 +367,38 @@ def test_leaving_a_reach_again_triggers_again() -> None:
     assert (first.square, again.square) == ((5, 7), (5, 7))
     assert (first.step, again.step) == (0, 2)
     assert first.trigger_id != again.trigger_id
+
+
+def _large_hero(yard: _Yard) -> _Yard:
+    """The hero's token as a 2-by-2 (Large) footprint."""
+    tokens = tuple(
+        t.model_copy(update={"footprint": 2}) if t.token_id == fixture.HERO else t
+        for t in yard.snap.tokens
+    )
+    return dataclasses.replace(
+        yard, snap=yard.snap.model_copy(update={"tokens": tokens})
+    )
+
+
+def test_a_larger_mover_s_reach_counts_every_square_it_fills() -> None:
+    """Codex review on #217: a 2-by-2 mover anchored at E8 fills F8, beside
+    the goblin at G8, though its anchor is 10 ft away. Stepping its anchor to
+    D8 takes F8 beyond the goblin's 5-ft reach, which triggers."""
+    yard = _large_hero(_yard())
+    [trigger] = yard.triggers(((4, 7), (3, 7)))
+    assert (trigger.step, trigger.square, trigger.reach_ft) == (0, (4, 7), 5)
+    # Still beside it after the step (anchor F7 fills F8): nothing leaves.
+    assert yard.triggers(((4, 7), (4, 6))) == ()
+
+
+def test_a_familiar_takes_no_opportunity_attack() -> None:
+    """Codex review on #217: "A familiar can't attack" (Find Familiar), so a
+    familiar cat offers no Scratch to a move that leaves its reach; the same
+    cat, not a familiar, does."""
+    from tests.pipeline.rpg.test_familiar_limits import _familiar
+
+    plain = _creature("animals.cat", hp=4)
+    [trigger] = _yard(goblin=plain).triggers(creatures={fixture.GOBLIN: plain})
+    assert trigger.entries == ("Scratch",)
+    cat = _familiar(plain)
+    assert _yard(goblin=cat).triggers(creatures={fixture.GOBLIN: cat}) == ()
