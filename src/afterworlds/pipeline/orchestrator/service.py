@@ -3440,8 +3440,30 @@ class OrchestratorService:
                 f"the rest of the paused move could not be resolved: {exc}",
                 planner_skipped=True,
             )
-        legs, movement = rest if rest is not None else ((), None)
+        legs, movement, lapsed = rest if rest is not None else ((), None, frozenset())
         scene = legs[0][0] if legs else None
+        if lapsed:
+            # Attacks whose trigger the mover never reached (a hit before
+            # them left too little movement): no effect, no Reaction spent,
+            # nothing narrated. Their rolls stay on the audit as rolled.
+            # One Writer view per record, in operation order.
+            gone = {
+                i
+                for i, r in enumerate(adj_result.proposals)
+                if r.reaction is not None and r.reaction.trigger_id in lapsed
+            }
+            adj_result = adj_result.model_copy(
+                update={
+                    "proposals": tuple(
+                        r for i, r in enumerate(adj_result.proposals) if i not in gone
+                    ),
+                    "writer_views": tuple(
+                        v
+                        for i, v in enumerate(adj_result.writer_views)
+                        if i not in gone
+                    ),
+                }
+            )
         if movement is not None:
             ctx.pass_forward_ledger.add("rpg_movement", outcome_text(movement))
         if adj_result.writer_views:
@@ -3517,13 +3539,19 @@ class OrchestratorService:
         self._maybe_ingest_retrieval_memory(result, story_id, StoryMode.RPG)
         return result
 
-    def _remainder(
-        self, story_id: UUID, delivery: Any
-    ) -> tuple[tuple[tuple[SceneTurn, MoveOutcome], ...], MoveOutcome] | None:
+    def _remainder(self, story_id: UUID, delivery: Any) -> (
+        tuple[
+            tuple[tuple[SceneTurn, MoveOutcome], ...],
+            MoveOutcome | None,
+            frozenset[str],
+        ]
+        | None
+    ):
         """The rest of the move a sequence paused (issue #211 M2b2,
-        ADR-015b 15b-41), leg by leg, and the whole of it as one outcome for
-        the Writer; ``None`` when nothing is left to walk (the Sojourner
-        stopped, or a hit stopped them again).
+        ADR-015b 15b-41), leg by leg; the whole of it as one outcome for the
+        Writer (``None`` when nothing more was walked); and the later
+        triggers the mover never reached, whose attacks therefore never
+        came. ``None`` when the sequence paused no move.
 
         The continuation is intent, not authority. The route from the
         interruption point is prepared against the current map revision and
@@ -3534,7 +3562,10 @@ class OrchestratorService:
         (a hit that left them Prone crawls on from there). A later hit they
         stopped at cuts the route; a stretch over their movement goes as far
         as it can; one that would fall stops on the square before the fall,
-        since the fall's die is not yet on the sequence's ledger (interim)."""
+        since the fall's die is not yet on the sequence's ledger (interim).
+        A later attack comes only if the mover could take the step that
+        leaves its reach; one they never reached lapses (interim: its rolls,
+        made before the walk, stay on the audit)."""
         from dataclasses import replace
 
         from afterworlds.pipeline.rpg.spatial_turn import (
@@ -3549,7 +3580,7 @@ class OrchestratorService:
             return None
         squares, stop = continuation.remaining(delivery.stopped_by)
         if len(squares) < 2 or stop == 0:
-            return None
+            return (), None, frozenset()
         if self._spatial is None:
             raise RuntimeError("no spatial service is wired")
         scene = self._spatial.prepare(
@@ -3616,10 +3647,13 @@ class OrchestratorService:
             legs.append((mover_after(start), at - offset, "opportunity_attack"))
             start = at
         legs.append((mover_after(start), stop, str(delivery.stopped_by)))
-        walked = self._spatial.walk_on(scene, tuple(legs))
-        if not walked:
-            return None
-        return walked, _joined(walked)
+        walked, left = self._spatial.walk_on(scene, tuple(legs))
+        lapsed = frozenset(
+            r.reaction.trigger_id
+            for r in delivery.records
+            if (at := step(r)) is not None and at > paused_step and at - offset >= left
+        )
+        return walked, (_joined(walked) if walked else None), lapsed
 
     # ------------------------------------------------------------------
     # OOC path

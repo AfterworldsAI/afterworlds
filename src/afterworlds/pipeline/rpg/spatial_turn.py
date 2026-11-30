@@ -536,24 +536,31 @@ class SpatialTurnService:
         self,
         scene: SceneTurn,
         legs: tuple[tuple[Mover, int | None, str], ...],
-    ) -> tuple[tuple[SceneTurn, MoveOutcome], ...]:
-        """The rest of a paused move (issue #211 M2b2), walked leg by leg.
+    ) -> tuple[tuple[tuple[SceneTurn, MoveOutcome], ...], int]:
+        """The rest of a paused move (issue #211 M2b2), walked leg by leg,
+        and how many of its squares the mover left.
 
         *scene* holds the rest as its intent. Each leg is the mover as it
         stands for that leg, the index on the rest's route where the leg
         ends (``None``: the route's end) and what ends it there. A leg ends
-        where a later attack changed the mover after which the Sojourner
-        kept going: the next leg
-        is priced with that attack's effects (a hit that left them Prone
-        crawls on from there, not before). A leg that ends short (out of
-        movement, a fall ahead, a square it can't end on) ends the walk.
-        Each leg's scene is the map after the legs before it, so each stages
-        on the last."""
+        at a later attack's interruption point: the mover is priced as it
+        stood before that attack. The attack happens only if the mover could
+        then take the step that leaves the reach; if so, the next leg is
+        priced with its effects (a hit that left them Prone crawls on from
+        there, not before). A leg that ends short (out of movement, a fall
+        ahead, a square it can't end on), or an attack whose step the mover
+        can't take, ends the walk. Each leg's scene is the map after the
+        legs before it, so each stages on the last.
+
+        The count is of the rest's squares the mover stepped off, so a
+        later attack at index *i* on the rest happened if ``i`` is below
+        it."""
         assert scene.intent is not None  # noqa: S101 — the caller prepared it
         intent = scene.intent
         route = intent.route
         spent = 0
         offset = 0
+        left = 0
         out: list[tuple[SceneTurn, MoveOutcome]] = []
         current = scene
         for mover, end, why in legs:
@@ -572,9 +579,10 @@ class SpatialTurnService:
             outcome = rest_of_move(leg, None if stop is None else (stop, why))
             if outcome is None or outcome.status == "refused":
                 break
-            out.append((leg, outcome))
             spent += outcome.movement_spent_ft
+            left = offset + _steps_along(leg_route, outcome.travelled)
             if stop is None or outcome.final_square != leg_route[stop]:
+                out.append((leg, outcome))
                 break
             updates = self.updates_for(leg, outcome)
             base = leg.revision.revision
@@ -592,8 +600,27 @@ class SpatialTurnService:
                 ),
                 player=player_snapshot(after),
             )
+            # The attack here comes only as the mover leaves the reach, so
+            # only if it can take that step as it stood before the attack.
+            cannot = _cannot_step(
+                replace(
+                    current,
+                    mover=replace(
+                        mover,
+                        profile=replace(
+                            mover.profile, spent_ft=mover.profile.spent_ft + spent
+                        ),
+                    ),
+                    intent=replace(intent, route=leg_route[stop : stop + 2]),
+                )
+            )
+            if cannot is not None:
+                out.append((leg, replace(outcome, status="stopped", stopped_by=cannot)))
+                break
+            out.append((leg, outcome))
+            left = offset + stop + 1
             offset += stop
-        return tuple(out)
+        return tuple(out), left
 
     @staticmethod
     def updates_for(scene: SceneTurn, outcome: MoveOutcome) -> list[SpatialUpdate]:
@@ -655,6 +682,29 @@ class _NoFallDice:
 #: Why the rest of a paused move stopped short (``movement._player_reason``).
 OUT_OF_MOVEMENT = "out_of_movement"
 FALL_DEFERRED = "deferred:fall"
+
+
+def _steps_along(route: tuple[Square, ...], travelled: tuple[Square, ...]) -> int:
+    """How many of *route*'s steps *travelled* took, from its start."""
+    same = 0
+    for planned_square, square in zip(route, travelled, strict=False):
+        if planned_square != square:
+            break
+        same += 1
+    return max(same - 1, 0)
+
+
+def _cannot_step(scene: SceneTurn) -> str | None:
+    """Why the mover can't take the one step *scene*'s route holds, or
+    ``None`` when it can."""
+    outcome = rest_of_move(scene, None)
+    if outcome is None:
+        return FALL_DEFERRED
+    if outcome.refused is not None:
+        return OUT_OF_MOVEMENT if outcome.refused == OVER_BUDGET else outcome.refused
+    if scene.intent is not None and outcome.final_square != scene.intent.route[-1]:
+        return OUT_OF_MOVEMENT if outcome.stopped_by is None else outcome.stopped_by
+    return None
 
 
 def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome | None:

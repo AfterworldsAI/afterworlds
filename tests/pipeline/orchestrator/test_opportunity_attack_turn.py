@@ -38,6 +38,7 @@ from afterworlds.pipeline.rpg.sequence import Delivery
 from afterworlds.pipeline.rpg.spatial_turn import DrawnRoute
 from afterworlds.pipeline.rpg.steps import MoveContinuation, SequenceStart
 from afterworlds.services.dnd5e_state import coordination
+from afterworlds.services.dnd5e_state import store as character_store
 from afterworlds.services.dnd5e_state.turn import TurnCreature
 from tests.pipeline.orchestrator.test_encounter_movement import _kinds, _reader
 from tests.pipeline.orchestrator.test_spatial_turn import (
@@ -605,3 +606,35 @@ def test_a_later_hit_that_stops_them_counts_only_from_its_own_square(
     assert facts["status"] == "stopped" and facts["final_position"] == "D8"
     assert facts["stopped_by"] == "an Opportunity Attack"
     assert _spent(rig) == 30
+
+
+def test_a_later_attack_the_mover_never_reaches_never_comes(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """Prone at F8 with Dash: 40 ft left crawls E9, D8, D7 and D6, with none
+    left to step off D6. The other creature's attack there, which would have
+    Paralyzed them, never comes: no effect, no Reaction spent."""
+    other = SubjectReference(kind="creature", subject_id=uuid4())
+    rig, sequences, goblin = _paused(
+        session_factory,
+        DrawnRoute(squares=(*PAST_AND_ON, "E5"), dash=True),
+        others=(other,),
+    )
+    closing.append(rig)
+    later = _with_later(rig, sequences, 8)
+    trigger = later.triggers[-1][0]
+    goblin_ref = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    prone = _hit(rig, goblin, later.paused_by, goblin_ref, ConditionKind.PRONE)
+    held = _hit(rig, goblin, trigger, other, ConditionKind.PARALYZED)
+    disposition = _deliver(rig, sequences, trigger, (prone, held), later)
+    assert disposition is PipelineDisposition.DELIVERED
+    facts = _facts(rig.seen.writer)
+    assert facts["status"] == "stopped" and facts["final_position"] == "D6"
+    assert facts["stopped_by"] == "no movement left"
+    assert _spent(rig) == 60
+    assert not coordination.reaction_spent(_document(rig), other)
+    with rig.session_factory() as s:
+        stored = character_store.get_character(s, rig.sheet.sheet_id)
+    assert stored is not None
+    held_by = {c.condition.value for c in stored.state.conditions or ()}
+    assert "prone" in held_by and "paralyzed" not in held_by
