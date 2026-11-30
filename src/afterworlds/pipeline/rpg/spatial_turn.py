@@ -70,7 +70,9 @@ from afterworlds.pipeline.rpg.movement import (
     profile_from_state,
     resolve,
     route_from_words,
+    steps_through,
     under_conditions,
+    walk,
 )
 from afterworlds.pipeline.rpg.reactions import (
     OpportunityTrigger,
@@ -508,7 +510,7 @@ class SpatialTurnService:
         the mover (the interruption point, or the square it stepped back
         to), and every trigger's step."""
         assert scene.intent is not None and scene.mover is not None
-        _, travelled = planned(
+        w, travelled = planned(
             scene.truth,
             scene.player,
             scene.mover.profile,
@@ -522,6 +524,20 @@ class SpatialTurnService:
         ]
         if not at:
             raise ValueError("the paused move ended off its own route")
+        # What the move carried there (doors opened, squares on foot toward a
+        # run-up): the walk to the last step that ends at or before it (the
+        # travelled squares are the route's, jumped ones included).
+        ended = 0
+        for step in w.steps[: steps_through(w, at[-1])]:
+            ended += len(step.through) + 1
+        carried = walk(
+            scene.truth,
+            scene.player,
+            scene.mover.profile,
+            scene.mover.rules,
+            replace(scene.intent, route=travelled[: ended + 1]),
+            check_end=False,
+        ).carry
         return MoveContinuation(
             mover_token=scene.mover.profile.token_id,
             travelled=tuple(coords.label(s) for s in travelled),
@@ -530,12 +546,14 @@ class SpatialTurnService:
             dash=scene.intent.dash,
             disengage=scene.intent.disengage,
             paused_by=paused.trigger_id,
+            carried=_pair(carried),
         )
 
     def walk_on(
         self,
         scene: SceneTurn,
         legs: tuple[tuple[Mover, int | None, str], ...],
+        carried: tuple[int, int] = (0, 0),
     ) -> tuple[tuple[tuple[SceneTurn, MoveOutcome], ...], int]:
         """The rest of a paused move (issue #211 M2b2), walked leg by leg,
         and how many of its squares the mover left.
@@ -554,7 +572,8 @@ class SpatialTurnService:
 
         The count is of the rest's squares the mover stepped off, so a
         later attack at index *i* on the rest happened if ``i`` is below
-        it."""
+        it. *carried* is what the move carried at the pause (doors opened,
+        squares on foot toward a run-up); each leg carries it on."""
         assert scene.intent is not None  # noqa: S101 — the caller prepared it
         intent = scene.intent
         route = intent.route
@@ -574,7 +593,7 @@ class SpatialTurnService:
             leg = replace(
                 current,
                 mover=replace(mover, profile=profile),
-                intent=replace(intent, route=leg_route),
+                intent=replace(intent, route=leg_route, carried=carried),
             )
             outcome = rest_of_move(leg, None if stop is None else (stop, why))
             if outcome is None or outcome.status == "refused":
@@ -600,8 +619,20 @@ class SpatialTurnService:
                 ),
                 player=player_snapshot(after),
             )
+            carried = _pair(
+                walk(
+                    leg.truth,
+                    leg.player,
+                    profile,
+                    mover.rules,
+                    replace(intent, route=leg_route[: stop + 1], carried=carried),
+                    check_end=False,
+                ).carry
+            )
             # The attack here comes only as the mover leaves the reach, so
-            # only if it can take that step as it stood before the attack.
+            # only if, as it stood before the attack, it can go on past this
+            # square along the rest (a jump with its landing, a step through
+            # an ally's space, its run-up kept).
             cannot = _cannot_step(
                 replace(
                     current,
@@ -611,7 +642,7 @@ class SpatialTurnService:
                             mover.profile, spent_ft=mover.profile.spent_ft + spent
                         ),
                     ),
-                    intent=replace(intent, route=leg_route[stop : stop + 2]),
+                    intent=replace(intent, route=leg_route[stop:], carried=carried),
                 )
             )
             if cannot is not None:
@@ -695,16 +726,24 @@ def _steps_along(route: tuple[Square, ...], travelled: tuple[Square, ...]) -> in
 
 
 def _cannot_step(scene: SceneTurn) -> str | None:
-    """Why the mover can't take the one step *scene*'s route holds, or
-    ``None`` when it can."""
+    """Why the mover can't go on past the first square of *scene*'s route,
+    or ``None`` when it can: some part of the route from there is one it
+    can walk and leaves that square."""
     outcome = rest_of_move(scene, None)
     if outcome is None:
         return FALL_DEFERRED
     if outcome.refused is not None:
         return OUT_OF_MOVEMENT if outcome.refused == OVER_BUDGET else outcome.refused
-    if scene.intent is not None and outcome.final_square != scene.intent.route[-1]:
+    assert scene.intent is not None  # noqa: S101 — rest_of_move needs it
+    if _steps_along(scene.intent.route, outcome.travelled) == 0:
         return OUT_OF_MOVEMENT if outcome.stopped_by is None else outcome.stopped_by
     return None
+
+
+def _pair(carry: tuple[int, ...]) -> tuple[int, int]:
+    """``Walk.carry`` as ``MoveIntent.carried``."""
+    doors, on_foot = carry if carry else (0, 0)
+    return (doors, on_foot)
 
 
 def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome | None:

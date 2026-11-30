@@ -404,6 +404,12 @@ def test_a_paused_move_stops_at_the_interruption_point_and_keeps_the_rest(
     rest = start.continuation
     assert rest.travelled[rest.paused_at] == "F8"
     assert rest.remaining(None) == (("F8", "E9"), None)
+    # It walks on from F8 at a run, not from a standstill: four squares on
+    # foot (two count toward a jump's run-up), no door opened.
+    assert rest.carried == (0, 2)
+    assert MoveContinuation.load(rest.dump()).carried == (0, 2)
+    old = {k: v for k, v in rest.dump().items() if k != "carried"}
+    assert MoveContinuation.load(old).carried == (0, 0)
     # The map's revision for the leg walked is the sequence's.
     head = rig.revisions()[-1]
     assert head.sequence_id == start.sequence_id
@@ -658,3 +664,27 @@ def test_a_hit_that_rules_out_a_later_jump_walks_up_to_it(
     facts = _facts(rig.seen.writer)
     assert facts["status"] == "stopped" and facts["final_position"] == "B7"
     assert _spent(rig) == 60
+
+
+def test_a_later_attack_at_a_jump_take_off_comes_as_they_jump(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """A later attack at B7, the take-off square for the jump over the
+    visible pit at B8: the mover can leave B7 only by jumping to B9, and
+    can, so the attack comes. It Paralyzes them, and the move stops at B7."""
+    other = SubjectReference(kind="creature", subject_id=uuid4())
+    rig, sequences, goblin = _paused(
+        session_factory,
+        DrawnRoute(squares=(*PAST_GOBLIN, "D8", "C7", "B7", "B8", "B9"), dash=True),
+        others=(other,),
+    )
+    closing.append(rig)
+    later = _with_later(rig, sequences, 8)
+    trigger = later.triggers[-1][0]
+    held = _hit(rig, goblin, trigger, other, ConditionKind.PARALYZED)
+    disposition = _deliver(rig, sequences, trigger, (held,), later)
+    assert disposition is PipelineDisposition.DELIVERED
+    facts = _facts(rig.seen.writer)
+    assert facts["status"] == "stopped" and facts["final_position"] == "B7"
+    assert facts["stopped_by"] == "an Opportunity Attack"
+    assert coordination.reaction_spent(_document(rig), other)

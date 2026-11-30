@@ -3647,7 +3647,7 @@ class OrchestratorService:
             legs.append((mover_after(start), at - offset, "opportunity_attack"))
             start = at
         legs.append((mover_after(start), stop, str(delivery.stopped_by)))
-        walked, left = self._spatial.walk_on(scene, tuple(legs))
+        walked, left = self._spatial.walk_on(scene, tuple(legs), continuation.carried)
         lapsed = frozenset(
             r.reaction.trigger_id
             for r in delivery.records

@@ -1482,3 +1482,35 @@ def test_a_stop_where_the_door_is_opened_keeps_it_open() -> None:
     before = _resolve_stopped(_mill_door_closed(), intent, 5)
     assert before.final_square == (6, 4)
     assert not [u for u in before.updates if isinstance(u, SetFeatureState)]
+
+
+def test_a_route_walks_on_from_what_it_carried() -> None:
+    """Issue #211 M2b2: the rest of a paused move starts where the move
+    stopped, not from a standstill. A run-up carried in still counts for the
+    jump, and a door already opened still leaves the next one needing an
+    action."""
+    truth = _with(
+        _truth(),
+        MoveToken(base_revision=0, token_id="hero", route=((1, 4), (1, 5), (1, 6))),
+    )
+    player = views.player_snapshot(truth)
+    weak = MoverProfile(token_id="hero", walk_ft=30, strength=8)
+    standing = MoveIntent(route=((1, 6), (1, 7), (1, 8)))
+    assert walk(player, player, weak, rules(), standing).refused == (
+        movement.TOO_FAR_TO_JUMP
+    )
+    running = dataclasses.replace(standing, carried=(0, 2))
+    assert walk(player, player, weak, rules(), running).refused is None
+    door = Feature(
+        feature_id="gate",
+        kind="door",
+        edge=Edge(orient="v", col=3, row=0),
+        state="closed",
+    )
+    from afterworlds.mapper.models import AddFeature
+
+    gated = _with(_truth(), AddFeature(base_revision=0, feature=door))
+    through = MoveIntent(route=((1, 4), (1, 3), (1, 2), (1, 1), (2, 0), (3, 0)))
+    assert _resolve(gated, through).refused is None
+    after_one = dataclasses.replace(through, carried=(1, 0))
+    assert _resolve(gated, after_one).refused == movement.SECOND_DOOR

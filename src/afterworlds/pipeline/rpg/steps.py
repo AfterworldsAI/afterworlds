@@ -455,6 +455,14 @@ class CompletedSequence:
     steps: tuple[NewStep, ...]
 
 
+def _carried(value: Any) -> tuple[int, int]:
+    """A stored ``MoveContinuation.carried``; none before it was stored."""
+    if value is None:
+        return (0, 0)
+    doors, on_foot = value
+    return (int(doors), int(on_foot))
+
+
 @dataclass(frozen=True)
 class MoveContinuation:
     """The unfinished part of a move a sequence paused (ADR-015b 15b-41,
@@ -475,9 +483,13 @@ class MoveContinuation:
     #: The trigger the move paused at: effects of attacks up to it apply to
     #: the whole rest of the move; later ones only from their own step.
     paused_by: str = ""
+    #: What the move carried at the pause (``MoveIntent.carried``): doors
+    #: opened and squares on foot toward a run-up, so the rest keeps them.
+    carried: tuple[int, int] = (0, 0)
 
     def dump(self) -> dict[str, Any]:
         return {
+            "carried": list(self.carried),
             "paused_by": self.paused_by,
             "mover_token": self.mover_token,
             "travelled": list(self.travelled),
@@ -499,6 +511,7 @@ class MoveContinuation:
             disengage=bool(data["disengage"]),
             kind=str(data["kind"]),
             paused_by=str(data.get("paused_by", "")),
+            carried=_carried(data.get("carried")),
         )
 
     def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:
