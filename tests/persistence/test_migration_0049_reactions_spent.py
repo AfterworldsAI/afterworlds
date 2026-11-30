@@ -1,6 +1,5 @@
-"""Migration 0049 (issue #211 M2b, ADR-015b 15b-48 and 15b-50): Reactions
-spent in the actor-turn log and the sequence's delivery checkpoint. On
-temporary stores; never a shared store."""
+"""Migration 0049 (issue #211 M2b, ADR-015b 15b-48): Reactions spent in the
+actor-turn log. On temporary stores; never a shared store."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ from alembic import command
 from alembic.config import Config
 
 import afterworlds.persistence.orm.dnd5e_state  # noqa: F401
-import afterworlds.persistence.orm.rpg  # noqa: F401
 from afterworlds.persistence.orm.base import Base
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -69,8 +67,8 @@ def test_0049_admits_a_reaction_and_matches_the_orm(tmp_path: Path) -> None:
     with pytest.raises(sa.exc.IntegrityError):
         _execute(db, _row(2, "reaction"))  # 0048 knows no Reaction
     command.upgrade(_cfg(db), "0049")
-    assert _columns(db, "action_resolution_sequences") == sorted(
-        c.name for c in Base.metadata.tables["action_resolution_sequences"].columns
+    assert _columns(db, "rpg_turn_edges") == sorted(
+        c.name for c in Base.metadata.tables["rpg_turn_edges"].columns
     )
     _execute(db, _row(2, "reaction"))
     for bad in (
@@ -88,5 +86,4 @@ def test_0049_admits_a_reaction_and_matches_the_orm(tmp_path: Path) -> None:
         command.downgrade(_cfg(db), "0048")
     _execute(db, "DELETE FROM rpg_turn_edges WHERE kind = 'reaction'")
     command.downgrade(_cfg(db), "0048")
-    assert "delivered_through" not in _columns(db, "action_resolution_sequences")
     assert _execute(db, "SELECT kind FROM rpg_turn_edges") == [("move",)]
