@@ -16,6 +16,7 @@ adjudication pass is backend.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 from afterworlds.ingestion.mechanical.representation import (
     AmmunitionSupplyFact,
@@ -163,6 +164,29 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
     return out
 
 
+def _encounter(coordination: TurnCoordination | None) -> dict[str, Any] | None:
+    """The tracked encounter (issue #211 M2): the Initiative order, the round
+    and whose turn is next."""
+    encounter = coordination.encounter if coordination is not None else None
+    if encounter is None:
+        return None
+    return {
+        "order": [
+            {
+                "kind": e.subject.kind,
+                "subject_id": str(e.subject.subject_id),
+                "initiative": e.total,
+            }
+            for e in encounter.order
+        ],
+        "round": encounter.round,
+        "next": {
+            "kind": encounter.next_subject.kind,
+            "subject_id": str(encounter.next_subject.subject_id),
+        },
+    }
+
+
 def render(
     actor: TurnCharacter,
     others: list[TurnSubject],
@@ -192,6 +216,7 @@ def render(
             if active is not None
             else None
         ),
+        "encounter": _encounter(coordination),
     }
     return (
         "Mechanical scene (GameMaster only; name ids only from here):\n"

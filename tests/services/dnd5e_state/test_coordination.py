@@ -151,23 +151,7 @@ def test_a_once_per_turn_use_needs_the_subjects_turn_and_a_new_turn_clears_it(
 
 def _log(table: Table, story: Any) -> list[tuple[str, coordination.AppliedEdge]]:
     with table.factory() as session:
-        rows = session.execute(
-            sa.select(RpgTurnEdgeORM)
-            .where(RpgTurnEdgeORM.story_id == str(story))
-            .order_by(RpgTurnEdgeORM.sequence)
-        ).scalars()
-        return [
-            (
-                r.turn_id,
-                coordination.AppliedEdge(
-                    r.kind,
-                    SubjectReference(kind=r.subject_kind, subject_id=r.subject_id),
-                    r.turn_instance,
-                    r.use_key,
-                ),
-            )
-            for r in rows
-        ]
+        return coordination.logged(session, story)
 
 
 def test_a_use_only_delivery_is_logged_and_the_log_replays_it(table: Table) -> None:

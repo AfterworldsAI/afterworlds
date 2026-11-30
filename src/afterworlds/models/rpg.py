@@ -257,6 +257,22 @@ class ContestSelection(BaseModel):
     counterpart_perceived: bool = True
 
 
+class EncounterSelection(BaseModel):
+    """What the GameMaster names when combat starts (issue #211 M2, ADR-015b
+    15b-48): every combatant; those surprised by the start (``glossary.
+    surprise``: Disadvantage on Initiative); and ``tie_order``, every
+    combatant in the order the GameMaster puts them when their Initiative
+    ties (``play.combat`` › ties: the GameMaster decides among tied monsters
+    and between a monster and a character). Identities only: code rolls every
+    Initiative and orders them."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    combatants: tuple[SubjectRef, ...] = Field(min_length=1)
+    surprised: tuple[SubjectRef, ...] = ()
+    tie_order: tuple[SubjectRef, ...] = ()
+
+
 class RollProposal(BaseModel):
     """A single roll proposed by the adjudication pass model.
 
@@ -307,6 +323,8 @@ class RollProposal(BaseModel):
     species: str | None = None
     #: The selections of a ``contest`` (CRD Issue 15b, ADR-015b Group 17).
     contest: ContestSelection | None = None
+    #: The selections of a ``start_encounter`` (issue #211 M2).
+    encounter: EncounterSelection | None = None
 
 
 class AdjudicationProposalOutput(BaseModel):
@@ -406,6 +424,39 @@ class TurnEdge(BaseModel):
     subject: SubjectRef
 
 
+class InitiativePlace(BaseModel):
+    """One place in a recorded Initiative order: the combatant and its
+    total."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    total: int
+
+
+class EncounterEvent(BaseModel):
+    """An encounter event a record applies (issue #211 M2, ADR-015b 15b-48):
+    combat starting in a recorded order, ending, or a combatant leaving the
+    order. Replayed and committed with the record's Turn, like edges."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["start", "end", "leave"]
+    encounter_id: UUID | None = None
+    order: tuple[InitiativePlace, ...] = ()
+    subject: SubjectRef | None = None
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        if (self.kind == "start") != (self.encounter_id is not None):
+            raise ValueError("only a start carries the new encounter's id")
+        if (self.kind == "start") != bool(self.order):
+            raise ValueError("only a start carries the Initiative order")
+        if (self.kind == "leave") != (self.subject is not None):
+            raise ValueError("only a leave names a combatant")
+        return self
+
+
 class ContestParticipantResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -477,6 +528,8 @@ class ResolvedAdjudicationRecord(BaseModel):
     turn_uses: tuple[TurnUseRef, ...] = ()
     #: A contest's combined result (ADR-015b Group 17), on its record.
     contest_resolution: ContestResolution | None = None
+    #: The encounter event this record applies, if any (issue #211 M2).
+    encounter_event: EncounterEvent | None = None
 
 
 # ---------------------------------------------------------------------------

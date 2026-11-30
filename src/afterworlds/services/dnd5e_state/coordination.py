@@ -9,15 +9,28 @@ validated by :func:`apply_edge`:
 * a delivered Turn applies at most one ``begin``, so one response cannot
   cycle begin/end/begin to reset a per-turn budget.
 
-Nothing decides whose turn is next (no round or initiative order). A turn's
-edges commit in its delivery transaction by compare-and-swap on the revision
-it read (:func:`commit`), and each is appended to ``rpg_turn_edges``, from
-which the document is reconstructable.
+Outside an encounter nothing decides whose turn is next. Inside one (ADR-015b
+15b-48, issue #211 M2), the document also holds the encounter state:
+
+* ``start_encounter`` records the Initiative order the dice rails gave, ties
+  already settled (:func:`start_encounter`); a turn must not be active;
+* a ``begin`` is then legal only for the next combatant in that order, and
+  resets the movement the turn has spent;
+* ``move`` adds what the active combatant moved, so a later move is priced
+  against what is left (:func:`record_move`);
+* ``leave`` takes a combatant out of the order (dead, fled, out of the
+  fight), keeping the same combatant next (:func:`leave`);
+* ``end_encounter`` clears the encounter state; a turn must not be active.
+
+A turn's events commit in its delivery transaction by compare-and-swap on the
+revision it read (:func:`commit`), and each is appended to ``rpg_turn_edges``
+with its payload, from which the document is reconstructable (:func:`replay`).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
@@ -25,6 +38,8 @@ from sqlalchemy.orm import Session
 
 from afterworlds.models.dnd5e_state import (
     ActiveTurn,
+    Encounter,
+    InitiativeEntry,
     SubjectReference,
     TurnCoordination,
     TurnUse,
@@ -41,8 +56,14 @@ __all__ = [
     "StoredCoordination",
     "apply_edge",
     "commit",
+    "end_encounter",
+    "leave",
+    "logged",
     "read",
+    "record_move",
     "replay",
+    "spent_ft",
+    "start_encounter",
     "take_use",
     "use_event",
 ]
@@ -62,13 +83,18 @@ class StoredCoordination:
 
 @dataclass(frozen=True)
 class AppliedEdge:
-    """One applied turn event: a ``begin``/``end`` edge, or a once-per-turn
-    ``use`` of ``key``."""
+    """One applied turn event: a ``begin``/``end`` edge, a once-per-turn
+    ``use`` of ``key``, or an encounter event (``start_encounter``,
+    ``end_encounter``, ``leave``, ``move``). ``subject`` is ``None`` only for
+    the encounter's start and end; ``instance`` is the active turn's, or 0
+    when none is active; ``payload`` carries what replay needs beyond that
+    (the order, the feet moved)."""
 
     kind: str
-    subject: SubjectReference
+    subject: SubjectReference | None
     instance: int
     key: str | None = None
+    payload: dict[str, Any] | None = None
 
 
 def read(session: Session, story_id: UUID) -> StoredCoordination:
@@ -99,12 +125,22 @@ def apply_edge(
                 f"{active.subject.kind} {active.subject.subject_id}'s turn is "
                 "still active; end it first"
             )
+        encounter = document.encounter
+        if encounter is not None:
+            if subject != encounter.next_subject:
+                upcoming = encounter.next_subject
+                raise EdgeRefused(
+                    f"{upcoming.kind} {upcoming.subject_id} is next in the "
+                    f"Initiative order, not {subject.kind} {subject.subject_id}"
+                )
+            encounter = encounter.advanced()
         instance = document.next_instance
         after = document.model_copy(
             update={
                 "active": ActiveTurn(subject=subject, instance=instance),
                 "next_instance": instance + 1,
                 "uses": (),
+                "encounter": encounter,
             }
         )
         return after, AppliedEdge(kind, subject, instance)
@@ -119,6 +155,118 @@ def apply_edge(
     raise EdgeRefused(f"{kind!r} is not an actor-turn edge")
 
 
+def _instance(document: TurnCoordination) -> int:
+    return document.active.instance if document.active is not None else 0
+
+
+def start_encounter(
+    document: TurnCoordination,
+    order: tuple[InitiativeEntry, ...],
+    *,
+    encounter_id: UUID,
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* with combat started in the recorded *order* (highest total
+    first, ties settled), or :class:`EdgeRefused`. Pure."""
+    if document.encounter is not None:
+        raise EdgeRefused("an encounter is already being tracked; end it first")
+    if document.active is not None:
+        active = document.active.subject
+        raise EdgeRefused(
+            f"{active.kind} {active.subject_id}'s turn is still active; end it "
+            "before combat starts"
+        )
+    try:
+        encounter = Encounter(encounter_id=encounter_id, order=order)
+    except ValueError as exc:
+        raise EdgeRefused(f"not an Initiative order: {exc}") from exc
+    payload = {
+        "encounter_id": str(encounter_id),
+        "order": [e.model_dump(mode="json") for e in order],
+    }
+    return document.model_copy(update={"encounter": encounter}), AppliedEdge(
+        "start_encounter", None, 0, payload=payload
+    )
+
+
+def end_encounter(document: TurnCoordination) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* with its encounter state cleared, or :class:`EdgeRefused`.
+    Pure."""
+    if document.encounter is None:
+        raise EdgeRefused("no encounter is being tracked")
+    if document.active is not None:
+        active = document.active.subject
+        raise EdgeRefused(
+            f"{active.kind} {active.subject_id}'s turn is still active; end it "
+            "before combat ends"
+        )
+    payload = {"encounter_id": str(document.encounter.encounter_id)}
+    return document.model_copy(update={"encounter": None}), AppliedEdge(
+        "end_encounter", None, 0, payload=payload
+    )
+
+
+def leave(
+    document: TurnCoordination, subject: SubjectReference
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* with *subject* out of the Initiative order, or
+    :class:`EdgeRefused`. Pure."""
+    encounter = document.encounter
+    if encounter is None:
+        raise EdgeRefused("no encounter is being tracked")
+    if document.active is not None and document.active.subject == subject:
+        raise EdgeRefused(
+            f"{subject.kind} {subject.subject_id}'s turn is active; end it before "
+            "it leaves the Initiative order"
+        )
+    try:
+        after = encounter.without(subject)
+    except ValueError as exc:
+        raise EdgeRefused(f"{subject.kind} {subject.subject_id}: {exc}") from exc
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "leave", subject, _instance(document)
+    )
+
+
+def record_move(
+    document: TurnCoordination, subject: SubjectReference, feet: int
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* after the active combatant moved *feet* in its turn, or
+    :class:`EdgeRefused`: there must be an encounter and it must be
+    *subject*'s turn. Pure."""
+    encounter = document.encounter
+    active = document.active
+    if encounter is None:
+        raise EdgeRefused("no encounter is being tracked")
+    if active is None or active.subject != subject:
+        raise EdgeRefused(
+            f"it is not {subject.kind} {subject.subject_id}'s turn, so it can't "
+            "move in the encounter"
+        )
+    if feet < 0:
+        raise EdgeRefused("a move spends no negative distance")
+    spent = encounter.movement_spent_ft + feet
+    after = encounter.model_copy(update={"movement_spent_ft": spent})
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "move", subject, active.instance, payload={"feet": feet}
+    )
+
+
+def spent_ft(document: TurnCoordination, subject: SubjectReference) -> int | None:
+    """What *subject* has moved in its active combatant turn, ``None`` when
+    no encounter is tracked. Raises :class:`EdgeRefused` in an encounter
+    when it is not *subject*'s turn (nothing prices a move outside it)."""
+    encounter = document.encounter
+    if encounter is None:
+        return None
+    active = document.active
+    if active is None or active.subject != subject:
+        raise EdgeRefused(
+            f"it is not {subject.kind} {subject.subject_id}'s turn, so it can't "
+            "move in the encounter"
+        )
+    return encounter.movement_spent_ft
+
+
 def use_event(
     document: TurnCoordination, subject: SubjectReference, key: str
 ) -> tuple[TurnCoordination, AppliedEdge]:
@@ -128,6 +276,35 @@ def use_event(
     return after, AppliedEdge("use", subject, after.active.instance, key)
 
 
+def logged(session: Session, story_id: UUID) -> list[tuple[str, AppliedEdge]]:
+    """The story's logged events, in sequence order, as :func:`replay` takes
+    them."""
+    rows = session.execute(
+        sa.select(RpgTurnEdgeORM)
+        .where(RpgTurnEdgeORM.story_id == str(story_id))
+        .order_by(RpgTurnEdgeORM.sequence)
+    ).scalars()
+    return [
+        (
+            r.turn_id,
+            AppliedEdge(
+                r.kind,
+                (
+                    SubjectReference.model_validate(
+                        {"kind": r.subject_kind, "subject_id": r.subject_id}
+                    )
+                    if r.subject_kind is not None
+                    else None
+                ),
+                r.turn_instance,
+                r.use_key,
+                r.payload,
+            ),
+        )
+        for r in rows
+    ]
+
+
 def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
     """The coordination document the logged events rebuild, from an empty
     one: each ``(delivered turn id, event)`` in sequence order."""
@@ -135,8 +312,29 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
     begun: set[str] = set()
     for turn_id, event in events:
         if event.kind == "use":
-            assert event.key is not None
+            assert event.key is not None and event.subject is not None
             document = take_use(document, event.subject, event.key)
+            continue
+        if event.kind == "start_encounter":
+            assert event.payload is not None
+            document, _ = start_encounter(
+                document,
+                tuple(
+                    InitiativeEntry.model_validate(e) for e in event.payload["order"]
+                ),
+                encounter_id=UUID(event.payload["encounter_id"]),
+            )
+            continue
+        if event.kind == "end_encounter":
+            document, _ = end_encounter(document)
+            continue
+        assert event.subject is not None
+        if event.kind == "leave":
+            document, _ = leave(document, event.subject)
+            continue
+        if event.kind == "move":
+            assert event.payload is not None
+            document, _ = record_move(document, event.subject, event.payload["feet"])
             continue
         document, _ = apply_edge(
             document, event.kind, event.subject, begun_this_turn=turn_id in begun
@@ -222,11 +420,12 @@ def commit(
                 sequence=(last or 0) + offset,
                 turn_id=str(turn_id),
                 kind=edge.kind,
-                subject_kind=edge.subject.kind,
-                subject_id=str(edge.subject.subject_id),
+                subject_kind=edge.subject.kind if edge.subject else None,
+                subject_id=str(edge.subject.subject_id) if edge.subject else None,
                 turn_instance=edge.instance,
                 coordination_revision=read_state.revision,
                 use_key=edge.key,
+                payload=edge.payload,
                 recorded_at=now,
             )
         )

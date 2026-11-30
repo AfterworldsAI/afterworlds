@@ -13,10 +13,12 @@ Resolution walks it over the truth, with the player snapshot saying what the
 mover knew: an unspotted pit ends the move there (a planned jump needs a pit
 the mover can see), and a creature the mover couldn't see stops it short.
 
-M1 stand-ins (issue #211): no Reactions, so Disengage is recorded but changes
-nothing yet; a move is priced against the mover's whole movement for its turn
-until encounter state has an owner (CRD Issue 15c); a Dash is reported in the
-outcome but not spent on the coordination document.
+During an encounter (ADR-015b 15b-48) a move is priced against the movement
+left in the mover's active turn (``MoverProfile.spent_ft``) and its spend is
+recorded with the Turn; outside one, against its whole movement. Stand-ins
+still (issue #211): no Reactions, so Disengage is recorded but changes nothing
+yet; a Dash is reported in the outcome but not spent on the coordination
+document.
 """
 
 from __future__ import annotations
@@ -325,6 +327,10 @@ class MoverProfile:
     #: A player-safe reason the move can't be priced (an active effect this
     #: doesn't execute may change Speed); every route is refused with it.
     held: str | None = None
+    #: Movement already spent in the mover's active turn of an encounter
+    #: (ADR-015b 15b-48): it counts against whichever speed a step uses
+    #: (glossary.speed › switching). Dash's extra movement is unchanged.
+    spent_ft: int = 0
 
     @property
     def strength_mod(self) -> int:
@@ -562,6 +568,7 @@ def walk(
     # Movement spent so far counts against the speed each step uses, and
     # Dash adds the same extra movement to each (glossary.speed › switching).
     extra = profile.dash_ft if intent.dash else 0
+    spent = profile.spent_ft
     steps: list[Step] = []
     warnings: list[tuple[str, str]] = []
     total = 0
@@ -757,7 +764,7 @@ def walk(
                 return stop_short(f"pit:{landed_in.pit_id}")
             cost = jump_ft + enter
             total += cost
-            if total > profile.walk_ft + extra:
+            if spent + total > profile.walk_ft + extra:
                 return refuse(OVER_BUDGET, landing)
             steps.append(
                 Step(
@@ -766,7 +773,7 @@ def walk(
                     cumulative_ft=total,
                     jump_ft=jump_ft,
                     door_opened=door_opened,
-                    uses_dash=total > profile.walk_ft,
+                    uses_dash=spent + total > profile.walk_ft,
                     through=tuple(route[i + 1 : j]),
                 )
             )
@@ -818,7 +825,7 @@ def walk(
             options.append((swim + jumped_up + climbing, profile.swim_ft))
         if climb_ft and profile.climb_ft:
             options.append((cost + climb_ft * (1 + terrain_ft), profile.climb_ft))
-        fitting = [(c, s) for c, s in options if total + c <= s + extra]
+        fitting = [(c, s) for c, s in options if spent + total + c <= s + extra]
         if not fitting:
             return refuse(OVER_BUDGET, b)
         cost, speed = min(fitting)
@@ -834,7 +841,7 @@ def walk(
                 squeezing=squeezing,
                 climb_ft=climb_ft,
                 door_opened=door_opened,
-                uses_dash=total > speed,
+                uses_dash=spent + total > speed,
             )
         )
         on_foot = 0 if water or climb_ft or jumped_up else on_foot + 1
@@ -1001,7 +1008,9 @@ def allowance(
     from player-visible facts (the view's movement allowance)."""
     mover = player.token(profile.token_id)
     out = Allowance(
-        token_id=profile.token_id, speed_ft=profile.walk_ft, dash_ft=profile.dash_ft
+        token_id=profile.token_id,
+        speed_ft=max(0, profile.walk_ft - profile.spent_ft),
+        dash_ft=profile.dash_ft,
     )
     if mover is None or mover.square is None or profile.held is not None:
         return out

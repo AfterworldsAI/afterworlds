@@ -296,12 +296,14 @@ class RpgTurnCoordinationORM(Base):
 
 
 class RpgTurnEdgeORM(Base):
-    """Append-only: every actor-turn edge (``begin``/``end``) and once-per-turn
-    ``use`` a delivered Turn applied, in order.
+    """Append-only: every actor-turn edge (``begin``/``end``), once-per-turn
+    ``use`` and encounter event (``start_encounter``, ``end_encounter``,
+    ``leave``, ``move``; ADR-015b 15b-48) a delivered Turn applied, in order.
 
     ``sequence`` is per story; ``coordination_revision`` is the revision the
-    event was applied to; ``use_key`` names a use's source. The coordination
-    document is reconstructable by replaying these rows
+    event was applied to; ``use_key`` names a use's source; ``payload`` holds
+    an encounter event's order or distance. The coordination document is
+    reconstructable by replaying these rows
     (:func:`afterworlds.services.dnd5e_state.coordination.replay`).
     """
 
@@ -309,10 +311,22 @@ class RpgTurnEdgeORM(Base):
     __table_args__ = (
         sa.UniqueConstraint("story_id", "sequence", name="uq_rpg_turn_edges_sequence"),
         sa.CheckConstraint(
-            "kind IN ('begin', 'end', 'use')", name="ck_rpg_turn_edges_kind"
+            "kind IN ('begin', 'end', 'use', 'start_encounter', 'end_encounter',"
+            " 'leave', 'move')",
+            name="ck_rpg_turn_edges_kind",
         ),
         sa.CheckConstraint(
             "(kind = 'use') = (use_key IS NOT NULL)", name="ck_rpg_turn_edges_use_key"
+        ),
+        sa.CheckConstraint(
+            "(kind IN ('start_encounter', 'end_encounter'))"
+            " = (subject_kind IS NULL AND subject_id IS NULL)",
+            name="ck_rpg_turn_edges_subject",
+        ),
+        sa.CheckConstraint(
+            "(kind IN ('start_encounter', 'end_encounter', 'move'))"
+            " = (payload IS NOT NULL)",
+            name="ck_rpg_turn_edges_payload",
         ),
     )
 
@@ -326,10 +340,13 @@ class RpgTurnEdgeORM(Base):
     sequence: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     #: The delivered Turn that applied it (plain string, like the audit rows).
     turn_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
-    kind: Mapped[str] = mapped_column(sa.String(8), nullable=False)
-    subject_kind: Mapped[str] = mapped_column(sa.String(16), nullable=False)
-    subject_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
+    kind: Mapped[str] = mapped_column(sa.String(16), nullable=False)
+    subject_kind: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
+    subject_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
     turn_instance: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     coordination_revision: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     use_key: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    payload: Mapped[dict[str, Any] | None] = mapped_column(
+        sa.JSON(none_as_null=True), nullable=True
+    )
     recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)

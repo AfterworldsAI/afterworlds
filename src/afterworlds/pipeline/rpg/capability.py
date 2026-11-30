@@ -52,8 +52,8 @@ __all__ = [
 #: CRD Issue 15b: the contest operation is added and every operation's dice
 #: may be the Sojourner's (an action-resolution sequence). No other governing
 #: set or fingerprint moved.
-MANIFEST_VERSION = "15b-manifest-5"
-ADAPTER_VERSION = "15b-d20-5"
+MANIFEST_VERSION = "15b-manifest-6"
+ADAPTER_VERSION = "15b-d20-6"
 
 
 class RefusalKind(StrEnum):
@@ -98,6 +98,9 @@ class Operation(StrEnum):
     KNOCKOUT_RECOVERY = "knockout_recovery"
     CREATURE_SPECIES = "creature_species"
     CONTEST = "contest"
+    START_ENCOUNTER = "start_encounter"
+    END_ENCOUNTER = "end_encounter"
+    LEAVE_ENCOUNTER = "leave_encounter"
 
 
 class CapabilityStatus(StrEnum):
@@ -160,6 +163,23 @@ TOOL_COMPONENTS: tuple[tuple[str, str], ...] = (
 _DIFFICULTY_TABLE = (("play.d20_tests", "typical_dcs"),)
 _TOOL_PROCEDURE = (("play.proficiency", "tool_proficiency"), *TOOL_COMPONENTS)
 _INITIATIVE_PROCEDURE = (("play.combat", "initiative_roll"),)
+#: Starting a tracked encounter (issue #211 M2, ADR-015b 15b-48): the
+#: Initiative roll, surprise's Disadvantage on it, ties (GameMaster latitude,
+#: recorded), the order and the turns it schedules.
+_ENCOUNTER_PROCEDURE: tuple[tuple[str, str], ...] = (
+    *_INITIATIVE_PROCEDURE,
+    ("glossary.surprise", "surprised"),
+    ("play.combat", "ties"),
+    ("play.combat", "initiative_order"),
+    ("glossary.initiative", "turn_order"),
+    ("play.combat", "rounds_and_turns"),
+)
+#: Ending one, or a combatant leaving its order.
+_ENCOUNTER_END_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("play.combat", "ending_combat"),
+    ("play.combat", "initiative_order"),
+    ("play.combat", "rounds_and_turns"),
+)
 _DAMAGE = "play.damage_and_healing"
 #: The weapon attack's procedure and tables beyond the check procedure; every
 #: component of the weapon, armor and Rules Glossary condition records is
@@ -567,6 +587,50 @@ MANIFEST: dict[Operation, Capability] = {
         ),
         fingerprint="20afc845fd4bd53808301cf05675159fcd39b9e8963a3ad872b9ab5ca799e2c4",  # noqa: E501  # pragma: allowlist secret
     ),
+    Operation.START_ENCOUNTER: Capability(
+        Operation.START_ENCOUNTER,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "every combatant (the acting character and continuing creatures of "
+            "the story; at most one character, since ties among characters are "
+            "the players' to settle); those surprised; the GameMaster's tie "
+            "order over every combatant. A creature's Initiative is a "
+            "Dexterity check from its typed ability row, admitted only for "
+            "templates whose printed Initiative is that modifier "
+            "(initiative_roster.py); identical creatures share one roll. No "
+            "turn active, no encounter tracked"
+        ),
+        effects=(
+            "every Initiative rolled on the dice rails (surprise: Disadvantage), "
+            "ordered highest first with ties in the GameMaster's tie order, and "
+            "recorded as the encounter's order (an appended event); a turn then "
+            "begins only for the next combatant, in a later Turn"
+        ),
+        fingerprint="cddc362cdda9f8d8552ae7fb3e475acca67a02b321c4d984c8786108a7462e23",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.END_ENCOUNTER: Capability(
+        Operation.END_ENCOUNTER,
+        CapabilityStatus.EXECUTABLE,
+        inputs="a tracked encounter with no turn active",
+        effects=(
+            "the encounter state cleared (an appended event); turns are free "
+            "again (15c)"
+        ),
+        fingerprint="0683da892ee1d09afd217a94d40d3ca78be3741fa48c76f54ec507b16993fd8e",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.LEAVE_ENCOUNTER: Capability(
+        Operation.LEAVE_ENCOUNTER,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "a combatant of the tracked encounter whose turn is not active "
+            "(dead, fled or out of the fight, as the story establishes)"
+        ),
+        effects=(
+            "it leaves the Initiative order (an appended event); the same "
+            "combatant stays next, or a new round starts at the top"
+        ),
+        fingerprint="0683da892ee1d09afd217a94d40d3ca78be3741fa48c76f54ec507b16993fd8e",  # noqa: E501  # pragma: allowlist secret
+    ),
 }
 
 #: Explicit exclusions (unsupported capability, never coverage).
@@ -580,7 +644,11 @@ EXCLUSIONS: tuple[str, ...] = (
     "required entries)",
     "general spell and feature execution",
     "general healing, rests and resurrection",
-    "initiative order management and general encounter state",
+    # Issue #211 M2 (ADR-015b 15b-48) records the Initiative order, whose
+    # turn is next and movement spent; joining a fight already under way and
+    # ties among characters are not executed yet.
+    "a combatant joining an encounter already under way, and Initiative ties "
+    "among characters",
     "ammunition recovery after a fight (the source rule is kept, not executed)",
 )
 
@@ -653,6 +721,9 @@ def _governing(
         Operation.CONTEST: (*_CONTEST_PROCEDURE, *_ECONOMY_PROCEDURE),
         Operation.STABLE_RECOVERY: _RECOVERY_PROCEDURE,
         Operation.KNOCKOUT_RECOVERY: _RECOVERY_PROCEDURE,
+        Operation.START_ENCOUNTER: _ENCOUNTER_PROCEDURE,
+        Operation.END_ENCOUNTER: _ENCOUNTER_END_PROCEDURE,
+        Operation.LEAVE_ENCOUNTER: _ENCOUNTER_END_PROCEDURE,
     }.get(operation, ())
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):

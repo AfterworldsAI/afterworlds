@@ -87,6 +87,8 @@ __all__ = [
     "PreparedCheck",
     "RolledCheck",
     "contest_check",
+    "initiative_check",
+    "initiative_contexts",
     "prepare",
     "roll",
 ]
@@ -701,6 +703,28 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedCheck:
     certificate = certify(operation, index)
     spec = _spec(operation, proposal, index, character)
     return _prepared(operation, spec, character, index, certificate)
+
+
+def initiative_check(
+    character: TurnCharacter, certificate: Certificate
+) -> PreparedCheck:
+    """A character's Initiative roll when an encounter starts (issue #211
+    M2): the unchanged Initiative procedure, certified under the encounter's
+    *certificate*."""
+    index = character.index
+    if index is None:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            "the character's exact binding authority was not resolved",
+        )
+    return _prepared(
+        Operation.INITIATIVE, _initiative_spec(index), character, index, certificate
+    )
+
+
+def initiative_contexts() -> frozenset[RollContext]:
+    """The roll contexts a typed fact affecting Initiative names."""
+    return _CHECK_CONTEXTS | {RollContext.INITIATIVE}
 
 
 def contest_check(
