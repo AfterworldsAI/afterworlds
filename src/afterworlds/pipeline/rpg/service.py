@@ -765,8 +765,24 @@ class RpgAdjudicationPassService:
 
         It holds only Reaction decisions and the mover's end_turn, so nothing
         in it is the Sojourner's to roll or decide: every die is a creature's
-        and no executed creature attack asks a decision. A pause would mark a
-        defect in that check and fails closed."""
+        and no executed creature attack asks a decision. The one die that
+        could be the Sojourner's, the mover's save against an attack's rider
+        when the story's dice are player-rolled, is refused here, before any
+        die: pausing an interrupted move comes with M2b2. Any other pause
+        would mark a defect in that check and fails closed."""
+        if sequences and session_state.dice_handling is DiceHandling.PLAYER_ROLLS:
+            for p in prepared.proposals:
+                if p.reaction_to is None or p.creature_attack is None:
+                    continue
+                struck = creature_attacks.prepare(p, prepared.sheet, prepared.subjects)
+                if struck.rider_save is not None:
+                    raise AdjudicationRefusal(
+                        RefusalKind.UNSUPPORTED_CAPABILITY,
+                        f"{p.check_label!r}: its {struck.fact.entry} asks the "
+                        "mover for a saving throw the Sojourner rolls, and a "
+                        "move an Opportunity Attack interrupts cannot yet pause "
+                        "for it",
+                    )
         records: list[ResolvedAdjudicationRecord] = []
         dice: DiceService = dice_service
         if sequences:

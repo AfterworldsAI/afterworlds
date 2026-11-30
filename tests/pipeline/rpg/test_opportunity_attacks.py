@@ -160,6 +160,7 @@ def _adjudicate(
         subject_loader=lambda _story, ref: by_key[(ref.kind, str(ref.subject_id))],
         coordination_loader=lambda _story: StoredCoordination(_STORY_ID, 2, document),
         bounded_loader=lambda _story, _ref: [],
+        aura_loader=lambda _story: [],
     )
     return service.adjudicate(
         _make_assembled(),
@@ -415,3 +416,31 @@ def test_a_taken_attack_is_material_only_when_it_changed_the_mover() -> None:
     assert reactions.material(hit, mover)
     assert not reactions.material(hit.model_copy(update={"sheet_effects": ()}), mover)
     assert not reactions.material(hit.model_copy(update={"reaction": None}), mover)
+
+
+def test_a_rider_save_the_sojourner_rolls_is_refused_before_any_die() -> None:
+    """Codex review on #217: a Ghast's Claw asks the mover to save against
+    Paralyzed. With player-rolled dice that is the Sojourner's die, and an
+    interrupted move cannot pause for it yet, so the Turn is refused before
+    any die rather than after the attack has rolled."""
+    ghast = _creature("monsters.ghast.ghast", hp=40)
+    document = _document(ghast)
+    [trigger] = _triggers(document, ghast)
+    claw = [_strike(ghast, trigger.trigger_id, entry="Claw")]
+    dice = _dice((18,), (3,))
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _adjudicate(
+            document,
+            [ghast],
+            claw,
+            (trigger,),
+            dice,
+            handling=DiceHandling.PLAYER_ROLLS,
+            sequences=True,
+        )
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert "saving throw" in caught.value.detail and dice.calls == []
+    # With the backend rolling, the same Claw resolves whole, save included.
+    dice = _dice((18,), (3,))
+    result = _adjudicate(document, [ghast], claw, (trigger,), dice, sequences=True)
+    assert result.sequence is None and dice.calls.count("1d20") == 2

@@ -57,6 +57,7 @@ from afterworlds.pipeline.rpg.movement import (
     explored_after,
     load_rules,
     lookup_from_index,
+    opened_doors,
     planned,
     preview,
     profile_from_state,
@@ -432,6 +433,7 @@ class SpatialTurnService:
             disengage=scene.intent.disengage,
             document=document,
             creatures=creatures,
+            opened=opened_doors(w),
         )
 
     @staticmethod

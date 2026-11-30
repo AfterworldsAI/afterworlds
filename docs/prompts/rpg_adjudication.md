@@ -114,7 +114,11 @@ One proposal per required roll:
   holds only these decisions and, if the Sojourner ends their turn, its
   `end_turn`; what the Sojourner does after the move comes in a later
   response. The engine resolves them in the move's order: one that changes
-  the mover stops the move there, and the later ones lapse.
+  the mover stops the move there, and the later ones lapse. When the
+  Sojourner rolls their own dice, the engine cannot yet pause the move for
+  the Sojourner's saving throw, so it refuses an Opportunity Attack whose hit
+  asks the mover for one (a Ghast's Claw): attack with another listed entry,
+  or decline.
   - `creature_species` — the story has established the species of a creature
     whose stat block leaves it open (a Humanoid such as a bandit or a mage;
     the scene lists its `species_options`). Name it in `subject` and the

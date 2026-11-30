@@ -277,3 +277,53 @@ def test_the_mover_s_own_light_goes_with_it_to_the_interruption_point() -> None:
     )
     with pytest.raises(AdjudicationRefusal):
         dataclasses.replace(yard, snap=unlit).triggers()
+
+
+def test_a_door_the_move_opened_on_the_way_no_longer_blocks_sight() -> None:
+    """Codex review on #217: a Giant Ape at G5 (10-ft reach) sees the hero
+    at I5, inside the mill, only through the mill door the move opened at
+    H5. The hero's torch lights the mill."""
+    from afterworlds.mapper.models import MarkExplored, RefineArea
+    from afterworlds.mapper.updates import apply_all
+
+    ape = _creature("animals.giant_ape", hp=100)
+    yard = _yard(goblin=ape)
+    mill = tuple((c, r) for c in range(8, 12) for r in range(10))
+    snap = apply_all(
+        yard.snap,
+        [
+            RefineArea(base_revision=0, area="mill"),
+            MarkExplored(base_revision=0, squares=mill),
+        ],
+        current_revision=0,
+        seed=1,
+    )
+    placed = {fixture.GOBLIN: {"square": (6, 4)}}
+    placed[fixture.HERO] = {"square": (7, 4), "carries_light": True}
+    tokens = tuple(
+        t.model_copy(update=placed[t.token_id]) if t.token_id in placed else t
+        for t in snap.tokens
+    )
+    scene = dataclasses.replace(yard, snap=snap.model_copy(update={"tokens": tokens}))
+
+    def found(opened: tuple[tuple[int, str], ...]) -> tuple[OpportunityTrigger, ...]:
+        return opportunity_triggers(
+            scene.snap,
+            mover_token=fixture.HERO,
+            mover=scene.hero,
+            travelled=((7, 4), (8, 4), (9, 4)),
+            disengage=False,
+            document=scene.document,
+            creatures={fixture.GOBLIN: ape},
+            opened=opened,
+        )
+
+    [trigger] = found(((0, fixture.MILL_DOOR),))
+    assert (trigger.square, trigger.reach_ft, trigger.entries) == (
+        (8, 4),
+        10,
+        ("Fist",),
+    )
+    # Closed, or opened only later on the route, the door hides the hero.
+    assert found(()) == ()
+    assert found(((2, fixture.MILL_DOOR),)) == ()

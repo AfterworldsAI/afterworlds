@@ -1384,6 +1384,18 @@ def planned(
     return w, (start, *(sq for s in w.steps for sq in (*s.through, s.square)))
 
 
+def opened_doors(w: Walk) -> tuple[tuple[int, str], ...]:
+    """Each door *w* opens, with the travelled square (see :func:`planned`)
+    from which it stands open: the square the mover opens it from."""
+    out: list[tuple[int, str]] = []
+    position = 0
+    for s in w.steps:
+        if s.door_opened is not None:
+            out.append((position, s.door_opened))
+        position += len(s.through) + 1
+    return tuple(out)
+
+
 def steps_through(w: Walk, index: int) -> int:
     """How many of *w*'s steps end at or before travelled square *index*: a
     move stopped there. A square passed over mid-jump stops it at the
@@ -1414,8 +1426,9 @@ def resolve(
 
     *stop* ``(index, by)`` ends the move at travelled square *index* (see
     :func:`planned`), stopped by *by*: an Opportunity Attack that changed
-    the mover (issue #211 M2b). Doors, reveals and a fall happen only on
-    the steps it still takes."""
+    the mover (issue #211 M2b). Where the mover cannot end there (an ally's
+    space), it ends on the last square before it where it fits. Doors,
+    reveals and a fall happen only on the steps it still takes."""
     w, travelled = planned(truth, player, profile, rules, intent)
     start = travelled[0]
     if stop is not None and w.refused is None:
@@ -1423,6 +1436,12 @@ def resolve(
             # A trigger is a square the move goes on from, never its last.
             raise ValueError(f"stop {stop[0]} is not a square the move leaves")
         kept = steps_through(w, stop[0])
+        # It ends on the last square passed where the mover fits, as a hidden
+        # thing's stop does: passing an ally is fine, ending on one is not.
+        mover = truth.token(profile.token_id)
+        assert mover is not None  # noqa: S101 — planned found the mover
+        while kept and footprint_free(truth, mover, w.steps[kept - 1].square):
+            kept -= 1
         w = replace(
             w,
             steps=w.steps[:kept],

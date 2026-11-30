@@ -1413,3 +1413,42 @@ def test_a_stop_at_the_start_leaves_the_mover_in_place() -> None:
 def test_a_stop_must_be_a_square_the_move_leaves(index: int) -> None:
     with pytest.raises(ValueError):
         _resolve_stopped(_truth(), MoveIntent(route=RUNNING), index)
+
+
+def test_a_stop_on_an_ally_s_space_ends_where_the_mover_fits() -> None:
+    """Codex review on #217: an attack that lands as the hero passes through
+    an ally at C5 stops it at B5, the last square it fits, so the Turn
+    saves."""
+    truth = _placed(_truth(with_hidden=False), ALLY)
+    out = _resolve_stopped(truth, MoveIntent(route=((1, 4), (2, 4), (3, 4))), 1)
+    assert out.status == "stopped" and out.stopped_by == "opportunity_attack"
+    assert out.final_square == (1, 4) and out.distance_ft == 0
+    assert not [u for u in out.updates if isinstance(u, MoveToken)]
+
+
+def test_opened_doors_stand_open_from_the_square_they_are_opened_from() -> None:
+    truth = _with(
+        _truth(),
+        SetFeatureState(base_revision=0, feature_id="mill-door", state="closed"),
+    )
+    from afterworlds.mapper.models import MarkExplored, RefineArea
+
+    truth = _with(
+        truth,
+        RefineArea(base_revision=0, area="mill"),
+        MarkExplored(
+            base_revision=0,
+            squares=tuple((c, r) for c in range(8, 12) for r in range(10)),
+        ),
+    )
+    route = (*BY_E3, (8, 4))
+    w, travelled = movement.planned(
+        truth,
+        views.player_snapshot(truth),
+        HERO,
+        rules(),
+        MoveIntent(route=route, dash=True),
+    )
+    # Opened from H5, the square before the door, travelled index 6.
+    assert movement.opened_doors(w) == ((6, "mill-door"),)
+    assert travelled[6] == (7, 4)

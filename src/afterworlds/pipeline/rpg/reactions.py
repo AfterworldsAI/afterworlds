@@ -8,7 +8,8 @@ creature combatant whose token stands on the map, a trigger holds when:
 * it is not dead or Incapacitated, and it can see the mover at the
   interruption point: the mapper's geometric sight from one of its squares,
   the mover's square lit (with any light the mover carries there), the
-  creature not Blinded and the mover not Invisible;
+  creature not Blinded and the mover not Invisible, with any door the move
+  opened on the way standing open;
 * it has an eligible melee attack (15b-38): a printed melee (or melee or
   ranged) entry of its Action section that the roster executes, with a use
   left; a creature with only ranged attacks has none;
@@ -149,13 +150,17 @@ def _eligible(creature: TurnCreature) -> list[CreatureAttackFact]:
     return out
 
 
-def _at(snap: Snapshot, token_id: str, square: Square) -> Snapshot:
-    """*snap* with token *token_id* standing on *square*."""
+def _at(snap: Snapshot, token_id: str, square: Square, doors: set[str]) -> Snapshot:
+    """*snap* with token *token_id* standing on *square* and *doors* open."""
     tokens = tuple(
         t.model_copy(update={"square": square}) if t.token_id == token_id else t
         for t in snap.tokens
     )
-    return snap.model_copy(update={"tokens": tokens})
+    features = tuple(
+        f.model_copy(update={"state": "open"}) if f.feature_id in doors else f
+        for f in snap.features
+    )
+    return snap.model_copy(update={"tokens": tokens, "features": features})
 
 
 def _sees(
@@ -180,12 +185,15 @@ def opportunity_triggers(
     disengage: bool,
     document: TurnCoordination,
     creatures: dict[str, TurnCreature],
+    opened: tuple[tuple[int, str], ...] = (),
 ) -> tuple[OpportunityTrigger, ...]:
     """Every Opportunity Attack the move along *travelled* (the squares it
     passes, in order, from where it starts) triggers, ordered by where it
     interrupts the move and then by Initiative. *creatures* holds the
     creature each token stands for, read for the Turn; a combatant whose
-    creature was not read refuses."""
+    creature was not read refuses. *opened* holds each door the move opens,
+    with the travelled square from which it stands open: sight and light are
+    judged as the scene stands when the attack happens."""
     encounter = document.encounter
     if encounter is None or disengage or len(travelled) < 2:
         return ()
@@ -224,9 +232,11 @@ def opportunity_triggers(
         if step is None:
             continue
         square = travelled[step]
-        # Light as it is when the attack happens: a torch the mover carries
-        # lights the area of the interruption point, not of its start.
-        sees = _sees(snap, token, square, lit_areas(_at(snap, mover_token, square)))
+        # The scene as it is when the attack happens: a torch the mover
+        # carries lights the interruption point's area, and a door the move
+        # opened on the way no longer blocks sight.
+        scene = _at(snap, mover_token, square, {d for i, d in opened if i <= step})
+        sees = _sees(scene, token, square, lit_areas(scene))
         if sees is False:
             continue
         if sees is None:
