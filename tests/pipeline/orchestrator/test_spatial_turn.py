@@ -266,6 +266,7 @@ def _make_rig(
     coordination_reader: Any = None,
     adjudication: Any = None,
     sequences: Any = None,
+    subject_loader: Any = None,
 ) -> _Rig:
     story_id, node_id = _seed_story(session_factory)
     state, sheet = _seed_character(session_factory, story_id)
@@ -304,6 +305,7 @@ def _make_rig(
         _mover,
         clock=lambda: NOW,
         coordination_reader=coordination_reader,
+        subject_loader=subject_loader,
     )
     orch = OrchestratorService(
         intent_classifier=FakeIntentClassifier(

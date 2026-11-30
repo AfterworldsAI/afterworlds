@@ -41,6 +41,11 @@ from afterworlds.mapper import coords
 from afterworlds.mapper.geometry import leaves_distance, lit_areas, visible_squares
 from afterworlds.mapper.models import Snapshot, Square, Token, token_squares
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
+from afterworlds.models.rpg import (
+    ResolvedAdjudicationRecord,
+    RollProposal,
+    SubjectRef,
+)
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.services.dnd5e_state.coordination import reaction_spent
@@ -49,7 +54,10 @@ from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
 __all__ = [
     "OpportunityTrigger",
     "creature_tokens",
+    "decisions",
+    "material",
     "opportunity_triggers",
+    "stopped_by",
     "trigger_id",
 ]
 
@@ -233,3 +241,143 @@ def opportunity_triggers(
             )
         )
     return tuple(t for _, _, t in sorted(found, key=lambda f: (f[0], f[1])))
+
+
+# ---------------------------------------------------------------------------
+# The GameMaster's decisions (15b-44)
+# ---------------------------------------------------------------------------
+
+_DECLINE = "decline_reaction"
+_ATTACK = "creature_attack"
+_END_TURN = "end_turn"
+
+
+def _ref(ref: SubjectRef) -> SubjectReference:
+    return SubjectReference(kind=ref.kind, subject_id=ref.subject_id)
+
+
+def decisions(
+    proposals: list[RollProposal],
+    triggers: tuple[OpportunityTrigger, ...],
+    mover: SubjectReference,
+) -> list[RollProposal]:
+    """*proposals* checked as the decisions on *triggers* and put in the
+    order code resolves them: the triggers' order, then the mover's
+    ``end_turn``, if any, last. Before any die.
+
+    With triggers, a Turn holds exactly one decision per trigger (its
+    reactor's Opportunity Attack on the mover, or its ``decline_reaction``)
+    and at most the mover's ``end_turn``: acting after an interrupted move
+    comes in a later Turn. Without triggers, no proposal is a Reaction
+    decision. Anything else is a typed refusal."""
+    if not triggers:
+        for p in proposals:
+            if p.reaction_to is not None or p.operation == _DECLINE:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{p.check_label!r} decides a Reaction, and no Opportunity "
+                    "Attack is on offer this Turn",
+                )
+        return proposals
+    by_id = {t.trigger_id: t for t in triggers}
+    decided: dict[str, RollProposal] = {}
+    ends: list[RollProposal] = []
+    for p in proposals:
+        if p.operation == _END_TURN and p.reaction_to is None:
+            if p.subject is None or _ref(p.subject) != mover or ends:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    "an interrupted move's Turn may end only the mover's turn, " "once",
+                )
+            ends.append(p)
+            continue
+        if p.reaction_to is None or p.operation not in (_ATTACK, _DECLINE):
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{p.check_label!r}: a Turn whose move triggers an Opportunity "
+                "Attack holds only the Reaction decisions and the mover's "
+                "end_turn; acting after the move comes in a later Turn",
+            )
+        trigger = by_id.get(p.reaction_to)
+        if trigger is None:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{p.check_label!r} names {p.reaction_to!r}, which is not an "
+                "Opportunity Attack this move triggers",
+            )
+        if trigger.trigger_id in decided:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{trigger.trigger_id} is decided more than once",
+            )
+        _check(p, trigger, mover)
+        decided[trigger.trigger_id] = p
+    missing = [t.trigger_id for t in triggers if t.trigger_id not in decided]
+    if missing:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"the move triggers {', '.join(missing)}, which the GameMaster did "
+            "not decide: each is taken or declined",
+        )
+    return [*(decided[t.trigger_id] for t in triggers), *ends]
+
+
+def _check(
+    proposal: RollProposal, trigger: OpportunityTrigger, mover: SubjectReference
+) -> None:
+    """One decision against the trigger code checked."""
+    if proposal.operation == _DECLINE:
+        if proposal.subject is None or _ref(proposal.subject) != trigger.reactor:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{trigger.trigger_id} is declined by its reactor only",
+            )
+        return
+    sel = proposal.creature_attack
+    if sel is None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION, "an Opportunity Attack names its attack"
+        )
+    problem = None
+    if _ref(sel.attacker) != trigger.reactor:
+        problem = "is made by the creature it triggers for"
+    elif _ref(sel.target) != mover:
+        problem = "targets the creature that moved"
+    elif sel.entry not in trigger.entries:
+        problem = f"is made with one of {', '.join(trigger.entries)}"
+    elif sel.range != "within_reach":
+        problem = "is made within reach, at the interruption point"
+    elif sel.multiattack or sel.follows_up:
+        problem = "is one melee attack, not part of a Multiattack or follow-up"
+    if problem is not None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"{proposal.check_label!r}: an Opportunity Attack {problem}",
+        )
+
+
+def material(record: ResolvedAdjudicationRecord, mover: SubjectReference) -> bool:
+    """Whether *record* is a taken Opportunity Attack that changed the
+    mover's sheet: hit points or a condition. The move stops there. The
+    mover is the Turn's acting character, whom an effect naming no subject
+    means."""
+    if record.reaction is None or not record.reaction.taken:
+        return False
+    return any(
+        e.subject_kind is None
+        or (e.subject_kind, e.subject_id) == (mover.kind, mover.subject_id)
+        for e in record.sheet_effects
+    )
+
+
+def stopped_by(
+    records: tuple[ResolvedAdjudicationRecord, ...] | list[ResolvedAdjudicationRecord],
+    mover: SubjectReference,
+) -> str | None:
+    """The trigger the move stopped at: the first material Opportunity
+    Attack, or ``None`` when the move completes."""
+    for record in records:
+        if material(record, mover):
+            assert record.reaction is not None
+            return record.reaction.trigger_id
+    return None

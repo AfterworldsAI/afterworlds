@@ -1,0 +1,417 @@
+"""The GameMaster's Opportunity Attack decisions (issue #211 M2b, ADR-015b
+15b-42 and 15b-44).
+
+Code checks the triggers on the move (``test_reactions``); the GameMaster
+takes or declines each, in the same adjudication. A taken attack spends the
+reactor's Reaction, not an action; one that changes the mover stops the
+move, and the later decisions lapse. The mill yard: the hero passes a goblin
+warrior at G8.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from afterworlds.mapper import fixture
+from afterworlds.mapper.models import Token
+from afterworlds.models.dnd5e_state import (
+    InitiativeEntry,
+    SubjectReference,
+    TurnCoordination,
+)
+from afterworlds.models.enums import DiceHandling, RollVisibility
+from afterworlds.models.rpg import RollProposal
+from afterworlds.pipeline.rpg import reactions
+from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
+from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+from afterworlds.services.dnd5e_state import coordination
+from afterworlds.services.dnd5e_state.coordination import StoredCoordination
+from afterworlds.services.dnd5e_state.turn import TurnCreature
+from tests.pipeline.rpg.test_adjudication_service import (
+    _STORY_ID,
+    _TURN_ID,
+    _FakeProvider,
+    _make_assembled,
+    _make_session,
+)
+from tests.pipeline.rpg.test_reactions import GOBLIN_TEMPLATE, PAST
+from tests.pipeline.rpg.test_weapon_attacks import _attacker, _creature, _dice
+
+HERO = _attacker()
+
+
+def _ref(subject: Any) -> dict[str, str]:
+    kind = "creature" if isinstance(subject, TurnCreature) else "character"
+    return {"kind": kind, "subject_id": str(subject.subject_id)}
+
+
+def _reference(subject: Any) -> SubjectReference:
+    return SubjectReference.model_validate(_ref(subject))
+
+
+def _strike(goblin: TurnCreature, trigger: str, **over: Any) -> dict[str, Any]:
+    selection = {
+        "attacker": _ref(goblin),
+        "entry": "Scimitar",
+        "target": _ref(HERO),
+        "range": "within_reach",
+        "cover": "none",
+        "attacker_light": "bright",
+        "target_light": "bright",
+        **over,
+    }
+    return {
+        "check_label": "The goblin slashes as the hero passes",
+        "subsystem_tag": "attack",
+        "visibility": RollVisibility.SHOWN.value,
+        "operation": "creature_attack",
+        "creature_attack": selection,
+        "reaction_to": trigger,
+    }
+
+
+def _decline(goblin: TurnCreature, trigger: str) -> dict[str, Any]:
+    return {
+        "check_label": "The goblin holds back",
+        "subsystem_tag": "reaction",
+        "visibility": RollVisibility.SHOWN.value,
+        "operation": "decline_reaction",
+        "subject": _ref(goblin),
+        "reaction_to": trigger,
+    }
+
+
+def _end_turn() -> dict[str, Any]:
+    return {
+        "check_label": "Turn ends",
+        "subsystem_tag": "turn",
+        "visibility": RollVisibility.SHOWN.value,
+        "operation": "end_turn",
+        "subject": _ref(HERO),
+    }
+
+
+def _document(*goblins: TurnCreature) -> TurnCoordination:
+    """Combat with the hero first and its turn begun."""
+    hero = _reference(HERO)
+    order = (
+        InitiativeEntry(subject=hero, total=20),
+        *(
+            InitiativeEntry(subject=_reference(g), total=10 - n)
+            for n, g in enumerate(goblins)
+        ),
+    )
+    doc, _ = coordination.start_encounter(
+        TurnCoordination(), order, encounter_id=uuid4()
+    )
+    doc, _ = coordination.apply_edge(doc, "begin", hero, begun_this_turn=False)
+    return doc
+
+
+def _triggers(
+    document: TurnCoordination, *goblins: TurnCreature, route: Any = PAST
+) -> tuple[OpportunityTrigger, ...]:
+    refs = fixture.FixtureRefs(
+        hero_ref=f"character:{HERO.subject_id}",
+        goblin_ref=f"creature:{goblins[0].subject_id}",
+    )
+    snap = fixture.build(refs, with_hidden=False)
+    creatures = {fixture.GOBLIN: goblins[0]}
+    if len(goblins) > 1:
+        token = Token(
+            token_id="goblin-2",
+            glyph="G",
+            ref=f"creature:{goblins[1].subject_id}",
+            side="hostile",
+            square=(2, 8),
+        )
+        snap = snap.model_copy(update={"tokens": (*snap.tokens, token)})
+        creatures["goblin-2"] = goblins[1]
+    return reactions.opportunity_triggers(
+        snap,
+        mover_token=fixture.HERO,
+        mover=HERO,
+        travelled=route,
+        disengage=False,
+        document=document,
+        creatures=creatures,
+    )
+
+
+def _adjudicate(
+    document: TurnCoordination,
+    goblins: list[TurnCreature],
+    proposals: list[dict[str, Any]],
+    triggers: tuple[OpportunityTrigger, ...],
+    dice: Any,
+    *,
+    handling: DiceHandling = DiceHandling.AI_ROLLS,
+    sequences: bool = False,
+) -> Any:
+    by_key = {("creature", str(g.subject_id)): g for g in goblins}
+    service = RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        subject_loader=lambda _story, ref: by_key[(ref.kind, str(ref.subject_id))],
+        coordination_loader=lambda _story: StoredCoordination(_STORY_ID, 2, document),
+        bounded_loader=lambda _story, _ref: [],
+    )
+    return service.adjudicate(
+        _make_assembled(),
+        _make_session(handling),
+        HERO,
+        dice,
+        provider=_FakeProvider(proposals),
+        story_id=_STORY_ID,
+        originating_turn_id=_TURN_ID,
+        sequences=sequences,
+        triggers=triggers,
+    )
+
+
+def _refused(kind: RefusalKind, *args: Any) -> str:
+    dice = _dice((18,), (3,))
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _adjudicate(*args, dice)
+    assert caught.value.kind is kind, caught.value
+    assert dice.calls == []
+    return caught.value.detail
+
+
+def _goblin() -> TurnCreature:
+    return _creature(GOBLIN_TEMPLATE, hp=10)
+
+
+@pytest.mark.parametrize("sequences", [False, True])
+def test_a_hit_stops_the_move_and_spends_the_goblin_s_reaction(
+    sequences: bool,
+) -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    dice = _dice((18,), (3,))
+    result = _adjudicate(
+        document,
+        [goblin],
+        [_strike(goblin, trigger.trigger_id)],
+        (trigger,),
+        dice,
+        handling=DiceHandling.PLAYER_ROLLS if sequences else DiceHandling.AI_ROLLS,
+        sequences=sequences,
+    )
+    assert dice.calls == ["1d20", "1d6"]
+    assert result.sequence is None
+    [record] = result.proposals
+    assert record.outcome == "success"
+    assert record.reaction is not None and record.reaction.taken
+    assert record.reaction.reactor.subject_id == goblin.subject_id
+    # A Reaction, not the goblin's action.
+    assert record.turn_uses == ()
+    assert result.stopped_by == trigger.trigger_id
+
+
+def test_a_miss_lets_the_move_carry_on() -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    dice = _dice((2,))
+    result = _adjudicate(
+        document, [goblin], [_strike(goblin, trigger.trigger_id)], (trigger,), dice
+    )
+    [record] = result.proposals
+    assert record.outcome == "failure" and record.reaction is not None
+    assert result.stopped_by is None
+
+
+def test_a_declined_attack_rolls_nothing_and_keeps_the_reaction() -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    dice = _dice((18,))
+    result = _adjudicate(
+        document, [goblin], [_decline(goblin, trigger.trigger_id)], (trigger,), dice
+    )
+    assert dice.calls == []
+    [record] = result.proposals
+    assert record.reaction is not None and not record.reaction.taken
+    assert record.raw_rolls == () and record.sheet_effects == ()
+    assert json.loads(record.modifiers_json)["reaction_to"] == trigger.trigger_id
+    assert result.stopped_by is None
+
+
+def test_after_a_hit_the_later_decisions_lapse_and_the_turn_is_not_ended() -> None:
+    first, second = _goblin(), _goblin()
+    document = _document(first, second)
+    route = ((5, 7), (4, 7), (3, 7), (2, 7), (1, 6))
+    found = _triggers(document, first, second, route=route)
+    assert [t.token_id for t in found] == [fixture.GOBLIN, "goblin-2"]
+    dice = _dice((18,), (3,))
+    # Proposed out of order: code puts them in the move's order, end_turn last.
+    proposals = [
+        _end_turn(),
+        _strike(second, found[1].trigger_id),
+        _strike(first, found[0].trigger_id),
+    ]
+    result = _adjudicate(document, [first, second], proposals, found, dice)
+    # Only the first goblin's attack rolled.
+    assert dice.calls == ["1d20", "1d6"]
+    hit, lapsed, ended = result.proposals
+    assert hit.reaction is not None and hit.reaction.reactor.subject_id == (
+        first.subject_id
+    )
+    for record in (lapsed, ended):
+        assert json.loads(record.modifiers_json).get("lapsed") == "not_triggered"
+        assert record.reaction is None and record.turn_edge is None
+        assert record.raw_rolls == ()
+    assert result.stopped_by == found[0].trigger_id
+
+
+def test_with_no_hit_every_decision_resolves_and_the_turn_ends() -> None:
+    first, second = _goblin(), _goblin()
+    document = _document(first, second)
+    route = ((5, 7), (4, 7), (3, 7), (2, 7), (1, 6))
+    found = _triggers(document, first, second, route=route)
+    proposals = [
+        _decline(first, found[0].trigger_id),
+        _strike(second, found[1].trigger_id),
+        _end_turn(),
+    ]
+    result = _adjudicate(document, [first, second], proposals, found, _dice((2,)))
+    declined, missed, ended = result.proposals
+    assert declined.reaction is not None and not declined.reaction.taken
+    assert missed.outcome == "failure"
+    assert ended.turn_edge is not None and ended.turn_edge.kind == "end"
+    assert result.stopped_by is None
+
+
+def test_every_trigger_needs_exactly_one_decision() -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    detail = _refused(RefusalKind.INVALID_SELECTION, document, [goblin], [], (trigger,))
+    assert trigger.trigger_id in detail
+    twice = [_decline(goblin, trigger.trigger_id), _strike(goblin, trigger.trigger_id)]
+    _refused(RefusalKind.INVALID_SELECTION, document, [goblin], twice, (trigger,))
+    unknown = [_decline(goblin, "opportunity_attack:nobody")]
+    _refused(RefusalKind.INVALID_SELECTION, document, [goblin], unknown, (trigger,))
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"entry": "Shortbow"},
+        {"range": "within_normal_range"},
+        {"multiattack": True},
+    ],
+)
+def test_an_opportunity_attack_is_one_listed_melee_attack_in_reach(
+    over: dict[str, Any],
+) -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    _refused(
+        RefusalKind.INVALID_SELECTION,
+        document,
+        [goblin],
+        [_strike(goblin, trigger.trigger_id, **over)],
+        (trigger,),
+    )
+
+
+def test_only_the_reactor_attacks_and_only_the_mover() -> None:
+    goblin, other = _goblin(), _goblin()
+    document = _document(goblin, other)
+    [trigger] = _triggers(document, goblin)
+    by_other = _strike(goblin, trigger.trigger_id, attacker=_ref(other))
+    _refused(
+        RefusalKind.INVALID_SELECTION, document, [goblin, other], [by_other], (trigger,)
+    )
+    at_other = _strike(goblin, trigger.trigger_id, target=_ref(other))
+    _refused(
+        RefusalKind.INVALID_SELECTION, document, [goblin, other], [at_other], (trigger,)
+    )
+    declined_by_other = _decline(other, trigger.trigger_id)
+    _refused(
+        RefusalKind.INVALID_SELECTION,
+        document,
+        [goblin, other],
+        [declined_by_other],
+        (trigger,),
+    )
+
+
+def test_acting_after_an_interrupted_move_waits_for_a_later_turn() -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    swing = _strike(goblin, trigger.trigger_id)
+    del swing["reaction_to"]
+    detail = _refused(
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        document,
+        [goblin],
+        [_decline(goblin, trigger.trigger_id), swing],
+        (trigger,),
+    )
+    assert "later Turn" in detail
+
+
+def test_a_reaction_decision_with_nothing_on_offer_is_refused() -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    for proposal in (
+        _strike(goblin, trigger.trigger_id),
+        _decline(goblin, trigger.trigger_id),
+    ):
+        _refused(RefusalKind.INVALID_SELECTION, document, [goblin], [proposal], ())
+
+
+def test_a_spent_reaction_is_refused_before_any_die() -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    spent, _ = coordination.take_reaction(document, _reference(goblin))
+    detail = _refused(
+        RefusalKind.INVALID_SELECTION,
+        spent,
+        [goblin],
+        [_strike(goblin, trigger.trigger_id)],
+        (trigger,),
+    )
+    assert "Reaction" in detail
+
+
+def test_reaction_to_is_only_for_reaction_decisions() -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    ended = {**_end_turn(), "reaction_to": trigger.trigger_id}
+    with pytest.raises(AdjudicationRefusal) as caught:
+        D20RulesSystemAdapter().require_supported(
+            RollProposal.model_validate(ended), HERO, {}
+        )
+    assert caught.value.kind is RefusalKind.INVALID_SELECTION
+
+
+def test_a_taken_attack_is_material_only_when_it_changed_the_mover() -> None:
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    hit = _adjudicate(
+        document,
+        [goblin],
+        [_strike(goblin, trigger.trigger_id)],
+        (trigger,),
+        _dice((18,), (3,)),
+    ).proposals[0]
+    mover = _reference(HERO)
+    assert reactions.material(hit, mover)
+    assert not reactions.material(hit.model_copy(update={"sheet_effects": ()}), mover)
+    assert not reactions.material(hit.model_copy(update={"reaction": None}), mover)

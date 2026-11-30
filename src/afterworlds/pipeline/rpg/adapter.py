@@ -37,9 +37,11 @@ from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import (
     EncounterEvent,
+    ReactionRef,
     ResolvedAdjudicationRecord,
     RollProposal,
     SheetEffect,
+    SubjectRef,
     TurnEdge,
     WriterAdjudicationView,
 )
@@ -106,6 +108,37 @@ def _edge_subject(
     return subject
 
 
+def _decline_subject(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> SubjectRef:
+    """The reactor a ``decline_reaction`` names, read for this turn, with the
+    operation certified under its binding. It names a trigger and nothing
+    else: whether that trigger is on offer is the service's check."""
+    if proposal.reaction_to is None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION, "decline_reaction names no trigger"
+        )
+    if any(
+        getattr(proposal, name) is not None
+        for name in (
+            "weapon_attack",
+            "creature_attack",
+            "creature_save_effect",
+            "contest",
+            "encounter",
+        )
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "decline_reaction names its reactor and trigger only",
+        )
+    _edge_subject(proposal, character, subjects)
+    assert proposal.subject is not None
+    return proposal.subject
+
+
 def _title(key: str) -> str:
     return key.rsplit(".", 1)[-1].replace("_", " ").capitalize()
 
@@ -122,6 +155,7 @@ _OPERATION_LABELS = {
     Operation.KNOCKOUT_RECOVERY.value: "Recovery",
     Operation.DEATH_SAVING_THROW.value: "Death saving throw",
     Operation.CREATURE_SPECIES.value: "Species noted",
+    Operation.DECLINE_REACTION.value: "Holds back",
 }
 
 
@@ -204,6 +238,14 @@ class D20RulesSystemAdapter:
         Pure: no dice, pending roll or record. Callers check every proposal of
         a turn before any of them has an effect.
         """
+        if proposal.reaction_to is not None and proposal.operation not in (
+            Operation.CREATURE_ATTACK.value,
+            Operation.DECLINE_REACTION.value,
+        ):
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{proposal.operation} is not a Reaction decision",
+            )
         if proposal.operation == Operation.WEAPON_ATTACK.value:
             attacks.prepare(proposal, character, subjects or {})
             return
@@ -223,6 +265,9 @@ class D20RulesSystemAdapter:
             return
         if proposal.operation in _ENCOUNTER:
             self._prepare_encounter(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.DECLINE_REACTION.value:
+            _decline_subject(proposal, character, subjects or {})
             return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
@@ -426,6 +471,31 @@ class D20RulesSystemAdapter:
             return self._resolve_encounter(
                 proposal, character, dice_service, gm_cheating, subjects or {}
             )
+        if proposal.operation == Operation.DECLINE_REACTION.value:
+            reactor = _decline_subject(proposal, character, subjects or {})
+            assert proposal.reaction_to is not None
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=json.dumps(
+                    {
+                        "operation": proposal.operation,
+                        "reaction_to": proposal.reaction_to,
+                        "subject": reactor.model_dump(mode="json"),
+                    },
+                    sort_keys=True,
+                ),
+                total=0,
+                outcome="undetermined",
+                sheet_effects=(),
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+                reaction=ReactionRef(
+                    trigger_id=proposal.reaction_to, reactor=reactor, taken=False
+                ),
+            )
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             struck = creature_attacks.roll(
                 creature_attacks.prepare(proposal, character, subjects or {}),
@@ -448,6 +518,15 @@ class D20RulesSystemAdapter:
                 sheet_effects=struck.effects,
                 source=source,
                 gm_cheating_at_roll=gm_cheating,
+                reaction=(
+                    ReactionRef(
+                        trigger_id=proposal.reaction_to,
+                        reactor=struck.prepared.selection.attacker,
+                        taken=True,
+                    )
+                    if proposal.reaction_to is not None
+                    else None
+                ),
             )
         if proposal.operation == Operation.CONTEST.value:
             return contests.roll(

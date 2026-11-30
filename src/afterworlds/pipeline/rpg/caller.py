@@ -315,7 +315,9 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " creature_species: the creature. For"
                                 " leave_encounter: the combatant leaving the"
                                 " Initiative order (fled, gone or out of the"
-                                " fight). Null otherwise."
+                                " fight). For decline_reaction: the creature"
+                                " that does not take its Opportunity Attack."
+                                " Null otherwise."
                             ),
                         },
                         "species": {
@@ -449,6 +451,18 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " For knockout_recovery: the knockout's condition"
                                 " instance, whose Short Rest was completed. Null"
                                 " otherwise."
+                            ),
+                        },
+                        "reaction_to": {
+                            "oneOf": [{"type": "string"}, {"type": "null"}],
+                            "description": (
+                                "The trigger_id of an Opportunity Attack the"
+                                " scene's opportunity_attacks list offers. On a"
+                                " creature_attack: the reactor takes it, one of"
+                                " its listed entries against the mover, within"
+                                " reach. On decline_reaction: the reactor does"
+                                " not. Decide every listed trigger exactly once."
+                                " Null otherwise."
                             ),
                         },
                         "tool_activity": _selection(

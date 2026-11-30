@@ -325,6 +325,10 @@ class RollProposal(BaseModel):
     contest: ContestSelection | None = None
     #: The selections of a ``start_encounter`` (issue #211 M2).
     encounter: EncounterSelection | None = None
+    #: Issue #211 M2b (ADR-015b 15b-42, 15b-44): the Opportunity Attack
+    #: trigger, from the scene's code-checked list, that a ``creature_attack``
+    #: takes as its reactor's Reaction or a ``decline_reaction`` declines.
+    reaction_to: str | None = Field(default=None, min_length=1)
 
 
 class AdjudicationProposalOutput(BaseModel):
@@ -457,6 +461,20 @@ class EncounterEvent(BaseModel):
         return self
 
 
+class ReactionRef(BaseModel):
+    """A Reaction decision a record carries (issue #211 M2b, ADR-015b 15b-42
+    and 15b-44): the code-checked trigger, its reactor, and whether the
+    GameMaster took it (an Opportunity Attack) or declined it. A taken one is
+    replayed and committed with the record's Turn as a ``reaction`` event,
+    spent until the start of the reactor's next turn."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    trigger_id: str = Field(min_length=1)
+    reactor: SubjectRef
+    taken: bool
+
+
 class ContestParticipantResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -530,6 +548,8 @@ class ResolvedAdjudicationRecord(BaseModel):
     contest_resolution: ContestResolution | None = None
     #: The encounter event this record applies, if any (issue #211 M2).
     encounter_event: EncounterEvent | None = None
+    #: The Reaction decision this record is, if any (issue #211 M2b).
+    reaction: ReactionRef | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -1290,6 +1310,7 @@ __all__ = [
     "PlayerRollTermResult",
     "PlayerRollTermView",
     "RawPlayerRollSubmission",
+    "ReactionRef",
     "ReadyActionResolutionBundle",
     "ResolvedAdjudicationRecord",
     "ResolvedSequenceStep",

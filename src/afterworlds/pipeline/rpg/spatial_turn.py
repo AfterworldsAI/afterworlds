@@ -40,6 +40,8 @@ from afterworlds.mapper.models import MapRecord, Revision, Snapshot, SpatialUpda
 from afterworlds.mapper.updates import apply_all
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
+from afterworlds.models.rpg import SubjectRef
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.pipeline.rpg.movement import (
     EFFECT_HELD,
@@ -55,14 +57,24 @@ from afterworlds.pipeline.rpg.movement import (
     explored_after,
     load_rules,
     lookup_from_index,
+    planned,
     preview,
     profile_from_state,
     resolve,
     route_from_words,
     under_conditions,
 )
+from afterworlds.pipeline.rpg.reactions import (
+    OpportunityTrigger,
+    creature_tokens,
+    opportunity_triggers,
+)
 from afterworlds.services.dnd5e_state.coordination import EdgeRefused, spent_ft
-from afterworlds.services.dnd5e_state.turn import TurnCharacter
+from afterworlds.services.dnd5e_state.turn import (
+    TurnCharacter,
+    TurnCreature,
+    TurnSubject,
+)
 
 #: Words that ask to move. A place named without one of these (``"I shoot
 #: the goblin by the barrels"``) is not a move.
@@ -102,6 +114,10 @@ MoverResolver = Callable[[UUID, Snapshot], "Mover | None"]
 #: ``story_id -> TurnCoordination``: the story's encounter state (ADR-015b
 #: 15b-48), read to price a move against the movement left in its turn.
 CoordinationReader = Callable[[UUID], TurnCoordination]
+
+#: ``(story_id, ref) -> subject``: a character or creature read with its own
+#: binding, for the Opportunity Attack check (issue #211 M2b).
+SubjectLoader = Callable[[UUID, SubjectRef], TurnSubject]
 
 #: A move refused because the Initiative order says another combatant acts.
 NOT_YOUR_TURN = "it isn't your turn in the Initiative order"
@@ -180,11 +196,13 @@ class SpatialTurnService:
         *,
         clock: Callable[[], datetime] | None = None,
         coordination_reader: CoordinationReader | None = None,
+        subject_loader: SubjectLoader | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._mover_resolver = mover_resolver
         self._clock = clock or (lambda: datetime.now(UTC))
         self._coordination_reader = coordination_reader
+        self._subject_loader = subject_loader
 
     def _priced(
         self, story_id: UUID, mover: Mover | None
@@ -356,9 +374,96 @@ class SpatialTurnService:
 
     # -- adjudication and staging ----------------------------------------------
 
-    def resolve(self, scene: SceneTurn, *, dice: DiceService) -> MoveOutcome | None:
+    def opportunities(self, scene: SceneTurn) -> tuple[OpportunityTrigger, ...]:
+        """The Opportunity Attacks the intended move triggers (issue #211
+        M2b, ADR-015b 15b-42), checked in code before any die: the move's
+        squares are fixed until a fall at its end. Empty outside an encounter
+        or with no reader wired; a combatant that cannot be read refuses
+        (``AdjudicationRefusal``)."""
+        if (
+            scene.intent is None
+            or scene.mover is None
+            or scene.spent_ft is None
+            or self._coordination_reader is None
+        ):
+            return ()
+        w, travelled = planned(
+            scene.truth,
+            scene.player,
+            scene.mover.profile,
+            scene.mover.rules,
+            scene.intent,
+        )
+        if w.refused is not None or len(travelled) < 2:
+            return ()
+        story_id = scene.record.story_id
+        document = self._coordination_reader(story_id)
+        tokens = creature_tokens(scene.truth)
+        order = (
+            {e.subject for e in document.encounter.order}
+            if document.encounter is not None
+            else set()
+        )
+        if not order & set(tokens.values()):
+            return ()
+        if self._subject_loader is None:
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                "no subject reader is wired, so an Opportunity Attack on the "
+                "move cannot be checked",
+            )
+        load = self._subject_loader
+        creatures: dict[str, TurnCreature] = {}
+        for token_id, ref in tokens.items():
+            if ref not in order:
+                continue
+            read = load(
+                story_id, SubjectRef(kind="creature", subject_id=ref.subject_id)
+            )
+            assert isinstance(read, TurnCreature)
+            creatures[token_id] = read
+        kind, subject_id = scene.mover.roller
+        mover = load(story_id, SubjectRef(kind=kind, subject_id=UUID(subject_id)))  # type: ignore[arg-type]
+        return opportunity_triggers(
+            scene.truth,
+            mover_token=scene.mover.profile.token_id,
+            mover=mover,
+            travelled=travelled,
+            disengage=scene.intent.disengage,
+            document=document,
+            creatures=creatures,
+        )
+
+    @staticmethod
+    def route_text(scene: SceneTurn, triggers: tuple[OpportunityTrigger, ...]) -> str:
+        """The GameMaster's ledger entry for a move that triggers
+        Opportunity Attacks: the move and each trigger to decide."""
+        assert scene.intent is not None and scene.mover is not None
+        return json.dumps(
+            {
+                "mover": scene.mover.profile.token_id,
+                "route": [coords.label(s) for s in scene.intent.route],
+                "note": (
+                    "This move triggers the Opportunity Attacks below. Decide "
+                    "each: its reactor's creature_attack with reaction_to, or "
+                    "decline_reaction. One that hits stops the move at its "
+                    "interruption_point."
+                ),
+                "opportunity_attacks": [t.ledger() for t in triggers],
+            },
+            sort_keys=True,
+        )
+
+    def resolve(
+        self,
+        scene: SceneTurn,
+        *,
+        dice: DiceService,
+        stop: OpportunityTrigger | None = None,
+    ) -> MoveOutcome | None:
         """Resolve the intended move against the true scene; ``None`` when
-        the Turn has no move."""
+        the Turn has no move. *stop* is the Opportunity Attack that changed
+        the mover: the move ends at its interruption point."""
         if scene.intent is None or scene.mover is None:
             return None
         return resolve(
@@ -370,6 +475,7 @@ class SpatialTurnService:
             dice=dice,
             roller=scene.mover.roller,
             revision=scene.revision.revision,
+            stop=(stop.step, stop.trigger_id) if stop is not None else None,
         )
 
     @staticmethod

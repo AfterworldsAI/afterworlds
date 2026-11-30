@@ -1,7 +1,7 @@
-# RPG Adjudication Pass Prompt Contract v6
+# RPG Adjudication Pass Prompt Contract v7
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: November 2026*
@@ -40,6 +40,11 @@ dice, outcome — from the character sheet and the bound Rules Package.
   zero-HP state, conditions with their `instance_id`s, any Stable recovery's
   `instance_id`; and whose turn is active. Name ids only from it. Conditions
   marked `hidden` are unknown to the character: never reveal them in a label.
+- **Opportunity Attacks on the move** (`rpg_opportunity_attacks` in the
+  pass-forward ledger, only when the Sojourner's move triggers any) — the
+  move, and each trigger the engine checked: its `trigger_id`, the `reactor`
+  creature, its `interruption_point`, its `reach_ft` and the `entries` it may
+  attack with.
 
 ---
 
@@ -97,6 +102,19 @@ One proposal per required roll:
   - `end_encounter` — combat is over. No turn may be active.
   - `leave_encounter` — a combatant leaves the fight (fled, gone, or out of
     it for good): name it in `subject`. Its turn may not be the active one.
+  - `decline_reaction` — a creature the ledger lists does not take its
+    Opportunity Attack: name it in `subject` and its trigger in
+    `reaction_to`. No dice.
+
+  When the ledger lists Opportunity Attacks, decide every one exactly once:
+  the reactor takes it as a `creature_attack` with `reaction_to` (one of its
+  listed `entries`, against the mover, `range` `within_reach`, not part of a
+  Multiattack), or you propose `decline_reaction`. It spends the reactor's
+  Reaction, not an action, and needs no turn of its own. Such a response
+  holds only these decisions and, if the Sojourner ends their turn, its
+  `end_turn`; what the Sojourner does after the move comes in a later
+  response. The engine resolves them in the move's order: one that changes
+  the mover stops the move there, and the later ones lapse.
   - `creature_species` — the story has established the species of a creature
     whose stat block leaves it open (a Humanoid such as a bandit or a mage;
     the scene lists its `species_options`). Name it in `subject` and the
@@ -159,7 +177,8 @@ One proposal per required roll:
   none); `targets` must be exactly those. Leave `enemies_in_area` null for
   any other entry. Null otherwise.
 - `subject` — for `begin_turn`, `end_turn`, `stabilize`, `stable_recovery`,
-  `knockout_recovery`, `creature_species` and `leave_encounter`:
+  `knockout_recovery`, `creature_species`, `leave_encounter` and
+  `decline_reaction`:
   `{kind, subject_id}`, the
   character or creature the operation concerns. Null otherwise.
 - `species` — for `creature_species` only: one of the creature's
@@ -172,6 +191,9 @@ One proposal per required roll:
   when the acting character does not perceive the opposition (its own check
   then looks like an ordinary check, and the other participant's roll must be
   hidden). Null otherwise.
+- `reaction_to` — for an Opportunity Attack's `creature_attack` and for
+  `decline_reaction`: a `trigger_id` from the ledger's
+  `opportunity_attacks`. Null otherwise.
 - `encounter` — for `start_encounter` only: `combatants`, `surprised` and
   `tie_order`, each a list of `{kind, subject_id}`. Null otherwise.
 - `attestation` — for `stable_recovery` and `knockout_recovery` only: the
