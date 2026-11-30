@@ -638,3 +638,23 @@ def test_a_later_attack_the_mover_never_reaches_never_comes(
     assert stored is not None
     held_by = {c.condition.value for c in stored.state.conditions or ()}
     assert "prone" in held_by and "paralyzed" not in held_by
+
+
+def test_a_hit_that_rules_out_a_later_jump_walks_up_to_it(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """Prone at F8 with Dash, the route's jump over the visible pit at B8 is
+    no longer theirs to make: they crawl to B7, before it, and stop."""
+    rig, sequences, goblin = _paused(
+        session_factory,
+        DrawnRoute(squares=(*PAST_GOBLIN, "D8", "C7", "B7", "B8", "B9"), dash=True),
+    )
+    closing.append(rig)
+    rest = sequences.started.continuation if sequences.started else None
+    assert rest is not None
+    goblin_ref = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    prone = _hit(rig, goblin, rest.paused_by, goblin_ref, ConditionKind.PRONE)
+    assert _deliver(rig, sequences, None, (prone,)) is PipelineDisposition.DELIVERED
+    facts = _facts(rig.seen.writer)
+    assert facts["status"] == "stopped" and facts["final_position"] == "B7"
+    assert _spent(rig) == 60

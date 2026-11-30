@@ -712,9 +712,10 @@ def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome 
     *stop* (an index on its route, and why) when one is given.
 
     Interim (issue #211 M2b2): a leg that would fall stops on the square
-    before the fall. A leg that is over the mover's movement now (a hit
-    made them crawl) goes as far as they can afford: the Sojourner chose to
-    keep going, so they go on until their movement runs out."""
+    before the fall. A leg the mover can no longer walk whole (a hit made
+    them crawl, so it costs more than they have left or holds a jump a
+    crawl can't make) goes as far as they can: the Sojourner chose to keep
+    going, so they go on until the route or their movement stops them."""
     if scene.intent is None or scene.mover is None:
         return None
     mover, intent = scene.mover, scene.intent
@@ -742,8 +743,13 @@ def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome 
         if len(travelled) < 3:
             return None
         return walk(route, (len(travelled) - 2, FALL_DEFERRED))
-    if outcome.refused != OVER_BUDGET:
+    if outcome.refused is None:
         return outcome
+    # The route was drawn for the mover as it stood before the hit; what the
+    # hit changed (more cost, or a step a crawl can't make) cuts it to the
+    # longest part they can still walk. A refusal at the start (the mover
+    # held in place) leaves no part to walk, and stands.
+    why = OUT_OF_MOVEMENT if outcome.refused == OVER_BUDGET else outcome.refused
     for cut in range(len(route) - 1, 1, -1):
         shorter = route[:cut]
         try:
@@ -755,7 +761,7 @@ def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome 
                 trimmed,
                 route=route,
                 status="stopped",
-                stopped_by=trimmed.stopped_by or OUT_OF_MOVEMENT,
+                stopped_by=trimmed.stopped_by or why,
             )
     return outcome
 
