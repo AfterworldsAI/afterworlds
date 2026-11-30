@@ -5,9 +5,10 @@ creature combatant whose token stands on the map, a trigger holds when:
 
 * an encounter is tracked and the creature is in its Initiative order, on
   another side from the mover, with its Reaction unspent (15b-48);
-* it is not Incapacitated, and it can see the mover at the interruption
-  point: the mapper's geometric sight from one of its squares, the mover's
-  square lit, the creature not Blinded and the mover not Invisible;
+* it is not dead or Incapacitated, and it can see the mover at the
+  interruption point: the mapper's geometric sight from one of its squares,
+  the mover's square lit (with any light the mover carries there), the
+  creature not Blinded and the mover not Invisible;
 * it has an eligible melee attack (15b-38): a printed melee (or melee or
   ranged) entry of its Action section that the roster executes, with a use
   left; a creature with only ranged attacks has none;
@@ -148,6 +149,15 @@ def _eligible(creature: TurnCreature) -> list[CreatureAttackFact]:
     return out
 
 
+def _at(snap: Snapshot, token_id: str, square: Square) -> Snapshot:
+    """*snap* with token *token_id* standing on *square*."""
+    tokens = tuple(
+        t.model_copy(update={"square": square}) if t.token_id == token_id else t
+        for t in snap.tokens
+    )
+    return snap.model_copy(update={"tokens": tokens})
+
+
 def _sees(
     snap: Snapshot, reactor: Token, square: Square, lit: frozenset[str]
 ) -> bool | None:
@@ -185,7 +195,6 @@ def opportunity_triggers(
     order = [e.subject for e in encounter.order]
     if _has(mover, ConditionKind.INVISIBLE):
         return ()
-    lit = lit_areas(snap)
     found: list[tuple[int, int, OpportunityTrigger]] = []
     for token_id, subject in creature_tokens(snap).items():
         token = snap.token(token_id)
@@ -200,6 +209,9 @@ def opportunity_triggers(
                 RefusalKind.MISSING_STATE,
                 f"combatant {token_id} was not read for its Opportunity Attack",
             )
+        death = creature.stored.state.death_state
+        if death is not None and death.dead:
+            continue  # a dead creature takes no Reaction
         if _has(creature, ConditionKind.INCAPACITATED) or _has(
             creature, ConditionKind.BLINDED
         ):
@@ -212,7 +224,9 @@ def opportunity_triggers(
         if step is None:
             continue
         square = travelled[step]
-        sees = _sees(snap, token, square, lit)
+        # Light as it is when the attack happens: a torch the mover carries
+        # lights the area of the interruption point, not of its start.
+        sees = _sees(snap, token, square, lit_areas(_at(snap, mover_token, square)))
         if sees is False:
             continue
         if sees is None:

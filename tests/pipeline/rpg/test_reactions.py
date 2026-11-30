@@ -17,6 +17,7 @@ from afterworlds.mapper import fixture
 from afterworlds.mapper.models import Snapshot, Square, Token
 from afterworlds.models.dnd5e_state import (
     ConditionInstance,
+    DeathState,
     InitiativeEntry,
     SubjectReference,
     TurnCoordination,
@@ -232,3 +233,47 @@ def test_triggers_come_in_route_order_then_initiative() -> None:
 def test_creature_tokens_names_each_placed_creature() -> None:
     yard = _yard()
     assert creature_tokens(yard.snap) == {fixture.GOBLIN: yard.goblin_ref}
+
+
+def test_a_dead_goblin_takes_none() -> None:
+    """Codex review on #217: a monster's death sets its death state without
+    Incapacitated, and a dead creature cannot attack."""
+    goblin = _creature(GOBLIN_TEMPLATE, hp=10)
+    dead = DeathState(successes=0, failures=0, stable=False, dead=True)
+    state = goblin.stored.state.model_copy(update={"death_state": dead})
+    goblin = dataclasses.replace(
+        goblin, stored=dataclasses.replace(goblin.stored, state=state)
+    )
+    assert _yard(goblin=goblin).triggers() == ()
+
+
+def test_the_mover_s_own_light_goes_with_it_to_the_interruption_point() -> None:
+    """Codex review on #217: a torch the mover carries lights the area it is
+    in when the attack happens, not the one the move started in."""
+    yard = _yard()
+    areas = tuple(
+        a.model_copy(update={"indoors": True}) if a.area_id == "yard" else a
+        for a in yard.snap.areas
+    )
+    # The hero starts in the mill (another dark indoor area) with a torch.
+    tokens = tuple(
+        (
+            t.model_copy(update={"square": (9, 4), "carries_light": True})
+            if t.token_id == fixture.HERO
+            else t
+        )
+        for t in yard.snap.tokens
+    )
+    lit = yard.snap.model_copy(update={"areas": areas, "tokens": tokens})
+    [trigger] = dataclasses.replace(yard, snap=lit).triggers()
+    assert trigger.square == (5, 7)
+    # Without the torch, the yard is dark at F8 and the trigger refuses.
+    unlit = lit.model_copy(
+        update={
+            "tokens": tuple(
+                t.model_copy(update={"carries_light": False}) for t in tokens
+            )
+        }
+    )
+    with pytest.raises(AdjudicationRefusal):
+        dataclasses.replace(yard, snap=unlit).triggers()
