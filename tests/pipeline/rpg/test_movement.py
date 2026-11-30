@@ -1452,3 +1452,33 @@ def test_opened_doors_stand_open_from_the_square_they_are_opened_from() -> None:
     # Opened from H5, the square before the door, travelled index 6.
     assert movement.opened_doors(w) == ((6, "mill-door"),)
     assert travelled[6] == (7, 4)
+
+
+def _mill_door_closed() -> Snapshot:
+    from afterworlds.mapper.models import MarkExplored, RefineArea
+
+    return _with(
+        _truth(),
+        SetFeatureState(base_revision=0, feature_id="mill-door", state="closed"),
+        RefineArea(base_revision=0, area="mill"),
+        MarkExplored(
+            base_revision=0,
+            squares=tuple((c, r) for c in range(8, 12) for r in range(10)),
+        ),
+    )
+
+
+def test_a_stop_where_the_door_is_opened_keeps_it_open() -> None:
+    """Codex review on #217: the attack at H5 comes after the hero opened
+    the mill door from there, as the trigger's sight judged it, so the
+    stopped move stages the door open too."""
+    intent = MoveIntent(route=(*BY_E3, (8, 4)), dash=True)
+    out = _resolve_stopped(_mill_door_closed(), intent, 6)
+    assert out.final_square == (7, 4)
+    assert [u for u in out.updates if isinstance(u, SetFeatureState)] == [
+        SetFeatureState(base_revision=4, feature_id="mill-door", state="open")
+    ]
+    assert [c.kind for c in out.consequences] == ["door_opened"]
+    before = _resolve_stopped(_mill_door_closed(), intent, 5)
+    assert before.final_square == (6, 4)
+    assert not [u for u in before.updates if isinstance(u, SetFeatureState)]

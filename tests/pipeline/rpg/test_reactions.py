@@ -116,7 +116,7 @@ def _yard(*, encounter: bool = True, goblin: TurnCreature | None = None) -> _Yar
 def test_leaving_the_goblin_s_reach_triggers_its_opportunity_attack() -> None:
     yard = _yard()
     [trigger] = yard.triggers()
-    assert trigger.trigger_id == trigger_id(fixture.GOBLIN)
+    assert trigger.trigger_id == trigger_id(fixture.GOBLIN, 0, (5, 7))
     assert trigger.reactor == yard.goblin_ref
     assert (trigger.step, trigger.square, trigger.reach_ft) == (0, (5, 7), 5)
     # The Scimitar, its melee attack; never the Shortbow.
@@ -327,3 +327,43 @@ def test_a_door_the_move_opened_on_the_way_no_longer_blocks_sight() -> None:
     # Closed, or opened only later on the route, the door hides the hero.
     assert found(()) == ()
     assert found(((2, fixture.MILL_DOOR),)) == ()
+
+
+WYVERN = "monsters.wyvern.wyvern"
+
+
+def test_each_attack_s_reach_triggers_where_the_move_leaves_it() -> None:
+    """Codex review on #217: a Wyvern's Bite reaches 5 ft and its Sting 10
+    ft. Leaving the Bite's reach at F8 triggers the Bite though the hero is
+    still within the Sting's; leaving that at E8 triggers the Sting."""
+    wyvern = _creature(WYVERN, hp=200)
+    yard = _yard(goblin=wyvern)
+    creatures = {fixture.GOBLIN: wyvern}
+    bite, sting = yard.triggers(creatures=creatures)
+    assert (bite.step, bite.square, bite.reach_ft, bite.entries) == (
+        0,
+        (5, 7),
+        5,
+        ("Bite",),
+    )
+    assert (sting.step, sting.square, sting.reach_ft, sting.entries) == (
+        1,
+        (4, 7),
+        10,
+        ("Sting",),
+    )
+    assert bite.trigger_id != sting.trigger_id
+    # From 5 ft to 10 ft away: the Bite only, as the hero stays in Sting reach.
+    [only] = yard.triggers(PAST[:2], creatures=creatures)
+    assert only.entries == ("Bite",)
+
+
+def test_leaving_a_reach_again_triggers_again() -> None:
+    """Back into the goblin's reach and out again: a second trigger, for the
+    GameMaster to decide if it declined the first."""
+    yard = _yard()
+    out_in_out = ((5, 7), (4, 7), (5, 7), (4, 8))
+    first, again = yard.triggers(out_in_out)
+    assert (first.square, again.square) == ((5, 7), (5, 7))
+    assert (first.step, again.step) == (0, 2)
+    assert first.trigger_id != again.trigger_id

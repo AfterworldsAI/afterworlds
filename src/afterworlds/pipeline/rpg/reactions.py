@@ -17,7 +17,12 @@ creature combatant whose token stands on the map, a trigger holds when:
   reach (``glossary.reach``; default 5 ft), and the mover did not Disengage.
 
 The interruption point is the last square inside the reach, since the attack
-occurs right before the mover leaves it (15b-40). A move with no tracked
+occurs right before the mover leaves it (15b-40). Each attack's reach counts:
+a creature whose attacks reach differently (a Wyvern's Bite and Sting) has a
+trigger where the move leaves each, offering the attacks whose reach it
+leaves there, and a move that leaves a reach, comes back and leaves it again
+triggers again. The creature takes at most one, since taking one spends its
+Reaction; a declined one spends nothing. A move with no tracked
 encounter has no trigger, so a move outside combat is never interrupted.
 
 A trigger square in darkness is refused: whether the creature sees the mover
@@ -40,7 +45,11 @@ from afterworlds.ingestion.mechanical.representation import (
     EntrySection,
 )
 from afterworlds.mapper import coords
-from afterworlds.mapper.geometry import leaves_distance, lit_areas, visible_squares
+from afterworlds.mapper.geometry import (
+    distance_to_token_ft,
+    lit_areas,
+    visible_squares,
+)
 from afterworlds.mapper.models import Snapshot, Square, Token, token_squares
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
 from afterworlds.models.rpg import (
@@ -81,7 +90,7 @@ class OpportunityTrigger:
     square: Square
     reach_ft: int
     #: The creature's printed entries it may make the attack with: its
-    #: eligible melee entries at the reach that triggered.
+    #: eligible melee entries whose reach the move leaves here.
     entries: tuple[str, ...]
 
     def ledger(self) -> dict[str, object]:
@@ -99,9 +108,12 @@ class OpportunityTrigger:
         }
 
 
-def trigger_id(token_id: str) -> str:
-    """A trigger's id: one per reactor per move."""
-    return f"opportunity_attack:{token_id}"
+def trigger_id(token_id: str, step: int, square: Square) -> str:
+    """A trigger's id: the reactor and its interruption point, by its index
+    among the squares travelled and its label. A reactor can have more than
+    one trigger on a move (one where the move leaves each reach, or a reach
+    left again); it takes at most one."""
+    return f"opportunity_attack:{token_id}:{step}:{coords.label(square)}"
 
 
 def creature_tokens(snap: Snapshot) -> dict[str, SubjectReference]:
@@ -176,6 +188,28 @@ def _sees(
     return True
 
 
+def _reach(attack: CreatureAttackFact) -> int:
+    return attack.reach_ft or DEFAULT_REACH_FT
+
+
+def _crossings(
+    travelled: tuple[Square, ...], token: Token, attacks: list[CreatureAttackFact]
+) -> list[tuple[int, list[CreatureAttackFact]]]:
+    """Each step of *travelled* that leaves the reach of one or more of
+    *attacks* (15b-42), with those attacks: from within an attack's reach of
+    *token* to beyond it. A mover that comes back into a reach and leaves it
+    again leaves it again."""
+    out: list[tuple[int, list[CreatureAttackFact]]] = []
+    for i, (a, b) in enumerate(zip(travelled, travelled[1:], strict=False)):
+        da, db = distance_to_token_ft(a, token), distance_to_token_ft(b, token)
+        if da is None or db is None:
+            return []
+        crossed = [x for x in attacks if da <= _reach(x) < db]
+        if crossed:
+            out.append((i, crossed))
+    return out
+
+
 def opportunity_triggers(
     snap: Snapshot,
     *,
@@ -227,43 +261,38 @@ def opportunity_triggers(
         attacks = _eligible(creature)
         if not attacks:
             continue
-        reach = max(a.reach_ft or DEFAULT_REACH_FT for a in attacks)
-        step = leaves_distance(travelled, token, reach)
-        if step is None:
-            continue
-        square = travelled[step]
-        # The scene as it is when the attack happens: a torch the mover
-        # carries lights the interruption point's area, and a door the move
-        # opened on the way no longer blocks sight.
-        scene = _at(snap, mover_token, square, {d for i, d in opened if i <= step})
-        sees = _sees(scene, token, square, lit_areas(scene))
-        if sees is False:
-            continue
-        if sees is None:
-            raise AdjudicationRefusal(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"the mover leaves {token_id}'s reach at {coords.label(square)}, "
-                "which is dark: whether it sees the mover there turns on senses "
-                "the accepted authority leaves untyped",
+        for step, crossed in _crossings(travelled, token, attacks):
+            square = travelled[step]
+            # The scene as it is when the attack happens: a torch the mover
+            # carries lights the interruption point's area, and a door the
+            # move opened on the way no longer blocks sight.
+            scene = _at(snap, mover_token, square, {d for i, d in opened if i <= step})
+            sees = _sees(scene, token, square, lit_areas(scene))
+            if sees is False:
+                continue
+            if sees is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"the mover leaves {token_id}'s reach at "
+                    f"{coords.label(square)}, which is dark: whether it sees the "
+                    "mover there turns on senses the accepted authority leaves "
+                    "untyped",
+                )
+            found.append(
+                (
+                    step,
+                    order.index(subject),
+                    OpportunityTrigger(
+                        trigger_id=trigger_id(token_id, step, square),
+                        reactor=subject,
+                        token_id=token_id,
+                        step=step,
+                        square=square,
+                        reach_ft=max(_reach(a) for a in crossed),
+                        entries=tuple(a.entry for a in crossed),
+                    ),
+                )
             )
-        entries = tuple(
-            a.entry for a in attacks if (a.reach_ft or DEFAULT_REACH_FT) == reach
-        )
-        found.append(
-            (
-                step,
-                order.index(subject),
-                OpportunityTrigger(
-                    trigger_id=trigger_id(token_id),
-                    reactor=subject,
-                    token_id=token_id,
-                    step=step,
-                    square=square,
-                    reach_ft=reach,
-                    entries=entries,
-                ),
-            )
-        )
     return tuple(t for _, _, t in sorted(found, key=lambda f: (f[0], f[1])))
 
 
@@ -292,8 +321,10 @@ def decisions(
     With triggers, a Turn holds exactly one decision per trigger (its
     reactor's Opportunity Attack on the mover, or its ``decline_reaction``)
     and at most the mover's ``end_turn``: acting after an interrupted move
-    comes in a later Turn. Without triggers, no proposal is a Reaction
-    decision. Anything else is a typed refusal."""
+    comes in a later Turn. A reactor takes at most one of its triggers, so
+    once it takes one, its later triggers need no decision and may only be
+    declined. Without triggers, no proposal is a Reaction decision. Anything
+    else is a typed refusal."""
     if not triggers:
         for p in proposals:
             if p.reaction_to is not None or p.operation == _DECLINE:
@@ -336,14 +367,33 @@ def decisions(
             )
         _check(p, trigger, mover)
         decided[trigger.trigger_id] = p
-    missing = [t.trigger_id for t in triggers if t.trigger_id not in decided]
+    taken: dict[SubjectReference, str] = {}
+    missing: list[str] = []
+    for t in triggers:
+        choice = decided.get(t.trigger_id)
+        earlier = taken.get(t.reactor)
+        if earlier is not None:
+            if choice is not None and choice.operation == _ATTACK:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{choice.check_label!r}: {t.token_id} takes {earlier}, which "
+                    f"spends its Reaction, so it cannot also take {t.trigger_id}",
+                )
+            continue  # moot once the earlier one is taken: no decision needed
+        if choice is None:
+            missing.append(t.trigger_id)
+        elif choice.operation == _ATTACK:
+            taken[t.reactor] = t.trigger_id
     if missing:
         raise AdjudicationRefusal(
             RefusalKind.INVALID_SELECTION,
             f"the move triggers {', '.join(missing)}, which the GameMaster did "
             "not decide: each is taken or declined",
         )
-    return [*(decided[t.trigger_id] for t in triggers), *ends]
+    return [
+        *(decided[t.trigger_id] for t in triggers if t.trigger_id in decided),
+        *ends,
+    ]
 
 
 def _check(

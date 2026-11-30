@@ -444,3 +444,49 @@ def test_a_rider_save_the_sojourner_rolls_is_refused_before_any_die() -> None:
     dice = _dice((18,), (3,))
     result = _adjudicate(document, [ghast], claw, (trigger,), dice, sequences=True)
     assert result.sequence is None and dice.calls.count("1d20") == 2
+
+
+def test_a_creature_takes_at_most_one_of_its_triggers() -> None:
+    """Codex review on #217: a Wyvern has a trigger where the hero leaves
+    its Bite's reach and another where it leaves its Sting's. Taking the
+    Bite spends its Reaction, so the Sting needs no decision and cannot also
+    be taken; declining the Bite leaves the Sting to decide."""
+    wyvern = _creature("monsters.wyvern.wyvern", hp=200)
+    document = _document(wyvern)
+    bite, sting = _triggers(document, wyvern)
+    assert (bite.entries, sting.entries) == (("Bite",), ("Sting",))
+
+    def strike(trigger: OpportunityTrigger, entry: str) -> dict[str, Any]:
+        return _strike(wyvern, trigger.trigger_id, entry=entry)
+
+    both = [strike(bite, "Bite"), strike(sting, "Sting")]
+    detail = _refused(
+        RefusalKind.INVALID_SELECTION, document, [wyvern], both, (bite, sting)
+    )
+    assert "spends its Reaction" in detail
+    # Declining the Bite leaves the Sting undecided: refused.
+    _refused(
+        RefusalKind.INVALID_SELECTION,
+        document,
+        [wyvern],
+        [_decline(wyvern, bite.trigger_id)],
+        (bite, sting),
+    )
+    # The Bite alone, a miss: the Sting needs no decision and the move goes on.
+    taken = _adjudicate(
+        document, [wyvern], [strike(bite, "Bite")], (bite, sting), _dice((2,))
+    )
+    [missed] = taken.proposals
+    assert missed.reaction is not None and missed.reaction.trigger_id == bite.trigger_id
+    assert taken.stopped_by is None
+    # Declined at the Bite, taken at the Sting.
+    later = _adjudicate(
+        document,
+        [wyvern],
+        [_decline(wyvern, bite.trigger_id), strike(sting, "Sting")],
+        (bite, sting),
+        _dice((2,)),
+    )
+    declined, stung = later.proposals
+    assert declined.reaction is not None and not declined.reaction.taken
+    assert stung.reaction is not None and stung.reaction.taken

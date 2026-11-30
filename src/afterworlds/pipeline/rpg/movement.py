@@ -1427,14 +1427,20 @@ def resolve(
     *stop* ``(index, by)`` ends the move at travelled square *index* (see
     :func:`planned`), stopped by *by*: an Opportunity Attack that changed
     the mover (issue #211 M2b). Where the mover cannot end there (an ally's
-    space), it ends on the last square before it where it fits. Doors,
+    space), it ends on the last square before it where it fits. A door the
+    mover opens from a square up to the interruption point stays open, since
+    the attack comes as the mover leaves the reach, after it opened the door;
     reveals and a fall happen only on the steps it still takes."""
     w, travelled = planned(truth, player, profile, rules, intent)
     start = travelled[0]
+    doors = tuple(s.door_opened for s in w.steps if s.door_opened is not None)
     if stop is not None and w.refused is None:
         if not 0 <= stop[0] < len(travelled) - 1:
             # A trigger is a square the move goes on from, never its last.
             raise ValueError(f"stop {stop[0]} is not a square the move leaves")
+        # The doors the interruption point's scene has open, as
+        # reactions.opportunity_triggers judged sight with them.
+        doors = tuple(d for i, d in opened_doors(w) if i <= stop[0])
         kept = steps_through(w, stop[0])
         # It ends on the last square passed where the mover fits, as a hidden
         # thing's stop does: passing an ally is fine, ending on one is not.
@@ -1472,14 +1478,11 @@ def resolve(
     updates: list[SpatialUpdate] = []
     # A door the route opens is opened first: the record refuses a step
     # through a closed door, and updates apply in order.
-    for s in w.steps:
-        if s.door_opened is not None:
-            updates.append(
-                SetFeatureState(
-                    base_revision=revision, feature_id=s.door_opened, state="open"
-                )
-            )
-            consequences.append(Consequence(kind="door_opened", detail=s.door_opened))
+    for door in doors:
+        updates.append(
+            SetFeatureState(base_revision=revision, feature_id=door, state="open")
+        )
+        consequences.append(Consequence(kind="door_opened", detail=door))
     if len(travelled) > 1:
         updates.append(
             MoveToken(

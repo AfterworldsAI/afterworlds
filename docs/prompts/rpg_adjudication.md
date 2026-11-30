@@ -114,7 +114,11 @@ One proposal per required roll:
   holds only these decisions and, if the Sojourner ends their turn, its
   `end_turn`; what the Sojourner does after the move comes in a later
   response. The engine resolves them in the move's order: one that changes
-  the mover stops the move there, and the later ones lapse. When the
+  the mover stops the move there, and the later ones lapse. A creature whose
+  attacks reach differently (a Wyvern's 5-ft Bite and 10-ft Sting) can have
+  a trigger where the move leaves each reach, each listing the entries whose
+  reach the move leaves there. It takes at most one: once you take one of a
+  creature's triggers, its later ones need no decision. When the
   Sojourner rolls their own dice, the engine cannot yet pause the move for
   the Sojourner's saving throw, so it refuses an Opportunity Attack whose hit
   asks the mover for one (a Ghast's Claw): attack with another listed entry,

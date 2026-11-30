@@ -449,7 +449,9 @@ class SpatialTurnService:
                     "This move triggers the Opportunity Attacks below. Decide "
                     "each: its reactor's creature_attack with reaction_to, or "
                     "decline_reaction. One that hits stops the move at its "
-                    "interruption_point."
+                    "interruption_point. A creature takes at most one of its "
+                    "triggers; once it takes one, its later ones need no "
+                    "decision."
                 ),
                 "opportunity_attacks": [t.ledger() for t in triggers],
             },
