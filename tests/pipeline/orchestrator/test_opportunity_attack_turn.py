@@ -778,10 +778,13 @@ def test_the_announce_turn_applies_the_hit_it_narrates(
     assert (sequence_id, delivered) == (start.sequence_id, 1)
     assert _kinds(rig)[-2:] == ["move", "reaction"]
     # The Writer narrates the hit, then the question.
-    hit, asked = json.loads(dict(rig.seen.writer)["rpg_adjudication"])["views"]
+    ledger = json.loads(dict(rig.seen.writer)["rpg_adjudication"])
+    hit, asked = ledger["views"]
     view = D20RulesSystemAdapter().to_writer_view(start.records[0])
     assert hit == view.model_dump(mode="json")
     assert asked["player_facing_summary"].startswith("Decision needed:")
+    # What the Writer asks the Sojourner for is the question, not the hit.
+    assert ledger["pending_player_roll_instruction"] == asked["player_facing_summary"]
     # The move went as far as the interruption point.
     hero = rig.revisions()[-1].snapshot.token(fixture.HERO)
     assert hero is not None and coords.label(hero.square) == "F8"

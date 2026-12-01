@@ -5875,7 +5875,10 @@ def _serialize_adj_views(adj_result: AdjudicationPassResult) -> str:
     views_data = [json.loads(v.model_dump_json()) for v in adj_result.writer_views]
     pending_instruction: str | None = None
     if adj_result.sequence is not None:
-        pending_instruction = adj_result.writer_views[0].player_facing_summary
+        # The pause's own announcement: an interrupted move narrates what it
+        # resolved before it (ADR-015b 15b-50), so it is not the first view.
+        announced = adj_result.sequence.announcement()
+        pending_instruction = announced.player_facing_summary
     return json.dumps(
         {"views": views_data, "pending_player_roll_instruction": pending_instruction},
         sort_keys=True,
