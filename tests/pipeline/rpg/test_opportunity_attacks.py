@@ -16,6 +16,7 @@ from uuid import uuid4
 
 import pytest
 
+from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.mapper import fixture
 from afterworlds.mapper.models import Token
 from afterworlds.models.dnd5e_state import (
@@ -28,8 +29,13 @@ from afterworlds.models.rpg import RollProposal
 from afterworlds.pipeline.rpg import reactions
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.models import PlayerInputRequired
 from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
-from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+from afterworlds.pipeline.rpg.service import (
+    RpgAdjudicationPassService,
+    _can_continue,
+)
+from afterworlds.pipeline.rpg.steps import AcceptedDecision, SequenceDice
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.coordination import StoredCoordination
 from afterworlds.services.dnd5e_state.turn import TurnCreature
@@ -40,6 +46,7 @@ from tests.pipeline.rpg.test_adjudication_service import (
     _make_assembled,
     _make_session,
 )
+from tests.pipeline.rpg.test_movement_conditions import _with
 from tests.pipeline.rpg.test_reactions import GOBLIN_TEMPLATE, PAST
 from tests.pipeline.rpg.test_weapon_attacks import _attacker, _creature, _dice
 
@@ -154,15 +161,7 @@ def _adjudicate(
     handling: DiceHandling = DiceHandling.AI_ROLLS,
     sequences: bool = False,
 ) -> Any:
-    by_key = {("creature", str(g.subject_id)): g for g in goblins}
-    service = RpgAdjudicationPassService(
-        adapter=D20RulesSystemAdapter(),
-        subject_loader=lambda _story, ref: by_key[(ref.kind, str(ref.subject_id))],
-        coordination_loader=lambda _story: StoredCoordination(_STORY_ID, 2, document),
-        bounded_loader=lambda _story, _ref: [],
-        aura_loader=lambda _story: [],
-    )
-    return service.adjudicate(
+    return _service(document, goblins).adjudicate(
         _make_assembled(),
         _make_session(handling),
         HERO,
@@ -173,6 +172,53 @@ def _adjudicate(
         sequences=sequences,
         triggers=triggers,
     )
+
+
+def _service(
+    document: TurnCoordination, goblins: list[TurnCreature]
+) -> RpgAdjudicationPassService:
+    by_key = {("creature", str(g.subject_id)): g for g in goblins}
+    return RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        subject_loader=lambda _story, ref: by_key[(ref.kind, str(ref.subject_id))],
+        coordination_loader=lambda _story: StoredCoordination(_STORY_ID, 2, document),
+        bounded_loader=lambda _story, _ref: [],
+        aura_loader=lambda _story: [],
+    )
+
+
+def _replay(
+    document: TurnCoordination,
+    goblins: list[TurnCreature],
+    start: Any,
+    dice: Any,
+    option: str,
+) -> tuple[list[Any], Any]:
+    """Resume a paused Turn the way its sequence does: the dice it drew are
+    served back, the pending decision is answered with *option*, and any
+    later creature die comes from *dice*. Returns the records and the next
+    pause, if any."""
+    service = _service(document, goblins)
+    prepared = service.prepare_turn(_STORY_ID, HERO, list(start.proposals))
+    snapshot, op, index = start.pause.decision
+    rolls: dict[int, list[Any]] = {}
+    for step in start.steps:
+        if step.roll is not None:
+            rolls.setdefault(step.operation, []).append(step.roll)
+    sequence = SequenceDice(
+        backend=dice,
+        sequence_id=start.sequence_id,
+        actor=("character", str(HERO.subject_id)),
+        player_rolls=start.player_rolls,
+        rolls=rolls,
+        accept=AcceptedDecision(snapshot, option, op, index),
+    )
+    records = list(start.records)
+    try:
+        service.resolve_turn(prepared, False, sequence, records)
+    except PlayerInputRequired as pause:
+        return records, pause
+    return records, None
 
 
 def _refused(kind: RefusalKind, *args: Any) -> str:
@@ -188,22 +234,15 @@ def _goblin() -> TurnCreature:
     return _creature(GOBLIN_TEMPLATE, hp=10)
 
 
-@pytest.mark.parametrize("sequences", [False, True])
-def test_a_hit_stops_the_move_and_spends_the_goblin_s_reaction(
-    sequences: bool,
-) -> None:
+def test_a_hit_stops_the_move_and_spends_the_goblin_s_reaction() -> None:
+    """With no sequence to ask in, a hit that changes the mover stops the
+    move where it was made (M2b1)."""
     goblin = _goblin()
     document = _document(goblin)
     [trigger] = _triggers(document, goblin)
     dice = _dice((18,), (3,))
     result = _adjudicate(
-        document,
-        [goblin],
-        [_strike(goblin, trigger.trigger_id)],
-        (trigger,),
-        dice,
-        handling=DiceHandling.PLAYER_ROLLS if sequences else DiceHandling.AI_ROLLS,
-        sequences=sequences,
+        document, [goblin], [_strike(goblin, trigger.trigger_id)], (trigger,), dice
     )
     assert dice.calls == ["1d20", "1d6"]
     assert result.sequence is None
@@ -214,6 +253,125 @@ def test_a_hit_stops_the_move_and_spends_the_goblin_s_reaction(
     # A Reaction, not the goblin's action.
     assert record.turn_uses == ()
     assert result.stopped_by == trigger.trigger_id
+
+
+@pytest.mark.parametrize("handling", [DiceHandling.AI_ROLLS, DiceHandling.PLAYER_ROLLS])
+def test_after_a_hit_the_sojourner_is_asked_to_keep_going(
+    handling: DiceHandling,
+) -> None:
+    """ADR-015b 15b-45: the hit changed the hero, who can still move, so the
+    move pauses at the interruption point for the Sojourner's choice. The
+    goblin's dice are drawn and kept; nothing has an effect yet."""
+    goblin = _goblin()
+    document = _document(goblin)
+    [trigger] = _triggers(document, goblin)
+    dice = _dice((18,), (3,))
+    result = _adjudicate(
+        document,
+        [goblin],
+        [_strike(goblin, trigger.trigger_id)],
+        (trigger,),
+        dice,
+        handling=handling,
+        sequences=True,
+    )
+    assert dice.calls == ["1d20", "1d6"]
+    start = result.sequence
+    assert start is not None and result.proposals == ()
+    assert result.stopped_by == trigger.trigger_id
+    [hit] = start.records
+    assert hit.reaction is not None and hit.reaction.taken
+    snapshot, op, index = start.pause.decision
+    assert (op, index) == (0, 0)
+    assert "The goblin slashes as the hero passes hit you" in snapshot.prompt
+    assert [o.option_id for o in snapshot.options] == ["keep_going", "stop"]
+    assert snapshot.source_rule_refs == (reactions.KEEP_GOING_SOURCE,)
+    [view] = result.writer_views
+    assert view.player_facing_summary.startswith("Decision needed:")
+
+
+def _two_goblins() -> tuple[Any, ...]:
+    first, second = _goblin(), _goblin()
+    document = _document(first, second)
+    route = ((5, 7), (4, 7), (3, 7), (2, 7), (1, 6))
+    found = _triggers(document, first, second, route=route)
+    proposals = [
+        _strike(first, found[0].trigger_id),
+        _strike(second, found[1].trigger_id),
+        _end_turn(),
+    ]
+    return first, second, document, found, proposals
+
+
+def test_keeping_going_meets_the_next_goblin_and_stopping_lapses_it() -> None:
+    first, second, document, found, proposals = _two_goblins()
+    result = _adjudicate(
+        document,
+        [first, second],
+        proposals,
+        found,
+        _dice((18,), (3,)),
+        sequences=True,
+    )
+    start = result.sequence
+    assert start is not None and result.stopped_by == found[0].trigger_id
+    # Keep going: the second goblin's attack resolves; it misses, so the
+    # move and the Turn run to the end.
+    later = _dice((2,))
+    records, pause = _replay(document, [first, second], start, later, "keep_going")
+    assert pause is None and later.calls == ["1d20"]
+    hit, missed, ended = records
+    assert missed.outcome == "failure" and missed.reaction is not None
+    assert ended.turn_edge is not None and ended.turn_edge.kind == "end"
+    mover = _reference(HERO)
+    assert reactions.stopped_by(records, mover, {0}) is None
+    # Stop: the second goblin's decision and end_turn lapse, as after an
+    # M2b1 hit.
+    records, pause = _replay(document, [first, second], start, _dice((2,)), "stop")
+    assert pause is None
+    for record in records[1:]:
+        assert json.loads(record.modifiers_json).get("lapsed") == "not_triggered"
+    assert reactions.stopped_by(records, mover) == found[0].trigger_id
+
+
+def test_a_second_hit_after_keeping_going_asks_again_unless_it_drops_them() -> None:
+    first, second, document, found, proposals = _two_goblins()
+    start = _adjudicate(
+        document,
+        [first, second],
+        proposals,
+        found,
+        _dice((18,), (1,)),
+        sequences=True,
+    ).sequence
+    # The hero (7 Hit Points) is at 4 after the first hit.
+    records, pause = _replay(
+        document, [first, second], start, _dice((18,), (1,)), "keep_going"
+    )
+    assert pause is not None and pause.decision is not None
+    _, op, index = pause.decision
+    assert (op, index) == (1, 0)
+    assert len(records) == 2 and records[1].reaction is not None
+    # A second hit that drops them to 0 ends the move there, no question.
+    records, pause = _replay(
+        document, [first, second], start, _dice((18,), (6,)), "keep_going"
+    )
+    assert pause is None
+    mover = _reference(HERO)
+    assert reactions.stopped_by(records, mover, {0}) == found[1].trigger_id
+    assert json.loads(records[2].modifiers_json).get("lapsed") == "not_triggered"
+
+
+def test_no_question_when_the_mover_can_no_longer_move() -> None:
+    """15b-45: with no Hit Points or no Speed left, the move ends there
+    without a question."""
+    assert _can_continue(HERO)
+    state = HERO.stored.state
+    down = state.hit_points.model_copy(update={"current": 0})  # type: ignore[union-attr]
+    assert not _can_continue(_attacker(hit_points=down))
+    assert not _can_continue(_with(ConditionKind.GRAPPLED))
+    # Prone still crawls: it may keep going.
+    assert _can_continue(_with(ConditionKind.PRONE))
 
 
 def test_a_miss_lets_the_move_carry_on() -> None:
@@ -418,32 +576,30 @@ def test_a_taken_attack_is_material_only_when_it_changed_the_mover() -> None:
     assert not reactions.material(hit.model_copy(update={"reaction": None}), mover)
 
 
-def test_a_rider_save_the_sojourner_rolls_is_refused_before_any_die() -> None:
-    """Codex review on #217: a Ghast's Claw asks the mover to save against
-    Paralyzed. With player-rolled dice that is the Sojourner's die, and an
-    interrupted move cannot pause for it yet, so the Turn is refused before
-    any die rather than after the attack has rolled."""
+def test_a_rider_save_the_sojourner_rolls_pauses_the_move() -> None:
+    """A Ghast's Claw asks the mover to save against Paralyzed. With
+    player-rolled dice that is the Sojourner's die: the move pauses at the
+    interruption point for it, after the ghast's own dice (issue #211
+    M2b2; #217 refused it)."""
     ghast = _creature("monsters.ghast.ghast", hp=40)
     document = _document(ghast)
     [trigger] = _triggers(document, ghast)
     claw = [_strike(ghast, trigger.trigger_id, entry="Claw")]
     dice = _dice((18,), (3,))
-    with pytest.raises(AdjudicationRefusal) as caught:
-        _adjudicate(
-            document,
-            [ghast],
-            claw,
-            (trigger,),
-            dice,
-            handling=DiceHandling.PLAYER_ROLLS,
-            sequences=True,
-        )
-    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
-    assert "saving throw" in caught.value.detail and dice.calls == []
-    # With the backend rolling, the same Claw resolves whole, save included.
-    dice = _dice((18,), (3,))
-    result = _adjudicate(document, [ghast], claw, (trigger,), dice, sequences=True)
-    assert result.sequence is None and dice.calls.count("1d20") == 2
+    result = _adjudicate(
+        document,
+        [ghast],
+        claw,
+        (trigger,),
+        dice,
+        handling=DiceHandling.PLAYER_ROLLS,
+        sequences=True,
+    )
+    assert dice.calls == ["1d20", "2d6"]
+    start = result.sequence
+    assert start is not None and result.stopped_by == trigger.trigger_id
+    assert start.pause.roll is not None and start.pause.roll.operation_index == 0
+    assert start.records == ()
 
 
 def test_a_creature_takes_at_most_one_of_its_triggers() -> None:

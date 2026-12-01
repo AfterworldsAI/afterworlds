@@ -1,7 +1,7 @@
-# RPG Adjudication Pass Prompt Contract v7
+# RPG Adjudication Pass Prompt Contract v8
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: November 2026*
@@ -113,16 +113,19 @@ One proposal per required roll:
   Reaction, not an action, and needs no turn of its own. Such a response
   holds only these decisions and, if the Sojourner ends their turn, its
   `end_turn`; what the Sojourner does after the move comes in a later
-  response. The engine resolves them in the move's order: one that changes
-  the mover stops the move there, and the later ones lapse. A creature whose
+  response. The engine resolves them in the move's order. After one that
+  changes the mover, the engine asks the Sojourner whether to keep going
+  along the rest of their route (unless they can no longer move): if they
+  stop, the move ends there and the later ones lapse; if they keep going,
+  the later ones resolve as the move reaches them. You never propose that
+  question. A creature whose
   attacks reach differently (a Wyvern's 5-ft Bite and 10-ft Sting) can have
   a trigger where the move leaves each reach, each listing the entries whose
   reach the move leaves there. It takes at most one: once you take one of a
   creature's triggers, its later ones need no decision. When the
-  Sojourner rolls their own dice, the engine cannot yet pause the move for
-  the Sojourner's saving throw, so it refuses an Opportunity Attack whose hit
-  asks the mover for one (a Ghast's Claw): attack with another listed entry,
-  or decline.
+  Sojourner rolls their own dice, a hit that asks the mover for a saving
+  throw (a Ghast's Claw) pauses the move for their roll; the rest of the
+  move follows once the sequence resolves.
   - `creature_species` — the story has established the species of a creature
     whose stat block leaves it open (a Humanoid such as a bandit or a mage;
     the scene lists its `species_options`). Name it in `subject` and the

@@ -78,6 +78,7 @@ __all__ = [
     "AcceptedRoll",
     "NewStep",
     "SequenceDice",
+    "MoveContinuation",
     "SequenceStart",
     "decision_view",
     "roll_view",
@@ -454,6 +455,80 @@ class CompletedSequence:
     steps: tuple[NewStep, ...]
 
 
+def _carried(value: Any) -> tuple[int, int]:
+    """A stored ``MoveContinuation.carried``; none before it was stored."""
+    if value is None:
+        return (0, 0)
+    doors, on_foot = value
+    return (int(doors), int(on_foot))
+
+
+@dataclass(frozen=True)
+class MoveContinuation:
+    """The unfinished part of a move a sequence paused (ADR-015b 15b-41,
+    issue #211 M2b2): the Sojourner's ordinary move, as intent only. The
+    move's squares are its planned travelled squares; it went as far as
+    ``paused_at`` (the paused trigger's interruption point) with the
+    announce Turn. Each trigger on the route is named with its step, so the
+    rest of the move is cut where a later one stopped it. Resume walks the
+    rest against the state as it then stands; it never replays it."""
+
+    mover_token: str
+    travelled: tuple[str, ...]
+    paused_at: int
+    triggers: tuple[tuple[str, int], ...]
+    dash: bool = False
+    disengage: bool = False
+    kind: str = "ordinary"
+    #: The trigger the move paused at: effects of attacks up to it apply to
+    #: the whole rest of the move; later ones only from their own step.
+    paused_by: str = ""
+    #: What the move carried at the pause (``MoveIntent.carried``): doors
+    #: opened and squares on foot toward a run-up, so the rest keeps them.
+    carried: tuple[int, int] = (0, 0)
+
+    def dump(self) -> dict[str, Any]:
+        return {
+            "carried": list(self.carried),
+            "paused_by": self.paused_by,
+            "mover_token": self.mover_token,
+            "travelled": list(self.travelled),
+            "paused_at": self.paused_at,
+            "triggers": [list(t) for t in self.triggers],
+            "dash": self.dash,
+            "disengage": self.disengage,
+            "kind": self.kind,
+        }
+
+    @classmethod
+    def load(cls, data: dict[str, Any]) -> MoveContinuation:
+        return cls(
+            mover_token=str(data["mover_token"]),
+            travelled=tuple(str(s) for s in data["travelled"]),
+            paused_at=int(data["paused_at"]),
+            triggers=tuple((str(t), int(i)) for t, i in data["triggers"]),
+            dash=bool(data["dash"]),
+            disengage=bool(data["disengage"]),
+            kind=str(data["kind"]),
+            paused_by=str(data.get("paused_by", "")),
+            carried=_carried(data.get("carried")),
+        )
+
+    def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:
+        """The squares still to move, from the interruption point, and the
+        index among them where a later trigger stopped the move (``None``
+        when it runs on). A stop at the paused trigger itself leaves nothing
+        to move (index 0)."""
+        rest = self.travelled[self.paused_at :]
+        if stopped_by is None:
+            return rest, None
+        return rest, max(0, dict(self.triggers)[stopped_by] - self.paused_at)
+
+    def step_of(self, trigger_id: str) -> int | None:
+        """The travelled step of *trigger_id* on this move, if it is one."""
+        return dict(self.triggers).get(trigger_id)
+
+
 @dataclass(frozen=True)
 class SequenceStart:
     """A turn whose resolution paused for the Sojourner (CRD Issue 15b):
@@ -472,6 +547,8 @@ class SequenceStart:
     #: Backend dice drawn before the pause, in order.
     steps: tuple[NewStep, ...]
     pause: PlayerInputRequired
+    #: The move the pause interrupted (issue #211 M2b2), if any.
+    continuation: MoveContinuation | None = None
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,

@@ -454,6 +454,10 @@ class MoveIntent:
     disengage: bool = False
     #: ``drawn`` or ``words``: recorded, never changes the resolution.
     source: str = "drawn"
+    #: What the move already carried when this route starts (``Walk.carry``:
+    #: doors opened, squares on foot toward a run-up). A paused move's rest
+    #: walks on from where it stopped, not from a standstill (issue #211 M2b2).
+    carried: tuple[int, int] = (0, 0)
 
 
 # -- walking ---------------------------------------------------------------
@@ -572,12 +576,12 @@ def walk(
     steps: list[Step] = []
     warnings: list[tuple[str, str]] = []
     total = 0
-    doors_opened = 0
+    doors_opened, carried_on_foot = intent.carried
     i = 0
     # Squares moved on foot immediately before the next step, for a run-up
     # (glossary.high_jump, glossary.long_jump: "on foot immediately before
     # the jump"). A swim, a climb or a jump is not on foot, so each ends it.
-    on_foot = 0
+    on_foot = carried_on_foot
     # A mover standing in a pit (after a fall) is at its bottom: its squares
     # are walked as its floor, and the step out climbs or jumps its depth
     # (glossary.climbing, glossary.high_jump). Once out, a pit is a pit again.
@@ -1354,6 +1358,11 @@ def _player_reason(stopped_by: str | None) -> str | None:
         "pit": "a hidden pit",
         "creature": "an unseen creature",
         "opportunity_attack": "an Opportunity Attack",
+        # Issue #211 M2b2, interim: a resumed move that would fall stops
+        # short, since the fall's die is not yet on the sequence's ledger.
+        "deferred": "a step this Turn can't yet resolve",
+        # A hit made the rest of the move cost more than the mover has left.
+        "out_of_movement": "no movement left",
     }.get(kind, kind)
 
 

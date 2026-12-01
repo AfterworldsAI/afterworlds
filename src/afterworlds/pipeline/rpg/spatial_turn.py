@@ -36,17 +36,24 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from afterworlds.mapper import coords, store
-from afterworlds.mapper.models import MapRecord, Revision, Snapshot, SpatialUpdate
+from afterworlds.mapper.models import (
+    MapRecord,
+    Revision,
+    Snapshot,
+    SpatialUpdate,
+    Square,
+)
 from afterworlds.mapper.updates import apply_all
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
-from afterworlds.models.rpg import SubjectRef
+from afterworlds.models.rpg import DiceResult, SubjectRef
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.pipeline.rpg.movement import (
     EFFECT_HELD,
     NOT_AT_START,
     NOT_YOURS,
+    OVER_BUDGET,
     STALE,
     MoveIntent,
     MovementRules,
@@ -63,13 +70,16 @@ from afterworlds.pipeline.rpg.movement import (
     profile_from_state,
     resolve,
     route_from_words,
+    steps_through,
     under_conditions,
+    walk,
 )
 from afterworlds.pipeline.rpg.reactions import (
     OpportunityTrigger,
     creature_tokens,
     opportunity_triggers,
 )
+from afterworlds.pipeline.rpg.steps import MoveContinuation
 from afterworlds.services.dnd5e_state.coordination import EdgeRefused, spent_ft
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
@@ -448,9 +458,10 @@ class SpatialTurnService:
                 "note": (
                     "This move triggers the Opportunity Attacks below. Decide "
                     "each: its reactor's creature_attack with reaction_to, or "
-                    "decline_reaction. One that hits stops the move at its "
-                    "interruption_point. A creature takes at most one of its "
-                    "triggers; once it takes one, its later ones need no "
+                    "decline_reaction. After one that hits, the Sojourner "
+                    "chooses whether to keep going; if they stop, the move "
+                    "ends at its interruption_point. A creature takes at most "
+                    "one of its triggers; once it takes one, its later ones need no "
                     "decision."
                 ),
                 "opportunity_attacks": [t.ledger() for t in triggers],
@@ -463,11 +474,12 @@ class SpatialTurnService:
         scene: SceneTurn,
         *,
         dice: DiceService,
-        stop: OpportunityTrigger | None = None,
+        stop: OpportunityTrigger | tuple[int, str] | None = None,
     ) -> MoveOutcome | None:
         """Resolve the intended move against the true scene; ``None`` when
         the Turn has no move. *stop* is the Opportunity Attack that changed
-        the mover: the move ends at its interruption point."""
+        the mover: the move ends at its interruption point (or a travelled
+        index and the reason it ends there)."""
         if scene.intent is None or scene.mover is None:
             return None
         return resolve(
@@ -479,8 +491,167 @@ class SpatialTurnService:
             dice=dice,
             roller=scene.mover.roller,
             revision=scene.revision.revision,
-            stop=(stop.step, stop.trigger_id) if stop is not None else None,
+            stop=(
+                (stop.step, stop.trigger_id)
+                if isinstance(stop, OpportunityTrigger)
+                else stop
+            ),
         )
+
+    @staticmethod
+    def continuation(
+        scene: SceneTurn,
+        triggers: tuple[OpportunityTrigger, ...],
+        outcome: MoveOutcome,
+        paused: OpportunityTrigger,
+    ) -> MoveContinuation:
+        """The rest of a move a sequence paused at *paused* (issue #211
+        M2b2, ADR-015b 15b-41): its planned squares, where *outcome* left
+        the mover (the interruption point, or the square it stepped back
+        to), and every trigger's step."""
+        assert scene.intent is not None and scene.mover is not None
+        w, travelled = planned(
+            scene.truth,
+            scene.player,
+            scene.mover.profile,
+            scene.mover.rules,
+            scene.intent,
+        )
+        at = [
+            i
+            for i, square in enumerate(travelled[: paused.step + 1])
+            if square == outcome.final_square
+        ]
+        if not at:
+            raise ValueError("the paused move ended off its own route")
+        # What the move carried there (doors opened, squares on foot toward a
+        # run-up): the walk to the last step that ends at or before it (the
+        # travelled squares are the route's, jumped ones included).
+        ended = 0
+        for step in w.steps[: steps_through(w, at[-1])]:
+            ended += len(step.through) + 1
+        carried = walk(
+            scene.truth,
+            scene.player,
+            scene.mover.profile,
+            scene.mover.rules,
+            replace(scene.intent, route=travelled[: ended + 1]),
+            check_end=False,
+        ).carry
+        return MoveContinuation(
+            mover_token=scene.mover.profile.token_id,
+            travelled=tuple(coords.label(s) for s in travelled),
+            paused_at=at[-1],
+            triggers=tuple((t.trigger_id, t.step) for t in triggers),
+            dash=scene.intent.dash,
+            disengage=scene.intent.disengage,
+            paused_by=paused.trigger_id,
+            carried=_pair(carried),
+        )
+
+    def walk_on(
+        self,
+        scene: SceneTurn,
+        legs: tuple[tuple[Mover, int | None, str], ...],
+        carried: tuple[int, int] = (0, 0),
+    ) -> tuple[tuple[tuple[SceneTurn, MoveOutcome], ...], int]:
+        """The rest of a paused move (issue #211 M2b2), walked leg by leg,
+        and how many of its squares the mover left.
+
+        *scene* holds the rest as its intent. Each leg is the mover as it
+        stands for that leg, the index on the rest's route where the leg
+        ends (``None``: the route's end) and what ends it there. A leg ends
+        at a later attack's interruption point: the mover is priced as it
+        stood before that attack. The attack happens only if the mover could
+        then take the step that leaves the reach; if so, the next leg is
+        priced with its effects (a hit that left them Prone crawls on from
+        there, not before). A leg that ends short (out of movement, a fall
+        ahead, a square it can't end on), or an attack whose step the mover
+        can't take, ends the walk. Each leg's scene is the map after the
+        legs before it, so each stages on the last.
+
+        The count is of the rest's squares the mover stepped off, so a
+        later attack at index *i* on the rest happened if ``i`` is below
+        it. *carried* is what the move carried at the pause (doors opened,
+        squares on foot toward a run-up); each leg carries it on."""
+        assert scene.intent is not None  # noqa: S101 — the caller prepared it
+        intent = scene.intent
+        route = intent.route
+        spent = 0
+        offset = 0
+        left = 0
+        out: list[tuple[SceneTurn, MoveOutcome]] = []
+        current = scene
+        for mover, end, why in legs:
+            leg_route = route[offset:]
+            if len(leg_route) < 2:
+                break
+            stop = None if end is None else end - offset
+            if stop is not None and stop >= len(leg_route) - 1:
+                stop = None
+            profile = replace(mover.profile, spent_ft=mover.profile.spent_ft + spent)
+            leg = replace(
+                current,
+                mover=replace(mover, profile=profile),
+                intent=replace(intent, route=leg_route, carried=carried),
+            )
+            outcome = rest_of_move(leg, None if stop is None else (stop, why))
+            if outcome is None or outcome.status == "refused":
+                break
+            spent += outcome.movement_spent_ft
+            left = offset + _steps_along(leg_route, outcome.travelled)
+            if stop is None or outcome.final_square != leg_route[stop]:
+                out.append((leg, outcome))
+                break
+            updates = self.updates_for(leg, outcome)
+            base = leg.revision.revision
+            after = apply_all(
+                leg.truth, updates, current_revision=base, seed=leg.record.seed
+            )
+            current = replace(
+                leg,
+                revision=leg.revision.model_copy(
+                    update={
+                        "revision": base + 1,
+                        "parent_revision": base,
+                        "snapshot": after,
+                    }
+                ),
+                player=player_snapshot(after),
+            )
+            carried = _pair(
+                walk(
+                    leg.truth,
+                    leg.player,
+                    profile,
+                    mover.rules,
+                    replace(intent, route=leg_route[: stop + 1], carried=carried),
+                    check_end=False,
+                ).carry
+            )
+            # The attack here comes only as the mover leaves the reach, so
+            # only if, as it stood before the attack, it can go on past this
+            # square along the rest (a jump with its landing, a step through
+            # an ally's space, its run-up kept).
+            cannot = _cannot_step(
+                replace(
+                    current,
+                    mover=replace(
+                        mover,
+                        profile=replace(
+                            mover.profile, spent_ft=mover.profile.spent_ft + spent
+                        ),
+                    ),
+                    intent=replace(intent, route=leg_route[stop:], carried=carried),
+                )
+            )
+            if cannot is not None:
+                out.append((leg, replace(outcome, status="stopped", stopped_by=cannot)))
+                break
+            out.append((leg, outcome))
+            left = offset + stop + 1
+            offset += stop
+        return tuple(out), left
 
     @staticmethod
     def updates_for(scene: SceneTurn, outcome: MoveOutcome) -> list[SpatialUpdate]:
@@ -505,9 +676,12 @@ class SpatialTurnService:
         *,
         turn_id: UUID,
         node_id: UUID | None = None,
+        sequence_id: UUID | None = None,
     ) -> Revision | None:
         """Stage the next revision in the Turn's transaction. Raises
-        ``UpdateRefused`` when the record moved on since preparation."""
+        ``UpdateRefused`` when the record moved on since preparation.
+        *sequence_id* names the sequence that holds a paused move (ADR-015b
+        15b-40)."""
         updates = self.updates_for(scene, outcome)
         if not updates:
             return None
@@ -519,7 +693,116 @@ class SpatialTurnService:
             now=self._clock(),
             turn_id=turn_id,
             node_id=node_id,
+            sequence_id=sequence_id,
         )
+
+
+class _FallAhead(Exception):  # noqa: N818 — a signal, not an error
+    """The rest of a paused move reached a fall (issue #211 M2b2)."""
+
+
+class _NoFallDice:
+    """The dice the rest of a paused move walks with: its only roll would be
+    a fall's, which stops it short instead (the die is not yet on the
+    sequence's ledger, and a retried narration must not roll it again)."""
+
+    def roll(self, expression: str) -> DiceResult:
+        raise _FallAhead(expression)
+
+
+#: Why the rest of a paused move stopped short (``movement._player_reason``).
+OUT_OF_MOVEMENT = "out_of_movement"
+FALL_DEFERRED = "deferred:fall"
+
+
+def _steps_along(route: tuple[Square, ...], travelled: tuple[Square, ...]) -> int:
+    """How many of *route*'s steps *travelled* took, from its start."""
+    same = 0
+    for planned_square, square in zip(route, travelled, strict=False):
+        if planned_square != square:
+            break
+        same += 1
+    return max(same - 1, 0)
+
+
+def _cannot_step(scene: SceneTurn) -> str | None:
+    """Why the mover can't go on past the first square of *scene*'s route,
+    or ``None`` when it can: some part of the route from there is one it
+    can walk and leaves that square."""
+    outcome = rest_of_move(scene, None)
+    if outcome is None:
+        return FALL_DEFERRED
+    if outcome.refused is not None:
+        return OUT_OF_MOVEMENT if outcome.refused == OVER_BUDGET else outcome.refused
+    assert scene.intent is not None  # noqa: S101 — rest_of_move needs it
+    if _steps_along(scene.intent.route, outcome.travelled) == 0:
+        return OUT_OF_MOVEMENT if outcome.stopped_by is None else outcome.stopped_by
+    return None
+
+
+def _pair(carry: tuple[int, ...]) -> tuple[int, int]:
+    """``Walk.carry`` as ``MoveIntent.carried``."""
+    doors, on_foot = carry if carry else (0, 0)
+    return (doors, on_foot)
+
+
+def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome | None:
+    """One leg of a paused move's rest, from the mover's square, stopped at
+    *stop* (an index on its route, and why) when one is given.
+
+    Interim (issue #211 M2b2): a leg that would fall stops on the square
+    before the fall. A leg the mover can no longer walk whole (a hit made
+    them crawl, so it costs more than they have left or holds a jump a
+    crawl can't make) goes as far as they can: the Sojourner chose to keep
+    going, so they go on until the route or their movement stops them."""
+    if scene.intent is None or scene.mover is None:
+        return None
+    mover, intent = scene.mover, scene.intent
+
+    def walk(route: tuple[Square, ...], at: tuple[int, str] | None) -> MoveOutcome:
+        return resolve(
+            scene.truth,
+            scene.player,
+            mover.profile,
+            mover.rules,
+            replace(intent, route=route),
+            dice=_NoFallDice(),
+            roller=mover.roller,
+            revision=scene.revision.revision,
+            stop=at,
+        )
+
+    route, at = intent.route, stop
+    try:
+        outcome = walk(route, at)
+    except _FallAhead:
+        _, travelled = planned(
+            scene.truth, scene.player, mover.profile, mover.rules, intent
+        )
+        if len(travelled) < 3:
+            return None
+        return walk(route, (len(travelled) - 2, FALL_DEFERRED))
+    if outcome.refused is None:
+        return outcome
+    # The route was drawn for the mover as it stood before the hit; what the
+    # hit changed (more cost, or a step a crawl can't make) cuts it to the
+    # longest part they can still walk. A refusal at the start (the mover
+    # held in place) leaves no part to walk, and stands.
+    why = OUT_OF_MOVEMENT if outcome.refused == OVER_BUDGET else outcome.refused
+    for cut in range(len(route) - 1, 1, -1):
+        shorter = route[:cut]
+        try:
+            trimmed = walk(shorter, None if at is None or at[0] >= cut - 1 else at)
+        except _FallAhead:
+            continue
+        if trimmed.refused is None:
+            return replace(
+                trimmed,
+                route=route,
+                status="stopped",
+                stopped_by=trimmed.stopped_by or why,
+            )
+    return outcome
 
 
 #: Reviewed effects that never change Speed (the Sap and Vex masteries).
@@ -588,4 +871,5 @@ __all__ = [
     "mover_from_token_ref",
     "outcome_text",
     "price_character",
+    "rest_of_move",
 ]
