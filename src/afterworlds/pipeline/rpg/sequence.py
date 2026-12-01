@@ -70,6 +70,7 @@ from afterworlds.models.rpg import (
     RollInstructionSnapshot,
     RollProposal,
     SheetEffect,
+    WriterAdjudicationView,
 )
 from afterworlds.pipeline.rpg import dice as dice_engine
 from afterworlds.pipeline.rpg import reactions
@@ -102,6 +103,7 @@ from afterworlds.pipeline.rpg.steps import (
     NewStep,
     SequenceDice,
     SequenceStart,
+    announcement,
     decision_view,
     player_expression,
     roll_view,
@@ -187,6 +189,14 @@ class Delivery:
     delivered: int = 0
     #: The ledger position of the last event that checkpoint audited.
     delivered_through: int | None = None
+    #: Issue #211 M2b3: the trigger a resumed move paused at again, when this
+    #: delivery is that pause's Turn (a checkpoint, not the final delivery),
+    #: and the Writer view of what the Sojourner is then asked.
+    due: str | None = None
+    announcement: WriterAdjudicationView | None = None
+    #: Set by that Turn: where the move then stands, and the later triggers
+    #: it can't reach from there, recorded by its checkpoint.
+    paused: tuple[MoveContinuation, tuple[str, ...]] | None = None
 
 
 @dataclass
@@ -209,6 +219,13 @@ class _Plan:
     continuation: MoveContinuation | None = None
     #: The operations a delivery checkpoint applied (ADR-015b 15b-50).
     delivered: int = 0
+    #: Issue #211 M2b3: the later triggers the paused move can't reach from
+    #: where it last stood, whose attacks lapse before any die.
+    unreached: tuple[str, ...] = ()
+    #: Issue #211 M2b3: the trigger a resumed move paused at again, whose
+    #: Turn is due before the Sojourner answers (ADR-015b 15b-50: each
+    #: pause is delivered). ``None`` when no narration is due.
+    due: str | None = None
 
     def dump(self) -> str:
         return _dump(
@@ -217,6 +234,8 @@ class _Plan:
                     None if self.continuation is None else self.continuation.dump()
                 ),
                 "delivered": self.delivered,
+                "due": self.due,
+                "unreached": list(self.unreached),
                 "proposals": [p.model_dump(mode="json") for p in self.proposals],
                 "gm_cheating": self.gm_cheating,
                 "player_rolls": self.player_rolls,
@@ -235,6 +254,8 @@ class _Plan:
         return cls(
             continuation=None if moved is None else MoveContinuation.load(moved),
             delivered=int(data.get("delivered", 0)),
+            due=data.get("due"),
+            unreached=tuple(str(t) for t in data.get("unreached", ())),
             proposals=[RollProposal.model_validate(p) for p in data["proposals"]],
             gm_cheating=bool(data["gm_cheating"]),
             player_rolls=bool(data["player_rolls"]),
@@ -360,7 +381,10 @@ class ActionResolutionService:
             ).scalar_one_or_none()
             if row is None:
                 return None
-            if row.status == ActionResolutionStatus.READY_FOR_NARRATION.value:
+            if (
+                row.status == ActionResolutionStatus.READY_FOR_NARRATION.value
+                or _Plan.load(row.plan_json).due is not None
+            ):
                 return UnresolvedSequence(
                     UUID(row.sequence_id),
                     RpgInteractionPhase.READY_FOR_NARRATION,
@@ -445,6 +469,7 @@ class ActionResolutionService:
             gm_cheating=start.gm_cheating,
             player_rolls=start.player_rolls,
             continuation=start.continuation,
+            unreached=start.unreached,
         )
         row = ActionResolutionSequenceORM(
             sequence_id=str(start.sequence_id),
@@ -700,7 +725,12 @@ class ActionResolutionService:
                 raise ActionSequenceAlreadyCompletedError(
                     f"sequence {sequence_id} was already narrated"
                 )
-            if row.status != ActionResolutionStatus.READY_FOR_NARRATION.value:
+            plan = _Plan.load(row.plan_json)
+            due = plan.due
+            if (
+                row.status != ActionResolutionStatus.READY_FOR_NARRATION.value
+                and due is None
+            ):
                 raise SequenceNotReadyForNarrationError(
                     f"sequence {sequence_id} still awaits the Sojourner"
                 )
@@ -717,8 +747,9 @@ class ActionResolutionService:
                     .order_by(ActionResolutionEventORM.event_order)
                 ).scalars()
             )
-            plan = _Plan.load(row.plan_json)
             reads = json.loads(row.reads_json)
+            announced = None if due is None else _pending_announcement(session, row)
+            stored = _records(row.records_json)
             user_input = session.execute(
                 sa.text("SELECT user_input FROM turns WHERE turn_id = :t"),
                 {"t": row.originating_turn_id},
@@ -730,8 +761,14 @@ class ActionResolutionService:
                 row.revision,
             )
             delivered_through = row.delivered_through
-        records = _ledger_records(events, len(plan.proposals))
-        _check_contests(events, records)
+        if due is None:
+            records = _ledger_records(events, len(plan.proposals))
+            _check_contests(events, records)
+        else:
+            # A pause's Turn (issue #211 M2b3): what resolved so far, some of
+            # it not yet completed by an event (a declined Reaction draws no
+            # die), and the operations still ahead unresolved.
+            records = tuple(stored)
         prepared = self._read(story_id, identity[1], plan, reads)
         views = tuple(self._adapter.to_writer_view(r) for r in records)
         bundle = ReadyActionResolutionBundle(
@@ -751,8 +788,8 @@ class ActionResolutionService:
                 for x in json.loads(e.provisional_effects_json)
             ),
         )
-        continuation, stopped_by = plan.continuation, None
-        if continuation is not None:
+        continuation, stopped_by = plan.continuation, due
+        if continuation is not None and due is None:
             mover = SubjectReference(kind="character", subject_id=identity[1])
             stopped_by = reactions.stopped_by(records, mover, _kept(events))
         return Delivery(
@@ -765,6 +802,8 @@ class ActionResolutionService:
             stopped_by=stopped_by,
             delivered=plan.delivered,
             delivered_through=delivered_through,
+            due=due,
+            announcement=announced,
         )
 
     def checkpoint(
@@ -774,6 +813,8 @@ class ActionResolutionService:
         *,
         delivered: int,
         turn_id: UUID,
+        continuation: MoveContinuation | None = None,
+        unreached: tuple[str, ...] | None = None,
     ) -> None:
         """Inside a delivered Turn's transaction, after it applied the
         effects, edges and Reactions of the sequence's first *delivered*
@@ -787,7 +828,14 @@ class ActionResolutionService:
         previous mark: a second checkpoint over the same operations, or a
         concurrent one, refuses and the Turn rolls back. So does a
         checkpoint that would apply nothing, or an operation still in
-        flight. Commits or rolls back with the Turn."""
+        flight. Commits or rolls back with the Turn.
+
+        A paused move's checkpoint (issue #211 M2b3) also records where the
+        move now stands (*continuation*) and the later triggers it can't
+        reach from there (*unreached*). The Turn of a resumed move's later
+        pause may deliver only movement (a saving throw asked before
+        anything else resolved); it clears the due narration, so the
+        Sojourner can answer."""
         from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
 
         row = session.get(ActionResolutionSequenceORM, str(sequence_id))
@@ -799,7 +847,8 @@ class ActionResolutionService:
             )
         plan = _Plan.load(row.plan_json)
         done = len(_records(row.records_json))
-        if not plan.delivered < delivered <= done:
+        floor = plan.delivered if plan.due is not None else plan.delivered + 1
+        if not floor <= delivered <= done:
             raise ActionSequenceIntegrityError(
                 f"a checkpoint of operations {plan.delivered} to {delivered} is "
                 f"not ahead of what was applied, or not resolved ({done} are)"
@@ -811,8 +860,13 @@ class ActionResolutionService:
             if _operation_of(e) < delivered
             and (previous is None or e.event_order > previous)
         )
-        through = max((e.event_order for e in applied), default=previous or 0)
+        through = max((e.event_order for e in applied), default=previous)
         plan.delivered = delivered
+        plan.due = None
+        if continuation is not None:
+            plan.continuation = continuation
+        if unreached is not None:
+            plan.unreached = unreached
         claimed = session.execute(
             sa.update(ActionResolutionSequenceORM)
             .where(
@@ -996,6 +1050,7 @@ class ActionResolutionService:
                 dice,
                 records,
                 delivered=plan.delivered,
+                unreached=frozenset(plan.unreached),
             )
         except PlayerInputRequired as exc:
             pause = exc
@@ -1046,6 +1101,12 @@ class ActionResolutionService:
             if read is None or read.revision != expected_revision:
                 raise ActionSequenceStateConflictError(
                     f"sequence {sequence_id} advanced concurrently"
+                )
+            if _Plan.load(read.plan_json).due is not None:
+                # Issue #211 M2b3: the pause is narrated before it is answered.
+                raise ActionSequenceStateConflictError(
+                    f"sequence {sequence_id} has a Turn to deliver before its "
+                    "next answer"
                 )
             plan = plan or _Plan.load(read.plan_json)
             ids = (UUID(read.story_id), UUID(read.character_id))
@@ -1236,6 +1297,7 @@ class ActionResolutionService:
             ]
         )
         plan.pending_decision = None
+        plan.due = _due(plan, records, pause) if claimed else None
         row.current_pending_roll_request_id = None
         row.current_decision_request_id = None
         row.current_decision_snapshot_json = None
@@ -1308,7 +1370,12 @@ class ActionResolutionService:
         from afterworlds.persistence.orm.rpg import PendingRollRequestORM
 
         sequence_id = UUID(row.sequence_id)
-        if row.status == ActionResolutionStatus.READY_FOR_NARRATION.value:
+        if (
+            row.status == ActionResolutionStatus.READY_FOR_NARRATION.value
+            or _Plan.load(row.plan_json).due is not None
+        ):
+            # A resumed move's later pause is delivered before the Sojourner
+            # answers it (issue #211 M2b3): its Turn is the next step.
             return ActionResolutionAdvanceResult(
                 sequence_id=sequence_id,
                 interaction_phase=RpgInteractionPhase.READY_FOR_NARRATION,
@@ -1656,6 +1723,57 @@ def _reads_now(
         now["discovery"] = sorted(story_revisions(session, story_id))
     result: dict[str, Any] = json.loads(_dump(now))
     return result
+
+
+def _pending_announcement(session: Session, row: Any) -> WriterAdjudicationView:
+    """The Writer view of what *row*'s pause asks the Sojourner."""
+    from afterworlds.persistence.orm.rpg import PendingRollRequestORM
+
+    if row.current_interaction_kind == SequenceInteractionKind.DECISION.value:
+        assert row.current_decision_snapshot_json is not None  # noqa: S101
+        return announcement(
+            None,
+            MechanicalDecisionSnapshot.model_validate_json(
+                row.current_decision_snapshot_json
+            ),
+        )
+    pending = session.get(PendingRollRequestORM, row.current_pending_roll_request_id)
+    if pending is None or pending.instruction_snapshot_json is None:
+        raise ActionSequenceIntegrityError("the paused sequence asks nothing")
+    return announcement(
+        RollInstructionSnapshot.model_validate_json(pending.instruction_snapshot_json),
+        None,
+    )
+
+
+def _due(
+    plan: _Plan,
+    records: list[ResolvedAdjudicationRecord],
+    pause: PlayerInputRequired | None,
+) -> str | None:
+    """The trigger a resumed move paused at again, when that pause is to be
+    delivered as its own Turn before the Sojourner answers it (issue #211
+    M2b3, ADR-015b 15b-50): a pause at a later trigger than the last
+    delivered one, or one that resolved more since. ``None`` otherwise: no
+    move, a pause at another operation (narrated with the final delivery),
+    or nothing new to deliver."""
+    if pause is None or plan.continuation is None:
+        return None
+    roll = pause.roll
+    if isinstance(roll, RollInstructionSnapshot):
+        op = roll.operation_index
+    elif pause.decision is not None:
+        op = int(pause.decision[1])
+    else:
+        return None
+    if not 0 <= op < len(plan.proposals):
+        return None
+    trigger = plan.proposals[op].reaction_to
+    if trigger is None:
+        return None
+    if trigger == plan.continuation.paused_by and len(records) <= plan.delivered:
+        return None
+    return trigger
 
 
 def _kept(events: tuple[ActionResolutionEvent, ...]) -> frozenset[int]:

@@ -40,13 +40,13 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
@@ -122,6 +122,7 @@ if TYPE_CHECKING:
     from afterworlds.pipeline.rpg.dice import DiceService
     from afterworlds.pipeline.rpg.sequence import ActionResolutionService, Delivery
     from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+    from afterworlds.pipeline.rpg.steps import MoveContinuation
     from afterworlds.pipeline.rpg.visible_state import RpgVisibleStateService
     from afterworlds.pipeline.writing.models import WritingTurnRequest
     from afterworlds.pipeline.writing.ooc_config_extractor import (
@@ -169,10 +170,12 @@ from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
 from afterworlds.pipeline.rpg.setup_writer import RpgSetupWriterService
 from afterworlds.pipeline.rpg.spatial_turn import (
     DrawnRoute,
+    Mover,
     RouteRefused,
     SceneTurn,
     SpatialTurnService,
     outcome_text,
+    price_character,
 )
 from afterworlds.pipeline.safety.models import (
     SafetyPassError,
@@ -1494,7 +1497,26 @@ class OrchestratorService:
                             _rest = _spatial.continuation(
                                 _scene, triggers, movement, stop
                             )
-                        except ValueError as exc:
+                            # Issue #211 M2b3: the later triggers the mover,
+                            # as the attacks before the pause leave it,
+                            # can't reach; their attacks never come.
+                            assert _scene.mover is not None  # noqa: S101
+                            _unreached = _spatial.unreached(
+                                _spatial.scene_after(_scene, movement),
+                                _rest,
+                                _priced_mover(
+                                    _scene.mover,
+                                    sheet,
+                                    (
+                                        e
+                                        for r in adj_result.proposals
+                                        for e in r.sheet_effects
+                                    ),
+                                    _scene.mover.profile.spent_ft
+                                    + movement.movement_spent_ft,
+                                ),
+                            )
+                        except (ValueError, RuntimeError) as exc:
                             return self._pipeline_error(
                                 intent_result,
                                 latency,
@@ -1506,7 +1528,9 @@ class OrchestratorService:
                         adj_result = adj_result.model_copy(
                             update={
                                 "sequence": _replace(
-                                    adj_result.sequence, continuation=_rest
+                                    adj_result.sequence,
+                                    continuation=_rest,
+                                    unreached=_unreached,
                                 )
                             }
                         )
@@ -2654,7 +2678,11 @@ class OrchestratorService:
         ):
             sequences = self._rpg_sequence_service
             try:
-                if delivery is not None:
+                if delivery is not None and delivery.due is not None:
+                    # Issue #211 M2b3: a later pause's Turn completes nothing;
+                    # it checkpoints below, after its effects apply.
+                    pass
+                elif delivery is not None:
                     assert sequences is not None  # noqa: S101 — resume requires it
                     sequences.complete(session, delivery, writer_result.turn_id)
                 elif adj_result.sequence is not None:
@@ -2808,17 +2836,19 @@ class OrchestratorService:
                 delivery is None
                 and adj_result.sequence is not None
                 and adj_result.proposals
-            ):
+            ) or (delivery is not None and delivery.due is not None):
                 # ADR-015b 15b-50: a paused Turn that resolved operations
-                # before its pause is a delivery checkpoint. They were
-                # narrated and applied above; the sequence audits them and
-                # rests on the state they leave.
+                # before its pause is a delivery checkpoint, and so is the
+                # Turn of a resumed move's later pause (issue #211 M2b3). What
+                # it narrated was applied above; the sequence audits it and
+                # rests on the state it leaves.
                 try:
                     _checkpoint(
                         self._rpg_sequence_service,
                         session,
                         adj_result,
                         writer_result.turn_id,
+                        delivery,
                     )
                 except Exception as exc:  # noqa: BLE001
                     return _error(
@@ -3472,8 +3502,33 @@ class OrchestratorService:
                 f"the rest of the paused move could not be resolved: {exc}",
                 planner_skipped=True,
             )
-        legs, movement, lapsed = rest if rest is not None else ((), None, frozenset())
+        if rest is None:
+            rest = _Rest((), None, frozenset(), None)
+        legs, movement, lapsed = rest.legs, rest.movement, rest.lapsed
         scene = legs[0][0] if legs else None
+        if delivery.due is not None:
+            # Issue #211 M2b3: the Turn of a resumed move's later pause, a
+            # delivery checkpoint (ADR-015b 15b-50). It narrates what resolved
+            # since the last one and asks what the pause asks.
+            if rest.paused is None or delivery.announcement is None:
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    "a paused move's later pause has no move to deliver",
+                    planner_skipped=True,
+                )
+            from dataclasses import replace as _replace
+
+            delivery = _replace(delivery, paused=rest.paused)
+            adj_result = adj_result.model_copy(
+                update={
+                    "writer_views": (
+                        *adj_result.writer_views,
+                        delivery.announcement,
+                    )
+                }
+            )
         if lapsed:
             # Attacks whose trigger the mover never reached (a hit before
             # them left too little movement): no effect, no Reaction spent,
@@ -3500,11 +3555,22 @@ class OrchestratorService:
             ctx.pass_forward_ledger.add("rpg_movement", outcome_text(movement))
         if adj_result.writer_views:
             ctx.pass_forward_ledger.add(
-                "rpg_adjudication", _serialize_adj_views(adj_result)
+                "rpg_adjudication",
+                _serialize_adj_views(
+                    adj_result,
+                    pending=(
+                        None
+                        if delivery.announcement is None
+                        else delivery.announcement.player_facing_summary
+                    ),
+                ),
             )
         # The code-owned continuation frame (15b-24): system-authored, no new
         # Sojourner prose, and no mechanical fact (those are the views above).
-        ctx.pass_forward_ledger.add("rpg_resume_continuation", _CONTINUATION_FRAME)
+        ctx.pass_forward_ledger.add(
+            "rpg_resume_continuation",
+            _CONTINUATION_FRAME if delivery.due is None else _PAUSE_FRAME,
+        )
 
         writer_turn_id = uuid4()
 
@@ -3571,14 +3637,7 @@ class OrchestratorService:
         self._maybe_ingest_retrieval_memory(result, story_id, StoryMode.RPG)
         return result
 
-    def _remainder(self, story_id: UUID, delivery: Any) -> (
-        tuple[
-            tuple[tuple[SceneTurn, MoveOutcome], ...],
-            MoveOutcome | None,
-            frozenset[str],
-        ]
-        | None
-    ):
+    def _remainder(self, story_id: UUID, delivery: Any) -> _Rest | None:
         """The rest of the move a sequence paused (issue #211 M2b2,
         ADR-015b 15b-41), leg by leg; the whole of it as one outcome for the
         Writer (``None`` when nothing more was walked); and the later
@@ -3597,22 +3656,23 @@ class OrchestratorService:
         since the fall's die is not yet on the sequence's ledger (interim).
         A later attack comes only if the mover could take the step that
         leaves its reach; one they never reached lapses (interim: its rolls,
-        made before the walk, stay on the audit)."""
-        from dataclasses import replace
+        made before the walk, stay on the audit).
 
-        from afterworlds.pipeline.rpg.spatial_turn import (
-            DrawnRoute,
-            Mover,
-            price_character,
-        )
-        from afterworlds.services.dnd5e_state.turn import advanced
+        A delivery due at a resumed move's later pause (issue #211 M2b3)
+        walks only to that pause, which the mover must still reach, and
+        returns where the move now stands and the triggers after it the
+        mover can't reach from there (``_Rest.paused``)."""
+        from dataclasses import replace
 
         continuation = delivery.continuation
         if continuation is None:
             return None
+        due = delivery.due
         squares, stop = continuation.remaining(delivery.stopped_by)
-        if len(squares) < 2 or stop == 0:
-            return (), None, frozenset()
+        if len(squares) < 2 or (stop == 0 and due is None):
+            if due is not None:
+                raise RuntimeError("the paused move has no route past its pause")
+            return _Rest((), None, frozenset(), None)
         if self._spatial is None:
             raise RuntimeError("no spatial service is wired")
         scene = self._spatial.prepare(
@@ -3638,32 +3698,58 @@ class OrchestratorService:
             at: int | None = continuation.step_of(record.reaction.trigger_id)
             return at
 
-        def mover_after(through: int) -> Mover:
+        def mover_after(through: int, spent_ft: int | None = None) -> Mover:
             # What a checkpoint applied is already in the mover read.
-            effects = tuple(
-                e
-                for r in delivery.records[delivery.delivered :]
-                if (at := step(r)) is not None and at <= through
-                for e in r.sheet_effects
-            )
-            after, _ = advanced(prepared.sheet, dict(prepared.subjects), effects)
-            priced = price_character(after)
-            if priced is None:
-                raise RuntimeError("the mover can't be priced after the sequence")
-            profile, rules = priced
-            return replace(
+            return _priced_mover(
                 base_mover,
-                profile=replace(
-                    profile,
-                    token_id=base_mover.profile.token_id,
-                    spent_ft=base_mover.profile.spent_ft,
+                prepared.sheet,
+                (
+                    e
+                    for r in delivery.records[delivery.delivered :]
+                    if (at := step(r)) is not None and at <= through
+                    for e in r.sheet_effects
                 ),
-                rules=rules,
+                base_mover.profile.spent_ft if spent_ft is None else spent_ft,
+            )
+
+        offset = continuation.paused_at
+        if due is not None:
+            # The Turn of a later pause: the move to it, priced as the
+            # attacks up to the last pause leave the mover, and no further.
+            due_step = continuation.step_of(due)
+            if due_step is None or stop is None:
+                raise RuntimeError("the move paused again at no trigger of its own")
+            walked: tuple[tuple[SceneTurn, MoveOutcome], ...] = ()
+            here, carried, moved_ft = scene, continuation.carried, 0
+            if stop:
+                walked, left, carried = self._spatial.walk_on(
+                    scene,
+                    ((mover_after(paused_step), stop, "opportunity_attack"),),
+                    carried,
+                )
+                if left != stop + 1 or not walked:
+                    raise RuntimeError(
+                        "the paused move no longer reaches the attack it paused at"
+                    )
+                here = self._spatial.scene_after(*walked[-1])
+                moved_ft = sum(o.movement_spent_ft for _, o in walked)
+            paused = replace(
+                continuation, paused_at=due_step, paused_by=due, carried=carried
+            )
+            unreached = self._spatial.unreached(
+                here,
+                paused,
+                mover_after(due_step, base_mover.profile.spent_ft + moved_ft),
+            )
+            return _Rest(
+                walked,
+                _joined(walked) if walked else None,
+                frozenset(),
+                (paused, unreached),
             )
 
         # Each later hit the Sojourner kept going past, before any stop,
         # starts a stretch priced with its effects.
-        offset = continuation.paused_at
         kept = sorted(
             {
                 at
@@ -3680,13 +3766,15 @@ class OrchestratorService:
             legs.append((mover_after(start), at - offset, "opportunity_attack"))
             start = at
         legs.append((mover_after(start), stop, str(delivery.stopped_by)))
-        walked, left = self._spatial.walk_on(scene, tuple(legs), continuation.carried)
+        walked, left, _ = self._spatial.walk_on(
+            scene, tuple(legs), continuation.carried
+        )
         lapsed = frozenset(
             r.reaction.trigger_id
             for r in delivery.records
             if (at := step(r)) is not None and at > paused_step and at - offset >= left
         )
-        return walked, (_joined(walked) if walked else None), lapsed
+        return _Rest(walked, (_joined(walked) if walked else None), lapsed, None)
 
     # ------------------------------------------------------------------
     # OOC path
@@ -5468,6 +5556,51 @@ def _encounter_move(
     return EncounterMove(subject, movement.movement_spent_ft, scene.spent_ft)
 
 
+class _Rest(NamedTuple):
+    """The rest of a paused move a resume Turn walks (issue #211 M2b2):
+    each leg's scene and outcome, the whole as one outcome for the Writer,
+    the later triggers the mover never reached, and, for the Turn of a
+    later pause (M2b3), where the move now stands and the triggers it can't
+    reach from there."""
+
+    legs: tuple[tuple[SceneTurn, MoveOutcome], ...]
+    movement: MoveOutcome | None
+    lapsed: frozenset[str]
+    paused: tuple[MoveContinuation, tuple[str, ...]] | None
+
+
+def _priced_mover(
+    base: Mover,
+    sheet: TurnCharacter,
+    effects: Iterable[SheetEffect],
+    spent_ft: int,
+) -> Mover:
+    """*base*, the mover a map scene read, priced as its character stands
+    after *effects* (those on the character), with *spent_ft* of movement
+    spent this turn."""
+    from dataclasses import replace
+
+    from afterworlds.services.dnd5e_state.turn import advanced
+
+    own = str(sheet.subject_id)
+    mine = tuple(
+        e
+        for e in effects
+        if e.subject_id is None
+        or (e.subject_kind == "character" and str(e.subject_id) == own)
+    )
+    after, _ = advanced(sheet, {}, mine)
+    priced = price_character(after)
+    if priced is None:
+        raise RuntimeError("the mover can't be priced after the sequence")
+    profile, rules = priced
+    return replace(
+        base,
+        profile=replace(profile, token_id=base.profile.token_id, spent_ft=spent_ft),
+        rules=rules,
+    )
+
+
 def _joined(walked: tuple[tuple[SceneTurn, MoveOutcome], ...]) -> MoveOutcome:
     """A paused move's rest, walked in stretches, as one outcome for the
     Writer and the encounter's movement spent: where it ended and why, and
@@ -5505,16 +5638,35 @@ def _edges_committed(
 
 
 def _checkpoint(
-    sequences: Any, session: Session, adj_result: AdjudicationPassResult, turn_id: UUID
+    sequences: Any,
+    session: Session,
+    adj_result: AdjudicationPassResult,
+    turn_id: UUID,
+    delivery: Delivery | None = None,
 ) -> None:
-    """The announce Turn's delivery checkpoint (ADR-015b 15b-50): every
+    """A paused Turn's delivery checkpoint (ADR-015b 15b-50): every
     operation the sequence resolved before its pause, which this Turn
-    narrated and applied, is applied exactly once. Raises so the outer
-    transaction rolls back."""
-    start = adj_result.sequence
-    assert start is not None  # noqa: S101 — caller checks
+    narrated and applied, is applied exactly once. The announce Turn's, or
+    (*delivery*) the Turn of a resumed move's later pause (issue #211
+    M2b3), which also records where the move now stands. Raises so the
+    outer transaction rolls back."""
     if sequences is None:
         raise RuntimeError("no action sequence service is wired")
+    if delivery is not None:
+        if delivery.paused is None:
+            raise RuntimeError("a later pause's Turn records no move")
+        continuation, unreached = delivery.paused
+        sequences.checkpoint(
+            session,
+            delivery.bundle.sequence_id,
+            delivered=len(delivery.records),
+            turn_id=turn_id,
+            continuation=continuation,
+            unreached=unreached,
+        )
+        return
+    start = adj_result.sequence
+    assert start is not None  # noqa: S101 — caller checks
     if tuple(adj_result.proposals) != tuple(start.records):
         raise RuntimeError(
             "a checkpoint applies exactly what its sequence resolved before the "
@@ -5718,6 +5870,18 @@ _CONTINUATION_FRAME = (
 )
 
 
+#: Issue #211 M2b3: the frame of a resumed move's later pause, delivered
+#: before the Sojourner answers it (ADR-015b 15b-50).
+_PAUSE_FRAME = (
+    "[Action Resolution]\n"
+    "This turn narrates what happened since the last pause in the Sojourner's "
+    "action above, from the resolved facts in the rpg_adjudication block, up "
+    "to where it pauses again. No new input arrived from the Sojourner. The "
+    "action is not finished: end by asking the Sojourner for the pending "
+    "instruction, and narrate no result of it; add no mechanic of your own."
+)
+
+
 _INTENT_CLASSIFIER_MAX_TOKENS = 256
 
 
@@ -5863,17 +6027,20 @@ def _with_fall(
     )
 
 
-def _serialize_adj_views(adj_result: AdjudicationPassResult) -> str:
+def _serialize_adj_views(
+    adj_result: AdjudicationPassResult, *, pending: str | None = None
+) -> str:
     """Serialize adjudication writer views for the pass-forward ledger.
 
     Produces a JSON string that the Writer pass reads from the ledger key
     ``"rpg_adjudication"``.  The ``pending_player_roll_instruction`` field is
-    set only when the turn starts an action-resolution sequence, so the Writer
-    asks the Sojourner for what it needs (their roll or decision) and narrates
-    no result (CRD Issue 15b).
+    set only when the turn starts an action-resolution sequence, or delivers
+    a later pause of one (*pending*, issue #211 M2b3), so the Writer asks the
+    Sojourner for what it needs (their roll or decision) and narrates no
+    result of it (CRD Issue 15b).
     """
     views_data = [json.loads(v.model_dump_json()) for v in adj_result.writer_views]
-    pending_instruction: str | None = None
+    pending_instruction: str | None = pending
     if adj_result.sequence is not None:
         # The pause's own announcement: an interrupted move narrates what it
         # resolved before it (ADR-015b 15b-50), so it is not the first view.

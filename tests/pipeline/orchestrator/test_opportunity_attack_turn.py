@@ -36,7 +36,11 @@ from afterworlds.pipeline.rpg.models import (
 from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
 from afterworlds.pipeline.rpg.sequence import Delivery
 from afterworlds.pipeline.rpg.spatial_turn import DrawnRoute
-from afterworlds.pipeline.rpg.steps import MoveContinuation, SequenceStart
+from afterworlds.pipeline.rpg.steps import (
+    MoveContinuation,
+    SequenceStart,
+    announcement,
+)
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state import store as character_store
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
@@ -53,6 +57,9 @@ from tests.pipeline.rpg.test_weapon_attacks import _creature
 #: Up beside the goblin at G8 (F8), then away from it (E9): leaving its
 #: reach at F8.
 PAST_GOBLIN = ("B5", "C6", "D7", "E8", "F8", "E9")
+
+#: What a later pause asks the Sojourner (ADR-015b 15b-45).
+KEEP_GOING = "Keep going, or stop here?"
 
 
 class _Reacting:
@@ -318,6 +325,9 @@ class _Sequences:
         self.delivery: Any = None
         self.completed: list[Any] = []
         self.checkpoints: list[tuple[UUID, int, UUID]] = []
+        #: What each checkpoint recorded of a later pause: the move's new
+        #: continuation and the triggers it can't reach (issue #211 M2b3).
+        self.paused: list[tuple[MoveContinuation | None, tuple[str, ...] | None]] = []
 
     def unresolved(self, _story_id: UUID) -> None:
         return None
@@ -332,9 +342,17 @@ class _Sequences:
         self.completed.append(delivery)
 
     def checkpoint(
-        self, _session: Any, sequence_id: UUID, *, delivered: int, turn_id: UUID
+        self,
+        _session: Any,
+        sequence_id: UUID,
+        *,
+        delivered: int,
+        turn_id: UUID,
+        continuation: MoveContinuation | None = None,
+        unreached: tuple[str, ...] | None = None,
     ) -> None:
         self.checkpoints.append((sequence_id, delivered, turn_id))
+        self.paused.append((continuation, unreached))
 
 
 def _paused(
@@ -370,6 +388,21 @@ def _deliver(
     continuation: MoveContinuation | None = None,
     delivered: int = 0,
 ) -> PipelineDisposition:
+    result = _resume(rig, sequences, stopped_by, records, continuation, delivered)
+    assert result.pipeline_error_summary is None, result.pipeline_error_summary
+    return result.disposition
+
+
+def _resume(
+    rig: _Rig,
+    sequences: _Sequences,
+    stopped_by: str | None,
+    records: tuple[Any, ...] = (),
+    continuation: MoveContinuation | None = None,
+    delivered: int = 0,
+    *,
+    due: str | None = None,
+) -> Any:
     assert sequences.started is not None
     with rig.session_factory() as s:
         read = coordination.read(s, rig.story_id)
@@ -381,9 +414,13 @@ def _deliver(
     sequences.delivery = Delivery(
         bundle=SimpleNamespace(  # type: ignore[arg-type]
             originating_user_input="I slip past the goblin.",
-            writer_views=(),
+            # One Writer view per operation, as the bundle stores them.
+            writer_views=tuple(
+                D20RulesSystemAdapter().to_writer_view(r) for r in records
+            ),
             session_id=state.session_id,
             character_id=rig.sheet.sheet_id,
+            sequence_id=sequences.started.sequence_id,
         ),
         records=records,
         events=(),
@@ -392,18 +429,22 @@ def _deliver(
         ),
         revision=2,
         continuation=continuation or sequences.started.continuation,
-        stopped_by=stopped_by,
+        stopped_by=stopped_by if due is None else due,
         delivered=delivered,
+        due=due,
+        announcement=(
+            None
+            if due is None
+            else announcement(None, SimpleNamespace(prompt=KEEP_GOING))  # type: ignore[arg-type]
+        ),
     )
-    result = rig.orch.orchestrate_rpg_resume(
+    return rig.orch.orchestrate_rpg_resume(
         rig.story_id,
         rig.node_id,
         sequences.started.sequence_id,
         access_path=RuntimeAccessPath.HOSTED,
         sojourner_id=SOJOURNER,
     )
-    assert result.pipeline_error_summary is None, result.pipeline_error_summary
-    return result.disposition
 
 
 def test_a_paused_move_stops_at_the_interruption_point_and_keeps_the_rest(
@@ -815,3 +856,180 @@ def test_resuming_after_the_checkpoint_applies_nothing_twice(
     assert _kinds(rig).count("reaction") == 1
     # The resume narrates only what comes after the checkpoint.
     assert "rpg_adjudication" not in dict(rig.seen.writer)
+
+
+# -- M2b3b: a resumed move's later pause is its own Turn (ADR-015b 15b-50) ---
+
+
+def _with_triggers(sequences: _Sequences, *steps: int) -> MoveContinuation:
+    """The paused move's continuation with a later trigger at each of
+    *steps*."""
+    assert sequences.started is not None
+    rest = sequences.started.continuation
+    assert rest is not None and rest.paused_by
+    later = tuple((f"opportunity_attack:other:{n}:x", n) for n in steps)
+    return dataclasses.replace(rest, triggers=(*rest.triggers, *later))
+
+
+def test_a_later_pause_narrates_its_hit_and_asks_again(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """Prone at F8, kept going; a later attack at D8 asks again. The Turn
+    crawls only to D8, narrates both hits and the question, and checkpoints
+    there: the move now rests at D8, and the attack at D6, which a crawl
+    from D8 with 20 ft left can't leave, never comes."""
+    other = SubjectReference(kind="creature", subject_id=uuid4())
+    rig, sequences, goblin = _paused(
+        session_factory,
+        DrawnRoute(squares=(*PAST_AND_ON, "E5"), dash=True),
+        others=(other,),
+    )
+    closing.append(rig)
+    later = _with_triggers(sequences, 6, 8)
+    second, third = (t for t, _ in later.triggers[-2:])
+    goblin_ref = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    prone = _hit(rig, goblin, later.paused_by, goblin_ref, ConditionKind.PRONE)
+    hit = _hit(rig, goblin, second, other, ConditionKind.POISONED)
+    result = _resume(rig, sequences, None, (prone, hit), later, due=second)
+    assert result.pipeline_error_summary is None, result.pipeline_error_summary
+    assert result.disposition is PipelineDisposition.DELIVERED
+    # A checkpoint, not the end of the sequence.
+    assert not sequences.completed
+    [(sequence_id, delivered, _)] = sequences.checkpoints
+    assert sequences.started is not None
+    assert (sequence_id, delivered) == (sequences.started.sequence_id, 2)
+    [(rest, unreached)] = sequences.paused
+    assert rest is not None
+    assert (rest.paused_at, rest.paused_by) == (6, second)
+    assert rest.travelled[rest.paused_at] == "D8"
+    assert unreached == (third,)
+    # The move went as far as the later pause, crawling.
+    hero = rig.revisions()[-1].snapshot.token(fixture.HERO)
+    assert hero is not None and coords.label(hero.square) == "D8"
+    assert _spent(rig) == 40
+    # Both hits are applied and both Reactions spent with this Turn.
+    assert _prone(rig) == 1
+    assert coordination.reaction_spent(_document(rig), goblin_ref)
+    assert coordination.reaction_spent(_document(rig), other)
+    # The Writer narrates the hits, then asks again.
+    ledger = json.loads(dict(rig.seen.writer)["rpg_adjudication"])
+    *hits, asked = ledger["views"]
+    assert len(hits) == 2
+    assert asked["player_facing_summary"] == f"Decision needed: {KEEP_GOING}"
+    assert ledger["pending_player_roll_instruction"] == asked["player_facing_summary"]
+
+
+def test_a_later_pause_resumes_from_where_it_last_paused(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """After the later pause at D8 is delivered, the final delivery walks on
+    from D8, narrating only what came after it."""
+    other = SubjectReference(kind="creature", subject_id=uuid4())
+    rig, sequences, goblin = _paused(
+        session_factory, DrawnRoute(squares=PAST_AND_ON, dash=True), others=(other,)
+    )
+    closing.append(rig)
+    later = _with_triggers(sequences, 6)
+    [(second, _)] = later.triggers[-1:]
+    hit = _hit(rig, goblin, second, other, ConditionKind.POISONED)
+    paused = _resume(rig, sequences, None, (hit,), later, due=second)
+    assert paused.pipeline_error_summary is None, paused.pipeline_error_summary
+    [(rest, _)] = sequences.paused
+    assert rest is not None
+    disposition = _deliver(rig, sequences, None, (hit,), rest, delivered=1)
+    assert disposition is PipelineDisposition.DELIVERED
+    assert len(sequences.completed) == 1
+    facts = _facts(rig.seen.writer)
+    assert facts["status"] == "completed" and facts["final_position"] == "D6"
+    assert facts["distance_travelled_ft"] == 10
+    assert _spent(rig) == 40
+    assert "rpg_adjudication" not in dict(rig.seen.writer)
+
+
+def test_a_later_pause_at_the_same_attack_moves_nothing(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """The announce Turn delivered the hit at F8; the sequence then asks
+    again at the same attack (its rider's save came first). The Turn moves
+    no one: the move still rests at F8."""
+    rig, sequences, goblin = _paused(
+        session_factory,
+        DrawnRoute(squares=PAST_GOBLIN + ("D8",)),
+        adjudication=_Checkpointing,
+    )
+    closing.append(rig)
+    start = sequences.started
+    assert start is not None and start.continuation is not None
+    before = rig.revisions()
+    # Any operation the checkpoint did not deliver: here, the hit's record
+    # again with no Reaction or effect of its own.
+    save = start.records[0].model_copy(update={"reaction": None, "sheet_effects": ()})
+    paused_by = start.continuation.paused_by
+    result = _resume(
+        rig, sequences, None, (*start.records, save), delivered=1, due=paused_by
+    )
+    assert result.pipeline_error_summary is None, result.pipeline_error_summary
+    assert rig.revisions() == before
+    assert _spent(rig) == 20 and _prone(rig) == 1
+    assert not sequences.completed
+    assert sequences.checkpoints[-1][1] == 2
+    rest, _ = sequences.paused[-1]
+    assert rest is not None
+    assert (rest.paused_at, rest.paused_by) == (
+        start.continuation.paused_at,
+        paused_by,
+    )
+
+
+def test_a_later_pause_the_move_no_longer_reaches_fails_typed(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """Prone at F8 with Dash, the crawl can't leave D6: a pause due there
+    names an attack the move doesn't reach, and the Turn fails rather than
+    narrate it."""
+    other = SubjectReference(kind="creature", subject_id=uuid4())
+    rig, sequences, goblin = _paused(
+        session_factory,
+        DrawnRoute(squares=(*PAST_AND_ON, "E5"), dash=True),
+        others=(other,),
+    )
+    closing.append(rig)
+    later = _with_triggers(sequences, 8)
+    [(trigger, _)] = later.triggers[-1:]
+    goblin_ref = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    prone = _hit(rig, goblin, later.paused_by, goblin_ref, ConditionKind.PRONE)
+    before = rig.revisions()
+    result = _resume(rig, sequences, None, (prone,), later, due=trigger)
+    assert result.disposition is not PipelineDisposition.DELIVERED
+    assert "no longer reaches" in (result.pipeline_error_summary or "")
+    assert rig.revisions() == before
+    assert not sequences.checkpoints and not sequences.completed
+
+
+def test_the_announce_turn_records_the_attacks_its_hit_rules_out(
+    session_factory: Any, closing: list[_Rig], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Prone at F8 with Dash: the crawl can't leave D6, so a later attack
+    there never comes, and the announce Turn's sequence says so; one at D8
+    still can."""
+    from afterworlds.pipeline.rpg.spatial_turn import SpatialTurnService
+
+    real = SpatialTurnService.continuation
+
+    def with_later(*args: Any) -> MoveContinuation:
+        rest = real(*args)
+        later = (
+            ("opportunity_attack:other:6:x", 6),
+            ("opportunity_attack:other:8:x", 8),
+        )
+        return dataclasses.replace(rest, triggers=(*rest.triggers, *later))
+
+    monkeypatch.setattr(SpatialTurnService, "continuation", staticmethod(with_later))
+    rig, sequences, _ = _paused(
+        session_factory,
+        DrawnRoute(squares=(*PAST_AND_ON, "E5"), dash=True),
+        adjudication=_Checkpointing,
+    )
+    closing.append(rig)
+    assert sequences.started is not None
+    assert sequences.started.unreached == ("opportunity_attack:other:8:x",)

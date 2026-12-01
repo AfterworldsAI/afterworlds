@@ -1068,6 +1068,7 @@ class RpgAdjudicationPassService:
         records: list[ResolvedAdjudicationRecord],
         *,
         delivered: int = 0,
+        unreached: frozenset[str] = frozenset(),
     ) -> list[WriterAdjudicationView]:
         """Resolve the prepared operations in order; return their Writer
         views. *records* holds what is already resolved: those operations are
@@ -1079,7 +1080,11 @@ class RpgAdjudicationPassService:
         The first *delivered* were applied by a delivery checkpoint (ADR-015b
         15b-50): the state *prepared* read already holds their effects,
         edges and Reactions, so they are not folded again. Their "keep
-        going?" answer is replayed if one was given."""
+        going?" answer is replayed if one was given.
+
+        *unreached* are the Opportunity Attack triggers a paused move cannot
+        reach from where it stands (issue #211 M2b3): their operations lapse
+        before any die, as a later trigger past a stop does."""
         proposals, sheet = prepared.proposals, prepared.sheet
         subjects, openers = prepared.subjects, prepared.openers
         coordination = prepared.coordination
@@ -1131,6 +1136,7 @@ class RpgAdjudicationPassService:
                     dice_service,
                     operation,
                     frozenset(kept),
+                    unreached,
                 )
                 if document is not None and not skipped:
                     # A Cleave or follow-up attack that is not triggered takes
@@ -1207,11 +1213,16 @@ class RpgAdjudicationPassService:
         dice_service: DiceService,
         operation: Callable[[int, bool], AbstractContextManager[None]] | None,
         kept: frozenset[int] = frozenset(),
+        unreached: frozenset[str] = frozenset(),
     ) -> tuple[ResolvedAdjudicationRecord, bool]:
         """One operation's record, and whether it was skipped (an extra
         attack whose trigger did not happen)."""
         sel = proposal.weapon_attack
         creature = proposal.creature_attack
+        if proposal.reaction_to is not None and proposal.reaction_to in unreached:
+            # Issue #211 M2b3: the paused move can't reach this trigger from
+            # where it stands, so its attack never comes; no die is drawn.
+            return self._adapter.not_triggered(proposal, gm_cheating, "lapsed"), True
         if _lapses(proposal, records, current, kept):
             # The move stopped at an earlier Opportunity Attack that changed
             # the mover (issue #211 M2b): no later trigger is reached, and
