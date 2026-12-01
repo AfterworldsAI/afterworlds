@@ -451,6 +451,35 @@ class D20RulesSystemAdapter:
             return {(ref.kind, str(ref.subject_id))}
         return set()
 
+    def plain_opening(
+        self,
+        proposal: RollProposal,
+        character: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> set[tuple[str, str]]:
+        """The subject whose turn *proposal* opens without a death save: a
+        ``begin_turn`` for a subject neither dying nor Unconscious (issue
+        #211 M2b3c1). Its hit points, death state and conditions stay as the
+        Turn read them, so a move priced on that reading still holds.
+        Effects the edge ends only lift a hold, and a recharge doesn't touch
+        movement."""
+        if proposal.operation != Operation.BEGIN_TURN.value:
+            return set()
+        try:
+            # Refusals are the edge's own preflight's to raise, in order;
+            # here an unreadable subject is simply not a plain opening.
+            subject = _edge_subject(proposal, character, subjects)
+            if lifecycle.dying(subject):
+                return set()
+        except AdjudicationRefusal:
+            return set()
+        if any(
+            c.condition is ConditionKind.UNCONSCIOUS
+            for c in subject.stored.state.conditions or ()
+        ):
+            return set()
+        return {attacks.subject_key(subject)}
+
     def lifecycle_reads(self, proposal: RollProposal) -> set[tuple[str, str]]:
         """Subjects whose dying, knocked-out or recovery-instance state
         *proposal*'s validity turns on."""

@@ -1202,6 +1202,10 @@ class RpgAdjudicationPassService:
         possible: dict[tuple[str, str], set[ConditionKind]] = {}
         moved: set[tuple[str, str]] = set()
         changed: set[tuple[str, str]] = set()
+        # Subjects an earlier operation could change in a way a move's price
+        # reads: `changed`, less a turn the mover opens without a death save
+        # (issue #211 M2b3c1), which leaves it as the Turn read it.
+        reprice: set[tuple[str, str]] = set()
         for offset, proposal in enumerate(ahead):
             # Whether a subject is dying, knocked out or has a recovery
             # instance is not monotone like conditions: an earlier operation
@@ -1219,7 +1223,7 @@ class RpgAdjudicationPassService:
             if proposal.creature_move is not None:
                 mover = proposal.creature_move.mover
                 mover_key: tuple[str, str] = (mover.kind, str(mover.subject_id))
-                if mover_key in changed or mover_key in possible or mover_key in moved:
+                if mover_key in reprice or mover_key in possible or mover_key in moved:
                     # Its plan priced it as the Turn read it.
                     raise AdjudicationRefusal(
                         RefusalKind.INVALID_SELECTION,
@@ -1227,7 +1231,9 @@ class RpgAdjudicationPassService:
                         f"{mover.subject_id}, which an earlier operation of this "
                         "turn can change; its move needs a later turn",
                     )
-            changed |= self._adapter.lifecycle_changes(proposal)
+            changes = self._adapter.lifecycle_changes(proposal)
+            changed |= changes
+            reprice |= changes - self._adapter.plain_opening(proposal, sheet, subjects)
             spatial = self._adapter.spatial_subjects(proposal, sheet)
             if self._adapter.savers(proposal, sheet, subjects):
                 # "Out of range" of each aura holder is consumed too.

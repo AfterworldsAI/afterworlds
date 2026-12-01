@@ -549,6 +549,37 @@ def test_a_move_that_stopped_short_leaves_later_spatial_facts_stale() -> None:
     assert "later turn" in caught.value.detail
 
 
+def _opening(subject: Any) -> dict[str, Any]:
+    return {
+        "check_label": "The goblin's turn",
+        "subsystem_tag": "turn",
+        "visibility": RollVisibility.SHOWN.value,
+        "operation": "begin_turn",
+        "subject": {"kind": "creature", "subject_id": str(subject.subject_id)},
+    }
+
+
+def test_a_creature_may_begin_its_turn_and_move_in_one_adjudication() -> None:
+    """Opening a turn with no death save leaves the creature as the Turn
+    read it, and its move is priced on the new turn's movement."""
+    goblin = _goblin()
+    ended = _combat(goblin)
+    ended, _ = coordination.record_move(ended, _ref(goblin), 30)
+    for kind, who in (("end", goblin), ("begin", HERO), ("end", HERO)):
+        ended, _ = coordination.apply_edge(
+            ended, kind, _ref(who), begun_this_turn=False
+        )
+    planner = _Planner(10)
+    result = _adjudicate(
+        goblin, [_opening(goblin), _move(goblin)], planner, document=ended
+    )
+    assert planner.calls == [(0, 0)]
+    begun, moved = result.proposals
+    assert begun.turn_edge is not None and begun.turn_edge.kind == "begin"
+    assert moved.creature_move is not None
+    assert moved.creature_move.movement_spent_ft == 10
+
+
 def test_a_move_without_a_map_or_off_its_turn_is_refused() -> None:
     goblin = _goblin()
     with pytest.raises(AdjudicationRefusal) as caught:
