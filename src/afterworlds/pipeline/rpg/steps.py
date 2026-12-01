@@ -387,6 +387,15 @@ class SequenceDice:
             before.contest.certificate,
         )
 
+    def answered(self, op: int) -> bool:
+        """Whether operation *op* has a decision the Sojourner already
+        answered, or answers now: a delivered operation's question is asked
+        again only to replay that answer (ADR-015b 15b-50)."""
+        accept = self.accept
+        return bool(self.decisions.get(op)) or (
+            isinstance(accept, AcceptedDecision) and accept.operation == op
+        )
+
     def decide(self, described: DecisionRequest) -> str:
         op, index = self._operation, self._decision
         self._decision += 1

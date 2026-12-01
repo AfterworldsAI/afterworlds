@@ -209,6 +209,10 @@ class ActionResolutionSequenceORM(Base):
     projected_state_json: Mapped[str] = mapped_column(sa.Text, nullable=False)
     provisional_effects_json: Mapped[str] = mapped_column(sa.Text, nullable=False)
     revision: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    #: The ledger position (``event_order``) of the last event a delivery
+    #: checkpoint applied and audited (ADR-015b 15b-50); ``0`` when a
+    #: checkpoint applied operations with no event, ``None`` before any.
+    delivered_through: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     created_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
     updated_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
     schema_version: Mapped[int] = mapped_column(

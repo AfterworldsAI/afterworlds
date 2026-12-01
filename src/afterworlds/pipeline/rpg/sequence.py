@@ -181,6 +181,12 @@ class Delivery:
     #: or ``None`` when the rest of the route is theirs to walk.
     continuation: MoveContinuation | None = None
     stopped_by: str | None = None
+    #: How many of the sequence's operations a delivery checkpoint already
+    #: applied (ADR-015b 15b-50): their effects, edges and Reactions are in
+    #: the state :attr:`prepared` read, and the Writer narrated them.
+    delivered: int = 0
+    #: The ledger position of the last event that checkpoint audited.
+    delivered_through: int | None = None
 
 
 @dataclass
@@ -201,6 +207,8 @@ class _Plan:
     revisions: dict[str, int] = field(default_factory=dict)
     pending_decision: tuple[int, int] | None = None
     continuation: MoveContinuation | None = None
+    #: The operations a delivery checkpoint applied (ADR-015b 15b-50).
+    delivered: int = 0
 
     def dump(self) -> str:
         return _dump(
@@ -208,6 +216,7 @@ class _Plan:
                 "continuation": (
                     None if self.continuation is None else self.continuation.dump()
                 ),
+                "delivered": self.delivered,
                 "proposals": [p.model_dump(mode="json") for p in self.proposals],
                 "gm_cheating": self.gm_cheating,
                 "player_rolls": self.player_rolls,
@@ -225,6 +234,7 @@ class _Plan:
         moved = data.get("continuation")
         return cls(
             continuation=None if moved is None else MoveContinuation.load(moved),
+            delivered=int(data.get("delivered", 0)),
             proposals=[RollProposal.model_validate(p) for p in data["proposals"]],
             gm_cheating=bool(data["gm_cheating"]),
             player_rolls=bool(data["player_rolls"]),
@@ -719,6 +729,7 @@ class ActionResolutionService:
                 UUID(row.originating_turn_id),
                 row.revision,
             )
+            delivered_through = row.delivered_through
         records = _ledger_records(events, len(plan.proposals))
         _check_contests(events, records)
         prepared = self._read(story_id, identity[1], plan, reads)
@@ -736,6 +747,7 @@ class ActionResolutionService:
             accumulated_provisional_effects=tuple(
                 SheetEffect.model_validate(x)
                 for e in events
+                if delivered_through is None or e.event_order > delivered_through
                 for x in json.loads(e.provisional_effects_json)
             ),
         )
@@ -751,7 +763,89 @@ class ActionResolutionService:
             identity[3],
             continuation=continuation,
             stopped_by=stopped_by,
+            delivered=plan.delivered,
+            delivered_through=delivered_through,
         )
+
+    def checkpoint(
+        self,
+        session: Session,
+        sequence_id: UUID,
+        *,
+        delivered: int,
+        turn_id: UUID,
+    ) -> None:
+        """Inside a delivered Turn's transaction, after it applied the
+        effects, edges and Reactions of the sequence's first *delivered*
+        operations: a delivery checkpoint (ADR-015b 15b-50).
+
+        Audits, one ``rpg_roll_audit`` row per roll, the events of those
+        operations not audited before; advances ``delivered_through`` past
+        them; and saves the reads the sequence now rests on, re-read in this
+        transaction, since the applied effects moved the subjects and the
+        coordination. Compare-and-set on the sequence revision and the
+        previous mark: a second checkpoint over the same operations, or a
+        concurrent one, refuses and the Turn rolls back. So does a
+        checkpoint that would apply nothing, or an operation still in
+        flight. Commits or rolls back with the Turn."""
+        from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
+
+        row = session.get(ActionResolutionSequenceORM, str(sequence_id))
+        if row is None:
+            raise ActionSequenceNotFoundError(f"sequence {sequence_id} not found")
+        if row.status != ActionResolutionStatus.ACTIVE.value:
+            raise ActionSequenceStateConflictError(
+                f"sequence {sequence_id} is not awaiting the Sojourner"
+            )
+        plan = _Plan.load(row.plan_json)
+        done = len(_records(row.records_json))
+        if not plan.delivered < delivered <= done:
+            raise ActionSequenceIntegrityError(
+                f"a checkpoint of operations {plan.delivered} to {delivered} is "
+                f"not ahead of what was applied, or not resolved ({done} are)"
+            )
+        previous = row.delivered_through
+        applied = tuple(
+            e
+            for e in _events(session, row)
+            if _operation_of(e) < delivered
+            and (previous is None or e.event_order > previous)
+        )
+        through = max((e.event_order for e in applied), default=previous or 0)
+        plan.delivered = delivered
+        claimed = session.execute(
+            sa.update(ActionResolutionSequenceORM)
+            .where(
+                ActionResolutionSequenceORM.sequence_id == str(sequence_id),
+                ActionResolutionSequenceORM.revision == row.revision,
+                (
+                    ActionResolutionSequenceORM.delivered_through.is_(None)
+                    if previous is None
+                    else ActionResolutionSequenceORM.delivered_through == previous
+                ),
+            )
+            .values(
+                delivered_through=through,
+                plan_json=plan.dump(),
+                reads_json=_dump(
+                    _reads_now(
+                        session,
+                        UUID(row.story_id),
+                        UUID(row.character_id),
+                        json.loads(row.reads_json),
+                    )
+                ),
+                revision=row.revision + 1,
+                updated_at=_now(),
+            )
+        )
+        if claimed.rowcount != 1:  # type: ignore[attr-defined]
+            raise ActionSequenceStateConflictError(
+                f"sequence {sequence_id} was checkpointed concurrently"
+            )
+        for audit in audit_rows(applied, turn_id):
+            session.add(audit)
+        session.flush()
 
     def complete(self, session: Session, delivery: Delivery, turn_id: UUID) -> None:
         """Inside the delivery transaction: the final ``rpg_roll_audit`` rows
@@ -778,7 +872,11 @@ class ActionResolutionService:
             raise ActionSequenceAlreadyCompletedError(
                 f"sequence {delivery.bundle.sequence_id} was narrated concurrently"
             )
-        for audit in audit_rows(delivery.events, turn_id):
+        mark = delivery.delivered_through
+        for audit in audit_rows(
+            tuple(e for e in delivery.events if mark is None or e.event_order > mark),
+            turn_id,
+        ):
             session.add(audit)
         session.flush()
 
@@ -830,7 +928,7 @@ class ActionResolutionService:
             )
         try:
             prepared = self._adjudication.prepare_turn(
-                story_id, sheet, list(plan.proposals)
+                story_id, sheet, list(plan.proposals), delivered=plan.delivered
             )
         except AdjudicationPassError as exc:
             raise ActionSequenceStateConflictError(
@@ -892,7 +990,13 @@ class ActionResolutionService:
         records = _records(row.records_json)
         pause: PlayerInputRequired | None = None
         try:
-            self._adjudication.resolve_turn(prepared, plan.gm_cheating, dice, records)
+            self._adjudication.resolve_turn(
+                prepared,
+                plan.gm_cheating,
+                dice,
+                records,
+                delivered=plan.delivered,
+            )
         except PlayerInputRequired as exc:
             pause = exc
         except (AdjudicationPassError, AdjudicationRefusal) as exc:
@@ -1114,11 +1218,15 @@ class ActionResolutionService:
                 )
         row.records_json = _dump_records(records)
         row.unattached_json = _dump([[i, r.model_dump(mode="json")] for i, r in queue])
+        # A delivery checkpoint already applied the first ``plan.delivered``
+        # operations to the live state the run read (ADR-015b 15b-50): they
+        # are neither provisional nor projected again.
+        ahead = records[plan.delivered :]
         row.provisional_effects_json = _dump(
-            [e.model_dump(mode="json") for r in records for e in r.sheet_effects]
+            [e.model_dump(mode="json") for r in ahead for e in r.sheet_effects]
         )
         if projected is not None:
-            row.projected_state_json = _dump(_projected(projected, records))
+            row.projected_state_json = _dump(_projected(projected, ahead))
         row.resolved_steps_json = _dump(
             [
                 s.model_dump(mode="json")
@@ -1486,6 +1594,68 @@ def _append(
         )
     )
     session.flush()
+
+
+def _operation_of(event: ActionResolutionEvent) -> int:
+    """The operation an event belongs to, from its own provenance."""
+    return int(json.loads(event.mechanical_provenance)["operation_index"])
+
+
+def _reads_now(
+    session: Session, story_id: UUID, character_id: UUID, reads: dict[str, Any]
+) -> dict[str, Any]:
+    """*reads* re-read inside *session*: each subject's revision and
+    holdings, the coordination and the discovery snapshot as this
+    transaction now has them, after a checkpoint applied what it delivered
+    (ADR-015b 15b-50). The same subjects, in the same form as
+    :meth:`~.service.PreparedTurn.reads`, so the next advancement's
+    preparation must reproduce it exactly; a binding never moves with an
+    effect, so it is kept."""
+    from afterworlds.persistence.orm.dnd5e_state import (
+        Dnd5eCharacterStateORM,
+        Dnd5eCreatureORM,
+    )
+    from afterworlds.services.dnd5e_state import coordination
+    from afterworlds.services.dnd5e_state.holdings import items_held_by
+    from afterworlds.services.dnd5e_state.turn import story_revisions
+
+    def subject(kind: str, subject_id: str, old: dict[str, Any]) -> dict[str, Any]:
+        creature = kind == "creature"
+        table: Any = Dnd5eCreatureORM if creature else Dnd5eCharacterStateORM
+        key = table.creature_id if creature else table.sheet_id
+        revision = session.execute(
+            sa.select(table.revision).where(key == subject_id)
+        ).scalar_one()
+        holder = Holder(
+            HolderKind.CREATURE if creature else HolderKind.CHARACTER,
+            UUID(subject_id),
+        )
+        return {
+            **old,
+            "revision": int(revision),
+            "items": sorted(
+                [str(i.item_id), i.revision] for i in items_held_by(session, holder)
+            ),
+        }
+
+    now: dict[str, Any] = {
+        **reads,
+        "actor": subject("character", str(character_id), reads["actor"]),
+        "subjects": {
+            key: subject(key.partition(":")[0], key.partition(":")[2], old)
+            for key, old in reads["subjects"].items()
+        },
+    }
+    if reads.get("coordination") is not None:
+        read = coordination.read(session, story_id)
+        now["coordination"] = {
+            "revision": read.revision,
+            "document": read.document.model_dump(mode="json"),
+        }
+    if reads.get("discovery") is not None:
+        now["discovery"] = sorted(story_revisions(session, story_id))
+    result: dict[str, Any] = json.loads(_dump(now))
+    return result
 
 
 def _kept(events: tuple[ActionResolutionEvent, ...]) -> frozenset[int]:

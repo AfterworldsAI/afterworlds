@@ -163,12 +163,21 @@ def _ledger(
     actor: TurnCharacter,
     subjects: dict[tuple[str, str], TurnSubject],
     openers: dict[int, tuple[SubjectReference, str]],
+    delivered: int = 0,
 ) -> TurnCoordination:
     """*document* after the proposals' actor-turn edges and action/once-per-
     turn uses, in order, or a typed refusal for the first that is not legal
-    (contract G1; :mod:`.economy`). Checked before any die."""
+    (contract G1; :mod:`.economy`). Checked before any die.
+
+    The first *delivered* operations were applied by a delivery checkpoint
+    (ADR-015b 15b-50): *document* already holds their edges, uses and
+    Reactions, so they are not spent again, only remembered."""
     begun = started = False
     for index, proposal in enumerate(proposals):
+        if index < delivered:
+            started = started or proposal.operation == "start_encounter"
+            begun = begun or proposal.operation == "begin_turn"
+            continue
         if started and proposal.operation in _COORDINATED:
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
@@ -844,7 +853,9 @@ class RpgAdjudicationPassService:
         they can still move (ADR-015b 15b-45). The pause starts a sequence
         like any other, and the result names the trigger it paused at
         (``stopped_by``): the move goes as far as that interruption point
-        with this Turn, and the rest waits for the sequence."""
+        with this Turn, and the rest waits for the sequence. That Turn is a
+        delivery checkpoint (ADR-015b 15b-50): what resolved before the pause
+        is its result, narrated, applied and audited with it."""
         records: list[ResolvedAdjudicationRecord] = []
         dice: DiceService = dice_service
         if sequences:
@@ -890,10 +901,18 @@ class RpgAdjudicationPassService:
                 steps=tuple(dice.new_steps),
                 pause=pause,
             )
+            # ADR-015b 15b-50: the announce Turn is a delivery checkpoint.
+            # The operations resolved before the pause (the attack that hit,
+            # the Reactions taken) are narrated, applied and audited with it;
+            # the sequence holds only what comes after.
             return usage.model_copy(
                 update={
                     **read,
-                    "writer_views": (start.announcement(),),
+                    "proposals": tuple(records),
+                    "writer_views": (
+                        *(self._adapter.to_writer_view(r) for r in records),
+                        start.announcement(),
+                    ),
                     "sequence": start,
                     "stopped_by": at,
                 }
@@ -914,6 +933,7 @@ class RpgAdjudicationPassService:
         proposals: list[RollProposal],
         *,
         decisions: bool = True,
+        delivered: int = 0,
     ) -> PreparedTurn:
         """Read every subject the proposals name and check every proposal
         before any die is rolled (CRD Issues 2b, 15c). Dice-free and
@@ -923,7 +943,13 @@ class RpgAdjudicationPassService:
         *decisions*: the Sojourner's result-triggered decisions can be
         offered (an action-resolution sequence can persist them). The
         knockout is then theirs, never preselected, and a melee hit may leave
-        its target Unconscious whatever was selected."""
+        its target Unconscious whatever was selected.
+
+        *delivered*: the first operations a delivery checkpoint already
+        applied (ADR-015b 15b-50). Their effects, uses, Reactions and
+        expenditure are in the state read, so they are not checked or spent
+        again; their subjects are still read, so the sequence rests on the
+        same reads."""
         subjects = self._load_subjects(story_id, sheet, proposals)
         coordination = self._load_coordination(story_id, proposals)
         discovery = None
@@ -947,13 +973,16 @@ class RpgAdjudicationPassService:
                 "coordination is read",
             )
         if coordination is not None:
-            _ledger(coordination.document, proposals, sheet, subjects, openers)
-        self._limited_uses(proposals, subjects)
-        _ammunition_supply(proposals, sheet)
+            _ledger(
+                coordination.document, proposals, sheet, subjects, openers, delivered
+            )
+        ahead = proposals[delivered:]
+        self._limited_uses(ahead, subjects)
+        _ammunition_supply(ahead, sheet)
         _species_once(proposals)
         if decisions:
             _decisions_offered(proposals)
-        aura_holders = self._auras(story_id, sheet, proposals, subjects)
+        aura_holders = self._auras(story_id, sheet, proposals, subjects, delivered)
         # One subject's hand facts agree across the turn's operations: none
         # changes grip, so a difference is a contradiction.
         hands = {
@@ -976,7 +1005,7 @@ class RpgAdjudicationPassService:
         possible: dict[tuple[str, str], set[ConditionKind]] = {}
         moved: set[tuple[str, str]] = set()
         changed: set[tuple[str, str]] = set()
-        for proposal in proposals:
+        for proposal in ahead:
             # Whether a subject is dying, knocked out or has a recovery
             # instance is not monotone like conditions: an earlier operation
             # of this turn can falsify it after its dice. Such an operation
@@ -1037,17 +1066,27 @@ class RpgAdjudicationPassService:
         gm_cheating: bool,
         dice_service: DiceService,
         records: list[ResolvedAdjudicationRecord],
+        *,
+        delivered: int = 0,
     ) -> list[WriterAdjudicationView]:
         """Resolve the prepared operations in order; return their Writer
         views. *records* holds what is already resolved: those operations are
         folded from their records, never resolved again, and every newly
         resolved one is appended. A sequence pause
         (:class:`~.models.PlayerInputRequired`) passes through, leaving
-        *records* as resolved so far."""
+        *records* as resolved so far.
+
+        The first *delivered* were applied by a delivery checkpoint (ADR-015b
+        15b-50): the state *prepared* read already holds their effects,
+        edges and Reactions, so they are not folded again. Their "keep
+        going?" answer is replayed if one was given."""
         proposals, sheet = prepared.proposals, prepared.sheet
         subjects, openers = prepared.subjects, prepared.openers
         coordination = prepared.coordination
         done = len(records)
+        if delivered > done:
+            raise PreflightGapError("a checkpoint delivered operations not resolved")
+        answered = getattr(type(dice_service), "answered", None)
         views: list[WriterAdjudicationView] = []
         # Each operation reads the state the turn's earlier operations left
         # (CRD Issue 15c): two hits on one target compound. The snapshots the
@@ -1064,6 +1103,20 @@ class RpgAdjudicationPassService:
         mover = SubjectReference(kind="character", subject_id=sheet.subject_id)
         kept: set[int] = set()
         for index, proposal in enumerate(proposals):
+            if index < delivered:
+                record = records[index]
+                views.append(self._adapter.to_writer_view(record))
+                begun = begun or (
+                    record.turn_edge is not None and record.turn_edge.kind == "begin"
+                )
+                if (
+                    triggered
+                    and answered is not None
+                    and answered(dice_service, index)
+                    and _keep_going(dice_service, proposal, index, current, operation)
+                ):
+                    kept.add(index)
+                continue
             if index < done:
                 record = records[index]
             else:
@@ -1331,6 +1384,7 @@ class RpgAdjudicationPassService:
         sheet: TurnCharacter,
         proposals: list[RollProposal],
         subjects: dict[tuple[str, str], TurnSubject],
+        delivered: int = 0,
     ) -> set[tuple[str, str]]:
         """Refuse, before any die, a save another creature's aura could
         change (:mod:`.bystanders`). Holders are found in the whole story and
@@ -1347,7 +1401,7 @@ class RpgAdjudicationPassService:
         for holder in holders:
             if holder.sheet_id != sheet.sheet_id:
                 subjects.setdefault(("character", str(holder.sheet_id)), holder)
-        for proposal, savers in forcing:
+        for proposal, savers in forcing[delivered:]:
             selection = (
                 proposal.weapon_attack
                 or proposal.creature_attack
