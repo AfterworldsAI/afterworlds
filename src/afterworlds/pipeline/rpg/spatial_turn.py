@@ -554,9 +554,10 @@ class SpatialTurnService:
         scene: SceneTurn,
         legs: tuple[tuple[Mover, int | None, str], ...],
         carried: tuple[int, int] = (0, 0),
-    ) -> tuple[tuple[tuple[SceneTurn, MoveOutcome], ...], int]:
+    ) -> tuple[tuple[tuple[SceneTurn, MoveOutcome], ...], int, tuple[int, int]]:
         """The rest of a paused move (issue #211 M2b2), walked leg by leg,
-        and how many of its squares the mover left.
+        how many of its squares the mover left, and what the move carried at
+        the last interruption point it reached.
 
         *scene* holds the rest as its intent. Each leg is the mover as it
         stands for that leg, the index on the rest's route where the leg
@@ -573,7 +574,9 @@ class SpatialTurnService:
         The count is of the rest's squares the mover stepped off, so a
         later attack at index *i* on the rest happened if ``i`` is below
         it. *carried* is what the move carried at the pause (doors opened,
-        squares on foot toward a run-up); each leg carries it on."""
+        squares on foot toward a run-up); each leg carries it on, and the
+        carry at the last interruption point reached is returned (*carried*
+        itself when none was)."""
         assert scene.intent is not None  # noqa: S101 — the caller prepared it
         intent = scene.intent
         route = intent.route
@@ -603,22 +606,7 @@ class SpatialTurnService:
             if stop is None or outcome.final_square != leg_route[stop]:
                 out.append((leg, outcome))
                 break
-            updates = self.updates_for(leg, outcome)
-            base = leg.revision.revision
-            after = apply_all(
-                leg.truth, updates, current_revision=base, seed=leg.record.seed
-            )
-            current = replace(
-                leg,
-                revision=leg.revision.model_copy(
-                    update={
-                        "revision": base + 1,
-                        "parent_revision": base,
-                        "snapshot": after,
-                    }
-                ),
-                player=player_snapshot(after),
-            )
+            current = self.scene_after(leg, outcome)
             carried = _pair(
                 walk(
                     leg.truth,
@@ -651,7 +639,61 @@ class SpatialTurnService:
             out.append((leg, outcome))
             left = offset + stop + 1
             offset += stop
-        return tuple(out), left
+        return tuple(out), left, carried
+
+    def scene_after(self, scene: SceneTurn, outcome: MoveOutcome) -> SceneTurn:
+        """*scene* as *outcome* leaves the map: its updates applied, in
+        memory, as the next revision."""
+        updates = self.updates_for(scene, outcome)
+        base = scene.revision.revision
+        after = apply_all(
+            scene.truth, updates, current_revision=base, seed=scene.record.seed
+        )
+        return replace(
+            scene,
+            revision=scene.revision.model_copy(
+                update={
+                    "revision": base + 1,
+                    "parent_revision": base,
+                    "snapshot": after,
+                }
+            ),
+            player=player_snapshot(after),
+        )
+
+    def unreached(
+        self, scene: SceneTurn, continuation: MoveContinuation, mover: Mover
+    ) -> tuple[str, ...]:
+        """The later triggers of a paused move (issue #211 M2b3) the mover
+        can't reach from its pause, as it now stands: those whose step it
+        could not leave walking on along the rest. Their attacks never come,
+        so they lapse before any die is drawn.
+
+        *scene* is the map with the mover at the pause; *mover* is priced
+        after the attacks so far, with the movement it has spent. This holds
+        for every trigger up to the next hit that changes the mover, which
+        pauses again and asks this anew."""
+        assert scene.intent is not None  # noqa: S101 — a move's scene
+        paused = continuation.step_of(continuation.paused_by)
+        if paused is None:
+            raise ValueError("the paused move names no trigger it paused at")
+        rest = tuple(
+            coords.parse(t) for t in continuation.travelled[continuation.paused_at :]
+        )
+        left = 0
+        if len(rest) >= 2:
+            _, left, _ = self.walk_on(
+                replace(scene, intent=replace(scene.intent, route=rest)),
+                ((mover, None, ""),),
+                continuation.carried,
+            )
+        return tuple(
+            trigger
+            for trigger, step in continuation.triggers
+            if trigger != continuation.paused_by
+            and step >= paused
+            and step - continuation.paused_at >= left
+        )
 
     @staticmethod
     def updates_for(scene: SceneTurn, outcome: MoveOutcome) -> list[SpatialUpdate]:

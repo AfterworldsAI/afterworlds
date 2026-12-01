@@ -35,6 +35,7 @@ from afterworlds.pipeline.rpg.models import (
     ActionSequenceIntegrityError,
     ActionSequenceStateConflictError,
 )
+from afterworlds.pipeline.rpg.steps import MoveContinuation
 from afterworlds.services.dnd5e_state import coordination, store
 from afterworlds.services.dnd5e_state.effects import apply_effects
 from tests.ingestion.mechanical.sequence_stack import (
@@ -243,3 +244,72 @@ def test_the_rest_resolves_on_the_applied_state_and_nothing_is_applied_twice(
     assert revision == 3  # the Club at the checkpoint, the Dagger at delivery
     assert current == 1  # knocked out at 1 HP, as without a checkpoint
     assert stack.sequence(story)["status"] == "completed"
+
+
+def _set_due(stack: Stack, story: Story_, trigger: str) -> None:
+    """Mark the stored sequence's pause as due for narration, as a resumed
+    move's later pause leaves it (issue #211 M2b3)."""
+    sequence_id = stack.sequence(story)["sequence_id"]
+    with stack.factory() as s:
+        row = s.get(ActionResolutionSequenceORM, sequence_id)
+        assert row is not None
+        plan = json.loads(row.plan_json)
+        plan["due"] = trigger
+        row.plan_json = json.dumps(plan)
+        s.commit()
+
+
+def test_a_due_pause_is_narrated_before_it_is_answered(
+    stack: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Issue #211 M2b3 (ADR-015b 15b-50): a pause due for narration reads as
+    ready for narration and refuses its answer. Its delivery carries what
+    resolved so far and what the pause asks; its checkpoint may deliver
+    nothing new, records where the move now stands, and clears the due
+    narration, after which the pause takes its answer."""
+    no_backend_dice(monkeypatch)
+    story, wolf, turn_id, dagger_attack = _club_then_dagger(stack, gm)
+    _checkpoint(stack, story, wolf, turn_id)
+    sequence_id = UUID(stack.sequence(story)["sequence_id"])
+    trigger = "opportunity_attack:creature:6:x"
+    _set_due(stack, story, trigger)
+
+    gate = stack.sequences.unresolved(story.story_id)
+    assert gate is not None
+    assert gate.interaction_phase is RpgInteractionPhase.READY_FOR_NARRATION
+    with pytest.raises(ActionSequenceStateConflictError, match="Turn to deliver"):
+        stack.roll(dagger_attack, 15)
+
+    delivery = stack.sequences.prepare_delivery(
+        story.story_id, sequence_id, story.node_id
+    )
+    assert delivery.due == delivery.stopped_by == trigger
+    assert delivery.delivered == 2 and len(delivery.records) == 2
+    assert delivery.announcement is not None
+    assert delivery.announcement.player_facing_summary.startswith(
+        "Roll needed: Dagger attack"
+    )
+
+    rest = MoveContinuation(
+        mover_token="hero", travelled=("A1", "B1", "C1"), paused_at=1, triggers=()
+    )
+    with stack.factory() as s:
+        stack.sequences.checkpoint(
+            s,
+            sequence_id,
+            delivered=2,
+            turn_id=turn_id,
+            continuation=rest,
+            unreached=("opportunity_attack:creature:8:y",),
+        )
+        s.commit()
+    plan = json.loads(stack.sequence(story)["plan_json"])
+    assert plan["due"] is None and plan["delivered"] == 2
+    assert plan["unreached"] == ["opportunity_attack:creature:8:y"]
+    assert MoveContinuation.load(plan["continuation"]) == rest
+    assert len(stack.audit(story)) == 2  # nothing audited twice
+    # Without a due narration, a checkpoint that delivers nothing is refused.
+    with stack.factory() as s, pytest.raises(ActionSequenceIntegrityError):
+        stack.sequences.checkpoint(s, sequence_id, delivered=2, turn_id=turn_id)
+    # The pause now takes its answer.
+    assert stack.roll(dagger_attack, 15).pending_roll is not None

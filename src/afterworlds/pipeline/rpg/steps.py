@@ -558,24 +558,39 @@ class SequenceStart:
     pause: PlayerInputRequired
     #: The move the pause interrupted (issue #211 M2b2), if any.
     continuation: MoveContinuation | None = None
+    #: The later triggers that move can't reach from its pause (issue #211
+    #: M2b3): their attacks lapse before any die.
+    unreached: tuple[str, ...] = ()
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,
         as the player sees it, and no result."""
         roll = self.pause.roll
-        if isinstance(roll, RollInstructionSnapshot):
-            label = roll.display_label
-            summary = f"Roll needed: {label} ({player_expression(roll)})"
-        else:
-            decision = self.pause.decision
-            assert decision is not None
-            label = "Decision"
-            summary = f"Decision needed: {decision[0].prompt}"
-        return WriterAdjudicationView(
-            check_label=label,
-            visibility=RollVisibility.PLAYER,
-            player_facing_summary=summary,
+        decision = self.pause.decision
+        return announcement(
+            roll if isinstance(roll, RollInstructionSnapshot) else None,
+            None if decision is None else decision[0],
         )
+
+
+def announcement(
+    roll: RollInstructionSnapshot | None,
+    decision: MechanicalDecisionSnapshot | None,
+) -> WriterAdjudicationView:
+    """A pause's Writer view: the roll or decision the Sojourner is asked
+    for, as the player sees it, and no result."""
+    if roll is not None:
+        label = roll.display_label
+        summary = f"Roll needed: {label} ({player_expression(roll)})"
+    else:
+        assert decision is not None  # noqa: S101 — a pause asks one of them
+        label = "Decision"
+        summary = f"Decision needed: {decision.prompt}"
+    return WriterAdjudicationView(
+        check_label=label,
+        visibility=RollVisibility.PLAYER,
+        player_facing_summary=summary,
+    )
 
 
 def roll_view(

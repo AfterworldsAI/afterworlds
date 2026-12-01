@@ -193,11 +193,14 @@ def _replay(
     start: Any,
     dice: Any,
     option: str,
+    *,
+    unreached: frozenset[str] = frozenset(),
 ) -> tuple[list[Any], Any]:
     """Resume a paused Turn the way its sequence does: the dice it drew are
     served back, the pending decision is answered with *option*, and any
     later creature die comes from *dice*. Returns the records and the next
-    pause, if any."""
+    pause, if any. *unreached* are the later triggers the move can't reach
+    (issue #211 M2b3)."""
     service = _service(document, goblins)
     prepared = service.prepare_turn(_STORY_ID, HERO, list(start.proposals))
     snapshot, op, index = start.pause.decision
@@ -215,7 +218,7 @@ def _replay(
     )
     records = list(start.records)
     try:
-        service.resolve_turn(prepared, False, sequence, records)
+        service.resolve_turn(prepared, False, sequence, records, unreached=unreached)
     except PlayerInputRequired as pause:
         return records, pause
     return records, None
@@ -434,6 +437,37 @@ def test_a_checkpointed_hit_is_neither_spent_nor_folded_again(
     assert (got[1] is None) == (expected[1] is None)
     if got[1] is not None:
         assert got[1].decision[1:] == expected[1].decision[1:] == (1, 0)
+
+
+def test_a_later_attack_the_move_cannot_reach_lapses_before_its_die() -> None:
+    """Issue #211 M2b3: keeping going, the move can't reach the second
+    goblin's trigger (the hit before it left too little movement). Its
+    attack lapses with no die drawn and no Reaction spent; the Turn runs on
+    to its end."""
+    first, second, document, found, proposals = _two_goblins()
+    start = _adjudicate(
+        document,
+        [first, second],
+        proposals,
+        found,
+        _dice((18,), (3,)),
+        sequences=True,
+    ).sequence
+    assert start is not None
+    later = _dice((20,))
+    records, pause = _replay(
+        document,
+        [first, second],
+        start,
+        later,
+        "keep_going",
+        unreached=frozenset({found[1].trigger_id}),
+    )
+    assert pause is None and later.calls == []
+    _, lapsed, ended = records
+    assert json.loads(lapsed.modifiers_json).get("lapsed") == "not_triggered"
+    assert lapsed.reaction is None and lapsed.raw_rolls == ()
+    assert ended.turn_edge is not None and ended.turn_edge.kind == "end"
 
 
 def test_stopping_after_a_checkpointed_hit_lapses_the_rest() -> None:
