@@ -209,6 +209,11 @@ def test_the_rest_resolves_on_the_applied_state_and_nothing_is_applied_twice(
 
     dagger_damage = stack.roll(dagger_attack, 15).pending_roll
     assert dagger_damage is not None
+    # The projection starts from the live wolf, which already carries the
+    # checkpointed Club: it is not folded in a second time.
+    projected = json.loads(stack.sequence(story)["projected_state_json"])
+    assert projected[f"creature:{wolf}"]["hit_points"]["current"] == 1
+    assert json.loads(stack.sequence(story)["provisional_effects_json"]) == []
     paused = stack.roll(dagger_damage, 3)
     assert paused.pending_decision is not None
     ready = stack.sequences.submit_decision(
@@ -219,6 +224,12 @@ def test_the_rest_resolves_on_the_applied_state_and_nothing_is_applied_twice(
         )
     )
     assert ready.interaction_phase is RpgInteractionPhase.READY_FOR_NARRATION
+    dagger = ResolvedAdjudicationRecord.model_validate(
+        json.loads(stack.sequence(story)["records_json"])[2]
+    )
+    assert json.loads(stack.sequence(story)["provisional_effects_json"]) == [
+        e.model_dump(mode="json") for e in dagger.sheet_effects
+    ]
     result = stack.resume(story)
     assert result.disposition is PipelineDisposition.DELIVERED, result
 

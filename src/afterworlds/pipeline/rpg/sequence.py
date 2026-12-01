@@ -747,6 +747,7 @@ class ActionResolutionService:
             accumulated_provisional_effects=tuple(
                 SheetEffect.model_validate(x)
                 for e in events
+                if delivered_through is None or e.event_order > delivered_through
                 for x in json.loads(e.provisional_effects_json)
             ),
         )
@@ -1217,11 +1218,15 @@ class ActionResolutionService:
                 )
         row.records_json = _dump_records(records)
         row.unattached_json = _dump([[i, r.model_dump(mode="json")] for i, r in queue])
+        # A delivery checkpoint already applied the first ``plan.delivered``
+        # operations to the live state the run read (ADR-015b 15b-50): they
+        # are neither provisional nor projected again.
+        ahead = records[plan.delivered :]
         row.provisional_effects_json = _dump(
-            [e.model_dump(mode="json") for r in records for e in r.sheet_effects]
+            [e.model_dump(mode="json") for r in ahead for e in r.sheet_effects]
         )
         if projected is not None:
-            row.projected_state_json = _dump(_projected(projected, records))
+            row.projected_state_json = _dump(_projected(projected, ahead))
         row.resolved_steps_json = _dump(
             [
                 s.model_dump(mode="json")
