@@ -36,19 +36,21 @@ import json
 from collections import Counter
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from afterworlds.entitlement.enums import PipelinePassId
 from afterworlds.ingestion.mechanical.representation import ConditionKind
+from afterworlds.mapper import coords
 from afterworlds.models.context import AssembledContext
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
 from afterworlds.models.enums import DiceHandling, RollVisibility
 from afterworlds.models.rpg import (
     AdjudicationProposalOutput,
     ContestResolution,
+    CreatureMoveRef,
     DiceResult,
     EncounterEvent,
     ResolvedAdjudicationRecord,
@@ -113,6 +115,8 @@ from afterworlds.services.dnd5e_state.coordination import (
     EdgeRefused,
     StoredCoordination,
     apply_edge,
+    record_move,
+    spent_ft,
     take_reaction,
     take_use,
 )
@@ -128,6 +132,10 @@ if TYPE_CHECKING:
     from afterworlds.models.session import RpgSessionState
     from afterworlds.pipeline.provider._protocol import ProviderAdapter
     from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+    from afterworlds.pipeline.rpg.creature_moves import (
+        CreatureMovePlan,
+        CreatureMovePlanner,
+    )
     from afterworlds.pipeline.rpg.dice import DiceService
 
 # ---------------------------------------------------------------------------
@@ -145,7 +153,23 @@ _EDGE_OPERATIONS = ("begin_turn", "end_turn")
 #: Encounter operations (issue #211 M2), checked against the coordination's
 #: encounter state like edges.
 _ENCOUNTER_OPERATIONS = ("start_encounter", "end_encounter", "leave_encounter")
-_COORDINATED = (*_EDGE_OPERATIONS, *_ENCOUNTER_OPERATIONS)
+#: A GameMaster creature's move (issue #211 M2b3c1) spends its turn's
+#: movement, checked against the coordination like an edge.
+_MOVE = Operation.CREATURE_MOVE.value
+_COORDINATED = (*_EDGE_OPERATIONS, *_ENCOUNTER_OPERATIONS, _MOVE)
+#: The operations a Turn with a creature move may hold (issue #211 M2b3c1):
+#: a GameMaster creature's own turn, which never pauses for the Sojourner.
+_WITH_MOVES = frozenset(
+    {
+        _MOVE,
+        Operation.CREATURE_ATTACK.value,
+        Operation.CREATURE_SAVE_EFFECT.value,
+        "begin_turn",
+        "end_turn",
+        "end_encounter",
+        "leave_encounter",
+    }
+)
 
 
 def _coordinated(proposal: RollProposal) -> bool:
@@ -164,6 +188,8 @@ def _ledger(
     subjects: dict[tuple[str, str], TurnSubject],
     openers: dict[int, tuple[SubjectReference, str]],
     delivered: int = 0,
+    planner: CreatureMovePlanner | None = None,
+    plans: dict[int, CreatureMovePlan] | None = None,
 ) -> TurnCoordination:
     """*document* after the proposals' actor-turn edges and action/once-per-
     turn uses, in order, or a typed refusal for the first that is not legal
@@ -171,7 +197,11 @@ def _ledger(
 
     The first *delivered* operations were applied by a delivery checkpoint
     (ADR-015b 15b-50): *document* already holds their edges, uses and
-    Reactions, so they are not spent again, only remembered."""
+    Reactions, so they are not spent again, only remembered.
+
+    Each ``creature_move`` is planned on the map here by *planner*, with the
+    movement its turn has spent so far, and its plan put in *plans* by
+    index (issue #211 M2b3c1)."""
     begun = started = False
     for index, proposal in enumerate(proposals):
         if index < delivered:
@@ -201,6 +231,10 @@ def _ledger(
         if creature is not None and creature.follows_up:
             creature_attacks.check_follow_up(proposals, index, actor, subjects)
         document = _spend(document, proposal, actor, subjects, index, openers)
+        if proposal.operation == _MOVE:
+            document = _planned_move(
+                document, proposal, index, subjects, planner, plans
+            )
         if creature is not None and proposal.reaction_to is not None:
             reactor = SubjectReference(
                 kind=creature.attacker.kind, subject_id=creature.attacker.subject_id
@@ -223,6 +257,120 @@ def _ledger(
             raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, str(exc)) from exc
         begun = begun or kind == "begin"
     return document
+
+
+def _move_ref(plan: CreatureMovePlan) -> CreatureMoveRef:
+    out = plan.outcome
+    return CreatureMoveRef(
+        mover=SubjectRef(kind="creature", subject_id=plan.mover.subject_id),
+        token_id=plan.token_id,
+        travelled=tuple(coords.label(s) for s in out.travelled),
+        movement_spent_ft=out.movement_spent_ft,
+        distance_ft=out.distance_ft,
+        dash=out.dash,
+        disengage=out.disengage,
+        stopped_by=out.stopped_by,
+    )
+
+
+def _use_refs(spent: list[economy.Use]) -> list[TurnUseRef]:
+    return [
+        TurnUseRef(
+            by=SubjectRef(kind=u.by.kind, subject_id=u.by.subject_id),  # type: ignore[arg-type]
+            key=u.key,
+        )
+        for u in spent
+    ]
+
+
+def _planned_move(
+    document: TurnCoordination,
+    proposal: RollProposal,
+    index: int,
+    subjects: dict[tuple[str, str], TurnSubject],
+    planner: CreatureMovePlanner | None,
+    plans: dict[int, CreatureMovePlan] | None,
+) -> TurnCoordination:
+    """*document* after the ``creature_move`` at *index* spends its movement,
+    planned on the map before any die (issue #211 M2b3c1)."""
+    move = proposal.creature_move
+    if move is None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION, "creature_move names no move"
+        )
+    if planner is None or plans is None:
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "a creature moves on the scene's map, and no map is read this Turn",
+        )
+    creature = subjects.get((move.mover.kind, str(move.mover.subject_id)))
+    if not isinstance(creature, TurnCreature):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION, "creature_move moves a creature"
+        )
+    ref = SubjectReference(kind="creature", subject_id=creature.subject_id)
+    try:
+        spent = spent_ft(document, ref)
+    except EdgeRefused as exc:
+        raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, str(exc)) from exc
+    if spent is None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "a creature moves on the map on its turn in an encounter",
+        )
+    plan = planner(move, creature, spent, document, tuple(plans.values()))
+    plans[index] = plan
+    try:
+        document, _ = record_move(document, ref, plan.outcome.movement_spent_ft)
+    except EdgeRefused as exc:
+        raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, str(exc)) from exc
+    return document
+
+
+def _moves_alone(
+    prepared: PreparedTurn,
+    adapter: D20RulesSystemAdapter,
+    player_rolls: bool,
+    triggers: tuple[reactions.OpportunityTrigger, ...],
+) -> None:
+    """A Turn with a creature move is a GameMaster creature's own turn that
+    never pauses for the Sojourner (issue #211 M2b3c1): its operations are
+    the creature's turn edges, attacks and effects, and none asks for a die
+    or decision of theirs. A move the Sojourner's own move interrupts is
+    refused, as their Opportunity Attack comes with M2b3c2."""
+    if not prepared.moves:
+        return
+    if triggers:
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "a creature moves in a Turn whose move triggers Opportunity "
+            "Attacks; the creature's turn comes in a later Turn",
+        )
+    sheet, subjects = prepared.sheet, prepared.subjects
+    actor = ("character", str(sheet.subject_id))
+    for proposal in prepared.proposals:
+        if proposal.operation not in _WITH_MOVES or proposal.reaction_to:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{proposal.operation!r} can't share a Turn with a creature's "
+                "move yet: a creature's move comes with its own turn's edges, "
+                "attacks and effects only",
+            )
+        if not player_rolls:
+            continue
+        ref = proposal.subject
+        own_turn = (
+            proposal.operation == "begin_turn"
+            and ref is not None
+            and (ref.kind, str(ref.subject_id)) == actor
+        )
+        if own_turn or actor in adapter.savers(proposal, sheet, subjects):
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{proposal.check_label!r} could ask the Sojourner for a die, "
+                "and a Turn with a creature's move doesn't pause yet; it "
+                "comes in a later Turn",
+            )
 
 
 def _lapses(
@@ -550,6 +698,8 @@ class PreparedTurn:
     coordination: StoredCoordination | None
     discovery: tuple[UUID, frozenset[tuple[str, str, int]]] | None
     openers: dict[int, tuple[SubjectReference, str]]
+    #: Each ``creature_move``'s plan on the map, by index (issue #211 M2b3c1).
+    moves: dict[int, CreatureMovePlan] = field(default_factory=dict)
 
     def reads(self) -> dict[str, Any]:
         """What the turn's work rests on, canonically: every subject's
@@ -644,6 +794,8 @@ class RpgAdjudicationPassService:
         originating_turn_id: UUID,
         sequences: bool = False,
         triggers: tuple[reactions.OpportunityTrigger, ...] = (),
+        creature_moves: CreatureMovePlanner | None = None,
+        gamemaster_map: str | None = None,
     ) -> AdjudicationPassResult:
         """Execute one adjudication pass and return a typed result.
 
@@ -666,6 +818,12 @@ class RpgAdjudicationPassService:
         answer, or their own saving throw) starts a sequence that holds the
         rest of the move (issue #211 M2b2).
 
+        *creature_moves* plans each ``creature_move`` on the scene's map
+        before any die, and *gamemaster_map* is the map as it truly is, shown
+        to the GameMaster alone (issue #211 M2b3c1). Without a planner a
+        creature move is refused. The result's ``creature_moves`` holds the
+        plans, in order, for the caller to stage.
+
         *sequences* says whether the caller can persist a sequence (its
         action-resolution service is wired). Without one the pass behaves as
         in CRD Issue 15c: a proposal the dice handling hands to the player is
@@ -683,7 +841,7 @@ class RpgAdjudicationPassService:
             if self._scene_loader is not None
             else None
         )
-        request = self._render(built_context, scene)
+        request = self._render(built_context, scene, gamemaster_map)
 
         try:
             result = provider.call(request)
@@ -762,7 +920,26 @@ class RpgAdjudicationPassService:
         )
         mover = SubjectReference(kind="character", subject_id=sheet.subject_id)
         proposals = reactions.decisions(proposals, triggers, mover)
-        prepared = self.prepare_turn(story_id, sheet, proposals, decisions=sequences)
+        prepared = self.prepare_turn(
+            story_id,
+            sheet,
+            proposals,
+            decisions=sequences,
+            creature_moves=creature_moves,
+        )
+        _moves_alone(
+            prepared,
+            self._adapter,
+            session_state.dice_handling is DiceHandling.PLAYER_ROLLS,
+            triggers,
+        )
+        usage = usage.model_copy(
+            update={
+                "creature_moves": tuple(
+                    prepared.moves[i] for i in sorted(prepared.moves)
+                )
+            }
+        )
         if triggers:
             return self._interrupted(
                 usage, prepared, session_state, dice_service, mover, sequences
@@ -798,6 +975,11 @@ class RpgAdjudicationPassService:
                 prepared, session_state.gm_cheating, dice, records
             )
         except PlayerInputRequired as pause:
+            if prepared.moves:
+                raise PreflightGapError(
+                    "a Turn with a creature's move paused for the Sojourner, "
+                    "which its preflight refuses"
+                ) from pause
             start = SequenceStart(
                 sequence_id=dice.sequence_id,
                 proposals=tuple(prepared.proposals),
@@ -934,6 +1116,7 @@ class RpgAdjudicationPassService:
         *,
         decisions: bool = True,
         delivered: int = 0,
+        creature_moves: CreatureMovePlanner | None = None,
     ) -> PreparedTurn:
         """Read every subject the proposals name and check every proposal
         before any die is rolled (CRD Issues 2b, 15c). Dice-free and
@@ -949,7 +1132,10 @@ class RpgAdjudicationPassService:
         applied (ADR-015b 15b-50). Their effects, uses, Reactions and
         expenditure are in the state read, so they are not checked or spent
         again; their subjects are still read, so the sequence rests on the
-        same reads."""
+        same reads.
+
+        *creature_moves* plans each ``creature_move`` (issue #211 M2b3c1);
+        a Turn that holds one never pauses, so it is never delivered."""
         subjects = self._load_subjects(story_id, sheet, proposals)
         coordination = self._load_coordination(story_id, proposals)
         discovery = None
@@ -972,9 +1158,19 @@ class RpgAdjudicationPassService:
                 "these operations spend the actor's turn, and no turn "
                 "coordination is read",
             )
+        moves: dict[int, CreatureMovePlan] = {}
+        if delivered and any(p.operation == _MOVE for p in proposals):
+            raise PreflightGapError("a creature's move was held by a sequence")
         if coordination is not None:
             _ledger(
-                coordination.document, proposals, sheet, subjects, openers, delivered
+                coordination.document,
+                proposals,
+                sheet,
+                subjects,
+                openers,
+                delivered,
+                creature_moves,
+                moves,
             )
         ahead = proposals[delivered:]
         self._limited_uses(ahead, subjects)
@@ -1005,7 +1201,7 @@ class RpgAdjudicationPassService:
         possible: dict[tuple[str, str], set[ConditionKind]] = {}
         moved: set[tuple[str, str]] = set()
         changed: set[tuple[str, str]] = set()
-        for proposal in ahead:
+        for offset, proposal in enumerate(ahead):
             # Whether a subject is dying, knocked out or has a recovery
             # instance is not monotone like conditions: an earlier operation
             # of this turn can falsify it after its dice. Such an operation
@@ -1019,6 +1215,17 @@ class RpgAdjudicationPassService:
                     "zero-HP state, which an earlier operation of this turn can "
                     "change; it needs a later turn",
                 )
+            if proposal.creature_move is not None:
+                mover = proposal.creature_move.mover
+                mover_key: tuple[str, str] = (mover.kind, str(mover.subject_id))
+                if mover_key in changed or mover_key in possible or mover_key in moved:
+                    # Its plan priced it as the Turn read it.
+                    raise AdjudicationRefusal(
+                        RefusalKind.INVALID_SELECTION,
+                        f"{proposal.check_label!r} moves {mover.kind} "
+                        f"{mover.subject_id}, which an earlier operation of this "
+                        "turn can change; its move needs a later turn",
+                    )
             changed |= self._adapter.lifecycle_changes(proposal)
             spatial = self._adapter.spatial_subjects(proposal, sheet)
             if self._adapter.savers(proposal, sheet, subjects):
@@ -1033,6 +1240,13 @@ class RpgAdjudicationPassService:
                     "operation of this turn can move; they need a later turn",
                 )
             moved |= self._adapter.moved_subjects(proposal)
+            plan = moves.get(delivered + offset)
+            if plan is not None and plan.outcome.status != "completed":
+                # It ran into a party member it didn't know of (issue #211
+                # M2b3c1) and stands short of where the GameMaster meant it
+                # to: what later operations state about where it is was
+                # judged on the planned route, so they need a later Turn.
+                moved.add(("creature", str(plan.mover.subject_id)))
             view, view_subjects = with_possible(sheet, subjects, possible)
             try:
                 self._adapter.require_supported(proposal, view, view_subjects)
@@ -1058,6 +1272,7 @@ class RpgAdjudicationPassService:
             coordination=coordination,
             discovery=discovery,
             openers=openers,
+            moves=moves,
         )
 
     def resolve_turn(
@@ -1124,6 +1339,21 @@ class RpgAdjudicationPassService:
                 continue
             if index < done:
                 record = records[index]
+            elif index in prepared.moves:
+                plan = prepared.moves[index]
+                record = self._adapter.move_record(
+                    proposal,
+                    current_subjects,
+                    _move_ref(plan),
+                    gm_cheating,
+                    seen=plan.seen_from or plan.seen_to,
+                )
+                if document is not None:
+                    spent = _uses(document, proposal, current, subjects, index, openers)
+                    record = record.model_copy(
+                        update={"turn_uses": tuple(_use_refs(spent))}
+                    )
+                records.append(record)
             else:
                 record, skipped = self._resolve_one(
                     proposal,
@@ -1168,6 +1398,15 @@ class RpgAdjudicationPassService:
                         ),
                         use.key,
                     )
+            if record.creature_move is not None and document is not None:
+                moved_by = record.creature_move.mover
+                document, _ = record_move(
+                    document,
+                    SubjectReference(
+                        kind=moved_by.kind, subject_id=moved_by.subject_id
+                    ),
+                    record.creature_move.movement_spent_ft,
+                )
             if record.encounter_event is not None and document is not None:
                 document, _ = encounters.apply(document, record.encounter_event)
             taken = record.reaction is not None and record.reaction.taken
@@ -1281,6 +1520,8 @@ class RpgAdjudicationPassService:
         refs: dict[tuple[str, str], SubjectRef] = {}
         for proposal in proposals:
             named = [proposal.subject]
+            if proposal.creature_move is not None:
+                named.append(proposal.creature_move.mover)
             weapon, creature = proposal.weapon_attack, proposal.creature_attack
             area = proposal.creature_save_effect
             if weapon is not None:
@@ -1476,7 +1717,10 @@ class RpgAdjudicationPassService:
     # -----------------------------------------------------------------------
 
     def _render(
-        self, built_context: AssembledContext, scene: str | None = None
+        self,
+        built_context: AssembledContext,
+        scene: str | None = None,
+        gamemaster_map: str | None = None,
     ) -> ProviderCallRequest:
         """Render AssembledContext into a ProviderCallRequest.
 
@@ -1494,6 +1738,10 @@ class RpgAdjudicationPassService:
         if scene:
             # After the shared stable prefix, which it never changes.
             rendered_blocks.append(RenderedBlock(text=scene))
+        if gamemaster_map:
+            # The map as it truly is (issue #211 M2b3c1): the GameMaster's
+            # alone, never in the ledger the Writer shares.
+            rendered_blocks.append(RenderedBlock(text=gamemaster_map))
 
         vs = built_context.volatile_suffix
         for turn in vs.recent_turns:

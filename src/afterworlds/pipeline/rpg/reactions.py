@@ -69,6 +69,8 @@ __all__ = [
     "OpportunityTrigger",
     "creature_tokens",
     "decisions",
+    "eligible_reaches",
+    "leaves_reach",
     "material",
     "opportunity_triggers",
     "stopped_by",
@@ -216,6 +218,27 @@ def _gap(mover: Token, anchor: Square, token: Token) -> int | None:
     if not gaps or any(g is None for g in gaps):
         return None
     return min(g for g in gaps if g is not None)
+
+
+def eligible_reaches(creature: TurnCreature) -> list[int]:
+    """The reach of each melee attack *creature* could make an Opportunity
+    Attack with (none for a familiar)."""
+    return [_reach(a) for a in _eligible(creature)]
+
+
+def leaves_reach(
+    travelled: tuple[Square, ...], mover: Token, token: Token, reach_ft: int
+) -> bool:
+    """Whether the move along *travelled* (the mover's anchor squares) leaves
+    *reach_ft* of *token* at any step: from within it to beyond it. A gap
+    that can't be measured counts as leaving, so a doubt refuses."""
+    for a, b in zip(travelled, travelled[1:], strict=False):
+        da, db = _gap(mover, a, token), _gap(mover, b, token)
+        if da is None or db is None:
+            return True
+        if da <= reach_ft < db:
+            return True
+    return False
 
 
 def _crossings(

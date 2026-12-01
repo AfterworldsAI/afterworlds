@@ -1283,6 +1283,21 @@ def _leg(
     return line  # refused at Send with a player-safe reason
 
 
+def route_through(
+    known: Snapshot,
+    profile: MoverProfile,
+    rules: MovementRules,
+    so_far: tuple[Square, ...],
+    goal: Square,
+) -> tuple[Square, ...]:
+    """The squares from the end of *so_far* to *goal* that a mover takes,
+    judged on *known*: the straight line when it walks, else the cheapest
+    route the mover can reach it by, else the line (refused when walked).
+    The same query a destination named in words uses (issue #211 M2b3c1
+    fills a GameMaster creature's route between the squares it names)."""
+    return _leg(known, profile, rules, so_far, goal)
+
+
 # -- resolution ------------------------------------------------------------
 
 
@@ -1630,6 +1645,7 @@ __all__ = [
     "profile_from_state",
     "resolve",
     "route_from_words",
+    "route_through",
     "squeeze_effects",
     "walk",
 ]

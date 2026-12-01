@@ -1120,6 +1120,17 @@ that may be several Turns away. So, for a sequence that carries a move continuat
 A sequence with no continuation and no Reaction has no checkpoint before its final delivery, so every
 sequence Groups 1 to 17 describe behaves exactly as today.
 
+**Decision (15b-51): what a GameMaster-controlled creature knows when it moves (Owner, 2026-12-01).**
+A GameMaster-controlled creature moving on the map knows the terrain of its own domain: it plans its
+route with hidden pits and the like known to it. It does not know where the party's members are, or
+what they are doing, unless it has seen, heard or scented them. In the Owner's words: "the DM must
+play monsters with that homefield advantage but without allowing them to be omniscient about player
+position and action (unless seen, heard, or scented)." Perceiving them is the GameMaster's judgment,
+which a creature's move records (the party's tokens it is aware of); the mapper never leaks the
+others into its route. A party member it did not know of stops it where it runs into them, as a
+hidden creature stops the Sojourner's own move. The GameMaster's own view of the map stays complete,
+since adjudicating perception is the GameMaster's (issue #211 M2b3c1).
+
 **Parity.** Given the same inputs and dice seeds, play with the map view open and closed produces
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.
 

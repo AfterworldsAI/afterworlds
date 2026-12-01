@@ -367,6 +367,40 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " the area, also named in enemies_in_area)."
                             ),
                         },
+                        "creature_move": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "mover": _SUBJECT_SCHEMA,
+                                        "route": {
+                                            "type": "array",
+                                            "items": {"type": "string"},
+                                            "minItems": 1,
+                                        },
+                                        "dash": {"type": "boolean"},
+                                        "disengage": {"type": "boolean"},
+                                        "aware_of": {
+                                            "type": "array",
+                                            "items": {"type": "string"},
+                                        },
+                                    },
+                                    "required": ["mover", "route"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For creature_move: a creature you control, in"
+                                " its own turn, and the squares from the"
+                                " GameMaster map its route passes through, in"
+                                " order (code fills the steps between). dash"
+                                " and disengage take its action. aware_of: the"
+                                " token ids of the party's members the creature"
+                                " has seen, heard or scented; it moves knowing"
+                                " the terrain, but not where anyone else is."
+                            ),
+                        },
                         "contest": {
                             "oneOf": [
                                 {

@@ -1,0 +1,331 @@
+"""A GameMaster creature's move on the map (issue #211 M2b3c1, ADR-015b
+Group 18).
+
+The GameMaster names the creature and the squares its route passes through
+(``creature_move``); code does the rest before any die of the Turn:
+
+* the creature is priced from its own template and state: its walking,
+  swimming and climbing Speeds and Strength as its stat block prints them,
+  its size, and its conditions read through its exact authority (Speed 0,
+  Exhaustion, Prone's crawling). A creature whose recorded state changes a
+  Speed, or with an effect in force this does not execute, is refused rather
+  than guessed;
+* the route is filled between the named squares by the same deterministic
+  route query a Sojourner's words use, and walked by the same code. The
+  creature knows its terrain, hidden pits included, but not where the
+  party's members are unless the GameMaster says it has seen, heard or
+  scented them (``aware_of``; Owner, 2026-12-01): one it doesn't know of
+  stops it where it runs into them. No die is rolled; a route that needs one
+  is refused;
+* the movement counts against the creature's turn in the encounter (15b-48)
+  and Dash or Disengage takes its action (``glossary.dash``,
+  ``glossary.disengage``).
+
+A route that would let an opposing combatant make an Opportunity Attack is
+refused (:func:`provokers`), unless the creature Disengages: the reactor's
+side of that is the Sojourner's own Reaction (M2b3c2). Familiars and summons
+on the party's side move with the Sojourner, never as the GameMaster's
+creature.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Protocol
+
+from afterworlds.ingestion.mechanical.representation import (
+    AbilityScore,
+    ConditionKind,
+    CreatureAbilityScoreFact,
+    CreatureSizeFact,
+    CreatureSpeedFact,
+    MovementMode,
+    RangeClass,
+    WeaponProperty,
+)
+from afterworlds.mapper import coords
+from afterworlds.mapper.models import Snapshot, Square, Token
+from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
+from afterworlds.models.rpg import CreatureMoveSelection, DiceResult
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.dice import RollRequest
+from afterworlds.pipeline.rpg.movement import (
+    EFFECT_HELD,
+    MovementRules,
+    MoveOutcome,
+    MoverProfile,
+    RulesChanged,
+    load_rules,
+    lookup_from_index,
+    under_conditions,
+)
+from afterworlds.services.dnd5e_state.coordination import reaction_spent
+from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
+
+if TYPE_CHECKING:
+    from afterworlds.pipeline.rpg.spatial_turn import SceneTurn
+
+__all__ = [
+    "CreatureMovePlan",
+    "CreatureMovePlanner",
+    "NoDice",
+    "price_creature",
+    "provokers",
+    "reach_of",
+    "waypoints",
+]
+
+#: Reviewed effects that never change Speed (the Sap and Vex masteries).
+_NOT_SPEED = frozenset({"equipment.weapons.sap", "equipment.weapons.vex"})
+#: The reach of a melee attack that prints none (``glossary.reach``).
+_DEFAULT_REACH_FT = 5
+#: A melee weapon with the Reach property adds 5 feet (``equipment.weapons.reach``).
+_REACH_WEAPON_FT = 10
+
+
+def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
+    return AdjudicationRefusal(kind, detail)
+
+
+@dataclass(frozen=True)
+class CreatureMovePlan:
+    """One ``creature_move`` settled before any die: the scene it walks on
+    (the map as the Turn's earlier moves leave it) and its outcome."""
+
+    mover: SubjectReference
+    token_id: str
+    scene: SceneTurn
+    outcome: MoveOutcome
+    #: *scene* as the move leaves it: the next creature move walks on it.
+    after: SceneTurn
+    #: Whether the party sees the creature where it starts, and where it ends.
+    seen_from: bool
+    seen_to: bool
+
+
+class CreatureMovePlanner(Protocol):
+    """Plans one ``creature_move`` (spatial_turn wires it): *creature* read
+    for the Turn, *spent_ft* the movement it already spent in its turn,
+    *document* the encounter as the Turn's earlier operations leave it and
+    *before* the Turn's earlier creature moves. Raises
+    :class:`AdjudicationRefusal`; changes nothing."""
+
+    def __call__(
+        self,
+        selection: CreatureMoveSelection,
+        creature: TurnCreature,
+        spent_ft: int,
+        document: TurnCoordination,
+        before: tuple[CreatureMovePlan, ...],
+    ) -> CreatureMovePlan: ...
+
+
+class NoDice:
+    """The dice a creature's move walks with: it rolls none. A route whose
+    walk asks for a die (a fall) is refused before any die of the Turn."""
+
+    def _refused(self) -> AdjudicationRefusal:
+        return _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "this creature's route needs a die (a fall), and a creature's move "
+            "rolls none yet; choose a route that keeps it on its feet",
+        )
+
+    def roll(self, expression: str) -> DiceResult:
+        raise self._refused()
+
+    def roll_described(self, expression: str, request: RollRequest) -> DiceResult:
+        raise self._refused()
+
+
+def _template_facts(creature: TurnCreature) -> list[object]:
+    from afterworlds.pipeline.rpg.defense import facts_of, template
+
+    assert creature.index is not None
+    return facts_of(creature.index, template(creature))
+
+
+def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]:
+    """*creature*'s movement profile and rules from its stat block and state,
+    limited by its conditions, or a typed refusal. The token id is filled in
+    by the caller."""
+    who = f"creature {creature.subject_id}"
+    if creature.index is None:
+        raise _refuse(RefusalKind.MISSING_AUTHORITY, f"{who} has no authority read")
+    if not creature.ready:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"{who}'s recorded state is not ready for its binding",
+        )
+    state = creature.stored.state
+    if state.speeds is not None:
+        # A recorded Speed differs from the template (a Chain Master's
+        # familiar): whether it replaces or adds to the printed one is not
+        # executed here.
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{who} records its own Speeds, which a creature's move does not "
+            "price yet",
+        )
+    hp = state.hit_points
+    if hp is None:
+        raise _refuse(RefusalKind.MISSING_STATE, f"{who} records no Hit Points")
+    if hp.current <= 0:
+        raise _refuse(RefusalKind.INVALID_SELECTION, f"{who} has 0 Hit Points")
+    if any(a.ability is AbilityScore.STRENGTH for a in state.ability_adjustments or ()):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{who}'s Strength is adjusted, which a creature's jump does not "
+            "price yet",
+        )
+    facts = _template_facts(creature)
+    speeds: dict[MovementMode, int] = {}
+    for f in facts:
+        if isinstance(f, CreatureSpeedFact):
+            if f.mode in speeds:
+                raise _refuse(
+                    RefusalKind.MISSING_AUTHORITY,
+                    f"{who}'s stat block prints two {f.mode.value} Speeds",
+                )
+            speeds[f.mode] = f.feet
+    walk = speeds.get(MovementMode.WALK, 0)
+    if walk <= 0:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{who} has no walking Speed, and only walking, climbing and "
+            "swimming are priced",
+        )
+    strength = [
+        f
+        for f in facts
+        if isinstance(f, CreatureAbilityScoreFact)
+        and f.ability is AbilityScore.STRENGTH
+    ]
+    if len(strength) != 1:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY, f"{who} prints no single Strength row"
+        )
+    sizes = [s for f in facts if isinstance(f, CreatureSizeFact) for s in f.sizes]
+    if len(sizes) != 1:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{who}'s stat block prints no single size",
+        )
+    profile = MoverProfile(
+        token_id=str(creature.subject_id),
+        walk_ft=walk,
+        strength=strength[0].score,
+        size=sizes[0].value,
+        swim_ft=speeds.get(MovementMode.SWIM, 0),
+        climb_ft=speeds.get(MovementMode.CLIMB, 0),
+    )
+    try:
+        limited = under_conditions(profile, creature)
+    except RulesChanged as exc:
+        raise _refuse(RefusalKind.INCOMPATIBLE_CERTIFICATION, str(exc)) from exc
+    if limited is None:
+        raise _refuse(
+            RefusalKind.MISSING_STATE, f"{who}'s conditions could not be read"
+        )
+    if any(e.source.record_key not in _NOT_SPEED for e in state.active_effects or ()):
+        # A spell or feature in effect may change Speed and is not executed.
+        limited = replace(limited, held=EFFECT_HELD)
+    return limited, load_rules(lookup_from_index(creature.index))
+
+
+def waypoints(selection: CreatureMoveSelection, start: Square) -> tuple[Square, ...]:
+    """The squares the GameMaster names, parsed; the creature's own square
+    may lead them."""
+    try:
+        named = tuple(coords.parse(label) for label in selection.route)
+    except ValueError as exc:
+        raise _refuse(RefusalKind.INVALID_SELECTION, str(exc)) from exc
+    if named and named[0] == start:
+        named = named[1:]
+    if not named:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "the route names no square beyond where the creature stands",
+        )
+    return named
+
+
+def _has(subject: TurnSubject, kind: ConditionKind) -> bool:
+    from afterworlds.pipeline.rpg.conditions import effective
+
+    assert subject.index is not None
+    return any(e.condition is kind for e in effective(subject, subject.index))
+
+
+def reach_of(subject: TurnSubject) -> int | None:
+    """The farthest an Opportunity Attack of *subject* reaches, or ``None``
+    when it has none (a familiar, a creature with no executable melee
+    attack). A character reaches 10 feet when it carries a melee weapon with
+    the Reach property, since which weapon it holds is stated per attack;
+    otherwise 5 (an Unarmed Strike)."""
+    if isinstance(subject, TurnCreature):
+        from afterworlds.pipeline.rpg.reactions import eligible_reaches
+
+        reaches = eligible_reaches(subject)
+        return max(reaches) if reaches else None
+    from afterworlds.pipeline.rpg.attacks import _weapon
+
+    assert subject.index is not None
+    reach = _DEFAULT_REACH_FT
+    for item in subject.items:
+        if not item.record_key.startswith("equipment.weapons."):
+            continue
+        try:
+            weapon = _weapon(subject.index, item)
+        except AdjudicationRefusal:
+            continue
+        if (
+            weapon.range_class is RangeClass.MELEE
+            and WeaponProperty.REACH in weapon.properties
+        ):
+            reach = _REACH_WEAPON_FT
+    return reach
+
+
+def provokers(
+    snap: Snapshot,
+    *,
+    mover: Token,
+    travelled: tuple[Square, ...],
+    document: TurnCoordination,
+    reactors: Iterable[tuple[Token, SubjectReference, TurnSubject]],
+) -> list[str]:
+    """The tokens among *reactors* whose reach the move along *travelled*
+    leaves: each is in the encounter's Initiative order, on another side,
+    with its Reaction unspent, not dead, Incapacitated or Blinded, and has a
+    melee reach. Sight is not judged: a route that might provoke is refused,
+    never guessed through."""
+    from afterworlds.pipeline.rpg.reactions import leaves_reach
+
+    encounter = document.encounter
+    if encounter is None or len(travelled) < 2:
+        return []
+    order = {e.subject for e in encounter.order}
+    out: list[str] = []
+    for token, ref, subject in reactors:
+        if token.token_id == mover.token_id or token.side == mover.side:
+            continue
+        if token.square is None or ref not in order or reaction_spent(document, ref):
+            continue
+        death = subject.stored.state.death_state
+        if death is not None and death.dead:
+            continue
+        hp = subject.stored.state.hit_points
+        if hp is not None and hp.current <= 0:
+            continue  # unconscious or dying: Incapacitated
+        if _has(subject, ConditionKind.INCAPACITATED) or _has(
+            subject, ConditionKind.BLINDED
+        ):
+            continue
+        reach = reach_of(subject)
+        if reach is None:
+            continue
+        if leaves_reach(travelled, mover, token, reach):
+            out.append(token.token_id)
+    return out

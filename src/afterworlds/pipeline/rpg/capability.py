@@ -56,8 +56,10 @@ __all__ = [
 #: Opportunity Attack on the Sojourner's move is a ``creature_attack`` that
 #: takes a code-checked trigger, and ``decline_reaction`` declines one; the
 #: creature attack's fingerprint moves with the Reaction procedure.
-MANIFEST_VERSION = "15b-manifest-7"
-ADAPTER_VERSION = "15b-d20-7"
+#: Issue #211 M2b3c1 (ADR-015b Group 18): ``creature_move`` walks a GameMaster
+#: creature over the map on its own turn. No other governing set moved.
+MANIFEST_VERSION = "15b-manifest-8"
+ADAPTER_VERSION = "15b-d20-8"
 
 
 class RefusalKind(StrEnum):
@@ -106,6 +108,7 @@ class Operation(StrEnum):
     END_ENCOUNTER = "end_encounter"
     LEAVE_ENCOUNTER = "leave_encounter"
     DECLINE_REACTION = "decline_reaction"
+    CREATURE_MOVE = "creature_move"
 
 
 class CapabilityStatus(StrEnum):
@@ -661,6 +664,23 @@ MANIFEST: dict[Operation, Capability] = {
         ),
         fingerprint="748b556e71bca9d2caac0cab17d8edd1d5d1b797239380f212dd3c92fe9a41c1",  # noqa: E501  # pragma: allowlist secret
     ),
+    Operation.CREATURE_MOVE: Capability(
+        Operation.CREATURE_MOVE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "a creature the GameMaster controls, on its own turn in the "
+            "encounter, and the squares its route passes through; Dash and "
+            "Disengage when it takes them"
+        ),
+        effects=(
+            "the route walked in code with the map as it truly is, priced by "
+            "the creature's template Speeds and conditions, no die rolled; its "
+            "token moved, its movement spent and its action spent for Dash or "
+            "Disengage. A route that would draw an Opportunity Attack is "
+            "refused"
+        ),
+        fingerprint="a11ef310b410f4934ecfd4ed427a06d35263b22c2a55a9bb2ead4be0654cfb1c",  # noqa: E501  # pragma: allowlist secret
+    ),
 }
 
 #: Explicit exclusions (unsupported capability, never coverage).
@@ -682,9 +702,12 @@ EXCLUSIONS: tuple[str, ...] = (
     "ammunition recovery after a fight (the source rule is kept, not executed)",
     # Issue #211 M2b executes a GameMaster creature's Opportunity Attack on
     # the Sojourner's ordinary move; the rest of ADR-015b Group 18 follows.
+    # M2b3c1 moves GameMaster creatures but refuses a move that provokes.
     "Reactions other than a GameMaster creature's Opportunity Attack on the "
     "Sojourner's move (the Sojourner's own, Ready, spell and feature "
     "Reactions), and acting after an interrupted move in the same Turn",
+    "a GameMaster creature's move that would draw an Opportunity Attack, and "
+    "a creature move in a Turn that pauses for the Sojourner",
 )
 
 
@@ -712,6 +735,14 @@ class Certificate:
             "override_set_uuid": str(self.override_set_uuid),
             "fingerprint": self.fingerprint,
         }
+
+
+def _movement_procedure() -> tuple[tuple[str, str], ...]:
+    """The movement rules a move walks by (pipeline/rpg/movement.py), once
+    each; imported late because movement reads this module's refusals."""
+    from afterworlds.pipeline.rpg.movement import CITATIONS
+
+    return tuple(dict.fromkeys(CITATIONS.values()))
 
 
 def _governing(
@@ -761,6 +792,11 @@ def _governing(
         Operation.END_ENCOUNTER: _ENCOUNTER_END_PROCEDURE,
         Operation.LEAVE_ENCOUNTER: _ENCOUNTER_END_PROCEDURE,
         Operation.DECLINE_REACTION: _REACTION_PROCEDURE,
+        Operation.CREATURE_MOVE: (
+            *_movement_procedure(),
+            *_REACTION_PROCEDURE,
+            *_ECONOMY_PROCEDURE,
+        ),
     }.get(operation, ())
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):

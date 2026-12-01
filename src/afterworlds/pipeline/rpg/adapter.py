@@ -36,6 +36,7 @@ from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import (
+    CreatureMoveRef,
     EncounterEvent,
     ReactionRef,
     ResolvedAdjudicationRecord,
@@ -139,6 +140,47 @@ def _decline_subject(
     return proposal.subject
 
 
+def _move_subject(
+    proposal: RollProposal, subjects: dict[tuple[str, str], TurnSubject]
+) -> TurnCreature:
+    """The creature a ``creature_move`` moves, read for this turn, with the
+    operation certified under its binding (issue #211 M2b3c1). Its route is
+    the service's to plan on the map."""
+    sel = proposal.creature_move
+    if sel is None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION, "creature_move names no move"
+        )
+    if proposal.subject is not None or any(
+        getattr(proposal, name) is not None
+        for name in (
+            "weapon_attack",
+            "creature_attack",
+            "creature_save_effect",
+            "contest",
+            "encounter",
+        )
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "creature_move names its mover and route only",
+        )
+    creature = subjects.get((sel.mover.kind, str(sel.mover.subject_id)))
+    if sel.mover.kind != "creature" or not isinstance(creature, TurnCreature):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "creature_move moves a creature the GameMaster controls; the "
+            "Sojourner moves on the map",
+        )
+    if creature.index is None:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE, f"creature {sel.mover.subject_id} was not read"
+        )
+    certify(Operation.CREATURE_MOVE, creature.index)
+    familiars.require_present(creature)
+    return creature
+
+
 def _title(key: str) -> str:
     return key.rsplit(".", 1)[-1].replace("_", " ").capitalize()
 
@@ -156,6 +198,7 @@ _OPERATION_LABELS = {
     Operation.DEATH_SAVING_THROW.value: "Death saving throw",
     Operation.CREATURE_SPECIES.value: "Species noted",
     Operation.DECLINE_REACTION.value: "Holds back",
+    Operation.CREATURE_MOVE.value: "Moves",
 }
 
 
@@ -269,6 +312,9 @@ class D20RulesSystemAdapter:
         if proposal.operation == Operation.DECLINE_REACTION.value:
             _decline_subject(proposal, character, subjects or {})
             return
+        if proposal.operation == Operation.CREATURE_MOVE.value:
+            _move_subject(proposal, subjects or {})
+            return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
             return
@@ -344,6 +390,48 @@ class D20RulesSystemAdapter:
             sheet_effects=(),
             source=("hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai"),
             gm_cheating_at_roll=gm_cheating,
+        )
+
+    def move_record(
+        self,
+        proposal: RollProposal,
+        subjects: dict[tuple[str, str], TurnSubject],
+        move: CreatureMoveRef,
+        gm_cheating: bool,
+        *,
+        seen: bool,
+    ) -> ResolvedAdjudicationRecord:
+        """The record of a ``creature_move`` the service planned on the map
+        (issue #211 M2b3c1): no die, the route and the certificate. A move
+        the party sees at neither end is hidden."""
+        creature = _move_subject(proposal, subjects)
+        assert creature.index is not None
+        certificate = certify(Operation.CREATURE_MOVE, creature.index)
+        visibility = RollVisibility.SHOWN if seen else RollVisibility.HIDDEN
+        return ResolvedAdjudicationRecord(
+            check_label=proposal.check_label,
+            visibility=visibility,
+            expression="",
+            raw_rolls=(),
+            modifiers_json=json.dumps(
+                {
+                    "operation": proposal.operation,
+                    "certificate": certificate.as_json(),
+                    "token": move.token_id,
+                    "travelled": list(move.travelled),
+                    "movement_spent_ft": move.movement_spent_ft,
+                    "dash": move.dash,
+                    "disengage": move.disengage,
+                    "stopped_by": move.stopped_by,
+                },
+                sort_keys=True,
+            ),
+            total=0,
+            outcome="undetermined",
+            sheet_effects=(),
+            source="ai" if seen else "hidden",
+            gm_cheating_at_roll=gm_cheating,
+            creature_move=move,
         )
 
     def lifecycle_changes(self, proposal: RollProposal) -> set[tuple[str, str]]:

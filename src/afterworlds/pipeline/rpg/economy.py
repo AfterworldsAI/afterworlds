@@ -309,4 +309,33 @@ def costs(
         if not isinstance(source, TurnCreature):
             raise _refuse(RefusalKind.MISSING_STATE, "the source was not read")
         return _section_costs(by, _fact(source, area.entry).section)
+    if operation == Operation.CREATURE_MOVE.value:
+        return _move_costs(proposal, subjects)
     return []
+
+
+def _move_costs(
+    proposal: RollProposal, subjects: dict[tuple[str, str], TurnSubject]
+) -> list[Use]:
+    """A creature's move (issue #211 M2b3c1): moving takes no action; Dash
+    and Disengage are each an action (``glossary.dash``,
+    ``glossary.disengage``), so both in one move take two and the second is
+    refused. A creature that can't take actions can't take either."""
+    sel = proposal.creature_move
+    assert sel is not None
+    by = SubjectReference(kind="creature", subject_id=sel.mover.subject_id)
+    uses = [Use(by, ACTION) for taken in (sel.dash, sel.disengage) if taken]
+    if not uses:
+        return []
+    creature = subjects.get((sel.mover.kind, str(sel.mover.subject_id)))
+    if creature is None:
+        raise _refuse(RefusalKind.MISSING_STATE, "the mover was not read")
+    from afterworlds.pipeline.rpg.conditions import cannot_act
+
+    blocked = cannot_act(creature)
+    if blocked:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"the creature cannot take the Dash or Disengage action ({blocked})",
+        )
+    return uses

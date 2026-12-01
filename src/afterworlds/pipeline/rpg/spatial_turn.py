@@ -42,12 +42,21 @@ from afterworlds.mapper.models import (
     Snapshot,
     SpatialUpdate,
     Square,
+    Token,
 )
 from afterworlds.mapper.updates import apply_all
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
-from afterworlds.models.rpg import DiceResult, SubjectRef
+from afterworlds.models.rpg import CreatureMoveSelection, DiceResult, SubjectRef
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.creature_moves import (
+    CreatureMovePlan,
+    CreatureMovePlanner,
+    NoDice,
+    price_creature,
+    provokers,
+    waypoints,
+)
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.pipeline.rpg.movement import (
     EFFECT_HELD,
@@ -70,6 +79,7 @@ from afterworlds.pipeline.rpg.movement import (
     profile_from_state,
     resolve,
     route_from_words,
+    route_through,
     steps_through,
     under_conditions,
     walk,
@@ -643,8 +653,11 @@ class SpatialTurnService:
 
     def scene_after(self, scene: SceneTurn, outcome: MoveOutcome) -> SceneTurn:
         """*scene* as *outcome* leaves the map: its updates applied, in
-        memory, as the next revision."""
+        memory, as the next revision. An outcome that changes nothing leaves
+        *scene* as it is, since :meth:`stage` stages no revision for it."""
         updates = self.updates_for(scene, outcome)
+        if not updates:
+            return scene
         base = scene.revision.revision
         after = apply_all(
             scene.truth, updates, current_revision=base, seed=scene.record.seed
@@ -737,6 +750,205 @@ class SpatialTurnService:
             node_id=node_id,
             sequence_id=sequence_id,
         )
+
+    # -- GameMaster creatures (issue #211 M2b3c1) ------------------------------
+
+    @staticmethod
+    def gamemaster_map(scene: SceneTurn) -> str:
+        """The map as it truly is, for the GameMaster alone: hidden tokens and
+        pits included, and which creature or character each token stands
+        for, so a ``creature_move`` can name its mover and squares. Never in
+        the ledger the Writer shares."""
+        truth = scene.truth
+        lines = [
+            "[GameMaster map: the scene as it truly is. The party does not know "
+            "what it doesn't see; never narrate from this]",
+            text_view(truth, label=scene.record.label),
+        ]
+        for t in truth.tokens:
+            hidden = scene.player.token(t.token_id) is None
+            lines.append(
+                f"token {t.token_id} is {t.ref}, {t.side}"
+                + (", unseen by the party" if hidden else "")
+            )
+        return "\n".join(lines)
+
+    def _reactors(
+        self, story_id: UUID, truth: Snapshot, document: TurnCoordination
+    ) -> list[tuple[Token, SubjectReference, TurnSubject]]:
+        """Every placed token in the encounter's Initiative order, with the
+        character or creature it stands for, read for the Turn."""
+        encounter = document.encounter
+        if encounter is None:
+            return []
+        order = {e.subject for e in encounter.order}
+        placed: list[tuple[Token, SubjectReference]] = []
+        for t in truth.tokens:
+            kind, _, raw = t.ref.partition(":")
+            if kind not in ("character", "creature") or t.square is None:
+                continue
+            try:
+                ref = SubjectReference(kind=kind, subject_id=UUID(raw))  # type: ignore[arg-type]
+            except ValueError:
+                continue
+            if ref in order:
+                placed.append((t, ref))
+        if not placed:
+            return []
+        if self._subject_loader is None:
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                "no subject reader is wired, so whether a creature's move "
+                "provokes an Opportunity Attack cannot be checked",
+            )
+        load = self._subject_loader
+        return [
+            (
+                t,
+                ref,
+                load(story_id, SubjectRef(kind=ref.kind, subject_id=ref.subject_id)),  # type: ignore[arg-type]
+            )
+            for t, ref in placed
+        ]
+
+    def creature_planner(self, base: SceneTurn) -> CreatureMovePlanner:
+        """Plans the Turn's ``creature_move`` operations on *base*, the map
+        after the Sojourner's own move, each on the map the one before it
+        leaves. Dice-free; changes nothing (see :mod:`.creature_moves`)."""
+        story_id = base.record.story_id
+
+        def plan(
+            selection: CreatureMoveSelection,
+            creature: TurnCreature,
+            spent_ft: int,
+            document: TurnCoordination,
+            before: tuple[CreatureMovePlan, ...],
+        ) -> CreatureMovePlan:
+            scene = before[-1].after if before else base
+            truth = scene.truth
+            token = truth.token_by_ref(f"creature:{creature.subject_id}")
+            if token is None or token.square is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.MISSING_STATE,
+                    f"creature {creature.subject_id} has no token placed on the map",
+                )
+            if token.side == "party":
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{token.token_id} is on the party's side, so it moves with "
+                    "the Sojourner, not as the GameMaster's creature",
+                )
+            profile, rules = price_creature(creature)
+            profile = replace(profile, token_id=token.token_id, spent_ft=spent_ft)
+            known = _creature_knows(truth, selection.aware_of)
+            route: tuple[Square, ...] = (token.square,)
+            for goal in waypoints(selection, token.square):
+                route = (*route, *route_through(known, profile, rules, route, goal))
+            intent = MoveIntent(
+                route=route,
+                dash=selection.dash,
+                disengage=selection.disengage,
+                source="gamemaster",
+            )
+            outcome = resolve(
+                truth,
+                known,
+                profile,
+                rules,
+                intent,
+                dice=NoDice(),
+                roller=("creature", str(creature.subject_id)),
+                revision=scene.revision.revision,
+            )
+            bumped = outcome.status == "stopped" and (
+                outcome.stopped_by or ""
+            ).startswith("creature:")
+            if not (outcome.status == "completed" or bumped) or (
+                not bumped and len(outcome.travelled) < 2
+            ):
+                why = outcome.refused or outcome.stopped_by or "it goes nowhere"
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{token.token_id}'s route along "
+                    f"{' '.join(coords.label(s) for s in route)} is refused: {why}",
+                )
+            if not selection.disengage:
+                found = provokers(
+                    truth,
+                    mover=token,
+                    travelled=outcome.travelled,
+                    document=document,
+                    reactors=self._reactors(story_id, truth, document),
+                )
+                if found:
+                    raise AdjudicationRefusal(
+                        RefusalKind.UNSUPPORTED_CAPABILITY,
+                        f"{token.token_id}'s route leaves the reach of "
+                        f"{', '.join(found)}, which could make an Opportunity "
+                        "Attack, and that Reaction is not executed yet; "
+                        "Disengage, or choose a route that stays in reach or "
+                        "never enters it",
+                    )
+            after = self.scene_after(scene, outcome)
+            return CreatureMovePlan(
+                mover=SubjectReference(kind="creature", subject_id=creature.subject_id),
+                token_id=token.token_id,
+                scene=scene,
+                outcome=outcome,
+                after=after,
+                seen_from=scene.player.token(token.token_id) is not None,
+                seen_to=after.player.token(token.token_id) is not None,
+            )
+
+        return plan
+
+    @staticmethod
+    def creature_moves_text(plans: tuple[CreatureMovePlan, ...]) -> str | None:
+        """The party-safe facts of the Turn's creature moves, for the Writer:
+        where each was seen to come from and go, by its label. A move the
+        party sees at neither end is left out; ``None`` when none is left."""
+        facts: list[dict[str, object]] = []
+        for p in plans:
+            if not (p.seen_from or p.seen_to):
+                continue
+            token = p.scene.truth.token(p.token_id)
+            assert token is not None  # noqa: S101 — the plan found it
+            out = p.outcome
+            facts.append(
+                {
+                    "creature": token.label or token.token_id,
+                    "from": coords.label(out.travelled[0]) if p.seen_from else None,
+                    "to": coords.label(out.final_square) if p.seen_to else None,
+                    "distance_travelled_ft": (
+                        out.distance_ft if p.seen_from and p.seen_to else None
+                    ),
+                    "dash": out.dash,
+                    "disengage": out.disengage,
+                    # It ran into one of the party it didn't know was there.
+                    "stopped_short": out.status == "stopped",
+                }
+            )
+        if not facts:
+            return None
+        return json.dumps({"creature_moves": facts}, sort_keys=True)
+
+
+def _creature_knows(truth: Snapshot, aware_of: tuple[str, ...]) -> Snapshot:
+    """What a GameMaster creature knows of the scene (Owner, 2026-12-01): its
+    own terrain fully, hidden pits included (a hidden door stays a wall, as
+    the route query never crosses one), and the party's tokens only where
+    the GameMaster says it perceives them (*aware_of*)."""
+    party = {t.token_id for t in truth.tokens if t.side == "party"}
+    stray = sorted(set(aware_of) - party)
+    if stray:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"aware_of names {', '.join(stray)}, which is no party token on the map",
+        )
+    tokens = tuple(
+        t for t in truth.tokens if t.side != "party" or t.token_id in aware_of
+    )
+    return truth.model_copy(update={"tokens": tokens})
 
 
 class _FallAhead(Exception):  # noqa: N818 — a signal, not an error

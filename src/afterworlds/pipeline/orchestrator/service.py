@@ -119,6 +119,7 @@ if TYPE_CHECKING:
     from afterworlds.pipeline.branching.visible_state import (
         BranchingVisibleStateService,
     )
+    from afterworlds.pipeline.rpg.creature_moves import CreatureMovePlanner
     from afterworlds.pipeline.rpg.dice import DiceService
     from afterworlds.pipeline.rpg.sequence import ActionResolutionService, Delivery
     from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
@@ -1407,6 +1408,20 @@ class OrchestratorService:
             if session_state.play_status is RpgPlayStatus.IN_PLAY and sheet is not None:
                 # Use local to narrow from DiceService | None for the lambda capture.
                 _dice_svc = self._rpg_dice_service
+                # Issue #211 M2b3c1: GameMaster creatures move on the map as
+                # the Sojourner's own move leaves it, and the GameMaster sees
+                # the whole map, party members the party hides included.
+                _planner: CreatureMovePlanner | None = None
+                _gm_map: str | None = None
+                if _scene is not None:
+                    assert self._spatial is not None  # noqa: S101 — set with _scene
+                    _base = (
+                        self._spatial.scene_after(_scene, movement)
+                        if movement is not None
+                        else _scene
+                    )
+                    _planner = self._spatial.creature_planner(_base)
+                    _gm_map = self._spatial.gamemaster_map(_base)
                 try:
                     adj_result, adj_ms = _timed(
                         lambda: _adj_svc.adjudicate(
@@ -1421,7 +1436,9 @@ class OrchestratorService:
                             story_id=story_id,
                             originating_turn_id=writer_turn_id,
                             sequences=self._rpg_sequence_service is not None,
-                            **({"triggers": triggers} if triggers else {}),
+                            triggers=triggers,
+                            creature_moves=_planner,
+                            gamemaster_map=_gm_map,
                         )
                     )
                     latency["rpg_adjudication"] = adj_ms
@@ -1556,6 +1573,17 @@ class OrchestratorService:
                         )
                     adj_result = fell
                     fall_recorded = True
+                if adj_result.creature_moves:
+                    # Issue #211 M2b3c1: the Writer narrates the GameMaster
+                    # creatures' moves the party sees, as the Turn's map holds.
+                    assert self._spatial is not None  # noqa: S101 — planner set
+                    _moves_text = self._spatial.creature_moves_text(
+                        adj_result.creature_moves
+                    )
+                    if _moves_text is not None:
+                        ctx.pass_forward_ledger.add(
+                            "rpg_creature_movement", _moves_text
+                        )
                 if adj_result.writer_views:
                     ctx.pass_forward_ledger.add(
                         "rpg_adjudication", _serialize_adj_views(adj_result)
@@ -1669,31 +1697,47 @@ class OrchestratorService:
                 rpg_session_state=rpg_session_state,
                 story_start=story_start,
             )
+            # Issue #211 M2b3c1: the GameMaster creatures' moves, each on the
+            # map as the moves before it leave it, stage after the
+            # Sojourner's own; their spend commits with the Turn's edges.
+            plans = adj_result.creature_moves if adj_result is not None else ()
             if (
-                movement is None
+                (movement is None and not plans)
                 or _scene is None
                 or persisted.disposition is not PipelineDisposition.DELIVERED
             ):
                 return persisted
             assert self._spatial is not None  # noqa: S101 — set with _scene
             try:
-                moved = _encounter_move(_scene, movement)
-                if moved is not None and not _edges_committed(adj_result, rpg_sheet):
-                    # No adjudication read the coordination this Turn: the
-                    # move's spend commits alone (15b-48).
-                    self._commit_move(session, story_id, moved, writer_turn_id)
-                self._spatial.stage(
-                    session,
-                    _scene,
-                    movement,
-                    turn_id=writer_turn_id,
-                    node_id=node_id,
-                    sequence_id=(
-                        adj_result.sequence.sequence_id
-                        if adj_result is not None and adj_result.sequence is not None
-                        else None
-                    ),
-                )
+                if movement is not None:
+                    moved = _encounter_move(_scene, movement)
+                    if moved is not None and not _edges_committed(
+                        adj_result, rpg_sheet
+                    ):
+                        # No adjudication read the coordination this Turn:
+                        # the move's spend commits alone (15b-48).
+                        self._commit_move(session, story_id, moved, writer_turn_id)
+                    self._spatial.stage(
+                        session,
+                        _scene,
+                        movement,
+                        turn_id=writer_turn_id,
+                        node_id=node_id,
+                        sequence_id=(
+                            adj_result.sequence.sequence_id
+                            if adj_result is not None
+                            and adj_result.sequence is not None
+                            else None
+                        ),
+                    )
+                for plan in plans:
+                    self._spatial.stage(
+                        session,
+                        plan.scene,
+                        plan.outcome,
+                        turn_id=writer_turn_id,
+                        node_id=node_id,
+                    )
             except Exception as exc:  # noqa: BLE001
                 return self._pipeline_error(
                     intent_result,
@@ -4958,6 +5002,16 @@ class OrchestratorService:
                     use.key,
                 )
                 edges.append(used)
+            if record.creature_move is not None:
+                # Issue #211 M2b3c1: a GameMaster creature's move counts
+                # against its turn in the encounter (15b-48).
+                mover = record.creature_move.mover
+                document, step = coordination.record_move(
+                    document,
+                    SubjectReference(kind=mover.kind, subject_id=mover.subject_id),
+                    record.creature_move.movement_spent_ft,
+                )
+                edges.append(step)
             if record.encounter_event is not None:
                 document, event = encounters.apply(document, record.encounter_event)
                 edges.append(event)

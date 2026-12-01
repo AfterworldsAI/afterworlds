@@ -57,6 +57,10 @@ class AdjudicationPassResult(BaseModel):
     #: move stops (one that changed the mover), or ``None``. The orchestrator
     #: resolves the move through that trigger's interruption point only.
     stopped_by: str | None = None
+    #: Issue #211 M2b3c1: each ``creature_move``'s plan on the map
+    #: (``creature_moves.CreatureMovePlan``), in order, for the orchestrator
+    #: to stage after the Sojourner's own move.
+    creature_moves: tuple[Any, ...] = ()
 
     provider: str | None = None
     model_identifier: str | None = None
