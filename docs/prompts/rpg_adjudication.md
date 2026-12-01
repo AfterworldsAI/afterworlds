@@ -115,13 +115,15 @@ One proposal per required roll:
     creature can't make. No dice.
 
   A creature in its own domain knows the terrain, hidden pits included (a
-  hidden door is still a wall to the engine). It does not know where the party's members are, or what they are
-  doing, unless it has seen, heard or scented them: play it with that home
+  hidden door is still a wall to the engine). It does not know where the
+  party's members are, or what they are doing, unless it has seen, heard or scented them: play it with that home
   advantage, never as if it knew everything. Name in `aware_of` the party's
   tokens it has perceived; it plans around those alone, and a route that
   runs into one it hasn't perceived stops there. A route that would let
   another combatant make an Opportunity Attack is refused unless the creature
-  takes the Disengage action. A response with a `creature_move` holds only
+  takes the Disengage action. A Dash or Disengage it took lasts the rest of
+  its turn, over every later move of it, in this Turn or a later one; naming
+  it again costs nothing. A response with a `creature_move` holds only
   the creatures' own turns: their `begin_turn`, `creature_move`,
   `creature_attack` (not as a reaction) and `creature_save_effect`, and
   `end_turn`, `end_encounter` and `leave_encounter`; never when the ledger

@@ -72,7 +72,7 @@ __all__ = [
     "NoDice",
     "price_creature",
     "provokers",
-    "reach_of",
+    "reaches_of",
     "waypoints",
 ]
 
@@ -258,21 +258,21 @@ def _has(subject: TurnSubject, kind: ConditionKind) -> bool:
     return any(e.condition is kind for e in effective(subject, subject.index))
 
 
-def reach_of(subject: TurnSubject) -> int | None:
-    """The farthest an Opportunity Attack of *subject* reaches, or ``None``
-    when it has none (a familiar, a creature with no executable melee
-    attack). A character reaches 10 feet when it carries a melee weapon with
-    the Reach property, since which weapon it holds is stated per attack;
-    otherwise 5 (an Unarmed Strike)."""
+def reaches_of(subject: TurnSubject) -> tuple[int, ...]:
+    """Every distinct reach an Opportunity Attack of *subject* could have,
+    shortest first, or none (a familiar, a creature with no executable melee
+    attack). A creature's are its eligible attacks' reaches (15b-42: leaving
+    any of them provokes). A character always has an Unarmed Strike's 5 feet,
+    and 10 when it carries a melee weapon with the Reach property, since which
+    weapon it holds is stated per attack."""
     if isinstance(subject, TurnCreature):
         from afterworlds.pipeline.rpg.reactions import eligible_reaches
 
-        reaches = eligible_reaches(subject)
-        return max(reaches) if reaches else None
+        return tuple(sorted(set(eligible_reaches(subject))))
     from afterworlds.pipeline.rpg.attacks import _weapon
 
     assert subject.index is not None
-    reach = _DEFAULT_REACH_FT
+    reaches = {_DEFAULT_REACH_FT}
     for item in subject.items:
         if not item.record_key.startswith("equipment.weapons."):
             continue
@@ -284,8 +284,8 @@ def reach_of(subject: TurnSubject) -> int | None:
             weapon.range_class is RangeClass.MELEE
             and WeaponProperty.REACH in weapon.properties
         ):
-            reach = _REACH_WEAPON_FT
-    return reach
+            reaches.add(_REACH_WEAPON_FT)
+    return tuple(sorted(reaches))
 
 
 def provokers(
@@ -297,7 +297,8 @@ def provokers(
     reactors: Iterable[tuple[Token, SubjectReference, TurnSubject]],
 ) -> list[str]:
     """The tokens among *reactors* whose reach the move along *travelled*
-    leaves: each is in the encounter's Initiative order, on another side,
+    leaves (any one of its reaches, 15b-42): each is in the encounter's
+    Initiative order, on another side,
     with its Reaction unspent, not dead, Incapacitated or Blinded, and has a
     melee reach. Sight is not judged: a route that might provoke is refused,
     never guessed through."""
@@ -323,9 +324,9 @@ def provokers(
             subject, ConditionKind.BLINDED
         ):
             continue
-        reach = reach_of(subject)
-        if reach is None:
-            continue
-        if leaves_reach(travelled, mover, token, reach):
+        if any(
+            leaves_reach(travelled, mover, token, reach)
+            for reach in reaches_of(subject)
+        ):
             out.append(token.token_id)
     return out

@@ -259,9 +259,10 @@ def _ledger(
     return document
 
 
-def _move_ref(plan: CreatureMovePlan) -> CreatureMoveRef:
+def _move_ref(plan: CreatureMovePlan, aware_of: tuple[str, ...]) -> CreatureMoveRef:
     out = plan.outcome
     return CreatureMoveRef(
+        aware_of=tuple(sorted(set(aware_of))),
         mover=SubjectRef(kind="creature", subject_id=plan.mover.subject_id),
         token_id=plan.token_id,
         travelled=tuple(coords.label(s) for s in out.travelled),
@@ -1341,10 +1342,11 @@ class RpgAdjudicationPassService:
                 record = records[index]
             elif index in prepared.moves:
                 plan = prepared.moves[index]
+                assert proposal.creature_move is not None
                 record = self._adapter.move_record(
                     proposal,
                     current_subjects,
-                    _move_ref(plan),
+                    _move_ref(plan, proposal.creature_move.aware_of),
                     gm_cheating,
                     seen=plan.seen_from or plan.seen_to,
                 )

@@ -512,6 +512,9 @@ class CreatureMoveRef(BaseModel):
     travelled: tuple[str, ...] = Field(min_length=1)
     #: Set when a party token the creature didn't know of stopped it.
     stopped_by: str | None = None
+    #: The party tokens the GameMaster said it perceived, and so planned
+    #: around (ADR-015b 15b-51): the knowledge its route was judged on.
+    aware_of: tuple[str, ...] = ()
     movement_spent_ft: int = Field(ge=0)
     distance_ft: int = Field(ge=0)
     dash: bool = False

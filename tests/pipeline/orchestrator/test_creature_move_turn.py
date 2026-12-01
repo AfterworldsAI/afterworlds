@@ -215,3 +215,28 @@ def test_a_route_beyond_its_speed_is_refused_and_nothing_changes(turn: Any) -> N
     assert "refused" in (result.pipeline_error_summary or "")
     assert rig.revisions() == before
     assert _kinds(rig) == ["start_encounter", "begin"]
+
+
+def test_a_dash_lasts_the_creature_s_whole_turn_across_turns(turn: Any) -> None:
+    """``glossary.dash``: extra movement "for the current turn". A creature
+    that Dashed on one leg walks its next leg, a Turn later, on the doubled
+    budget without spending another action."""
+    rig, adjudication, goblin = turn
+    adjudication.rolls = [_move(goblin, "E8", dash=True)]
+    first = rig.turn("I wait for it, sword ready.")
+    assert (
+        first.disposition is PipelineDisposition.DELIVERED
+    ), first.pipeline_error_summary
+    adjudication.rolls = [_move(goblin, "H1")]
+    second = rig.turn("I keep still.")
+    assert (
+        second.disposition is PipelineDisposition.DELIVERED
+    ), second.pipeline_error_summary
+    assert _square(rig, fixture.GOBLIN) == "H1"
+    with rig.session_factory() as s:
+        document = coordination.read(s, rig.story_id).document
+    goblin_ref = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    spent = coordination.spent_ft(document, goblin_ref)
+    assert spent is not None and 30 < spent <= 60
+    keys = [u.key for u in document.uses if u.subject == goblin_ref]
+    assert keys == ["glossary.action/action", "glossary.dash/dash"]

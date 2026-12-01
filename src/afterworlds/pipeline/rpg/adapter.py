@@ -423,6 +423,7 @@ class D20RulesSystemAdapter:
                     "dash": move.dash,
                     "disengage": move.disengage,
                     "stopped_by": move.stopped_by,
+                    "aware_of": list(move.aware_of),
                 },
                 sort_keys=True,
             ),

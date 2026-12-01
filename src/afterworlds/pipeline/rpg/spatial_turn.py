@@ -58,6 +58,7 @@ from afterworlds.pipeline.rpg.creature_moves import (
     waypoints,
 )
 from afterworlds.pipeline.rpg.dice import DiceService
+from afterworlds.pipeline.rpg.economy import move_benefits
 from afterworlds.pipeline.rpg.movement import (
     EFFECT_HELD,
     NOT_AT_START,
@@ -841,13 +842,19 @@ class SpatialTurnService:
             profile, rules = price_creature(creature)
             profile = replace(profile, token_id=token.token_id, spent_ft=spent_ft)
             known = _creature_knows(truth, selection.aware_of)
+            # Dash and Disengage last the rest of the creature's turn, over
+            # every leg of its movement; *document* holds this leg's own.
+            dashed, disengaged = move_benefits(
+                document,
+                SubjectReference(kind="creature", subject_id=creature.subject_id),
+            )
             route: tuple[Square, ...] = (token.square,)
             for goal in waypoints(selection, token.square):
                 route = (*route, *route_through(known, profile, rules, route, goal))
             intent = MoveIntent(
                 route=route,
-                dash=selection.dash,
-                disengage=selection.disengage,
+                dash=selection.dash or dashed,
+                disengage=selection.disengage or disengaged,
                 source="gamemaster",
             )
             outcome = resolve(
@@ -872,7 +879,7 @@ class SpatialTurnService:
                     f"{token.token_id}'s route along "
                     f"{' '.join(coords.label(s) for s in route)} is refused: {why}",
                 )
-            if not selection.disengage:
+            if not intent.disengage:
                 found = provokers(
                     truth,
                     mover=token,

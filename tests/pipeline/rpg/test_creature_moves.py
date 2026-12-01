@@ -17,6 +17,7 @@ refusal without it.
 from __future__ import annotations
 
 import dataclasses
+import json
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -45,9 +46,10 @@ from afterworlds.pipeline.rpg.creature_moves import (
     CreatureMovePlan,
     price_creature,
     provokers,
-    reach_of,
+    reaches_of,
     waypoints,
 )
+from afterworlds.pipeline.rpg.economy import move_benefits
 from afterworlds.pipeline.rpg.movement import EFFECT_HELD, MoveOutcome
 from afterworlds.pipeline.rpg.spatial_turn import _creature_knows
 from afterworlds.services.dnd5e_state import coordination
@@ -172,9 +174,9 @@ def test_a_route_that_goes_nowhere_or_names_no_square_is_refused() -> None:
 
 
 def test_reach_comes_from_the_attacks_a_creature_could_make() -> None:
-    assert reach_of(_goblin()) == 5
-    assert reach_of(_creature(WYVERN, hp=100)) == 10
-    assert reach_of(HERO) == 5  # an Unarmed Strike
+    assert reaches_of(_goblin()) == (5,)
+    assert reaches_of(_creature(WYVERN, hp=100)) == (5, 10)
+    assert reaches_of(HERO) == (5,)  # an Unarmed Strike
 
 
 def _ref(subject: Any) -> SubjectReference:
@@ -246,6 +248,26 @@ def test_leaving_the_hero_s_reach_provokes_and_staying_in_it_does_not() -> None:
         )
         == []
     )
+
+
+def test_leaving_a_shorter_reach_provokes_inside_a_longer_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """15b-42: leaving any eligible attack's reach provokes, not only the
+    longest. G8 to H8 stays within 10 feet of the hero at F8 but leaves 5."""
+    goblin = _goblin()
+    snap, mover, hero = _yard(goblin)
+    reactors = [(hero, _ref(HERO), HERO)]
+    kwargs: dict[str, Any] = {
+        "mover": mover,
+        "travelled": _away("G8", "H8"),
+        "document": _combat(goblin),
+        "reactors": reactors,
+    }
+    monkeypatch.setattr(creature_moves, "reaches_of", lambda _s: (10,))
+    assert provokers(snap, **kwargs) == []
+    monkeypatch.setattr(creature_moves, "reaches_of", lambda _s: (5, 10))
+    assert provokers(snap, **kwargs) == [fixture.HERO]
 
 
 def test_a_spent_reaction_or_a_downed_or_absent_reactor_provokes_nothing() -> None:
@@ -378,6 +400,25 @@ class _Planner:
         )
 
 
+class _Seeing(_Planner):
+    """A :class:`_Planner` noting the Dash and Disengage each leg walks with."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: list[tuple[bool, bool]] = []
+
+    def __call__(
+        self,
+        selection: CreatureMoveSelection,
+        creature: TurnCreature,
+        spent_ft: int,
+        document: TurnCoordination,
+        before: tuple[CreatureMovePlan, ...],
+    ) -> CreatureMovePlan:
+        self.seen.append(move_benefits(document, _ref(creature)))
+        return super().__call__(selection, creature, spent_ft, document, before)
+
+
 def _adjudicate(
     goblin: TurnCreature,
     proposals: list[dict[str, Any]],
@@ -411,10 +452,23 @@ def test_a_move_is_recorded_with_no_die_and_spends_its_turn_s_movement() -> None
     assert record.creature_move is not None
     assert record.creature_move.travelled == ("G8", "F8", "E8")
     assert record.creature_move.movement_spent_ft == 10
+    assert record.creature_move.aware_of == ()
     assert record.turn_uses == ()
     assert record.visibility is RollVisibility.SHOWN
     [plan] = result.creature_moves
     assert plan.token_id == fixture.GOBLIN
+
+
+def test_the_creature_s_knowledge_is_kept_with_its_move() -> None:
+    """15b-51: the party tokens the GameMaster said it perceived are what
+    its route was judged on, so the record keeps them."""
+    goblin = _goblin()
+    result = _adjudicate(
+        goblin, [_move(goblin, aware_of=[fixture.HERO, fixture.HERO])], _Planner()
+    )
+    [record] = result.proposals
+    assert record.creature_move.aware_of == (fixture.HERO,)
+    assert json.loads(record.modifiers_json)["aware_of"] == [fixture.HERO]
 
 
 def test_a_move_the_party_never_sees_is_recorded_hidden() -> None:
@@ -429,10 +483,34 @@ def test_dash_and_disengage_each_take_the_creature_s_action() -> None:
     goblin = _goblin()
     result = _adjudicate(goblin, [_move(goblin, dash=True)], _Planner())
     [record] = result.proposals
-    assert [u.key for u in record.turn_uses] == ["glossary.action/action"]
+    assert [u.key for u in record.turn_uses] == [
+        "glossary.action/action",
+        "glossary.dash/dash",
+    ]
     assert record.turn_uses[0].by.subject_id == goblin.subject_id
     with pytest.raises(AdjudicationRefusal):
         _adjudicate(goblin, [_move(goblin, dash=True, disengage=True)], _Planner())
+
+
+def test_a_dash_or_disengage_lasts_the_rest_of_the_creature_s_turn() -> None:
+    """Each is "for the (rest of the) current turn": a later leg walks with
+    it, whether it names it again or not, and takes no second action."""
+    goblin = _goblin()
+    for flag in ("dash", "disengage"):
+        planner = _Seeing()
+        result = _adjudicate(
+            goblin,
+            [
+                _move(goblin, **{flag: True}),
+                _move(goblin),
+                _move(goblin, **{flag: True}),
+            ],
+            planner,
+        )
+        first, *later = result.proposals
+        assert len(first.turn_uses) == 2
+        assert all(r.turn_uses == () for r in later)
+        assert planner.seen == [(flag == "dash", flag == "disengage")] * 3
 
 
 def test_a_later_move_walks_on_from_the_earlier_one() -> None:
