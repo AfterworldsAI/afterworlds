@@ -38,7 +38,7 @@ from afterworlds.pipeline.rpg.service import (
 from afterworlds.pipeline.rpg.steps import AcceptedDecision, SequenceDice
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.coordination import StoredCoordination
-from afterworlds.services.dnd5e_state.turn import TurnCreature
+from afterworlds.services.dnd5e_state.turn import TurnCreature, advanced
 from tests.pipeline.rpg.test_adjudication_service import (
     _STORY_ID,
     _TURN_ID,
@@ -261,7 +261,8 @@ def test_after_a_hit_the_sojourner_is_asked_to_keep_going(
 ) -> None:
     """ADR-015b 15b-45: the hit changed the hero, who can still move, so the
     move pauses at the interruption point for the Sojourner's choice. The
-    goblin's dice are drawn and kept; nothing has an effect yet."""
+    goblin's dice are drawn and kept, and the hit is this Turn's result: a
+    delivery checkpoint narrates and applies it (15b-50)."""
     goblin = _goblin()
     document = _document(goblin)
     [trigger] = _triggers(document, goblin)
@@ -277,7 +278,7 @@ def test_after_a_hit_the_sojourner_is_asked_to_keep_going(
     )
     assert dice.calls == ["1d20", "1d6"]
     start = result.sequence
-    assert start is not None and result.proposals == ()
+    assert start is not None and result.proposals == start.records
     assert result.stopped_by == trigger.trigger_id
     [hit] = start.records
     assert hit.reaction is not None and hit.reaction.taken
@@ -286,8 +287,9 @@ def test_after_a_hit_the_sojourner_is_asked_to_keep_going(
     assert "The goblin slashes as the hero passes hit you" in snapshot.prompt
     assert [o.option_id for o in snapshot.options] == ["keep_going", "stop"]
     assert snapshot.source_rule_refs == (reactions.KEEP_GOING_SOURCE,)
-    [view] = result.writer_views
-    assert view.player_facing_summary.startswith("Decision needed:")
+    narrated, asked = result.writer_views
+    assert narrated == D20RulesSystemAdapter().to_writer_view(hit)
+    assert asked.player_facing_summary.startswith("Decision needed:")
 
 
 def _two_goblins() -> tuple[Any, ...]:
@@ -360,6 +362,95 @@ def test_a_second_hit_after_keeping_going_asks_again_unless_it_drops_them() -> N
     mover = _reference(HERO)
     assert reactions.stopped_by(records, mover, {0}) == found[1].trigger_id
     assert json.loads(records[2].modifiers_json).get("lapsed") == "not_triggered"
+
+
+def _resumed(
+    document: TurnCoordination,
+    goblins: list[TurnCreature],
+    start: Any,
+    dice: Any,
+    option: str,
+) -> tuple[list[Any], Any]:
+    """:func:`_replay` after the announce Turn's delivery checkpoint
+    (ADR-015b 15b-50): the state read holds its hit and its Reaction."""
+    hit = start.records
+    mover, _ = advanced(HERO, {}, tuple(e for r in hit for e in r.sheet_effects))
+    for record in hit:
+        assert record.reaction is not None and record.reaction.taken
+        document, _ = coordination.take_reaction(
+            document, SubjectReference.model_validate(_ref(goblins[0]))
+        )
+    service = _service(document, goblins)
+    with pytest.raises(AdjudicationRefusal, match="Reaction"):
+        # Spent again, the goblin's Reaction would be refused.
+        service.prepare_turn(_STORY_ID, mover, list(start.proposals))
+    delivered = len(hit)
+    prepared = service.prepare_turn(
+        _STORY_ID, mover, list(start.proposals), delivered=delivered
+    )
+    snapshot, op, index = start.pause.decision
+    sequence = SequenceDice(
+        backend=dice,
+        sequence_id=start.sequence_id,
+        actor=("character", str(HERO.subject_id)),
+        player_rolls=start.player_rolls,
+        accept=AcceptedDecision(snapshot, option, op, index),
+    )
+    records = list(hit)
+    try:
+        service.resolve_turn(prepared, False, sequence, records, delivered=delivered)
+    except PlayerInputRequired as pause:
+        return records, pause
+    assert sequence.accept is None  # the answer was replayed
+    return records, None
+
+
+@pytest.mark.parametrize("second_damage", [1, 6])
+def test_a_checkpointed_hit_is_neither_spent_nor_folded_again(
+    second_damage: int,
+) -> None:
+    """ADR-015b 15b-50: the announce Turn applied the first goblin's hit and
+    spent its Reaction. Resuming from that state, the hit is not folded a
+    second time and its Reaction is not spent again: the second goblin's
+    attack meets the hero as the first left them, exactly as when nothing
+    was applied before the end."""
+    first, second, document, found, proposals = _two_goblins()
+    start = _adjudicate(
+        document,
+        [first, second],
+        proposals,
+        found,
+        _dice((18,), (1,)),
+        sequences=True,
+    ).sequence
+    assert start is not None and len(start.records) == 1
+    expected = _replay(
+        document, [first, second], start, _dice((18,), (second_damage,)), "keep_going"
+    )
+    got = _resumed(
+        document, [first, second], start, _dice((18,), (second_damage,)), "keep_going"
+    )
+    assert got[0] == expected[0]
+    assert (got[1] is None) == (expected[1] is None)
+    if got[1] is not None:
+        assert got[1].decision[1:] == expected[1].decision[1:] == (1, 0)
+
+
+def test_stopping_after_a_checkpointed_hit_lapses_the_rest() -> None:
+    first, second, document, found, proposals = _two_goblins()
+    start = _adjudicate(
+        document,
+        [first, second],
+        proposals,
+        found,
+        _dice((18,), (3,)),
+        sequences=True,
+    ).sequence
+    records, pause = _resumed(document, [first, second], start, _dice((20,)), "stop")
+    assert pause is None
+    for record in records[1:]:
+        assert json.loads(record.modifiers_json).get("lapsed") == "not_triggered"
+    assert reactions.stopped_by(records, _reference(HERO)) == found[0].trigger_id
 
 
 def test_no_question_when_the_mover_can_no_longer_move() -> None:

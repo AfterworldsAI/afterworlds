@@ -39,7 +39,7 @@ from afterworlds.pipeline.rpg.spatial_turn import DrawnRoute
 from afterworlds.pipeline.rpg.steps import MoveContinuation, SequenceStart
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state import store as character_store
-from afterworlds.services.dnd5e_state.turn import TurnCreature
+from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
 from tests.pipeline.orchestrator.test_encounter_movement import _kinds, _reader
 from tests.pipeline.orchestrator.test_spatial_turn import (
     SOJOURNER,
@@ -317,6 +317,7 @@ class _Sequences:
         self.started: SequenceStart | None = None
         self.delivery: Any = None
         self.completed: list[Any] = []
+        self.checkpoints: list[tuple[UUID, int, UUID]] = []
 
     def unresolved(self, _story_id: UUID) -> None:
         return None
@@ -330,6 +331,11 @@ class _Sequences:
     def complete(self, _session: Any, delivery: Any, _turn_id: UUID) -> None:
         self.completed.append(delivery)
 
+    def checkpoint(
+        self, _session: Any, sequence_id: UUID, *, delivered: int, turn_id: UUID
+    ) -> None:
+        self.checkpoints.append((sequence_id, delivered, turn_id))
+
 
 def _paused(
     session_factory: Any,
@@ -337,11 +343,12 @@ def _paused(
     *,
     with_hidden: bool = False,
     others: tuple[SubjectReference, ...] = (),
+    adjudication: type[_Reacting] = _Pausing,
 ) -> tuple[_Rig, _Sequences, TurnCreature]:
     sequences = _Sequences()
     rig, _, goblin = _setup(
         session_factory,
-        adjudication=_Pausing,
+        adjudication=adjudication,
         sequences=sequences,
         with_hidden=with_hidden,
         others=others,
@@ -361,10 +368,15 @@ def _deliver(
     stopped_by: str | None,
     records: tuple[Any, ...] = (),
     continuation: MoveContinuation | None = None,
+    delivered: int = 0,
 ) -> PipelineDisposition:
     assert sequences.started is not None
     with rig.session_factory() as s:
         read = coordination.read(s, rig.story_id)
+        stored = character_store.get_character(s, rig.sheet.sheet_id)
+    assert stored is not None
+    # The mover as it now stands, as the sequence's delivery reads it.
+    sheet = TurnCharacter(stored, (), (), rig.sheet.index)
     state = rig.orch._rpg_session_resolver(rig.story_id)  # noqa: SLF001
     sequences.delivery = Delivery(
         bundle=SimpleNamespace(  # type: ignore[arg-type]
@@ -376,11 +388,12 @@ def _deliver(
         records=records,
         events=(),
         prepared=SimpleNamespace(  # type: ignore[arg-type]
-            sheet=rig.sheet, subjects={}, coordination=read, discovery=None
+            sheet=sheet, subjects={}, coordination=read, discovery=None
         ),
         revision=2,
         continuation=continuation or sequences.started.continuation,
         stopped_by=stopped_by,
+        delivered=delivered,
     )
     result = rig.orch.orchestrate_rpg_resume(
         rig.story_id,
@@ -491,6 +504,16 @@ def _hit(
 ) -> Any:
     """A taken Opportunity Attack at *trigger_id* that left the hero with
     *condition*."""
+    return _hit_on(rig.sheet, goblin, trigger_id, reactor, condition)
+
+
+def _hit_on(
+    sheet: Any,
+    goblin: TurnCreature,
+    trigger_id: str,
+    reactor: SubjectReference,
+    condition: ConditionKind,
+) -> Any:
     ref = SubjectRef(kind="creature", subject_id=goblin.subject_id)
     base = D20RulesSystemAdapter().resolve_roll(
         RollProposal(
@@ -501,7 +524,7 @@ def _hit(
             subject=ref,
             reaction_to=trigger_id,
         ),
-        rig.sheet,  # type: ignore[arg-type]
+        sheet,
         None,
         None,
         False,
@@ -519,7 +542,7 @@ def _hit(
             }
         ),
         subject_kind="character",
-        subject_id=rig.sheet.sheet_id,
+        subject_id=sheet.sheet_id,
     )
     return base.model_copy(
         update={
@@ -688,3 +711,104 @@ def test_a_later_attack_at_a_jump_take_off_comes_as_they_jump(
     assert facts["status"] == "stopped" and facts["final_position"] == "B7"
     assert facts["stopped_by"] == "an Opportunity Attack"
     assert coordination.reaction_spent(_document(rig), other)
+
+
+# -- M2b3: the announce Turn is a delivery checkpoint (ADR-015b 15b-50) ------
+
+
+class _Checkpointing(_Reacting):
+    """Adjudication whose taken attack hit before the pause: the hit (Prone)
+    is the announce Turn's result, and the sequence asks "keep going?"."""
+
+    def adjudicate(self, ctx: Any, _state: Any, sheet: Any, *_: Any, **kw: Any) -> Any:
+        decided = super().adjudicate(ctx, _state, sheet, **kw)
+        assert self.triggers
+        [trigger] = self.triggers
+        goblin_ref = SubjectReference(
+            kind="creature", subject_id=self._goblin.subject_id
+        )
+        hit = _hit_on(
+            sheet, self._goblin, trigger.trigger_id, goblin_ref, ConditionKind.PRONE
+        )
+        decision = SimpleNamespace(prompt="Keep going, or stop here?")
+        start = SequenceStart(
+            sequence_id=uuid4(),
+            proposals=(),
+            reads={},
+            gm_cheating=False,
+            player_rolls=True,
+            records=(hit,),
+            steps=(),
+            pause=PlayerInputRequired(decision=(decision, 0, 0)),
+        )
+        adapter = D20RulesSystemAdapter()
+        return AdjudicationPassResult(
+            proposals=(hit,),
+            writer_views=(adapter.to_writer_view(hit), start.announcement()),
+            coordination=decided.coordination,
+            sequence=start,
+            stopped_by=trigger.trigger_id,
+        )
+
+
+def _prone(rig: _Rig) -> int:
+    with rig.session_factory() as s:
+        stored = character_store.get_character(s, rig.sheet.sheet_id)
+    assert stored is not None
+    return sum(1 for c in stored.state.conditions or () if c.condition.value == "prone")
+
+
+def test_the_announce_turn_applies_the_hit_it_narrates(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    rig, sequences, goblin = _paused(
+        session_factory,
+        DrawnRoute(squares=PAST_GOBLIN + ("D8",)),
+        adjudication=_Checkpointing,
+    )
+    closing.append(rig)
+    start = sequences.started
+    assert start is not None
+    # The hit is applied and its Reaction spent with the Turn that narrates
+    # it, and the sequence checkpoints that one operation.
+    assert _prone(rig) == 1
+    goblin_ref = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    assert coordination.reaction_spent(_document(rig), goblin_ref)
+    [(sequence_id, delivered, _turn)] = sequences.checkpoints
+    assert (sequence_id, delivered) == (start.sequence_id, 1)
+    assert _kinds(rig)[-2:] == ["move", "reaction"]
+    # The Writer narrates the hit, then the question.
+    hit, asked = json.loads(dict(rig.seen.writer)["rpg_adjudication"])["views"]
+    view = D20RulesSystemAdapter().to_writer_view(start.records[0])
+    assert hit == view.model_dump(mode="json")
+    assert asked["player_facing_summary"].startswith("Decision needed:")
+    # The move went as far as the interruption point.
+    hero = rig.revisions()[-1].snapshot.token(fixture.HERO)
+    assert hero is not None and coords.label(hero.square) == "F8"
+    assert _spent(rig) == 20
+
+
+def test_resuming_after_the_checkpoint_applies_nothing_twice(
+    session_factory: Any, closing: list[_Rig]
+) -> None:
+    """Prone at F8 from the announce Turn: the resume crawls on from there
+    with what is left, and neither adds Prone again nor spends the goblin's
+    Reaction a second time (which would be refused)."""
+    rig, sequences, goblin = _paused(
+        session_factory,
+        DrawnRoute(squares=PAST_GOBLIN + ("D8",)),
+        adjudication=_Checkpointing,
+    )
+    closing.append(rig)
+    assert sequences.started is not None
+    hit = sequences.started.records
+    disposition = _deliver(rig, sequences, None, hit, delivered=1)
+    assert disposition is PipelineDisposition.DELIVERED
+    facts = _facts(rig.seen.writer)
+    assert facts["status"] == "stopped" and facts["final_position"] == "E9"
+    assert facts["stopped_by"] == "no movement left"
+    assert _spent(rig) == 30
+    assert _prone(rig) == 1
+    assert _kinds(rig).count("reaction") == 1
+    # The resume narrates only what comes after the checkpoint.
+    assert "rpg_adjudication" not in dict(rig.seen.writer)

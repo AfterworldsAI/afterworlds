@@ -2642,10 +2642,11 @@ class OrchestratorService:
         # 5b. [RPG only] Inside the outer transaction (Fork B→B1): the turn's
         # adjudication audit rows; or, for a turn that paused for the Sojourner,
         # its new action-resolution sequence (CRD Issue 15b: no audit and no
-        # effect yet); or, for a contest needing no player input, its completed
-        # ledger and the audit derived from it (Group 17); or, for a resume,
-        # the final audit derived from the sequence's event ledger and the
-        # sequence completed.
+        # effect yet, unless it is a delivery checkpoint, ADR-015b 15b-50,
+        # audited after 5c applies what it delivered); or, for a contest
+        # needing no player input, its completed ledger and the audit derived
+        # from it (Group 17); or, for a resume, the final audit derived from
+        # the sequence's event ledger and the sequence completed.
         if (
             adj_result is not None
             and rpg_session_id is not None
@@ -2803,6 +2804,34 @@ class OrchestratorService:
                     rpg_adjudication_result=adj_result,
                     branching_pass_result=branching_pass_result,
                 )
+            if (
+                delivery is None
+                and adj_result.sequence is not None
+                and adj_result.proposals
+            ):
+                # ADR-015b 15b-50: a paused Turn that resolved operations
+                # before its pause is a delivery checkpoint. They were
+                # narrated and applied above; the sequence audits them and
+                # rests on the state they leave.
+                try:
+                    _checkpoint(
+                        self._rpg_sequence_service,
+                        session,
+                        adj_result,
+                        writer_result.turn_id,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    return _error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        f"the delivery checkpoint could not commit: {exc}",
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                        writer_result=writer_result,
+                        rpg_adjudication_result=adj_result,
+                        branching_pass_result=branching_pass_result,
+                    )
             if self._rpg_visible_state_service is not None:
                 try:
                     rpg_visible_state = self._rpg_visible_state_service.build(
@@ -3421,9 +3450,12 @@ class OrchestratorService:
                 f"context assembly failed: {exc}",
                 planner_skipped=True,
             )
+        # ADR-015b 15b-50: what a checkpoint already narrated and applied is
+        # neither narrated nor applied again.
+        delivered = delivery.delivered
         adj_result = AdjudicationPassResult(
-            proposals=delivery.records,
-            writer_views=bundle.writer_views,
+            proposals=delivery.records[delivered:],
+            writer_views=bundle.writer_views[delivered:],
             subjects=tuple(delivery.prepared.subjects.values()),
             coordination=delivery.prepared.coordination,
             discovery=delivery.prepared.discovery,
@@ -3607,9 +3639,10 @@ class OrchestratorService:
             return at
 
         def mover_after(through: int) -> Mover:
+            # What a checkpoint applied is already in the mover read.
             effects = tuple(
                 e
-                for r in delivery.records
+                for r in delivery.records[delivery.delivered :]
                 if (at := step(r)) is not None and at <= through
                 for e in r.sheet_effects
             )
@@ -5471,6 +5504,27 @@ def _edges_committed(
     )
 
 
+def _checkpoint(
+    sequences: Any, session: Session, adj_result: AdjudicationPassResult, turn_id: UUID
+) -> None:
+    """The announce Turn's delivery checkpoint (ADR-015b 15b-50): every
+    operation the sequence resolved before its pause, which this Turn
+    narrated and applied, is applied exactly once. Raises so the outer
+    transaction rolls back."""
+    start = adj_result.sequence
+    assert start is not None  # noqa: S101 — caller checks
+    if sequences is None:
+        raise RuntimeError("no action sequence service is wired")
+    if tuple(adj_result.proposals) != tuple(start.records):
+        raise RuntimeError(
+            "a checkpoint applies exactly what its sequence resolved before the "
+            "pause"
+        )
+    sequences.checkpoint(
+        session, start.sequence_id, delivered=len(start.records), turn_id=turn_id
+    )
+
+
 def _start_after_move(
     start: Any, adj_result: AdjudicationPassResult, moved: EncounterMove | None
 ) -> Any:
@@ -5480,13 +5534,12 @@ def _start_after_move(
     The move resolved before adjudication and commits with this announce
     Turn (``_commit_turn_edges``), so the sequence's saved coordination read
     is the post-move revision and document; resuming rechecks it. A paused
-    Turn carries no resolved proposals, so the move is the only edge that
-    commit writes."""
+    Turn with no resolved proposals commits the move as its only edge. One
+    that resolved some is a delivery checkpoint (ADR-015b 15b-50), which
+    saves the reads after everything it applied, the move included."""
     read = adj_result.coordination
-    if moved is None or read is None:
+    if moved is None or read is None or adj_result.proposals:
         return start
-    if adj_result.proposals:
-        raise RuntimeError("a paused Turn carries no resolved proposals")
     document, event = _moved_on(read.document, moved)
     if event is None:
         return start
