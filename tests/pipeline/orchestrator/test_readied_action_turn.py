@@ -77,11 +77,15 @@ def _gate() -> Feature:
 
 
 def _setup(
-    session_factory: Any, monkeypatch: pytest.MonkeyPatch, response: ReadyResponse
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    response: ReadyResponse,
+    squares: tuple[str, ...] | None = None,
 ) -> tuple[_Rig, _Pass, _Sequences, TurnCreature]:
     """The mill yard with an open gate beside Kael, in combat: Kael's turn
-    came first and readied *response* for the goblin entering C5 (the club)
-    or D5 (the gate); the goblin's turn is begun."""
+    came first and readied *response* for the goblin entering *squares*,
+    by default C5 (the club) or D5 (the gate); the goblin's turn is
+    begun."""
     goblin = _creature(GOBLIN_TEMPLATE, hp=10)
     kael = srd_character()
     monkeypatch.setattr(spatial_rig, "srd_character", lambda: kael)
@@ -110,7 +114,8 @@ def _setup(
         InitiativeEntry(subject=hero, total=15),
         InitiativeEntry(subject=goblin_ref, total=9),
     )
-    squares = ("C5",) if response.kind == "attack" else ("D5",)
+    if squares is None:
+        squares = ("C5",) if response.kind == "attack" else ("D5",)
     held = ReadiedAction(
         reactor=hero,
         trigger=ReadyTrigger(squares=squares, by=goblin_ref),
@@ -145,6 +150,18 @@ def club(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     response = ReadyResponse(kind="attack", weapon_item_id=CLUB.item_id)
     rig, adjudication, sequences, goblin = _setup(
         session_factory, monkeypatch, response
+    )
+    yield rig, adjudication, sequences, goblin
+    rig.orch.close()
+
+
+@pytest.fixture()
+def club_far_and_near(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The club readied for E7, out of its reach from B5, and C5, in it."""
+    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
+    response = ReadyResponse(kind="attack", weapon_item_id=CLUB.item_id)
+    rig, adjudication, sequences, goblin = _setup(
+        session_factory, monkeypatch, response, ("E7", "C5")
     )
     yield rig, adjudication, sequences, goblin
     rig.orch.close()
@@ -235,6 +252,27 @@ def test_the_goblin_stops_where_it_enters_the_readied_squares(club: Any) -> None
     assert _square(rig, fixture.GOBLIN) == "C5"
     # Their Ready is still held while they decide.
     assert coordination.readied(_document(rig), _hero(rig)) is not None
+
+
+def test_an_entry_out_of_reach_waits_for_one_the_club_can_reach(
+    club_far_and_near: Any,
+) -> None:
+    rig, _, sequences, goblin = club_far_and_near
+    _announced(
+        club_far_and_near,
+        _move(goblin, "E7", "C5", aware_of=[fixture.HERO], after_hit="stop"),
+        _attack(goblin),
+    )
+    start = sequences.started
+    assert start is not None
+    [moved] = start.records
+    assert moved.creature_move is not None
+    paused_by = moved.creature_move.paused_by
+    assert paused_by is not None and paused_by.startswith(reactions.READY_PREFIX)
+    # Not at E7, out of the club's reach, but at C5, beside Kael.
+    assert "E7" in moved.creature_move.travelled
+    assert moved.creature_move.travelled[-1] == "C5"
+    assert _square(rig, fixture.GOBLIN) == "C5"
 
 
 def test_an_offer_is_required_when_the_route_enters_the_readied_squares(

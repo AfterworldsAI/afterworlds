@@ -27,7 +27,7 @@ from afterworlds.models.rpg import ReadySelection, SubjectRef
 from afterworlds.pipeline.rpg import scene
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.creature_moves import readied_reach
-from afterworlds.pipeline.rpg.spatial_turn import SpatialTurnService, _enters
+from afterworlds.pipeline.rpg.spatial_turn import SpatialTurnService, _entries
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
 from tests.pipeline.rpg.test_adjudication_service import (
@@ -251,16 +251,17 @@ def _token(square: str) -> Token:
     )
 
 
-def test_the_first_step_that_enters_the_squares_from_outside() -> None:
-    travelled = tuple(coords.parse(s) for s in ("E5", "D5", "C5", "C4", "C5"))
+def test_each_step_that_enters_the_squares_from_outside() -> None:
+    travelled = tuple(coords.parse(s) for s in ("E5", "D5", "C5", "C4", "B4"))
     mover = _token("E5")
-    assert _enters(mover, travelled, ("C5",)) == 2
-    assert _enters(mover, travelled, ("D5", "C5")) == 1
+    assert _entries(mover, travelled, ("C5", "B4")) == [2, 4]
+    assert _entries(mover, travelled, ("D5", "C5")) == [1]
+    assert _entries(mover, travelled, ("D5", "C4")) == [1, 3]
     # Starting inside sets nothing off until it leaves and comes back.
-    assert _enters(mover, travelled, ("E5",)) is None
-    assert _enters(mover, travelled, ("A1",)) is None
+    assert _entries(mover, travelled, ("E5",)) == []
+    assert _entries(mover, travelled, ("A1",)) == []
     # A label that isn't a square is no square.
-    assert _enters(mover, travelled, ("not a square", "C5")) == 2
+    assert _entries(mover, travelled, ("not a square", "C5")) == [2]
 
 
 def _door_scene(state: str) -> tuple[Snapshot, Token]:

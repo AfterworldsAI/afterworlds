@@ -1148,13 +1148,14 @@ class SpatialTurnService:
         creature: TurnCreature,
     ) -> tuple[CharacterPause, int] | None:
         """Where the route first enters the squares the Sojourner's own
-        character readied an action for (issue #211 M2c, ADR-015b 15b-40
-        and 15b-43), and the step it enters them at; ``None`` when it never
-        does, or does where they can't react: their Reaction spent, unable
-        to see the creature there, or unable to make the response from where
-        they stand (the readied weapon out of reach, the door no longer open
-        or out of their reach). A dark square refuses, as for an
-        Opportunity Attack."""
+        character readied an action for where they can react (issue #211
+        M2c, ADR-015b 15b-40 and 15b-43), and the step it enters them at;
+        ``None`` when it never does. An entry where they can't react is
+        passed over for the next one: their Reaction spent, unable to see
+        the creature there, or unable to make the response from where they
+        stand (the readied weapon out of reach, the door no longer open or
+        out of their reach). A dark entry refuses, as for an Opportunity
+        Attack."""
         from afterworlds.ingestion.mechanical.representation import ConditionKind
         from afterworlds.pipeline.rpg.conditions import effective
 
@@ -1169,8 +1170,9 @@ class SpatialTurnService:
             return None  # the trigger is a circumstance they perceive
         moving = SubjectReference(kind="creature", subject_id=creature.subject_id)
         order = {e.subject for e in encounter.order}
-        hits: list[tuple[Token, SubjectReference, TurnSubject, ReadiedAction, int]]
-        hits = []
+        candidates: list[
+            tuple[Token, SubjectReference, TurnSubject, ReadiedAction, list[int]]
+        ] = []
         for reactor, ref, subject in characters:
             held = encounter.readied_by(ref)
             if held is None or reactor.square is None or ref not in order:
@@ -1179,9 +1181,30 @@ class SpatialTurnService:
                 continue
             if not _can_react(document, ref, subject):
                 continue
-            step = _enters(mover, outcome.travelled, held.trigger.squares)
-            if step is not None:
-                hits.append((reactor, ref, subject, held, step))
+            entries = _entries(mover, outcome.travelled, held.trigger.squares)
+            if entries:
+                candidates.append((reactor, ref, subject, held, entries))
+        if not candidates:
+            return None
+        walked, _ = planned(truth, known, profile, rules, intent)
+        opened = opened_doors(walked)
+        hits: list[tuple[CharacterPause, int]] = []
+        for reactor, ref, subject, held, entries in candidates:
+            for step in entries:
+                pause = cls._ready_lands(
+                    truth,
+                    mover,
+                    outcome.travelled[step],
+                    step,
+                    {d for i, d in opened if i <= step},
+                    reactor,
+                    ref,
+                    subject,
+                    held,
+                )
+                if pause is not None:
+                    hits.append((pause, step))
+                    break
         if not hits:
             return None
         if len(hits) > 1:
@@ -1190,10 +1213,25 @@ class SpatialTurnService:
                 f"{mover.token_id}'s route sets off more than one Ready, and "
                 "one Reaction offer a move is executed yet",
             )
-        reactor, ref, subject, held, step = hits[0]
-        walked, _ = planned(truth, known, profile, rules, intent)
-        doors = {d for i, d in opened_doors(walked) if i <= step}
-        square = outcome.travelled[step]
+        return hits[0]
+
+    @classmethod
+    def _ready_lands(
+        cls,
+        truth: Snapshot,
+        mover: Token,
+        square: Square,
+        step: int,
+        doors: set[str],
+        reactor: Token,
+        ref: SubjectReference,
+        subject: TurnSubject,
+        held: ReadiedAction,
+    ) -> CharacterPause | None:
+        """The Ready's pause where the mover enters its squares on *square*,
+        or ``None`` when the character can't make the response there: they
+        don't see the creature, or the readied weapon or the door is out of
+        their reach. A dark square refuses."""
         sees = sees_at(
             truth,
             reactor=reactor,
@@ -1230,20 +1268,17 @@ class SpatialTurnService:
                 truth, response.door_id, reactor, mover, square, doors
             ):
                 return None
-        return (
-            CharacterPause(
-                trigger_id=ready_trigger_id(reactor.token_id, step, square),
-                reactor=ref,
-                token_id=reactor.token_id,
-                reach_ft=reach,
-                square=square,
-                distance_ft=0,
-                ahead=(),
-                kind="ready",
-                readied=held,
-                doors_opened=len(doors),
-            ),
-            step,
+        return CharacterPause(
+            trigger_id=ready_trigger_id(reactor.token_id, step, square),
+            reactor=ref,
+            token_id=reactor.token_id,
+            reach_ft=reach,
+            square=square,
+            distance_ft=0,
+            ahead=(),
+            kind="ready",
+            readied=held,
+            doors_opened=len(doors),
         )
 
     @staticmethod
@@ -1416,11 +1451,11 @@ OUT_OF_MOVEMENT = "out_of_movement"
 FALL_DEFERRED = "deferred:fall"
 
 
-def _enters(
+def _entries(
     mover: Token, travelled: tuple[Square, ...], labels: tuple[str, ...]
-) -> int | None:
-    """The first step of *travelled* at which *mover*'s squares enter the
-    squares *labels* name from outside them, or ``None``."""
+) -> list[int]:
+    """Each step of *travelled*, in order, at which *mover*'s squares enter
+    the squares *labels* name from outside them."""
     wanted: set[Square] = set()
     for label in labels:
         try:
@@ -1432,10 +1467,11 @@ def _enters(
         placed = mover.model_copy(update={"square": square})
         return bool(wanted & set(token_squares(placed)))
 
-    for step in range(1, len(travelled)):
-        if inside(travelled[step]) and not inside(travelled[step - 1]):
-            return step
-    return None
+    return [
+        step
+        for step in range(1, len(travelled))
+        if inside(travelled[step]) and not inside(travelled[step - 1])
+    ]
 
 
 def _steps_along(route: tuple[Square, ...], travelled: tuple[Square, ...]) -> int:
