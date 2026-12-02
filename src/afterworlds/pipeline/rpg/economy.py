@@ -56,7 +56,15 @@ from afterworlds.services.dnd5e_state.turn import (
     TurnSubject,
 )
 
-__all__ = ["ACTION", "BONUS_ACTION", "Use", "costs"]
+__all__ = [
+    "ACTION",
+    "BONUS_ACTION",
+    "DASHED",
+    "DISENGAGED",
+    "Use",
+    "costs",
+    "move_benefits",
+]
 
 ACTION = "glossary.action/action"
 BONUS_ACTION = "play.actions/one_bonus_action"
@@ -65,6 +73,13 @@ LIGHT = "equipment.weapons.light/light"
 NICK = "equipment.weapons.nick/nick"
 LOADING = "equipment.weapons.loading/loading"
 CLEAVE = "equipment.weapons.cleave/cleave"
+#: A creature that took the Dash or Disengage action keeps its benefit for
+#: the rest of its turn (``glossary.dash``: "for the current turn";
+#: ``glossary.disengage``: "for the rest of the current turn"). Recorded as a
+#: once-per-turn use beside the action it took, so a later leg of its
+#: movement, in this Turn or a later one, walks with it (issue #211 M2b3c1).
+DASHED = "glossary.dash/dash"
+DISENGAGED = "glossary.disengage/disengage"
 
 
 @dataclass(frozen=True)
@@ -309,4 +324,52 @@ def costs(
         if not isinstance(source, TurnCreature):
             raise _refuse(RefusalKind.MISSING_STATE, "the source was not read")
         return _section_costs(by, _fact(source, area.entry).section)
+    if operation == Operation.CREATURE_MOVE.value:
+        return _move_costs(proposal, subjects, document)
     return []
+
+
+def move_benefits(
+    document: TurnCoordination, by: SubjectReference
+) -> tuple[bool, bool]:
+    """Whether *by* took the Dash, and the Disengage, action in its active
+    turn: each lasts the rest of that turn, over every leg of its movement."""
+    used = _used(document, by)
+    return DASHED in used, DISENGAGED in used
+
+
+def _move_costs(
+    proposal: RollProposal,
+    subjects: dict[tuple[str, str], TurnSubject],
+    document: TurnCoordination,
+) -> list[Use]:
+    """A creature's move (issue #211 M2b3c1): moving takes no action; Dash
+    and Disengage are each an action (``glossary.dash``,
+    ``glossary.disengage``), so both in one move take two and the second is
+    refused. One already taken this turn costs nothing again: a later leg
+    that names it only says it still applies (:func:`move_benefits`). A
+    creature that can't take actions can't take either."""
+    sel = proposal.creature_move
+    assert sel is not None
+    by = SubjectReference(kind="creature", subject_id=sel.mover.subject_id)
+    used = _used(document, by)
+    uses = [
+        use
+        for taken, marker in ((sel.dash, DASHED), (sel.disengage, DISENGAGED))
+        if taken and marker not in used
+        for use in (Use(by, ACTION), Use(by, marker))
+    ]
+    if not uses:
+        return []
+    creature = subjects.get((sel.mover.kind, str(sel.mover.subject_id)))
+    if creature is None:
+        raise _refuse(RefusalKind.MISSING_STATE, "the mover was not read")
+    from afterworlds.pipeline.rpg.conditions import cannot_act
+
+    blocked = cannot_act(creature)
+    if blocked:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"the creature cannot take the Dash or Disengage action ({blocked})",
+        )
+    return uses

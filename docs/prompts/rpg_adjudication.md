@@ -1,10 +1,10 @@
-# RPG Adjudication Pass Prompt Contract v8
+# RPG Adjudication Pass Prompt Contract v9
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
-*Last updated: November 2026*
+*Last updated: December 2026*
 
 ---
 
@@ -45,6 +45,10 @@ dice, outcome — from the character sheet and the bound Rules Package.
   move, and each trigger the engine checked: its `trigger_id`, the `reactor`
   creature, its `interruption_point`, its `reach_ft` and the `entries` it may
   attack with.
+- **GameMaster map** (RPG play on a map only, for you alone) — the map as it
+  truly is: every token and square, hidden ones included, and which character
+  or creature each token stands for and whether the party sees it. Use it to
+  move the creatures you control. Never narrate from it.
 
 ---
 
@@ -105,6 +109,26 @@ One proposal per required roll:
   - `decline_reaction` — a creature the ledger lists does not take its
     Opportunity Attack: name it in `subject` and its trigger in
     `reaction_to`. No dice.
+  - `creature_move` — a creature you control moves on the GameMaster map in
+    its own turn. Fill `creature_move`. The engine walks the route, counts the
+    movement against the creature's Speed and turn, and refuses a route the
+    creature can't make. No dice.
+
+  A creature in its own domain knows the terrain, hidden pits included (a
+  hidden door is still a wall to the engine). It does not know where the
+  party's members are, or what they are doing, unless it has seen, heard or scented them: play it with that home
+  advantage, never as if it knew everything. Name in `aware_of` the party's
+  tokens it has perceived; it plans around those alone, and a route that
+  runs into one it hasn't perceived stops there. A route that would let
+  another combatant make an Opportunity Attack is refused unless the creature
+  takes the Disengage action. A Dash or Disengage it took lasts the rest of
+  its turn, over every later move of it, in this Turn or a later one; naming
+  it again costs nothing. A response with a `creature_move` holds only
+  the creatures' own turns: their `begin_turn`, `creature_move`,
+  `creature_attack` (not as a reaction) and `creature_save_effect`, and
+  `end_turn`, `end_encounter` and `leave_encounter`; never when the ledger
+  lists Opportunity Attacks. When the Sojourner rolls their own dice, it may
+  not also begin their turn or ask them for a saving throw.
 
   When the ledger lists Opportunity Attacks, decide every one exactly once:
   the reactor takes it as a `creature_attack` with `reaction_to` (one of its
@@ -187,6 +211,13 @@ One proposal per required roll:
   creatures in the area that are the source's enemies (an empty list if
   none); `targets` must be exactly those. Leave `enemies_in_area` null for
   any other entry. Null otherwise.
+- `creature_move` — for `creature_move` only: `mover` (`{kind, subject_id}`,
+  a creature whose turn is active), `route`, the squares (as the GameMaster
+  map labels them, such as `C4`) its route passes through in order (the
+  engine fills the steps between; the last is where it means to stop),
+  `dash` and `disengage` (each takes its action), and `aware_of`, the token
+  ids of the party's members it has seen, heard or scented (an empty list if
+  none). Null otherwise.
 - `subject` — for `begin_turn`, `end_turn`, `stabilize`, `stable_recovery`,
   `knockout_recovery`, `creature_species`, `leave_encounter` and
   `decline_reaction`:
@@ -412,6 +443,36 @@ Sojourner.
     }
   ],
   "reasoning_note": "Both strain against each other; no specific rule applies."
+}
+```
+
+### A ghoul closes on the one it heard (creature move)
+
+```json
+{
+  "rolls": [
+    {
+      "operation": "begin_turn",
+      "subject": {"kind": "creature", "subject_id": "<the ghoul>"},
+      "check_label": "Ghoul's turn",
+      "subsystem_tag": "turn",
+      "visibility": "shown"
+    },
+    {
+      "operation": "creature_move",
+      "creature_move": {
+        "mover": {"kind": "creature", "subject_id": "<the ghoul>"},
+        "route": ["F6", "F3"],
+        "dash": false,
+        "disengage": false,
+        "aware_of": ["<the token of the character it heard>"]
+      },
+      "check_label": "Ghoul moves",
+      "subsystem_tag": "movement",
+      "visibility": "shown"
+    }
+  ],
+  "reasoning_note": "The ghoul heard the fighter at the door and goes toward the sound by the passage it knows."
 }
 ```
 

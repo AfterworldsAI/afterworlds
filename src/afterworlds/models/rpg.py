@@ -273,6 +273,28 @@ class EncounterSelection(BaseModel):
     tie_order: tuple[SubjectRef, ...] = ()
 
 
+class CreatureMoveSelection(BaseModel):
+    """What the GameMaster names for one ``creature_move`` (issue #211
+    M2b3c1): a creature it controls moving on its own encounter turn, along
+    squares of the scene's map, optionally with the Dash or Disengage action.
+    The squares are waypoints: the engine walks from the creature's square
+    through each in order, filling any gap with the cheapest legal steps.
+    Identities only: code prices the move, spends the movement and the
+    action, and refuses a route the creature can't make."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mover: SubjectRef
+    route: tuple[str, ...] = Field(min_length=1)
+    dash: bool = False
+    disengage: bool = False
+    #: The party's tokens the creature knows are where they stand: seen,
+    #: heard or scented, the GameMaster's call (Owner, 2026-12-01). The
+    #: creature knows its own terrain; any other party token on its way is
+    #: one it doesn't know of, and stops it there.
+    aware_of: tuple[str, ...] = ()
+
+
 class RollProposal(BaseModel):
     """A single roll proposed by the adjudication pass model.
 
@@ -329,6 +351,8 @@ class RollProposal(BaseModel):
     #: trigger, from the scene's code-checked list, that a ``creature_attack``
     #: takes as its reactor's Reaction or a ``decline_reaction`` declines.
     reaction_to: str | None = Field(default=None, min_length=1)
+    #: The selections of a ``creature_move`` (issue #211 M2b3c1).
+    creature_move: CreatureMoveSelection | None = None
 
 
 class AdjudicationProposalOutput(BaseModel):
@@ -475,6 +499,28 @@ class ReactionRef(BaseModel):
     taken: bool
 
 
+class CreatureMoveRef(BaseModel):
+    """A GameMaster creature's move a record carries (issue #211 M2b3c1): the
+    squares it travelled and the movement it spent in its encounter turn,
+    replayed and committed with the Turn as a ``move`` event. A move stopped
+    at once by a party token it didn't know of travels its own square only."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mover: SubjectRef
+    token_id: str = Field(min_length=1)
+    travelled: tuple[str, ...] = Field(min_length=1)
+    #: Set when a party token the creature didn't know of stopped it.
+    stopped_by: str | None = None
+    #: The party tokens the GameMaster said it perceived, and so planned
+    #: around (ADR-015b 15b-51): the knowledge its route was judged on.
+    aware_of: tuple[str, ...] = ()
+    movement_spent_ft: int = Field(ge=0)
+    distance_ft: int = Field(ge=0)
+    dash: bool = False
+    disengage: bool = False
+
+
 class ContestParticipantResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -550,6 +596,9 @@ class ResolvedAdjudicationRecord(BaseModel):
     encounter_event: EncounterEvent | None = None
     #: The Reaction decision this record is, if any (issue #211 M2b).
     reaction: ReactionRef | None = None
+    #: The GameMaster creature's move this record is, if any (issue #211
+    #: M2b3c1).
+    creature_move: CreatureMoveRef | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -1293,6 +1342,8 @@ __all__ = [
     "ContestSelection",
     "ContestParticipantResult",
     "ContestResolution",
+    "CreatureMoveRef",
+    "CreatureMoveSelection",
     "DerivedRollTermResult",
     "DiceResult",
     "MechanicalDecisionEventPayload",

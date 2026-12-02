@@ -124,7 +124,7 @@ EXECUTABLE = [
 
 def test_every_executable_operation_certifies_on_the_selected_c9_successor() -> None:
     index = real_index()
-    assert len(EXECUTABLE) == 18
+    assert len(EXECUTABLE) == 19
     assert (
         index.binding.package_uuid,
         index.binding.release_version,
