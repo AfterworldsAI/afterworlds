@@ -69,6 +69,7 @@ from afterworlds.pipeline.rpg.creature_moves import (
     price_creature,
     provokers,
     reach_left,
+    readied_range,
     readied_reach,
     waypoints,
 )
@@ -1230,8 +1231,9 @@ class SpatialTurnService:
     ) -> CharacterPause | None:
         """The Ready's pause where the mover enters its squares on *square*,
         or ``None`` when the character can't make the response there: they
-        don't see the creature, or the readied weapon or the door is out of
-        their reach. A dark square refuses."""
+        don't see the creature, the creature is beyond the readied melee
+        weapon's reach or the ranged weapon's long range, or the door is out
+        of their reach. A dark square refuses."""
         sees = sees_at(
             truth,
             reactor=reactor,
@@ -1255,13 +1257,18 @@ class SpatialTurnService:
             assert response.weapon_item_id is not None  # noqa: S101 — validated
             try:
                 weapon_reach = readied_reach(subject, response.weapon_item_id)
+                farthest = (
+                    weapon_reach
+                    if weapon_reach is not None
+                    else readied_range(subject, response.weapon_item_id)
+                )
             except LookupError:
                 return None
-            if weapon_reach is not None:
+            if farthest is not None:
                 gap = gap_ft(mover, square, reactor)
-                if gap is None or gap > weapon_reach:
+                if gap is None or gap > farthest:
                     return None
-                reach = weapon_reach
+            reach = weapon_reach or 0
         else:
             assert response.door_id is not None  # noqa: S101 — validated
             if not cls._can_shut(

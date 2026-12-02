@@ -24,9 +24,9 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import DiceHandling, RollVisibility
 from afterworlds.models.rpg import ReadySelection, SubjectRef
-from afterworlds.pipeline.rpg import scene
+from afterworlds.pipeline.rpg import scene, spatial_turn
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
-from afterworlds.pipeline.rpg.creature_moves import readied_reach
+from afterworlds.pipeline.rpg.creature_moves import readied_range, readied_reach
 from afterworlds.pipeline.rpg.spatial_turn import SpatialTurnService, _entries
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
@@ -45,6 +45,7 @@ from tests.pipeline.rpg.test_weapon_attacks import (
     _attacker,
     _creature,
     _dice,
+    _wielded,
 )
 
 GATE = "gate"
@@ -240,6 +241,50 @@ def test_a_melee_weapon_s_reach_and_a_ranged_weapon_s_none() -> None:
     assert readied_reach(hero, LONGBOW.item_id) is None
     with pytest.raises(LookupError):
         readied_reach(hero, uuid4())
+
+
+def test_a_ranged_weapon_s_farthest_reach_is_its_long_range() -> None:
+    dart = _wielded("equipment.weapons.dart")
+    hero = _attacker(CLUB, LONGBOW, dart)
+    assert readied_range(hero, LONGBOW.item_id) == 600
+    assert readied_range(hero, dart.item_id) == 60
+    assert readied_range(hero, CLUB.item_id) is None
+    with pytest.raises(LookupError):
+        readied_range(hero, uuid4())
+
+
+@pytest.mark.parametrize(("farthest", "lands"), [(20, False), (30, True)])
+def test_a_readied_ranged_attack_lands_only_within_its_long_range(
+    monkeypatch: pytest.MonkeyPatch, farthest: int, lands: bool
+) -> None:
+    """The goblin at G8 is 25 feet from Kael at B5: beyond a 20-foot long
+    range it passes the Ready over; within 30 feet it pauses, at no reach
+    (a ranged attack, not a melee one)."""
+    monkeypatch.setattr(spatial_turn, "readied_range", lambda *_: farthest)
+    snap = fixture.build(with_hidden=False)
+    hero_token, goblin_token = snap.token(fixture.HERO), snap.token(fixture.GOBLIN)
+    assert hero_token is not None and goblin_token is not None
+    hero = _attacker(LONGBOW)
+    ref = _ref(hero)
+    held = ReadiedAction(
+        reactor=ref,
+        trigger=ReadyTrigger(squares=("G8",)),
+        response=ReadyResponse(kind="attack", weapon_item_id=LONGBOW.item_id),
+    )
+    pause = SpatialTurnService._ready_lands(  # noqa: SLF001
+        snap,
+        goblin_token,
+        coords.parse("G8"),
+        3,
+        set(),
+        hero_token,
+        ref,
+        hero,
+        held,
+    )
+    assert (pause is not None) is lands
+    if pause is not None:
+        assert pause.reach_ft == 0
 
 
 # -- where the route sets it off ---------------------------------------------

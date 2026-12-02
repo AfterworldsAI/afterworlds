@@ -84,6 +84,7 @@ __all__ = [
     "price_creature",
     "provokers",
     "reaches_of",
+    "readied_range",
     "readied_reach",
     "waypoints",
 ]
@@ -358,6 +359,41 @@ def readied_reach(subject: TurnSubject, weapon_item_id: UUID) -> int | None:
     if WeaponProperty.REACH in weapon.properties:
         return _REACH_WEAPON_FT
     return _DEFAULT_REACH_FT
+
+
+def readied_range(subject: TurnSubject, weapon_item_id: UUID) -> int | None:
+    """How far a readied ranged weapon's attack can land (issue #211 M2c):
+    its long range, where the range rule allows no attack beyond long range;
+    ``None`` for a melee weapon, or when either isn't typed (the attack's own
+    checks then judge it). Raises :class:`LookupError` as
+    :func:`readied_reach` does."""
+    from afterworlds.ingestion.mechanical.representation import RangeBandRuleFact
+    from afterworlds.pipeline.rpg.attacks import _weapon
+    from afterworlds.pipeline.rpg.defense import facts_of
+
+    item = next((i for i in subject.items if i.item_id == weapon_item_id), None)
+    if item is None or subject.index is None:
+        raise LookupError("the readied weapon is not carried")
+    try:
+        weapon = _weapon(subject.index, item)
+    except AdjudicationRefusal as exc:
+        raise LookupError("the readied item is not a weapon") from exc
+    if weapon.range_class is RangeClass.MELEE:
+        return None
+    bands = [
+        f
+        for f in facts_of(subject.index, "equipment.weapons.range", "range")
+        if isinstance(f, RangeBandRuleFact)
+    ]
+    if len(bands) != 1 or bands[0].beyond_long.value != "cannot_attack":
+        return None
+    longs = [
+        feet
+        for fact in weapon.properties.values()
+        for feet in (fact.ammunition_range_long_feet, fact.thrown_range_long_feet)
+        if feet is not None
+    ]
+    return max(longs) if longs else None
 
 
 def _can_react(
