@@ -276,6 +276,12 @@ def test_the_goblin_stops_where_it_enters_the_readied_squares(club: Any) -> None
     assert paused_by is not None and paused_by.startswith(reactions.READY_PREFIX)
     assert moved.creature_move.ahead[-1] == "C4"
     assert _square(rig, fixture.GOBLIN) == "C5"
+    # The Writer hears that it came into the readied squares, not that it is
+    # leaving Kael's reach.
+    [facts] = _ledger(rig, "rpg_creature_movement")
+    [fact] = json.loads(facts)["creature_moves"]
+    assert fact["entered_your_readied_squares"] is True
+    assert "about_to_leave_your_reach" not in fact
     # Their Ready is still held while they decide.
     assert coordination.readied(_document(rig), _hero(rig)) is not None
 

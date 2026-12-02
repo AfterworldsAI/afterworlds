@@ -1428,7 +1428,13 @@ class SpatialTurnService:
                     "stopped_short": out.status == "stopped" and p.pause is None,
                 }
             )
-            if p.pause is not None:
+            if p.pause is not None and p.pause.kind == "ready":
+                # Issue #211 M2c: it has come into the squares the
+                # Sojourner's character readied an action for, and they
+                # decide on it before it goes on: the rest is not narrated
+                # yet.
+                facts[-1]["entered_your_readied_squares"] = True
+            elif p.pause is not None:
                 # Issue #211 M2b3c2: it is about to leave the Sojourner's
                 # character's reach, and they decide on an Opportunity
                 # Attack before it goes on: the rest is not narrated yet.
