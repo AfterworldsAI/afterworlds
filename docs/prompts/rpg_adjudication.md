@@ -1,7 +1,7 @@
-# RPG Adjudication Pass Prompt Contract v9
+# RPG Adjudication Pass Prompt Contract v10
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: December 2026*
@@ -121,7 +121,22 @@ One proposal per required roll:
   tokens it has perceived; it plans around those alone, and a route that
   runs into one it hasn't perceived stops there. A route that would let
   another combatant make an Opportunity Attack is refused unless the creature
-  takes the Disengage action. A Dash or Disengage it took lasts the rest of
+  takes the Disengage action, with one exception: the Sojourner's own
+  character. When the route leaves their character's reach where they see
+  the creature and can still react, the engine stops the move at the edge
+  of their reach, and the Sojourner chooses whether to take an Opportunity
+  Attack; Sojourn never takes a Reaction for them. Offer it right after the
+  move as a `weapon_attack` by their character against the moving creature,
+  with `reaction_to` set to `opportunity_attack:` and the creature's token
+  id (for example `opportunity_attack:tok_goblin`), `range` `within_reach`,
+  a melee weapon they carry that reaches it from the edge, and no Cleave,
+  extra attack or push. Say with the move's `after_hit` whether the creature
+  keeps going (`keep_going`) or stops (`stop`) if that attack hits it. The
+  move and its offer end the Turn: the creature's other actions come in a
+  later Turn. If the Sojourner declines or misses, or the hit leaves the
+  creature able and you chose `keep_going`, the engine walks the rest of
+  the route. Interim limits: a route that leaves their reach more than once,
+  or the reach of more than one party member, is refused. A Dash or Disengage it took lasts the rest of
   its turn, over every later move of it, in this Turn or a later one; naming
   it again costs nothing. A response with a `creature_move` holds only
   the creatures' own turns: their `begin_turn`, `creature_move`,
@@ -215,9 +230,10 @@ One proposal per required roll:
   a creature whose turn is active), `route`, the squares (as the GameMaster
   map labels them, such as `C4`) its route passes through in order (the
   engine fills the steps between; the last is where it means to stop),
-  `dash` and `disengage` (each takes its action), and `aware_of`, the token
+  `dash` and `disengage` (each takes its action), `aware_of`, the token
   ids of the party's members it has seen, heard or scented (an empty list if
-  none). Null otherwise.
+  none), and `after_hit` (`keep_going` or `stop`) when the route leaves the
+  reach of the Sojourner's character. Null otherwise.
 - `subject` — for `begin_turn`, `end_turn`, `stabilize`, `stable_recovery`,
   `knockout_recovery`, `creature_species`, `leave_encounter` and
   `decline_reaction`:
@@ -235,7 +251,9 @@ One proposal per required roll:
   hidden). Null otherwise.
 - `reaction_to` — for an Opportunity Attack's `creature_attack` and for
   `decline_reaction`: a `trigger_id` from the ledger's
-  `opportunity_attacks`. Null otherwise.
+  `opportunity_attacks`. For the `weapon_attack` offering the Sojourner
+  their Opportunity Attack on your creature's move:
+  `opportunity_attack:` and that creature's token id. Null otherwise.
 - `encounter` — for `start_encounter` only: `combatants`, `surprised` and
   `tie_order`, each a list of `{kind, subject_id}`. Null otherwise.
 - `attestation` — for `stable_recovery` and `knockout_recovery` only: the

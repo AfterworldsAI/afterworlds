@@ -53,6 +53,7 @@ from afterworlds.models.rpg import (
     CreatureMoveRef,
     DiceResult,
     EncounterEvent,
+    ReactionRef,
     ResolvedAdjudicationRecord,
     RollInstructionSnapshot,
     RollProposal,
@@ -133,6 +134,7 @@ if TYPE_CHECKING:
     from afterworlds.pipeline.provider._protocol import ProviderAdapter
     from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
     from afterworlds.pipeline.rpg.creature_moves import (
+        CharacterPause,
         CreatureMovePlan,
         CreatureMovePlanner,
     )
@@ -235,9 +237,15 @@ def _ledger(
             document = _planned_move(
                 document, proposal, index, subjects, planner, plans
             )
-        if creature is not None and proposal.reaction_to is not None:
-            reactor = SubjectReference(
-                kind=creature.attacker.kind, subject_id=creature.attacker.subject_id
+        offered = reactions.is_offer(proposal)
+        if (creature is not None and proposal.reaction_to is not None) or offered:
+            reactor = (
+                SubjectReference(kind="character", subject_id=actor.subject_id)
+                if offered or creature is None
+                else SubjectReference(
+                    kind=creature.attacker.kind,
+                    subject_id=creature.attacker.subject_id,
+                )
             )
             try:
                 document, _ = take_reaction(document, reactor)
@@ -271,7 +279,143 @@ def _move_ref(plan: CreatureMovePlan, aware_of: tuple[str, ...]) -> CreatureMove
         dash=out.dash,
         disengage=out.disengage,
         stopped_by=out.stopped_by,
+        paused_by=None if plan.pause is None else plan.pause.trigger_id,
+        ahead=(
+            ()
+            if plan.pause is None
+            else tuple(coords.label(s) for s in plan.pause.ahead)
+        ),
     )
+
+
+def _offered(
+    proposals: list[RollProposal],
+    moves: dict[int, CreatureMovePlan],
+    sheet: TurnCharacter,
+    delivered: int,
+    sequences: bool,
+) -> None:
+    """The Sojourner's own Opportunity Attack on a creature's move (issue
+    #211 M2b3c2, ADR-015b 15b-42), checked before any die: a move whose
+    route leaves their character's reach is followed at once by the offered
+    ``weapon_attack`` naming it, and the two end the Turn; an offer follows
+    such a move only. A move a delivery checkpoint applied was checked when
+    it was planned."""
+    for index, proposal in enumerate(proposals):
+        if index < delivered:
+            continue
+        nxt = proposals[index + 1] if index + 1 < len(proposals) else None
+        if proposal.operation == _MOVE:
+            plan = moves.get(index)
+            move = proposal.creature_move
+            if plan is None or plan.pause is None or move is None:
+                continue
+            pause = plan.pause
+            wanted = reactions.offer_for(plan.token_id)
+            if nxt is None or not reactions.is_offer(nxt) or nxt.reaction_to != wanted:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r}: {plan.token_id}'s route leaves "
+                    f"{pause.token_id}'s reach at "
+                    f"{coords.label(pause.square)}, where the Sojourner's "
+                    "character could make an Opportunity Attack: offer it "
+                    "right after the move as a weapon_attack with reaction_to "
+                    f"{wanted!r}, Disengage, or choose another route",
+                )
+            if index + 2 != len(proposals):
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r} pauses for the Sojourner's "
+                    "Opportunity Attack, so the move and its offer end the "
+                    "Turn; the creature's other actions come in a later Turn",
+                )
+            if move.after_hit is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r}: say with after_hit whether "
+                    f"{plan.token_id} keeps going or stops if the Sojourner's "
+                    "Opportunity Attack hits it",
+                )
+            if not sequences:
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    "the Sojourner decides their Opportunity Attack, and no "
+                    "action-resolution sequence can be persisted here to ask",
+                )
+            _check_offer(nxt, plan, pause, sheet)
+            continue
+        if not reactions.is_offer(proposal):
+            continue
+        before = proposals[index - 1] if index > 0 else None
+        planned_move = moves.get(index - 1)
+        if (
+            before is None
+            or before.operation != _MOVE
+            or (
+                index - 1 >= delivered
+                and (planned_move is None or planned_move.pause is None)
+            )
+        ):
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{proposal.check_label!r} names an Opportunity Attack for the "
+                "Sojourner's character that no creature move just before it "
+                "gives: the route must leave their reach where they see the "
+                "creature and can react, without Disengage",
+            )
+
+
+def _check_offer(
+    offer: RollProposal,
+    plan: CreatureMovePlan,
+    pause: CharacterPause,
+    sheet: TurnCharacter,
+) -> None:
+    """The offered attack against the move it interrupts (15b-38: one melee
+    weapon attack against the mover, from the interruption point)."""
+    from afterworlds.ingestion.mechanical.representation import WeaponProperty
+    from afterworlds.pipeline.rpg.attacks import _weapon
+
+    sel = offer.weapon_attack
+    assert sel is not None  # noqa: S101 — is_offer checked it
+    problem = None
+    if (sel.target.kind, sel.target.subject_id) != ("creature", plan.mover.subject_id):
+        problem = "targets the creature that moved"
+    elif not _melee(sel):
+        problem = "is a melee attack made within reach, not thrown"
+    elif sel.cleave or sel.extra is not None:
+        problem = "is one attack, with no Cleave or extra attack"
+    elif sel.push_ft is not None:
+        problem = "doesn't push its target (a push is not executed here yet)"
+    if problem is None:
+        item = next((i for i in sheet.items if i.item_id == sel.weapon_item_id), None)
+        reach = None
+        if item is not None and sheet.index is not None:
+            try:
+                weapon = _weapon(sheet.index, item)
+            except AdjudicationRefusal:
+                weapon = None
+            if weapon is not None:
+                reach = 10 if WeaponProperty.REACH in weapon.properties else 5
+        if reach is None:
+            problem = "is made with a melee weapon the character carries"
+        elif pause.distance_ft > reach:
+            problem = (
+                f"reaches the creature {pause.distance_ft} feet away where it "
+                f"leaves their reach (this weapon reaches {reach})"
+            )
+        elif sel.target_within_5_feet is not None and sel.target_within_5_feet != (
+            pause.distance_ft <= 5
+        ):
+            problem = (
+                "states target_within_5_feet as the interruption point has it "
+                f"({pause.distance_ft} feet)"
+            )
+    if problem is not None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"{offer.check_label!r}: the Sojourner's Opportunity Attack {problem}",
+        )
 
 
 def _use_refs(spent: list[economy.Use]) -> list[TurnUseRef]:
@@ -350,6 +494,8 @@ def _moves_alone(
     sheet, subjects = prepared.sheet, prepared.subjects
     actor = ("character", str(sheet.subject_id))
     for proposal in prepared.proposals:
+        if reactions.is_offer(proposal):
+            continue  # the Sojourner's own, checked with its move (M2b3c2)
         if proposal.operation not in _WITH_MOVES or proposal.reaction_to:
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -392,11 +538,28 @@ def _lapses(
     return reactions.stopped_by(records, ref, kept) is not None
 
 
+def _paused_offer(
+    pause: PlayerInputRequired, proposals: list[RollProposal]
+) -> int | None:
+    """The operation of the Sojourner's Opportunity Attack a sequence
+    paused at (issue #211 M2b3c2), its question or one of its dice, or
+    ``None`` for any other pause."""
+    op = (
+        pause.roll.operation_index
+        if isinstance(pause.roll, RollInstructionSnapshot)
+        else int(pause.decision[1]) if pause.decision is not None else -1
+    )
+    if 0 <= op < len(proposals) and reactions.is_offer(proposals[op]):
+        return op
+    return None
+
+
 def _triggered(proposals: list[RollProposal]) -> bool:
     """Whether the Turn's move triggered Opportunity Attacks (issue #211
     M2b): only such a Turn carries Reaction decisions."""
     return any(
-        p.reaction_to is not None or p.operation == Operation.DECLINE_REACTION.value
+        (p.reaction_to is not None and not reactions.is_offer(p))
+        or p.operation == Operation.DECLINE_REACTION.value
         for p in proposals
     )
 
@@ -976,11 +1139,42 @@ class RpgAdjudicationPassService:
                 prepared, session_state.gm_cheating, dice, records
             )
         except PlayerInputRequired as pause:
-            if prepared.moves:
+            offer = _paused_offer(pause, prepared.proposals)
+            if prepared.moves and offer is None:
                 raise PreflightGapError(
-                    "a Turn with a creature's move paused for the Sojourner, "
-                    "which its preflight refuses"
+                    "a Turn with a creature's move paused for the Sojourner "
+                    "outside their Opportunity Attack, which its preflight "
+                    "refuses"
                 ) from pause
+            start = SequenceStart(
+                sequence_id=dice.sequence_id,
+                proposals=tuple(prepared.proposals),
+                reads=prepared.reads(),
+                gm_cheating=session_state.gm_cheating,
+                player_rolls=dice.player_rolls,
+                records=tuple(records),
+                steps=tuple(dice.new_steps),
+                pause=pause,
+            )
+            if offer is not None:
+                # Issue #211 M2b3c2: a GameMaster creature's move stopped at
+                # the edge of the character's reach for the Sojourner's
+                # Opportunity Attack. The announce Turn is a delivery
+                # checkpoint (ADR-015b 15b-50): the operations before the
+                # offer, the move so far among them, are narrated, applied
+                # and audited with it; the sequence holds the offer and what
+                # follows.
+                return usage.model_copy(
+                    update={
+                        **read,
+                        "proposals": tuple(records),
+                        "writer_views": (
+                            *(self._adapter.to_writer_view(r) for r in records),
+                            start.announcement(),
+                        ),
+                        "sequence": start,
+                    }
+                )
             start = SequenceStart(
                 sequence_id=dice.sequence_id,
                 proposals=tuple(prepared.proposals),
@@ -1160,7 +1354,9 @@ class RpgAdjudicationPassService:
                 "coordination is read",
             )
         moves: dict[int, CreatureMovePlan] = {}
-        if delivered and any(p.operation == _MOVE for p in proposals):
+        if delivered and any(p.operation == _MOVE for p in proposals[delivered:]):
+            # A move a checkpoint applied (issue #211 M2b3c2) is in the state
+            # read; one still ahead would need planning again.
             raise PreflightGapError("a creature's move was held by a sequence")
         if coordination is not None:
             _ledger(
@@ -1173,6 +1369,7 @@ class RpgAdjudicationPassService:
                 creature_moves,
                 moves,
             )
+        _offered(proposals, moves, sheet, delivered, decisions)
         ahead = proposals[delivered:]
         self._limited_uses(ahead, subjects)
         _ammunition_supply(ahead, sheet)
@@ -1238,6 +1435,11 @@ class RpgAdjudicationPassService:
             if self._adapter.savers(proposal, sheet, subjects):
                 # "Out of range" of each aura holder is consumed too.
                 spatial |= aura_holders
+            if reactions.is_offer(proposal) and proposal.weapon_attack is not None:
+                # The Sojourner's Opportunity Attack on the move just before
+                # it: code checked its distance at the interruption point.
+                target = proposal.weapon_attack.target
+                spatial = spatial - {(target.kind, str(target.subject_id))}
             stale = moved & spatial
             if stale:
                 raise AdjudicationRefusal(
@@ -1362,6 +1564,21 @@ class RpgAdjudicationPassService:
                         update={"turn_uses": tuple(_use_refs(spent))}
                     )
                 records.append(record)
+            elif reactions.is_offer(proposal):
+                before = proposals[index - 1].creature_move if index else None
+                record = self._offer(
+                    proposal,
+                    None if before is None else before.after_hit,
+                    index,
+                    records,
+                    current,
+                    current_subjects,
+                    document,
+                    gm_cheating,
+                    dice_service,
+                    operation,
+                )
+                records.append(record)
             else:
                 record, skipped = self._resolve_one(
                     proposal,
@@ -1447,6 +1664,107 @@ class RpgAdjudicationPassService:
             ):
                 kept.add(index)
         return views
+
+    def _offer(
+        self,
+        proposal: RollProposal,
+        after_hit: str | None,
+        index: int,
+        records: list[ResolvedAdjudicationRecord],
+        current: TurnCharacter,
+        current_subjects: dict[tuple[str, str], TurnSubject],
+        document: TurnCoordination | None,
+        gm_cheating: bool,
+        dice_service: DiceService,
+        operation: Callable[[int, bool], AbstractContextManager[None]] | None,
+    ) -> ResolvedAdjudicationRecord:
+        """The Sojourner's own Opportunity Attack on the creature move just
+        before it (issue #211 M2b3c2, ADR-015b 15b-39 and 15b-42): asked as
+        this operation's decision, since Sojourn never takes a Reaction for
+        them, so a sequence pauses for it with the move stopped at the
+        interruption point. Taken, the attack resolves and spends their
+        Reaction; either way the record says whether the move goes on."""
+        moved = records[index - 1].creature_move if index > 0 else None
+        if moved is None or moved.paused_by is None:
+            raise PreflightGapError(
+                f"{proposal.check_label!r} offers an Opportunity Attack on a "
+                "move that did not pause for it"
+            )
+        if operation is None:
+            raise PreflightGapError(
+                "the Sojourner's Opportunity Attack needs a sequence to ask them"
+            )
+        reactor = SubjectRef(kind="character", subject_id=current.subject_id)
+        hidden = proposal.visibility is RollVisibility.HIDDEN
+        # One operation scope for the question and the attack, so a replay
+        # meets the answer and the dice in the order they were drawn.
+        with operation(index, hidden):
+            choice = dice_decide(
+                dice_service,
+                DecisionRequest(
+                    decider=("character", str(current.subject_id)),
+                    prompt=(
+                        "It's moving out of your reach. Take your Opportunity "
+                        "Attack, or let it go?"
+                    ),
+                    options=(
+                        DecisionOption(
+                            reactions.TAKE_ATTACK, "Take the Opportunity Attack", ()
+                        ),
+                        DecisionOption(reactions.LET_GO, "Let it go", ()),
+                    ),
+                    source_refs=(reactions.OFFER_SOURCE,),
+                ),
+            )
+            if choice == reactions.TAKE_ATTACK:
+                record, _ = self._resolve_one(
+                    proposal,
+                    index,
+                    records,
+                    current,
+                    current_subjects,
+                    document,
+                    gm_cheating,
+                    dice_service,
+                    None,
+                )
+                return record.model_copy(
+                    update={
+                        "reaction": ReactionRef(
+                            trigger_id=moved.paused_by,
+                            reactor=reactor,
+                            taken=True,
+                            move_goes_on=reactions.move_goes_on(
+                                record, moved.mover, after_hit
+                            ),
+                        )
+                    }
+                )
+        return ResolvedAdjudicationRecord(
+            check_label=proposal.check_label,
+            visibility=proposal.visibility,
+            expression="",
+            raw_rolls=(),
+            modifiers_json=json.dumps(
+                {
+                    "operation": Operation.DECLINE_REACTION.value,
+                    "reaction_to": moved.paused_by,
+                    "subject": reactor.model_dump(mode="json"),
+                },
+                sort_keys=True,
+            ),
+            total=0,
+            outcome="undetermined",
+            sheet_effects=(),
+            source="player",
+            gm_cheating_at_roll=gm_cheating,
+            reaction=ReactionRef(
+                trigger_id=moved.paused_by,
+                reactor=reactor,
+                taken=False,
+                move_goes_on=True,
+            ),
+        )
 
     def _resolve_one(
         self,
