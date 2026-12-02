@@ -1029,6 +1029,18 @@ class SpatialTurnService:
                         revision=scene.revision.revision,
                         stop=(found_pause[1], found_pause[0].trigger_id),
                     )
+                    held_at = found_pause[0].square
+                    if outcome.travelled[-1] != held_at:
+                        # The interruption point is a square the creature
+                        # can't stop in (another creature's space), so the
+                        # move would stand back short of the trigger.
+                        raise AdjudicationRefusal(
+                            RefusalKind.UNSUPPORTED_CAPABILITY,
+                            f"{token.token_id}'s move would be interrupted at "
+                            f"{coords.label(held_at)}, a space it can't stop "
+                            "in, and a Reaction offer there isn't executed "
+                            "yet; choose a route that doesn't",
+                        )
                 if found_pause is not None:
                     # The rest is the declared route, not where this
                     # resolution stopped: an unperceived party member

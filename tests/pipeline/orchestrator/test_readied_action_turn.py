@@ -26,7 +26,7 @@ import pytest
 
 from afterworlds.entitlement.enums import RuntimeAccessPath
 from afterworlds.mapper import fixture, store
-from afterworlds.mapper.models import Edge, Feature, SetFeatureState
+from afterworlds.mapper.models import Edge, Feature, SetFeatureState, Token
 from afterworlds.models.dnd5e_state import (
     InitiativeEntry,
     ReadiedAction,
@@ -81,6 +81,7 @@ def _setup(
     monkeypatch: pytest.MonkeyPatch,
     response: ReadyResponse,
     squares: tuple[str, ...] | None = None,
+    extra: tuple[Token, ...] = (),
 ) -> tuple[_Rig, _Pass, _Sequences, TurnCreature]:
     """The mill yard with an open gate beside Kael, in combat: Kael's turn
     came first and readied *response* for the goblin entering *squares*,
@@ -96,7 +97,12 @@ def _setup(
         ),
         with_hidden=False,
     )
-    snapshot = snapshot.model_copy(update={"features": (*snapshot.features, _gate())})
+    snapshot = snapshot.model_copy(
+        update={
+            "features": (*snapshot.features, _gate()),
+            "tokens": (*snapshot.tokens, *extra),
+        }
+    )
     adjudication = _Pass(session_factory, goblin)
     sequences = _Sequences()
     rig = _make_rig(
@@ -162,6 +168,26 @@ def club_far_and_near(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> 
     response = ReadyResponse(kind="attack", weapon_item_id=CLUB.item_id)
     rig, adjudication, sequences, goblin = _setup(
         session_factory, monkeypatch, response, ("E7", "C5")
+    )
+    yield rig, adjudication, sequences, goblin
+    rig.orch.close()
+
+
+@pytest.fixture()
+def gate_behind_an_ally(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The gate readied for D5, where another goblin stands."""
+    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
+    response = ReadyResponse(kind="close_door", door_id=GATE)
+    ally = Token(
+        token_id="ally",
+        glyph="g",
+        ref=f"creature:{uuid4()}",
+        side="hostile",
+        label="goblin",
+        square=(3, 4),
+    )
+    rig, adjudication, sequences, goblin = _setup(
+        session_factory, monkeypatch, response, extra=(ally,)
     )
     yield rig, adjudication, sequences, goblin
     rig.orch.close()
@@ -273,6 +299,22 @@ def test_an_entry_out_of_reach_waits_for_one_the_club_can_reach(
     assert "E7" in moved.creature_move.travelled
     assert moved.creature_move.travelled[-1] == "C5"
     assert _square(rig, fixture.GOBLIN) == "C5"
+
+
+def test_a_ready_set_off_where_the_creature_can_t_stop_is_refused(
+    gate_behind_an_ally: Any,
+) -> None:
+    rig, adjudication, sequences, goblin = gate_behind_an_ally
+    adjudication.rolls = [
+        _move(goblin, "D5", "C4", aware_of=[fixture.HERO]),
+        _shut(),
+    ]
+    before = rig.revisions()
+    result = rig.turn("Kael waits by the gate.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "can't stop in" in (result.pipeline_error_summary or "")
+    assert rig.revisions() == before
+    assert sequences.started is None
 
 
 def test_an_offer_is_required_when_the_route_enters_the_readied_squares(
