@@ -218,15 +218,24 @@ def _ready_selection(proposal: RollProposal, character: TurnCharacter) -> None:
         )
     certify(Operation.READY, character.index)
     if sel.weapon_item_id is not None:
-        from afterworlds.pipeline.rpg.creature_moves import readied_reach
+        from afterworlds.pipeline.rpg.creature_moves import (
+            readied_fires,
+            readied_reach,
+        )
 
         try:
             readied_reach(character, sel.weapon_item_id)
+            fires = readied_fires(character, sel.weapon_item_id)
         except LookupError as exc:
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
                 f"the readied attack's weapon: {exc}",
             ) from exc
+        if not fires:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                "the readied attack's weapon has no ammunition left to fire",
+            )
 
 
 def _door_selection(proposal: RollProposal, character: TurnCharacter) -> None:

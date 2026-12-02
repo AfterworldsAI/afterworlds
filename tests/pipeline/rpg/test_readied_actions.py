@@ -26,7 +26,11 @@ from afterworlds.models.enums import DiceHandling, RollVisibility
 from afterworlds.models.rpg import ReadySelection, SubjectRef
 from afterworlds.pipeline.rpg import scene, spatial_turn
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
-from afterworlds.pipeline.rpg.creature_moves import readied_range, readied_reach
+from afterworlds.pipeline.rpg.creature_moves import (
+    readied_fires,
+    readied_range,
+    readied_reach,
+)
 from afterworlds.pipeline.rpg.spatial_turn import SpatialTurnService, _entries
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
@@ -172,6 +176,33 @@ def test_a_second_ready_in_one_turn_is_refused() -> None:
         _adjudicate(hero, goblin, [_ready()], document=doc)
 
 
+def _arrows(quantity: int) -> Any:
+    from tests.pipeline.rpg.test_weapon_attacks import item
+
+    return item("equipment.adventuring_gear.arrows", quantity=quantity)
+
+
+def test_a_bow_fires_only_with_an_arrow_left() -> None:
+    assert readied_fires(_attacker(LONGBOW, _arrows(2)), LONGBOW.item_id)
+    assert not readied_fires(_attacker(LONGBOW), LONGBOW.item_id)
+    assert not readied_fires(_attacker(LONGBOW, _arrows(0)), LONGBOW.item_id)
+    # Sling bullets are no arrows.
+    from tests.pipeline.rpg.test_weapon_attacks import item
+
+    bullets = item("equipment.adventuring_gear.bullets_sling", quantity=5)
+    assert not readied_fires(_attacker(LONGBOW, bullets), LONGBOW.item_id)
+    assert readied_fires(_attacker(CLUB), CLUB.item_id)
+    with pytest.raises(LookupError):
+        readied_fires(_attacker(CLUB), uuid4())
+
+
+def test_readying_a_bow_with_no_arrows_is_refused() -> None:
+    hero, goblin = _attacker(LONGBOW), _creature(GOBLIN_TEMPLATE, hp=10)
+    with pytest.raises(AdjudicationRefusal, match="no ammunition") as caught:
+        _adjudicate(hero, goblin, [_ready(weapon_item_id=str(LONGBOW.item_id))])
+    assert caught.value.kind is RefusalKind.INVALID_SELECTION
+
+
 def test_a_readied_weapon_must_be_carried() -> None:
     hero, goblin = _attacker(), _creature(GOBLIN_TEMPLATE, hp=10)
     with pytest.raises(AdjudicationRefusal):
@@ -253,18 +284,21 @@ def test_a_ranged_weapon_s_farthest_reach_is_its_long_range() -> None:
         readied_range(hero, uuid4())
 
 
-@pytest.mark.parametrize(("farthest", "lands"), [(20, False), (30, True)])
+@pytest.mark.parametrize(
+    ("farthest", "arrows", "lands"),
+    [(20, 2, False), (30, 2, True), (30, 0, False)],
+)
 def test_a_readied_ranged_attack_lands_only_within_its_long_range(
-    monkeypatch: pytest.MonkeyPatch, farthest: int, lands: bool
+    monkeypatch: pytest.MonkeyPatch, farthest: int, arrows: int, lands: bool
 ) -> None:
     """The goblin at G8 is 25 feet from Kael at B5: beyond a 20-foot long
     range it passes the Ready over; within 30 feet it pauses, at no reach
-    (a ranged attack, not a melee one)."""
+    (a ranged attack, not a melee one), but not with no arrow left."""
     monkeypatch.setattr(spatial_turn, "readied_range", lambda *_: farthest)
     snap = fixture.build(with_hidden=False)
     hero_token, goblin_token = snap.token(fixture.HERO), snap.token(fixture.GOBLIN)
     assert hero_token is not None and goblin_token is not None
-    hero = _attacker(LONGBOW)
+    hero = _attacker(LONGBOW, _arrows(arrows))
     ref = _ref(hero)
     held = ReadiedAction(
         reactor=ref,

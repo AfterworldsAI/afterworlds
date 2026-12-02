@@ -71,7 +71,11 @@ from afterworlds.pipeline.rpg.movement import (
     under_conditions,
 )
 from afterworlds.services.dnd5e_state.coordination import reaction_spent
-from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
+from afterworlds.services.dnd5e_state.turn import (
+    TurnCharacter,
+    TurnCreature,
+    TurnSubject,
+)
 
 if TYPE_CHECKING:
     from afterworlds.pipeline.rpg.spatial_turn import SceneTurn
@@ -84,6 +88,7 @@ __all__ = [
     "price_creature",
     "provokers",
     "reaches_of",
+    "readied_fires",
     "readied_range",
     "readied_reach",
     "waypoints",
@@ -359,6 +364,24 @@ def readied_reach(subject: TurnSubject, weapon_item_id: UUID) -> int | None:
     if WeaponProperty.REACH in weapon.properties:
         return _REACH_WEAPON_FT
     return _DEFAULT_REACH_FT
+
+
+def readied_fires(subject: TurnSubject, weapon_item_id: UUID) -> bool:
+    """Whether a readied attack with the weapon can be made now (issue #211
+    M2c): a character holding ammunition it fires, with one left, for a
+    weapon that needs it. Raises :class:`LookupError` as
+    :func:`readied_reach` does."""
+    from afterworlds.pipeline.rpg.attacks import ammunition_held
+
+    item = next((i for i in subject.items if i.item_id == weapon_item_id), None)
+    if item is None or subject.index is None:
+        raise LookupError("the readied weapon is not carried")
+    if not isinstance(subject, TurnCharacter):
+        return True
+    try:
+        return ammunition_held(subject, item)
+    except AdjudicationRefusal as exc:
+        raise LookupError("the readied item is not a weapon") from exc
 
 
 def readied_range(subject: TurnSubject, weapon_item_id: UUID) -> int | None:
