@@ -583,6 +583,10 @@ def is_offer(proposal: RollProposal) -> bool:
     )
 
 
+#: A taken Opportunity Attack's outcomes that are hits.
+_HITS = frozenset({"success", "critical_success"})
+
+
 def move_goes_on(
     record: ResolvedAdjudicationRecord,
     mover: SubjectRef,
@@ -590,16 +594,17 @@ def move_goes_on(
 ) -> bool:
     """Whether the creature's move goes on past the Sojourner's taken
     Opportunity Attack *record* (ADR-015b 15b-45): a miss changes nothing; a
-    hit that only took Hit Points, leaving some, follows the GameMaster's
-    *after_hit*; anything more (a condition, an effect, 0 Hit Points or
-    death) ends the move where it was hit."""
+    hit that only took Hit Points, leaving some, or none at all (a damage
+    roll that came to nothing), follows the GameMaster's *after_hit*;
+    anything more (a condition, an effect, 0 Hit Points or death) ends the
+    move where it was hit."""
     mine = [
         e
         for e in record.sheet_effects
         if e.subject_kind == mover.kind and e.subject_id == mover.subject_id
     ]
     if not mine:
-        return True
+        return record.outcome not in _HITS or after_hit == "keep_going"
     if any(e.target not in _HIT_POINTS_ONLY for e in mine):
         return False
     current = [e for e in mine if e.target == "current_hp"]

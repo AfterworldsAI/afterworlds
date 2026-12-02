@@ -182,10 +182,16 @@ def _spent(rig: _Rig, goblin: TurnCreature) -> int | None:
     return coordination.spent_ft(document, ref)
 
 
-def _announced(yard: Any, after_hit: str = "keep_going") -> Any:
+def _announced(
+    yard: Any,
+    after_hit: str = "keep_going",
+    route: tuple[str, ...] = PAST_KAEL,
+    aware_of: tuple[str, ...] = (fixture.HERO,),
+    **over: Any,
+) -> Any:
     rig, adjudication, sequences, goblin = yard
     adjudication.rolls = [
-        _move(goblin, *PAST_KAEL, aware_of=[fixture.HERO], after_hit=after_hit),
+        _move(goblin, *route, aware_of=list(aware_of), after_hit=after_hit, **over),
         _offer(rig, goblin),
     ]
     result = rig.turn("I watch the goblin, club raised.")
@@ -396,3 +402,24 @@ def test_a_hit_the_gamemaster_said_stops_it_leaves_it_where_it_stands(
         document = coordination.read(s, rig.story_id).document
     hero = SubjectReference(kind="character", subject_id=rig.sheet.sheet_id)
     assert coordination.reaction_spent(document, hero)
+
+
+def test_the_rest_keeps_the_route_past_a_party_member_it_did_not_know_of(
+    yard: Any,
+) -> None:
+    """The goblin, not knowing Kael is there, Dashes to come back past him
+    to B5, his square. The pause keeps that whole route as the rest, so
+    letting it go walks it and the goblin runs into Kael, rather than the
+    rest ending where the first look stopped it."""
+    rig, _, sequences, goblin = yard
+    _announced(yard, route=("C6", "D6", "C6", "B5"), aware_of=(), dash=True)
+    start = sequences.started
+    assert start is not None
+    [moved] = start.records
+    assert moved.creature_move is not None
+    assert moved.creature_move.ahead == ("C6", "D6", "C6", "B5")
+    _answer(rig, sequences, goblin, taken=False, goes_on=True)
+    assert _square(rig, fixture.GOBLIN) == "C6"
+    facts = _ledger(rig, "rpg_creature_movement")
+    [fact] = json.loads(facts[-1])["creature_moves"]
+    assert fact["stopped_short"] is True

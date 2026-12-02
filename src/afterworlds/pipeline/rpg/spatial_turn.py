@@ -918,7 +918,6 @@ class SpatialTurnService:
                     )
                 )
                 if found_pause is not None:
-                    whole = outcome.travelled
                     outcome = resolve(
                         truth,
                         known,
@@ -930,8 +929,11 @@ class SpatialTurnService:
                         revision=scene.revision.revision,
                         stop=(found_pause[1], found_pause[0].trigger_id),
                     )
+                    # The rest is the declared route, not where this
+                    # resolution stopped: an unperceived party member
+                    # further on is met when the rest is walked.
                     pause = self._paused_at(
-                        truth, found_pause[0], token, outcome, whole
+                        truth, found_pause[0], token, outcome, intent.route
                     )
                 if found:
                     raise AdjudicationRefusal(
@@ -1046,15 +1048,24 @@ class SpatialTurnService:
         pause: CharacterPause,
         mover: Token,
         leg: MoveOutcome,
-        travelled: tuple[Square, ...],
+        route: tuple[Square, ...],
     ) -> CharacterPause:
         """*pause* as the move's first leg (*leg*) ends it: on the last square
         inside the reach where the creature fits, with the distance from the
-        character to it there and the rest of the route (*travelled*, the
-        whole route walked) from that square on."""
+        character to it there and the rest of the route (*route*, every
+        square the creature meant to pass) from that square on. The rest is
+        intent, walked again on resume (ADR-015b 15b-41), so it runs past
+        anything that would have stopped the move further on."""
         reactor = truth.token(pause.token_id)
         assert reactor is not None  # noqa: S101 — found among the reactors
         end = leg.final_square
+        at = len(leg.travelled) - 1
+        if at >= len(route) or route[at] != end:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"where {mover.token_id} stops at the edge of "
+                f"{pause.token_id}'s reach can't be placed on its route",
+            )
         distance = gap_ft(mover, end, reactor)
         if distance is None:
             raise AdjudicationRefusal(
@@ -1066,7 +1077,7 @@ class SpatialTurnService:
             pause,
             square=end,
             distance_ft=distance,
-            ahead=travelled[len(leg.travelled) - 1 :],
+            ahead=route[at:],
         )
 
     @staticmethod

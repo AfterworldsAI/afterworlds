@@ -102,7 +102,9 @@ def test_an_offer_names_the_mover_s_token() -> None:
 MOVER = SubjectRef(kind="creature", subject_id=uuid4())
 
 
-def _hit(*effects: tuple[str, str, Any]) -> ResolvedAdjudicationRecord:
+def _hit(
+    *effects: tuple[str, str, Any], outcome: str = "success"
+) -> ResolvedAdjudicationRecord:
     return ResolvedAdjudicationRecord(
         check_label="Club attack",
         visibility=RollVisibility.SHOWN,
@@ -110,7 +112,7 @@ def _hit(*effects: tuple[str, str, Any]) -> ResolvedAdjudicationRecord:
         raw_rolls=(15,),
         modifiers_json="{}",
         total=17,
-        outcome="success",
+        outcome=outcome,
         sheet_effects=tuple(
             SheetEffect(
                 target=target,
@@ -129,7 +131,11 @@ def _hit(*effects: tuple[str, str, Any]) -> ResolvedAdjudicationRecord:
 @pytest.mark.parametrize(
     ("record", "after_hit", "goes_on"),
     [
-        (_hit(), "stop", True),  # a miss changes nothing
+        (_hit(outcome="failure"), "stop", True),  # a miss changes nothing
+        # A hit whose damage came to nothing is still a hit.
+        (_hit(), "stop", False),
+        (_hit(), "keep_going", True),
+        (_hit(outcome="critical_success"), "stop", False),
         (_hit(("current_hp", "set", 3)), "keep_going", True),
         (_hit(("current_hp", "set", 3)), "stop", False),
         (_hit(("current_hp", "set", 0)), "keep_going", False),
