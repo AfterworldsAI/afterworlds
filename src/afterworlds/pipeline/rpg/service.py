@@ -2040,6 +2040,10 @@ class RpgAdjudicationPassService:
                 ]
             if proposal.encounter is not None:
                 named += list(proposal.encounter.combatants)
+            if proposal.ready is not None:
+                # A Ready for one creature names one in this story, read
+                # before the action is spent (issue #211 M2c).
+                named.append(proposal.ready.by)
             for ref in named:
                 if ref is not None:
                     refs[(ref.kind, str(ref.subject_id))] = ref

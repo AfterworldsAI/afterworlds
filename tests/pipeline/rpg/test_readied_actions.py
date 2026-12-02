@@ -128,6 +128,22 @@ def test_readying_an_attack_spends_the_action_and_is_checked_on_the_map() -> Non
     assert seen == [record.readied]
 
 
+def test_a_ready_for_one_creature_names_one_in_this_story() -> None:
+    """Codex round 7: the creature a Ready waits for is read with the
+    story's subjects, so one that isn't there is refused before the action
+    is spent."""
+    hero, goblin = _attacker(CLUB), _creature(GOBLIN_TEMPLATE, hp=10)
+    for_goblin = {"kind": "creature", "subject_id": str(goblin.subject_id)}
+    result, _ = _adjudicate(hero, goblin, [_ready(by=for_goblin)])
+    [record] = result.proposals
+    assert record.readied is not None and record.readied.by is not None
+    assert record.readied.by.subject_id == goblin.subject_id
+    stranger = {"kind": "creature", "subject_id": str(uuid4())}
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _adjudicate(hero, goblin, [_ready(by=stranger)])
+    assert caught.value.kind is RefusalKind.MISSING_STATE
+
+
 def test_a_ready_with_no_map_read_is_refused() -> None:
     hero, goblin = _attacker(CLUB), _creature(GOBLIN_TEMPLATE, hp=10)
     with pytest.raises(AdjudicationRefusal) as caught:
