@@ -1028,6 +1028,7 @@ class SpatialTurnService:
                         roller=("creature", str(creature.subject_id)),
                         revision=scene.revision.revision,
                         stop=(found_pause[1], found_pause[0].trigger_id),
+                        on_entry=found_pause[0].kind == "ready",
                     )
                     held_at = found_pause[0].square
                     if outcome.travelled[-1] != held_at:
@@ -1210,7 +1211,10 @@ class SpatialTurnService:
                     mover,
                     outcome.travelled[step],
                     step,
-                    {d for i, d in opened if i <= step},
+                    # A Ready comes as the creature enters the square,
+                    # before any door it opens from there (ADR-015b
+                    # 15b-40/43); an Opportunity Attack comes as it leaves.
+                    {d for i, d in opened if i < step},
                     reactor,
                     ref,
                     subject,

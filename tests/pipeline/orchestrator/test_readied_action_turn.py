@@ -82,6 +82,7 @@ def _setup(
     response: ReadyResponse,
     squares: tuple[str, ...] | None = None,
     extra: tuple[Token, ...] = (),
+    features: tuple[Feature, ...] = (),
 ) -> tuple[_Rig, _Pass, _Sequences, TurnCreature]:
     """The mill yard with an open gate beside Kael, in combat: Kael's turn
     came first and readied *response* for the goblin entering *squares*,
@@ -99,7 +100,7 @@ def _setup(
     )
     snapshot = snapshot.model_copy(
         update={
-            "features": (*snapshot.features, _gate()),
+            "features": (*snapshot.features, _gate(), *features),
             "tokens": (*snapshot.tokens, *extra),
         }
     )
@@ -168,6 +169,32 @@ def club_far_and_near(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> 
     response = ReadyResponse(kind="attack", weapon_item_id=CLUB.item_id)
     rig, adjudication, sequences, goblin = _setup(
         session_factory, monkeypatch, response, ("E7", "C5")
+    )
+    yield rig, adjudication, sequences, goblin
+    rig.orch.close()
+
+
+#: A closed door on the line between C5 and C4, which the goblin opens from
+#: C5 on its way north.
+NORTH_DOOR = "north-door"
+
+
+@pytest.fixture()
+def club_before_a_door(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The club readied for C5, with a closed door north of C5."""
+    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
+    response = ReadyResponse(kind="attack", weapon_item_id=CLUB.item_id)
+    door = Feature(
+        feature_id=NORTH_DOOR,
+        kind="door",
+        label="north door",
+        edge=Edge(orient="h", col=2, row=4),
+        state="closed",
+        fits="medium",
+        blocks_sight="full",
+    )
+    rig, adjudication, sequences, goblin = _setup(
+        session_factory, monkeypatch, response, features=(door,)
     )
     yield rig, adjudication, sequences, goblin
     rig.orch.close()
@@ -305,6 +332,29 @@ def test_an_entry_out_of_reach_waits_for_one_the_club_can_reach(
     assert "E7" in moved.creature_move.travelled
     assert moved.creature_move.travelled[-1] == "C5"
     assert _square(rig, fixture.GOBLIN) == "C5"
+
+
+def test_the_door_ahead_stays_shut_until_the_ready_resolves(
+    club_before_a_door: Any,
+) -> None:
+    """Codex round 6: the Ready comes as the goblin enters C5, before it
+    opens the north door from there (ADR-015b 15b-40/43), so the paused
+    scene still has that door shut."""
+    rig, _, sequences, goblin = club_before_a_door
+    _announced(
+        club_before_a_door,
+        _move(goblin, "C5", "C4", aware_of=[fixture.HERO], after_hit="stop"),
+        _attack(goblin),
+    )
+    start = sequences.started
+    assert start is not None
+    [moved] = start.records
+    assert moved.creature_move is not None
+    paused_by = moved.creature_move.paused_by
+    assert paused_by is not None and paused_by.startswith(reactions.READY_PREFIX)
+    assert _square(rig, fixture.GOBLIN) == "C5"
+    door = rig.revisions()[-1].snapshot.feature(NORTH_DOOR)
+    assert door is not None and door.state == "closed"
 
 
 def test_a_ready_set_off_where_the_creature_can_t_stop_is_refused(
