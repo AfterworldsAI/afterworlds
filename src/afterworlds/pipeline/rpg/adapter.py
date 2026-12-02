@@ -284,6 +284,7 @@ class D20RulesSystemAdapter:
         if proposal.reaction_to is not None and proposal.operation not in (
             Operation.CREATURE_ATTACK.value,
             Operation.DECLINE_REACTION.value,
+            Operation.WEAPON_ATTACK.value,
         ):
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,

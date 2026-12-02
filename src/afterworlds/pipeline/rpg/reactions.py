@@ -38,6 +38,7 @@ it.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 from afterworlds.ingestion.mechanical.representation import (
@@ -201,6 +202,28 @@ def _sees(
         if any(a.area_id in lit for a in areas):
             return True
     return None
+
+
+def sees_at(
+    snap: Snapshot,
+    *,
+    reactor: Token,
+    mover_token: str,
+    square: Square,
+    doors: set[str],
+) -> bool | None:
+    """Whether *reactor* sees the mover standing on *square*, with *doors*
+    open, judged as :func:`opportunity_triggers` judges a creature reactor's
+    sight (``None``: only dark squares of it are in view)."""
+    scene = _at(snap, mover_token, square, doors)
+    placed = scene.token(mover_token)
+    assert placed is not None  # noqa: S101 — _at keeps the mover
+    return _sees(scene, reactor, placed, lit_areas(scene))
+
+
+def gap_ft(mover: Token, anchor: Square, token: Token) -> int | None:
+    """The distance between *token* and *mover* standing at *anchor*."""
+    return _gap(mover, anchor, token)
 
 
 def _reach(attack: CreatureAttackFact) -> int:
@@ -381,6 +404,8 @@ def decisions(
     else is a typed refusal."""
     if not triggers:
         for p in proposals:
+            if is_offer(p):
+                continue  # the Sojourner's own, checked with its move (M2b3c2)
             if p.reaction_to is not None or p.operation == _DECLINE:
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
@@ -522,3 +547,67 @@ def stopped_by(
             assert record.reaction is not None
             return record.reaction.trigger_id
     return None
+
+
+# ---------------------------------------------------------------------------
+# The Sojourner's own Opportunity Attack on a creature's move (M2b3c2)
+# ---------------------------------------------------------------------------
+
+#: What the GameMaster names as ``reaction_to`` on the ``weapon_attack`` it
+#: offers the Sojourner's character when *token*'s move leaves their reach:
+#: one offer a move, which code matches to the trigger it checked.
+OFFER_PREFIX = "opportunity_attack:"
+#: The Sojourner's answer, asked as the offer's decision (15b-39, 15b-42:
+#: Sojourn never takes a Reaction for them; Owner, 2026-11-25).
+TAKE_ATTACK = "take_opportunity_attack"
+LET_GO = "let_it_go"
+OFFER_SOURCE = "glossary.opportunity_attacks"
+#: Effects on the mover that only take Hit Points: a hit that did no more
+#: than these lets the GameMaster's ``after_hit`` choice stand.
+_HIT_POINTS_ONLY = frozenset({"current_hp", "temporary_hp"})
+
+
+def offer_for(token_id: str) -> str:
+    """The ``reaction_to`` of the Sojourner's offered Opportunity Attack on
+    the creature whose token is *token_id*."""
+    return f"{OFFER_PREFIX}{token_id}"
+
+
+def is_offer(proposal: RollProposal) -> bool:
+    """Whether *proposal* is the Sojourner's offered Opportunity Attack: a
+    ``weapon_attack`` naming a Reaction trigger."""
+    return (
+        proposal.operation == "weapon_attack"
+        and proposal.reaction_to is not None
+        and proposal.weapon_attack is not None
+    )
+
+
+#: A taken Opportunity Attack's outcomes that are hits.
+_HITS = frozenset({"success", "critical_success"})
+
+
+def move_goes_on(
+    record: ResolvedAdjudicationRecord,
+    mover: SubjectRef,
+    after_hit: str | None,
+) -> bool:
+    """Whether the creature's move goes on past the Sojourner's taken
+    Opportunity Attack *record* (ADR-015b 15b-45): a miss changes nothing; a
+    hit that only took Hit Points, leaving some, or none at all (a damage
+    roll that came to nothing), follows the GameMaster's *after_hit*;
+    anything more (a condition, an effect, 0 Hit Points or death) ends the
+    move where it was hit."""
+    mine = [
+        e
+        for e in record.sheet_effects
+        if e.subject_kind == mover.kind and e.subject_id == mover.subject_id
+    ]
+    if not mine:
+        return record.outcome not in _HITS or after_hit == "keep_going"
+    if any(e.target not in _HIT_POINTS_ONLY for e in mine):
+        return False
+    current = [e for e in mine if e.target == "current_hp"]
+    if current and int(json.loads(current[-1].value_json)) <= 0:
+        return False
+    return after_hit == "keep_going"

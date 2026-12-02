@@ -293,6 +293,15 @@ class CreatureMoveSelection(BaseModel):
     #: creature knows its own terrain; any other party token on its way is
     #: one it doesn't know of, and stops it there.
     aware_of: tuple[str, ...] = ()
+    #: Issue #211 M2b3c2 (ADR-015b 15b-45): when the route leaves the reach
+    #: of the Sojourner's own character, who may take an Opportunity Attack,
+    #: whether the creature keeps going along the rest of its route after
+    #: that attack hits it (``keep_going``) or stops where it was hit
+    #: (``stop``): the GameMaster's choice, made with the move. A miss or a
+    #: declined attack changes nothing, and a hit that does more than take
+    #: Hit Points (a condition, an effect, 0 Hit Points) ends the move there.
+    #: Required for such a route; null otherwise.
+    after_hit: Literal["keep_going", "stop"] | None = None
 
 
 class RollProposal(BaseModel):
@@ -350,6 +359,9 @@ class RollProposal(BaseModel):
     #: Issue #211 M2b (ADR-015b 15b-42, 15b-44): the Opportunity Attack
     #: trigger, from the scene's code-checked list, that a ``creature_attack``
     #: takes as its reactor's Reaction or a ``decline_reaction`` declines.
+    #: On a ``weapon_attack`` (issue #211 M2b3c2): ``opportunity_attack:``
+    #: and the mover's token id, the Sojourner's own Opportunity Attack
+    #: offered on the creature move just before it, which they choose.
     reaction_to: str | None = Field(default=None, min_length=1)
     #: The selections of a ``creature_move`` (issue #211 M2b3c1).
     creature_move: CreatureMoveSelection | None = None
@@ -497,6 +509,12 @@ class ReactionRef(BaseModel):
     trigger_id: str = Field(min_length=1)
     reactor: SubjectRef
     taken: bool
+    #: Issue #211 M2b3c2: for the Sojourner's own Opportunity Attack on a
+    #: GameMaster creature's move, whether that move goes on past the
+    #: interruption point (a miss, a declined attack, or a hit that only took
+    #: Hit Points when the GameMaster chose ``keep_going``). ``None`` for any
+    #: other Reaction.
+    move_goes_on: bool | None = None
 
 
 class CreatureMoveRef(BaseModel):
@@ -519,6 +537,14 @@ class CreatureMoveRef(BaseModel):
     distance_ft: int = Field(ge=0)
     dash: bool = False
     disengage: bool = False
+    #: Issue #211 M2b3c2: set when the route left the reach of the
+    #: Sojourner's own character, who was asked about an Opportunity Attack:
+    #: the code-checked trigger the move paused at (its interruption point
+    #: is where this record's ``travelled`` ends), and the squares of the
+    #: route from there on. The rest is intent (ADR-015b 15b-41), walked
+    #: again against the map as it then stands if the move goes on.
+    paused_by: str | None = None
+    ahead: tuple[str, ...] = ()
 
 
 class ContestParticipantResult(BaseModel):

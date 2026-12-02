@@ -1,0 +1,75 @@
+{
+ "control_changed_figure_refused": {
+  "must_fail": "every_printed_entry_typed_exactly_as_printed",
+  "ok": true
+ },
+ "control_dropped_hover_refused": {
+  "must_fail": "hover_exactly_where_printed",
+  "ok": true
+ },
+ "control_duplicated_speed_refused": {
+  "must_fail": "relational_rule_holds_per_profile",
+  "ok": true
+ },
+ "every_entry_read": {
+  "ok": true
+ },
+ "every_printed_entry_typed_exactly_as_printed": {
+  "ok": true
+ },
+ "every_shape_shift_speed_trait_claimed_once": {
+  "detail": 4,
+  "ok": true
+ },
+ "every_speed_line_claimed_once": {
+  "detail": 336,
+  "ok": true
+ },
+ "extent_is_exactly_the_sized_profiles": {
+  "ok": true
+ },
+ "fact_keys_distinct_within_component": {
+  "ok": true
+ },
+ "facts_rebuild_and_hold_invariants_under_23": {
+  "ok": true
+ },
+ "hover_exactly_where_printed": {
+  "ok": true
+ },
+ "inventory_counts": {
+  "detail": 606,
+  "ok": true
+ },
+ "no_accepted_creature_speed": {
+  "ok": true
+ },
+ "nothing_held": {
+  "ok": true
+ },
+ "one_true_form_walk_speed_equal_to_the_first_figure": {
+  "ok": true
+ },
+ "only_conditioned_facts_need_schema_23": {
+  "ok": true
+ },
+ "pins_hold": {
+  "ok": true
+ },
+ "quotes_match_source": {
+  "ok": true
+ },
+ "relational_rule_holds_per_profile": {
+  "ok": true
+ },
+ "schema_is_23": {
+  "detail": "5d-representation-schema-23",
+  "ok": true
+ },
+ "shape_shift_form_speeds_typed_with_their_form": {
+  "ok": true
+ },
+ "speed_line_inside_its_stat_block": {
+  "ok": true
+ }
+}

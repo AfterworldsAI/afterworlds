@@ -384,6 +384,15 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "type": "array",
                                             "items": {"type": "string"},
                                         },
+                                        "after_hit": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "string",
+                                                    "enum": ["keep_going", "stop"],
+                                                },
+                                                {"type": "null"},
+                                            ]
+                                        },
                                     },
                                     "required": ["mover", "route"],
                                     "additionalProperties": False,
@@ -400,6 +409,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " token ids of the party's members the creature"
                                 " has seen, heard or scented; it moves knowing"
                                 " the terrain, but not where anyone else is."
+                                " after_hit: if the Sojourner's Opportunity"
+                                " Attack hits it as it leaves their reach,"
+                                " whether it keeps going along the rest of its"
+                                " route or stops there."
                             ),
                         },
                         "contest": {
@@ -497,6 +510,12 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " its listed entries against the mover, within"
                                 " reach. On decline_reaction: the reactor does"
                                 " not. Decide every listed trigger exactly once."
+                                " On weapon_attack: 'opportunity_attack:' and the"
+                                " moving creature's token id, offering the"
+                                " Sojourner their Opportunity Attack as your"
+                                " creature_move just before it leaves their"
+                                " character's reach; they choose whether to"
+                                " take it, and this pair ends the Turn."
                                 " Null otherwise."
                             ),
                         },

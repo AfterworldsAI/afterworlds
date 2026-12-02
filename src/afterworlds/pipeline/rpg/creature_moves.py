@@ -21,10 +21,13 @@ The GameMaster names the creature and the squares its route passes through
   and Dash or Disengage takes its action (``glossary.dash``,
   ``glossary.disengage``).
 
-A route that would let an opposing combatant make an Opportunity Attack is
-refused (:func:`provokers`), unless the creature Disengages: the reactor's
-side of that is the Sojourner's own Reaction (M2b3c2). Familiars and summons
-on the party's side move with the Sojourner, never as the GameMaster's
+A route that leaves the reach of the Sojourner's own character, who could
+make an Opportunity Attack, pauses there and asks them (M2b3c2,
+:class:`CharacterPause`): the plan's outcome goes as far as the last square
+inside that reach, and the rest of the route waits for their answer. A route
+that would let any other opposing combatant make one is refused
+(:func:`provokers`), unless the creature Disengages. Familiars and summons on
+the party's side move with the Sojourner, never as the GameMaster's
 creature.
 """
 
@@ -67,6 +70,7 @@ if TYPE_CHECKING:
     from afterworlds.pipeline.rpg.spatial_turn import SceneTurn
 
 __all__ = [
+    "CharacterPause",
     "CreatureMovePlan",
     "CreatureMovePlanner",
     "NoDice",
@@ -89,6 +93,27 @@ def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
 
 
 @dataclass(frozen=True)
+class CharacterPause:
+    """Where a creature's route leaves the reach of the Sojourner's own
+    character, who could make an Opportunity Attack (issue #211 M2b3c2,
+    ADR-015b 15b-40 and 15b-42): checked in code before any die. The move
+    pauses on the last square inside that reach, and the Sojourner decides."""
+
+    trigger_id: str
+    reactor: SubjectReference
+    #: The character's token, and the reach whose leaving triggers it: 10
+    #: feet when it carries a melee weapon with the Reach property, else 5.
+    token_id: str
+    reach_ft: int
+    #: The square the move pauses on, and the distance from the character to
+    #: the creature there: the attack must reach that far.
+    square: Square
+    distance_ft: int
+    #: The route's squares from the interruption point on (intent, 15b-41).
+    ahead: tuple[Square, ...]
+
+
+@dataclass(frozen=True)
 class CreatureMovePlan:
     """One ``creature_move`` settled before any die: the scene it walks on
     (the map as the Turn's earlier moves leave it) and its outcome."""
@@ -102,13 +127,18 @@ class CreatureMovePlan:
     #: Whether the party sees the creature where it starts, and where it ends.
     seen_from: bool
     seen_to: bool
+    #: Set when the route leaves the Sojourner's character's reach (M2b3c2):
+    #: *outcome* then goes only as far as the interruption point.
+    pause: CharacterPause | None = None
 
 
 class CreatureMovePlanner(Protocol):
     """Plans one ``creature_move`` (spatial_turn wires it): *creature* read
     for the Turn, *spent_ft* the movement it already spent in its turn,
     *document* the encounter as the Turn's earlier operations leave it and
-    *before* the Turn's earlier creature moves. Raises
+    *before* the Turn's earlier creature moves. *exempt* are reactors whose
+    Opportunity Attack on this move was already decided (the rest of a move
+    the Sojourner's answer paused, M2b3c2). Raises
     :class:`AdjudicationRefusal`; changes nothing."""
 
     def __call__(
@@ -118,6 +148,8 @@ class CreatureMovePlanner(Protocol):
         spent_ft: int,
         document: TurnCoordination,
         before: tuple[CreatureMovePlan, ...],
+        *,
+        exempt: frozenset[SubjectReference] = frozenset(),
     ) -> CreatureMovePlan: ...
 
 
@@ -288,6 +320,63 @@ def reaches_of(subject: TurnSubject) -> tuple[int, ...]:
     return tuple(sorted(reaches))
 
 
+def _can_react(
+    document: TurnCoordination, ref: SubjectReference, subject: TurnSubject
+) -> bool:
+    """Whether *subject* could take an Opportunity Attack now (15b-42): its
+    Reaction unspent, not dead, at 0 Hit Points, Incapacitated or Blinded."""
+    if reaction_spent(document, ref):
+        return False
+    death = subject.stored.state.death_state
+    if death is not None and death.dead:
+        return False
+    hp = subject.stored.state.hit_points
+    if hp is not None and hp.current <= 0:
+        return False  # unconscious or dying: Incapacitated
+    return not (
+        _has(subject, ConditionKind.INCAPACITATED)
+        or _has(subject, ConditionKind.BLINDED)
+    )
+
+
+def reach_left(
+    snap: Snapshot,
+    *,
+    mover: Token,
+    travelled: tuple[Square, ...],
+    document: TurnCoordination,
+    reactor: tuple[Token, SubjectReference, TurnSubject],
+) -> tuple[int, tuple[int, ...]] | None:
+    """For the Sojourner's own character (issue #211 M2b3c2): its longest
+    reach and every step of *travelled* that leaves it, or ``None`` when it
+    can't react now or the move never leaves it. A gap that can't be
+    measured refuses."""
+    from afterworlds.pipeline.rpg.reactions import gap_ft
+
+    token, ref, subject = reactor
+    encounter = document.encounter
+    if encounter is None or len(travelled) < 2 or token.square is None:
+        return None
+    if ref not in {e.subject for e in encounter.order}:
+        return None
+    if not _can_react(document, ref, subject):
+        return None
+    reach = max(reaches_of(subject))
+    steps: list[int] = []
+    for i, (a, b) in enumerate(zip(travelled, travelled[1:], strict=False)):
+        da, db = gap_ft(mover, a, token), gap_ft(mover, b, token)
+        if da is None or db is None:
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"how far {mover.token_id} is from {token.token_id} on its "
+                "route can't be measured, so whether it leaves their reach "
+                "is not judged",
+            )
+        if da <= reach < db:
+            steps.append(i)
+    return (reach, tuple(steps)) if steps else None
+
+
 def provokers(
     snap: Snapshot,
     *,
@@ -312,17 +401,9 @@ def provokers(
     for token, ref, subject in reactors:
         if token.token_id == mover.token_id or token.side == mover.side:
             continue
-        if token.square is None or ref not in order or reaction_spent(document, ref):
+        if token.square is None or ref not in order:
             continue
-        death = subject.stored.state.death_state
-        if death is not None and death.dead:
-            continue
-        hp = subject.stored.state.hit_points
-        if hp is not None and hp.current <= 0:
-            continue  # unconscious or dying: Incapacitated
-        if _has(subject, ConditionKind.INCAPACITATED) or _has(
-            subject, ConditionKind.BLINDED
-        ):
+        if not _can_react(document, ref, subject):
             continue
         if any(
             leaves_reach(travelled, mover, token, reach)

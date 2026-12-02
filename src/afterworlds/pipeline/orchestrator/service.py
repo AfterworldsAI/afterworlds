@@ -1731,12 +1731,20 @@ class OrchestratorService:
                         ),
                     )
                 for plan in plans:
+                    # Issue #211 M2b3c2: a move stopped for the Sojourner's
+                    # Opportunity Attack is held by its sequence (15b-40).
                     self._spatial.stage(
                         session,
                         plan.scene,
                         plan.outcome,
                         turn_id=writer_turn_id,
                         node_id=node_id,
+                        sequence_id=(
+                            adj_result.sequence.sequence_id
+                            if adj_result is not None
+                            and adj_result.sequence is not None
+                            else None
+                        ),
                     )
             except Exception as exc:  # noqa: BLE001
                 return self._pipeline_error(
@@ -3550,6 +3558,29 @@ class OrchestratorService:
             rest = _Rest((), None, frozenset(), None)
         legs, movement, lapsed = rest.legs, rest.movement, rest.lapsed
         scene = legs[0][0] if legs else None
+        # Issue #211 M2b3c2: the rest of a GameMaster creature's move that
+        # stopped for the Sojourner's Opportunity Attack, planned against
+        # the map and the creature as the attack leaves them.
+        try:
+            creature_rest = self._creature_rest(story_id, delivery)
+        except Exception as exc:  # noqa: BLE001
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                f"the rest of the creature's move could not be planned: {exc}",
+                planner_skipped=True,
+            )
+        if creature_rest is not None and legs:
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                "a sequence paused both the Sojourner's move and a creature's",
+                planner_skipped=True,
+            )
+        if creature_rest is not None and creature_rest.text is not None:
+            ctx.pass_forward_ledger.add("rpg_creature_movement", creature_rest.text)
         if delivery.due is not None:
             # Issue #211 M2b3: the Turn of a resumed move's later pause, a
             # delivery checkpoint (ADR-015b 15b-50). It narrates what resolved
@@ -3640,13 +3671,35 @@ class OrchestratorService:
                 delivery=delivery,
                 story_mode=StoryMode.RPG,
                 rpg_play_status=RpgPlayStatus.IN_PLAY,
-                moved=_encounter_move(scene, movement),
+                moved=(
+                    _encounter_move(scene, movement)
+                    if creature_rest is None
+                    else creature_rest.moved
+                ),
             )
-            if (
-                movement is None
-                or scene is None
-                or persisted.disposition is not PipelineDisposition.DELIVERED
-            ):
+            if persisted.disposition is not PipelineDisposition.DELIVERED:
+                return persisted
+            if creature_rest is not None and creature_rest.plan is not None:
+                assert self._spatial is not None  # noqa: S101 — planned with it
+                try:
+                    self._spatial.stage(
+                        session,
+                        creature_rest.plan.scene,
+                        creature_rest.plan.outcome,
+                        turn_id=writer_turn_id,
+                        node_id=node_id,
+                        sequence_id=sequence_id,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    return self._pipeline_error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        f"spatial record update failed: {exc}",
+                        planner_skipped=True,
+                    )
+                return persisted
+            if movement is None or scene is None:
                 return persisted
             assert self._spatial is not None  # noqa: S101 — set with scene
             try:
@@ -3680,6 +3733,112 @@ class OrchestratorService:
         )
         self._maybe_ingest_retrieval_memory(result, story_id, StoryMode.RPG)
         return result
+
+    def _creature_rest(self, story_id: UUID, delivery: Any) -> _CreatureRest | None:
+        """What became of a GameMaster creature's move that stopped for the
+        Sojourner's Opportunity Attack (issue #211 M2b3c2, ADR-015b 15b-45),
+        once they answered: ``None`` when the sequence paused no such move.
+
+        Declined, missed, or hit with the GameMaster's ``keep_going``, the
+        rest of its route is planned from the interruption point against
+        the current map revision, the creature as the attack leaves it and
+        the movement its encounter turn has left; the Sojourner's Reaction
+        on this move is already decided. A rest the creature can no longer
+        make (the hit left it unable, or the map changed) ends the move
+        where it stands, as does the GameMaster's ``stop``."""
+        records = delivery.records
+        index = next(
+            (
+                i
+                for i in range(len(records) - 1, 0, -1)
+                if records[i].reaction is not None
+                and records[i - 1].creature_move is not None
+                and records[i - 1].creature_move.paused_by
+                == records[i].reaction.trigger_id
+            ),
+            None,
+        )
+        if index is None or index < delivery.delivered:
+            return None
+        from afterworlds.models.dnd5e_state import SubjectReference
+
+        offer, moved = records[index], records[index - 1].creature_move
+        assert offer.reaction is not None and moved is not None  # noqa: S101
+        mover = SubjectReference(kind="creature", subject_id=moved.mover.subject_id)
+        if self._spatial is None:
+            raise RuntimeError("no map is wired for the creature's move")
+        base = self._spatial.prepare(story_id, "")
+        if base is None:
+            raise RuntimeError("the scene of the paused creature move is gone")
+        placed = base.truth.token(moved.token_id)
+        # The Sojourner's character saw it at the interruption point.
+        stays = _CreatureRest(
+            None,
+            json.dumps(
+                {
+                    "creature_moves": [
+                        {
+                            "creature": (
+                                placed.label
+                                if placed is not None and placed.label
+                                else moved.token_id
+                            ),
+                            "stays_at": moved.travelled[-1],
+                            "stopped_after_your_opportunity_attack": True,
+                        }
+                    ]
+                },
+                sort_keys=True,
+            ),
+            None,
+        )
+        if not offer.reaction.move_goes_on or len(moved.ahead) < 2:
+            return stays
+        from afterworlds.models.rpg import CreatureMoveSelection
+        from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+        from afterworlds.services.dnd5e_state import coordination
+        from afterworlds.services.dnd5e_state.turn import TurnCreature, advanced
+
+        prepared = delivery.prepared
+        read = prepared.coordination
+        if read is None:
+            raise RuntimeError("the paused creature move has no encounter state")
+        _, subjects = advanced(
+            prepared.sheet, dict(prepared.subjects), offer.sheet_effects
+        )
+        creature = subjects.get(("creature", str(moved.mover.subject_id)))
+        if not isinstance(creature, TurnCreature):
+            raise RuntimeError("the paused creature was not read")
+        spent = coordination.spent_ft(read.document, mover)
+        if spent is None:
+            raise RuntimeError("the paused creature move left the encounter")
+        # Dash and Disengage, taken with the first leg, are in the encounter
+        # state and last the rest of the creature's turn.
+        selection = CreatureMoveSelection(
+            mover=moved.mover, route=moved.ahead, aware_of=moved.aware_of
+        )
+        reactor = SubjectReference(
+            kind="character", subject_id=prepared.sheet.subject_id
+        )
+        try:
+            plan = self._spatial.creature_planner(base)(
+                selection,
+                creature,
+                spent,
+                read.document,
+                (),
+                exempt=frozenset({reactor}),
+            )
+        except AdjudicationRefusal:
+            return stays
+        if plan.pause is not None:
+            return stays
+        text = self._spatial.creature_moves_text((plan,))
+        return _CreatureRest(
+            plan,
+            text,
+            EncounterMove(mover, plan.outcome.movement_spent_ft, spent),
+        )
 
     def _remainder(self, story_id: UUID, delivery: Any) -> _Rest | None:
         """The rest of the move a sequence paused (issue #211 M2b2,
@@ -5608,6 +5767,16 @@ def _encounter_move(
     if subject is None:
         return None
     return EncounterMove(subject, movement.movement_spent_ft, scene.spent_ft)
+
+
+class _CreatureRest(NamedTuple):
+    """The rest of a GameMaster creature's move after the Sojourner's
+    Opportunity Attack (issue #211 M2b3c2): its plan (``None`` when it goes
+    no further), the Writer's facts, and its spend for encounter state."""
+
+    plan: Any
+    text: str | None
+    moved: EncounterMove | None
 
 
 class _Rest(NamedTuple):

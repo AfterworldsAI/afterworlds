@@ -1,0 +1,1061 @@
+diff --git a/src/afterworlds/ingestion/mechanical/projection.py b/src/afterworlds/ingestion/mechanical/projection.py
+index 974e64a..0d308cd 100644
+--- a/src/afterworlds/ingestion/mechanical/projection.py
++++ b/src/afterworlds/ingestion/mechanical/projection.py
+@@ -112,6 +112,7 @@ __all__ = [
+     "SCHEMA_20_VERSION",
+     "SCHEMA_21_VERSION",
+     "SCHEMA_22_VERSION",
++    "SCHEMA_23_VERSION",
+     "UnsupportedSchemaVersionError",
+     "validate_schema_binding",
+ ]
+@@ -646,6 +647,7 @@ SCHEMA_19_VERSION = "5d-representation-schema-19"
+ SCHEMA_20_VERSION = "5d-representation-schema-20"
+ SCHEMA_21_VERSION = "5d-representation-schema-21"
+ SCHEMA_22_VERSION = "5d-representation-schema-22"
++SCHEMA_23_VERSION = "5d-representation-schema-23"
+ 
+ 
+ class LegacySchemaPayloadError(ValueError):
+@@ -975,6 +977,17 @@ _MERGED_COMPONENT_FIELDS: dict[str, frozenset[str]] = {
+             "prose_retention_reason_code",
+         }
+     ),
++    # Schema 23 adds fields to one fact family and no component key, so its
++    # row repeats schema 22's.
++    SCHEMA_23_VERSION: frozenset(
++        {
++            "applies_when",
++            "options",
++            "fact_qualifiers",
++            "recurs",
++            "prose_retention_reason_code",
++        }
++    ),
+ }
+ 
+ # Minting a new schema without giving it a row here would leave the current
+@@ -1029,6 +1042,7 @@ _RECORD_OWNED_REFERENCE_VERSIONS: frozenset[str] = frozenset(
+         SCHEMA_20_VERSION,
+         SCHEMA_21_VERSION,
+         SCHEMA_22_VERSION,
++        SCHEMA_23_VERSION,
+     }
+ )
+ 
+@@ -1054,6 +1068,7 @@ _OPTION_SCOPED_PROSE_VERSIONS: frozenset[str] = frozenset(
+         SCHEMA_20_VERSION,
+         SCHEMA_21_VERSION,
+         SCHEMA_22_VERSION,
++        SCHEMA_23_VERSION,
+     }
+ )
+ 
+@@ -1075,6 +1090,7 @@ _RETENTION_REASON_PROSE_VERSIONS: frozenset[str] = frozenset(
+         SCHEMA_20_VERSION,
+         SCHEMA_21_VERSION,
+         SCHEMA_22_VERSION,
++        SCHEMA_23_VERSION,
+     }
+ )
+ 
+@@ -1089,6 +1105,7 @@ _REFERENCE_ALTERNATIVE_VERSIONS: frozenset[str] = frozenset(
+         SCHEMA_20_VERSION,
+         SCHEMA_21_VERSION,
+         SCHEMA_22_VERSION,
++        SCHEMA_23_VERSION,
+     }
+ )
+ 
+diff --git a/src/afterworlds/ingestion/mechanical/representation.py b/src/afterworlds/ingestion/mechanical/representation.py
+index 94ae134..a6949aa 100644
+--- a/src/afterworlds/ingestion/mechanical/representation.py
++++ b/src/afterworlds/ingestion/mechanical/representation.py
+@@ -4327,12 +4327,49 @@ class CreatureDefenseFact:
+ 
+ @dataclass(frozen=True)
+ class CreatureSpeedFact:
+-    """One of a creature's movement speeds. ``Speed 20 ft.``"""
++    """One of a creature's movement speeds. ``Speed 20 ft.``
++
++    Schema 23 (#211 M2b3c, raw candidate C10) adds five fields, each omitted
++    when unset so every accepted payload keeps its canonical form:
++
++    ``hover``
++        Only on a Fly Speed printed *"(hover)"*. It records what the stat
++        block prints and nothing more: the creature doesn't fall when it has
++        the Prone condition or a Speed of 0 (``rules-glossary.md``:899).
++        Whether a hovering creature falls when it is Paralyzed, Unconscious or
++        killed is not stated here; that is the GameMaster's call (Owner
++        Decision 2026-12-01: magic or effort keeps it aloft).
++
++    The other four say when the speed applies. At most one is set, and a fact
++    with none of them is the creature's true form, which always applies:
++
++    ``form``
++        Only while the creature is in the named form (a Shape-Shift form or a
++        lycanthrope's beast form). A form that states speeds of its own uses
++        exactly those in place of the true form's; a form that states none
++        keeps the true form's.
++    ``variant``
++        Only for the named variant chosen when the creature is summoned
++        (Giant Insect *"Wasp only"*), in addition to the speeds with no
++        condition.
++    ``minimum_spell_level``
++        Only when the creature was summoned with a spell of at least that
++        level (Otherworldly Steed *"requires level 4+ spell"*), in addition.
++    ``gamemaster_choice``
++        One of the profile's choice speeds applies, chosen by the GameMaster
++        (Swarm of Insects *"Climb or Fly 20 ft. (GM's choice)"*), in addition.
++        A profile states none or at least two; that count is relational.
++    """
+ 
+     FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_SPEED
+ 
+     mode: MovementMode
+     feet: int
++    hover: bool = False
++    form: str | None = None
++    variant: str | None = None
++    minimum_spell_level: int | None = None
++    gamemaster_choice: bool = False
+ 
+ 
+ @dataclass(frozen=True)
+@@ -9782,6 +9819,46 @@ def _check_creature_speed(fact: CreatureSpeedFact) -> list[str]:
+         return findings
+     if fact.feet < 0:
+         findings.append(f"negative speed {fact.feet}")
++    return [*findings, *_check_creature_speed_23(fact)]
++
++
++def _speed_condition_name(value: str | None, name: str) -> list[str]:
++    if value is None:
++        return []
++    if type(value) is not str:
++        return [f"{name} is not a string"]
++    if not value or value != value.strip() or value != value.lower():
++        return [f"{name} {value!r} is not a non-empty lowercase name"]
++    return []
++
++
++def _check_creature_speed_23(fact: CreatureSpeedFact) -> list[str]:
++    """The schema-23 fields: hover only on a Fly Speed, and at most one
++    condition on when the speed applies."""
++    findings = [
++        *_bool_field(fact.hover, "hover"),
++        *_bool_field(fact.gamemaster_choice, "gamemaster_choice"),
++        *_speed_condition_name(fact.form, "form"),
++        *_speed_condition_name(fact.variant, "variant"),
++        *_optional_int_field(fact.minimum_spell_level, "minimum_spell_level"),
++    ]
++    if findings:
++        return findings
++    if fact.hover and fact.mode is not MovementMode.FLY:
++        findings.append(f"a {fact.mode.value} speed carries hover")
++    level = fact.minimum_spell_level
++    if level is not None and not 1 <= level <= 9:
++        findings.append(f"minimum_spell_level {level} is not a spell level")
++    conditions = [
++        fact.form is not None,
++        fact.variant is not None,
++        level is not None,
++        fact.gamemaster_choice,
++    ]
++    if sum(conditions) > 1:
++        findings.append(
++            "at most one of form, variant, minimum_spell_level and " "gamemaster_choice"
++        )
+     return findings
+ 
+ 
+@@ -11424,7 +11501,27 @@ def _build_creature_speed(p: Mapping[str, Any]) -> CreatureSpeedFact:
+             *_int_field(p["feet"], "feet"),
+         ],
+     )
+-    return CreatureSpeedFact(mode=MovementMode(p["mode"]), feet=p["feet"])
++    return CreatureSpeedFact(
++        mode=MovementMode(p["mode"]),
++        feet=p["feet"],
++        hover=cast(bool, _declared_from_json(bool, p.get("hover", False), "hover")),
++        form=cast(str | None, _declared_from_json(str | None, p.get("form"), "form")),
++        variant=cast(
++            str | None, _declared_from_json(str | None, p.get("variant"), "variant")
++        ),
++        minimum_spell_level=cast(
++            int | None,
++            _declared_from_json(
++                int | None, p.get("minimum_spell_level"), "minimum_spell_level"
++            ),
++        ),
++        gamemaster_choice=cast(
++            bool,
++            _declared_from_json(
++                bool, p.get("gamemaster_choice", False), "gamemaster_choice"
++            ),
++        ),
++    )
+ 
+ 
+ def _build_creature_challenge(p: Mapping[str, Any]) -> CreatureChallengeFact:
+@@ -13229,7 +13326,14 @@ assert (
+ #: No vocabulary member (``Skill`` is accepted), no field on any accepted
+ #: family and no component key, so every accepted fact key and provenance
+ #: coordinate has the same canonical form under 21 and 22.
+-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-22"
++#:
++#: Version ``23`` adds five fields to :class:`CreatureSpeedFact` (#211 M2b3c,
++#: raw candidate C10): ``hover`` and four conditions on when a speed applies
++#: (``form``, ``variant``, ``minimum_spell_level``, ``gamemaster_choice``).
++#: Each is omitted when unset, so every accepted fact key and provenance
++#: coordinate has the same canonical form under 22 and 23. No family, value
++#: shape, vocabulary member or component key.
++REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-23"
+ 
+ 
+ class UnsupportedRepresentationShapeError(TypeError):
+@@ -14772,6 +14876,7 @@ _SCHEMA_21_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+ )
+ 
+ SCHEMA_22 = "5d-representation-schema-22"
++SCHEMA_23 = "5d-representation-schema-23"
+ 
+ #: The family schema 22 admitted, CRD Issue 15b C9.
+ _SCHEMA_22_FAMILIES: tuple[FactFamily, ...] = tuple(
+@@ -15177,8 +15282,54 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
+             SCHEMA_22,
+         }
+     ),
++    SCHEMA_23: frozenset(
++        {
++            "5d-representation-schema-4",
++            SCHEMA_5,
++            SCHEMA_6,
++            SCHEMA_7,
++            SCHEMA_8,
++            SCHEMA_9,
++            SCHEMA_10,
++            SCHEMA_11,
++            SCHEMA_12,
++            SCHEMA_13,
++            SCHEMA_14,
++            SCHEMA_15,
++            SCHEMA_16,
++            SCHEMA_17,
++            SCHEMA_18,
++            SCHEMA_19,
++            SCHEMA_20,
++            SCHEMA_21,
++            SCHEMA_22,
++            SCHEMA_23,
++        }
++    ),
+ }
+ 
++_register_post_schema_3(
++    # Schema 23 (#211 M2b3c, raw candidate C10). CreatureSpeedFact's hover
++    # marker and its four conditions on when a speed applies, each omitted
++    # when unset, so every accepted creature speed keeps its canonical payload
++    # and fact key.
++    *(
++        _PostSchema3Field(
++            owner="CreatureSpeedFact",
++            key=key,
++            introduced_in=SCHEMA_23,
++            is_empty=is_empty,
++        )
++        for key, is_empty in (
++            ("hover", _empty_false),
++            ("form", _empty_none),
++            ("variant", _empty_none),
++            ("minimum_spell_level", _empty_none),
++            ("gamemaster_choice", _empty_false),
++        )
++    )
++)
++
+ _register_post_schema_3(
+     # Schema 19. WeaponPropertyFact's ammunition, ammunition range and
+     # two-handed exception, omitted when unset, so every accepted weapon
+@@ -17458,6 +17609,33 @@ _SCHEMA_19_INVARIANTS: tuple[_Invariant, ...] = (
+         field="forms",
+         rule="non-empty, distinct and sorted by record and component key",
+     ),
++    # Schema 23 (#211 M2b3c, raw candidate C10).
++    _Invariant(
++        id="creature_speed.hover.fly-only",
++        locus="fact:creature_speed",
++        field="hover",
++        rule="stated only on a fly speed: the creature doesn't fall when Prone "
++        "or at Speed 0",
++    ),
++    _Invariant(
++        id="creature_speed.condition.at-most-one",
++        locus="fact:creature_speed",
++        field="form+variant+minimum_spell_level+gamemaster_choice",
++        rule="at most one condition on when the speed applies; none is the true "
++        "form, which always applies",
++    ),
++    _Invariant(
++        id="creature_speed.minimum_spell_level.spell-level",
++        locus="fact:creature_speed",
++        field="minimum_spell_level",
++        rule="a spell level, 1 to 9",
++    ),
++    _Invariant(
++        id="creature_speed.form+variant.lowercase-name",
++        locus="fact:creature_speed",
++        field="form+variant",
++        rule="a non-empty lowercase name without surrounding whitespace",
++    ),
+     # Schema 22 (CRD Issue 15b C9).
+     _Invariant(
+         id="creature_skills.skills.distinct-sorted-by-skill",
+diff --git a/src/afterworlds/ingestion/mechanical/schema_lift.py b/src/afterworlds/ingestion/mechanical/schema_lift.py
+index 8218aed..8245258 100644
+--- a/src/afterworlds/ingestion/mechanical/schema_lift.py
++++ b/src/afterworlds/ingestion/mechanical/schema_lift.py
+@@ -121,6 +121,8 @@ __all__ = [
+     "SCHEMA_21_VERSION",
+     "SCHEMA_22_HASH",
+     "SCHEMA_22_VERSION",
++    "SCHEMA_23_HASH",
++    "SCHEMA_23_VERSION",
+     "SchemaLiftRecord",
+     "UnknownSchemaLiftError",
+     "lift_for",
+@@ -178,6 +180,8 @@ SCHEMA_21_VERSION = "5d-representation-schema-21"
+ SCHEMA_21_HASH = "4499b3964aac338e10c7b6d1f67a5eb37570878600e0c5f04bd4464d58f1df55"  # noqa: E501  # pragma: allowlist secret
+ SCHEMA_22_VERSION = "5d-representation-schema-22"
+ SCHEMA_22_HASH = "b073cd4f429631826efd628ed164a5ad680050c7e957e74680777922affb414f"  # noqa: E501  # pragma: allowlist secret
++SCHEMA_23_VERSION = "5d-representation-schema-23"
++SCHEMA_23_HASH = "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"  # noqa: E501  # pragma: allowlist secret
+ 
+ 
+ class SchemaLiftError(ValueError):
+@@ -875,6 +879,28 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
+             "policy contract does not move with it."
+         ),
+     ),
++    (SCHEMA_22_VERSION, SCHEMA_22_HASH): SchemaLift(
++        lift_id="5d-lift-schema-22-to-23",
++        from_version=SCHEMA_22_VERSION,
++        from_hash=SCHEMA_22_HASH,
++        to_version=SCHEMA_23_VERSION,
++        to_hash=SCHEMA_23_HASH,
++        rationale=(
++            "Schema 23 adds five fields to the accepted creature_speed family "
++            "(#211 M2b3c, raw candidate C10): hover, on a Fly Speed printed "
++            "'(hover)', and at most one condition on when a speed applies -- a "
++            "named form, a summoned variant, a least spell level or the "
++            "GameMaster's choice. It adds no family, value shape, component key "
++            "or vocabulary member. "
++            "Nothing accepted moves. Each new field is omitted when unset and no "
++            "accepted fact states a creature speed, so every accepted payload -- "
++            "and its fact key and provenance coordinate -- is byte-identical "
++            "under both contracts, which verify_lift proves element by element "
++            "rather than asserting. A schema-22 declaration carrying any of the "
++            "new fields is refused by the field registry, never flattened. The "
++            "policy contract does not move with it."
++        ),
++    ),
+ }
+ 
+ 
+diff --git a/src/afterworlds/ingestion/mechanical/validation.py b/src/afterworlds/ingestion/mechanical/validation.py
+index 9a2dfc3..46a0a97 100644
+--- a/src/afterworlds/ingestion/mechanical/validation.py
++++ b/src/afterworlds/ingestion/mechanical/validation.py
+@@ -45,6 +45,7 @@ from afterworlds.ingestion.mechanical.representation import (
+     ComponentDraft,
+     CreatureSizeFact,
+     CreatureSkillsFact,
++    CreatureSpeedFact,
+     CreatureTypeFact,
+     FactFamily,
+     ProseBindingDraft,
+@@ -1158,6 +1159,57 @@ def _validate_summoned_creature_types(draft: RepresentationDraft) -> list[str]:
+     return findings
+ 
+ 
++def _validate_creature_speeds(draft: RepresentationDraft) -> list[str]:
++    """``creature_speed`` facts sit only on a creature profile, one per mode in
++    each scope, and a GameMaster's choice offers at least two speeds.
++
++    Schema 23 (#211 M2b3c). A creature profile is a component of a
++    ``creature`` record carrying ``creature_size``, on the ``creature_skills``
++    terms. A scope is the speeds that apply together: the true form (no
++    condition), each named form, each variant, each least spell level, and the
++    GameMaster's choice set. Within one scope a mode is stated at most once.
++    Only structurally admitted facts are read; a refused fact, or a component
++    whose ``creature_size`` is refused, is not judged (each refusal stays the
++    finding).
++    """
++    kinds = {r.semantic_key: r.kind for r in draft.records}
++    findings: list[str] = []
++    for component in draft.components:
++        facts = (*component.facts, *(f for o in component.options for f in o.facts))
++        sizes = [f for f in facts if type(f) is CreatureSizeFact]
++        if any(fact_invariant_violations(f) for f in sizes):
++            continue  # its own refusal is the finding
++        speeds = [
++            f
++            for f in facts
++            if type(f) is CreatureSpeedFact and not fact_invariant_violations(f)
++        ]
++        if not speeds:
++            continue
++        where = f"component {component.record_key}/{component.semantic_key}"
++        if kinds.get(component.record_key) is not RecordKind.CREATURE or not sizes:
++            findings.append(
++                f"{where}: creature_speed sits only on a creature profile (a "
++                "creature record's component carrying creature_size)"
++            )
++        scopes: dict[tuple[object, ...], list[str]] = {}
++        for f in speeds:
++            key = (f.form, f.variant, f.minimum_spell_level, f.gamemaster_choice)
++            scopes.setdefault(key, []).append(f.mode.value)
++        for scope, modes in sorted(scopes.items(), key=lambda kv: repr(kv[0])):
++            if len(modes) != len(set(modes)):
++                findings.append(
++                    f"{where}: states a speed mode twice in one scope "
++                    f"{scope!r}: {sorted(modes)}"
++                )
++        choices = [f for f in speeds if f.gamemaster_choice]
++        if len(choices) == 1:
++            findings.append(
++                f"{where}: a GameMaster's choice of speed offers at least two " "speeds"
++            )
++    return findings
++
++
+ def _validate_creature_skills(draft: RepresentationDraft) -> list[str]:
+     """A ``creature_skills`` fact sits only on a creature profile, at most once.
+ 
+@@ -1227,4 +1279,5 @@ def validate_representation(
+     findings.extend(_validate_ammunition_supplies(draft))
+     findings.extend(_validate_summoned_creature_types(draft))
+     findings.extend(_validate_creature_skills(draft))
++    findings.extend(_validate_creature_speeds(draft))
+     return tuple(findings)
+diff --git a/src/afterworlds/pipeline/rpg/creature_moves.py b/src/afterworlds/pipeline/rpg/creature_moves.py
+index e02106c..fdfa6be 100644
+--- a/src/afterworlds/pipeline/rpg/creature_moves.py
++++ b/src/afterworlds/pipeline/rpg/creature_moves.py
+@@ -146,6 +146,23 @@ def _template_facts(creature: TurnCreature) -> list[object]:
+     return facts_of(creature.index, template(creature))
+ 
+ 
++def _true_form(fact: CreatureSpeedFact) -> bool:
++    """A speed with no condition on when it applies: the creature's true form.
++
++    A form's speeds, a summoned variant's, a spell level's and a
++    GameMaster's-choice speed are not priced. ``CreatureState`` records no
++    current form, chosen variant, casting level or choice, so the creature is
++    priced in its true form, as the stat block's unconditioned Speed line
++    prints it. ``hover`` is not a condition and changes no walking price.
++    """
++    return (
++        fact.form is None
++        and fact.variant is None
++        and fact.minimum_spell_level is None
++        and not fact.gamemaster_choice
++    )
++
++
+ def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]:
+     """*creature*'s movement profile and rules from its stat block and state,
+     limited by its conditions, or a typed refusal. The token id is filled in
+@@ -182,7 +199,7 @@ def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]
+     facts = _template_facts(creature)
+     speeds: dict[MovementMode, int] = {}
+     for f in facts:
+-        if isinstance(f, CreatureSpeedFact):
++        if isinstance(f, CreatureSpeedFact) and _true_form(f):
+             if f.mode in speeds:
+                 raise _refuse(
+                     RefusalKind.MISSING_AUTHORITY,
+diff --git a/tests/ingestion/mechanical/_schema_pins.py b/tests/ingestion/mechanical/_schema_pins.py
+index be53fb7..bb151a3 100644
+--- a/tests/ingestion/mechanical/_schema_pins.py
++++ b/tests/ingestion/mechanical/_schema_pins.py
+@@ -56,18 +56,19 @@ from afterworlds.ingestion.mechanical.schema_lift import (
+     SCHEMA_19_VERSION,
+     SCHEMA_20_VERSION,
+     SCHEMA_21_VERSION,
+-    SCHEMA_22_HASH,
+     SCHEMA_22_VERSION,
++    SCHEMA_23_HASH,
++    SCHEMA_23_VERSION,
+     lift_accepted_inputs,
+ )
+ 
+ #: The contract this build declares. Two lines a mint edits, in place of the
+ #: same pair restamped across four modules. Still a pin, not a lookup: it names
+-#: schema 22 explicitly, so a build that changes ``REPRESENTATION_SCHEMA_VERSION``
++#: schema 23 explicitly, so a build that changes ``REPRESENTATION_SCHEMA_VERSION``
+ #: without touching this line is caught by the canary in
+ #: ``test_schema_6_succession``.
+-CURRENT_SCHEMA_VERSION = SCHEMA_22_VERSION
+-CURRENT_SCHEMA_HASH = SCHEMA_22_HASH
++CURRENT_SCHEMA_VERSION = SCHEMA_23_VERSION
++CURRENT_SCHEMA_HASH = SCHEMA_23_HASH
+ 
+ 
+ def lifted(inputs: AcceptedInputs) -> AcceptedInputs:
+@@ -85,7 +86,7 @@ def lifted(inputs: AcceptedInputs) -> AcceptedInputs:
+ #: The next version string no succession has minted. The payload-refusal probes
+ #: move here when a mint makes the previous probe real, rather than being
+ #: retired — which is the point of those tests.
+-UNMINTED_SCHEMA_VERSION = "5d-representation-schema-23"
++UNMINTED_SCHEMA_VERSION = "5d-representation-schema-24"
+ 
+ #: Every registered crossing, oldest first, as ``(from_version, lift_id)``.
+ #: Written out rather than derived from version order: deriving
+@@ -115,6 +116,7 @@ REGISTERED_CROSSINGS: tuple[tuple[str, str], ...] = (
+     (SCHEMA_19_VERSION, "5d-lift-schema-19-to-20"),
+     (SCHEMA_20_VERSION, "5d-lift-schema-20-to-21"),
+     (SCHEMA_21_VERSION, "5d-lift-schema-21-to-22"),
++    (SCHEMA_22_VERSION, "5d-lift-schema-22-to-23"),
+ )
+ 
+ 
+diff --git a/tests/ingestion/mechanical/data/bounded_oracle.json b/tests/ingestion/mechanical/data/bounded_oracle.json
+index 8f2319f..d7c6497 100644
+--- a/tests/ingestion/mechanical/data/bounded_oracle.json
++++ b/tests/ingestion/mechanical/data/bounded_oracle.json
+@@ -306,6 +306,21 @@
+           "references",
+           "relationships"
+         ]
++      },
++      {
++        "from_hash": "b073cd4f429631826efd628ed164a5ad680050c7e957e74680777922affb414f",
++        "from_version": "5d-representation-schema-22",
++        "lift_id": "5d-lift-schema-22-to-23",
++        "to_hash": "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461",
++        "to_version": "5d-representation-schema-23",
++        "verified_collections": [
++          "components",
++          "prose_bindings",
++          "provenance",
++          "records",
++          "references",
++          "relationships"
++        ]
+       }
+     ],
+     "records": [
+@@ -468,8 +483,8 @@
+     ]
+   },
+   "representation_schema": {
+-    "hash": "b073cd4f429631826efd628ed164a5ad680050c7e957e74680777922affb414f",
+-    "version": "5d-representation-schema-22"
++    "hash": "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461",
++    "version": "5d-representation-schema-23"
+   },
+   "semantic_policy_hash": "da63b8940c5b3997b44d53e02941389b68e2a2ba35250e73194d38bb1d74cde7",
+   "semantic_policy_version": "5d-semantic-policy-2",
+diff --git a/tests/ingestion/mechanical/test_character_origins_feats_proposal.py b/tests/ingestion/mechanical/test_character_origins_feats_proposal.py
+index e9367c2..5ff6307 100644
+--- a/tests/ingestion/mechanical/test_character_origins_feats_proposal.py
++++ b/tests/ingestion/mechanical/test_character_origins_feats_proposal.py
+@@ -1693,7 +1693,7 @@ def test_composed_every_glossary_target_closes_and_208_leaves_gain_coverage(
+     # Validated at the build's schema, so it crosses every later registered
+     # succession too: 16 -> 17, since CRD Issue 2b's G1 17 -> 18, and since
+     # CRD Issue 15c's native C5 18 -> 19, C7's 19 -> 20, C8's 20 -> 21 and
+-    # CRD Issue 15b C9's 21 -> 22. Written
++    # CRD Issue 15b C9's 21 -> 22 and #211 C10's 22 -> 23. Written
+     # out as the literal chain so a new succession is reviewed here, not
+     # inherited.
+     assert [r.lift_id for r in crossed] == [
+@@ -1704,6 +1704,7 @@ def test_composed_every_glossary_target_closes_and_208_leaves_gain_coverage(
+         "5d-lift-schema-19-to-20",
+         "5d-lift-schema-20-to-21",
+         "5d-lift-schema-21-to-22",
++        "5d-lift-schema-22-to-23",
+     ]
+     assert current.oracle.representation is accepted
+     composed = _composed(current, recorded)
+diff --git a/tests/ingestion/mechanical/test_creature_speed_facts.py b/tests/ingestion/mechanical/test_creature_speed_facts.py
+new file mode 100644
+index 0000000..b26c6a6
+--- /dev/null
++++ b/tests/ingestion/mechanical/test_creature_speed_facts.py
+@@ -0,0 +1,236 @@
++"""Schema 23 ``creature_speed`` fields (#211 M2b3c, raw candidate C10).
++
++The five omit-when-unset fields on :class:`CreatureSpeedFact`: ``hover`` and
++the four conditions on when a speed applies (``form``, ``variant``,
++``minimum_spell_level``, ``gamemaster_choice``). Covers the intrinsic
++invariants (manifested, inside the schema hash), the payload boundary, schema
++legality and the relational rule. Shaped on the printed speeds of the vampire,
++werebear, Giant Insect, Otherworldly Steed and Swarm of Insects.
++"""
++
++from __future__ import annotations
++
++from typing import Any
++
++import pytest
++
++from afterworlds.ingestion.mechanical.representation import (
++    ComponentDraft,
++    ComponentHandling,
++    CreatureSize,
++    CreatureSizeFact,
++    CreatureSpeedFact,
++    MalformedFactPayloadError,
++    MovementMode,
++    RecordDraft,
++    RecordKind,
++    RepresentationDraft,
++    fact_from_payload,
++    fact_invariant_violations,
++    fact_key,
++    fact_payload,
++    post_schema_3_violations,
++)
++from afterworlds.ingestion.mechanical.schema_lift import (
++    SCHEMA_22_VERSION,
++    SCHEMA_23_VERSION,
++)
++from afterworlds.ingestion.mechanical.validation import (
++    _validate_creature_speeds,
++    validate_representation,
++)
++from tests.ingestion.mechanical.conftest import bound_corpus, build_ledger
++
++
++def _speed(mode: str, feet: int, **fields: object) -> dict[str, Any]:
++    return {"family": "creature_speed", "mode": mode, "feet": feet, **fields}
++
++
++PRINTED = {
++    "walk": _speed("walk", 40),
++    "hover": _speed("fly", 90, hover=True),
++    "mist-form": _speed("fly", 20, form="mist", hover=True),
++    "bear-form": _speed("climb", 30, form="bear"),
++    "wasp": _speed("fly", 40, variant="wasp"),
++    "level-4": _speed("fly", 60, minimum_spell_level=4),
++    "gm-choice": _speed("climb", 20, gamemaster_choice=True),
++}
++
++
++@pytest.mark.parametrize("payload", list(PRINTED.values()), ids=list(PRINTED))
++def test_round_trip(payload: dict[str, Any]) -> None:
++    fact = fact_from_payload(payload)
++    assert type(fact) is CreatureSpeedFact
++    assert fact_invariant_violations(fact) == ()
++    assert fact_payload(fact) == payload
++
++
++def test_an_unconditioned_speed_keeps_its_schema_3_payload_and_key() -> None:
++    """Every new field is omitted when unset, so a plain speed's canonical
++    payload, and the fact key derived from it, are what schema 3 wrote."""
++    fact = CreatureSpeedFact(MovementMode.WALK, 30)
++    assert fact_payload(fact) == {
++        "family": "creature_speed",
++        "mode": "walk",
++        "feet": 30,
++    }
++    assert fact_key(fact) == fact_key(fact_from_payload(_speed("walk", 30)))
++
++
++@pytest.mark.parametrize(
++    "fields",
++    [
++        pytest.param({"hover": False}, id="hover-false"),
++        pytest.param({"gamemaster_choice": False}, id="choice-false"),
++        pytest.param({"form": None, "variant": None}, id="names-null"),
++        pytest.param({"minimum_spell_level": None}, id="level-null"),
++    ],
++)
++def test_a_field_at_its_default_reads_as_absent(fields: dict[str, object]) -> None:
++    fact = fact_from_payload(_speed("walk", 30, **fields))
++    assert fact == CreatureSpeedFact(MovementMode.WALK, 30)
++    assert fact_payload(fact) == _speed("walk", 30)
++
++
++@pytest.mark.parametrize(
++    "payload",
++    [
++        pytest.param(_speed("walk", 40, hover=True), id="hover-on-walk"),
++        pytest.param(_speed("swim", 40, hover=True), id="hover-on-swim"),
++        pytest.param(
++            _speed("fly", 40, variant="wasp", minimum_spell_level=4),
++            id="two-conditions",
++        ),
++        pytest.param(
++            _speed("fly", 40, form="bat", gamemaster_choice=True), id="form-and-choice"
++        ),
++        pytest.param(_speed("fly", 60, minimum_spell_level=0), id="level-0"),
++        pytest.param(_speed("fly", 60, minimum_spell_level=10), id="level-10"),
++        pytest.param(_speed("walk", 40, form=""), id="empty-form"),
++        pytest.param(_speed("walk", 40, form="Wolf"), id="capital-form"),
++        pytest.param(_speed("walk", 40, variant=" wasp"), id="padded-variant"),
++    ],
++)
++def test_an_illegal_speed_is_refused(payload: dict[str, Any]) -> None:
++    assert fact_invariant_violations(fact_from_payload(payload)), payload
++
++
++@pytest.mark.parametrize(
++    "payload",
++    [
++        pytest.param(_speed("fly", 40, hover="yes"), id="string-hover"),
++        pytest.param(_speed("fly", 40, hover=1), id="int-hover"),
++        pytest.param(_speed("walk", 40, form=7), id="int-form"),
++        pytest.param(_speed("fly", 60, minimum_spell_level="4"), id="string-level"),
++        pytest.param(_speed("fly", 60, minimum_spell_level=True), id="bool-level"),
++        pytest.param(_speed("climb", 20, gamemaster_choice="gm"), id="string-choice"),
++        pytest.param(_speed("walk", 40, size="large"), id="extra-key"),
++    ],
++)
++def test_a_malformed_payload_does_not_build(payload: dict[str, Any]) -> None:
++    with pytest.raises(MalformedFactPayloadError):
++        fact_from_payload(payload)
++
++
++@pytest.mark.parametrize("name", [k for k in PRINTED if k != "walk"])
++def test_schema_22_cannot_state_the_new_fields(name: str) -> None:
++    """The field registry refuses each under 22 and admits it under 23."""
++    fact = fact_from_payload(PRINTED[name])
++    assert post_schema_3_violations(fact, SCHEMA_22_VERSION)
++    assert post_schema_3_violations(fact, SCHEMA_23_VERSION) == []
++
++
++def test_a_plain_speed_is_legal_under_schema_22() -> None:
++    fact = fact_from_payload(PRINTED["walk"])
++    assert post_schema_3_violations(fact, SCHEMA_22_VERSION) == []
++
++
++# --- the relational rule ---------------------------------------------------
++
++LARGE = CreatureSizeFact(sizes=(CreatureSize.LARGE,))
++WALK = CreatureSpeedFact(MovementMode.WALK, 30)
++BEAR_WALK = CreatureSpeedFact(MovementMode.WALK, 40, form="bear")
++BEAR_CLIMB = CreatureSpeedFact(MovementMode.CLIMB, 30, form="bear")
++CHOICE_CLIMB = CreatureSpeedFact(MovementMode.CLIMB, 20, gamemaster_choice=True)
++CHOICE_FLY = CreatureSpeedFact(MovementMode.FLY, 20, gamemaster_choice=True)
++
++
++def _draft(*facts: object, kind: RecordKind = RecordKind.CREATURE) -> Any:
++    component = ComponentDraft(
++        record_key="monsters.werebear.werebear",
++        semantic_key="werebear",
++        handling=ComponentHandling.STRUCTURED,
++        facts=facts,  # type: ignore[arg-type]
++    )
++    return RepresentationDraft(
++        records=(RecordDraft(semantic_key=component.record_key, kind=kind),),
++        components=(component,),
++        prose_bindings=(),
++        relationships=(),
++        references=(),
++        provenance=(),
++    )
++
++
++def test_a_profile_with_a_true_form_and_a_beast_form_validates() -> None:
++    """Werebear: Speed 30 ft., and 40 ft. and Climb 30 ft. in bear form. The
++    two walking Speeds are in different scopes, so neither is a duplicate."""
++    assert _validate_creature_speeds(_draft(LARGE, WALK, BEAR_WALK, BEAR_CLIMB)) == []
++
++
++def test_a_gamemasters_choice_of_two_validates() -> None:
++    assert (
++        _validate_creature_speeds(_draft(LARGE, WALK, CHOICE_CLIMB, CHOICE_FLY)) == []
++    )
++
++
++def test_a_mode_twice_in_one_scope_is_refused() -> None:
++    (finding,) = _validate_creature_speeds(
++        _draft(LARGE, WALK, CreatureSpeedFact(MovementMode.WALK, 40))
++    )
++    assert "twice in one scope" in finding
++    (finding,) = _validate_creature_speeds(
++        _draft(
++            LARGE,
++            WALK,
++            BEAR_WALK,
++            CreatureSpeedFact(MovementMode.WALK, 50, form="bear"),
++        )
++    )
++    assert "twice in one scope" in finding
++
++
++def test_a_choice_of_one_is_refused() -> None:
++    (finding,) = _validate_creature_speeds(_draft(LARGE, WALK, CHOICE_CLIMB))
++    assert "at least two" in finding
++
++
++def test_a_non_creature_record_is_refused() -> None:
++    (finding,) = _validate_creature_speeds(_draft(LARGE, WALK, kind=RecordKind.SPELL))
++    assert "only on a creature profile" in finding
++
++
++def test_a_creature_component_without_a_size_is_refused() -> None:
++    (finding,) = _validate_creature_speeds(_draft(WALK))
++    assert "only on a creature profile" in finding
++
++
++def test_refused_structure_is_never_read_relationally() -> None:
++    """A refused speed is not counted; a refused size leaves the profile
++    unjudged."""
++    hover_walk = CreatureSpeedFact(MovementMode.WALK, 40, hover=True)
++    assert fact_invariant_violations(hover_walk)
++    assert _validate_creature_speeds(_draft(LARGE, WALK, hover_walk)) == []
++    assert _validate_creature_speeds(_draft(CreatureSizeFact(sizes=()), WALK)) == []
++
++
++def test_the_rule_runs_inside_validate_representation() -> None:
++    """Wired into the candidate validation path, not only callable."""
++
++    def findings(draft: RepresentationDraft) -> list[str]:
++        found = validate_representation(draft, build_ledger(), bound_corpus())
++        return [f for f in found if "speed" in f]
++
++    assert findings(_draft(LARGE, WALK)) == []
++    assert findings(_draft(WALK))
++    assert findings(_draft(LARGE, WALK, CHOICE_CLIMB))
+diff --git a/tests/ingestion/mechanical/test_reference_alternatives.py b/tests/ingestion/mechanical/test_reference_alternatives.py
+index a0f21e3..ef26d26 100644
+--- a/tests/ingestion/mechanical/test_reference_alternatives.py
++++ b/tests/ingestion/mechanical/test_reference_alternatives.py
+@@ -813,7 +813,7 @@ def test_lift_and_resolve_is_one_native_action(tmp_path: Path) -> None:
+ 
+ def test_lifting_to_the_current_build_runs_every_later_succession() -> None:
+     """The current native action from schema 16 lifts through 17 to the build's
+-    schema (22, CRD Issue 15b C9); the historical 16 -> 17 action above is unchanged."""
++    schema (23, #211 C10); the historical 16 -> 17 action above is unchanged."""
+     from afterworlds.ingestion.mechanical.representation import (
+         REPRESENTATION_SCHEMA_VERSION,
+         representation_schema_hash,
+@@ -830,6 +830,7 @@ def test_lifting_to_the_current_build_runs_every_later_succession() -> None:
+         "5d-lift-schema-19-to-20",
+         "5d-lift-schema-20-to-21",
+         "5d-lift-schema-21-to-22",
++        "5d-lift-schema-22-to-23",
+     ]
+ 
+ 
+diff --git a/tests/ingestion/mechanical/test_representation_schema_identity.py b/tests/ingestion/mechanical/test_representation_schema_identity.py
+index 2a43a39..445d89a 100644
+--- a/tests/ingestion/mechanical/test_representation_schema_identity.py
++++ b/tests/ingestion/mechanical/test_representation_schema_identity.py
+@@ -611,7 +611,12 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
+ #: CreatureSkillBonus value shape of the Owner-accepted CRD Issue 15b C9
+ #: successor (2026-10-14). Schema 21 (``SCHEMA_21_HASH``) stays its historical
+ #: anchor in ``schema_lift``.
+-EXPECTED_SCHEMA_HASH = "b073cd4f429631826efd628ed164a5ad680050c7e957e74680777922affb414f"  # noqa: E501  # pragma: allowlist secret
++#:
++#: Restamped at schema 23 the same way: CreatureSpeedFact's hover marker and
++#: its four conditions on when a speed applies, of raw candidate C10 (#211
++#: M2b3c, preview only). Schema 22 (``SCHEMA_22_HASH``) stays its historical
++#: anchor in ``schema_lift``.
++EXPECTED_SCHEMA_HASH = "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"  # noqa: E501  # pragma: allowlist secret
+ 
+ 
+ def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:
+diff --git a/tests/ingestion/mechanical/test_review_round_7_draft_exact_types.py b/tests/ingestion/mechanical/test_review_round_7_draft_exact_types.py
+index aff8af3..5d5bed7 100644
+--- a/tests/ingestion/mechanical/test_review_round_7_draft_exact_types.py
++++ b/tests/ingestion/mechanical/test_review_round_7_draft_exact_types.py
+@@ -461,7 +461,7 @@ def test_the_schema_version_and_hash_are_unchanged() -> None:
+     the pair is the contract, and asserting one against the live value would
+     make this test agree with whatever the build currently is.
+     """
+-    assert REPRESENTATION_SCHEMA_VERSION == "5d-representation-schema-22"
++    assert REPRESENTATION_SCHEMA_VERSION == "5d-representation-schema-23"
+     assert representation_schema_hash() == CURRENT_SCHEMA_HASH
+ 
+ 
+diff --git a/tests/ingestion/mechanical/test_review_round_9_schema_version_payloads.py b/tests/ingestion/mechanical/test_review_round_9_schema_version_payloads.py
+index 52802bc..2ead8ef 100644
+--- a/tests/ingestion/mechanical/test_review_round_9_schema_version_payloads.py
++++ b/tests/ingestion/mechanical/test_review_round_9_schema_version_payloads.py
+@@ -88,6 +88,7 @@ from afterworlds.ingestion.mechanical.projection import (
+     SCHEMA_20_VERSION,
+     SCHEMA_21_VERSION,
+     SCHEMA_22_VERSION,
++    SCHEMA_23_VERSION,
+     LegacySchemaPayloadError,
+     ProjectionCandidate,
+     ReleaseBinding,
+@@ -496,6 +497,7 @@ def test_each_merged_version_extends_the_one_before_it() -> None:
+         SCHEMA_20_VERSION,
+         SCHEMA_21_VERSION,
+         SCHEMA_22_VERSION,
++        SCHEMA_23_VERSION,
+     ]
+     assert sorted(_MERGED_COMPONENT_FIELDS) == sorted(succession)
+     for earlier, later in pairwise(succession):
+diff --git a/tests/ingestion/mechanical/test_schema_12_practical_reliability.py b/tests/ingestion/mechanical/test_schema_12_practical_reliability.py
+index 1506eca..052d3a0 100644
+--- a/tests/ingestion/mechanical/test_schema_12_practical_reliability.py
++++ b/tests/ingestion/mechanical/test_schema_12_practical_reliability.py
+@@ -110,6 +110,7 @@ from afterworlds.ingestion.mechanical.schema_lift import (
+     SCHEMA_20_VERSION,
+     SCHEMA_21_VERSION,
+     SCHEMA_22_VERSION,
++    SCHEMA_23_VERSION,
+     accepted_schema_contracts,
+     lift_path,
+ )
+@@ -164,6 +165,7 @@ EARLIER_CONTRACTS = sorted(
+         SCHEMA_20_VERSION,
+         SCHEMA_21_VERSION,
+         SCHEMA_22_VERSION,
++        SCHEMA_23_VERSION,
+     }
+ )
+ 
+diff --git a/tests/ingestion/mechanical/test_schema_4_invariant_closure.py b/tests/ingestion/mechanical/test_schema_4_invariant_closure.py
+index ac91b97..88f6d41 100644
+--- a/tests/ingestion/mechanical/test_schema_4_invariant_closure.py
++++ b/tests/ingestion/mechanical/test_schema_4_invariant_closure.py
+@@ -1119,6 +1119,31 @@ CASES["creature_skills.skills.usual-ability"] = (
+     ),
+ )
+ 
++
++#: Schema 23 (#211 M2b3c, raw candidate C10): hover on a walking Speed, a
++#: speed under two conditions, a spell level past 9 and a capitalized form
++#: name, each beside the shape the source prints.
++def _speed(**fields: object) -> object:
++    return fact_from_payload({"family": "creature_speed", **fields})
++
++
++CASES["creature_speed.hover.fly-only"] = (
++    _speed(mode="walk", feet=60, hover=True),
++    _speed(mode="fly", feet=60, hover=True),
++)
++CASES["creature_speed.condition.at-most-one"] = (
++    _speed(mode="fly", feet=40, variant="wasp", minimum_spell_level=4),
++    _speed(mode="fly", feet=40, variant="wasp"),
++)
++CASES["creature_speed.minimum_spell_level.spell-level"] = (
++    _speed(mode="fly", feet=60, minimum_spell_level=10),
++    _speed(mode="fly", feet=60, minimum_spell_level=4),
++)
++CASES["creature_speed.form+variant.lowercase-name"] = (
++    _speed(mode="walk", feet=40, form="Wolf"),
++    _speed(mode="walk", feet=40, form="wolf"),
++)
++
+ for _case in _SCHEMA_19_CASES:
+     CASES[_case["id"]] = (
+         _schema_19_refused(_case)[0],
+diff --git a/tests/ingestion/mechanical/test_schema_version_legality.py b/tests/ingestion/mechanical/test_schema_version_legality.py
+index af4cd58..e5c01d1 100644
+--- a/tests/ingestion/mechanical/test_schema_version_legality.py
++++ b/tests/ingestion/mechanical/test_schema_version_legality.py
+@@ -251,7 +251,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
+     SCHEMA_20_VERSION,
+     SCHEMA_21_HASH,
+     SCHEMA_21_VERSION,
++    SCHEMA_22_HASH,
+     SCHEMA_22_VERSION,
++    SCHEMA_23_VERSION,
+     SchemaLiftError,
+     accepted_schema_contracts,
+     lift_accepted_inputs,
+@@ -956,6 +958,22 @@ SCHEMA_22_ONLY = [
+ ]
+ 
+ 
++#: Schema 23 (#211 M2b3c, raw candidate C10): five fields on the accepted
++#: creature_speed family, one exemplar each, as the candidate types them.
++SCHEMA_23_ONLY = [
++    pytest.param(
++        fact_from_payload({"family": "creature_speed", **p}), id=f"creature-speed-{k}"
++    )
++    for k, p in (
++        ("hover", {"mode": "fly", "feet": 90, "hover": True}),
++        ("form", {"mode": "walk", "feet": 40, "form": "wolf"}),
++        ("variant", {"mode": "fly", "feet": 40, "variant": "wasp"}),
++        ("spell-level", {"mode": "fly", "feet": 60, "minimum_spell_level": 4}),
++        ("choice", {"mode": "climb", "feet": 20, "gamemaster_choice": True}),
++    )
++]
++
++
+ # ---------------------------------------------------------------------------
+ # The contract, driven from the manifest rather than from a hand-written list
+ # ---------------------------------------------------------------------------
+@@ -1311,6 +1329,17 @@ def test_schema_22_admits_what_it_and_its_predecessors_introduced(obj: object) -
+     assert post_schema_3_violations(obj, SCHEMA_22_VERSION) == []
+ 
+ 
++@pytest.mark.parametrize("obj", SCHEMA_23_ONLY)
++def test_schema_22_refuses_every_schema_23_only_field(obj: object) -> None:
++    """Schema 22 cannot state hover or a condition on a creature speed (#211)."""
++    assert post_schema_3_violations(obj, SCHEMA_22_VERSION), obj
++
++
++@pytest.mark.parametrize("obj", [*SCHEMA_23_ONLY, *SCHEMA_22_ONLY, *SCHEMA_21_ONLY])
++def test_schema_23_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
++    assert post_schema_3_violations(obj, SCHEMA_23_VERSION) == []
++
++
+ def test_schema_16_leaves_every_pre_existing_relationship_kind_readable() -> None:
+     """The mint adds one kind; ``scoped_within`` and the rest keep their contract."""
+     for kind in RelationshipKind:
+@@ -1799,7 +1828,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
+         # 12, schema 12 at schema 13, schema 13 at schema 14, schema 14 at
+         # schema 15, schema 15 at schema 16, schema 16 at schema 17 and schema
+         # 17 at schema 18, schema 18 at schema 19, schema 19 at schema 20,
+-        # schema 20 at schema 21, and schema 21 at schema 22.
++        # schema 20 at schema 21, schema 21 at schema 22, and schema 22 at
++        # schema 23.
+         # The
+         # rule is the registry, not a list of versions somebody kept up to date.
+         (SCHEMA_5_VERSION, SCHEMA_5_HASH),
+@@ -1819,6 +1849,7 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
+         (SCHEMA_19_VERSION, SCHEMA_19_HASH),
+         (SCHEMA_20_VERSION, SCHEMA_20_HASH),
+         (SCHEMA_21_VERSION, SCHEMA_21_HASH),
++        (SCHEMA_22_VERSION, SCHEMA_22_HASH),
+     }
+ 
+ 
+diff --git a/tests/pipeline/rpg/test_creature_moves.py b/tests/pipeline/rpg/test_creature_moves.py
+index 5d98521..d8f84e4 100644
+--- a/tests/pipeline/rpg/test_creature_moves.py
++++ b/tests/pipeline/rpg/test_creature_moves.py
+@@ -121,6 +121,32 @@ def test_a_creature_is_priced_from_its_stat_block() -> None:
+     assert profile.held is None
+ 
+ 
++def test_only_the_true_form_s_speeds_are_priced(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    """A werebear-like stat block: Speed 30 ft., and 40 ft. and Climb 30 ft.
++    in bear form, with a GameMaster's choice of Climb or Fly 20 ft. The form
++    and choice speeds are not priced, because no current form or choice is
++    recorded."""
++
++    def facts(creature: TurnCreature) -> list[object]:
++        return [
++            *_REAL_FACTS(creature),
++            CreatureSpeedFact(MovementMode.WALK, 30),
++            CreatureSpeedFact(MovementMode.WALK, 40, form="bear"),
++            CreatureSpeedFact(MovementMode.CLIMB, 30, form="bear"),
++            CreatureSpeedFact(MovementMode.CLIMB, 20, gamemaster_choice=True),
++            CreatureSpeedFact(MovementMode.FLY, 20, gamemaster_choice=True),
++            CreatureSpeedFact(MovementMode.SWIM, 40, variant="toad"),
++            CreatureSpeedFact(MovementMode.FLY, 60, minimum_spell_level=4),
++        ]
++
++    monkeypatch.setattr(creature_moves, "_template_facts", facts)
++    profile, _ = price_creature(_goblin())
++    assert profile.walk_ft == 30
++    assert profile.climb_ft == profile.swim_ft == 0
++
++
+ @pytest.mark.usefixtures("stand_in_speed")
+ def test_a_recorded_speed_is_refused_not_guessed() -> None:
+     goblin = _state(_goblin(), speeds=())

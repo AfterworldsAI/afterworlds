@@ -288,6 +288,11 @@ def costs(
     """The uses *proposal* takes, in order, given the coordination so far."""
     operation = proposal.operation
     if operation == Operation.WEAPON_ATTACK.value:
+        if proposal.reaction_to is not None:
+            # The Sojourner's Opportunity Attack (issue #211 M2b3c2) spends
+            # their Reaction, which the coordination records, not an action
+            # or one of the Attack action's attacks.
+            return []
         return _attack_costs(proposal, actor, document)
     if operation == Operation.STABILIZE.value:
         return [Use(_ref(actor), ACTION)]  # the Help action's first aid

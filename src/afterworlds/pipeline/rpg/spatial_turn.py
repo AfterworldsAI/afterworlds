@@ -50,11 +50,13 @@ from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
 from afterworlds.models.rpg import CreatureMoveSelection, DiceResult, SubjectRef
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.creature_moves import (
+    CharacterPause,
     CreatureMovePlan,
     CreatureMovePlanner,
     NoDice,
     price_creature,
     provokers,
+    reach_left,
     waypoints,
 )
 from afterworlds.pipeline.rpg.dice import DiceService
@@ -88,7 +90,10 @@ from afterworlds.pipeline.rpg.movement import (
 from afterworlds.pipeline.rpg.reactions import (
     OpportunityTrigger,
     creature_tokens,
+    gap_ft,
     opportunity_triggers,
+    sees_at,
+    trigger_id,
 )
 from afterworlds.pipeline.rpg.steps import MoveContinuation
 from afterworlds.services.dnd5e_state.coordination import EdgeRefused, spent_ft
@@ -824,6 +829,8 @@ class SpatialTurnService:
             spent_ft: int,
             document: TurnCoordination,
             before: tuple[CreatureMovePlan, ...],
+            *,
+            exempt: frozenset[SubjectReference] = frozenset(),
         ) -> CreatureMovePlan:
             scene = before[-1].after if before else base
             truth = scene.truth
@@ -879,14 +886,55 @@ class SpatialTurnService:
                     f"{token.token_id}'s route along "
                     f"{' '.join(coords.label(s) for s in route)} is refused: {why}",
                 )
+            pause: CharacterPause | None = None
             if not intent.disengage:
+                reactors = [
+                    r
+                    for r in self._reactors(story_id, truth, document)
+                    if r[1] not in exempt
+                ]
+                characters = [r for r in reactors if isinstance(r[2], TurnCharacter)]
                 found = provokers(
                     truth,
                     mover=token,
                     travelled=outcome.travelled,
                     document=document,
-                    reactors=self._reactors(story_id, truth, document),
+                    reactors=[r for r in reactors if r not in characters],
                 )
+                found_pause = (
+                    None
+                    if found
+                    else self._character_pause(
+                        truth,
+                        known,
+                        profile,
+                        rules,
+                        intent,
+                        token,
+                        outcome,
+                        document,
+                        characters,
+                        creature,
+                    )
+                )
+                if found_pause is not None:
+                    outcome = resolve(
+                        truth,
+                        known,
+                        profile,
+                        rules,
+                        intent,
+                        dice=NoDice(),
+                        roller=("creature", str(creature.subject_id)),
+                        revision=scene.revision.revision,
+                        stop=(found_pause[1], found_pause[0].trigger_id),
+                    )
+                    # The rest is the declared route, not where this
+                    # resolution stopped: an unperceived party member
+                    # further on is met when the rest is walked.
+                    pause = self._paused_at(
+                        truth, found_pause[0], token, outcome, intent.route
+                    )
                 if found:
                     raise AdjudicationRefusal(
                         RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -905,9 +953,132 @@ class SpatialTurnService:
                 after=after,
                 seen_from=scene.player.token(token.token_id) is not None,
                 seen_to=after.player.token(token.token_id) is not None,
+                pause=pause,
             )
 
         return plan
+
+    @staticmethod
+    def _character_pause(
+        truth: Snapshot,
+        known: Snapshot,
+        profile: MoverProfile,
+        rules: MovementRules,
+        intent: MoveIntent,
+        mover: Token,
+        outcome: MoveOutcome,
+        document: TurnCoordination,
+        characters: list[tuple[Token, SubjectReference, TurnSubject]],
+        creature: TurnCreature,
+    ) -> tuple[CharacterPause, int] | None:
+        """Where the route leaves the reach of the Sojourner's own character,
+        who could take an Opportunity Attack (issue #211 M2b3c2, ADR-015b
+        15b-42), and the step it leaves from; ``None`` when no such leaving
+        is one they could react to. Interim: one character, leaving its
+        reach once, judged at its longest reach; a dark interruption point
+        refuses, as for a creature reactor."""
+        from afterworlds.ingestion.mechanical.representation import ConditionKind
+        from afterworlds.pipeline.rpg.conditions import effective
+
+        assert creature.index is not None  # noqa: S101 — priced above
+        if any(
+            e.condition is ConditionKind.INVISIBLE
+            for e in effective(creature, creature.index)
+        ):
+            return None  # 15b-42: the reactor must see the mover
+        left = [
+            (r, found)
+            for r in characters
+            if (
+                found := reach_left(
+                    truth,
+                    mover=mover,
+                    travelled=outcome.travelled,
+                    document=document,
+                    reactor=r,
+                )
+            )
+            is not None
+        ]
+        if not left:
+            return None
+        if len(left) > 1 or len(left[0][1][1]) > 1:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{mover.token_id}'s route leaves a character's reach more than "
+                "once, and only one such Opportunity Attack a move is executed "
+                "yet; Disengage, or choose a route that leaves it once",
+            )
+        (reactor, ref, _), (reach, (step,)) = left[0]
+        walked, _ = planned(truth, known, profile, rules, intent)
+        doors = {d for i, d in opened_doors(walked) if i <= step}
+        square = outcome.travelled[step]
+        sees = sees_at(
+            truth,
+            reactor=reactor,
+            mover_token=mover.token_id,
+            square=square,
+            doors=doors,
+        )
+        if sees is False:
+            return None
+        if sees is None:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{mover.token_id} leaves {reactor.token_id}'s reach at "
+                f"{coords.label(square)}, which is dark: whether they see it "
+                "there turns on senses the accepted authority leaves untyped",
+            )
+        return (
+            CharacterPause(
+                trigger_id=trigger_id(reactor.token_id, step, square),
+                reactor=ref,
+                token_id=reactor.token_id,
+                reach_ft=reach,
+                square=square,
+                distance_ft=0,
+                ahead=(),
+            ),
+            step,
+        )
+
+    @staticmethod
+    def _paused_at(
+        truth: Snapshot,
+        pause: CharacterPause,
+        mover: Token,
+        leg: MoveOutcome,
+        route: tuple[Square, ...],
+    ) -> CharacterPause:
+        """*pause* as the move's first leg (*leg*) ends it: on the last square
+        inside the reach where the creature fits, with the distance from the
+        character to it there and the rest of the route (*route*, every
+        square the creature meant to pass) from that square on. The rest is
+        intent, walked again on resume (ADR-015b 15b-41), so it runs past
+        anything that would have stopped the move further on."""
+        reactor = truth.token(pause.token_id)
+        assert reactor is not None  # noqa: S101 — found among the reactors
+        end = leg.final_square
+        at = len(leg.travelled) - 1
+        if at >= len(route) or route[at] != end:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"where {mover.token_id} stops at the edge of "
+                f"{pause.token_id}'s reach can't be placed on its route",
+            )
+        distance = gap_ft(mover, end, reactor)
+        if distance is None:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"how far {mover.token_id} stands from {pause.token_id} where "
+                "it leaves their reach can't be measured",
+            )
+        return replace(
+            pause,
+            square=end,
+            distance_ft=distance,
+            ahead=route[at:],
+        )
 
     @staticmethod
     def creature_moves_text(plans: tuple[CreatureMovePlan, ...]) -> str | None:
@@ -932,9 +1103,14 @@ class SpatialTurnService:
                     "dash": out.dash,
                     "disengage": out.disengage,
                     # It ran into one of the party it didn't know was there.
-                    "stopped_short": out.status == "stopped",
+                    "stopped_short": out.status == "stopped" and p.pause is None,
                 }
             )
+            if p.pause is not None:
+                # Issue #211 M2b3c2: it is about to leave the Sojourner's
+                # character's reach, and they decide on an Opportunity
+                # Attack before it goes on: the rest is not narrated yet.
+                facts[-1]["about_to_leave_your_reach"] = True
         if not facts:
             return None
         return json.dumps({"creature_moves": facts}, sort_keys=True)
