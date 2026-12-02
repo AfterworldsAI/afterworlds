@@ -1,0 +1,43 @@
+{
+ "candidate_id": "211-C10-creature-speed",
+ "held": 0,
+ "printed_speed_lines": 336,
+ "profiles": 336,
+ "profiles_with_qualified_speeds": 28,
+ "schema": "5d-representation-schema-23",
+ "shape_shift_traits": 4,
+ "touched_batches": {
+  "animals": {
+   "components": 95,
+   "facts": 164
+  },
+  "magic-items": {
+   "components": 2,
+   "facts": 4
+  },
+  "monsters": {
+   "components": 235,
+   "facts": 429
+  },
+  "spell-descriptions": {
+   "components": 4,
+   "facts": 9
+  }
+ },
+ "typed_by_mode": {
+  "burrow": 21,
+  "climb": 55,
+  "fly": 116,
+  "swim": 65,
+  "walk": 349
+ },
+ "typed_facts": 606,
+ "typed_with_schema_23_field": {
+  "form": 21,
+  "gamemaster_choice": 2,
+  "hover": 18,
+  "minimum_spell_level": 1,
+  "variant": 1
+ },
+ "why": "a GameMaster creature's move is priced from its own Speed; without a typed walking Speed every creature move is refused (#211 M2b3c1)"
+}
