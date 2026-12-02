@@ -122,7 +122,10 @@ if TYPE_CHECKING:
     from afterworlds.pipeline.rpg.creature_moves import CreatureMovePlanner
     from afterworlds.pipeline.rpg.dice import DiceService
     from afterworlds.pipeline.rpg.sequence import ActionResolutionService, Delivery
-    from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+    from afterworlds.pipeline.rpg.service import (
+        ReadyChecker,
+        RpgAdjudicationPassService,
+    )
     from afterworlds.pipeline.rpg.steps import MoveContinuation
     from afterworlds.pipeline.rpg.visible_state import RpgVisibleStateService
     from afterworlds.pipeline.writing.models import WritingTurnRequest
@@ -1413,6 +1416,7 @@ class OrchestratorService:
                 # the whole map, party members the party hides included.
                 _planner: CreatureMovePlanner | None = None
                 _gm_map: str | None = None
+                _ready_check: ReadyChecker | None = None
                 if _scene is not None:
                     assert self._spatial is not None  # noqa: S101 — set with _scene
                     _base = (
@@ -1422,6 +1426,7 @@ class OrchestratorService:
                     )
                     _planner = self._spatial.creature_planner(_base)
                     _gm_map = self._spatial.gamemaster_map(_base)
+                    _ready_check = self._spatial.ready_checker(_base)
                 try:
                     adj_result, adj_ms = _timed(
                         lambda: _adj_svc.adjudicate(
@@ -1439,6 +1444,7 @@ class OrchestratorService:
                             triggers=triggers,
                             creature_moves=_planner,
                             gamemaster_map=_gm_map,
+                            ready_check=_ready_check,
                         )
                     )
                     latency["rpg_adjudication"] = adj_ms
@@ -2869,7 +2875,7 @@ class OrchestratorService:
                     session,
                     adj_result,
                     writer_result.turn_id,
-                    rpg_sheet.sheet_id,
+                    rpg_sheet.subject_id,
                     moved=moved,
                 )
             except Exception as exc:  # noqa: BLE001
@@ -3679,17 +3685,30 @@ class OrchestratorService:
             )
             if persisted.disposition is not PipelineDisposition.DELIVERED:
                 return persisted
-            if creature_rest is not None and creature_rest.plan is not None:
+            if creature_rest is not None and (
+                creature_rest.plan is not None or creature_rest.door is not None
+            ):
                 assert self._spatial is not None  # noqa: S101 — planned with it
                 try:
-                    self._spatial.stage(
-                        session,
-                        creature_rest.plan.scene,
-                        creature_rest.plan.outcome,
-                        turn_id=writer_turn_id,
-                        node_id=node_id,
-                        sequence_id=sequence_id,
-                    )
+                    if creature_rest.door is not None:
+                        shut_on, update = creature_rest.door
+                        self._spatial.stage_update(
+                            session,
+                            shut_on,
+                            update,
+                            turn_id=writer_turn_id,
+                            node_id=node_id,
+                            sequence_id=sequence_id,
+                        )
+                    if creature_rest.plan is not None:
+                        self._spatial.stage(
+                            session,
+                            creature_rest.plan.scene,
+                            creature_rest.plan.outcome,
+                            turn_id=writer_turn_id,
+                            node_id=node_id,
+                            sequence_id=sequence_id,
+                        )
                 except Exception as exc:  # noqa: BLE001
                     return self._pipeline_error(
                         intent_result,
@@ -3736,16 +3755,20 @@ class OrchestratorService:
 
     def _creature_rest(self, story_id: UUID, delivery: Any) -> _CreatureRest | None:
         """What became of a GameMaster creature's move that stopped for the
-        Sojourner's Opportunity Attack (issue #211 M2b3c2, ADR-015b 15b-45),
-        once they answered: ``None`` when the sequence paused no such move.
+        Sojourner's Opportunity Attack (issue #211 M2b3c2, ADR-015b 15b-45)
+        or readied action (M2c, 15b-40), once they answered: ``None`` when
+        the sequence paused no such move.
 
         Declined, missed, or hit with the GameMaster's ``keep_going``, the
         rest of its route is planned from the interruption point against
-        the current map revision, the creature as the attack leaves it and
+        the current map revision, the creature as the Reaction leaves it and
         the movement its encounter turn has left; the Sojourner's Reaction
-        on this move is already decided. A rest the creature can no longer
-        make (the hit left it unable, or the map changed) ends the move
-        where it stands, as does the GameMaster's ``stop``."""
+        on this move is already decided. A readied door response shuts the
+        door first, and the rest is planned on the map with it shut and the
+        doors the move had already opened carried. A rest the creature can
+        no longer make (the hit left it unable, the shut door bars it, or
+        the map changed) ends the move where it stands, as does the
+        GameMaster's ``stop``."""
         records = delivery.records
         index = next(
             (
@@ -3771,26 +3794,31 @@ class OrchestratorService:
         if base is None:
             raise RuntimeError("the scene of the paused creature move is gone")
         placed = base.truth.token(moved.token_id)
+        door: tuple[Any, Any] | None = None
+        if offer.door_closed is not None:
+            # The door the readied response shut, before the rest is planned.
+            shut, update = self._spatial.shut(base, offer.door_closed)
+            door, base = (base, update), shut
+        readied = moved.paused_by is not None and moved.paused_by.startswith("ready:")
+        stopped: dict[str, object] = {
+            "creature": (
+                placed.label if placed is not None and placed.label else moved.token_id
+            ),
+            "stays_at": moved.travelled[-1],
+            (
+                "stopped_after_your_readied_action"
+                if readied
+                else "stopped_after_your_opportunity_attack"
+            ): True,
+        }
+        if door is not None:
+            stopped["door_shut"] = offer.door_closed
         # The Sojourner's character saw it at the interruption point.
         stays = _CreatureRest(
             None,
-            json.dumps(
-                {
-                    "creature_moves": [
-                        {
-                            "creature": (
-                                placed.label
-                                if placed is not None and placed.label
-                                else moved.token_id
-                            ),
-                            "stays_at": moved.travelled[-1],
-                            "stopped_after_your_opportunity_attack": True,
-                        }
-                    ]
-                },
-                sort_keys=True,
-            ),
+            json.dumps({"creature_moves": [stopped]}, sort_keys=True),
             None,
+            door,
         )
         if not offer.reaction.move_goes_on or len(moved.ahead) < 2:
             return stays
@@ -3828,6 +3856,7 @@ class OrchestratorService:
                 read.document,
                 (),
                 exempt=frozenset({reactor}),
+                carried=(moved.doors_opened, 0),
             )
         except AdjudicationRefusal:
             return stays
@@ -3838,6 +3867,7 @@ class OrchestratorService:
             plan,
             text,
             EncounterMove(mover, plan.outcome.movement_spent_ft, spent),
+            door,
         )
 
     def _remainder(self, story_id: UUID, delivery: Any) -> _Rest | None:
@@ -5127,18 +5157,21 @@ class OrchestratorService:
         session: Session,
         adj_result: AdjudicationPassResult,
         turn_id: UUID,
-        actor_id: UUID,
+        character_id: UUID,
         *,
         moved: EncounterMove | None = None,
     ) -> None:
         """Replay the records' actor-turn edges, uses, encounter events
-        (issue #211 M2) and Reactions taken (M2b) onto the coordination the
-        turn read and commit them with the Turn (CRD Issue 15c, contract G1).
-        A concurrent change raises, so the outer transaction rolls back."""
+        (issue #211 M2), Reactions taken (M2b) and Readies held (M2c) onto
+        the coordination the turn read and commit them with the Turn (CRD
+        Issue 15c, contract G1). *character_id* is the acting character's
+        subject, who holds a Ready it readies. A concurrent change raises, so
+        the outer transaction rolls back."""
         from datetime import UTC, datetime
 
         from afterworlds.models.dnd5e_state import SubjectReference
         from afterworlds.pipeline.rpg import encounters
+        from afterworlds.pipeline.rpg.service import readied_action
         from afterworlds.services.dnd5e_state import coordination
 
         read = adj_result.coordination
@@ -5147,7 +5180,6 @@ class OrchestratorService:
         document = read.document
         edges = []
         begun = False
-        del actor_id  # every use names its subject
         if moved is not None:
             # The move resolved before adjudication, so it comes first.
             document, event = _moved_on(document, moved)
@@ -5183,6 +5215,13 @@ class OrchestratorService:
                     SubjectReference(kind=reactor.kind, subject_id=reactor.subject_id),
                 )
                 edges.append(spent)
+            if record.readied is not None:
+                # Issue #211 M2c: held until it fires or the reactor's next
+                # turn starts (15b-43).
+                document, held = coordination.ready(
+                    document, readied_action(record.readied, character_id)
+                )
+                edges.append(held)
             if record.turn_edge is None:
                 continue
             ref = record.turn_edge.subject
@@ -5771,12 +5810,15 @@ def _encounter_move(
 
 class _CreatureRest(NamedTuple):
     """The rest of a GameMaster creature's move after the Sojourner's
-    Opportunity Attack (issue #211 M2b3c2): its plan (``None`` when it goes
-    no further), the Writer's facts, and its spend for encounter state."""
+    Opportunity Attack (issue #211 M2b3c2) or readied action (M2c): its plan
+    (``None`` when it goes no further), the Writer's facts, its spend for
+    encounter state, and the door a readied response shut, as the scene it
+    shut on and the update that shuts it, staged before the plan."""
 
     plan: Any
     text: str | None
     moved: EncounterMove | None
+    door: tuple[Any, Any] | None = None
 
 
 class _Rest(NamedTuple):

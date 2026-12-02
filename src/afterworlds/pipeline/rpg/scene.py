@@ -165,12 +165,12 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
 
 
 def _encounter(coordination: TurnCoordination | None) -> dict[str, Any] | None:
-    """The tracked encounter (issue #211 M2): the Initiative order, the round
-    and whose turn is next."""
+    """The tracked encounter (issue #211 M2): the Initiative order, the round,
+    whose turn is next and, when any is held, each readied action (M2c)."""
     encounter = coordination.encounter if coordination is not None else None
     if encounter is None:
         return None
-    return {
+    out: dict[str, Any] = {
         "order": [
             {
                 "kind": e.subject.kind,
@@ -185,6 +185,9 @@ def _encounter(coordination: TurnCoordination | None) -> dict[str, Any] | None:
             "subject_id": str(encounter.next_subject.subject_id),
         },
     }
+    if encounter.readied:
+        out["readied"] = [r.model_dump(mode="json") for r in encounter.readied]
+    return out
 
 
 def render(

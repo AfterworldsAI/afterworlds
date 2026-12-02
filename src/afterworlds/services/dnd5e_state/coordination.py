@@ -21,7 +21,10 @@ Outside an encounter nothing decides whose turn is next. Inside one (ADR-015b
 * ``leave`` takes a combatant out of the order (dead, fled, out of the
   fight), keeping the same combatant next (:func:`leave`);
 * ``reaction`` spends a combatant's Reaction until the start of its next
-  turn, whose ``begin`` gives it back (:func:`take_reaction`);
+  turn, whose ``begin`` gives it back (:func:`take_reaction`), and ends any
+  Ready it holds;
+* ``ready`` records a Ready the active combatant holds, with its trigger and
+  response, until the start of its next turn (:func:`ready`);
 * ``end_encounter`` clears the encounter state; a turn must not be active.
 
 A turn's events commit in its delivery transaction by compare-and-swap on the
@@ -43,6 +46,7 @@ from afterworlds.models.dnd5e_state import (
     Encounter,
     InitiativeEntry,
     ReactionSpent,
+    ReadiedAction,
     SubjectReference,
     TurnBoundEnd,
     TurnCoordination,
@@ -67,6 +71,8 @@ __all__ = [
     "record_move",
     "replay",
     "reaction_spent",
+    "readied",
+    "ready",
     "spent_ft",
     "start_encounter",
     "take_reaction",
@@ -279,11 +285,56 @@ def take_reaction(
         subject=subject, ends=TurnBoundEnd(boundary="start", of=subject)
     )
     after = encounter.model_copy(
-        update={"reactions_spent": (*encounter.reactions_spent, spent)}
+        update={
+            "reactions_spent": (*encounter.reactions_spent, spent),
+            # Its Ready, if any, could not fire again before it ends.
+            "readied": tuple(r for r in encounter.readied if r.reactor != subject),
+        }
     )
     return document.model_copy(update={"encounter": after}), AppliedEdge(
         "reaction", subject, _instance(document)
     )
+
+
+def ready(
+    document: TurnCoordination, readied_action: ReadiedAction
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* after the active combatant readies *readied_action*
+    (ADR-015b 15b-43, issue #211 M2c), or :class:`EdgeRefused`: there must
+    be an encounter, it must be the reactor's turn, and it holds no Ready
+    already. The action it costs is spent by the Turn's economy. Pure."""
+    encounter = document.encounter
+    subject = readied_action.reactor
+    if encounter is None:
+        raise EdgeRefused("a Ready is held only in an encounter")
+    active = document.active
+    if active is None or active.subject != subject:
+        raise EdgeRefused(
+            f"it is not {subject.kind} {subject.subject_id}'s turn, so it can't "
+            "ready an action"
+        )
+    if encounter.readied_by(subject) is not None:
+        raise EdgeRefused(
+            f"{subject.kind} {subject.subject_id} already holds a readied action"
+        )
+    after = encounter.model_copy(
+        update={"readied": (*encounter.readied, readied_action)}
+    )
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "ready",
+        subject,
+        active.instance,
+        payload=readied_action.model_dump(mode="json"),
+    )
+
+
+def readied(
+    document: TurnCoordination, subject: SubjectReference
+) -> ReadiedAction | None:
+    """The Ready *subject* holds, ``None`` outside an encounter or when it
+    holds none."""
+    encounter = document.encounter
+    return None if encounter is None else encounter.readied_by(subject)
 
 
 def reaction_spent(document: TurnCoordination, subject: SubjectReference) -> bool:
@@ -380,6 +431,10 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
             continue
         if event.kind == "reaction":
             document, _ = take_reaction(document, event.subject)
+            continue
+        if event.kind == "ready":
+            assert event.payload is not None
+            document, _ = ready(document, ReadiedAction.model_validate(event.payload))
             continue
         document, _ = apply_edge(
             document, event.kind, event.subject, begun_this_turn=turn_id in begun

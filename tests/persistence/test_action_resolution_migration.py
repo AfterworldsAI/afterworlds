@@ -187,7 +187,7 @@ def test_the_empty_schema_round_trips(db: Path) -> None:
     assert "contest_resolution_json" not in _columns(db, "rpg_roll_audit")
     assert any("rpg_roll_audit" in t for t in _triggers(db))
     command.upgrade(_cfg(db), "head")
-    assert _version(db) == "0050"  # head: issue #211 delivery checkpoints
+    assert _version(db) == "0051"  # head: issue #211 readied actions
 
 
 @pytest.mark.parametrize(

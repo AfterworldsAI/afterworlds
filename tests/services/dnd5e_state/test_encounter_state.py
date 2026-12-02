@@ -14,6 +14,9 @@ from afterworlds.models.dnd5e_state import (
     Encounter,
     InitiativeEntry,
     ReactionSpent,
+    ReadiedAction,
+    ReadyResponse,
+    ReadyTrigger,
     SubjectReference,
     TurnBoundEnd,
     TurnCoordination,
@@ -26,6 +29,8 @@ from afterworlds.services.dnd5e_state.coordination import (
     end_encounter,
     leave,
     reaction_spent,
+    readied,
+    ready,
     record_move,
     spent_ft,
     start_encounter,
@@ -352,3 +357,137 @@ def test_a_reaction_commits_logs_and_replays(table: Table) -> None:
         log = coordination.logged(session, story)
     assert [e.kind for _, e in log] == ["start_encounter", "begin", "reaction"]
     assert stored == doc and coordination.replay(log) == stored
+
+
+# -- Readied actions (issue #211 M2c, ADR-015b 15b-43) -----------------------
+
+
+def _readied(
+    reactor: SubjectReference = FIGHTER, by: SubjectReference | None = None
+) -> ReadiedAction:
+    return ReadiedAction(
+        reactor=reactor,
+        trigger=ReadyTrigger(squares=("C5",), by=by),
+        response=ReadyResponse(kind="close_door", door_id="gate"),
+    )
+
+
+def _fighter_up() -> TurnCoordination:
+    """The goblin's turn over, the fighter's begun."""
+    doc = _end(_turn(_started(), GOBLIN), GOBLIN)
+    return _turn(doc, FIGHTER)
+
+
+def test_a_ready_is_held_on_its_holder_s_turn_until_its_next_turn_starts() -> None:
+    doc, event = ready(_fighter_up(), _readied())
+    assert event.kind == "ready" and event.payload is not None
+    assert readied(doc, FIGHTER) == _readied()
+    # It lasts over the others' turns ...
+    doc = _end(doc, FIGHTER)
+    doc = _end(_turn(doc, WOLF), WOLF)
+    doc = _end(_turn(doc, GOBLIN), GOBLIN)
+    assert readied(doc, FIGHTER) == _readied()
+    # ... and ends as the holder's next turn starts.
+    doc = _turn(doc, FIGHTER)
+    assert readied(doc, FIGHTER) is None
+
+
+def test_a_ready_needs_an_encounter_its_holder_s_turn_and_no_other_ready() -> None:
+    with pytest.raises(EdgeRefused, match="encounter"):
+        ready(TurnCoordination(), _readied())
+    with pytest.raises(EdgeRefused, match="turn"):
+        ready(_turn(_started(), GOBLIN), _readied())
+    doc, _ = ready(_fighter_up(), _readied())
+    with pytest.raises(EdgeRefused, match="already"):
+        ready(doc, _readied())
+
+
+def test_taking_any_reaction_ends_the_ready() -> None:
+    doc, _ = ready(_fighter_up(), _readied())
+    doc, _ = take_reaction(doc, FIGHTER)
+    assert readied(doc, FIGHTER) is None
+
+
+def test_leaving_the_encounter_ends_the_ready() -> None:
+    doc, _ = ready(_fighter_up(), _readied())
+    doc = _end(doc, FIGHTER)
+    doc, _ = leave(doc, FIGHTER)
+    assert readied(doc, FIGHTER) is None
+
+
+def test_an_encounter_refuses_a_ready_it_can_t_hold() -> None:
+    encounter = _started().encounter
+    assert encounter is not None
+    stranger = SubjectReference(kind="character", subject_id=uuid4())
+
+    def check(*held: ReadiedAction, doc: TurnCoordination | None = None) -> None:
+        base = encounter if doc is None else doc.encounter
+        assert base is not None
+        Encounter.model_validate(base.model_copy(update={"readied": held}).model_dump())
+
+    check(_readied())
+    with pytest.raises(ValueError, match="order"):
+        check(_readied(stranger))
+    with pytest.raises(ValueError, match="one"):
+        check(_readied(), _readied())
+    spent, _ = take_reaction(_started(), FIGHTER)
+    with pytest.raises(ValueError, match="Reaction"):
+        check(_readied(), doc=spent)
+
+
+def test_a_ready_commits_logs_and_replays(table: Table) -> None:
+    with table.factory() as session:
+        story = new_story(session)
+        session.commit()
+    with table.factory() as session:
+        read = coordination.read(session, story)
+    doc, started = start_encounter(read.document, ORDER, encounter_id=EID)
+    doc, g_begin = apply_edge(doc, "begin", GOBLIN, begun_this_turn=False)
+    doc, g_end = apply_edge(doc, "end", GOBLIN, begun_this_turn=True)
+    events = (started, g_begin, g_end)
+    with table.factory() as session:
+        coordination.commit(session, read, doc, events, turn_id=uuid4(), now=NOW)
+        session.commit()
+    with table.factory() as session:
+        read = coordination.read(session, story)
+    doc, f_begin = apply_edge(read.document, "begin", FIGHTER, begun_this_turn=False)
+    doc, held = ready(doc, _readied(by=GOBLIN))
+    with table.factory() as session:
+        coordination.commit(
+            session, read, doc, (f_begin, held), turn_id=uuid4(), now=NOW
+        )
+        session.commit()
+    with table.factory() as session:
+        stored = coordination.read(session, story).document
+        log = coordination.logged(session, story)
+        row = session.execute(
+            sa.select(RpgTurnEdgeORM.payload).where(RpgTurnEdgeORM.kind == "ready")
+        ).scalar_one()
+    assert [e.kind for _, e in log][-1] == "ready"
+    assert row is not None
+    assert stored == doc and coordination.replay(log) == stored
+    assert readied(stored, FIGHTER) == _readied(by=GOBLIN)
+
+
+def test_the_log_refuses_a_ready_without_its_payload(table: Table) -> None:
+    with table.factory() as session:
+        story = new_story(session)
+        session.commit()
+    with table.factory() as session, pytest.raises(sa.exc.IntegrityError):
+        session.add(
+            RpgTurnEdgeORM(
+                edge_id=str(uuid4()),
+                story_id=str(story),
+                sequence=1,
+                turn_id=str(uuid4()),
+                kind="ready",
+                subject_kind="character",
+                subject_id=str(FIGHTER.subject_id),
+                turn_instance=1,
+                coordination_revision=0,
+                use_key=None,
+                payload=None,
+                recorded_at=NOW,
+            )
+        )
+        session.flush()

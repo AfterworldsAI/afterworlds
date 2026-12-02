@@ -15,7 +15,14 @@ from uuid import uuid4
 import pytest
 
 from afterworlds.mapper import fixture
-from afterworlds.models.dnd5e_state import TurnCoordination
+from afterworlds.models.dnd5e_state import (
+    InitiativeEntry,
+    ReadiedAction,
+    ReadyResponse,
+    ReadyTrigger,
+    SubjectReference,
+    TurnCoordination,
+)
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import (
     CreatureMoveRef,
@@ -290,3 +297,106 @@ def test_an_offer_after_no_paused_move_is_a_preflight_gap() -> None:
             dice.operation,
         )
     assert dice.asked == []
+
+
+# -- a readied action (issue #211 M2c, ADR-015b 15b-38, 15b-43) ---------------
+
+
+def _held(hero: Any, goblin: Any, response: ReadyResponse) -> TurnCoordination:
+    """The hero readied *response* on its turn; the goblin's turn is begun."""
+    h = SubjectReference(kind="character", subject_id=hero.subject_id)
+    g = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    doc, _ = coordination.start_encounter(
+        TurnCoordination(),
+        (InitiativeEntry(subject=h, total=20), InitiativeEntry(subject=g, total=10)),
+        encounter_id=uuid4(),
+    )
+    doc, _ = coordination.apply_edge(doc, "begin", h, begun_this_turn=False)
+    doc, _ = coordination.ready(
+        doc,
+        ReadiedAction(
+            reactor=h, trigger=ReadyTrigger(squares=("C5",)), response=response
+        ),
+    )
+    doc, _ = coordination.apply_edge(doc, "end", h, begun_this_turn=True)
+    doc, _ = coordination.apply_edge(doc, "begin", g, begun_this_turn=False)
+    return doc
+
+
+def _resolve_ready(
+    dice: _Asked, offer: RollProposal, *, door: bool
+) -> ResolvedAdjudicationRecord:
+    goblin = _goblin()
+    hero = _attacker(CLUB)
+    response = (
+        ReadyResponse(kind="close_door", door_id="gate")
+        if door
+        else ReadyResponse(kind="attack", weapon_item_id=CLUB.item_id)
+    )
+    document = _held(hero, goblin, response)
+    service = _service(document, [goblin])
+    if not door:
+        offer = _proposal(goblin, CLUB).model_copy(
+            update={"reaction_to": reactions.ready_offer_for(fixture.GOBLIN)}
+        )
+    return service._offer(  # noqa: SLF001
+        offer,
+        "keep_going",
+        1,
+        [_paused_move(goblin)],
+        hero,
+        {("creature", str(goblin.subject_id)): goblin},
+        document,
+        False,
+        dice,  # type: ignore[arg-type]
+        dice.operation,
+    )
+
+
+_SHUT = RollProposal(
+    check_label="Shut the gate",
+    subsystem_tag="interaction",
+    operation="close_door",
+    visibility=RollVisibility.SHOWN,
+    reaction_to=reactions.ready_offer_for(fixture.GOBLIN),
+)
+
+
+def test_a_readied_door_is_asked_as_shut_or_hold() -> None:
+    dice = _Asked(reactions.HOLD_READIED)
+    record = _resolve_ready(dice, _SHUT, door=True)
+    [asked] = dice.asked
+    assert [o.option_id for o in asked.options] == [
+        reactions.TAKE_READIED,
+        reactions.HOLD_READIED,
+    ]
+    assert asked.source_refs == (reactions.READY_SOURCE,)
+    assert "Shut the door" in asked.prompt
+    assert dice.rolled == []
+    assert record.reaction is not None
+    assert (record.reaction.taken, record.reaction.move_goes_on) == (False, True)
+    assert record.door_closed is None
+
+
+def test_shutting_the_readied_door_rolls_nothing_and_the_move_goes_on() -> None:
+    dice = _Asked(reactions.TAKE_READIED)
+    record = _resolve_ready(dice, _SHUT, door=True)
+    assert dice.rolled == []
+    assert record.door_closed == "gate"
+    assert record.reaction is not None
+    assert (record.reaction.taken, record.reaction.move_goes_on) == (True, True)
+
+
+def test_taking_the_readied_attack_rolls_it_and_follows_after_hit() -> None:
+    dice = _Asked(reactions.TAKE_READIED, d20=18, damage=3)
+    record = _resolve_ready(dice, _SHUT, door=False)
+    [asked] = dice.asked
+    assert "readied attack" in asked.prompt
+    assert dice.rolled and "d20" in dice.rolled[0]
+    assert record.reaction is not None and record.reaction.taken
+    assert record.reaction.move_goes_on is True  # keep_going
+
+
+def test_a_ready_offer_names_the_mover_s_token() -> None:
+    assert reactions.ready_offer_for(fixture.GOBLIN) == f"ready:{fixture.GOBLIN}"
+    assert reactions.is_offer(_SHUT)

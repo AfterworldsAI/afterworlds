@@ -26,7 +26,9 @@ make an Opportunity Attack, pauses there and asks them (M2b3c2,
 :class:`CharacterPause`): the plan's outcome goes as far as the last square
 inside that reach, and the rest of the route waits for their answer. A route
 that would let any other opposing combatant make one is refused
-(:func:`provokers`), unless the creature Disengages. Familiars and summons on
+(:func:`provokers`), unless the creature Disengages. A route that enters the
+squares the Sojourner's character readied an action for (M2c) pauses there
+the same way, where the creature first enters them. Familiars and summons on
 the party's side move with the Sojourner, never as the GameMaster's
 creature.
 """
@@ -35,7 +37,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
+from uuid import UUID
 
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
@@ -49,7 +52,11 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.mapper import coords
 from afterworlds.mapper.models import Snapshot, Square, Token
-from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
+from afterworlds.models.dnd5e_state import (
+    ReadiedAction,
+    SubjectReference,
+    TurnCoordination,
+)
 from afterworlds.models.rpg import CreatureMoveSelection, DiceResult
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.dice import RollRequest
@@ -77,6 +84,7 @@ __all__ = [
     "price_creature",
     "provokers",
     "reaches_of",
+    "readied_reach",
     "waypoints",
 ]
 
@@ -96,13 +104,17 @@ def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
 class CharacterPause:
     """Where a creature's route leaves the reach of the Sojourner's own
     character, who could make an Opportunity Attack (issue #211 M2b3c2,
-    ADR-015b 15b-40 and 15b-42): checked in code before any die. The move
-    pauses on the last square inside that reach, and the Sojourner decides."""
+    ADR-015b 15b-40 and 15b-42), or enters the squares their Ready names
+    (M2c, 15b-43): checked in code before any die. The move pauses on the
+    last square inside that reach, or the first square of the Ready's that
+    it enters, and the Sojourner decides."""
 
     trigger_id: str
     reactor: SubjectReference
     #: The character's token, and the reach whose leaving triggers it: 10
     #: feet when it carries a melee weapon with the Reach property, else 5.
+    #: For a readied melee attack, the readied weapon's reach; 0 for any
+    #: other readied response.
     token_id: str
     reach_ft: int
     #: The square the move pauses on, and the distance from the character to
@@ -111,6 +123,11 @@ class CharacterPause:
     distance_ft: int
     #: The route's squares from the interruption point on (intent, 15b-41).
     ahead: tuple[Square, ...]
+    kind: Literal["opportunity_attack", "ready"] = "opportunity_attack"
+    #: The Ready the move sets off (``kind`` ``ready``).
+    readied: ReadiedAction | None = None
+    #: The doors the move opened up to the interruption point.
+    doors_opened: int = 0
 
 
 @dataclass(frozen=True)
@@ -138,7 +155,8 @@ class CreatureMovePlanner(Protocol):
     *document* the encounter as the Turn's earlier operations leave it and
     *before* the Turn's earlier creature moves. *exempt* are reactors whose
     Opportunity Attack on this move was already decided (the rest of a move
-    the Sojourner's answer paused, M2b3c2). Raises
+    the Sojourner's answer paused, M2b3c2), and *carried* what that move
+    carried at its pause (doors opened, squares on foot). Raises
     :class:`AdjudicationRefusal`; changes nothing."""
 
     def __call__(
@@ -150,6 +168,7 @@ class CreatureMovePlanner(Protocol):
         before: tuple[CreatureMovePlan, ...],
         *,
         exempt: frozenset[SubjectReference] = frozenset(),
+        carried: tuple[int, int] = (0, 0),
     ) -> CreatureMovePlan: ...
 
 
@@ -318,6 +337,27 @@ def reaches_of(subject: TurnSubject) -> tuple[int, ...]:
         ):
             reaches.add(_REACH_WEAPON_FT)
     return tuple(sorted(reaches))
+
+
+def readied_reach(subject: TurnSubject, weapon_item_id: UUID) -> int | None:
+    """The reach of a readied attack's weapon (issue #211 M2c): 5 feet, or 10
+    for a melee weapon with the Reach property; ``None`` for a ranged weapon,
+    which reaches as far as its range band says. Raises :class:`LookupError`
+    when *subject* no longer carries it as a weapon."""
+    from afterworlds.pipeline.rpg.attacks import _weapon
+
+    item = next((i for i in subject.items if i.item_id == weapon_item_id), None)
+    if item is None or subject.index is None:
+        raise LookupError("the readied weapon is not carried")
+    try:
+        weapon = _weapon(subject.index, item)
+    except AdjudicationRefusal as exc:
+        raise LookupError("the readied item is not a weapon") from exc
+    if weapon.range_class is not RangeClass.MELEE:
+        return None
+    if WeaponProperty.REACH in weapon.properties:
+        return _REACH_WEAPON_FT
+    return _DEFAULT_REACH_FT
 
 
 def _can_react(

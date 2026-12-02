@@ -304,6 +304,32 @@ class CreatureMoveSelection(BaseModel):
     after_hit: Literal["keep_going", "stop"] | None = None
 
 
+class ReadySelection(BaseModel):
+    """What the GameMaster names when the Sojourner's character readies an
+    action on its own encounter turn (issue #211 M2c, ADR-015b 15b-43): the
+    squares of the scene's map a creature entering triggers it (``by``: only
+    that creature), and the response, an attack with a weapon the character
+    carries or shutting an open door. Identities only: code checks the
+    squares and door on the map, spends the action and holds the Ready until
+    the start of the character's next turn."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    squares: tuple[str, ...] = Field(min_length=1)
+    by: SubjectRef | None = None
+    response: Literal["attack", "close_door"]
+    weapon_item_id: UUID | None = None
+    door_id: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def _one_response(self) -> Self:
+        if (self.response == "attack") != (self.weapon_item_id is not None):
+            raise ValueError("a readied attack names its weapon, and only it does")
+        if (self.response == "close_door") != (self.door_id is not None):
+            raise ValueError("a readied door names its door, and only it does")
+        return self
+
+
 class RollProposal(BaseModel):
     """A single roll proposed by the adjudication pass model.
 
@@ -361,10 +387,15 @@ class RollProposal(BaseModel):
     #: takes as its reactor's Reaction or a ``decline_reaction`` declines.
     #: On a ``weapon_attack`` (issue #211 M2b3c2): ``opportunity_attack:``
     #: and the mover's token id, the Sojourner's own Opportunity Attack
-    #: offered on the creature move just before it, which they choose.
+    #: offered on the creature move just before it, which they choose. On a
+    #: ``weapon_attack`` or ``close_door`` (issue #211 M2c): ``ready:`` and
+    #: the mover's token id, the response of the Sojourner's Ready offered
+    #: on the creature move just before it.
     reaction_to: str | None = Field(default=None, min_length=1)
     #: The selections of a ``creature_move`` (issue #211 M2b3c1).
     creature_move: CreatureMoveSelection | None = None
+    #: The selections of a ``ready`` (issue #211 M2c).
+    ready: ReadySelection | None = None
 
 
 class AdjudicationProposalOutput(BaseModel):
@@ -538,13 +569,17 @@ class CreatureMoveRef(BaseModel):
     dash: bool = False
     disengage: bool = False
     #: Issue #211 M2b3c2: set when the route left the reach of the
-    #: Sojourner's own character, who was asked about an Opportunity Attack:
-    #: the code-checked trigger the move paused at (its interruption point
-    #: is where this record's ``travelled`` ends), and the squares of the
-    #: route from there on. The rest is intent (ADR-015b 15b-41), walked
-    #: again against the map as it then stands if the move goes on.
+    #: Sojourner's own character, who was asked about an Opportunity Attack
+    #: (or, M2c, entered the squares of their Ready): the code-checked
+    #: trigger the move paused at (its interruption point is where this
+    #: record's ``travelled`` ends), and the squares of the route from there
+    #: on. The rest is intent (ADR-015b 15b-41), walked again against the
+    #: map as it then stands if the move goes on.
     paused_by: str | None = None
     ahead: tuple[str, ...] = ()
+    #: The doors the move opened before its interruption point: a move opens
+    #: one door free, so its rest may open another only if this is 0.
+    doors_opened: int = Field(default=0, ge=0)
 
 
 class ContestParticipantResult(BaseModel):
@@ -625,6 +660,12 @@ class ResolvedAdjudicationRecord(BaseModel):
     #: The GameMaster creature's move this record is, if any (issue #211
     #: M2b3c1).
     creature_move: CreatureMoveRef | None = None
+    #: The Ready the acting character readies with this record (issue #211
+    #: M2c); replayed and committed with the Turn as a ``ready`` event.
+    readied: ReadySelection | None = None
+    #: The door a taken readied response shut (issue #211 M2c), staged on the
+    #: map with the Turn the response resolves in.
+    door_closed: str | None = None
 
 
 # ---------------------------------------------------------------------------

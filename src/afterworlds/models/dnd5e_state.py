@@ -973,6 +973,45 @@ class ReactionSpent(_Model):
         return self
 
 
+class ReadyTrigger(_Model):
+    """A Ready's trigger that code checks on the map (ADR-015b 15b-43): a
+    creature entering one of the named squares, or, with ``by``, that one
+    creature. ``squares`` are the map's square labels ("C4")."""
+
+    kind: Literal["enters"] = "enters"
+    squares: tuple[str, ...] = Field(min_length=1)
+    by: SubjectReference | None = None
+
+
+class ReadyResponse(_Model):
+    """What a Ready does when its trigger comes (ADR-015b 15b-38): one
+    attack with a weapon the reactor carries, or shutting a door (a typed
+    spatial update)."""
+
+    kind: Literal["attack", "close_door"]
+    weapon_item_id: UUID | None = None
+    door_id: str | None = None
+
+    @model_validator(mode="after")
+    def _one_response(self) -> Self:
+        if (self.kind == "attack") != (self.weapon_item_id is not None):
+            raise ValueError("a readied attack names its weapon, and only it does")
+        if (self.kind == "close_door") != (self.door_id is not None):
+            raise ValueError("a readied door names its door, and only it does")
+        return self
+
+
+class ReadiedAction(_Model):
+    """A Ready its reactor holds (ADR-015b 15b-43): readied on its own turn
+    with its action, it lasts until the start of its next turn or until it
+    takes a Reaction, whichever comes first (a Reaction spent can't come
+    back before that turn, so the Ready could never fire)."""
+
+    reactor: SubjectReference
+    trigger: ReadyTrigger
+    response: ReadyResponse
+
+
 class Encounter(_Model):
     """A story's encounter state (ADR-015b 15b-48, issue #211 M2).
 
@@ -981,8 +1020,9 @@ class Encounter(_Model):
     index in ``order`` of the combatant whose turn is next, and ``round`` the
     round that turn belongs to. ``movement_spent_ft`` is what the active
     turn's subject has moved in it. ``reactions_spent`` holds each Reaction
-    taken and not yet renewed by its taker's next turn. Holds no Hit Points,
-    conditions or effects.
+    taken and not yet renewed by its taker's next turn, and ``readied``
+    each Ready held (issue #211 M2c). Holds no Hit Points, conditions or
+    effects.
     """
 
     encounter_id: UUID
@@ -991,6 +1031,7 @@ class Encounter(_Model):
     round: int = Field(default=1, ge=1)
     movement_spent_ft: int = Field(default=0, ge=0)
     reactions_spent: tuple[ReactionSpent, ...] = ()
+    readied: tuple[ReadiedAction, ...] = ()
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -1009,10 +1050,20 @@ class Encounter(_Model):
             raise ValueError("a combatant has one Reaction to spend")
         if not set(spenders) <= set(subjects):
             raise ValueError("only a combatant in the order spends a Reaction")
+        holders = [r.reactor for r in self.readied]
+        if len(set(holders)) != len(holders):
+            raise ValueError("a combatant holds one Ready at a time")
+        if not set(holders) <= set(subjects):
+            raise ValueError("only a combatant in the order holds a Ready")
+        if set(holders) & set(spenders):
+            raise ValueError("a Ready ends when its holder takes a Reaction")
         return self
 
     def reaction_spent(self, subject: SubjectReference) -> bool:
         return any(r.subject == subject for r in self.reactions_spent)
+
+    def readied_by(self, subject: SubjectReference) -> ReadiedAction | None:
+        return next((r for r in self.readied if r.reactor == subject), None)
 
     @property
     def next_subject(self) -> SubjectReference:
@@ -1021,7 +1072,7 @@ class Encounter(_Model):
     def advanced(self) -> Encounter:
         """After the upcoming combatant's turn begins: the next one is up,
         wrapping to a new round, no movement is spent yet, and the starting
-        combatant has its Reaction again."""
+        combatant has its Reaction again and no longer holds a Ready."""
         following = self.upcoming + 1
         wrapped = following == len(self.order)
         starting = self.next_subject
@@ -1034,6 +1085,8 @@ class Encounter(_Model):
                 "reactions_spent": tuple(
                     r for r in self.reactions_spent if r.subject != starting
                 ),
+                # A Ready lasts until the start of its holder's next turn.
+                "readied": tuple(r for r in self.readied if r.reactor != starting),
             }
         )
 
@@ -1063,6 +1116,7 @@ class Encounter(_Model):
                 "reactions_spent": tuple(
                     r for r in self.reactions_spent if r.subject != subject
                 ),
+                "readied": tuple(r for r in self.readied if r.reactor != subject),
             }
         )
 

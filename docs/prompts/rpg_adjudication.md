@@ -1,7 +1,7 @@
-# RPG Adjudication Pass Prompt Contract v10
+# RPG Adjudication Pass Prompt Contract v11
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: December 2026*
@@ -145,6 +145,29 @@ One proposal per required roll:
   lists Opportunity Attacks. When the Sojourner rolls their own dice, it may
   not also begin their turn or ask them for a saving throw.
 
+  A readied action the scene's encounter lists under `readied` fires the
+  same way. When your creature's route first enters one of its `squares`
+  (by the creature its trigger names, if any) where the Sojourner's
+  character sees it, can still react and the response can land, the engine
+  stops the move there and the Sojourner chooses whether to take it. Offer
+  it right after the move, with `reaction_to` set to `ready:` and the
+  creature's token id (for example `ready:tok_goblin`): for a readied
+  attack, a `weapon_attack` by their character against the moving creature
+  with the readied weapon (melee within its reach or ranged, as the weapon
+  is), and no Cleave, extra attack, push or throw, and say with the move's
+  `after_hit` what the creature does if it hits; for a readied door, a
+  `close_door` with nothing else filled. A shut door does not stop
+  the creature by itself: the engine walks the rest of the route on the map
+  with the door shut, and the creature opens it only if it has not already
+  opened a door this turn. Interim: a route that would stop both for an
+  Opportunity Attack and for a readied action is refused.
+  - `ready` — the Sojourner's character readies an action on its own turn
+    (it spends the action) to answer a creature entering chosen squares.
+    Fill `ready`. It holds until it fires or the character's next turn
+    starts; taking any Reaction ends it. Propose it only when the Sojourner
+    says what they are waiting for and what they will do.
+  - `close_door` — only as the offer of a readied door, as above. No dice.
+
   When the ledger lists Opportunity Attacks, decide every one exactly once:
   the reactor takes it as a `creature_attack` with `reaction_to` (one of its
   listed `entries`, against the mover, `range` `within_reach`, not part of a
@@ -233,7 +256,13 @@ One proposal per required roll:
   `dash` and `disengage` (each takes its action), `aware_of`, the token
   ids of the party's members it has seen, heard or scented (an empty list if
   none), and `after_hit` (`keep_going` or `stop`) when the route leaves the
-  reach of the Sojourner's character. Null otherwise.
+  reach of the Sojourner's character or enters the squares of their
+  readied attack. Null otherwise.
+- `ready` — for `ready` only: `squares` (as the GameMaster map labels them),
+  `by` (`{kind, subject_id}` of the one creature that triggers it, or null
+  for any), and `response`: `attack` with `weapon_item_id`, a weapon the
+  character carries, or `close_door` with `door_id`, a door or secret door
+  of the map beside one of the squares. Null otherwise.
 - `subject` — for `begin_turn`, `end_turn`, `stabilize`, `stable_recovery`,
   `knockout_recovery`, `creature_species`, `leave_encounter` and
   `decline_reaction`:
@@ -253,7 +282,9 @@ One proposal per required roll:
   `decline_reaction`: a `trigger_id` from the ledger's
   `opportunity_attacks`. For the `weapon_attack` offering the Sojourner
   their Opportunity Attack on your creature's move:
-  `opportunity_attack:` and that creature's token id. Null otherwise.
+  `opportunity_attack:` and that creature's token id. For the
+  `weapon_attack` or `close_door` offering their readied action:
+  `ready:` and that creature's token id. Null otherwise.
 - `encounter` — for `start_encounter` only: `combatants`, `surprised` and
   `tie_order`, each a list of `{kind, subject_id}`. Null otherwise.
 - `attestation` — for `stable_recovery` and `knockout_recovery` only: the

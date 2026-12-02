@@ -45,7 +45,13 @@ from afterworlds.entitlement.enums import PipelinePassId
 from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.mapper import coords
 from afterworlds.models.context import AssembledContext
-from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
+from afterworlds.models.dnd5e_state import (
+    ReadiedAction,
+    ReadyResponse,
+    ReadyTrigger,
+    SubjectReference,
+    TurnCoordination,
+)
 from afterworlds.models.enums import DiceHandling, RollVisibility
 from afterworlds.models.rpg import (
     AdjudicationProposalOutput,
@@ -54,6 +60,7 @@ from afterworlds.models.rpg import (
     DiceResult,
     EncounterEvent,
     ReactionRef,
+    ReadySelection,
     ResolvedAdjudicationRecord,
     RollInstructionSnapshot,
     RollProposal,
@@ -116,6 +123,7 @@ from afterworlds.services.dnd5e_state.coordination import (
     EdgeRefused,
     StoredCoordination,
     apply_edge,
+    ready,
     record_move,
     spent_ft,
     take_reaction,
@@ -158,7 +166,11 @@ _ENCOUNTER_OPERATIONS = ("start_encounter", "end_encounter", "leave_encounter")
 #: A GameMaster creature's move (issue #211 M2b3c1) spends its turn's
 #: movement, checked against the coordination like an edge.
 _MOVE = Operation.CREATURE_MOVE.value
-_COORDINATED = (*_EDGE_OPERATIONS, *_ENCOUNTER_OPERATIONS, _MOVE)
+#: Readying an action (issue #211 M2c) is held in the encounter state.
+_READY = Operation.READY.value
+_COORDINATED = (*_EDGE_OPERATIONS, *_ENCOUNTER_OPERATIONS, _MOVE, _READY)
+#: Checks a ``ready``'s squares and door on the scene's map (issue #211 M2c).
+ReadyChecker = Callable[[ReadySelection], None]
 #: The operations a Turn with a creature move may hold (issue #211 M2b3c1):
 #: a GameMaster creature's own turn, which never pauses for the Sojourner.
 _WITH_MOVES = frozenset(
@@ -183,6 +195,27 @@ def _coordinated(proposal: RollProposal) -> bool:
     )
 
 
+def readied_action(sel: ReadySelection, character_id: UUID) -> ReadiedAction:
+    """The Ready *sel* names, held by the acting character, whose subject is
+    *character_id* (issue #211 M2c)."""
+    return ReadiedAction(
+        reactor=SubjectReference(kind="character", subject_id=character_id),
+        trigger=ReadyTrigger(
+            squares=sel.squares,
+            by=(
+                None
+                if sel.by is None
+                else SubjectReference(kind=sel.by.kind, subject_id=sel.by.subject_id)
+            ),
+        ),
+        response=ReadyResponse(
+            kind=sel.response,
+            weapon_item_id=sel.weapon_item_id,
+            door_id=sel.door_id,
+        ),
+    )
+
+
 def _ledger(
     document: TurnCoordination,
     proposals: list[RollProposal],
@@ -192,6 +225,7 @@ def _ledger(
     delivered: int = 0,
     planner: CreatureMovePlanner | None = None,
     plans: dict[int, CreatureMovePlan] | None = None,
+    ready_check: ReadyChecker | None = None,
 ) -> TurnCoordination:
     """*document* after the proposals' actor-turn edges and action/once-per-
     turn uses, in order, or a typed refusal for the first that is not legal
@@ -203,7 +237,8 @@ def _ledger(
 
     Each ``creature_move`` is planned on the map here by *planner*, with the
     movement its turn has spent so far, and its plan put in *plans* by
-    index (issue #211 M2b3c1)."""
+    index (issue #211 M2b3c1). Each ``ready`` is checked on the map by
+    *ready_check* and held (M2c)."""
     begun = started = False
     for index, proposal in enumerate(proposals):
         if index < delivered:
@@ -238,6 +273,22 @@ def _ledger(
                 document, proposal, index, subjects, planner, plans
             )
         offered = reactions.is_offer(proposal)
+        if proposal.operation == _READY and proposal.ready is not None:
+            if ready_check is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    "a Ready names squares of the scene's map, and no map is "
+                    "read this Turn",
+                )
+            ready_check(proposal.ready)
+            try:
+                document, _ = ready(
+                    document, readied_action(proposal.ready, actor.subject_id)
+                )
+            except EdgeRefused as exc:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION, str(exc)
+                ) from exc
         if (creature is not None and proposal.reaction_to is not None) or offered:
             reactor = (
                 SubjectReference(kind="character", subject_id=actor.subject_id)
@@ -285,6 +336,7 @@ def _move_ref(plan: CreatureMovePlan, aware_of: tuple[str, ...]) -> CreatureMove
             if plan.pause is None
             else tuple(coords.label(s) for s in plan.pause.ahead)
         ),
+        doors_opened=0 if plan.pause is None else plan.pause.doors_opened,
     )
 
 
@@ -296,11 +348,12 @@ def _offered(
     sequences: bool,
 ) -> None:
     """The Sojourner's own Opportunity Attack on a creature's move (issue
-    #211 M2b3c2, ADR-015b 15b-42), checked before any die: a move whose
-    route leaves their character's reach is followed at once by the offered
-    ``weapon_attack`` naming it, and the two end the Turn; an offer follows
-    such a move only. A move a delivery checkpoint applied was checked when
-    it was planned."""
+    #211 M2b3c2, ADR-015b 15b-42), or their Ready's response (M2c, 15b-43),
+    checked before any die: a move whose route leaves their character's
+    reach, or enters the squares of their Ready, is followed at once by the
+    offered ``weapon_attack`` (or, for a readied door, ``close_door``)
+    naming it, and the two end the Turn; an offer follows such a move only.
+    A move a delivery checkpoint applied was checked when it was planned."""
     for index, proposal in enumerate(proposals):
         if index < delivered:
             continue
@@ -311,38 +364,64 @@ def _offered(
             if plan is None or plan.pause is None or move is None:
                 continue
             pause = plan.pause
-            wanted = reactions.offer_for(plan.token_id)
+            readied = pause.readied if pause.kind == "ready" else None
+            what = "Opportunity Attack" if readied is None else "readied action"
+            wanted = (
+                reactions.offer_for(plan.token_id)
+                if readied is None
+                else reactions.ready_offer_for(plan.token_id)
+            )
             if nxt is None or not reactions.is_offer(nxt) or nxt.reaction_to != wanted:
+                if readied is None:
+                    where = (
+                        f"leaves {pause.token_id}'s reach at "
+                        f"{coords.label(pause.square)}, where the Sojourner's "
+                        "character could make an Opportunity Attack: offer it "
+                        "right after the move as a weapon_attack"
+                    )
+                    other = "Disengage, or choose another route"
+                else:
+                    response = (
+                        "a weapon_attack with the readied weapon"
+                        if readied.response.kind == "attack"
+                        else "a close_door"
+                    )
+                    where = (
+                        f"enters the squares {pause.token_id} readied an "
+                        f"action for at {coords.label(pause.square)}: offer "
+                        f"its response right after the move as {response}"
+                    )
+                    other = "or choose another route"
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
-                    f"{proposal.check_label!r}: {plan.token_id}'s route leaves "
-                    f"{pause.token_id}'s reach at "
-                    f"{coords.label(pause.square)}, where the Sojourner's "
-                    "character could make an Opportunity Attack: offer it "
-                    "right after the move as a weapon_attack with reaction_to "
-                    f"{wanted!r}, Disengage, or choose another route",
+                    f"{proposal.check_label!r}: {plan.token_id}'s route {where} "
+                    f"with reaction_to {wanted!r}, {other}",
                 )
             if index + 2 != len(proposals):
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
                     f"{proposal.check_label!r} pauses for the Sojourner's "
-                    "Opportunity Attack, so the move and its offer end the "
-                    "Turn; the creature's other actions come in a later Turn",
+                    f"{what}, so the move and its offer end the Turn; the "
+                    "creature's other actions come in a later Turn",
                 )
-            if move.after_hit is None:
+            attacks_it = readied is None or readied.response.kind == "attack"
+            if attacks_it and move.after_hit is None:
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
                     f"{proposal.check_label!r}: say with after_hit whether "
                     f"{plan.token_id} keeps going or stops if the Sojourner's "
-                    "Opportunity Attack hits it",
+                    f"{what} hits it",
                 )
             if not sequences:
                 raise AdjudicationRefusal(
                     RefusalKind.UNSUPPORTED_CAPABILITY,
-                    "the Sojourner decides their Opportunity Attack, and no "
+                    f"the Sojourner decides their {what}, and no "
                     "action-resolution sequence can be persisted here to ask",
                 )
-            _check_offer(nxt, plan, pause, sheet)
+            if readied is None:
+                _check_offer(nxt, plan, pause, sheet)
+            else:
+                _check_ready_offer(nxt, plan, pause, readied)
             continue
         if not reactions.is_offer(proposal):
             continue
@@ -358,11 +437,68 @@ def _offered(
         ):
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
-                f"{proposal.check_label!r} names an Opportunity Attack for the "
+                f"{proposal.check_label!r} names a Reaction for the "
                 "Sojourner's character that no creature move just before it "
-                "gives: the route must leave their reach where they see the "
-                "creature and can react, without Disengage",
+                "gives: the route must leave their reach (without Disengage) "
+                "or enter the squares of their Ready, where they see the "
+                "creature and can react",
             )
+
+
+def _check_ready_offer(
+    offer: RollProposal,
+    plan: CreatureMovePlan,
+    pause: CharacterPause,
+    readied: ReadiedAction,
+) -> None:
+    """The offered response against the Ready it answers (issue #211 M2c,
+    15b-38): the readied door shut, or one attack with the readied weapon
+    against the mover, from the interruption point."""
+    response = readied.response
+    problem = None
+    if response.kind == "close_door":
+        if offer.operation != Operation.CLOSE_DOOR.value:
+            problem = "is a close_door, as readied"
+    else:
+        sel = offer.weapon_attack
+        if offer.operation != Operation.WEAPON_ATTACK.value or sel is None:
+            problem = "is a weapon_attack, as readied"
+        elif sel.weapon_item_id != response.weapon_item_id:
+            problem = "is made with the readied weapon"
+        elif (sel.target.kind, sel.target.subject_id) != (
+            "creature",
+            plan.mover.subject_id,
+        ):
+            problem = "targets the creature that moved"
+        elif sel.cleave or sel.extra is not None:
+            problem = "is one attack, with no Cleave or extra attack"
+        elif sel.push_ft is not None:
+            problem = "doesn't push its target (a push is not executed here yet)"
+        elif sel.thrown:
+            problem = "is not thrown (a thrown readied attack is not executed yet)"
+        elif pause.reach_ft and not _melee(sel):
+            problem = "is a melee attack made within reach, as the weapon is"
+        elif not pause.reach_ft and _melee(sel):
+            problem = "is a ranged attack, as the weapon is"
+        elif pause.reach_ft and pause.distance_ft > pause.reach_ft:
+            problem = (
+                f"reaches the creature {pause.distance_ft} feet away where it "
+                f"stops (this weapon reaches {pause.reach_ft})"
+            )
+        elif (
+            pause.reach_ft
+            and sel.target_within_5_feet is not None
+            and sel.target_within_5_feet != (pause.distance_ft <= 5)
+        ):
+            problem = (
+                "states target_within_5_feet as the interruption point has it "
+                f"({pause.distance_ft} feet)"
+            )
+    if problem is not None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"{offer.check_label!r}: the Sojourner's readied response {problem}",
+        )
 
 
 def _check_offer(
@@ -532,6 +668,8 @@ def _lapses(
     the operations after which the Sojourner chose to keep going."""
     if not (_coordinated(proposal) and proposal.operation != "begin_turn"):
         return False
+    if proposal.operation == _READY:
+        return False  # a Ready readied on a stopped move still holds
     if proposal.operation in _ENCOUNTER_OPERATIONS:
         return False
     ref = SubjectReference(kind="character", subject_id=mover.subject_id)
@@ -543,7 +681,8 @@ def _paused_offer(
 ) -> int | None:
     """The operation of the Sojourner's Opportunity Attack a sequence
     paused at (issue #211 M2b3c2), its question or one of its dice, or
-    ``None`` for any other pause."""
+    ``None`` for any other pause; their Ready's response pauses the same
+    way (M2c)."""
     op = (
         pause.roll.operation_index
         if isinstance(pause.roll, RollInstructionSnapshot)
@@ -960,6 +1099,7 @@ class RpgAdjudicationPassService:
         triggers: tuple[reactions.OpportunityTrigger, ...] = (),
         creature_moves: CreatureMovePlanner | None = None,
         gamemaster_map: str | None = None,
+        ready_check: ReadyChecker | None = None,
     ) -> AdjudicationPassResult:
         """Execute one adjudication pass and return a typed result.
 
@@ -1090,6 +1230,7 @@ class RpgAdjudicationPassService:
             proposals,
             decisions=sequences,
             creature_moves=creature_moves,
+            ready_check=ready_check,
         )
         _moves_alone(
             prepared,
@@ -1312,6 +1453,7 @@ class RpgAdjudicationPassService:
         decisions: bool = True,
         delivered: int = 0,
         creature_moves: CreatureMovePlanner | None = None,
+        ready_check: ReadyChecker | None = None,
     ) -> PreparedTurn:
         """Read every subject the proposals name and check every proposal
         before any die is rolled (CRD Issues 2b, 15c). Dice-free and
@@ -1330,7 +1472,10 @@ class RpgAdjudicationPassService:
         same reads.
 
         *creature_moves* plans each ``creature_move`` (issue #211 M2b3c1);
-        a Turn that holds one never pauses, so it is never delivered."""
+        a Turn that holds one never pauses, so it is never delivered.
+
+        *ready_check* checks each ``ready``'s squares and door on the scene's
+        map (M2c)."""
         subjects = self._load_subjects(story_id, sheet, proposals)
         coordination = self._load_coordination(story_id, proposals)
         discovery = None
@@ -1368,6 +1513,7 @@ class RpgAdjudicationPassService:
                 delivered,
                 creature_moves,
                 moves,
+                ready_check,
             )
         _offered(proposals, moves, sheet, delivered, decisions)
         ahead = proposals[delivered:]
@@ -1634,6 +1780,10 @@ class RpgAdjudicationPassService:
                 )
             if record.encounter_event is not None and document is not None:
                 document, _ = encounters.apply(document, record.encounter_event)
+            if record.readied is not None and document is not None:
+                document, _ = ready(
+                    document, readied_action(record.readied, sheet.subject_id)
+                )
             taken = record.reaction is not None and record.reaction.taken
             if taken and document is not None:
                 assert record.reaction is not None
@@ -1679,44 +1829,62 @@ class RpgAdjudicationPassService:
         operation: Callable[[int, bool], AbstractContextManager[None]] | None,
     ) -> ResolvedAdjudicationRecord:
         """The Sojourner's own Opportunity Attack on the creature move just
-        before it (issue #211 M2b3c2, ADR-015b 15b-39 and 15b-42): asked as
-        this operation's decision, since Sojourn never takes a Reaction for
-        them, so a sequence pauses for it with the move stopped at the
-        interruption point. Taken, the attack resolves and spends their
-        Reaction; either way the record says whether the move goes on."""
+        before it (issue #211 M2b3c2, ADR-015b 15b-39 and 15b-42), or their
+        Ready's response (M2c, 15b-43): asked as this operation's decision,
+        since Sojourn never takes a Reaction for them, so a sequence pauses
+        for it with the move stopped at the interruption point. Taken, the
+        attack resolves (or the door shuts) and spends their Reaction, which
+        ends the Ready; declined, a Ready still holds. Either way the record
+        says whether the move goes on: a shut door is met on the rest of the
+        route, walked against the map as it then stands (15b-41)."""
         moved = records[index - 1].creature_move if index > 0 else None
         if moved is None or moved.paused_by is None:
             raise PreflightGapError(
-                f"{proposal.check_label!r} offers an Opportunity Attack on a "
+                f"{proposal.check_label!r} offers a Reaction on a "
                 "move that did not pause for it"
             )
         if operation is None:
             raise PreflightGapError(
-                "the Sojourner's Opportunity Attack needs a sequence to ask them"
+                "the Sojourner's Reaction needs a sequence to ask them"
             )
         reactor = SubjectRef(kind="character", subject_id=current.subject_id)
         hidden = proposal.visibility is RollVisibility.HIDDEN
+        assert proposal.reaction_to is not None  # noqa: S101 — is_offer
+        readied = proposal.reaction_to.startswith(reactions.READY_PREFIX)
+        door = proposal.operation == Operation.CLOSE_DOOR.value
+        if not readied:
+            request = DecisionRequest(
+                decider=("character", str(current.subject_id)),
+                prompt=(
+                    "It's moving out of your reach. Take your Opportunity "
+                    "Attack, or let it go?"
+                ),
+                options=(
+                    DecisionOption(
+                        reactions.TAKE_ATTACK, "Take the Opportunity Attack", ()
+                    ),
+                    DecisionOption(reactions.LET_GO, "Let it go", ()),
+                ),
+                source_refs=(reactions.OFFER_SOURCE,),
+            )
+            take = reactions.TAKE_ATTACK
+        else:
+            act = "Shut the door" if door else "Take your readied attack"
+            request = DecisionRequest(
+                decider=("character", str(current.subject_id)),
+                prompt=f"It's come into the space you readied for. {act}, or hold it?",
+                options=(
+                    DecisionOption(reactions.TAKE_READIED, act, ()),
+                    DecisionOption(reactions.HOLD_READIED, "Hold it", ()),
+                ),
+                source_refs=(reactions.READY_SOURCE,),
+            )
+            take = reactions.TAKE_READIED
         # One operation scope for the question and the attack, so a replay
         # meets the answer and the dice in the order they were drawn.
         with operation(index, hidden):
-            choice = dice_decide(
-                dice_service,
-                DecisionRequest(
-                    decider=("character", str(current.subject_id)),
-                    prompt=(
-                        "It's moving out of your reach. Take your Opportunity "
-                        "Attack, or let it go?"
-                    ),
-                    options=(
-                        DecisionOption(
-                            reactions.TAKE_ATTACK, "Take the Opportunity Attack", ()
-                        ),
-                        DecisionOption(reactions.LET_GO, "Let it go", ()),
-                    ),
-                    source_refs=(reactions.OFFER_SOURCE,),
-                ),
-            )
-            if choice == reactions.TAKE_ATTACK:
+            choice = dice_decide(dice_service, request)
+            if choice == take:
                 record, _ = self._resolve_one(
                     proposal,
                     index,
@@ -1734,8 +1902,12 @@ class RpgAdjudicationPassService:
                             trigger_id=moved.paused_by,
                             reactor=reactor,
                             taken=True,
-                            move_goes_on=reactions.move_goes_on(
-                                record, moved.mover, after_hit
+                            move_goes_on=(
+                                True
+                                if door
+                                else reactions.move_goes_on(
+                                    record, moved.mover, after_hit
+                                )
                             ),
                         )
                     }
