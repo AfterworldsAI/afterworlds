@@ -7,6 +7,12 @@ on:
     paths-ignore:
       - ".github/workflows/graphify-code-graph.yml"
 
+# A new push to a pull request cancels the run still going for its older
+# commit, so superseded runs don't queue ahead of the current one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   tests:
     # The backend suite outgrew one hosted job's six-hour limit, so it runs as
