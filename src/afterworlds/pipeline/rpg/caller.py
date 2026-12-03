@@ -415,6 +415,56 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " route or stops there."
                             ),
                         },
+                        "ready": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "squares": {
+                                            "type": "array",
+                                            "items": {"type": "string"},
+                                            "minItems": 1,
+                                        },
+                                        "by": {
+                                            "oneOf": [
+                                                _SUBJECT_SCHEMA,
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        "response": {
+                                            "type": "string",
+                                            "enum": ["attack", "close_door"],
+                                        },
+                                        "weapon_item_id": {
+                                            "oneOf": [
+                                                {"type": "string"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        "door_id": {
+                                            "oneOf": [
+                                                {"type": "string"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                    },
+                                    "required": ["squares", "response"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For ready: the Sojourner's character readies"
+                                " its action on its own turn. The trigger is a"
+                                " creature entering any of these squares of the"
+                                " map (by: only that creature, or null for any"
+                                " creature the character sees). response:"
+                                " 'attack' with weapon_item_id, a weapon it"
+                                " carries, or 'close_door' with door_id, a door"
+                                " beside one of its squares. It holds until it"
+                                " fires or the character's next turn starts."
+                            ),
+                        },
                         "contest": {
                             "oneOf": [
                                 {
@@ -516,6 +566,15 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " creature_move just before it leaves their"
                                 " character's reach; they choose whether to"
                                 " take it, and this pair ends the Turn."
+                                " On weapon_attack or close_door: 'ready:' and"
+                                " the moving creature's token id, offering the"
+                                " Sojourner the readied action the scene's"
+                                " encounter readied list holds as your"
+                                " creature_move"
+                                " enters its squares: the readied weapon"
+                                " against the mover, or the readied door;"
+                                " they choose whether to take it, and this"
+                                " pair ends the Turn."
                                 " Null otherwise."
                             ),
                         },

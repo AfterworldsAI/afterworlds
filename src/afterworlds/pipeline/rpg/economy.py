@@ -331,7 +331,32 @@ def costs(
         return _section_costs(by, _fact(source, area.entry).section)
     if operation == Operation.CREATURE_MOVE.value:
         return _move_costs(proposal, subjects, document)
+    if operation == Operation.READY.value:
+        return _ready_costs(actor, document)
+    # A readied door response spends the Reaction, which the coordination
+    # records (issue #211 M2c), not an action.
     return []
+
+
+def _ready_costs(actor: TurnCharacter, document: TurnCoordination) -> list[Use]:
+    """Readying (issue #211 M2c, ``glossary.ready``): the acting character's
+    action, on its own active turn, when it can take actions."""
+    by = _ref(actor)
+    active = document.active
+    if active is None or active.subject != by:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "a character readies an action with its own action, on its turn",
+        )
+    from afterworlds.pipeline.rpg.conditions import cannot_act
+
+    blocked = cannot_act(actor)
+    if blocked:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"the character cannot take actions ({blocked})",
+        )
+    return [Use(by, ACTION)]
 
 
 def move_benefits(

@@ -1444,6 +1444,7 @@ def resolve(
     roller: tuple[str, str],
     revision: int,
     stop: tuple[int, str] | None = None,
+    on_entry: bool = False,
 ) -> MoveOutcome:
     """Resolve *intent* against the true scene and return the outcome with
     the typed updates to stage with the Turn.
@@ -1454,7 +1455,10 @@ def resolve(
     space), it ends on the last square before it where it fits. A door the
     mover opens from a square up to the interruption point stays open, since
     the attack comes as the mover leaves the reach, after it opened the door;
-    reveals and a fall happen only on the steps it still takes."""
+    reveals and a fall happen only on the steps it still takes. With
+    *on_entry* the interruption comes as the mover enters the square, as a
+    Ready's trigger does (ADR-015b 15b-40/43), so a door it would open from
+    that square stays shut (issue #211 M2c)."""
     w, travelled = planned(truth, player, profile, rules, intent)
     start = travelled[0]
     doors = tuple(s.door_opened for s in w.steps if s.door_opened is not None)
@@ -1464,7 +1468,11 @@ def resolve(
             raise ValueError(f"stop {stop[0]} is not a square the move leaves")
         # The doors the interruption point's scene has open, as
         # reactions.opportunity_triggers judged sight with them.
-        doors = tuple(d for i, d in opened_doors(w) if i <= stop[0])
+        doors = tuple(
+            d
+            for i, d in opened_doors(w)
+            if i < stop[0] or (i == stop[0] and not on_entry)
+        )
         kept = steps_through(w, stop[0])
         # It ends on the last square passed where the mover fits, as a hidden
         # thing's stop does: passing an ally is fine, ending on one is not.

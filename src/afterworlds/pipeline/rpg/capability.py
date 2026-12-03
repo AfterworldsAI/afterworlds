@@ -109,6 +109,8 @@ class Operation(StrEnum):
     LEAVE_ENCOUNTER = "leave_encounter"
     DECLINE_REACTION = "decline_reaction"
     CREATURE_MOVE = "creature_move"
+    READY = "ready"
+    CLOSE_DOOR = "close_door"
 
 
 class CapabilityStatus(StrEnum):
@@ -309,6 +311,20 @@ _REACTION_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("glossary.reach", "default_reach"),
     ("glossary.disengage", "no_opportunity_attacks"),
 )
+#: The Ready action (issue #211 M2c, ADR-015b 15b-38, 15b-43): a trigger and
+#: response readied with an action, the response taken as a Reaction right
+#: after the trigger finishes or ignored, and a readied spell (refused).
+_READY_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.ready", "trigger_and_response"),
+    ("glossary.ready", "trigger_resolution"),
+    ("glossary.ready", "readied_reaction"),
+    ("glossary.ready", "readied_spell"),
+    ("glossary.ready", "readied_spell_dissipates"),
+    ("glossary.reaction", "reaction"),
+    ("glossary.action", "action"),
+)
+#: Shutting a door as a readied response: an object interaction.
+_DOOR_PROCEDURE: tuple[tuple[str, str], ...] = (("play.combat", "interacting"),)
 
 #: Actor-turn edges (contract G1): the turn structure they mark.
 _TURN_PROCEDURE: tuple[tuple[str, str], ...] = (
@@ -676,10 +692,43 @@ MANIFEST: dict[Operation, Capability] = {
             "the route walked in code with the map as it truly is, priced by "
             "the creature's template Speeds and conditions, no die rolled; its "
             "token moved, its movement spent and its action spent for Dash or "
-            "Disengage. A route that would draw an Opportunity Attack is "
-            "refused"
+            "Disengage. It pauses where it leaves the reach of the Sojourner's "
+            "character or enters the squares their Ready names, for them to "
+            "react; a route that would draw a GameMaster creature's "
+            "Opportunity Attack is refused"
         ),
-        fingerprint="a11ef310b410f4934ecfd4ed427a06d35263b22c2a55a9bb2ead4be0654cfb1c",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="7c6c7d928b9e7f01084b17d3abad044581eb96e6e63d0de9e6a1d6c588eab03d",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.READY: Capability(
+        Operation.READY,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the Sojourner's character, on its own turn in the encounter, "
+            "naming squares a creature may enter (and that creature, if one) "
+            "and the response: an attack with a weapon it carries, or "
+            "shutting an open door"
+        ),
+        effects=(
+            "its action spent and the Ready recorded (an appended event) until "
+            "the start of its next turn or until it takes a Reaction; no die "
+            "rolled"
+        ),
+        fingerprint="eebafd0cc6864752c61a5944df71dd643a4ef41a0a4beffd36aa4dd9b75e0adb",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.CLOSE_DOOR: Capability(
+        Operation.CLOSE_DOOR,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "a readied door response, right after the creature move whose "
+            "route entered the Ready's squares, the character standing beside "
+            "the open door"
+        ),
+        effects=(
+            "the Sojourner asked whether to react; taken, their Reaction is "
+            "spent and the door shut on the map, and the rest of the "
+            "creature's route is walked against it. No die rolled"
+        ),
+        fingerprint="9ac79185da87d2051294249f49b323fde4eda9bb4e844ffd491b982e46ae918a",  # noqa: E501  # pragma: allowlist secret
     ),
 }
 
@@ -703,9 +752,12 @@ EXCLUSIONS: tuple[str, ...] = (
     # Issue #211 M2b executes a GameMaster creature's Opportunity Attack on
     # the Sojourner's ordinary move; the rest of ADR-015b Group 18 follows.
     # M2b3c1 moves GameMaster creatures but refuses a move that provokes.
-    "Reactions other than a GameMaster creature's Opportunity Attack on the "
-    "Sojourner's move (the Sojourner's own, Ready, spell and feature "
-    "Reactions), and acting after an interrupted move in the same Turn",
+    # M2b3c2 offers the Sojourner's own Opportunity Attack; M2c1 their Ready
+    # (an attack or a door shut) on a GameMaster creature's move.
+    "Reactions other than Opportunity Attacks and the Sojourner's Ready on "
+    "a GameMaster creature's move (a GameMaster creature's Ready, readied "
+    "spells, movement and other responses, spell and feature Reactions), and "
+    "acting after an interrupted move in the same Turn",
     "a GameMaster creature's move that would draw an Opportunity Attack, and "
     "a creature move in a Turn that pauses for the Sojourner",
 )
@@ -796,7 +848,10 @@ def _governing(
             *_movement_procedure(),
             *_REACTION_PROCEDURE,
             *_ECONOMY_PROCEDURE,
+            *_READY_PROCEDURE,
         ),
+        Operation.READY: (*_READY_PROCEDURE, *_ECONOMY_PROCEDURE),
+        Operation.CLOSE_DOOR: (*_READY_PROCEDURE, *_DOOR_PROCEDURE),
     }.get(operation, ())
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):

@@ -39,24 +39,39 @@ from afterworlds.mapper import coords, store
 from afterworlds.mapper.models import (
     MapRecord,
     Revision,
+    SetFeatureState,
     Snapshot,
     SpatialUpdate,
     Square,
     Token,
+    token_squares,
 )
 from afterworlds.mapper.updates import apply_all
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
-from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
-from afterworlds.models.rpg import CreatureMoveSelection, DiceResult, SubjectRef
+from afterworlds.models.dnd5e_state import (
+    ReadiedAction,
+    SubjectReference,
+    TurnCoordination,
+)
+from afterworlds.models.rpg import (
+    CreatureMoveSelection,
+    DiceResult,
+    ReadySelection,
+    SubjectRef,
+)
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.creature_moves import (
     CharacterPause,
     CreatureMovePlan,
     CreatureMovePlanner,
     NoDice,
+    _can_react,
     price_creature,
     provokers,
     reach_left,
+    readied_fires,
+    readied_range,
+    readied_reach,
     waypoints,
 )
 from afterworlds.pipeline.rpg.dice import DiceService
@@ -92,6 +107,7 @@ from afterworlds.pipeline.rpg.reactions import (
     creature_tokens,
     gap_ft,
     opportunity_triggers,
+    ready_trigger_id,
     sees_at,
     trigger_id,
 )
@@ -757,6 +773,52 @@ class SpatialTurnService:
             sequence_id=sequence_id,
         )
 
+    @staticmethod
+    def shut(scene: SceneTurn, door_id: str) -> tuple[SceneTurn, SetFeatureState]:
+        """*scene* with *door_id* shut, in memory, as the next revision, and
+        the update that shuts it (issue #211 M2c: a readied door response).
+        Raises ``UpdateRefused`` when the map can't take it."""
+        base = scene.revision.revision
+        update = SetFeatureState(base_revision=base, feature_id=door_id, state="closed")
+        after = apply_all(
+            scene.truth, [update], current_revision=base, seed=scene.record.seed
+        )
+        shut = replace(
+            scene,
+            revision=scene.revision.model_copy(
+                update={
+                    "revision": base + 1,
+                    "parent_revision": base,
+                    "snapshot": after,
+                }
+            ),
+            player=player_snapshot(after),
+        )
+        return shut, update
+
+    def stage_update(
+        self,
+        session: Session,
+        scene: SceneTurn,
+        update: SpatialUpdate,
+        *,
+        turn_id: UUID,
+        node_id: UUID | None = None,
+        sequence_id: UUID | None = None,
+    ) -> Revision:
+        """Stage one typed update on *scene*'s revision in the Turn's
+        transaction (issue #211 M2c: a door a readied response shut)."""
+        return store.stage_revision(
+            session,
+            map_id=scene.record.map_id,
+            updates=[update],
+            base_revision=scene.revision.revision,
+            now=self._clock(),
+            turn_id=turn_id,
+            node_id=node_id,
+            sequence_id=sequence_id,
+        )
+
     # -- GameMaster creatures (issue #211 M2b3c1) ------------------------------
 
     @staticmethod
@@ -831,6 +893,7 @@ class SpatialTurnService:
             before: tuple[CreatureMovePlan, ...],
             *,
             exempt: frozenset[SubjectReference] = frozenset(),
+            carried: tuple[int, int] = (0, 0),
         ) -> CreatureMovePlan:
             scene = before[-1].after if before else base
             truth = scene.truth
@@ -863,6 +926,7 @@ class SpatialTurnService:
                 dash=selection.dash or dashed,
                 disengage=selection.disengage or disengaged,
                 source="gamemaster",
+                carried=carried,
             )
             outcome = resolve(
                 truth,
@@ -887,24 +951,35 @@ class SpatialTurnService:
                     f"{' '.join(coords.label(s) for s in route)} is refused: {why}",
                 )
             pause: CharacterPause | None = None
-            if not intent.disengage:
+            encounter = document.encounter
+            # Disengage spares the move Opportunity Attacks, not a Ready.
+            holds_ready = encounter is not None and bool(encounter.readied)
+            if not intent.disengage or holds_ready:
                 reactors = [
                     r
                     for r in self._reactors(story_id, truth, document)
                     if r[1] not in exempt
                 ]
                 characters = [r for r in reactors if isinstance(r[2], TurnCharacter)]
-                found = provokers(
-                    truth,
-                    mover=token,
-                    travelled=outcome.travelled,
-                    document=document,
-                    reactors=[r for r in reactors if r not in characters],
-                )
-                found_pause = (
-                    None
-                    if found
-                    else self._character_pause(
+                found_pause: tuple[CharacterPause, int] | None = None
+                if not intent.disengage:
+                    found = provokers(
+                        truth,
+                        mover=token,
+                        travelled=outcome.travelled,
+                        document=document,
+                        reactors=[r for r in reactors if r not in characters],
+                    )
+                    if found:
+                        raise AdjudicationRefusal(
+                            RefusalKind.UNSUPPORTED_CAPABILITY,
+                            f"{token.token_id}'s route leaves the reach of "
+                            f"{', '.join(found)}, which could make an "
+                            "Opportunity Attack, and that Reaction is not "
+                            "executed yet; Disengage, or choose a route that "
+                            "stays in reach or never enters it",
+                        )
+                    found_pause = self._character_pause(
                         truth,
                         known,
                         profile,
@@ -916,8 +991,33 @@ class SpatialTurnService:
                         characters,
                         creature,
                     )
+                readied = self._ready_pause(
+                    truth,
+                    known,
+                    profile,
+                    rules,
+                    intent,
+                    token,
+                    outcome,
+                    document,
+                    characters,
+                    creature,
                 )
-                if found_pause is not None:
+                if found_pause is not None and readied is not None:
+                    raise AdjudicationRefusal(
+                        RefusalKind.UNSUPPORTED_CAPABILITY,
+                        f"{token.token_id}'s route both leaves "
+                        f"{found_pause[0].token_id}'s reach and enters the "
+                        "squares of their Ready, and one Reaction offer a "
+                        "move is executed yet; choose a route that does one",
+                    )
+                found_pause = found_pause or readied
+                if (
+                    found_pause is not None
+                    and found_pause[1] < len(outcome.travelled) - 1
+                ):
+                    # A Ready set off on the route's last square stops
+                    # nothing: the move ends there anyway.
                     outcome = resolve(
                         truth,
                         known,
@@ -928,21 +1028,26 @@ class SpatialTurnService:
                         roller=("creature", str(creature.subject_id)),
                         revision=scene.revision.revision,
                         stop=(found_pause[1], found_pause[0].trigger_id),
+                        on_entry=found_pause[0].kind == "ready",
                     )
+                    held_at = found_pause[0].square
+                    if outcome.travelled[-1] != held_at:
+                        # The interruption point is a square the creature
+                        # can't stop in (another creature's space), so the
+                        # move would stand back short of the trigger.
+                        raise AdjudicationRefusal(
+                            RefusalKind.UNSUPPORTED_CAPABILITY,
+                            f"{token.token_id}'s move would be interrupted at "
+                            f"{coords.label(held_at)}, a space it can't stop "
+                            "in, and a Reaction offer there isn't executed "
+                            "yet; choose a route that doesn't",
+                        )
+                if found_pause is not None:
                     # The rest is the declared route, not where this
                     # resolution stopped: an unperceived party member
                     # further on is met when the rest is walked.
                     pause = self._paused_at(
                         truth, found_pause[0], token, outcome, intent.route
-                    )
-                if found:
-                    raise AdjudicationRefusal(
-                        RefusalKind.UNSUPPORTED_CAPABILITY,
-                        f"{token.token_id}'s route leaves the reach of "
-                        f"{', '.join(found)}, which could make an Opportunity "
-                        "Attack, and that Reaction is not executed yet; "
-                        "Disengage, or choose a route that stays in reach or "
-                        "never enters it",
                     )
             after = self.scene_after(scene, outcome)
             return CreatureMovePlan(
@@ -1038,9 +1143,230 @@ class SpatialTurnService:
                 square=square,
                 distance_ft=0,
                 ahead=(),
+                doors_opened=len(doors),
             ),
             step,
         )
+
+    @classmethod
+    def _ready_pause(
+        cls,
+        truth: Snapshot,
+        known: Snapshot,
+        profile: MoverProfile,
+        rules: MovementRules,
+        intent: MoveIntent,
+        mover: Token,
+        outcome: MoveOutcome,
+        document: TurnCoordination,
+        characters: list[tuple[Token, SubjectReference, TurnSubject]],
+        creature: TurnCreature,
+    ) -> tuple[CharacterPause, int] | None:
+        """Where the route first enters the squares the Sojourner's own
+        character readied an action for where they can react (issue #211
+        M2c, ADR-015b 15b-40 and 15b-43), and the step it enters them at;
+        ``None`` when it never does. An entry where they can't react is
+        passed over for the next one: their Reaction spent, unable to see
+        the creature there, or unable to make the response from where they
+        stand (the readied weapon out of reach, the door no longer open or
+        out of their reach). A dark entry refuses, as for an Opportunity
+        Attack."""
+        from afterworlds.ingestion.mechanical.representation import ConditionKind
+        from afterworlds.pipeline.rpg.conditions import effective
+
+        encounter = document.encounter
+        if encounter is None or not encounter.readied or len(outcome.travelled) < 2:
+            return None
+        assert creature.index is not None  # noqa: S101 — priced above
+        if any(
+            e.condition is ConditionKind.INVISIBLE
+            for e in effective(creature, creature.index)
+        ):
+            return None  # the trigger is a circumstance they perceive
+        moving = SubjectReference(kind="creature", subject_id=creature.subject_id)
+        order = {e.subject for e in encounter.order}
+        candidates: list[
+            tuple[Token, SubjectReference, TurnSubject, ReadiedAction, list[int]]
+        ] = []
+        for reactor, ref, subject in characters:
+            held = encounter.readied_by(ref)
+            if held is None or reactor.square is None or ref not in order:
+                continue
+            if held.trigger.by is not None and held.trigger.by != moving:
+                continue
+            if not _can_react(document, ref, subject):
+                continue
+            entries = _entries(mover, outcome.travelled, held.trigger.squares)
+            if entries:
+                candidates.append((reactor, ref, subject, held, entries))
+        if not candidates:
+            return None
+        walked, _ = planned(truth, known, profile, rules, intent)
+        opened = opened_doors(walked)
+        hits: list[tuple[CharacterPause, int]] = []
+        for reactor, ref, subject, held, entries in candidates:
+            for step in entries:
+                pause = cls._ready_lands(
+                    truth,
+                    mover,
+                    outcome.travelled[step],
+                    step,
+                    # A Ready comes as the creature enters the square,
+                    # before any door it opens from there (ADR-015b
+                    # 15b-40/43); an Opportunity Attack comes as it leaves.
+                    {d for i, d in opened if i < step},
+                    reactor,
+                    ref,
+                    subject,
+                    held,
+                )
+                if pause is not None:
+                    hits.append((pause, step))
+                    break
+        if not hits:
+            return None
+        if len(hits) > 1:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{mover.token_id}'s route sets off more than one Ready, and "
+                "one Reaction offer a move is executed yet",
+            )
+        return hits[0]
+
+    @classmethod
+    def _ready_lands(
+        cls,
+        truth: Snapshot,
+        mover: Token,
+        square: Square,
+        step: int,
+        doors: set[str],
+        reactor: Token,
+        ref: SubjectReference,
+        subject: TurnSubject,
+        held: ReadiedAction,
+    ) -> CharacterPause | None:
+        """The Ready's pause where the mover enters its squares on *square*,
+        or ``None`` when the character can't make the response there: they
+        don't see the creature, the readied weapon has no ammunition left to
+        fire, the creature is beyond the readied melee weapon's reach or the
+        ranged weapon's long range, or the door is out of their reach. A dark
+        square refuses."""
+        sees = sees_at(
+            truth,
+            reactor=reactor,
+            mover_token=mover.token_id,
+            square=square,
+            doors=doors,
+        )
+        if sees is False:
+            return None
+        if sees is None:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{mover.token_id} enters the squares {reactor.token_id} "
+                f"readied an action for at {coords.label(square)}, which is "
+                "dark: whether they see it there turns on senses the accepted "
+                "authority leaves untyped",
+            )
+        reach = 0
+        response = held.response
+        if response.kind == "attack":
+            assert response.weapon_item_id is not None  # noqa: S101 — validated
+            try:
+                if not readied_fires(subject, response.weapon_item_id):
+                    return None
+                weapon_reach = readied_reach(subject, response.weapon_item_id)
+                farthest = (
+                    weapon_reach
+                    if weapon_reach is not None
+                    else readied_range(subject, response.weapon_item_id)
+                )
+            except LookupError:
+                return None
+            if farthest is not None:
+                gap = gap_ft(mover, square, reactor)
+                if gap is None or gap > farthest:
+                    return None
+            reach = weapon_reach or 0
+        else:
+            assert response.door_id is not None  # noqa: S101 — validated
+            if not cls._can_shut(
+                truth, response.door_id, reactor, mover, square, doors
+            ):
+                return None
+        return CharacterPause(
+            trigger_id=ready_trigger_id(reactor.token_id, step, square),
+            reactor=ref,
+            token_id=reactor.token_id,
+            reach_ft=reach,
+            square=square,
+            distance_ft=0,
+            ahead=(),
+            kind="ready",
+            readied=held,
+            doors_opened=len(doors),
+        )
+
+    @staticmethod
+    def _can_shut(
+        truth: Snapshot,
+        door_id: str,
+        reactor: Token,
+        mover: Token,
+        square: Square,
+        opened: set[str],
+    ) -> bool:
+        """Whether *reactor* can shut *door_id* as the mover stands on
+        *square*: a door (not a portcullis) that is open, or that the move
+        opened on its way there, on a grid line beside a square the
+        character fills, and with the creature not standing across it."""
+        door = truth.feature(door_id)
+        if door is None or door.kind not in ("door", "secret_door"):
+            return False
+        if door.edge is None:
+            return False
+        if door.state != "open" and door_id not in opened:
+            return False
+        sides = set(door.edge.sides())
+        if not sides & set(token_squares(reactor)):
+            return False
+        standing = token_squares(mover.model_copy(update={"square": square}))
+        return not sides <= set(standing)
+
+    def ready_checker(self, base: SceneTurn) -> Callable[[ReadySelection], None]:
+        """Checks a ``ready``'s squares and door on *base*'s map (issue #211
+        M2c) before any die: each square is on the map, and the door is a
+        door on a grid line. Whether the door is open and in reach is judged
+        when the trigger comes."""
+        truth = base.truth
+
+        def check(selection: ReadySelection) -> None:
+            for label in selection.squares:
+                try:
+                    square = coords.parse(label)
+                except ValueError:
+                    square = None
+                if square is None or not truth.on_map(square):
+                    raise AdjudicationRefusal(
+                        RefusalKind.INVALID_SELECTION,
+                        f"the Ready names {label!r}, which is not a square of "
+                        "the scene's map",
+                    )
+            if selection.door_id is not None:
+                door = truth.feature(selection.door_id)
+                if (
+                    door is None
+                    or door.kind not in ("door", "secret_door")
+                    or door.edge is None
+                ):
+                    raise AdjudicationRefusal(
+                        RefusalKind.INVALID_SELECTION,
+                        f"the Ready shuts {selection.door_id!r}, which is not a "
+                        "door on the scene's map",
+                    )
+
+        return check
 
     @staticmethod
     def _paused_at(
@@ -1106,7 +1432,13 @@ class SpatialTurnService:
                     "stopped_short": out.status == "stopped" and p.pause is None,
                 }
             )
-            if p.pause is not None:
+            if p.pause is not None and p.pause.kind == "ready":
+                # Issue #211 M2c: it has come into the squares the
+                # Sojourner's character readied an action for, and they
+                # decide on it before it goes on: the rest is not narrated
+                # yet.
+                facts[-1]["entered_your_readied_squares"] = True
+            elif p.pause is not None:
                 # Issue #211 M2b3c2: it is about to leave the Sojourner's
                 # character's reach, and they decide on an Opportunity
                 # Attack before it goes on: the rest is not narrated yet.
@@ -1150,6 +1482,29 @@ class _NoFallDice:
 #: Why the rest of a paused move stopped short (``movement._player_reason``).
 OUT_OF_MOVEMENT = "out_of_movement"
 FALL_DEFERRED = "deferred:fall"
+
+
+def _entries(
+    mover: Token, travelled: tuple[Square, ...], labels: tuple[str, ...]
+) -> list[int]:
+    """Each step of *travelled*, in order, at which *mover*'s squares enter
+    the squares *labels* name from outside them."""
+    wanted: set[Square] = set()
+    for label in labels:
+        try:
+            wanted.add(coords.parse(label))
+        except ValueError:
+            continue
+
+    def inside(square: Square) -> bool:
+        placed = mover.model_copy(update={"square": square})
+        return bool(wanted & set(token_squares(placed)))
+
+    return [
+        step
+        for step in range(1, len(travelled))
+        if inside(travelled[step]) and not inside(travelled[step - 1])
+    ]
 
 
 def _steps_along(route: tuple[Square, ...], travelled: tuple[Square, ...]) -> int:

@@ -574,13 +574,36 @@ def offer_for(token_id: str) -> str:
 
 
 def is_offer(proposal: RollProposal) -> bool:
-    """Whether *proposal* is the Sojourner's offered Opportunity Attack: a
-    ``weapon_attack`` naming a Reaction trigger."""
-    return (
-        proposal.operation == "weapon_attack"
-        and proposal.reaction_to is not None
-        and proposal.weapon_attack is not None
-    )
+    """Whether *proposal* is a Reaction offered to the Sojourner on the
+    creature move just before it: their Opportunity Attack, or their Ready's
+    response (issue #211 M2c), a ``weapon_attack`` or ``close_door`` naming
+    a Reaction trigger."""
+    if proposal.reaction_to is None:
+        return False
+    if proposal.operation == "close_door":
+        return True
+    return proposal.operation == "weapon_attack" and proposal.weapon_attack is not None
+
+
+#: The ``reaction_to`` prefix of a readied response (issue #211 M2c).
+READY_PREFIX = "ready:"
+#: The Sojourner's answer to their Ready's trigger (ADR-015b 15b-43: react,
+#: or ignore the trigger and keep the Ready).
+TAKE_READIED = "take_readied_action"
+HOLD_READIED = "hold_it"
+READY_SOURCE = "glossary.ready"
+
+
+def ready_offer_for(token_id: str) -> str:
+    """The ``reaction_to`` of the Sojourner's readied response on the
+    creature whose token is *token_id*."""
+    return f"{READY_PREFIX}{token_id}"
+
+
+def ready_trigger_id(token_id: str, step: int, square: Square) -> str:
+    """The trigger id of the Ready whose holder's token is *token_id*, set
+    off where a move enters *square*, the *step*-th square it travelled."""
+    return f"{READY_PREFIX}{token_id}:{step}:{coords.label(square)}"
 
 
 #: A taken Opportunity Attack's outcomes that are hits.

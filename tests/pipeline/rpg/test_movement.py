@@ -1335,7 +1335,7 @@ RUNNING: tuple[Square, ...] = ((1, 4), (1, 5), (1, 6), (1, 7), (1, 8))
 
 
 def _resolve_stopped(
-    truth: Snapshot, intent: MoveIntent, index: int
+    truth: Snapshot, intent: MoveIntent, index: int, *, on_entry: bool = False
 ) -> movement.MoveOutcome:
     out = resolve(
         truth,
@@ -1347,6 +1347,7 @@ def _resolve_stopped(
         roller=("character", "hero"),
         revision=4,
         stop=(index, "opportunity_attack"),
+        on_entry=on_entry,
     )
     _staged(truth, out)
     return out
@@ -1482,6 +1483,18 @@ def test_a_stop_where_the_door_is_opened_keeps_it_open() -> None:
     before = _resolve_stopped(_mill_door_closed(), intent, 5)
     assert before.final_square == (6, 4)
     assert not [u for u in before.updates if isinstance(u, SetFeatureState)]
+
+
+def test_a_stop_on_entering_the_square_leaves_its_door_shut() -> None:
+    """Codex round 6 on #223: a Ready comes as the hero enters H5, before
+    it opens the mill door from there (ADR-015b 15b-40/43), so the stopped
+    move stages no door; an Opportunity Attack's stop on the same square
+    does."""
+    intent = MoveIntent(route=(*BY_E3, (8, 4)), dash=True)
+    out = _resolve_stopped(_mill_door_closed(), intent, 6, on_entry=True)
+    assert out.final_square == (7, 4)
+    assert not [u for u in out.updates if isinstance(u, SetFeatureState)]
+    assert not [c for c in out.consequences if c.kind == "door_opened"]
 
 
 def test_a_route_walks_on_from_what_it_carried() -> None:

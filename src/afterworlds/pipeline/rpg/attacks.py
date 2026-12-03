@@ -37,6 +37,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from uuid import UUID
 
 from afterworlds.ingestion.mechanical.models import ComponentHandling
 from afterworlds.ingestion.mechanical.representation import (
@@ -161,6 +162,7 @@ __all__ = [
     "possible_conditions",
     "PreparedAttack",
     "RolledAttack",
+    "ammunition_held",
     "prepare",
     "roll",
 ]
@@ -1081,7 +1083,9 @@ def prepare(
     check_weapon_grip(actor, sel.hands, item, set(props), two_handed=sel.two_handed)
     ammunition: tuple[SheetEffect, dict[str, object]] | None = None
     if WeaponProperty.AMMUNITION in props:
-        ammunition = _ammunition(actor, item, props[WeaponProperty.AMMUNITION], sel)
+        ammunition = _ammunition(
+            actor, item, props[WeaponProperty.AMMUNITION], sel.ammunition_item_id
+        )
     elif sel.ammunition_item_id is not None:
         raise _refuse(
             RefusalKind.INVALID_SELECTION, f"{weapon.record} fires no ammunition"
@@ -1332,19 +1336,19 @@ def _ammunition(
     actor: TurnCharacter,
     weapon: ItemInstance,
     rule: WeaponPropertyFact,
-    sel: WeaponAttackSelection,
+    ammunition_item_id: UUID | None,
 ) -> tuple[SheetEffect, dict[str, object]]:
     """The ammunition this attack fires and the effect expending one, or a
     refusal: a held item whose typed ``ammunition_supply`` is the weapon's
     kind and, when narrowed, names this weapon (C7; firearm and sling
     bullets are distinct), with one left."""
     assert actor.index is not None
-    if sel.ammunition_item_id is None:
+    if ammunition_item_id is None:
         raise _refuse(
             RefusalKind.MISSING_STATE,
             f"{weapon.record_key} fires ammunition: name the held ammunition item",
         )
-    ammo = next((i for i in actor.items if i.item_id == sel.ammunition_item_id), None)
+    ammo = next((i for i in actor.items if i.item_id == ammunition_item_id), None)
     if ammo is None:
         raise _refuse(
             RefusalKind.INVALID_SELECTION, "the attacker holds no such ammunition"
@@ -1393,6 +1397,23 @@ def _ammunition(
         "kind": supply.kind.value,
         "quantity_before": ammo.quantity,
     }
+
+
+def ammunition_held(actor: TurnCharacter, weapon: ItemInstance) -> bool:
+    """Whether *actor* holds ammunition *weapon* can fire, with one left, as
+    an attack with it would need (issue #211 M2c: a readied attack fires only
+    when it can be made); true for a weapon that fires none."""
+    assert actor.index is not None
+    rule = _weapon(actor.index, weapon).properties.get(WeaponProperty.AMMUNITION)
+    if rule is None:
+        return True
+    for candidate in actor.items:
+        try:
+            _ammunition(actor, weapon, rule, candidate.item_id)
+        except AdjudicationRefusal:
+            continue
+        return True
+    return False
 
 
 def _title(record: str) -> str:

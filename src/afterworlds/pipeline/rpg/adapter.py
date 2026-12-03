@@ -33,7 +33,7 @@ import json
 from typing import TYPE_CHECKING, Literal
 
 from afterworlds.ingestion.mechanical.representation import ConditionKind
-from afterworlds.models.dnd5e_state import TurnCoordination
+from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import (
     CreatureMoveRef,
@@ -181,6 +181,90 @@ def _move_subject(
     return creature
 
 
+_OTHER_SELECTIONS = (
+    "weapon_attack",
+    "creature_attack",
+    "creature_save_effect",
+    "contest",
+    "encounter",
+    "creature_move",
+    "subject",
+)
+
+
+def _ready_selection(proposal: RollProposal, character: TurnCharacter) -> None:
+    """A ``ready`` (issue #211 M2c, ADR-015b 15b-38, 15b-43): the acting
+    character readies a weapon attack with a weapon it carries, or shutting
+    a door; its squares and door are checked on the map by the service, and
+    the action it costs by the economy."""
+    sel = proposal.ready
+    if sel is None:
+        raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, "ready names no Ready")
+    if proposal.reaction_to is not None or any(
+        getattr(proposal, name) is not None for name in _OTHER_SELECTIONS
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "ready names its trigger and response only",
+        )
+    if sel.by is not None and sel.by.kind != "creature":
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "a Ready's trigger names a creature the GameMaster controls",
+        )
+    if character.index is None:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE, "the acting character was not read"
+        )
+    certify(Operation.READY, character.index)
+    if sel.weapon_item_id is not None:
+        from afterworlds.pipeline.rpg.creature_moves import (
+            readied_fires,
+            readied_reach,
+        )
+
+        try:
+            readied_reach(character, sel.weapon_item_id)
+            fires = readied_fires(character, sel.weapon_item_id)
+        except LookupError as exc:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"the readied attack's weapon: {exc}",
+            ) from exc
+        if not fires:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                "the readied attack's weapon has no ammunition left to fire",
+            )
+
+
+def _door_selection(proposal: RollProposal, character: TurnCharacter) -> None:
+    """A ``close_door``: only the readied response the service offers on the
+    creature move before it (issue #211 M2c)."""
+    from afterworlds.pipeline.rpg.reactions import READY_PREFIX
+
+    if proposal.reaction_to is None or not proposal.reaction_to.startswith(
+        READY_PREFIX
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "close_door is the response of the Sojourner's Ready, offered right "
+            "after the creature move that sets it off",
+        )
+    if proposal.ready is not None or any(
+        getattr(proposal, name) is not None for name in _OTHER_SELECTIONS
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "close_door names the Ready's trigger only",
+        )
+    if character.index is None:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE, "the acting character was not read"
+        )
+    certify(Operation.CLOSE_DOOR, character.index)
+
+
 def _title(key: str) -> str:
     return key.rsplit(".", 1)[-1].replace("_", " ").capitalize()
 
@@ -199,6 +283,8 @@ _OPERATION_LABELS = {
     Operation.CREATURE_SPECIES.value: "Species noted",
     Operation.DECLINE_REACTION.value: "Holds back",
     Operation.CREATURE_MOVE.value: "Moves",
+    Operation.READY.value: "Readies an action",
+    Operation.CLOSE_DOOR.value: "Shuts the door",
 }
 
 
@@ -285,6 +371,7 @@ class D20RulesSystemAdapter:
             Operation.CREATURE_ATTACK.value,
             Operation.DECLINE_REACTION.value,
             Operation.WEAPON_ATTACK.value,
+            Operation.CLOSE_DOOR.value,
         ):
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
@@ -315,6 +402,12 @@ class D20RulesSystemAdapter:
             return
         if proposal.operation == Operation.CREATURE_MOVE.value:
             _move_subject(proposal, subjects or {})
+            return
+        if proposal.operation == Operation.READY.value:
+            _ready_selection(proposal, character)
+            return
+        if proposal.operation == Operation.CLOSE_DOOR.value:
+            _door_selection(proposal, character)
             return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
@@ -589,6 +682,67 @@ class D20RulesSystemAdapter:
         if proposal.operation in _ENCOUNTER:
             return self._resolve_encounter(
                 proposal, character, dice_service, gm_cheating, subjects or {}
+            )
+        if proposal.operation == Operation.READY.value:
+            _ready_selection(proposal, character)
+            assert character.index is not None and proposal.ready is not None
+            certificate = certify(Operation.READY, character.index)
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=json.dumps(
+                    {
+                        "operation": proposal.operation,
+                        "certificate": certificate.as_json(),
+                        "ready": proposal.ready.model_dump(mode="json"),
+                    },
+                    sort_keys=True,
+                ),
+                total=0,
+                outcome="undetermined",
+                sheet_effects=(),
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+                readied=proposal.ready,
+            )
+        if proposal.operation == Operation.CLOSE_DOOR.value:
+            _door_selection(proposal, character)
+            assert character.index is not None
+            held = (
+                None
+                if coordination is None or coordination.encounter is None
+                else coordination.encounter.readied_by(
+                    SubjectReference(kind="character", subject_id=character.subject_id)
+                )
+            )
+            if held is None or held.response.door_id is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    "close_door shuts the door of a Ready the character holds",
+                )
+            certificate = certify(Operation.CLOSE_DOOR, character.index)
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=json.dumps(
+                    {
+                        "operation": proposal.operation,
+                        "certificate": certificate.as_json(),
+                        "reaction_to": proposal.reaction_to,
+                        "door": held.response.door_id,
+                    },
+                    sort_keys=True,
+                ),
+                total=0,
+                outcome="undetermined",
+                sheet_effects=(),
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+                door_closed=held.response.door_id,
             )
         if proposal.operation == Operation.DECLINE_REACTION.value:
             reactor = _decline_subject(proposal, character, subjects or {})

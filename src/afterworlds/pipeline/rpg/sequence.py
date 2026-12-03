@@ -64,6 +64,7 @@ from afterworlds.models.rpg import (
     PhysicalAggregateRollSubmission,
     RawPlayerRollSubmission,
     ReadyActionResolutionBundle,
+    ReadySelection,
     ResolvedAdjudicationRecord,
     ResolvedSequenceStep,
     RollEventPayload,
@@ -134,6 +135,14 @@ __all__ = [
     "UnresolvedSequence",
     "audit_rows",
 ]
+
+
+def _ready_checked_before(selection: ReadySelection) -> None:
+    """The Ready check of a sequence prepared again (issue #211 M2c): its
+    Ready was checked on the scene's map when the sequence began, and while
+    a sequence is open no other Turn runs, so no map update moves under it."""
+    del selection
+
 
 #: What produced an event: the adapter version (ADR-015b 15b-34 provenance).
 _PROVENANCE = f"d20_rules_system_adapter/{ADAPTER_VERSION}"
@@ -982,7 +991,11 @@ class ActionResolutionService:
             )
         try:
             prepared = self._adjudication.prepare_turn(
-                story_id, sheet, list(plan.proposals), delivered=plan.delivered
+                story_id,
+                sheet,
+                list(plan.proposals),
+                delivered=plan.delivered,
+                ready_check=_ready_checked_before,
             )
         except AdjudicationPassError as exc:
             raise ActionSequenceStateConflictError(
