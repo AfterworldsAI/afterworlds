@@ -137,6 +137,16 @@ __all__ = [
 ]
 
 
+def _ends(continuation: MoveContinuation | None) -> frozenset[str]:
+    """The paused move's triggers on its last square (issue #211 M2c): a
+    creature's Ready there asks no "keep going?", as nothing is left to go
+    along."""
+    if continuation is None:
+        return frozenset()
+    last = len(continuation.travelled) - 1
+    return frozenset(t for t, step in continuation.triggers if step == last)
+
+
 def _ready_checked_before(selection: ReadySelection) -> None:
     """The Ready check of a sequence prepared again (issue #211 M2c): its
     Ready was checked on the scene's map when the sequence began, and while
@@ -800,7 +810,9 @@ class ActionResolutionService:
         continuation, stopped_by = plan.continuation, due
         if continuation is not None and due is None:
             mover = SubjectReference(kind="character", subject_id=identity[1])
-            stopped_by = reactions.stopped_by(records, mover, _kept(events))
+            stopped_by = reactions.stopped_by(
+                records, mover, _kept(events), _ends(continuation)
+            )
         return Delivery(
             bundle,
             records,
@@ -1064,6 +1076,7 @@ class ActionResolutionService:
                 records,
                 delivered=plan.delivered,
                 unreached=frozenset(plan.unreached),
+                ends=_ends(plan.continuation),
             )
         except PlayerInputRequired as exc:
             pause = exc

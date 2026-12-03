@@ -178,6 +178,7 @@ _WITH_MOVES = frozenset(
         _MOVE,
         Operation.CREATURE_ATTACK.value,
         Operation.CREATURE_SAVE_EFFECT.value,
+        _READY,
         "begin_turn",
         "end_turn",
         "end_encounter",
@@ -196,10 +197,15 @@ def _coordinated(proposal: RollProposal) -> bool:
 
 
 def readied_action(sel: ReadySelection, character_id: UUID) -> ReadiedAction:
-    """The Ready *sel* names, held by the acting character, whose subject is
-    *character_id* (issue #211 M2c)."""
+    """The Ready *sel* names (issue #211 M2c): held by its ``holder``, a
+    creature the GameMaster controls, or else by the acting character, whose
+    subject is *character_id*."""
     return ReadiedAction(
-        reactor=SubjectReference(kind="character", subject_id=character_id),
+        reactor=(
+            SubjectReference(kind="character", subject_id=character_id)
+            if sel.holder is None
+            else SubjectReference(kind="creature", subject_id=sel.holder.subject_id)
+        ),
         trigger=ReadyTrigger(
             squares=sel.squares,
             by=(
@@ -211,6 +217,7 @@ def readied_action(sel: ReadySelection, character_id: UUID) -> ReadiedAction:
         response=ReadyResponse(
             kind=sel.response,
             weapon_item_id=sel.weapon_item_id,
+            entry=sel.entry,
             door_id=sel.door_id,
         ),
     )
@@ -661,11 +668,13 @@ def _lapses(
     records: list[ResolvedAdjudicationRecord],
     mover: TurnCharacter,
     kept: frozenset[int] = frozenset(),
+    ends: frozenset[str] = frozenset(),
 ) -> bool:
     """Whether *proposal*, a Reaction decision or the mover's end_turn in a
     Turn whose move triggered one, lapses: an earlier Opportunity Attack
     changed the mover, so the move stopped before reaching it. *kept* are
-    the operations after which the Sojourner chose to keep going."""
+    the operations after which the Sojourner chose to keep going; *ends*
+    the triggers on the move's last square, which stop nothing."""
     if not (_coordinated(proposal) and proposal.operation != "begin_turn"):
         return False
     if proposal.operation == _READY:
@@ -673,7 +682,7 @@ def _lapses(
     if proposal.operation in _ENCOUNTER_OPERATIONS:
         return False
     ref = SubjectReference(kind="character", subject_id=mover.subject_id)
-    return reactions.stopped_by(records, ref, kept) is not None
+    return reactions.stopped_by(records, ref, kept, ends) is not None
 
 
 def _paused_offer(
@@ -1247,7 +1256,13 @@ class RpgAdjudicationPassService:
         )
         if triggers:
             return self._interrupted(
-                usage, prepared, session_state, dice_service, mover, sequences
+                usage,
+                prepared,
+                session_state,
+                dice_service,
+                mover,
+                sequences,
+                frozenset(t.trigger_id for t in triggers if t.last),
             )
         if not sequences:
             records: list[ResolvedAdjudicationRecord] = []
@@ -1361,8 +1376,10 @@ class RpgAdjudicationPassService:
         dice_service: DiceService,
         mover: SubjectReference,
         sequences: bool,
+        ends: frozenset[str] = frozenset(),
     ) -> AdjudicationPassResult:
-        """A Turn whose move triggered Opportunity Attacks.
+        """A Turn whose move triggered Opportunity Attacks, or a creature's
+        readied attack (issue #211 M2c).
 
         Its Reaction decisions resolve in trigger order with creature dice.
         Two things can pause it for the Sojourner (issue #211 M2b2): an
@@ -1390,7 +1407,7 @@ class RpgAdjudicationPassService:
         }
         try:
             views = self.resolve_turn(
-                prepared, session_state.gm_cheating, dice, records
+                prepared, session_state.gm_cheating, dice, records, ends=ends
             )
         except PlayerInputRequired as pause:
             assert isinstance(dice, SequenceDice)  # only a sequence pauses
@@ -1440,7 +1457,7 @@ class RpgAdjudicationPassService:
                 **read,
                 "proposals": tuple(records),
                 "writer_views": tuple(views),
-                "stopped_by": reactions.stopped_by(records, mover),
+                "stopped_by": reactions.stopped_by(records, mover, ends=ends),
             }
         )
 
@@ -1639,6 +1656,7 @@ class RpgAdjudicationPassService:
         *,
         delivered: int = 0,
         unreached: frozenset[str] = frozenset(),
+        ends: frozenset[str] = frozenset(),
     ) -> list[WriterAdjudicationView]:
         """Resolve the prepared operations in order; return their Writer
         views. *records* holds what is already resolved: those operations are
@@ -1654,7 +1672,10 @@ class RpgAdjudicationPassService:
 
         *unreached* are the Opportunity Attack triggers a paused move cannot
         reach from where it stands (issue #211 M2b3): their operations lapse
-        before any die, as a later trigger past a stop does."""
+        before any die, as a later trigger past a stop does. *ends* are the
+        triggers on the move's last square (a creature's Ready there, M2c):
+        nothing is left to keep going along, so a hit there asks nothing
+        (ADR-015b 15b-45)."""
         proposals, sheet = prepared.proposals, prepared.sheet
         subjects, openers = prepared.subjects, prepared.openers
         coordination = prepared.coordination
@@ -1738,6 +1759,7 @@ class RpgAdjudicationPassService:
                     operation,
                     frozenset(kept),
                     unreached,
+                    ends,
                 )
                 if document is not None and not skipped:
                     # A Cleave or follow-up attack that is not triggered takes
@@ -1807,7 +1829,8 @@ class RpgAdjudicationPassService:
             if (
                 triggered
                 and reactions.material(record, mover)
-                and reactions.stopped_by(records[:index], mover, frozenset(kept))
+                and proposal.reaction_to not in ends
+                and reactions.stopped_by(records[:index], mover, frozenset(kept), ends)
                 is None
                 and _can_continue(current)
                 and _keep_going(dice_service, proposal, index, current, operation)
@@ -1951,6 +1974,7 @@ class RpgAdjudicationPassService:
         operation: Callable[[int, bool], AbstractContextManager[None]] | None,
         kept: frozenset[int] = frozenset(),
         unreached: frozenset[str] = frozenset(),
+        ends: frozenset[str] = frozenset(),
     ) -> tuple[ResolvedAdjudicationRecord, bool]:
         """One operation's record, and whether it was skipped (an extra
         attack whose trigger did not happen)."""
@@ -1960,7 +1984,7 @@ class RpgAdjudicationPassService:
             # Issue #211 M2b3: the paused move can't reach this trigger from
             # where it stands, so its attack never comes; no die is drawn.
             return self._adapter.not_triggered(proposal, gm_cheating, "lapsed"), True
-        if _lapses(proposal, records, current, kept):
+        if _lapses(proposal, records, current, kept, ends):
             # The move stopped at an earlier Opportunity Attack that changed
             # the mover (issue #211 M2b): no later trigger is reached, and
             # the mover's turn is not ended for them.
@@ -2041,9 +2065,9 @@ class RpgAdjudicationPassService:
             if proposal.encounter is not None:
                 named += list(proposal.encounter.combatants)
             if proposal.ready is not None:
-                # A Ready for one creature names one in this story, read
-                # before the action is spent (issue #211 M2c).
-                named.append(proposal.ready.by)
+                # A Ready for one creature, or held by one, names one in this
+                # story, read before the action is spent (issue #211 M2c).
+                named += [proposal.ready.by, proposal.ready.holder]
             for ref in named:
                 if ref is not None:
                     refs[(ref.kind, str(ref.subject_id))] = ref

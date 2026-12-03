@@ -332,29 +332,43 @@ def costs(
     if operation == Operation.CREATURE_MOVE.value:
         return _move_costs(proposal, subjects, document)
     if operation == Operation.READY.value:
-        return _ready_costs(actor, document)
+        return _ready_costs(proposal, actor, subjects, document)
     # A readied door response spends the Reaction, which the coordination
     # records (issue #211 M2c), not an action.
     return []
 
 
-def _ready_costs(actor: TurnCharacter, document: TurnCoordination) -> list[Use]:
-    """Readying (issue #211 M2c, ``glossary.ready``): the acting character's
-    action, on its own active turn, when it can take actions."""
-    by = _ref(actor)
+def _ready_costs(
+    proposal: RollProposal,
+    actor: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+    document: TurnCoordination,
+) -> list[Use]:
+    """Readying (issue #211 M2c, ``glossary.ready``): the holder's action,
+    on its own active turn, when it can take actions. The holder is the
+    creature the Ready names, or else the acting character."""
+    holder = None if proposal.ready is None else proposal.ready.holder
+    subject: TurnSubject | None = actor
+    if holder is not None:
+        subject = subjects.get((holder.kind, str(holder.subject_id)))
+        if subject is None:
+            raise _refuse(RefusalKind.MISSING_STATE, "the Ready's holder was not read")
+    assert subject is not None  # noqa: S101 — the actor, or read above
+    by = _ref(subject)
+    noun = "character" if holder is None else "creature"
     active = document.active
     if active is None or active.subject != by:
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
-            "a character readies an action with its own action, on its turn",
+            f"a {noun} readies an action with its own action, on its turn",
         )
     from afterworlds.pipeline.rpg.conditions import cannot_act
 
-    blocked = cannot_act(actor)
+    blocked = cannot_act(subject)
     if blocked:
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
-            f"the character cannot take actions ({blocked})",
+            f"the {noun} cannot take actions ({blocked})",
         )
     return [Use(by, ACTION)]
 

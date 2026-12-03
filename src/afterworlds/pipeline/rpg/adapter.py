@@ -39,6 +39,7 @@ from afterworlds.models.rpg import (
     CreatureMoveRef,
     EncounterEvent,
     ReactionRef,
+    ReadySelection,
     ResolvedAdjudicationRecord,
     RollProposal,
     SheetEffect,
@@ -192,11 +193,16 @@ _OTHER_SELECTIONS = (
 )
 
 
-def _ready_selection(proposal: RollProposal, character: TurnCharacter) -> None:
+def _ready_selection(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> None:
     """A ``ready`` (issue #211 M2c, ADR-015b 15b-38, 15b-43): the acting
     character readies a weapon attack with a weapon it carries, or shutting
-    a door; its squares and door are checked on the map by the service, and
-    the action it costs by the economy."""
+    a door; a creature the GameMaster controls (its ``holder``) readies one
+    of its printed attacks. Squares and door are checked on the map by the
+    service, and the action it costs by the economy."""
     sel = proposal.ready
     if sel is None:
         raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, "ready names no Ready")
@@ -207,14 +213,18 @@ def _ready_selection(proposal: RollProposal, character: TurnCharacter) -> None:
             RefusalKind.INVALID_SELECTION,
             "ready names its trigger and response only",
         )
+    if character.index is None:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE, "the acting character was not read"
+        )
+    if sel.holder is not None:
+        _creature_ready(sel, subjects)
+        certify(Operation.READY, character.index)
+        return
     if sel.by is not None and sel.by.kind != "creature":
         raise AdjudicationRefusal(
             RefusalKind.INVALID_SELECTION,
             "a Ready's trigger names a creature the GameMaster controls",
-        )
-    if character.index is None:
-        raise AdjudicationRefusal(
-            RefusalKind.MISSING_STATE, "the acting character was not read"
         )
     certify(Operation.READY, character.index)
     if sel.weapon_item_id is not None:
@@ -236,6 +246,36 @@ def _ready_selection(proposal: RollProposal, character: TurnCharacter) -> None:
                 RefusalKind.INVALID_SELECTION,
                 "the readied attack's weapon has no ammunition left to fire",
             )
+
+
+def _creature_ready(
+    sel: ReadySelection, subjects: dict[tuple[str, str], TurnSubject]
+) -> None:
+    """A creature's Ready (issue #211 M2c): one of its printed attacks that
+    an Opportunity Attack could be made with, melee or ranged, executed
+    here with a use left, and a trigger naming someone other than itself.
+    Its readied door is not executed yet."""
+    from afterworlds.pipeline.rpg.reactions import readied_entry
+
+    assert sel.holder is not None  # noqa: S101 — the caller checked
+    holder = subjects.get((sel.holder.kind, str(sel.holder.subject_id)))
+    if not isinstance(holder, TurnCreature):
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE, "the creature holding the Ready was not read"
+        )
+    if sel.by is not None and sel.by == sel.holder:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "a creature's Ready is set off by someone other than itself",
+        )
+    if sel.response == "close_door":
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "a creature readying to shut a door is not executed yet; it can "
+            "ready one of its attacks",
+        )
+    assert sel.entry is not None  # noqa: S101 — the selection validated it
+    readied_entry(holder, sel.entry)
 
 
 def _door_selection(proposal: RollProposal, character: TurnCharacter) -> None:
@@ -404,7 +444,7 @@ class D20RulesSystemAdapter:
             _move_subject(proposal, subjects or {})
             return
         if proposal.operation == Operation.READY.value:
-            _ready_selection(proposal, character)
+            _ready_selection(proposal, character, subjects or {})
             return
         if proposal.operation == Operation.CLOSE_DOOR.value:
             _door_selection(proposal, character)
@@ -684,7 +724,7 @@ class D20RulesSystemAdapter:
                 proposal, character, dice_service, gm_cheating, subjects or {}
             )
         if proposal.operation == Operation.READY.value:
-            _ready_selection(proposal, character)
+            _ready_selection(proposal, character, subjects or {})
             assert character.index is not None and proposal.ready is not None
             certificate = certify(Operation.READY, character.index)
             return ResolvedAdjudicationRecord(

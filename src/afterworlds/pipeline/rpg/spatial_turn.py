@@ -103,11 +103,15 @@ from afterworlds.pipeline.rpg.movement import (
     walk,
 )
 from afterworlds.pipeline.rpg.reactions import (
+    READY_PREFIX,
     OpportunityTrigger,
     creature_tokens,
+    entries_into,
     gap_ft,
+    in_order,
     opportunity_triggers,
     ready_trigger_id,
+    ready_triggers,
     sees_at,
     trigger_id,
 )
@@ -467,7 +471,8 @@ class SpatialTurnService:
             creatures[token_id] = read
         kind, subject_id = scene.mover.roller
         mover = load(story_id, SubjectRef(kind=kind, subject_id=UUID(subject_id)))  # type: ignore[arg-type]
-        return opportunity_triggers(
+        opened = opened_doors(w)
+        attacks = opportunity_triggers(
             scene.truth,
             mover_token=scene.mover.profile.token_id,
             mover=mover,
@@ -475,8 +480,21 @@ class SpatialTurnService:
             disengage=scene.intent.disengage,
             document=document,
             creatures=creatures,
-            opened=opened_doors(w),
+            opened=opened,
         )
+        # Issue #211 M2c: a creature's Ready the move sets off as it enters
+        # the squares readied for, which Disengage doesn't stop.
+        readied = ready_triggers(
+            scene.truth,
+            mover_token=scene.mover.profile.token_id,
+            mover_ref=SubjectReference(kind=kind, subject_id=UUID(subject_id)),  # type: ignore[arg-type]
+            mover=mover,
+            travelled=travelled,
+            document=document,
+            creatures=creatures,
+            opened=opened,
+        )
+        return in_order(attacks + readied, document)
 
     @staticmethod
     def route_text(scene: SceneTurn, triggers: tuple[OpportunityTrigger, ...]) -> str:
@@ -488,12 +506,15 @@ class SpatialTurnService:
                 "mover": scene.mover.profile.token_id,
                 "route": [coords.label(s) for s in scene.intent.route],
                 "note": (
-                    "This move triggers the Opportunity Attacks below. Decide "
-                    "each: its reactor's creature_attack with reaction_to, or "
-                    "decline_reaction. After one that hits, the Sojourner "
-                    "chooses whether to keep going; if they stop, the move "
-                    "ends at its interruption_point. A creature takes at most "
-                    "one of its triggers; once it takes one, its later ones need no "
+                    "This move triggers the Opportunity Attacks and readied "
+                    "attacks below, in the order they come. Decide each: its "
+                    "reactor's creature_attack with reaction_to (a readied "
+                    "attack with its readied entry, at one of its range "
+                    "bands), or decline_reaction (a declined Ready still "
+                    "holds). After one that hits, the Sojourner chooses "
+                    "whether to keep going; if they stop, the move ends at "
+                    "its interruption_point. A creature takes at most one of "
+                    "its triggers; once it takes one, its later ones need no "
                     "decision."
                 ),
                 "opportunity_attacks": [t.ledger() for t in triggers],
@@ -509,11 +530,17 @@ class SpatialTurnService:
         stop: OpportunityTrigger | tuple[int, str] | None = None,
     ) -> MoveOutcome | None:
         """Resolve the intended move against the true scene; ``None`` when
-        the Turn has no move. *stop* is the Opportunity Attack that changed
-        the mover: the move ends at its interruption point (or a travelled
-        index and the reason it ends there)."""
+        the Turn has no move. *stop* is the trigger whose attack changed the
+        mover: the move ends at its interruption point (or a travelled index
+        and the reason it ends there). A Ready's stop comes as the mover
+        enters the square, before any door it opens from there; one on the
+        move's last square stops nothing, as the move ends there anyway."""
         if scene.intent is None or scene.mover is None:
             return None
+        on_entry = False
+        if isinstance(stop, OpportunityTrigger):
+            on_entry = stop.on_entry
+            stop = None if stop.last else (stop.step, stop.trigger_id)
         return resolve(
             scene.truth,
             scene.player,
@@ -523,11 +550,8 @@ class SpatialTurnService:
             dice=dice,
             roller=scene.mover.roller,
             revision=scene.revision.revision,
-            stop=(
-                (stop.step, stop.trigger_id)
-                if isinstance(stop, OpportunityTrigger)
-                else stop
-            ),
+            stop=stop,
+            on_entry=on_entry,
         )
 
     @staticmethod
@@ -586,27 +610,32 @@ class SpatialTurnService:
         scene: SceneTurn,
         legs: tuple[tuple[Mover, int | None, str], ...],
         carried: tuple[int, int] = (0, 0),
-    ) -> tuple[tuple[tuple[SceneTurn, MoveOutcome], ...], int, tuple[int, int]]:
+    ) -> tuple[tuple[tuple[SceneTurn, MoveOutcome], ...], int, tuple[int, int], int]:
         """The rest of a paused move (issue #211 M2b2), walked leg by leg,
-        how many of its squares the mover left, and what the move carried at
-        the last interruption point it reached.
+        how many of its squares the mover left, what the move carried at
+        the last interruption point it reached, and the index on the rest of
+        the square it ended on.
 
         *scene* holds the rest as its intent. Each leg is the mover as it
         stands for that leg, the index on the rest's route where the leg
         ends (``None``: the route's end) and what ends it there. A leg ends
         at a later attack's interruption point: the mover is priced as it
-        stood before that attack. The attack happens only if the mover could
-        then take the step that leaves the reach; if so, the next leg is
-        priced with its effects (a hit that left them Prone crawls on from
-        there, not before). A leg that ends short (out of movement, a fall
+        stood before that attack. An Opportunity Attack happens only if the
+        mover could then take the step that leaves the reach; a readied
+        attack (issue #211 M2c), named by its trigger id, happens as the
+        mover enters the square. Either way the next leg is priced with its
+        effects (a hit that left them Prone crawls on from there, not
+        before). A leg that ends short (out of movement, a fall
         ahead, a square it can't end on), or an attack whose step the mover
         can't take, ends the walk. Each leg's scene is the map after the
         legs before it, so each stages on the last.
 
         The count is of the rest's squares the mover stepped off, so a
-        later attack at index *i* on the rest happened if ``i`` is below
-        it. *carried* is what the move carried at the pause (doors opened,
-        squares on foot toward a run-up); each leg carries it on, and the
+        later Opportunity Attack at index *i* on the rest happened if ``i``
+        is below it; a later Ready at *i* happened if ``i`` is at most the
+        square it ended on. *carried* is what the move carried at the pause
+        (doors opened, squares on foot toward a run-up); each leg carries it
+        on, and the
         carry at the last interruption point reached is returned (*carried*
         itself when none was)."""
         assert scene.intent is not None  # noqa: S101 — the caller prepared it
@@ -615,6 +644,7 @@ class SpatialTurnService:
         spent = 0
         offset = 0
         left = 0
+        reached = 0
         out: list[tuple[SceneTurn, MoveOutcome]] = []
         current = scene
         for mover, end, why in legs:
@@ -634,7 +664,7 @@ class SpatialTurnService:
             if outcome is None or outcome.status == "refused":
                 break
             spent += outcome.movement_spent_ft
-            left = offset + _steps_along(leg_route, outcome.travelled)
+            left = reached = offset + _steps_along(leg_route, outcome.travelled)
             if stop is None or outcome.final_square != leg_route[stop]:
                 out.append((leg, outcome))
                 break
@@ -649,20 +679,25 @@ class SpatialTurnService:
                     check_end=False,
                 ).carry
             )
-            # The attack here comes only as the mover leaves the reach, so
-            # only if, as it stood before the attack, it can go on past this
-            # square along the rest (a jump with its landing, a step through
-            # an ally's space, its run-up kept).
-            cannot = _cannot_step(
-                replace(
-                    current,
-                    mover=replace(
-                        mover,
-                        profile=replace(
-                            mover.profile, spent_ft=mover.profile.spent_ft + spent
+            # A readied attack here came as the mover entered the square
+            # (issue #211 M2c). An Opportunity Attack comes only as it
+            # leaves the reach, so only if, as it stood before the attack, it
+            # can go on past this square along the rest (a jump with its
+            # landing, a step through an ally's space, its run-up kept).
+            cannot = (
+                None
+                if why.startswith(READY_PREFIX)
+                else _cannot_step(
+                    replace(
+                        current,
+                        mover=replace(
+                            mover,
+                            profile=replace(
+                                mover.profile, spent_ft=mover.profile.spent_ft + spent
+                            ),
                         ),
-                    ),
-                    intent=replace(intent, route=leg_route[stop:], carried=carried),
+                        intent=replace(intent, route=leg_route[stop:], carried=carried),
+                    )
                 )
             )
             if cannot is not None:
@@ -670,8 +705,9 @@ class SpatialTurnService:
                 break
             out.append((leg, outcome))
             left = offset + stop + 1
+            reached = offset + stop
             offset += stop
-        return tuple(out), left, carried
+        return tuple(out), left, carried, reached
 
     def scene_after(self, scene: SceneTurn, outcome: MoveOutcome) -> SceneTurn:
         """*scene* as *outcome* leaves the map: its updates applied, in
@@ -700,9 +736,10 @@ class SpatialTurnService:
         self, scene: SceneTurn, continuation: MoveContinuation, mover: Mover
     ) -> tuple[str, ...]:
         """The later triggers of a paused move (issue #211 M2b3) the mover
-        can't reach from its pause, as it now stands: those whose step it
-        could not leave walking on along the rest. Their attacks never come,
-        so they lapse before any die is drawn.
+        can't reach from its pause, as it now stands: the Opportunity
+        Attacks whose step it could not leave walking on along the rest, and
+        the Readies whose square it could not enter (M2c). Their attacks
+        never come, so they lapse before any die is drawn.
 
         *scene* is the map with the mover at the pause; *mover* is priced
         after the attacks so far, with the movement it has spent. This holds
@@ -715,9 +752,9 @@ class SpatialTurnService:
         rest = tuple(
             coords.parse(t) for t in continuation.travelled[continuation.paused_at :]
         )
-        left = 0
+        left = reached = 0
         if len(rest) >= 2:
-            _, left, _ = self.walk_on(
+            _, left, _, reached = self.walk_on(
                 replace(scene, intent=replace(scene.intent, route=rest)),
                 ((mover, None, ""),),
                 continuation.carried,
@@ -727,7 +764,7 @@ class SpatialTurnService:
             for trigger, step in continuation.triggers
             if trigger != continuation.paused_by
             and step >= paused
-            and step - continuation.paused_at >= left
+            and not happened(trigger, step - continuation.paused_at, left, reached)
         )
 
     @staticmethod
@@ -991,6 +1028,13 @@ class SpatialTurnService:
                         characters,
                         creature,
                     )
+                _creature_readies_met(
+                    token,
+                    creature,
+                    outcome.travelled,
+                    document,
+                    [r for r in reactors if r not in characters],
+                )
                 readied = self._ready_pause(
                     truth,
                     known,
@@ -1196,7 +1240,7 @@ class SpatialTurnService:
                 continue
             if not _can_react(document, ref, subject):
                 continue
-            entries = _entries(mover, outcome.travelled, held.trigger.squares)
+            entries = entries_into(mover, outcome.travelled, held.trigger.squares)
             if entries:
                 candidates.append((reactor, ref, subject, held, entries))
         if not candidates:
@@ -1484,27 +1528,45 @@ OUT_OF_MOVEMENT = "out_of_movement"
 FALL_DEFERRED = "deferred:fall"
 
 
-def _entries(
-    mover: Token, travelled: tuple[Square, ...], labels: tuple[str, ...]
-) -> list[int]:
-    """Each step of *travelled*, in order, at which *mover*'s squares enter
-    the squares *labels* name from outside them."""
-    wanted: set[Square] = set()
-    for label in labels:
-        try:
-            wanted.add(coords.parse(label))
-        except ValueError:
+def _creature_readies_met(
+    mover: Token,
+    creature: TurnCreature,
+    travelled: tuple[Square, ...],
+    document: TurnCoordination,
+    reactors: list[tuple[Token, SubjectReference, TurnSubject]],
+) -> None:
+    """Refuse a GameMaster creature's route that enters the squares another
+    creature, on another side, readied an attack for (issue #211 M2c): one
+    creature the GameMaster controls reacting to another's move is not
+    executed yet, so it is refused rather than passed over."""
+    encounter = document.encounter
+    if encounter is None or not encounter.readied:
+        return
+    moving = SubjectReference(kind="creature", subject_id=creature.subject_id)
+    for token, ref, _ in reactors:
+        held = encounter.readied_by(ref)
+        if held is None or token.side == mover.side:
             continue
+        if held.trigger.by is not None and held.trigger.by != moving:
+            continue
+        if entries_into(mover, travelled, held.trigger.squares):
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{mover.token_id}'s route enters the squares {token.token_id} "
+                "readied an attack for, and one creature's Ready set off by "
+                "another's move is not executed yet; choose a route that "
+                "stays out of them",
+            )
 
-    def inside(square: Square) -> bool:
-        placed = mover.model_copy(update={"square": square})
-        return bool(wanted & set(token_squares(placed)))
 
-    return [
-        step
-        for step in range(1, len(travelled))
-        if inside(travelled[step]) and not inside(travelled[step - 1])
-    ]
+def happened(trigger_id: str, at: int, left: int, reached: int) -> bool:
+    """Whether the trigger *trigger_id* at index *at* on a paused move's rest
+    came, given :meth:`SpatialTurnService.walk_on`'s count of the squares
+    the mover left and the square it ended on: an Opportunity Attack as the
+    mover leaves its square, a Ready (issue #211 M2c) as it enters it."""
+    if trigger_id.startswith(READY_PREFIX):
+        return at <= reached
+    return at < left
 
 
 def _steps_along(route: tuple[Square, ...], travelled: tuple[Square, ...]) -> int:
@@ -1562,6 +1624,9 @@ def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome 
             roller=mover.roller,
             revision=scene.revision.revision,
             stop=at,
+            # A Ready stops the mover as it enters the square (issue #211
+            # M2c), before any door it would open from there.
+            on_entry=at is not None and at[1].startswith(READY_PREFIX),
         )
 
     route, at = intent.route, stop
@@ -1660,6 +1725,7 @@ __all__ = [
     "RouteRefused",
     "SceneTurn",
     "SpatialTurnService",
+    "happened",
     "mover_from_token_ref",
     "outcome_text",
     "price_character",

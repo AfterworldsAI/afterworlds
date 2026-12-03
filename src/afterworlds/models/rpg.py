@@ -305,26 +305,41 @@ class CreatureMoveSelection(BaseModel):
 
 
 class ReadySelection(BaseModel):
-    """What the GameMaster names when the Sojourner's character readies an
-    action on its own encounter turn (issue #211 M2c, ADR-015b 15b-43): the
-    squares of the scene's map a creature entering triggers it (``by``: only
-    that creature), and the response, an attack with a weapon the character
-    carries or shutting an open door. Identities only: code checks the
-    squares and door on the map, spends the action and holds the Ready until
-    the start of the character's next turn."""
+    """What the GameMaster names when a combatant readies an action on its
+    own encounter turn (issue #211 M2c, ADR-015b 15b-43): the squares of the
+    scene's map a creature entering triggers it (``by``: only that one), and
+    the response. The Sojourner's character (``holder`` left out) readies an
+    attack with a weapon it carries or shutting an open door; a creature the
+    GameMaster controls (``holder``) readies one of its printed attack
+    entries (``entry``). Identities only: code checks the squares, door and
+    entry, spends the holder's action and holds the Ready until the start of
+    its next turn."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     squares: tuple[str, ...] = Field(min_length=1)
     by: SubjectRef | None = None
+    holder: SubjectRef | None = None
     response: Literal["attack", "close_door"]
     weapon_item_id: UUID | None = None
+    entry: str | None = Field(default=None, min_length=1)
     door_id: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def _one_response(self) -> Self:
-        if (self.response == "attack") != (self.weapon_item_id is not None):
-            raise ValueError("a readied attack names its weapon, and only it does")
+        if self.holder is not None and self.holder.kind != "creature":
+            raise ValueError("a Ready's holder, when named, is a creature")
+        attack = self.response == "attack"
+        creature = self.holder is not None
+        if (attack and not creature) != (self.weapon_item_id is not None):
+            raise ValueError(
+                "the Sojourner's character readies an attack with its weapon, "
+                "and only it names one"
+            )
+        if (attack and creature) != (self.entry is not None):
+            raise ValueError(
+                "a creature readies an attack with its entry, and only it names one"
+            )
         if (self.response == "close_door") != (self.door_id is not None):
             raise ValueError("a readied door names its door, and only it does")
         return self
