@@ -1119,6 +1119,31 @@ CASES["creature_skills.skills.usual-ability"] = (
     ),
 )
 
+
+#: Schema 23 (#211 M2b3c, raw candidate C10): hover on a walking Speed, a
+#: speed under two conditions, a spell level past 9 and a capitalized form
+#: name, each beside the shape the source prints.
+def _speed(**fields: object) -> object:
+    return fact_from_payload({"family": "creature_speed", **fields})
+
+
+CASES["creature_speed.hover.fly-only"] = (
+    _speed(mode="walk", feet=60, hover=True),
+    _speed(mode="fly", feet=60, hover=True),
+)
+CASES["creature_speed.condition.at-most-one"] = (
+    _speed(mode="fly", feet=40, variant="wasp", minimum_spell_level=4),
+    _speed(mode="fly", feet=40, variant="wasp"),
+)
+CASES["creature_speed.minimum_spell_level.spell-level"] = (
+    _speed(mode="fly", feet=60, minimum_spell_level=10),
+    _speed(mode="fly", feet=60, minimum_spell_level=4),
+)
+CASES["creature_speed.form+variant.lowercase-name"] = (
+    _speed(mode="walk", feet=40, form="Wolf"),
+    _speed(mode="walk", feet=40, form="wolf"),
+)
+
 for _case in _SCHEMA_19_CASES:
     CASES[_case["id"]] = (
         _schema_19_refused(_case)[0],
