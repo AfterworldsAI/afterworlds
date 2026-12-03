@@ -77,7 +77,13 @@ def _gate(state: str = "open") -> Feature:
     )
 
 
-def _yard(goblin: TurnCreature, *, at: Square = BESIDE, gate: str = "open") -> Snapshot:
+def _yard(
+    goblin: TurnCreature,
+    *,
+    at: Square = BESIDE,
+    gate: str = "open",
+    dark: bool = False,
+) -> Snapshot:
     snap = fixture.build(
         fixture.FixtureRefs(
             hero_ref=f"character:{HERO.subject_id}",
@@ -85,8 +91,13 @@ def _yard(goblin: TurnCreature, *, at: Square = BESIDE, gate: str = "open") -> S
         ),
         with_hidden=False,
     )
+    areas = tuple(
+        a.model_copy(update={"indoors": True}) if dark and a.area_id == "yard" else a
+        for a in snap.areas
+    )
     return snap.model_copy(
         update={
+            "areas": areas,
             "features": (*snap.features, _gate(gate)),
             "tokens": tuple(
                 (
@@ -132,9 +143,10 @@ def _triggers(
     at: Square = BESIDE,
     gate: str = "open",
     travelled: tuple[Square, ...] = WALK,
+    dark: bool = False,
 ) -> tuple[Any, ...]:
     return ready_triggers(
-        _yard(goblin, at=at, gate=gate),
+        _yard(goblin, at=at, gate=gate, dark=dark),
         mover_token=fixture.HERO,
         mover_ref=_ref(HERO),
         mover=HERO,
@@ -176,6 +188,19 @@ def test_a_shut_door_can_t_be_shut_as_the_mover_enters() -> None:
 def test_a_door_out_of_the_creature_s_reach_never_fires() -> None:
     goblin = _creature(GOBLIN_TEMPLATE, hp=10)
     assert _triggers(goblin, at=(6, 8)) == ()
+
+
+def test_a_door_that_can_t_be_shut_is_passed_over_before_any_darkness() -> None:
+    # Codex round 1: a door shut, or out of the creature's reach, can't be
+    # shut whatever the creature sees, so a dark yard doesn't refuse the move.
+    goblin = _creature(GOBLIN_TEMPLATE, hp=10)
+    assert _triggers(goblin, gate="closed", dark=True) == ()
+    assert _triggers(goblin, at=(6, 8), dark=True) == ()
+    # One it could shut still turns on whether it sees the mover there.
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _triggers(goblin, dark=True)
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert "E8" in str(caught.value)
 
 
 def test_a_spent_reaction_sets_off_nothing() -> None:

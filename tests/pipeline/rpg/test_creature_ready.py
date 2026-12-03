@@ -95,14 +95,21 @@ def _held(
     return doc
 
 
-def _yard(hero: TurnCharacter, goblin: TurnCreature) -> Snapshot:
-    return fixture.build(
+def _yard(hero: TurnCharacter, goblin: TurnCreature, *, dark: bool = False) -> Snapshot:
+    snap = fixture.build(
         fixture.FixtureRefs(
             hero_ref=f"character:{hero.subject_id}",
             goblin_ref=f"creature:{goblin.subject_id}",
         ),
         with_hidden=False,
     )
+    if not dark:
+        return snap
+    areas = tuple(
+        a.model_copy(update={"indoors": True}) if a.area_id == "yard" else a
+        for a in snap.areas
+    )
+    return snap.model_copy(update={"areas": areas})
 
 
 def _triggers(
@@ -110,9 +117,11 @@ def _triggers(
     goblin: TurnCreature,
     document: TurnCoordination,
     travelled: tuple[Square, ...] = WALK,
+    *,
+    dark: bool = False,
 ) -> tuple[Any, ...]:
     return ready_triggers(
-        _yard(hero, goblin),
+        _yard(hero, goblin, dark=dark),
         mover_token=fixture.HERO,
         mover_ref=_ref(hero),
         mover=hero,
@@ -303,6 +312,14 @@ def test_a_ready_on_the_move_s_last_square_is_marked_last() -> None:
 def test_a_melee_ready_out_of_reach_never_fires() -> None:
     hero, goblin = _attacker(CLUB), _creature(GOBLIN_TEMPLATE, hp=10)
     assert _triggers(hero, goblin, _held(hero, goblin, ("D7",), "Scimitar")) == ()
+    # Codex round 1 on #226: out of reach it can't land whatever the goblin
+    # sees, so a dark yard doesn't refuse the move.
+    doc = _held(hero, goblin, ("D7",), "Scimitar")
+    assert _triggers(hero, goblin, doc, dark=True) == ()
+    # A shot it could make still turns on whether it sees the mover.
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _triggers(hero, goblin, _held(hero, goblin, ("D7",)), dark=True)
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
 
 
 def test_a_ready_for_another_creature_is_not_set_off_by_the_hero() -> None:

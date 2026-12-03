@@ -1340,24 +1340,8 @@ class SpatialTurnService:
         don't see the creature, the readied weapon has no ammunition left to
         fire, the creature is beyond the readied melee weapon's reach or the
         ranged weapon's long range, or the door is out of their reach. A dark
-        square refuses."""
-        sees = sees_at(
-            truth,
-            reactor=reactor,
-            mover_token=mover.token_id,
-            square=square,
-            doors=doors,
-        )
-        if sees is False:
-            return None
-        if sees is None:
-            raise AdjudicationRefusal(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"{mover.token_id} enters the squares {reactor.token_id} "
-                f"readied an action for at {coords.label(square)}, which is "
-                "dark: whether they see it there turns on senses the accepted "
-                "authority leaves untyped",
-            )
+        square refuses, once the response could land there (a response that
+        can't never turns on senses left untyped)."""
         reach = 0
         response = held.response
         if response.kind == "attack":
@@ -1384,6 +1368,23 @@ class SpatialTurnService:
                 truth, response.door_id, reactor, mover, square, doors
             ):
                 return None
+        sees = sees_at(
+            truth,
+            reactor=reactor,
+            mover_token=mover.token_id,
+            square=square,
+            doors=doors,
+        )
+        if sees is False:
+            return None
+        if sees is None:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{mover.token_id} enters the squares {reactor.token_id} "
+                f"readied an action for at {coords.label(square)}, which is "
+                "dark: whether they see it there turns on senses the accepted "
+                "authority leaves untyped",
+            )
         return CharacterPause(
             trigger_id=ready_trigger_id(reactor.token_id, step, square),
             reactor=ref,

@@ -556,6 +556,23 @@ def ready_triggers(
         for step in steps:
             square = travelled[step]
             before = {d for i, d in opened if i < step}
+            # What the Ready can do there is judged before sight, so a
+            # response that can't land (a door shut or out of reach, an
+            # attack out of range) never turns on senses left untyped.
+            gap: int | None = None
+            bands: tuple[str, ...] = ()
+            if door is not None:
+                # Issue #211 M2c: a readied door, shut as the mover enters
+                # the square, if the creature can reach it then.
+                if not can_shut(snap, door, token, moving, square, before):
+                    continue
+            else:
+                assert fact is not None  # noqa: S101 — an attack names its entry
+                gap = _gap(moving, square, token)
+                if gap is not None:
+                    bands = readied_bands(fact, gap)
+                    if not bands:
+                        continue
             sees = sees_at(
                 snap,
                 reactor=token,
@@ -574,10 +591,6 @@ def ready_triggers(
                     "accepted authority leaves untyped",
                 )
             if door is not None:
-                # Issue #211 M2c: a readied door, shut as the mover enters
-                # the square, if the creature can reach it then.
-                if not can_shut(snap, door, token, moving, square, before):
-                    continue
                 found.append(
                     OpportunityTrigger(
                         trigger_id=ready_trigger_id(token_id, step, square),
@@ -596,16 +609,12 @@ def ready_triggers(
                 )
                 continue
             assert fact is not None  # noqa: S101 — an attack names its entry
-            gap = _gap(moving, square, token)
             if gap is None:
                 raise AdjudicationRefusal(
                     RefusalKind.UNSUPPORTED_CAPABILITY,
                     f"how far {token_id} is from the mover at "
                     f"{coords.label(square)} can't be measured",
                 )
-            bands = readied_bands(fact, gap)
-            if not bands:
-                continue
             found.append(
                 OpportunityTrigger(
                     trigger_id=ready_trigger_id(token_id, step, square),
