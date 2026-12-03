@@ -985,17 +985,22 @@ class ReadyTrigger(_Model):
 
 class ReadyResponse(_Model):
     """What a Ready does when its trigger comes (ADR-015b 15b-38): one
-    attack with a weapon the reactor carries, or shutting a door (a typed
-    spatial update)."""
+    attack, with a weapon a character carries (``weapon_item_id``) or one
+    of a creature's printed attack entries (``entry``, issue #211 M2c), or
+    shutting a door (a typed spatial update)."""
 
     kind: Literal["attack", "close_door"]
     weapon_item_id: UUID | None = None
+    entry: str | None = Field(default=None, min_length=1)
     door_id: str | None = None
 
     @model_validator(mode="after")
     def _one_response(self) -> Self:
-        if (self.kind == "attack") != (self.weapon_item_id is not None):
-            raise ValueError("a readied attack names its weapon, and only it does")
+        attacks_with = (self.weapon_item_id is not None) + (self.entry is not None)
+        if attacks_with != (1 if self.kind == "attack" else 0):
+            raise ValueError(
+                "a readied attack names its weapon or entry, and only it does"
+            )
         if (self.kind == "close_door") != (self.door_id is not None):
             raise ValueError("a readied door names its door, and only it does")
         return self

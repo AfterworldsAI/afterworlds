@@ -178,6 +178,7 @@ from afterworlds.pipeline.rpg.spatial_turn import (
     RouteRefused,
     SceneTurn,
     SpatialTurnService,
+    happened,
     outcome_text,
     price_character,
 )
@@ -3955,9 +3956,9 @@ class OrchestratorService:
             walked: tuple[tuple[SceneTurn, MoveOutcome], ...] = ()
             here, carried, moved_ft = scene, continuation.carried, 0
             if stop:
-                walked, left, carried = self._spatial.walk_on(
+                walked, left, carried, _ = self._spatial.walk_on(
                     scene,
-                    ((mover_after(paused_step), stop, "opportunity_attack"),),
+                    ((mover_after(paused_step), stop, due),),
                     carried,
                 )
                 if left != stop + 1 or not walked:
@@ -3985,9 +3986,10 @@ class OrchestratorService:
         # starts a stretch priced with its effects.
         kept = sorted(
             {
-                at
+                (at, r.reaction.trigger_id)
                 for r in delivery.records
                 if r.sheet_effects
+                and r.reaction is not None
                 and (at := step(r)) is not None
                 and paused_step < at
                 and (stop is None or at - offset < stop)
@@ -3995,17 +3997,20 @@ class OrchestratorService:
         )
         legs: list[tuple[Mover, int | None, str]] = []
         start = paused_step
-        for at in kept:
-            legs.append((mover_after(start), at - offset, "opportunity_attack"))
+        for at, by in kept:
+            legs.append((mover_after(start), at - offset, by))
             start = at
         legs.append((mover_after(start), stop, str(delivery.stopped_by)))
-        walked, left, _ = self._spatial.walk_on(
+        walked, left, _, reached = self._spatial.walk_on(
             scene, tuple(legs), continuation.carried
         )
         lapsed = frozenset(
             r.reaction.trigger_id
             for r in delivery.records
-            if (at := step(r)) is not None and at > paused_step and at - offset >= left
+            if r.reaction is not None
+            and (at := step(r)) is not None
+            and at > paused_step
+            and not happened(r.reaction.trigger_id, at - offset, left, reached)
         )
         return _Rest(walked, (_joined(walked) if walked else None), lapsed, None)
 

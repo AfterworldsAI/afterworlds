@@ -431,11 +431,23 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                                 {"type": "null"},
                                             ]
                                         },
+                                        "holder": {
+                                            "oneOf": [
+                                                _SUBJECT_SCHEMA,
+                                                {"type": "null"},
+                                            ]
+                                        },
                                         "response": {
                                             "type": "string",
                                             "enum": ["attack", "close_door"],
                                         },
                                         "weapon_item_id": {
+                                            "oneOf": [
+                                                {"type": "string"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        "entry": {
                                             "oneOf": [
                                                 {"type": "string"},
                                                 {"type": "null"},
@@ -454,15 +466,18 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 {"type": "null"},
                             ],
                             "description": (
-                                "For ready: the Sojourner's character readies"
-                                " its action on its own turn. The trigger is a"
-                                " creature entering any of these squares of the"
-                                " map (by: only that creature, or null for any"
-                                " creature the character sees). response:"
-                                " 'attack' with weapon_item_id, a weapon it"
-                                " carries, or 'close_door' with door_id, a door"
-                                " beside one of its squares. It holds until it"
-                                " fires or the character's next turn starts."
+                                "For ready: a combatant readies its action on"
+                                " its own turn. The trigger is a creature"
+                                " entering any of these squares of the map (by:"
+                                " only that one, or null for any creature the"
+                                " holder sees). holder: null for the Sojourner's"
+                                " character, whose response is 'attack' with"
+                                " weapon_item_id, a weapon it carries, or"
+                                " 'close_door' with door_id, a door beside one"
+                                " of its squares; or a creature you control,"
+                                " whose response is 'attack' with entry, one of"
+                                " its printed attacks. It holds until it fires"
+                                " or the holder's next turn starts."
                             ),
                         },
                         "contest": {

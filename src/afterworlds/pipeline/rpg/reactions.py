@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from typing import Literal
 
 from afterworlds.ingestion.mechanical.representation import (
     ConditionKind,
@@ -70,6 +71,11 @@ __all__ = [
     "OpportunityTrigger",
     "creature_tokens",
     "decisions",
+    "entries_into",
+    "in_order",
+    "readied_bands",
+    "readied_entry",
+    "ready_triggers",
     "eligible_reaches",
     "leaves_reach",
     "material",
@@ -99,22 +105,48 @@ class OpportunityTrigger:
     square: Square
     reach_ft: int
     #: The creature's printed entries it may make the attack with: its
-    #: eligible melee entries whose reach the move leaves here.
+    #: eligible melee entries whose reach the move leaves here, or its
+    #: readied entry.
     entries: tuple[str, ...]
+    #: An Opportunity Attack, as the mover leaves the square at ``step``, or
+    #: the creature's Ready (issue #211 M2c), as the mover enters it.
+    kind: Literal["opportunity_attack", "ready"] = "opportunity_attack"
+    #: The range bands the attack may be made at from there: within reach
+    #: for an Opportunity Attack; for a readied attack, as the distance
+    #: there and the entry's reach and ranges allow.
+    bands: tuple[str, ...] = ("within_reach",)
+    #: The distance between the two there, for a readied attack.
+    distance_ft: int | None = None
+    #: Whether the trigger is on the move's last square, where nothing is
+    #: left to keep going along.
+    last: bool = False
+
+    @property
+    def on_entry(self) -> bool:
+        """Whether the trigger comes as the mover enters its square (a
+        Ready), before any door it opens from there, rather than as it
+        leaves (an Opportunity Attack)."""
+        return self.kind == "ready"
 
     def ledger(self) -> dict[str, object]:
         """What the GameMaster is shown to decide it."""
-        return {
+        shown: dict[str, object] = {
             "trigger_id": self.trigger_id,
+            "kind": self.kind,
             "reactor": {
                 "kind": self.reactor.kind,
                 "subject_id": str(self.reactor.subject_id),
             },
             "token": self.token_id,
             "interruption_point": coords.label(self.square),
-            "reach_ft": self.reach_ft,
             "entries": list(self.entries),
         }
+        if self.kind == "ready":
+            shown["range"] = list(self.bands)
+            shown["distance_ft"] = self.distance_ft
+        else:
+            shown["reach_ft"] = self.reach_ft
+        return shown
 
 
 def trigger_id(token_id: str, step: int, square: Square) -> str:
@@ -374,6 +406,199 @@ def opportunity_triggers(
 
 
 # ---------------------------------------------------------------------------
+# A GameMaster creature's Ready on the move (issue #211 M2c, 15b-43)
+# ---------------------------------------------------------------------------
+
+
+def entries_into(
+    mover: Token, travelled: tuple[Square, ...], labels: tuple[str, ...]
+) -> list[int]:
+    """Each step of *travelled*, in order, at which *mover*'s squares enter
+    the squares *labels* name from outside them."""
+    wanted: set[Square] = set()
+    for label in labels:
+        try:
+            wanted.add(coords.parse(label))
+        except ValueError:
+            continue
+
+    def inside(square: Square) -> bool:
+        placed = mover.model_copy(update={"square": square})
+        return bool(wanted & set(token_squares(placed)))
+
+    return [
+        step
+        for step in range(1, len(travelled))
+        if inside(travelled[step]) and not inside(travelled[step - 1])
+    ]
+
+
+def readied_entry(creature: TurnCreature, entry: str) -> CreatureAttackFact:
+    """The printed attack a creature readies (``glossary.ready``: one
+    action, here an attack of its Action section, melee or ranged), executed
+    here with a use left; a typed refusal otherwise. A familiar can't attack
+    (Find Familiar), and a Multiattack is not one attack."""
+    from afterworlds.pipeline.rpg.creature_attacks import _attack_fact
+    from afterworlds.pipeline.rpg.creature_effects import usable
+
+    if is_familiar(creature):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION, "a familiar can't attack, so can't ready one"
+        )
+    fact = _attack_fact(creature, entry)
+    if fact.section is not EntrySection.ACTION:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"{entry} is not an attack of the creature's actions, which a Ready "
+            "takes",
+        )
+    usable(creature, entry)
+    return fact
+
+
+def readied_bands(fact: CreatureAttackFact, gap: int) -> tuple[str, ...]:
+    """The range bands *fact* can be made at against a target *gap* feet
+    away (``play.combat``): within reach for a melee attack, within normal
+    range or beyond it within long range for a ranged one; empty when the
+    target is beyond all of them."""
+    bands: list[str] = []
+    if fact.kind is not CreatureAttackRange.RANGED and gap <= _reach(fact):
+        bands.append("within_reach")
+    if fact.kind is not CreatureAttackRange.MELEE and fact.normal_range_ft:
+        if gap <= fact.normal_range_ft:
+            bands.append("within_normal_range")
+        elif fact.long_range_ft is not None and gap <= fact.long_range_ft:
+            bands.append("beyond_normal_within_long_range")
+    return tuple(bands)
+
+
+def ready_triggers(
+    snap: Snapshot,
+    *,
+    mover_token: str,
+    mover_ref: SubjectReference,
+    mover: TurnSubject,
+    travelled: tuple[Square, ...],
+    document: TurnCoordination,
+    creatures: dict[str, TurnCreature],
+    opened: tuple[tuple[int, str], ...] = (),
+) -> tuple[OpportunityTrigger, ...]:
+    """Every readied attack a GameMaster creature holds that the move along
+    *travelled* sets off (ADR-015b 15b-43): each step at which the mover
+    enters the Ready's squares from outside them, the Ready naming the mover
+    or anyone, where the creature can make the attack. Its Reaction is
+    unspent; it is in the Initiative order, on another side, not dead,
+    Incapacitated or Blinded; it sees the mover there, judged as the scene
+    stands as the mover enters, before any door it opens from that square
+    (15b-40); its readied entry still has a use; and the mover there is
+    within the entry's reach, or its normal or long range. An entry where it
+    can't is passed over; a dark one refuses, as for an Opportunity Attack.
+    A declined Ready still holds, so each later entry triggers again, and a
+    creature takes at most one."""
+    encounter = document.encounter
+    if encounter is None or not encounter.readied or len(travelled) < 2:
+        return ()
+    moving = snap.token(mover_token)
+    if moving is None or _has(mover, ConditionKind.INVISIBLE):
+        return ()  # the trigger is a circumstance the creature perceives
+    order = [e.subject for e in encounter.order]
+    found: list[OpportunityTrigger] = []
+    for token_id, subject in creature_tokens(snap).items():
+        held = encounter.readied_by(subject)
+        if held is None or held.response.entry is None:
+            continue
+        token = snap.token(token_id)
+        assert token is not None
+        if token_id == mover_token or token.side == moving.side:
+            continue
+        if held.trigger.by is not None and held.trigger.by != mover_ref:
+            continue
+        if subject not in order or reaction_spent(document, subject):
+            continue
+        steps = entries_into(moving, travelled, held.trigger.squares)
+        if not steps:
+            continue
+        creature = creatures.get(token_id)
+        if creature is None:
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                f"combatant {token_id} was not read for its readied attack",
+            )
+        death = creature.stored.state.death_state
+        if death is not None and death.dead:
+            continue
+        if _has(creature, ConditionKind.INCAPACITATED) or _has(
+            creature, ConditionKind.BLINDED
+        ):
+            continue
+        try:
+            fact = readied_entry(creature, held.response.entry)
+        except AdjudicationRefusal:
+            continue  # no use left, or no longer executable: it can't fire
+        for step in steps:
+            square = travelled[step]
+            sees = sees_at(
+                snap,
+                reactor=token,
+                mover_token=mover_token,
+                square=square,
+                doors={d for i, d in opened if i < step},
+            )
+            if sees is False:
+                continue
+            if sees is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"the mover enters the squares {token_id} readied an "
+                    f"attack for at {coords.label(square)}, which is dark: "
+                    "whether it sees the mover there turns on senses the "
+                    "accepted authority leaves untyped",
+                )
+            gap = _gap(moving, square, token)
+            if gap is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"how far {token_id} is from the mover at "
+                    f"{coords.label(square)} can't be measured",
+                )
+            bands = readied_bands(fact, gap)
+            if not bands:
+                continue
+            found.append(
+                OpportunityTrigger(
+                    trigger_id=ready_trigger_id(token_id, step, square),
+                    reactor=subject,
+                    token_id=token_id,
+                    step=step,
+                    square=square,
+                    reach_ft=_reach(fact) if "within_reach" in bands else 0,
+                    entries=(fact.entry,),
+                    kind="ready",
+                    bands=bands,
+                    distance_ft=gap,
+                    last=step == len(travelled) - 1,
+                )
+            )
+    return tuple(found)
+
+
+def in_order(
+    triggers: tuple[OpportunityTrigger, ...], document: TurnCoordination
+) -> tuple[OpportunityTrigger, ...]:
+    """*triggers* in the order they come on the move: by step; on one
+    square, a Ready (as the mover enters it) before an Opportunity Attack
+    (as it leaves); then by Initiative."""
+    encounter = document.encounter
+    order = [] if encounter is None else [e.subject for e in encounter.order]
+
+    def key(t: OpportunityTrigger) -> tuple[int, int, int]:
+        rank = order.index(t.reactor) if t.reactor in order else len(order)
+        return (t.step, 0 if t.on_entry else 1, rank)
+
+    return tuple(sorted(triggers, key=key))
+
+
+# ---------------------------------------------------------------------------
 # The GameMaster's decisions (15b-44)
 # ---------------------------------------------------------------------------
 
@@ -437,7 +662,7 @@ def decisions(
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
                 f"{p.check_label!r} names {p.reaction_to!r}, which is not an "
-                "Opportunity Attack this move triggers",
+                "Opportunity Attack or readied attack this move triggers",
             )
         if trigger.trigger_id in decided:
             raise AdjudicationRefusal(
@@ -491,6 +716,7 @@ def _check(
         raise AdjudicationRefusal(
             RefusalKind.INVALID_SELECTION, "an Opportunity Attack names its attack"
         )
+    what = "a readied attack" if trigger.kind == "ready" else "an Opportunity Attack"
     problem = None
     if _ref(sel.attacker) != trigger.reactor:
         problem = "is made by the creature it triggers for"
@@ -498,14 +724,26 @@ def _check(
         problem = "targets the creature that moved"
     elif sel.entry not in trigger.entries:
         problem = f"is made with one of {', '.join(trigger.entries)}"
-    elif sel.range != "within_reach":
-        problem = "is made within reach, at the interruption point"
+    elif sel.range not in trigger.bands:
+        problem = (
+            f"is made at {' or '.join(trigger.bands)}, as the distance at "
+            "the interruption point has it"
+        )
     elif sel.multiattack or sel.follows_up:
-        problem = "is one melee attack, not part of a Multiattack or follow-up"
+        problem = "is one attack, not part of a Multiattack or follow-up"
+    elif (
+        trigger.distance_ft is not None
+        and sel.target_within_5_feet is not None
+        and sel.target_within_5_feet != (trigger.distance_ft <= 5)
+    ):
+        problem = (
+            "states target_within_5_feet as the interruption point has it "
+            f"({trigger.distance_ft} feet)"
+        )
     if problem is not None:
         raise AdjudicationRefusal(
             RefusalKind.INVALID_SELECTION,
-            f"{proposal.check_label!r}: an Opportunity Attack {problem}",
+            f"{proposal.check_label!r}: {what} {problem}",
         )
 
 

@@ -178,6 +178,7 @@ _WITH_MOVES = frozenset(
         _MOVE,
         Operation.CREATURE_ATTACK.value,
         Operation.CREATURE_SAVE_EFFECT.value,
+        _READY,
         "begin_turn",
         "end_turn",
         "end_encounter",
@@ -196,10 +197,15 @@ def _coordinated(proposal: RollProposal) -> bool:
 
 
 def readied_action(sel: ReadySelection, character_id: UUID) -> ReadiedAction:
-    """The Ready *sel* names, held by the acting character, whose subject is
-    *character_id* (issue #211 M2c)."""
+    """The Ready *sel* names (issue #211 M2c): held by its ``holder``, a
+    creature the GameMaster controls, or else by the acting character, whose
+    subject is *character_id*."""
     return ReadiedAction(
-        reactor=SubjectReference(kind="character", subject_id=character_id),
+        reactor=(
+            SubjectReference(kind="character", subject_id=character_id)
+            if sel.holder is None
+            else SubjectReference(kind="creature", subject_id=sel.holder.subject_id)
+        ),
         trigger=ReadyTrigger(
             squares=sel.squares,
             by=(
@@ -211,6 +217,7 @@ def readied_action(sel: ReadySelection, character_id: UUID) -> ReadiedAction:
         response=ReadyResponse(
             kind=sel.response,
             weapon_item_id=sel.weapon_item_id,
+            entry=sel.entry,
             door_id=sel.door_id,
         ),
     )
@@ -1247,7 +1254,13 @@ class RpgAdjudicationPassService:
         )
         if triggers:
             return self._interrupted(
-                usage, prepared, session_state, dice_service, mover, sequences
+                usage,
+                prepared,
+                session_state,
+                dice_service,
+                mover,
+                sequences,
+                frozenset(t.trigger_id for t in triggers if t.last),
             )
         if not sequences:
             records: list[ResolvedAdjudicationRecord] = []
@@ -1361,8 +1374,10 @@ class RpgAdjudicationPassService:
         dice_service: DiceService,
         mover: SubjectReference,
         sequences: bool,
+        ends: frozenset[str] = frozenset(),
     ) -> AdjudicationPassResult:
-        """A Turn whose move triggered Opportunity Attacks.
+        """A Turn whose move triggered Opportunity Attacks, or a creature's
+        readied attack (issue #211 M2c).
 
         Its Reaction decisions resolve in trigger order with creature dice.
         Two things can pause it for the Sojourner (issue #211 M2b2): an
@@ -1390,7 +1405,7 @@ class RpgAdjudicationPassService:
         }
         try:
             views = self.resolve_turn(
-                prepared, session_state.gm_cheating, dice, records
+                prepared, session_state.gm_cheating, dice, records, ends=ends
             )
         except PlayerInputRequired as pause:
             assert isinstance(dice, SequenceDice)  # only a sequence pauses
@@ -1639,6 +1654,7 @@ class RpgAdjudicationPassService:
         *,
         delivered: int = 0,
         unreached: frozenset[str] = frozenset(),
+        ends: frozenset[str] = frozenset(),
     ) -> list[WriterAdjudicationView]:
         """Resolve the prepared operations in order; return their Writer
         views. *records* holds what is already resolved: those operations are
@@ -1654,7 +1670,10 @@ class RpgAdjudicationPassService:
 
         *unreached* are the Opportunity Attack triggers a paused move cannot
         reach from where it stands (issue #211 M2b3): their operations lapse
-        before any die, as a later trigger past a stop does."""
+        before any die, as a later trigger past a stop does. *ends* are the
+        triggers on the move's last square (a creature's Ready there, M2c):
+        nothing is left to keep going along, so a hit there asks nothing
+        (ADR-015b 15b-45)."""
         proposals, sheet = prepared.proposals, prepared.sheet
         subjects, openers = prepared.subjects, prepared.openers
         coordination = prepared.coordination
@@ -1807,6 +1826,7 @@ class RpgAdjudicationPassService:
             if (
                 triggered
                 and reactions.material(record, mover)
+                and proposal.reaction_to not in ends
                 and reactions.stopped_by(records[:index], mover, frozenset(kept))
                 is None
                 and _can_continue(current)
@@ -2041,9 +2061,9 @@ class RpgAdjudicationPassService:
             if proposal.encounter is not None:
                 named += list(proposal.encounter.combatants)
             if proposal.ready is not None:
-                # A Ready for one creature names one in this story, read
-                # before the action is spent (issue #211 M2c).
-                named.append(proposal.ready.by)
+                # A Ready for one creature, or held by one, names one in this
+                # story, read before the action is spent (issue #211 M2c).
+                named += [proposal.ready.by, proposal.ready.holder]
             for ref in named:
                 if ref is not None:
                     refs[(ref.kind, str(ref.subject_id))] = ref
