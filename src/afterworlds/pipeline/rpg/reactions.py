@@ -51,6 +51,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.mapper import coords
 from afterworlds.mapper.geometry import (
     distance_to_token_ft,
+    edge_between,
     lit_areas,
     visible_squares,
 )
@@ -69,7 +70,9 @@ from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
 
 __all__ = [
     "OpportunityTrigger",
+    "can_shut",
     "creature_tokens",
+    "crosses",
     "decisions",
     "entries_into",
     "in_order",
@@ -120,6 +123,12 @@ class OpportunityTrigger:
     #: Whether the trigger is on the move's last square, where nothing is
     #: left to keep going along.
     last: bool = False
+    #: The door a creature readied to shut (issue #211 M2c), for a Ready
+    #: whose response is a door rather than an attack.
+    door_id: str | None = None
+    #: Whether that door stands across the rest of the route from here, so
+    #: that shutting it changes the move.
+    bars: bool = False
 
     @property
     def on_entry(self) -> bool:
@@ -141,7 +150,11 @@ class OpportunityTrigger:
             "interruption_point": coords.label(self.square),
             "entries": list(self.entries),
         }
-        if self.kind == "ready":
+        if self.door_id is not None:
+            shown["response"] = "close_door"
+            shown["door"] = self.door_id
+            shown["door_across_route"] = self.bars
+        elif self.kind == "ready":
             shown["range"] = list(self.bands)
             shown["distance_ft"] = self.distance_ft
         else:
@@ -505,7 +518,10 @@ def ready_triggers(
     found: list[OpportunityTrigger] = []
     for token_id, subject in creature_tokens(snap).items():
         held = encounter.readied_by(subject)
-        if held is None or held.response.entry is None:
+        if held is None or held.reactor.kind != "creature":
+            continue
+        door = held.response.door_id
+        if held.response.entry is None and door is None:
             continue
         token = snap.token(token_id)
         assert token is not None
@@ -531,18 +547,21 @@ def ready_triggers(
             creature, ConditionKind.BLINDED
         ):
             continue
-        try:
-            fact = readied_entry(creature, held.response.entry)
-        except AdjudicationRefusal:
-            continue  # no use left, or no longer executable: it can't fire
+        fact: CreatureAttackFact | None = None
+        if held.response.entry is not None:
+            try:
+                fact = readied_entry(creature, held.response.entry)
+            except AdjudicationRefusal:
+                continue  # no use left, or no longer executable: it can't fire
         for step in steps:
             square = travelled[step]
+            before = {d for i, d in opened if i < step}
             sees = sees_at(
                 snap,
                 reactor=token,
                 mover_token=mover_token,
                 square=square,
-                doors={d for i, d in opened if i < step},
+                doors=before,
             )
             if sees is False:
                 continue
@@ -554,6 +573,29 @@ def ready_triggers(
                     "whether it sees the mover there turns on senses the "
                     "accepted authority leaves untyped",
                 )
+            if door is not None:
+                # Issue #211 M2c: a readied door, shut as the mover enters
+                # the square, if the creature can reach it then.
+                if not can_shut(snap, door, token, moving, square, before):
+                    continue
+                found.append(
+                    OpportunityTrigger(
+                        trigger_id=ready_trigger_id(token_id, step, square),
+                        reactor=subject,
+                        token_id=token_id,
+                        step=step,
+                        square=square,
+                        reach_ft=0,
+                        entries=(),
+                        kind="ready",
+                        bands=(),
+                        last=step == len(travelled) - 1,
+                        door_id=door,
+                        bars=crosses(snap, door, moving, travelled[step:]),
+                    )
+                )
+                continue
+            assert fact is not None  # noqa: S101 — an attack names its entry
             gap = _gap(moving, square, token)
             if gap is None:
                 raise AdjudicationRefusal(
@@ -582,6 +624,62 @@ def ready_triggers(
     return tuple(found)
 
 
+def can_shut(
+    truth: Snapshot,
+    door_id: str,
+    reactor: Token,
+    mover: Token,
+    square: Square,
+    opened: set[str],
+) -> bool:
+    """Whether *reactor* can shut *door_id* as the mover stands on *square*
+    (issue #211 M2c, a readied door): a door (not a portcullis) that is
+    open, or that the move opened on its way there, on a grid line that
+    touches a square the reactor fills (one of the two squares it divides,
+    or one beside either along the line: within 5 feet of the door), and
+    with the mover not standing across it."""
+    door = truth.feature(door_id)
+    if door is None or door.kind not in ("door", "secret_door"):
+        return False
+    if door.edge is None:
+        return False
+    if door.state != "open" and door_id not in opened:
+        return False
+    sides = set(door.edge.sides())
+    if not touching(door.edge.sides()) & set(token_squares(reactor)):
+        return False
+    standing = token_squares(mover.model_copy(update={"square": square}))
+    return not sides <= set(standing)
+
+
+def touching(sides: tuple[Square, Square]) -> set[Square]:
+    """The squares a grid line touches, given the two it divides: those two
+    and each one beside them along the line, which share a corner with it."""
+    (ac, ar), (bc, br) = sides
+    along = (0, 1) if ac != bc else (1, 0)
+    return {(c + k * along[0], r + k * along[1]) for c, r in sides for k in (-1, 0, 1)}
+
+
+def crosses(
+    truth: Snapshot, door_id: str, mover: Token, route: tuple[Square, ...]
+) -> bool:
+    """Whether the mover's footprint crosses *door_id*'s grid line on any
+    step along *route* (issue #211 M2c: a door shut across the rest of a
+    move). Only an orthogonal step crosses a grid line: a diagonal step past
+    a door's corner is never walkable."""
+    door = truth.feature(door_id)
+    if door is None or door.edge is None:
+        return False
+    for a, b in zip(route, route[1:], strict=False):
+        dc, dr = b[0] - a[0], b[1] - a[1]
+        if abs(dc) + abs(dr) != 1:
+            continue
+        for sq in token_squares(mover.model_copy(update={"square": a})):
+            if edge_between(sq, (sq[0] + dc, sq[1] + dr)) == door.edge:
+                return True
+    return False
+
+
 def in_order(
     triggers: tuple[OpportunityTrigger, ...], document: TurnCoordination
 ) -> tuple[OpportunityTrigger, ...]:
@@ -604,6 +702,8 @@ def in_order(
 
 _DECLINE = "decline_reaction"
 _ATTACK = "creature_attack"
+_DOOR = "close_door"
+_TAKES = frozenset({_ATTACK, _DOOR})
 _END_TURN = "end_turn"
 
 
@@ -650,7 +750,7 @@ def decisions(
                 )
             ends.append(p)
             continue
-        if p.reaction_to is None or p.operation not in (_ATTACK, _DECLINE):
+        if p.reaction_to is None or p.operation not in (_ATTACK, _DOOR, _DECLINE):
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"{p.check_label!r}: a Turn whose move triggers an Opportunity "
@@ -677,7 +777,7 @@ def decisions(
         choice = decided.get(t.trigger_id)
         earlier = taken.get(t.reactor)
         if earlier is not None:
-            if choice is not None and choice.operation == _ATTACK:
+            if choice is not None and choice.operation in _TAKES:
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
                     f"{choice.check_label!r}: {t.token_id} takes {earlier}, which "
@@ -686,7 +786,7 @@ def decisions(
             continue  # moot once the earlier one is taken: no decision needed
         if choice is None:
             missing.append(t.trigger_id)
-        elif choice.operation == _ATTACK:
+        elif choice.operation in _TAKES:
             taken[t.reactor] = t.trigger_id
     if missing:
         raise AdjudicationRefusal(
@@ -709,6 +809,23 @@ def _check(
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
                 f"{trigger.trigger_id} is declined by its reactor only",
+            )
+        return
+    if (proposal.operation == _DOOR) != (trigger.door_id is not None):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"{proposal.check_label!r}: {trigger.trigger_id} is taken with "
+            + (
+                "close_door, the creature's readied door"
+                if trigger.door_id is not None
+                else "the creature's attack"
+            ),
+        )
+    if proposal.operation == _DOOR:
+        if proposal.subject is None or _ref(proposal.subject) != trigger.reactor:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{trigger.trigger_id}'s door is shut by its reactor only",
             )
         return
     sel = proposal.creature_attack
@@ -757,11 +874,14 @@ KEEP_GOING_SOURCE = "adr-015b.15b-45.keep_going"
 
 def material(record: ResolvedAdjudicationRecord, mover: SubjectReference) -> bool:
     """Whether *record* is a taken Opportunity Attack that changed the
-    mover's sheet: hit points or a condition. The move stops there. The
-    mover is the Turn's acting character, whom an effect naming no subject
-    means."""
+    mover's sheet: hit points or a condition, or a creature's readied door
+    shut across the rest of the route (issue #211 M2c). The move stops
+    there. The mover is the Turn's acting character, whom an effect naming
+    no subject means."""
     if record.reaction is None or not record.reaction.taken:
         return False
+    if record.reaction.bars_route:
+        return True  # a readied door shut across the route (issue #211 M2c)
     return any(
         e.subject_kind is None
         or (e.subject_kind, e.subject_id) == (mover.kind, mover.subject_id)
@@ -824,7 +944,8 @@ def is_offer(proposal: RollProposal) -> bool:
     if proposal.reaction_to is None:
         return False
     if proposal.operation == "close_door":
-        return True
+        # A creature's readied door names the creature (issue #211 M2c).
+        return proposal.subject is None
     return proposal.operation == "weapon_attack" and proposal.weapon_attack is not None
 
 

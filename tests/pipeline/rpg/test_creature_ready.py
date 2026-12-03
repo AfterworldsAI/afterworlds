@@ -204,12 +204,16 @@ def test_a_creature_can_t_ready_for_itself() -> None:
     assert caught.value.kind is RefusalKind.INVALID_SELECTION
 
 
-def test_a_creature_readying_a_door_to_shut_is_not_executed_yet() -> None:
+def test_a_creature_readies_a_door_to_shut_with_its_action() -> None:
     hero, goblin = _attacker(CLUB), _creature(GOBLIN_TEMPLATE, hp=10)
     shut = _ready(goblin, response="close_door", entry=None, door_id="gate")
-    with pytest.raises(AdjudicationRefusal) as caught:
-        _adjudicate(hero, goblin, [shut])
-    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    result, seen = _adjudicate(hero, goblin, [shut])
+    [record] = result.proposals
+    assert record.readied is not None and record.readied.door_id == "gate"
+    [use] = record.turn_uses
+    assert use.key.endswith("action")
+    # The door is checked on the map before any die.
+    assert seen == [record.readied]
 
 
 def test_a_creature_readies_only_an_attack_it_has() -> None:

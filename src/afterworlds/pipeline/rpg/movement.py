@@ -164,6 +164,9 @@ CORNER = "corner cut"
 SOLID = "solid square"
 LOCKED = "door locked"
 SECOND_DOOR = "second door needs an action"
+#: The stop reason of a move a GameMaster creature's readied door stopped
+#: (issue #211 M2c): the door shut across the rest of the route.
+DOOR_SHUT_PREFIX = "door_shut:"
 OCCUPIED_END = "square occupied at the end"
 NO_ROOM = "no room to end there"
 OVER_BUDGET = "over the movement budget"
@@ -1373,8 +1376,10 @@ def _player_reason(stopped_by: str | None) -> str | None:
         "pit": "a hidden pit",
         "creature": "an unseen creature",
         "opportunity_attack": "an Opportunity Attack",
-        # Issue #211 M2c: a GameMaster creature's readied attack.
+        # Issue #211 M2c: a GameMaster creature's readied attack, or the
+        # door it readied to shut across the route.
         "ready": "a readied attack",
+        "door_shut": "a door shut in the way",
         # Issue #211 M2b2, interim: a resumed move that would fall stops
         # short, since the fall's die is not yet on the sequence's ledger.
         "deferred": "a step this Turn can't yet resolve",
