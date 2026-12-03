@@ -810,7 +810,9 @@ class ActionResolutionService:
         continuation, stopped_by = plan.continuation, due
         if continuation is not None and due is None:
             mover = SubjectReference(kind="character", subject_id=identity[1])
-            stopped_by = reactions.stopped_by(records, mover, _kept(events))
+            stopped_by = reactions.stopped_by(
+                records, mover, _kept(events), _ends(continuation)
+            )
         return Delivery(
             bundle,
             records,

@@ -773,16 +773,21 @@ def stopped_by(
     records: tuple[ResolvedAdjudicationRecord, ...] | list[ResolvedAdjudicationRecord],
     mover: SubjectReference,
     kept: frozenset[int] | set[int] = frozenset(),
+    ends: frozenset[str] = frozenset(),
 ) -> str | None:
     """The trigger the move stopped at: the first material Opportunity
     Attack after which the Sojourner did not keep going (*kept*: those
     operations' indices, ADR-015b 15b-45), or ``None`` when the move
-    completes."""
+    completes. A trigger on the move's last square (*ends*, issue #211
+    M2c: a readied attack as the mover enters it) stops nothing, as the
+    move ends there anyway, so the decisions after it still come."""
     for index, record in enumerate(records):
         if index in kept:
             continue
         if material(record, mover):
             assert record.reaction is not None
+            if record.reaction.trigger_id in ends:
+                continue
             return record.reaction.trigger_id
     return None
 

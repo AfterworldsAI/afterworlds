@@ -465,3 +465,39 @@ def test_taking_a_reaction_ends_the_creature_s_ready() -> None:
     assert coordination.readied(doc, _ref(goblin)) is not None
     doc, _ = coordination.take_reaction(doc, _ref(goblin))
     assert coordination.readied(doc, _ref(goblin)) is None
+
+
+@pytest.mark.parametrize("sequences", [False, True])
+def test_a_last_square_hit_lets_the_turn_end_it_was_proposed_with(
+    sequences: bool,
+) -> None:
+    """Codex review on #225: a hit on the move's last square stops nothing,
+    so the decisions after it, and the mover's end_turn, still resolve."""
+    import json
+
+    from tests.pipeline.rpg.test_opportunity_attacks import _end_turn
+
+    result, trigger, dice = _on_the_move(
+        ("E8",), lambda g, h, t: [_shoot(g, h, t), _end_turn()], sequences=sequences
+    )
+    assert trigger.last
+    assert result.sequence is None
+    assert dice.calls == ["1d20", "1d6"]
+    hit, ended = result.proposals
+    assert hit.reaction is not None and hit.reaction.taken
+    assert json.loads(ended.modifiers_json).get("lapsed") is None
+    assert ended.turn_edge is not None and ended.turn_edge.kind == "end"
+    assert result.stopped_by is None
+
+
+def test_a_hit_short_of_the_end_still_lapses_the_turn_end() -> None:
+    import json
+
+    from tests.pipeline.rpg.test_opportunity_attacks import _end_turn
+
+    result, trigger, _ = _on_the_move(
+        ("D7",), lambda g, h, t: [_shoot(g, h, t), _end_turn()]
+    )
+    _, ended = result.proposals
+    assert json.loads(ended.modifiers_json).get("lapsed") == "not_triggered"
+    assert result.stopped_by == trigger.trigger_id

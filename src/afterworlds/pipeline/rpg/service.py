@@ -668,11 +668,13 @@ def _lapses(
     records: list[ResolvedAdjudicationRecord],
     mover: TurnCharacter,
     kept: frozenset[int] = frozenset(),
+    ends: frozenset[str] = frozenset(),
 ) -> bool:
     """Whether *proposal*, a Reaction decision or the mover's end_turn in a
     Turn whose move triggered one, lapses: an earlier Opportunity Attack
     changed the mover, so the move stopped before reaching it. *kept* are
-    the operations after which the Sojourner chose to keep going."""
+    the operations after which the Sojourner chose to keep going; *ends*
+    the triggers on the move's last square, which stop nothing."""
     if not (_coordinated(proposal) and proposal.operation != "begin_turn"):
         return False
     if proposal.operation == _READY:
@@ -680,7 +682,7 @@ def _lapses(
     if proposal.operation in _ENCOUNTER_OPERATIONS:
         return False
     ref = SubjectReference(kind="character", subject_id=mover.subject_id)
-    return reactions.stopped_by(records, ref, kept) is not None
+    return reactions.stopped_by(records, ref, kept, ends) is not None
 
 
 def _paused_offer(
@@ -1455,7 +1457,7 @@ class RpgAdjudicationPassService:
                 **read,
                 "proposals": tuple(records),
                 "writer_views": tuple(views),
-                "stopped_by": reactions.stopped_by(records, mover),
+                "stopped_by": reactions.stopped_by(records, mover, ends=ends),
             }
         )
 
@@ -1757,6 +1759,7 @@ class RpgAdjudicationPassService:
                     operation,
                     frozenset(kept),
                     unreached,
+                    ends,
                 )
                 if document is not None and not skipped:
                     # A Cleave or follow-up attack that is not triggered takes
@@ -1827,7 +1830,7 @@ class RpgAdjudicationPassService:
                 triggered
                 and reactions.material(record, mover)
                 and proposal.reaction_to not in ends
-                and reactions.stopped_by(records[:index], mover, frozenset(kept))
+                and reactions.stopped_by(records[:index], mover, frozenset(kept), ends)
                 is None
                 and _can_continue(current)
                 and _keep_going(dice_service, proposal, index, current, operation)
@@ -1971,6 +1974,7 @@ class RpgAdjudicationPassService:
         operation: Callable[[int, bool], AbstractContextManager[None]] | None,
         kept: frozenset[int] = frozenset(),
         unreached: frozenset[str] = frozenset(),
+        ends: frozenset[str] = frozenset(),
     ) -> tuple[ResolvedAdjudicationRecord, bool]:
         """One operation's record, and whether it was skipped (an extra
         attack whose trigger did not happen)."""
@@ -1980,7 +1984,7 @@ class RpgAdjudicationPassService:
             # Issue #211 M2b3: the paused move can't reach this trigger from
             # where it stands, so its attack never comes; no die is drawn.
             return self._adapter.not_triggered(proposal, gm_cheating, "lapsed"), True
-        if _lapses(proposal, records, current, kept):
+        if _lapses(proposal, records, current, kept, ends):
             # The move stopped at an earlier Opportunity Attack that changed
             # the mover (issue #211 M2b): no later trigger is reached, and
             # the mover's turn is not ended for them.
