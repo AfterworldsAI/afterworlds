@@ -121,6 +121,32 @@ def test_a_creature_is_priced_from_its_stat_block() -> None:
     assert profile.held is None
 
 
+def test_only_the_true_form_s_speeds_are_priced(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A werebear-like stat block: Speed 30 ft., and 40 ft. and Climb 30 ft.
+    in bear form, with a GameMaster's choice of Climb or Fly 20 ft. The form
+    and choice speeds are not priced, because no current form or choice is
+    recorded."""
+
+    def facts(creature: TurnCreature) -> list[object]:
+        return [
+            *_REAL_FACTS(creature),
+            CreatureSpeedFact(MovementMode.WALK, 30),
+            CreatureSpeedFact(MovementMode.WALK, 40, form="bear"),
+            CreatureSpeedFact(MovementMode.CLIMB, 30, form="bear"),
+            CreatureSpeedFact(MovementMode.CLIMB, 20, gamemaster_choice=True),
+            CreatureSpeedFact(MovementMode.FLY, 20, gamemaster_choice=True),
+            CreatureSpeedFact(MovementMode.SWIM, 40, variant="toad"),
+            CreatureSpeedFact(MovementMode.FLY, 60, minimum_spell_level=4),
+        ]
+
+    monkeypatch.setattr(creature_moves, "_template_facts", facts)
+    profile, _ = price_creature(_goblin())
+    assert profile.walk_ft == 30
+    assert profile.climb_ft == profile.swim_ft == 0
+
+
 @pytest.mark.usefixtures("stand_in_speed")
 def test_a_recorded_speed_is_refused_not_guessed() -> None:
     goblin = _state(_goblin(), speeds=())

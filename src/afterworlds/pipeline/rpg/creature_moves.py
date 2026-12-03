@@ -203,6 +203,23 @@ def _template_facts(creature: TurnCreature) -> list[object]:
     return facts_of(creature.index, template(creature))
 
 
+def _true_form(fact: CreatureSpeedFact) -> bool:
+    """A speed with no condition on when it applies: the creature's true form.
+
+    A form's speeds, a summoned variant's, a spell level's and a
+    GameMaster's-choice speed are not priced. ``CreatureState`` records no
+    current form, chosen variant, casting level or choice, so the creature is
+    priced in its true form, as the stat block's unconditioned Speed line
+    prints it. ``hover`` is not a condition and changes no walking price.
+    """
+    return (
+        fact.form is None
+        and fact.variant is None
+        and fact.minimum_spell_level is None
+        and not fact.gamemaster_choice
+    )
+
+
 def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]:
     """*creature*'s movement profile and rules from its stat block and state,
     limited by its conditions, or a typed refusal. The token id is filled in
@@ -239,7 +256,7 @@ def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]
     facts = _template_facts(creature)
     speeds: dict[MovementMode, int] = {}
     for f in facts:
-        if isinstance(f, CreatureSpeedFact):
+        if isinstance(f, CreatureSpeedFact) and _true_form(f):
             if f.mode in speeds:
                 raise _refuse(
                     RefusalKind.MISSING_AUTHORITY,

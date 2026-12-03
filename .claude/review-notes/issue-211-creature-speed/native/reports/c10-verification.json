@@ -1,0 +1,1507 @@
+{
+ "afterworlds_file": "D:\\AI\\Claude\\issue-211-c10-preview\\afterworlds\\src\\afterworlds\\__init__.py",
+ "batches": {
+  "animals": {
+   "accepted_from_schema": "5d-representation-schema-22",
+   "accepted_proposal_identity": "3c6fa54203a5412d1d93b524d52ddb4fe80eb8627152c7761e14ac211c7305f3",
+   "accepted_rendered_sha256": "c3dbcc7184f9167b356ec39bee9afbdb0c8bf22822f54d7951878f311275bc37",
+   "claims_added": 164,
+   "components_touched": 95,
+   "expected_rules_added": 95,
+   "facts_added": 164,
+   "proposal_identity": "6e2389500d55402f96796230d770e42d5d0646285c551d107adcdc236ec28bc4",
+   "rendered_proposal_sha256": "c9e9c90b65b50914d1c59706aa06d694bef7484fa32f02440bb9bb4a8ea6b665",
+   "sibling_spans": {}
+  },
+  "magic-items": {
+   "accepted_from_schema": "5d-representation-schema-22",
+   "accepted_proposal_identity": "b5412d4bde82e7153f119783da126ac1251fcaa106cbe094f2416bd3400f9bc6",
+   "accepted_rendered_sha256": "5255c82699780573c27905898720666d930abaf7d98f41e3524ea011a0e44168",
+   "claims_added": 4,
+   "components_touched": 2,
+   "expected_rules_added": 2,
+   "facts_added": 4,
+   "proposal_identity": "c1f2309c71fa7ffa3a859d45248bf419bc9c6647b4634400e9ed9387caa2ba50",
+   "rendered_proposal_sha256": "0d1e5df71af2f954556acb20a552b7b0fd3b64299db86a9e1d0aea8c283568c3",
+   "sibling_spans": {}
+  },
+  "monsters": {
+   "accepted_from_schema": "5d-representation-schema-22",
+   "accepted_proposal_identity": "6445a5b1433ec73f9972c78f7d4f9edfd1bf204debc588ce55272effae3824ab",
+   "accepted_rendered_sha256": "5b726871e6aa5b64120a1c01d33cd20764b6937e4ecce99102bac7a6456000a0",
+   "claims_added": 429,
+   "components_touched": 235,
+   "expected_rules_added": 239,
+   "facts_added": 429,
+   "proposal_identity": "6b0a66d7fe85af2365c35491ae8141fa6cd8150c0bfc4d5053339a4a8a01f877",
+   "rendered_proposal_sha256": "4aa791847cb33d9909d9b558c37c6157199e6ff0c74fdec4814a18eaa3fa04c6",
+   "sibling_spans": {
+    "monsters.imp.imp/imp": {
+     "facts": 5,
+     "sibling_component": "monsters.imp.imp/actions",
+     "span": "d5961109-1252-5ed4-bb1c-65f73811b17e"
+    },
+    "monsters.quasit.quasit/quasit": {
+     "facts": 6,
+     "sibling_component": "monsters.quasit.quasit/actions",
+     "span": "f7f7dccd-fd82-5bca-b33f-307b9a57e097"
+    },
+    "monsters.succubus.succubus/succubus": {
+     "facts": 1,
+     "sibling_component": "monsters.succubus.succubus/bonus_actions",
+     "span": "b8877892-098b-538b-b6f3-3c93426672ec"
+    },
+    "monsters.vampires.vampire/vampire": {
+     "facts": 4,
+     "sibling_component": "monsters.vampires.vampire/bonus_actions",
+     "span": "b2ee3487-f692-559f-bfbb-2f7794ff9724"
+    }
+   }
+  },
+  "spell-descriptions": {
+   "accepted_from_schema": "5d-representation-schema-22",
+   "accepted_proposal_identity": "2f296a37e843fc408a0b8cdab542d651364345c04d74cf36154a3e2479d3897b",
+   "accepted_rendered_sha256": "48f1ba1291c2cba7aacc99e80a5552e49249467f9c6bf85c65cf2f64d4650848",
+   "claims_added": 9,
+   "components_touched": 4,
+   "expected_rules_added": 4,
+   "facts_added": 9,
+   "proposal_identity": "7233013a264d3d1588d747ac5e6e2b3ed6a1a82d7d1edc7a4e1b9d13e41a865b",
+   "rendered_proposal_sha256": "bfca393667f054dc30594c7a58a7da919f58295ae09ab575b6e78f1e163d3019",
+   "sibling_spans": {}
+  }
+ },
+ "builder_sha256": "e3e36b904297828045019a6f90920218f448b8cbcc15ba7952e1d748ec57e2b8",
+ "claimed_spans": {
+  "animals.allosaurus/allosaurus": {
+   "speed_line": "79df46ca-45e3-5156-b8a1-7577c48deebf"
+  },
+  "animals.ankylosaurus/ankylosaurus": {
+   "speed_line": "7502373a-7b67-589d-8e7e-90ee3ca2e4d3"
+  },
+  "animals.ape/ape": {
+   "speed_line": "557a01fd-6312-5d81-9fbf-32245d184054"
+  },
+  "animals.archelon/archelon": {
+   "speed_line": "399ca577-8c22-508e-adc0-f6d648311f48"
+  },
+  "animals.baboon/baboon": {
+   "speed_line": "49de6aef-5b9a-5b63-93f4-e98e998d1b4e"
+  },
+  "animals.badger/badger": {
+   "speed_line": "6f27c279-89a2-5e06-900c-f8c0494572a7"
+  },
+  "animals.bat/bat": {
+   "speed_line": "04abcb5b-1233-5670-a6d6-3056d333f0c8"
+  },
+  "animals.black_bear/black_bear": {
+   "speed_line": "e1652fa4-640c-5837-85c1-9414e1e929e4"
+  },
+  "animals.blood_hawk/blood_hawk": {
+   "speed_line": "8a305ca9-913f-5a94-9084-7f4303fac2fb"
+  },
+  "animals.boar/boar": {
+   "speed_line": "e13bcabd-edd1-52ae-a02e-d45e8309c1ce"
+  },
+  "animals.brown_bear/brown_bear": {
+   "speed_line": "c1a32070-686c-5486-96ac-e92df805c50a"
+  },
+  "animals.camel/camel": {
+   "speed_line": "5b4c6526-a352-5390-b5cf-a71f3cce44a6"
+  },
+  "animals.cat/cat": {
+   "speed_line": "77d5fcd5-3929-57b8-ac6e-ed9521b8af70"
+  },
+  "animals.constrictor_snake/constrictor_snake": {
+   "speed_line": "96dc7b38-d0a5-599e-b212-8083aa08e2f1"
+  },
+  "animals.crab/crab": {
+   "speed_line": "1755ec43-d1d2-50d1-b4ca-b45054220dee"
+  },
+  "animals.crocodile/crocodile": {
+   "speed_line": "98441555-6000-5b86-8d54-080543b8fb47"
+  },
+  "animals.deer/deer": {
+   "speed_line": "f6ad1d3e-db29-5e4c-a463-3b2e04154c4b"
+  },
+  "animals.dire_wolf/dire_wolf": {
+   "speed_line": "d81d9e47-af5c-5023-848f-691cb5634e9c"
+  },
+  "animals.draft_horse/draft_horse": {
+   "speed_line": "b28eb0bb-6cea-5302-a46f-73bc125801b4"
+  },
+  "animals.eagle/eagle": {
+   "speed_line": "a012cdc4-7f17-5ced-8d86-5b5174e13de1"
+  },
+  "animals.elephant/elephant": {
+   "speed_line": "cc0684f5-ddd3-5d70-bb91-d14b23605796"
+  },
+  "animals.elk/elk": {
+   "speed_line": "80de8196-1077-50c4-8da4-fc2e235f7621"
+  },
+  "animals.flying_snake/flying_snake": {
+   "speed_line": "e4829153-9960-5267-ab4f-bac159b49f1d"
+  },
+  "animals.frog/frog": {
+   "speed_line": "b3dda56e-06bd-5531-9624-c08f999b09b5"
+  },
+  "animals.giant_ape/giant_ape": {
+   "speed_line": "0baad700-7fe4-51b8-bc92-9e6bbd78f74e"
+  },
+  "animals.giant_badger/giant_badger": {
+   "speed_line": "9d5009ce-0b32-5e26-9438-af39bf6d8362"
+  },
+  "animals.giant_bat/giant_bat": {
+   "speed_line": "1a10f367-c9aa-59fb-b9d6-fcb180a75517"
+  },
+  "animals.giant_boar/giant_boar": {
+   "speed_line": "afe0d69d-826f-537d-8513-7587b899d294"
+  },
+  "animals.giant_centipede/giant_centipede": {
+   "speed_line": "72b1c8a4-f54a-51b4-97c2-e0e639c72937"
+  },
+  "animals.giant_constrictor_snake/giant_constrictor_snake": {
+   "speed_line": "ca2cf605-b5fb-537d-a4cf-7819e89e7dd7"
+  },
+  "animals.giant_crab/giant_crab": {
+   "speed_line": "b1619fa7-f72c-5e57-9b8d-51e7a8e17072"
+  },
+  "animals.giant_crocodile/giant_crocodile": {
+   "speed_line": "4a28bb0b-9088-560b-9e37-c7fa61af210d"
+  },
+  "animals.giant_eagle/giant_eagle": {
+   "speed_line": "ef973884-1240-5369-bd5c-02a76c028040"
+  },
+  "animals.giant_elk/giant_elk": {
+   "speed_line": "59d00bba-5e0b-55fe-91de-cf7c5a9fa805"
+  },
+  "animals.giant_fire_beetle/giant_fire_beetle": {
+   "speed_line": "5e938cd7-83d9-57f0-acde-c6dad6e666dd"
+  },
+  "animals.giant_frog/giant_frog": {
+   "speed_line": "bbe5ccfc-b792-59ed-8282-4dffa23208c0"
+  },
+  "animals.giant_goat/giant_goat": {
+   "speed_line": "e45bd2ea-3ff3-5330-8c29-98690222a9e1"
+  },
+  "animals.giant_hyena/giant_hyena": {
+   "speed_line": "2589f7cf-f01e-544f-8d6f-6444fb6b97ad"
+  },
+  "animals.giant_lizard/giant_lizard": {
+   "speed_line": "00e51f63-b8f9-55ac-b9f9-2e9190e9a64d"
+  },
+  "animals.giant_octopus/giant_octopus": {
+   "speed_line": "2f5a1e2e-4e03-5eda-ab58-3476c35f2fcf"
+  },
+  "animals.giant_owl/giant_owl": {
+   "speed_line": "658c4b66-c3dd-5716-81e6-729958fc667d"
+  },
+  "animals.giant_rat/giant_rat": {
+   "speed_line": "c7db3dcc-39a6-5c8c-9e42-7d59cc3c874f"
+  },
+  "animals.giant_scorpion/giant_scorpion": {
+   "speed_line": "9828e843-e858-598c-a679-ca3686de7bd8"
+  },
+  "animals.giant_seahorse/giant_seahorse": {
+   "speed_line": "ad5b43f3-03cf-5027-8917-17f179deb246"
+  },
+  "animals.giant_shark/giant_shark": {
+   "speed_line": "d74bd0d0-a62b-56a8-91f5-d654174ae4eb"
+  },
+  "animals.giant_spider/giant_spider": {
+   "speed_line": "ae59c716-8c86-509d-bffd-227b3f6aa736"
+  },
+  "animals.giant_toad/giant_toad": {
+   "speed_line": "e4686fbd-8fcc-5224-92c6-b4b43ae0b6fc"
+  },
+  "animals.giant_venomous_snake/giant_venomous_snake": {
+   "speed_line": "f30df355-c729-5f6e-b82f-a646b8764a25"
+  },
+  "animals.giant_vulture/giant_vulture": {
+   "speed_line": "5f9a6791-556a-509c-a8a4-611795bf8829"
+  },
+  "animals.giant_wasp/giant_wasp": {
+   "speed_line": "b886b2cb-d87c-5bb2-98c5-3a64610471e3"
+  },
+  "animals.giant_weasel/giant_weasel": {
+   "speed_line": "1fed7092-9092-5dde-9e51-b7675a0a3d0d"
+  },
+  "animals.giant_wolf_spider/giant_wolf_spider": {
+   "speed_line": "e60e7087-521e-5f1b-9d08-3cb34e7858e8"
+  },
+  "animals.goat/goat": {
+   "speed_line": "863d2ef7-26ff-5a7a-9df3-50e1521f6fd8"
+  },
+  "animals.hawk/hawk": {
+   "speed_line": "986bb840-a8fc-5164-8e88-9906b7deaa0a"
+  },
+  "animals.hippopotamus/hippopotamus": {
+   "speed_line": "79f50f87-2183-5722-a855-a8a077320079"
+  },
+  "animals.hunter_shark/hunter_shark": {
+   "speed_line": "b31cc108-286e-591b-98cd-d1c6fbed8b0c"
+  },
+  "animals.hyena/hyena": {
+   "speed_line": "303f737e-585d-552c-b56b-1bd8bd6bd70d"
+  },
+  "animals.jackal/jackal": {
+   "speed_line": "e269b528-ac5a-59db-9454-a4e6e86383d3"
+  },
+  "animals.killer_whale/killer_whale": {
+   "speed_line": "0b03f475-fd9e-5eff-9126-aa2909f453cf"
+  },
+  "animals.lion/lion": {
+   "speed_line": "7b34dfe8-b93d-5793-a433-9dcff8a8cb77"
+  },
+  "animals.lizard/lizard": {
+   "speed_line": "0bcf6d24-6902-5c2c-904b-85cffd50ebcd"
+  },
+  "animals.mammoth/mammoth": {
+   "speed_line": "9cfc2ece-1fbd-57d1-b75b-e7ee4b1eee90"
+  },
+  "animals.mastiff/mastiff": {
+   "speed_line": "3b6b99d1-6d6c-5419-8522-89510081694d"
+  },
+  "animals.mule/mule": {
+   "speed_line": "18c48fbc-d360-525a-9420-786e6c0f28f4"
+  },
+  "animals.octopus/octopus": {
+   "speed_line": "8c9638f0-73f3-517b-9000-91ac43d2dac0"
+  },
+  "animals.owl/owl": {
+   "speed_line": "f7336ffc-11d6-59ab-9548-90b0deb11114"
+  },
+  "animals.panther/panther": {
+   "speed_line": "6a83d652-adfd-599c-ac46-af5c7f29c934"
+  },
+  "animals.piranha/piranha": {
+   "speed_line": "7b61aa43-c3e8-5a28-a0e1-38ce2b965b32"
+  },
+  "animals.plesiosaurus/plesiosaurus": {
+   "speed_line": "e3f7d908-17db-5922-97a0-1e046e69fbeb"
+  },
+  "animals.polar_bear/polar_bear": {
+   "speed_line": "57ba0092-6f84-58ce-aea6-a1ba746ea50d"
+  },
+  "animals.pony/pony": {
+   "speed_line": "45022a95-254b-5e5a-a5ea-dc7581ded823"
+  },
+  "animals.pteranodon/pteranodon": {
+   "speed_line": "24b57105-f098-5060-b41e-b14abfc6da10"
+  },
+  "animals.rat/rat": {
+   "speed_line": "6c11aeaf-a478-5a88-91d1-72bd5123286f"
+  },
+  "animals.raven/raven": {
+   "speed_line": "3852a60c-2c4c-57b4-8647-1dc76e1f75bd"
+  },
+  "animals.reef_shark/reef_shark": {
+   "speed_line": "22420750-9fbc-57c8-a1e9-cfe297f1d7e9"
+  },
+  "animals.rhinoceros/rhinoceros": {
+   "speed_line": "926b002f-8a4c-5c5e-8e6b-f7e74445c610"
+  },
+  "animals.riding_horse/riding_horse": {
+   "speed_line": "1838b443-05a8-53c7-abc8-691c20157a5d"
+  },
+  "animals.saber_toothed_tiger/saber_toothed_tiger": {
+   "speed_line": "96f228a2-2152-52ad-8f0f-8c1e5fa781e7"
+  },
+  "animals.scorpion/scorpion": {
+   "speed_line": "7036a31d-2826-5b8b-8bda-01f3cfe76071"
+  },
+  "animals.seahorse/seahorse": {
+   "speed_line": "d0453907-43d9-5a5b-bba7-88bd8ae70a5b"
+  },
+  "animals.spider/spider": {
+   "speed_line": "723a9211-c538-585e-aba6-0a54a1129c23"
+  },
+  "animals.swarm_of_bats/swarm_of_bats": {
+   "speed_line": "29e1ca7c-ec31-5123-9e92-9cf8124c461f"
+  },
+  "animals.swarm_of_insects/swarm_of_insects": {
+   "speed_line": "dd3f7fc7-70da-5d11-b1ec-397d6c7e21e6"
+  },
+  "animals.swarm_of_piranhas/swarm_of_piranhas": {
+   "speed_line": "ac06eb14-ad58-53c1-be47-fc5e11453dd1"
+  },
+  "animals.swarm_of_rats/swarm_of_rats": {
+   "speed_line": "24d8a1af-8026-5833-b246-e03f66ee8163"
+  },
+  "animals.swarm_of_ravens/swarm_of_ravens": {
+   "speed_line": "ee09bfcc-306c-561a-af18-340eb9663f9f"
+  },
+  "animals.swarm_of_venomous_snakes/swarm_of_venomous_snakes": {
+   "speed_line": "8f6bf7ab-4d85-5713-8a3a-8280cf2afec5"
+  },
+  "animals.tiger/tiger": {
+   "speed_line": "a0f27c42-80b7-5989-96d4-fc4b2cca07a6"
+  },
+  "animals.triceratops/triceratops": {
+   "speed_line": "bfb27733-b700-5373-bfb6-687992bfa50b"
+  },
+  "animals.tyrannosaurus_rex/tyrannosaurus_rex": {
+   "speed_line": "57f949df-5d28-5535-a2c5-f381a4d4664d"
+  },
+  "animals.venomous_snake/venomous_snake": {
+   "speed_line": "a4647a6b-fdbd-5a39-ac3f-01b50a8c3ef6"
+  },
+  "animals.vulture/vulture": {
+   "speed_line": "c539609f-accf-5bc1-abc4-a9e973ea27cf"
+  },
+  "animals.warhorse/warhorse": {
+   "speed_line": "f603063f-c39e-56b4-a4c7-498058d8b504"
+  },
+  "animals.weasel/weasel": {
+   "speed_line": "5046cbb2-c062-596a-9719-be5a30c846d1"
+  },
+  "animals.wolf/wolf": {
+   "speed_line": "bc254e59-afbb-5359-9a83-f24efd6917df"
+  },
+  "magic_items.figurine_of_wondrous_power.giant_fly/giant_fly": {
+   "speed_line": "30709407-eac3-5946-b73c-64ca683f993b"
+  },
+  "magic_items.mysterious_deck.avatar_of_death/avatar_of_death": {
+   "speed_line": "b6746216-cc54-5ac4-939a-efa06eeb8bbb"
+  },
+  "monsters.aboleth.aboleth/aboleth": {
+   "speed_line": "74f25ee6-38b6-5745-becd-d579d97d8079"
+  },
+  "monsters.air_elemental.air_elemental/air_elemental": {
+   "speed_line": "935732dd-6a68-5759-aef0-97e3a3d35d6e"
+  },
+  "monsters.animated_objects.animated_armor/animated_armor": {
+   "speed_line": "e4cd4b9b-5961-5a9a-a10a-61ce0dd989e8"
+  },
+  "monsters.animated_objects.animated_flying_sword/animated_flying_sword": {
+   "speed_line": "b5ede55b-f3a0-54db-9336-e4b985aafeda"
+  },
+  "monsters.animated_objects.animated_rug_of_smothering/animated_rug_of_smothering": {
+   "speed_line": "94875578-d8b5-5d30-b42f-9a3af084c78e"
+  },
+  "monsters.ankheg.ankheg/ankheg": {
+   "speed_line": "90644866-bd86-51bf-80c8-2f4d4a275a5e"
+  },
+  "monsters.assassin.assassin/assassin": {
+   "speed_line": "bd5ffbb0-1119-510f-b611-d2c0efa94414"
+  },
+  "monsters.awakened_plants.awakened_shrub/awakened_shrub": {
+   "speed_line": "8fb2e07c-57c3-5c09-a667-6d12a3c6e8ac"
+  },
+  "monsters.awakened_plants.awakened_tree/awakened_tree": {
+   "speed_line": "6fb79469-0463-563f-bd69-eb1a6b1e43d9"
+  },
+  "monsters.axe_beak.axe_beak/axe_beak": {
+   "speed_line": "ade0d1b2-ee2e-5be6-92f1-28ffb9f427e5"
+  },
+  "monsters.azer.azer_sentinel/azer_sentinel": {
+   "speed_line": "d99a8343-3414-5dac-b9ff-ee2cda3a47ce"
+  },
+  "monsters.balor.balor/balor": {
+   "speed_line": "93c2e7b4-608e-5f70-99d8-75ef45ae48b5"
+  },
+  "monsters.bandits.bandit/bandit": {
+   "speed_line": "9ee10d53-2abd-5a22-a9cc-458e4eb4f23f"
+  },
+  "monsters.bandits.bandit_captain/bandit_captain": {
+   "speed_line": "e7e2311c-87c4-5e26-b6d9-e2e87b377a16"
+  },
+  "monsters.barbed_devil.barbed_devil/barbed_devil": {
+   "speed_line": "7257b8d9-3735-59a1-8868-c606fccc2a44"
+  },
+  "monsters.basilisk.basilisk/basilisk": {
+   "speed_line": "24e28f8a-e19c-57c3-b135-eaf4c52008a0"
+  },
+  "monsters.bearded_devil.bearded_devil/bearded_devil": {
+   "speed_line": "09e3f655-a0ef-5b1c-a053-d8963c4f3f83"
+  },
+  "monsters.behir.behir/behir": {
+   "speed_line": "6dff28b3-9426-5d00-a6dd-28b70b6e81dc"
+  },
+  "monsters.berserker.berserker/berserker": {
+   "speed_line": "54ef1940-4612-50db-af3f-98f3d889adba"
+  },
+  "monsters.black_dragons.adult_black_dragon/adult_black_dragon": {
+   "speed_line": "8d927784-e393-5415-8bc2-63d3eff96b34"
+  },
+  "monsters.black_dragons.ancient_black_dragon/ancient_black_dragon": {
+   "speed_line": "c33bef00-d977-56df-bc1c-4705628bfe4e"
+  },
+  "monsters.black_dragons.black_dragon_wyrmling/black_dragon_wyrmling": {
+   "speed_line": "fd69b666-b7ae-5edb-a0e1-ff4e32ac5f57"
+  },
+  "monsters.black_dragons.young_black_dragon/young_black_dragon": {
+   "speed_line": "4fc403e1-69a4-5ee9-a698-5bac6c3c68b6"
+  },
+  "monsters.black_pudding.black_pudding/black_pudding": {
+   "speed_line": "63476d74-7f0c-59a2-9c45-1525252cf557"
+  },
+  "monsters.blink_dog.blink_dog/blink_dog": {
+   "speed_line": "6204b2b4-e2dc-570f-8c39-dcbff0e13873"
+  },
+  "monsters.blue_dragons.adult_blue_dragon/adult_blue_dragon": {
+   "speed_line": "395db867-d4e6-5d73-a05f-aa631e41c4ac"
+  },
+  "monsters.blue_dragons.ancient_blue_dragon/ancient_blue_dragon": {
+   "speed_line": "6eb9bd30-2f76-5291-a03e-1faf786aed3b"
+  },
+  "monsters.blue_dragons.blue_dragon_wyrmling/blue_dragon_wyrmling": {
+   "speed_line": "368ceb07-ab3a-54b8-bca4-9ed27d1fc814"
+  },
+  "monsters.blue_dragons.young_blue_dragon/young_blue_dragon": {
+   "speed_line": "74be2783-597e-5c54-98e0-69dc71ee0324"
+  },
+  "monsters.bone_devil.bone_devil/bone_devil": {
+   "speed_line": "726e1bc4-7281-5047-ac82-fb237149871a"
+  },
+  "monsters.brass_dragons.adult_brass_dragon/adult_brass_dragon": {
+   "speed_line": "64042e90-d9b8-585b-b443-82e8cdfed80d"
+  },
+  "monsters.brass_dragons.ancient_brass_dragon/ancient_brass_dragon": {
+   "speed_line": "22f7f4c5-da4f-5c68-ba6c-49a2fcf43212"
+  },
+  "monsters.brass_dragons.brass_dragon_wyrmling/brass_dragon_wyrmling": {
+   "speed_line": "ef88ed8b-e70d-58da-818f-c3abe98a8282"
+  },
+  "monsters.brass_dragons.young_brass_dragon/young_brass_dragon": {
+   "speed_line": "6843caab-9848-5e41-a5a1-4b8f8da9f9b2"
+  },
+  "monsters.bronze_dragons.adult_bronze_dragon/adult_bronze_dragon": {
+   "speed_line": "2ef3ab7a-2019-5764-b671-fc734a8c9dd4"
+  },
+  "monsters.bronze_dragons.ancient_bronze_dragon/ancient_bronze_dragon": {
+   "speed_line": "bd1fdd47-d14c-553b-90ea-41a0033e8495"
+  },
+  "monsters.bronze_dragons.bronze_dragon_wyrmling/bronze_dragon_wyrmling": {
+   "speed_line": "02d4b72f-655f-53c4-bcf9-454e3b31fa4b"
+  },
+  "monsters.bronze_dragons.young_bronze_dragon/young_bronze_dragon": {
+   "speed_line": "d53104cc-3f18-503e-ac66-018a9e9d556d"
+  },
+  "monsters.bugbears.bugbear_stalker/bugbear_stalker": {
+   "speed_line": "63bcb94a-5708-53f2-a3fa-a1fe66877026"
+  },
+  "monsters.bugbears.bugbear_warrior/bugbear_warrior": {
+   "speed_line": "7a16a49d-61b0-5b4f-affa-6806331be6be"
+  },
+  "monsters.bulette.bulette/bulette": {
+   "speed_line": "966c6f36-7f31-5328-99e3-00d01fb476d0"
+  },
+  "monsters.centaur.centaur_trooper/centaur_trooper": {
+   "speed_line": "365e5c95-7d51-54cf-a6af-aebe5a7c1253"
+  },
+  "monsters.chain_devil.chain_devil/chain_devil": {
+   "speed_line": "5e9ba1dd-15bb-5dad-ae45-6585a6b1e3c4"
+  },
+  "monsters.chimera.chimera/chimera": {
+   "speed_line": "ae4f6fba-c312-542e-9a63-dc953068e8d1"
+  },
+  "monsters.chuul.chuul/chuul": {
+   "speed_line": "2f752a0e-9e21-515d-9b38-f98bc8a005e4"
+  },
+  "monsters.clay_golem.clay_golem/clay_golem": {
+   "speed_line": "2f4566c2-1467-5675-ace3-63f328fdb7f2"
+  },
+  "monsters.cloaker.cloaker/cloaker": {
+   "speed_line": "912765fa-d94d-57ab-92fe-50cf548c49c3"
+  },
+  "monsters.cloud_giant.cloud_giant/cloud_giant": {
+   "speed_line": "9df0a1ec-1938-58c2-876c-dd54b329764b"
+  },
+  "monsters.cockatrice.cockatrice/cockatrice": {
+   "speed_line": "03df9afa-5005-5b12-9976-b11e77a8f19a"
+  },
+  "monsters.commoner.commoner/commoner": {
+   "speed_line": "c71230ac-a8df-5eca-a004-5e233cb0407f"
+  },
+  "monsters.copper_dragons.adult_copper_dragon/adult_copper_dragon": {
+   "speed_line": "70c659e9-71fd-5791-a440-2bee0a632614"
+  },
+  "monsters.copper_dragons.ancient_copper_dragon/ancient_copper_dragon": {
+   "speed_line": "42041820-79ff-55d5-be3f-a7586b0310a3"
+  },
+  "monsters.copper_dragons.copper_dragon_wyrmling/copper_dragon_wyrmling": {
+   "speed_line": "d3f17381-bd4a-573a-831a-62da440751c7"
+  },
+  "monsters.copper_dragons.young_copper_dragon/young_copper_dragon": {
+   "speed_line": "197e649d-fc92-573a-bcb8-509e795cb37a"
+  },
+  "monsters.couatl.couatl/couatl": {
+   "speed_line": "c032d70b-5728-5317-ab5e-8501b13f8650"
+  },
+  "monsters.crawling_claw.swarm_of_crawling_claws/swarm_of_crawling_claws": {
+   "speed_line": "5afffe18-45cd-54ef-9b05-82a95bfa509e"
+  },
+  "monsters.cultists.cultist/cultist": {
+   "speed_line": "8ddd5d30-3491-53e1-9536-11b0cbcf1546"
+  },
+  "monsters.cultists.cultist_fanatic/cultist_fanatic": {
+   "speed_line": "d3d43d7f-6681-5ec2-b9fe-1065ee046fad"
+  },
+  "monsters.darkmantle.darkmantle/darkmantle": {
+   "speed_line": "6b2f8ba0-ac6f-5f37-a331-baa183ac931e"
+  },
+  "monsters.death_dog.death_dog/death_dog": {
+   "speed_line": "cab9127e-9fcd-5919-acae-4bd9d85db28b"
+  },
+  "monsters.deva.deva/deva": {
+   "speed_line": "fdc99816-afde-582b-be09-65041089118a"
+  },
+  "monsters.djinni.djinni/djinni": {
+   "speed_line": "21548eaa-84f7-56bc-9c49-47f0730a9c67"
+  },
+  "monsters.doppelganger.doppelganger/doppelganger": {
+   "speed_line": "d7d57949-34f9-5a2d-884c-a767ee521924"
+  },
+  "monsters.dragon_turtle.dragon_turtle/dragon_turtle": {
+   "speed_line": "853e0702-9545-5aad-8d36-21e571693bf1"
+  },
+  "monsters.dretch.dretch/dretch": {
+   "speed_line": "634ef7c9-5592-5f8b-b079-f30af01a1f8b"
+  },
+  "monsters.drider.drider/drider": {
+   "speed_line": "f278f5f6-9759-5a5c-83ea-2c0d4c656aa2"
+  },
+  "monsters.druid.druid/druid": {
+   "speed_line": "e8722f13-6e01-5e61-96b0-ea68105bbbc3"
+  },
+  "monsters.dryad.dryad/dryad": {
+   "speed_line": "3bedca54-7904-5912-b989-877ef64e052a"
+  },
+  "monsters.earth_elemental.earth_elemental/earth_elemental": {
+   "speed_line": "97322e18-8db8-5f52-b591-df52e49e069d"
+  },
+  "monsters.efreeti.efreeti/efreeti": {
+   "speed_line": "95b464d4-2e05-5757-abaf-1c47c735a894"
+  },
+  "monsters.erinyes.erinyes/erinyes": {
+   "speed_line": "1bdb6544-8f56-5c43-848f-b0f16396b9e9"
+  },
+  "monsters.ettercap.ettercap/ettercap": {
+   "speed_line": "d60b309c-ced9-51c4-92fd-61916446a374"
+  },
+  "monsters.ettin.ettin/ettin": {
+   "speed_line": "a20296ab-a34e-59f2-b5b7-81892f9c1210"
+  },
+  "monsters.fire_elemental.fire_elemental/fire_elemental": {
+   "speed_line": "b7dc8ce6-beee-5d22-878d-784de0545795"
+  },
+  "monsters.fire_giant.fire_giant/fire_giant": {
+   "speed_line": "0f7d1e5f-dc26-51b9-860e-e8b53d009253"
+  },
+  "monsters.flesh_golem.flesh_golem/flesh_golem": {
+   "speed_line": "9739cc77-259b-570d-ada7-d48bae52a621"
+  },
+  "monsters.frost_giant.frost_giant/frost_giant": {
+   "speed_line": "78144be8-c74b-52ae-af3e-c9c080db3287"
+  },
+  "monsters.fungi.shrieker_fungus/shrieker_fungus": {
+   "speed_line": "1876ca51-c71f-55c7-a250-0edce59c59e6"
+  },
+  "monsters.fungi.violet_fungus/violet_fungus": {
+   "speed_line": "acddb99c-79d7-52bc-9496-5cd856498926"
+  },
+  "monsters.gargoyle.gargoyle/gargoyle": {
+   "speed_line": "e99d6637-1e6d-5de6-9dd8-2f6f3b11bfce"
+  },
+  "monsters.gelatinous_cube.gelatinous_cube/gelatinous_cube": {
+   "speed_line": "d757d521-8c9b-5f92-837d-c416dcc504b8"
+  },
+  "monsters.ghast.ghast/ghast": {
+   "speed_line": "4a260b17-37b3-533a-85e3-a1a442f5be1e"
+  },
+  "monsters.ghost.ghost/ghost": {
+   "speed_line": "a9db694f-c0bd-5bd8-b65b-2dd22972b01b"
+  },
+  "monsters.ghoul.ghoul/ghoul": {
+   "speed_line": "1e951aea-27fd-548e-9bdb-ba5deafc9150"
+  },
+  "monsters.gibbering_mouther.gibbering_mouther/gibbering_mouther": {
+   "speed_line": "657fe341-91a4-50b9-b76b-158668013075"
+  },
+  "monsters.glabrezu.glabrezu/glabrezu": {
+   "speed_line": "3ec6024f-e5be-53eb-a80c-e41e437b2f03"
+  },
+  "monsters.gladiator.gladiator/gladiator": {
+   "speed_line": "bdd5175c-a49e-55a0-abe8-260036aa69a3"
+  },
+  "monsters.gnoll.gnoll_warrior/gnoll_warrior": {
+   "speed_line": "6b32ca37-2ff4-5b14-9461-bfa82df472e8"
+  },
+  "monsters.goblins.goblin_boss/goblin_boss": {
+   "speed_line": "801221a2-e628-5eb0-8065-04b5d253b812"
+  },
+  "monsters.goblins.goblin_minion/goblin_minion": {
+   "speed_line": "406159db-158c-5c68-9220-c1940172a57b"
+  },
+  "monsters.goblins.goblin_warrior/goblin_warrior": {
+   "speed_line": "81466ea9-143c-5076-863d-15bf768acbd1"
+  },
+  "monsters.gold_dragons.adult_gold_dragon/adult_gold_dragon": {
+   "speed_line": "5fc29211-f5f6-5963-bdc6-08d9c5279998"
+  },
+  "monsters.gold_dragons.ancient_gold_dragon/ancient_gold_dragon": {
+   "speed_line": "327695aa-5247-5804-8e52-0c3f799ae747"
+  },
+  "monsters.gold_dragons.gold_dragon_wyrmling/gold_dragon_wyrmling": {
+   "speed_line": "c06fe168-a319-5e08-a722-1e54e34f3d75"
+  },
+  "monsters.gold_dragons.young_gold_dragon/young_gold_dragon": {
+   "speed_line": "0db7cc09-cf5f-5e20-8108-c6c228617f9e"
+  },
+  "monsters.gorgon.gorgon/gorgon": {
+   "speed_line": "bd2eed0d-477b-5813-9ed0-a91f17fe8773"
+  },
+  "monsters.gray_ooze.gray_ooze/gray_ooze": {
+   "speed_line": "af3817a3-cd51-5917-80ab-5acbe0569b52"
+  },
+  "monsters.green_dragons.adult_green_dragon/adult_green_dragon": {
+   "speed_line": "a7b084d2-ebab-51e0-89ff-3b4c830702e6"
+  },
+  "monsters.green_dragons.ancient_green_dragon/ancient_green_dragon": {
+   "speed_line": "0f6aa30f-f249-5c0e-90f3-54feb85879b0"
+  },
+  "monsters.green_dragons.green_dragon_wyrmling/green_dragon_wyrmling": {
+   "speed_line": "8d310a2f-eea8-5d76-af4f-6b862b639c7e"
+  },
+  "monsters.green_dragons.young_green_dragon/young_green_dragon": {
+   "speed_line": "3e2942d5-d648-521a-b596-d0a1f272039f"
+  },
+  "monsters.green_hag.green_hag/green_hag": {
+   "speed_line": "d1c61186-9c0a-58bc-8e22-3d19fb8c5170"
+  },
+  "monsters.grick.grick/grick": {
+   "speed_line": "d16d315c-f5b6-58c8-bfb3-07ec29db1224"
+  },
+  "monsters.griffon.griffon/griffon": {
+   "speed_line": "0c39b0f4-47e8-5b6e-b5d9-aa1af409670f"
+  },
+  "monsters.grimlock.grimlock/grimlock": {
+   "speed_line": "ea04ec8c-a6ea-5c50-95d2-a520ae8d206b"
+  },
+  "monsters.guardian_naga.guardian_naga/guardian_naga": {
+   "speed_line": "9f6f8ea8-a0b3-55e3-a1b6-c145c9802db9"
+  },
+  "monsters.guards.guard/guard": {
+   "speed_line": "0b16f218-51c1-5c7e-8c46-3b50900ac4ab"
+  },
+  "monsters.guards.guard_captain/guard_captain": {
+   "speed_line": "b7708aa6-1fb5-59ce-ac3d-c6cf70a6d963"
+  },
+  "monsters.half_dragon.half_dragon/half_dragon": {
+   "speed_line": "339ad54b-5434-5f84-bd70-95242a19302b"
+  },
+  "monsters.harpy.harpy/harpy": {
+   "speed_line": "670f4ef1-2d4d-5463-a31f-48b629d6d8a5"
+  },
+  "monsters.hell_hound.hell_hound/hell_hound": {
+   "speed_line": "77533b78-937a-5220-934d-f6c82181bba2"
+  },
+  "monsters.hezrou.hezrou/hezrou": {
+   "speed_line": "df94ee2e-8a43-54f0-beac-c637d05037bd"
+  },
+  "monsters.hill_giant.hill_giant/hill_giant": {
+   "speed_line": "9ceadb0b-3d74-55d4-93a1-6fb81e75f206"
+  },
+  "monsters.hippogriff.hippogriff/hippogriff": {
+   "speed_line": "cfdcb6ea-a81f-53b1-8bda-885f1d043cb7"
+  },
+  "monsters.hobgoblins.hobgoblin_captain/hobgoblin_captain": {
+   "speed_line": "82a165dd-9e31-56a1-9af1-cfd36b5fd106"
+  },
+  "monsters.hobgoblins.hobgoblin_warrior/hobgoblin_warrior": {
+   "speed_line": "bf8648fe-42b0-5eb3-b76d-8ce6154750c8"
+  },
+  "monsters.homunculus.homunculus/homunculus": {
+   "speed_line": "66f9687e-df74-5bf9-9a75-390aa7d83e01"
+  },
+  "monsters.horned_devil.horned_devil/horned_devil": {
+   "speed_line": "839b6e60-7c0a-5cd5-9a25-ea1011d292cf"
+  },
+  "monsters.hydra.hydra/hydra": {
+   "speed_line": "02aa2b51-b0ea-57fd-97f6-94d3318ba150"
+  },
+  "monsters.ice_devil.ice_devil/ice_devil": {
+   "speed_line": "ca57c00c-ae4a-5a73-bd90-358d08012d9e"
+  },
+  "monsters.imp.imp/imp": {
+   "shape_shift": "d5961109-1252-5ed4-bb1c-65f73811b17e",
+   "speed_line": "41f25896-5ba9-5041-b7a5-b0619f0ab299"
+  },
+  "monsters.incubus.incubus/incubus": {
+   "speed_line": "08fb9226-8b3e-5fb9-b759-c578a6f472d1"
+  },
+  "monsters.invisible_stalker.invisible_stalker/invisible_stalker": {
+   "speed_line": "e3813d62-64f0-548e-b000-ae0893dd4aee"
+  },
+  "monsters.iron_golem.iron_golem/iron_golem": {
+   "speed_line": "a2a260e6-42d2-5b57-a545-2160c1c10e15"
+  },
+  "monsters.knight.knight/knight": {
+   "speed_line": "38d10dd5-a3ce-5b5a-a12d-6c46d083d488"
+  },
+  "monsters.kobold.kobold_warrior/kobold_warrior": {
+   "speed_line": "ade0f9bc-26f8-5728-884a-c15cc6c0b11d"
+  },
+  "monsters.kraken.kraken/kraken": {
+   "speed_line": "701d46bd-be11-5e7a-9b7c-db775eeaf2cd"
+  },
+  "monsters.lamia.lamia/lamia": {
+   "speed_line": "5554d466-f99d-53d7-91df-7c97f1a31393"
+  },
+  "monsters.lemure.lemure/lemure": {
+   "speed_line": "da283c1d-b8a0-5da3-ba40-f1eb450ff870"
+  },
+  "monsters.lich.lich/lich": {
+   "speed_line": "7baf12ed-788e-5ed6-98e1-9c3d10d255e1"
+  },
+  "monsters.mages.archmage/archmage": {
+   "speed_line": "4c54c3a6-c880-5472-a100-3405bdf304e7"
+  },
+  "monsters.mages.mage/mage": {
+   "speed_line": "76eaa658-9462-5a52-a3ad-dc9152cce4a3"
+  },
+  "monsters.magmin.magmin/magmin": {
+   "speed_line": "6f765a12-bc32-5b42-a00b-83c28a013ee6"
+  },
+  "monsters.manticore.manticore/manticore": {
+   "speed_line": "26a0b4c0-a082-5893-b02e-66a055d3f547"
+  },
+  "monsters.marilith.marilith/marilith": {
+   "speed_line": "3929e468-e571-501b-8f7e-1eed807501fc"
+  },
+  "monsters.medusa.medusa/medusa": {
+   "speed_line": "26d78515-1282-5ec9-aacb-a129b861d2a2"
+  },
+  "monsters.mephits.dust_mephit/dust_mephit": {
+   "speed_line": "01cc33d4-0255-5dd0-824f-b478a770be67"
+  },
+  "monsters.mephits.ice_mephit/ice_mephit": {
+   "speed_line": "372aff62-7199-515b-bd8b-a78fa4c22ae4"
+  },
+  "monsters.mephits.magma_mephit/magma_mephit": {
+   "speed_line": "f0f82e60-6265-5cd6-87f6-b2a37cae8549"
+  },
+  "monsters.mephits.steam_mephit/steam_mephit": {
+   "speed_line": "e07cccf0-d6cb-5985-9e2d-f332c8a6b3ef"
+  },
+  "monsters.merfolk.merfolk_skirmisher/merfolk_skirmisher": {
+   "speed_line": "e2bcaf5c-87c3-51a2-b28d-d543606150eb"
+  },
+  "monsters.merrow.merrow/merrow": {
+   "speed_line": "3f1b4e64-b23f-5cf3-8959-71bebf1e75c2"
+  },
+  "monsters.mimic.mimic/mimic": {
+   "speed_line": "671a0bf9-7007-5a83-9691-c5177a6d6a15"
+  },
+  "monsters.minotaur_of_baphomet.minotaur_of_baphomet/minotaur_of_baphomet": {
+   "speed_line": "39fc6b3f-1e7d-5bad-b91c-e1b923c383b4"
+  },
+  "monsters.mummies.mummy/mummy": {
+   "speed_line": "54a55073-cf05-50ca-924c-cc9cf5dd8b59"
+  },
+  "monsters.mummies.mummy_lord/mummy_lord": {
+   "speed_line": "624c7a47-9054-5731-bc5d-f25e0a3db702"
+  },
+  "monsters.nalfeshnee.nalfeshnee/nalfeshnee": {
+   "speed_line": "b01cbc5b-34e8-593e-8413-9638359111db"
+  },
+  "monsters.night_hag.night_hag/night_hag": {
+   "speed_line": "4652ab39-8b17-5de4-b292-7fa6283d5748"
+  },
+  "monsters.nightmare.nightmare/nightmare": {
+   "speed_line": "878adadf-7981-5c59-89da-c143c4db0821"
+  },
+  "monsters.noble.noble/noble": {
+   "speed_line": "9db7269b-42c9-59a9-a33f-57ea83bec080"
+  },
+  "monsters.ochre_jelly.ochre_jelly/ochre_jelly": {
+   "speed_line": "adb7e926-6944-5d61-93b6-8e98ac4abb54"
+  },
+  "monsters.ogre.ogre/ogre": {
+   "speed_line": "e5edd18c-9ae6-5d4c-a626-4770941b2283"
+  },
+  "monsters.oni.oni/oni": {
+   "speed_line": "c9a44242-0bf5-5f4d-ab16-bb9930822fce"
+  },
+  "monsters.otyugh.otyugh/otyugh": {
+   "speed_line": "1a45baa5-d8ee-55ea-9473-9520e27cf2ca"
+  },
+  "monsters.owlbear.owlbear/owlbear": {
+   "speed_line": "45b9dc60-7ee1-5fac-8e14-a2184e810113"
+  },
+  "monsters.pegasus.pegasus/pegasus": {
+   "speed_line": "d6a4df19-4b53-5bd1-a689-a33f188c0a39"
+  },
+  "monsters.phase_spider.phase_spider/phase_spider": {
+   "speed_line": "f0d45119-1d5e-53b4-97aa-b4e0949f5de2"
+  },
+  "monsters.pirates.pirate/pirate": {
+   "speed_line": "3c746bb3-909d-5700-94d9-7ed7510f586c"
+  },
+  "monsters.pirates.pirate_captain/pirate_captain": {
+   "speed_line": "94de2bdd-897c-5b14-88c0-0c941dd35692"
+  },
+  "monsters.pit_fiend.pit_fiend/pit_fiend": {
+   "speed_line": "7b85f9a2-ff03-5895-b7eb-c6d4b94f017c"
+  },
+  "monsters.planetar.planetar/planetar": {
+   "speed_line": "d3960784-2ed6-55da-bfab-dc6d3193692a"
+  },
+  "monsters.priests.priest/priest": {
+   "speed_line": "6a4d19d3-121d-5ddb-af20-107c22b89c2d"
+  },
+  "monsters.priests.priest_acolyte/priest_acolyte": {
+   "speed_line": "14eb5e56-0f6a-576a-99a2-1711a1bcf289"
+  },
+  "monsters.pseudodragon.pseudodragon/pseudodragon": {
+   "speed_line": "e811b847-3bb3-5794-a48b-e3d89203b23b"
+  },
+  "monsters.purple_worm.purple_worm/purple_worm": {
+   "speed_line": "5db1006e-47dd-5bd8-bba9-391f58b9b861"
+  },
+  "monsters.quasit.quasit/quasit": {
+   "shape_shift": "f7f7dccd-fd82-5bca-b33f-307b9a57e097",
+   "speed_line": "890716f1-0018-530d-9af9-097ffef66990"
+  },
+  "monsters.rakshasa.rakshasa/rakshasa": {
+   "speed_line": "2922cfe3-a496-5d92-999c-6ca017e9141f"
+  },
+  "monsters.red_dragons.adult_red_dragon/adult_red_dragon": {
+   "speed_line": "82c3ac2a-bd47-5da0-aa1a-e65345a29b70"
+  },
+  "monsters.red_dragons.ancient_red_dragon/ancient_red_dragon": {
+   "speed_line": "cba4a222-a053-5af2-b705-6ca7ca9c5fe1"
+  },
+  "monsters.red_dragons.red_dragon_wyrmling/red_dragon_wyrmling": {
+   "speed_line": "ae2d1e20-22e3-5414-9d77-02b9d72fc900"
+  },
+  "monsters.red_dragons.young_red_dragon/young_red_dragon": {
+   "speed_line": "2baee4da-2b5d-577e-83e7-61b9e15b19c9"
+  },
+  "monsters.remorhaz.remorhaz/remorhaz": {
+   "speed_line": "c4fc967d-8652-57a0-9062-66cbdd82f8f7"
+  },
+  "monsters.roc.roc/roc": {
+   "speed_line": "771f10de-c9ed-5476-a304-fdebb9597b8b"
+  },
+  "monsters.roper.roper/roper": {
+   "speed_line": "1ff2e92a-1646-579f-a3b9-1e4a201b535d"
+  },
+  "monsters.rust_monster.rust_monster/rust_monster": {
+   "speed_line": "33d48fc7-7b71-5131-994e-d55aef5e02c0"
+  },
+  "monsters.sahuagin.sahuagin_warrior/sahuagin_warrior": {
+   "speed_line": "51502892-210b-5255-b5ce-462a98a01e21"
+  },
+  "monsters.salamander.salamander/salamander": {
+   "speed_line": "3979114d-8a42-5c23-9e2b-9a927cf731c9"
+  },
+  "monsters.satyr.satyr/satyr": {
+   "speed_line": "db24da28-1c69-5f32-98e4-5a5b2b1fbd5e"
+  },
+  "monsters.scout.scout/scout": {
+   "speed_line": "6e190e71-b188-5c16-9eee-990b148f528d"
+  },
+  "monsters.sea_hag.sea_hag/sea_hag": {
+   "speed_line": "aaff668e-69ff-5f0a-bc21-cca36b120e5a"
+  },
+  "monsters.shadow.shadow/shadow": {
+   "speed_line": "b58be063-9c5d-5f13-a781-9998ec9bbadb"
+  },
+  "monsters.shambling_mound.shambling_mound/shambling_mound": {
+   "speed_line": "873a0156-abc9-52da-a820-18b9b2a4c16d"
+  },
+  "monsters.shield_guardian.shield_guardian/shield_guardian": {
+   "speed_line": "2371c1e9-3bfd-5c2a-9b8d-e795cc4ea192"
+  },
+  "monsters.silver_dragons.adult_silver_dragon/adult_silver_dragon": {
+   "speed_line": "f7ba4e41-1af2-5466-84f7-694b561aadc7"
+  },
+  "monsters.silver_dragons.ancient_silver_dragon/ancient_silver_dragon": {
+   "speed_line": "e8f69a76-d8f2-5faf-ae0b-821eb227725d"
+  },
+  "monsters.silver_dragons.silver_dragon_wyrmling/silver_dragon_wyrmling": {
+   "speed_line": "9f6b7f6c-14e1-5ccd-9bf0-6ce35f21f60a"
+  },
+  "monsters.silver_dragons.young_silver_dragon/young_silver_dragon": {
+   "speed_line": "9e992530-cb89-520e-a040-c467e48afcd9"
+  },
+  "monsters.skeletons.minotaur_skeleton/minotaur_skeleton": {
+   "speed_line": "0ea59679-4efd-595e-b750-64dfd649c6f1"
+  },
+  "monsters.skeletons.skeleton/skeleton": {
+   "speed_line": "f4b706cf-cd22-5d10-bcd3-ade5f49f0f59"
+  },
+  "monsters.skeletons.warhorse_skeleton/warhorse_skeleton": {
+   "speed_line": "f498c202-6182-5691-9a07-659e4f016bc9"
+  },
+  "monsters.solar.solar/solar": {
+   "speed_line": "e89a1914-2b89-5530-a00e-f6a7668a8e46"
+  },
+  "monsters.specter.specter/specter": {
+   "speed_line": "0467b4ec-285f-5a7f-a90f-30b35a064a57"
+  },
+  "monsters.sphinxes.sphinx_of_lore/sphinx_of_lore": {
+   "speed_line": "ae0b4d93-3370-5a3f-8d37-08456585a803"
+  },
+  "monsters.sphinxes.sphinx_of_valor/sphinx_of_valor": {
+   "speed_line": "2941bbef-be68-5435-a00a-e05bc53c7363"
+  },
+  "monsters.sphinxes.sphinx_of_wonder/sphinx_of_wonder": {
+   "speed_line": "546c9a99-d3b7-5453-a013-152b2a6ce54b"
+  },
+  "monsters.spirit_naga.spirit_naga/spirit_naga": {
+   "speed_line": "a28fa60b-c198-52cf-b266-d6dd968d36b5"
+  },
+  "monsters.sprite.sprite/sprite": {
+   "speed_line": "33edbdd3-a59e-5c70-a214-8b3bee476bfb"
+  },
+  "monsters.spy.spy/spy": {
+   "speed_line": "7458463e-d7db-5910-a7ad-e728c3e2e0ed"
+  },
+  "monsters.stirge.stirge/stirge": {
+   "speed_line": "392548a3-07f6-5fc2-9484-2c47b9896e99"
+  },
+  "monsters.stone_giant.stone_giant/stone_giant": {
+   "speed_line": "4824f902-95d1-5faf-96ae-90edb485a9d7"
+  },
+  "monsters.stone_golem.stone_golem/stone_golem": {
+   "speed_line": "ba5ae6b6-8eee-5d0f-9918-563e9499934d"
+  },
+  "monsters.storm_giant.storm_giant/storm_giant": {
+   "speed_line": "2fc9f6fc-7fcf-51c3-ad4d-4ac4d218dc09"
+  },
+  "monsters.succubus.succubus/succubus": {
+   "shape_shift": "b8877892-098b-538b-b6f3-3c93426672ec",
+   "speed_line": "655253e4-efcb-591d-a4c2-bdf9a4a2f5b1"
+  },
+  "monsters.tarrasque.tarrasque/tarrasque": {
+   "speed_line": "6c15dadc-3769-50dd-96af-42f1682cb512"
+  },
+  "monsters.toughs.tough/tough": {
+   "speed_line": "1e1aa417-11d6-5f9c-a78c-52637ae9712d"
+  },
+  "monsters.toughs.tough_boss/tough_boss": {
+   "speed_line": "37f505b3-963b-527f-a936-583ab90d88b0"
+  },
+  "monsters.treant.treant/treant": {
+   "speed_line": "80c49159-e0ca-585b-b84d-2cb8892abc7d"
+  },
+  "monsters.troll.troll/troll": {
+   "speed_line": "41e379f4-4db5-5ef1-b86b-9f8a10e46dbb"
+  },
+  "monsters.troll.troll_limb/troll_limb": {
+   "speed_line": "90b6f0af-6b01-5303-8060-1cecd0270b7d"
+  },
+  "monsters.unicorn.unicorn/unicorn": {
+   "speed_line": "290355e2-0bcf-593b-8711-9300c17949e6"
+  },
+  "monsters.vampires.vampire/vampire": {
+   "shape_shift": "b2ee3487-f692-559f-bfbb-2f7794ff9724",
+   "speed_line": "92a8e926-3d5c-5a63-bf0b-8d4d41bdfbc1"
+  },
+  "monsters.vampires.vampire_familiar/vampire_familiar": {
+   "speed_line": "756aee18-ec30-572b-a445-53581f2f35a0"
+  },
+  "monsters.vampires.vampire_spawn/vampire_spawn": {
+   "speed_line": "9127e625-8fbf-5261-93c5-2312c64ac108"
+  },
+  "monsters.vrock.vrock/vrock": {
+   "speed_line": "479da207-61ec-5a43-a685-9e8fdd350aab"
+  },
+  "monsters.warriors.veteran_warrior/veteran_warrior": {
+   "speed_line": "68ee0ae5-a85e-59e1-aab1-98bea049aeb4"
+  },
+  "monsters.warriors.warrior_infantry/warrior_infantry": {
+   "speed_line": "270903a8-4570-51b5-bbc1-5c909011fd3d"
+  },
+  "monsters.water_elemental.water_elemental/water_elemental": {
+   "speed_line": "3e3a4a42-2ded-5509-8bec-64129469e9a5"
+  },
+  "monsters.werebear.werebear/werebear": {
+   "speed_line": "de4739fa-c89f-5f01-8a99-4e1796ea6379"
+  },
+  "monsters.wereboar.wereboar/wereboar": {
+   "speed_line": "c0ea678a-fe55-5755-a987-1d8ca05a0e45"
+  },
+  "monsters.wererat.wererat/wererat": {
+   "speed_line": "820c81b7-defb-57da-a1ac-0844ccbeeca4"
+  },
+  "monsters.weretiger.weretiger/weretiger": {
+   "speed_line": "1961b607-6398-5606-a73d-5d4e1fd23aa9"
+  },
+  "monsters.werewolf.werewolf/werewolf": {
+   "speed_line": "142e8ed1-9e60-5b4f-a398-f939129d028c"
+  },
+  "monsters.white_dragons.adult_white_dragon/adult_white_dragon": {
+   "speed_line": "4c2126bc-cda1-5e98-99ea-b733868eacd3"
+  },
+  "monsters.white_dragons.ancient_white_dragon/ancient_white_dragon": {
+   "speed_line": "ea3db9c2-9ba6-56d9-9ab8-e9c01d45a226"
+  },
+  "monsters.white_dragons.white_dragon_wyrmling/white_dragon_wyrmling": {
+   "speed_line": "8ac3c24c-3c98-550b-81b1-2789ae59d2b5"
+  },
+  "monsters.white_dragons.young_white_dragon/young_white_dragon": {
+   "speed_line": "43295280-c9af-5810-b6cd-a782c55d1b73"
+  },
+  "monsters.wight.wight/wight": {
+   "speed_line": "f8ab64d5-fb2a-5477-90fb-f056635bfc38"
+  },
+  "monsters.will_o_wisp.will_o_wisp/will_o_wisp": {
+   "speed_line": "0cc3ad7c-3a4e-5118-b31b-d297cd3f538a"
+  },
+  "monsters.winter_wolf.winter_wolf/winter_wolf": {
+   "speed_line": "376de91d-d9b4-58c8-94af-5401a987e033"
+  },
+  "monsters.worg.worg/worg": {
+   "speed_line": "bf5ff8cb-54bf-5f82-b168-0dd3882d1515"
+  },
+  "monsters.wraith.wraith/wraith": {
+   "speed_line": "c4eee743-e94c-5a98-adb7-196883a15c54"
+  },
+  "monsters.wyvern.wyvern/wyvern": {
+   "speed_line": "e299a2bc-9b6c-5758-9209-c960cb0a8175"
+  },
+  "monsters.xorn.xorn/xorn": {
+   "speed_line": "d4c4dc98-4b80-558f-a4b0-29659f985bd8"
+  },
+  "monsters.zombies.ogre_zombie/ogre_zombie": {
+   "speed_line": "2601ea9e-597f-5e76-854b-99db0f4676ea"
+  },
+  "monsters.zombies.zombie/zombie": {
+   "speed_line": "7c6adb48-d326-5891-9eba-f855e832ebc2"
+  },
+  "spells.animate_objects.animated_object/animated_object": {
+   "speed_line": "bfea5f94-2f03-5015-9bdb-520b790cafab"
+  },
+  "spells.find_steed.otherworldly_steed/otherworldly_steed": {
+   "speed_line": "c465b78a-263f-50c7-9bf5-7ada74cb8d3a"
+  },
+  "spells.giant_insect.giant_insect/giant_insect": {
+   "speed_line": "642cb07d-b855-59e3-b83e-776f0b66258c"
+  },
+  "spells.summon_dragon.draconic_spirit/draconic_spirit": {
+   "speed_line": "35e97725-aa4f-5b4c-aee5-cde71762e6b7"
+  }
+ },
+ "counts": {
+  "by_mode": {
+   "burrow": 21,
+   "climb": 55,
+   "fly": 116,
+   "swim": 65,
+   "walk": 349
+  },
+  "by_schema_23_field": {
+   "form": 21,
+   "gamemaster_choice": 2,
+   "hover": 18,
+   "minimum_spell_level": 1,
+   "variant": 1
+  },
+  "profiles": 336,
+  "special_speeds": 42,
+  "speed_facts": 606
+ },
+ "deterministic_twice": true,
+ "label": "SIMULATION - review-only native preview; not an Owner acceptance",
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23"
+ ],
+ "native": {
+  "malformed_variants_all_findings": {
+   "changed_speed_figure": {
+    "findings": 3,
+    "first": [
+     "review unit monsters/goblins.goblin_warrior: expected rule monsters.goblins.goblin_warrior/goblin_warrior requires fact family 'creature_speed' read from ['81466ea9-143c-5076-863d-15bf768acbd1'], and the component carries no fact of that family read from there",
+     "provenance fact['monsters.goblins.goblin_warrior', 'goblin_warrior', '7a0e4c5fa67ecae7']: claim for an undeclared element",
+     "fact ['monsters.goblins.goblin_warrior', 'goblin_warrior', '7019836dcaf4d315']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "gamemaster_choice_of_one_speed": {
+    "findings": 2,
+    "first": [
+     "provenance fact['animals.swarm_of_insects', 'swarm_of_insects', '5d2b20a744c78d55']: claim for an undeclared element",
+     "component animals.swarm_of_insects/swarm_of_insects: a GameMaster's choice of speed offers at least two speeds"
+    ]
+   },
+   "hover_on_a_walking_speed": {
+    "findings": 5,
+    "first": [
+     "component monsters.goblins.goblin_warrior/goblin_warrior: a walk speed carries hover",
+     "review unit monsters/goblins.goblin_warrior: expected rule monsters.goblins.goblin_warrior/goblin_warrior requires fact family 'creature_speed' read from ['81466ea9-143c-5076-863d-15bf768acbd1'], and the component carries no fact of that family read from there",
+     "component monsters.goblins.goblin_warrior/goblin_warrior: a walk speed carries hover"
+    ]
+   },
+   "same_mode_twice_in_one_form": {
+    "findings": 2,
+    "first": [
+     "fact ['monsters.imp.imp', 'imp', '5cbebc1464cec37a']: no provenance to a 5c leaf subspan",
+     "component monsters.imp.imp/imp: states a speed mode twice in one scope ('rat', None, None, False): ['walk', 'walk']"
+    ]
+   },
+   "shape_shift_speed_claimed_primary_on_the_sibling_span": {
+    "findings": 1,
+    "first": [
+     "span d5961109-1252-5ed4-bb1c-65f73811b17e: conflicting primary claims by [\"['monsters.imp.imp', 'actions', '633ac39f-2d39-592d-8f1d-8fc97eba7d06', 'd5961109-1252-5ed4-bb1c-65f73811b17e', 'no_identified_structured_use']\", \"['monsters.imp.imp', 'imp', '1161e8d417e2e3fa']\"]"
+    ]
+   },
+   "speed_on_a_non_creature_component": {
+    "findings": 2,
+    "first": [
+     "fact ['equipment.weapons.finesse', 'finesse', '7a0e4c5fa67ecae7']: no provenance to a 5c leaf subspan",
+     "component equipment.weapons.finesse/finesse: creature_speed sits only on a creature profile (a creature record's component carrying creature_size)"
+    ]
+   },
+   "two_conditions_variant_and_spell_level": {
+    "findings": 4,
+    "first": [
+     "component spells.giant_insect.giant_insect/giant_insect: at most one of form, variant, minimum_spell_level and gamemaster_choice",
+     "component spells.giant_insect.giant_insect/giant_insect: at most one of form, variant, minimum_spell_level and gamemaster_choice",
+     "provenance fact['spells.giant_insect.giant_insect', 'giant_insect', '0c0379c62737e579']: claim for an undeclared element"
+    ]
+   }
+  },
+  "malformed_variants_refused": {
+   "changed_speed_figure": [
+    "provenance fact['monsters.goblins.goblin_warrior', 'goblin_warrior', '7a0e4c5fa67ecae7']: claim for an undeclared element"
+   ],
+   "gamemaster_choice_of_one_speed": [
+    "component animals.swarm_of_insects/swarm_of_insects: a GameMaster's choice of speed offers at least two speeds"
+   ],
+   "hover_on_a_walking_speed": [
+    "component monsters.goblins.goblin_warrior/goblin_warrior: a walk speed carries hover",
+    "component monsters.goblins.goblin_warrior/goblin_warrior: a walk speed carries hover"
+   ],
+   "same_mode_twice_in_one_form": [
+    "component monsters.imp.imp/imp: states a speed mode twice in one scope ('rat', None, None, False): ['walk', 'walk']"
+   ],
+   "shape_shift_speed_claimed_primary_on_the_sibling_span": [
+    "span d5961109-1252-5ed4-bb1c-65f73811b17e: conflicting primary claims by [\"['monsters.imp.imp', 'actions', '633ac39f-2d39-592d-8f1d-8fc97eba7d06', 'd5961109-1252-5ed4-bb1c-65f73811b17e', 'no_identified_structured_use']\", \"['monsters.imp.imp', 'imp', '1161e8d417e2e3fa']\"]"
+   ],
+   "speed_on_a_non_creature_component": [
+    "component equipment.weapons.finesse/finesse: creature_speed sits only on a creature profile (a creature record's component carrying creature_size)"
+   ],
+   "two_conditions_variant_and_spell_level": [
+    "component spells.giant_insect.giant_insect/giant_insect: at most one of form, variant, minimum_spell_level and gamemaster_choice",
+    "component spells.giant_insect.giant_insect/giant_insect: at most one of form, variant, minimum_spell_level and gamemaster_choice"
+   ]
+  },
+  "own_gate_failures": [],
+  "own_gate_passed": true,
+  "payload_hash": "618a06684cb32bcb6df14998d3f2992bb37d45cd325d8d45b1e55941192c427b",
+  "preview_reconstruction_clean": true,
+  "preview_refused_against_successor": true,
+  "projection": "7670c4b3-6ec0-51a7-b4c4-481858459af5",
+  "schema_22_declaration": {
+   "every_special_fact_admitted_under_23": true,
+   "every_special_fact_refused_under_22": true,
+   "hover_fact_refused_under_22": [
+    "hover: declares schema '5d-representation-schema-22', which has no 'hover' key \u2014 that arrived with 5d-representation-schema-23; refusing to omit meaning-bearing data to reproduce a legacy identity"
+   ],
+   "hover_facts": 18,
+   "preview_declared_at_22_first": [
+    "components[2402].facts[9].minimum_spell_level: declares schema '5d-representation-schema-22', which has no 'minimum_spell_level' key \u2014 that arrived with 5d-representation-schema-23; refusing to omit meaning-bearing data to reproduce a legacy identity",
+    "components[2405].facts[10].form: declares schema '5d-representation-schema-22', which has no 'form' key \u2014 that arrived with 5d-representation-schema-23; refusing to omit meaning-bearing data to reproduce a legacy identity"
+   ],
+   "preview_declared_at_22_violations": 43,
+   "preview_declared_at_23_violations": 0,
+   "special_speed_facts": 42
+  },
+  "successor_lifted_payload_hash": "19c61a0f3a06a862b20d9bf7a38bf812ca28f70464f220b44ae02bcfe8a839fe",
+  "successor_lifted_projection": "5ca51708-bc6c-570d-a1d3-87d324225a02",
+  "successor_lifted_reconstruction_clean": true,
+  "successor_refused_against_preview": true,
+  "validate_candidate_findings": [],
+  "validate_candidate_seconds": 19
+ },
+ "oracle_identity": "ae38e83c8718ee88cd4c2644d1b00f7e9b723cfa84d8e32c04b35fac39b2c0f6",
+ "pins": {
+  ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+  ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
+  ".claude/review-notes/issue-15b-contest-authority/candidate-c9/correspondence.json": "285ee055374edbcf75383b00e755aca2daa2d5f0363f57b6af368a27efeaf1e4",
+  ".claude/review-notes/issue-211-creature-speed/candidate-c10/c10.json": "91cb481afddeb137b145a857d275882d0b61ed174c8370d7cdfad5187f99dac1",
+  ".claude/review-notes/issue-211-creature-speed/candidate-c10/correspondence.json": "5a238253a09e32849a2398bc1e23bce126e2caebbcdedf83cbcb88092d98210c",
+  ".claude/review-notes/issue-211-creature-speed/candidate-c10/inventory.json": "f51cf5bb0cb4506dd644e73e214efbea8b0fc3701de84880042dcb8b050383d0",
+  "docs/sources/community/dnd-5e-srd-markdown/animals.md": "c42082103eb868c5b8b2f6c0cbdcc8146545c149cfc7af32524f9938eed658f9",
+  "docs/sources/community/dnd-5e-srd-markdown/magic-items.md": "3b5ca6f44a15f9cfda7be876c94de7c63cfcbe633c3680db8c076843d6c5283e",
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "docs/sources/community/dnd-5e-srd-markdown/monsters.md": "784a7e14a1f667b5c187b1fee5ef09bf88316f7174e81b2f74d54742bab813d3",
+  "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md": "3fa8904be1e84bfafda24bf673c5e30ad899bd4135809a4c4dfd1d738f0d5ead",
+  "docs/sources/community/dnd-5e-srd-markdown/spells.md": "767d50542d8f26a9fff4a0c101ab48df4845a055d70734fee6e9e37d2e821aeb",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json": "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b"
+ },
+ "pins_after": true,
+ "preservation": {
+  "acceptance.batch_set_unchanged": true,
+  "acceptance.batches.untouched_rows_identical_in_order": true,
+  "acceptance.records.untouched_rows_identical_in_order": true,
+  "acceptance.review_unit_records.untouched_rows_identical_in_order": true,
+  "acceptance.schema_anchors.order_is_untouched_then_touched_in_c9_order": true,
+  "acceptance.schema_anchors.untouched_rows_identical_in_order": true,
+  "artifact_kind": true,
+  "components.changed": 336,
+  "components.changed_are_exactly_the_candidate_profiles": true,
+  "components.changed_only_by_added_speed_facts": true,
+  "components.handling_changes": [],
+  "components.one_dropped_speed_fact_is_detected": true,
+  "components.same_keys": true,
+  "components.speed_facts_added": 606,
+  "components.speed_facts_before": 0,
+  "components.speed_facts_compared_to_c10_json": 606,
+  "components.speed_facts_equal_c10_json_per_component": true,
+  "lifts.added_exactly_22_to_23": true,
+  "lifts.prefix_unchanged": true,
+  "obligations.changed_only_on_fact_records": true,
+  "policy_transitions": true,
+  "provenance.added": 606,
+  "provenance.added_are_one_contextual_fact_claim_per_speed_fact": true,
+  "provenance.removed": 0,
+  "reference_resolutions": true,
+  "release_binding": true,
+  "representation.components.count_before_after": [
+   3956,
+   3956
+  ],
+  "representation.components.delta_is_the_proposal_delta": true,
+  "representation.prose_bindings.count_before_after": [
+   16451,
+   16451
+  ],
+  "representation.prose_bindings.delta_is_the_proposal_delta": true,
+  "representation.prose_bindings.identical_set": true,
+  "representation.provenance.count_before_after": [
+   50942,
+   51548
+  ],
+  "representation.provenance.delta_is_the_proposal_delta": true,
+  "representation.records.count_before_after": [
+   1847,
+   1847
+  ],
+  "representation.records.delta_is_the_proposal_delta": true,
+  "representation.records.identical_set": true,
+  "representation.references.count_before_after": [
+   8104,
+   8104
+  ],
+  "representation.references.delta_is_the_proposal_delta": true,
+  "representation.references.identical_set": true,
+  "representation.relationships.count_before_after": [
+   2329,
+   2329
+  ],
+  "representation.relationships.delta_is_the_proposal_delta": true,
+  "representation.relationships.identical_set": true,
+  "representation_schema.was_22_now_23": true,
+  "resolution_records": true,
+  "review_units.expected_rules_added": 340,
+  "review_units.other_batches": true,
+  "review_units.touched_changed_only_by_added_speed_rules": true,
+  "semantic_policy_hash": true,
+  "semantic_policy_version": true,
+  "sibling_components": {
+   "monsters.imp.imp/imp": {
+    "bindings_identical": true,
+    "claims_identical": true,
+    "component_and_facts_identical": true,
+    "sibling_component": "monsters.imp.imp/actions",
+    "span": "d5961109-1252-5ed4-bb1c-65f73811b17e",
+    "span_gains_only_the_profile_speed_claims": true,
+    "span_keeps_every_prior_claim": true,
+    "span_primary_claims": [
+     "monsters.imp.imp/actions"
+    ]
+   },
+   "monsters.quasit.quasit/quasit": {
+    "bindings_identical": true,
+    "claims_identical": true,
+    "component_and_facts_identical": true,
+    "sibling_component": "monsters.quasit.quasit/actions",
+    "span": "f7f7dccd-fd82-5bca-b33f-307b9a57e097",
+    "span_gains_only_the_profile_speed_claims": true,
+    "span_keeps_every_prior_claim": true,
+    "span_primary_claims": [
+     "monsters.quasit.quasit/actions"
+    ]
+   },
+   "monsters.succubus.succubus/succubus": {
+    "bindings_identical": true,
+    "claims_identical": true,
+    "component_and_facts_identical": true,
+    "sibling_component": "monsters.succubus.succubus/bonus_actions",
+    "span": "b8877892-098b-538b-b6f3-3c93426672ec",
+    "span_gains_only_the_profile_speed_claims": true,
+    "span_keeps_every_prior_claim": true,
+    "span_primary_claims": [
+     "monsters.succubus.succubus/bonus_actions"
+    ]
+   },
+   "monsters.vampires.vampire/vampire": {
+    "bindings_identical": true,
+    "claims_identical": true,
+    "component_and_facts_identical": true,
+    "sibling_component": "monsters.vampires.vampire/bonus_actions",
+    "span": "b2ee3487-f692-559f-bfbb-2f7794ff9724",
+    "span_gains_only_the_profile_speed_claims": true,
+    "span_keeps_every_prior_claim": true,
+    "span_primary_claims": [
+     "monsters.vampires.vampire/bonus_actions"
+    ]
+   }
+  },
+  "sibling_components.unchanged": true,
+  "spans": true
+ },
+ "preview_bytes": 45391417,
+ "preview_sha256": "b8dd7a3a51b8e22dcb78da3e1b265f03c87caff3b9a262c190f84ae7fdcf36b7",
+ "private_inputs": {
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "proposals": {
+   "animals": [
+    "animals-C9-PROPOSAL.json",
+    "c3dbcc7184f9167b356ec39bee9afbdb0c8bf22822f54d7951878f311275bc37"
+   ],
+   "magic-items": [
+    "magic-items-C9-PROPOSAL.json",
+    "5255c82699780573c27905898720666d930abaf7d98f41e3524ea011a0e44168"
+   ],
+   "monsters": [
+    "monsters-C9-PROPOSAL.json",
+    "5b726871e6aa5b64120a1c01d33cd20764b6937e4ecce99102bac7a6456000a0"
+   ],
+   "spell-descriptions": [
+    "spell-descriptions-C9-PROPOSAL.json",
+    "48f1ba1291c2cba7aacc99e80a5552e49249467f9c6bf85c65cf2f64d4650848"
+   ]
+  },
+  "root": "..\\c10-native-work\\inputs",
+  "scripts": {
+   "common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+   "excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3"
+  },
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
+ },
+ "run": {
+  "argv": [
+   "--inputs",
+   "../c10-native-work/inputs",
+   "--verify-existing"
+  ],
+  "pid": 36980,
+  "seconds": 796,
+  "started_utc": "2026-12-03T22:08:57Z"
+ },
+ "schema": [
+  "5d-representation-schema-23",
+  "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"
+ ],
+ "sequencing": {
+  "c9_as_committed": {
+   "certify": {
+    "begin_turn": "certified",
+    "contest": "missing_authority",
+    "creature_attack": "certified",
+    "creature_move": "certified",
+    "creature_save_effect": "certified",
+    "creature_species": "certified",
+    "death_saving_throw": "certified",
+    "decline_reaction": "certified",
+    "difficulty_check": "certified",
+    "end_encounter": "certified",
+    "end_turn": "certified",
+    "fixed_dc_check": "certified",
+    "initiative": "certified",
+    "knockout_recovery": "certified",
+    "leave_encounter": "certified",
+    "stabilize": "certified",
+    "stable_recovery": "certified",
+    "start_encounter": "certified",
+    "tool_check": "certified",
+    "weapon_attack": "certified"
+   },
+   "equals_certified_release": true,
+   "projection": "3703faf5-8b51-5c3f-b28c-b378b005f7bf"
+  },
+  "c9_declares_schema_22_under_a_schema_23_build": true,
+  "preview": {
+   "certify": {
+    "begin_turn": "incompatible_certification",
+    "contest": "incompatible_certification",
+    "creature_attack": "incompatible_certification",
+    "creature_move": "incompatible_certification",
+    "creature_save_effect": "incompatible_certification",
+    "creature_species": "incompatible_certification",
+    "death_saving_throw": "incompatible_certification",
+    "decline_reaction": "incompatible_certification",
+    "difficulty_check": "incompatible_certification",
+    "end_encounter": "incompatible_certification",
+    "end_turn": "incompatible_certification",
+    "fixed_dc_check": "incompatible_certification",
+    "initiative": "incompatible_certification",
+    "knockout_recovery": "incompatible_certification",
+    "leave_encounter": "incompatible_certification",
+    "stabilize": "incompatible_certification",
+    "stable_recovery": "incompatible_certification",
+    "start_encounter": "incompatible_certification",
+    "tool_check": "incompatible_certification",
+    "weapon_attack": "incompatible_certification"
+   },
+   "equals_certified_release": false,
+   "projection": "7670c4b3-6ec0-51a7-b4c4-481858459af5"
+  },
+  "preview_not_in_committed_oracles": true,
+  "production_selection_is_still_c9_at_schema_22": true
+ },
+ "successor_lift": {
+  "lift_ids": [
+   "5d-lift-schema-22-to-23"
+  ],
+  "representation_unchanged": true,
+  "verify_lift": {
+   "from": [
+    "5d-representation-schema-22",
+    "b073cd4f429631826efd628ed164a5ad680050c7e957e74680777922affb414f"
+   ],
+   "lift_id": "5d-lift-schema-22-to-23",
+   "to": [
+    "5d-representation-schema-23",
+    "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"
+   ],
+   "verified_collections": [
+    "components",
+    "prose_bindings",
+    "provenance",
+    "records",
+    "references",
+    "relationships"
+   ]
+  }
+ },
+ "touched_batches": [
+  "animals",
+  "magic-items",
+  "monsters",
+  "spell-descriptions"
+ ],
+ "verified_existing": {
+  "acceptance_chain_rerun": false,
+  "constructed_sha256": {
+   "animals-C10-PROPOSAL.json": "c9e9c90b65b50914d1c59706aa06d694bef7484fa32f02440bb9bb4a8ea6b665",
+   "magic-items-C10-PROPOSAL.json": "0d1e5df71af2f954556acb20a552b7b0fd3b64299db86a9e1d0aea8c283568c3",
+   "monsters-C10-PROPOSAL.json": "4aa791847cb33d9909d9b558c37c6157199e6ff0c74fdec4814a18eaa3fa04c6",
+   "spell-descriptions-C10-PROPOSAL.json": "bfca393667f054dc30594c7a58a7da919f58295ae09ab575b6e78f1e163d3019",
+   "srd-5-2-1-corpus-8781d4e0-a3b-c10-PREVIEW.json": "b8dd7a3a51b8e22dcb78da3e1b265f03c87caff3b9a262c190f84ae7fdcf36b7"
+  },
+  "proposals_rederived_identical": true
+ }
+}

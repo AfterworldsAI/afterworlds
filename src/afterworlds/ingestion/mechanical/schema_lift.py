@@ -121,6 +121,8 @@ __all__ = [
     "SCHEMA_21_VERSION",
     "SCHEMA_22_HASH",
     "SCHEMA_22_VERSION",
+    "SCHEMA_23_HASH",
+    "SCHEMA_23_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -178,6 +180,8 @@ SCHEMA_21_VERSION = "5d-representation-schema-21"
 SCHEMA_21_HASH = "4499b3964aac338e10c7b6d1f67a5eb37570878600e0c5f04bd4464d58f1df55"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_22_VERSION = "5d-representation-schema-22"
 SCHEMA_22_HASH = "b073cd4f429631826efd628ed164a5ad680050c7e957e74680777922affb414f"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_23_VERSION = "5d-representation-schema-23"
+SCHEMA_23_HASH = "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -872,6 +876,28 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "contracts, which verify_lift proves element by element rather "
             "than asserting. A schema-21 declaration carrying the new family "
             "is refused by the introduction manifest, never flattened. The "
+            "policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_22_VERSION, SCHEMA_22_HASH): SchemaLift(
+        lift_id="5d-lift-schema-22-to-23",
+        from_version=SCHEMA_22_VERSION,
+        from_hash=SCHEMA_22_HASH,
+        to_version=SCHEMA_23_VERSION,
+        to_hash=SCHEMA_23_HASH,
+        rationale=(
+            "Schema 23 adds five fields to the accepted creature_speed family "
+            "(#211 M2b3c, raw candidate C10): hover, on a Fly Speed printed "
+            "'(hover)', and at most one condition on when a speed applies -- a "
+            "named form, a summoned variant, a least spell level or the "
+            "GameMaster's choice. It adds no family, value shape, component key "
+            "or vocabulary member. "
+            "Nothing accepted moves. Each new field is omitted when unset and no "
+            "accepted fact states a creature speed, so every accepted payload -- "
+            "and its fact key and provenance coordinate -- is byte-identical "
+            "under both contracts, which verify_lift proves element by element "
+            "rather than asserting. A schema-22 declaration carrying any of the "
+            "new fields is refused by the field registry, never flattened. The "
             "policy contract does not move with it."
         ),
     ),
