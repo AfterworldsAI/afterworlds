@@ -123,8 +123,10 @@ from afterworlds.services.dnd5e_state.coordination import (
     EdgeRefused,
     StoredCoordination,
     apply_edge,
+    attacked,
     ready,
     record_move,
+    route_of,
     spent_ft,
     take_reaction,
     take_use,
@@ -171,6 +173,9 @@ _READY = Operation.READY.value
 _COORDINATED = (*_EDGE_OPERATIONS, *_ENCOUNTER_OPERATIONS, _MOVE, _READY)
 #: Checks a ``ready``'s squares and door on the scene's map (issue #211 M2c).
 ReadyChecker = Callable[[ReadySelection], None]
+#: Reads on the scene's map how far an attacker charged its target, in feet,
+#: from the route it travelled (issue #211 M2c3, ADR-015b 15b-46).
+ChargeReader = Callable[[SubjectReference, SubjectReference, tuple[str, ...]], int]
 #: The operations a Turn with a creature move may hold (issue #211 M2b3c1):
 #: a GameMaster creature's own turn, which never pauses for the Sojourner.
 _WITH_MOVES = frozenset(
@@ -233,6 +238,8 @@ def _ledger(
     planner: CreatureMovePlanner | None = None,
     plans: dict[int, CreatureMovePlan] | None = None,
     ready_check: ReadyChecker | None = None,
+    charge_read: ChargeReader | None = None,
+    charged: dict[int, RollProposal] | None = None,
 ) -> TurnCoordination:
     """*document* after the proposals' actor-turn edges and action/once-per-
     turn uses, in order, or a typed refusal for the first that is not legal
@@ -245,7 +252,12 @@ def _ledger(
     Each ``creature_move`` is planned on the map here by *planner*, with the
     movement its turn has spent so far, and its plan put in *plans* by
     index (issue #211 M2b3c1). Each ``ready`` is checked on the map by
-    *ready_check* and held (M2c)."""
+    *ready_check* and held (M2c).
+
+    A ``creature_attack`` whose extra effect turns on a charge reads it
+    from the route its attacker travelled, by *charge_read* on the map
+    (M2c3, ADR-015b 15b-46), and goes in *charged* by index with the charge
+    settled. An attack by the active combatant ends the route before it."""
     begun = started = False
     for index, proposal in enumerate(proposals):
         if index < delivered:
@@ -274,6 +286,11 @@ def _ledger(
         creature = proposal.creature_attack
         if creature is not None and creature.follows_up:
             creature_attacks.check_follow_up(proposals, index, actor, subjects)
+        if creature is not None:
+            settled = _charge(document, proposal, subjects, charge_read)
+            if settled is not proposal and charged is not None:
+                charged[index] = settled
+            document = _route_spent(document, creature.attacker)[0]
         document = _spend(document, proposal, actor, subjects, index, openers)
         if proposal.operation == _MOVE:
             document = _planned_move(
@@ -571,6 +588,61 @@ def _use_refs(spent: list[economy.Use]) -> list[TurnUseRef]:
     ]
 
 
+def _charge(
+    document: TurnCoordination,
+    proposal: RollProposal,
+    subjects: dict[tuple[str, str], TurnSubject],
+    read: ChargeReader | None,
+) -> RollProposal:
+    """*proposal*, a ``creature_attack``, with whether its attacker charged
+    the target read on the map (issue #211 M2c3, ADR-015b 15b-46), when its
+    entry prints a charge and a map is read this Turn: the last straight
+    stretch toward the target of the route the attacker travelled since its
+    turn began or it last attacked. With no map, the GameMaster states it
+    (OD-15c-1). A statement the map contradicts refuses."""
+    sel = proposal.creature_attack
+    if sel is None or read is None or document.encounter is None:
+        return proposal
+    attacker = subjects.get((sel.attacker.kind, str(sel.attacker.subject_id)))
+    if not isinstance(attacker, TurnCreature):
+        return proposal
+    printed = creature_attacks.charge_ft(attacker, sel.entry)
+    if printed is None:
+        return proposal
+    by = SubjectReference(kind=sel.attacker.kind, subject_id=sel.attacker.subject_id)
+    at = SubjectReference(kind=sel.target.kind, subject_id=sel.target.subject_id)
+    feet = read(by, at, route_of(document, by))
+    moved = feet >= printed
+    stated = sel.moved_straight_toward_target
+    if stated is not None and stated != moved:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"{proposal.check_label!r}: on the map the attacker moved {feet} feet "
+            f"straight toward the target just before it, so it "
+            f"{'did' if moved else 'did not'} charge {printed}+ feet; leave "
+            "moved_straight_toward_target out and the map decides",
+        )
+    return proposal.model_copy(
+        update={
+            "creature_attack": sel.model_copy(
+                update={"moved_straight_toward_target": moved}
+            )
+        }
+    )
+
+
+def _route_spent(
+    document: TurnCoordination, attacker: SubjectRef
+) -> tuple[TurnCoordination, bool]:
+    """*document* after *attacker* attacks: an attack by the active
+    combatant ends the route it travelled before (issue #211 M2c3), and
+    whether there was one to end."""
+    by = SubjectReference(kind=attacker.kind, subject_id=attacker.subject_id)
+    if not route_of(document, by):
+        return document, False
+    return attacked(document, by)[0], True
+
+
 def _planned_move(
     document: TurnCoordination,
     proposal: RollProposal,
@@ -609,7 +681,12 @@ def _planned_move(
     plan = planner(move, creature, spent, document, tuple(plans.values()))
     plans[index] = plan
     try:
-        document, _ = record_move(document, ref, plan.outcome.movement_spent_ft)
+        document, _ = record_move(
+            document,
+            ref,
+            plan.outcome.movement_spent_ft,
+            tuple(coords.label(s) for s in plan.outcome.travelled),
+        )
     except EdgeRefused as exc:
         raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, str(exc)) from exc
     return document
@@ -1109,6 +1186,7 @@ class RpgAdjudicationPassService:
         creature_moves: CreatureMovePlanner | None = None,
         gamemaster_map: str | None = None,
         ready_check: ReadyChecker | None = None,
+        charge_read: ChargeReader | None = None,
     ) -> AdjudicationPassResult:
         """Execute one adjudication pass and return a typed result.
 
@@ -1240,6 +1318,7 @@ class RpgAdjudicationPassService:
             decisions=sequences,
             creature_moves=creature_moves,
             ready_check=ready_check,
+            charge_read=charge_read,
         )
         _moves_alone(
             prepared,
@@ -1478,6 +1557,7 @@ class RpgAdjudicationPassService:
         delivered: int = 0,
         creature_moves: CreatureMovePlanner | None = None,
         ready_check: ReadyChecker | None = None,
+        charge_read: ChargeReader | None = None,
     ) -> PreparedTurn:
         """Read every subject the proposals name and check every proposal
         before any die is rolled (CRD Issues 2b, 15c). Dice-free and
@@ -1499,7 +1579,8 @@ class RpgAdjudicationPassService:
         a Turn that holds one never pauses, so it is never delivered.
 
         *ready_check* checks each ``ready``'s squares and door on the scene's
-        map (M2c)."""
+        map (M2c). *charge_read* reads a charge on it (M2c3): the turn's
+        proposals come back with each charge it read settled."""
         subjects = self._load_subjects(story_id, sheet, proposals)
         coordination = self._load_coordination(story_id, proposals)
         discovery = None
@@ -1528,6 +1609,7 @@ class RpgAdjudicationPassService:
             # read; one still ahead would need planning again.
             raise PreflightGapError("a creature's move was held by a sequence")
         if coordination is not None:
+            charged: dict[int, RollProposal] = {}
             _ledger(
                 coordination.document,
                 proposals,
@@ -1538,7 +1620,10 @@ class RpgAdjudicationPassService:
                 creature_moves,
                 moves,
                 ready_check,
+                charge_read,
+                charged,
             )
+            proposals = [charged.get(i, p) for i, p in enumerate(proposals)]
         _offered(proposals, moves, sheet, delivered, decisions)
         ahead = proposals[delivered:]
         self._limited_uses(ahead, subjects)
@@ -1802,6 +1887,19 @@ class RpgAdjudicationPassService:
                                 )
                             }
                         )
+                attacker = (
+                    proposal.creature_attack.attacker
+                    if proposal.creature_attack is not None
+                    else None
+                )
+                if (
+                    document is not None
+                    and not skipped
+                    and attacker is not None
+                    and _route_spent(document, attacker)[1]
+                ):
+                    # Issue #211 M2c3: its attack ends the route it travelled.
+                    record = record.model_copy(update={"route_spent": attacker})
                 records.append(record)
             views.append(self._adapter.to_writer_view(record))
             if document is not None:
@@ -1821,6 +1919,15 @@ class RpgAdjudicationPassService:
                         kind=moved_by.kind, subject_id=moved_by.subject_id
                     ),
                     record.creature_move.movement_spent_ft,
+                    record.creature_move.travelled,
+                )
+            if record.route_spent is not None and document is not None:
+                document, _ = attacked(
+                    document,
+                    SubjectReference(
+                        kind=record.route_spent.kind,
+                        subject_id=record.route_spent.subject_id,
+                    ),
                 )
             if record.encounter_event is not None and document is not None:
                 document, _ = encounters.apply(document, record.encounter_event)

@@ -33,6 +33,38 @@ SETTLED: dict[str, str] = {
 }
 
 
+#: C5 blockers settled for some entries only: each blocker, the entries
+#: (``template:entry``) it is settled for, and the contract and test. Issue
+#: #211 M2c3 (ADR-015b 15b-46) settles the charge riders: whether the
+#: attacker moved far enough straight toward the target, read from the route
+#: it travelled on the map. The same blocker on a forced move (the Fire
+#: Giant's Hammer Throw, the Air Elemental's Whirlwind, a dragon's Repulsion
+#: Breath or Cold Gale) is not settled.
+SETTLED_FOR: dict[str, tuple[frozenset[str], str]] = {
+    "missing state: position/movement for the rider": (
+        frozenset(
+            {
+                "animals.boar:Gore",
+                "animals.elk:Ram",
+                "animals.giant_boar:Gore",
+                "animals.giant_elk:Ram",
+                "animals.giant_goat:Ram",
+                "animals.giant_seahorse:Ram",
+                "animals.goat:Ram",
+                "animals.rhinoceros:Gore",
+                "animals.triceratops:Gore",
+                "animals.warhorse:Hooves",
+                "monsters.minotaur_of_baphomet.minotaur_of_baphomet:Gore",
+                "monsters.skeletons.minotaur_skeleton:Gore",
+                "monsters.wereboar.wereboar:Tusk",
+            }
+        ),
+        "issue #211 M2c3 charges read from the travelled route "
+        "(test_creature_charges)",
+    ),
+}
+
+
 def _blockers(entry: dict[str, Any]) -> set[str]:
     out = set(entry.get("blocked_by") or ())
     for d in entry.get("dependencies") or ():
@@ -42,18 +74,33 @@ def _blockers(entry: dict[str, Any]) -> set[str]:
 
 def admitted(entries: dict[str, Any]) -> set[str]:
     """``template:entry`` for every attack or save effect C5 marks
-    executable, or whose every blocker is :data:`SETTLED`."""
+    executable, or whose every blocker is :data:`SETTLED`, or settled for
+    it by :data:`SETTLED_FOR`."""
     out = set()
     for key, entry in entries.items():
         if entry.get("entry_kind") not in ("attack", "save_effect"):
             continue
+        template, name = key.split("#")[0], key.split(":", 1)[1]
         blockers = _blockers(entry)
-        if entry.get("executable_once_accepted") or (
-            blockers and blockers <= SETTLED.keys()
-        ):
-            template, name = key.split("#")[0], key.split(":", 1)[1]
+        settled = SETTLED.keys() | {
+            b for b, (keys, _) in SETTLED_FOR.items() if f"{template}:{name}" in keys
+        }
+        if entry.get("executable_once_accepted") or (blockers and blockers <= settled):
             out.add(f"{template}:{name}")
     return out
+
+
+def test_each_partly_settled_entry_carries_its_blocker() -> None:
+    """Every entry :data:`SETTLED_FOR` names is a C5 entry with the blocker
+    it settles."""
+    entries = json.loads(CAPABILITY.read_bytes())["entries"]
+    carrying = {
+        f"{k.split('#')[0]}:{k.split(':', 1)[1]}": _blockers(e)
+        for k, e in entries.items()
+    }
+    for blocker, (keys, _) in SETTLED_FOR.items():
+        for key in keys:
+            assert blocker in carrying[key], key
 
 
 def test_the_roster_is_generated_from_the_accepted_capability() -> None:
@@ -174,7 +221,9 @@ def _results() -> dict[str, tuple[bool, bool, str | None]]:
         if fact.kind is CreatureAttackRange.RANGED:
             facts = {"range": "within_normal_range", "hostiles_within_5_feet": ()}
         try:
-            if creature_clauses.plan(creature, fact).charge_ft:
+            if creature_clauses.plan(
+                creature, fact
+            ).charge_ft or creature_clauses.rider_charge_ft(fact):
                 facts["moved_straight_toward_target"] = True
         except AdjudicationRefusal:
             pass

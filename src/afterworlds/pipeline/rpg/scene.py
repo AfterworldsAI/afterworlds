@@ -70,8 +70,13 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
                     plan = creature_clauses.plan(subject, f)
                 except AdjudicationRefusal:
                     continue
-                if plan.charge_ft is not None:
-                    charges[f.entry] = plan.charge_ft
+                charge = (
+                    plan.charge_ft
+                    if plan.charge_ft is not None
+                    else creature_clauses.rider_charge_ft(f)
+                )
+                if charge is not None:
+                    charges[f.entry] = charge
                 if plan.follow_up is not None:
                     follow_ups[f.entry] = plan.follow_up
             if charges:

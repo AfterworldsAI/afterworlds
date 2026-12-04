@@ -193,11 +193,31 @@ def plan(creature: TurnCreature, fact: CreatureAttackFact) -> HitClauses:
     return HitClauses(no_effect=tuple(no_effect), **out)  # type: ignore[arg-type]
 
 
-def charged(sel: CreatureAttackSelection, clauses_: HitClauses, where: str) -> bool:
-    """Whether the GameMaster selected that the attacker moved at least the
-    printed distance straight toward the target immediately before the hit
-    (OD-15c-1); required when printed, refused when not."""
-    if clauses_.charge_ft is None:
+def rider_charge_ft(fact: CreatureAttackFact) -> int | None:
+    """The distance a hit effect's conditional damage needs the attacker to
+    have moved straight toward the target immediately before the hit (the
+    rhinoceros's Gore), if it prints one."""
+    rider = fact.hit_effect
+    extra = rider.conditional_damage if rider is not None else None
+    return (
+        None if extra is None else extra.when.source_moved_straight_toward_target_ft_min
+    )
+
+
+def charged(
+    sel: CreatureAttackSelection,
+    clauses_: HitClauses,
+    where: str,
+    rider_ft: int | None = None,
+) -> bool:
+    """Whether the attacker moved at least the printed distance straight
+    toward the target immediately before the hit: stated by the GameMaster
+    (OD-15c-1), or settled from the route it travelled on the map before
+    any die (issue #211 M2c3, ADR-015b 15b-46). Printed by a clause's
+    predicate or by the hit effect's conditional damage (*rider_ft*);
+    required when printed, refused when not."""
+    printed = clauses_.charge_ft if clauses_.charge_ft is not None else rider_ft
+    if printed is None:
         if sel.moved_straight_toward_target is not None:
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
@@ -207,7 +227,7 @@ def charged(sel: CreatureAttackSelection, clauses_: HitClauses, where: str) -> b
     if sel.moved_straight_toward_target is None:
         raise AdjudicationRefusal(
             RefusalKind.MISSING_STATE,
-            f"{where}: did the attacker move {clauses_.charge_ft}+ feet straight "
+            f"{where}: did the attacker move {printed}+ feet straight "
             "toward the target immediately before the hit?",
         )
     return sel.moved_straight_toward_target

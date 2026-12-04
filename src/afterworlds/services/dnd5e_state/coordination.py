@@ -97,10 +97,11 @@ class StoredCoordination:
 class AppliedEdge:
     """One applied turn event: a ``begin``/``end`` edge, a once-per-turn
     ``use`` of ``key``, or an encounter event (``start_encounter``,
-    ``end_encounter``, ``leave``, ``move``, ``reaction``). ``subject`` is
+    ``end_encounter``, ``leave``, ``move``, ``reaction``, ``ready``,
+    ``attacked``). ``subject`` is
     ``None`` only for the encounter's start and end; ``instance`` is the
     active turn's, or 0 when none is active; ``payload`` carries what replay
-    needs beyond that (the order, the feet moved)."""
+    needs beyond that (the order, the feet moved and squares travelled)."""
 
     kind: str
     subject: SubjectReference | None
@@ -240,11 +241,19 @@ def leave(
 
 
 def record_move(
-    document: TurnCoordination, subject: SubjectReference, feet: int
+    document: TurnCoordination,
+    subject: SubjectReference,
+    feet: int,
+    squares: tuple[str, ...] = (),
 ) -> tuple[TurnCoordination, AppliedEdge]:
     """*document* after the active combatant moved *feet* in its turn, or
     :class:`EdgeRefused`: there must be an encounter and it must be
-    *subject*'s turn. Pure."""
+    *subject*'s turn. Pure.
+
+    *squares* are the squares it travelled on the map, from where it set out
+    (issue #211 M2c3): they carry on its route when they set out where the
+    route ends, and start a new one otherwise. A move with none leaves no
+    route, since nothing says where it went."""
     encounter = document.encounter
     active = document.active
     if encounter is None:
@@ -257,10 +266,49 @@ def record_move(
     if feet < 0:
         raise EdgeRefused("a move spends no negative distance")
     spent = encounter.movement_spent_ft + feet
-    after = encounter.model_copy(update={"movement_spent_ft": spent})
-    return document.model_copy(update={"encounter": after}), AppliedEdge(
-        "move", subject, active.instance, payload={"feet": feet}
+    route = encounter.travelled
+    if squares and route and squares[0] == route[-1]:
+        route = (*route, *squares[1:])
+    else:
+        route = squares
+    after = encounter.model_copy(
+        update={"movement_spent_ft": spent, "travelled": route}
     )
+    payload: dict[str, Any] = {"feet": feet}
+    if squares:
+        payload["squares"] = list(squares)
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "move", subject, active.instance, payload=payload
+    )
+
+
+def attacked(
+    document: TurnCoordination, subject: SubjectReference
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* after the active combatant attacked (issue #211 M2c3): the
+    route it travelled before no longer leads up to a later hit, so a later
+    attack's charge reads only what it moves after this one. Raises
+    :class:`EdgeRefused` unless it is *subject*'s turn in an encounter."""
+    encounter = document.encounter
+    active = document.active
+    if encounter is None or active is None or active.subject != subject:
+        raise EdgeRefused(
+            f"it is not {subject.kind} {subject.subject_id}'s turn in an encounter"
+        )
+    after = encounter.model_copy(update={"travelled": ()})
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "attacked", subject, active.instance
+    )
+
+
+def route_of(document: TurnCoordination, subject: SubjectReference) -> tuple[str, ...]:
+    """The route *subject* travelled since its turn began or it last
+    attacked; none unless it is the active combatant in an encounter."""
+    encounter = document.encounter
+    active = document.active
+    if encounter is None or active is None or active.subject != subject:
+        return ()
+    return encounter.travelled
 
 
 def take_reaction(
@@ -427,7 +475,15 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
             continue
         if event.kind == "move":
             assert event.payload is not None
-            document, _ = record_move(document, event.subject, event.payload["feet"])
+            document, _ = record_move(
+                document,
+                event.subject,
+                event.payload["feet"],
+                tuple(event.payload.get("squares", ())),
+            )
+            continue
+        if event.kind == "attacked":
+            document, _ = attacked(document, event.subject)
             continue
         if event.kind == "reaction":
             document, _ = take_reaction(document, event.subject)

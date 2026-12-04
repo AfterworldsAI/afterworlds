@@ -1026,8 +1026,11 @@ class Encounter(_Model):
     round that turn belongs to. ``movement_spent_ft`` is what the active
     turn's subject has moved in it. ``reactions_spent`` holds each Reaction
     taken and not yet renewed by its taker's next turn, and ``readied``
-    each Ready held (issue #211 M2c). Holds no Hit Points, conditions or
-    effects.
+    each Ready held (issue #211 M2c). ``travelled`` is the route, square by
+    square from where it set out, that the active turn's subject has moved
+    on the map since it began its turn or last attacked (issue #211 M2c3,
+    ADR-015b 15b-46): an attack whose extra effect turns on moving straight
+    toward its target reads it. Holds no Hit Points, conditions or effects.
     """
 
     encounter_id: UUID
@@ -1037,6 +1040,7 @@ class Encounter(_Model):
     movement_spent_ft: int = Field(default=0, ge=0)
     reactions_spent: tuple[ReactionSpent, ...] = ()
     readied: tuple[ReadiedAction, ...] = ()
+    travelled: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -1077,7 +1081,8 @@ class Encounter(_Model):
     def advanced(self) -> Encounter:
         """After the upcoming combatant's turn begins: the next one is up,
         wrapping to a new round, no movement is spent yet, and the starting
-        combatant has its Reaction again and no longer holds a Ready."""
+        combatant has its Reaction again and no longer holds a Ready, and it
+        has travelled no route yet."""
         following = self.upcoming + 1
         wrapped = following == len(self.order)
         starting = self.next_subject
@@ -1092,6 +1097,7 @@ class Encounter(_Model):
                 ),
                 # A Ready lasts until the start of its holder's next turn.
                 "readied": tuple(r for r in self.readied if r.reactor != starting),
+                "travelled": (),
             }
         )
 

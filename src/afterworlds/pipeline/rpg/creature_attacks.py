@@ -112,6 +112,7 @@ from afterworlds.services.dnd5e_state.turn import (
 __all__ = [
     "PreparedCreatureAttack",
     "RolledCreatureAttack",
+    "charge_ft",
     "check_multiattack",
     "multiattack_key",
     "possible_conditions",
@@ -138,6 +139,9 @@ class PreparedCreatureAttack:
     certificate: Certificate
     rider_save: PreparedSave | None = None
     ac_breakdown: dict[str, int] = field(default_factory=dict)
+    #: Whether the attacker charged, for a hit effect stated under a charge
+    #: (issue #211 M2c3); ``None`` when it prints none.
+    rider_charged: bool | None = None
     usage: CreatureEntryUsageFact | None = None
     #: Each creature subject's certified template digest.
     templates: dict[str, str] = field(default_factory=dict)
@@ -224,6 +228,18 @@ class RolledCreatureAttack:
             },
             sort_keys=True,
         )
+
+
+def charge_ft(attacker: TurnCreature, entry: str) -> int | None:
+    """The distance *entry* needs *attacker* to have moved straight toward
+    its target immediately before the hit, if it prints one (issue #211
+    M2c3); ``None`` too for an entry this operation refuses anyway."""
+    try:
+        fact = _attack_fact(attacker, entry)
+        printed = creature_clauses.plan(attacker, fact).charge_ft
+    except AdjudicationRefusal:
+        return None
+    return printed if printed is not None else creature_clauses.rider_charge_ft(fact)
 
 
 def _attack_fact(attacker: TurnCreature, entry: str) -> CreatureAttackFact:
@@ -327,6 +343,7 @@ def _preflight_reads(
     attacker: TurnCreature,
     target: TurnSubject,
     excluded: str | None = None,
+    rider_charged: bool | None = None,
 ) -> None:
     """Every refusal-capable read the hit could make, made now, before any
     die (CRD Issue 15c): the target's immunity to each condition the hit can
@@ -338,8 +355,20 @@ def _preflight_reads(
     if hit_clauses.prone and holds:
         kinds.append(ConditionKind.PRONE)
     if rider is not None:
-        fits = rider.maximum_size is None or (
-            _size(target) in _SIZES_UP_TO(rider.maximum_size)
+        limit = rider.conditional_damage.when if rider.conditional_damage else None
+        fits = (
+            rider.maximum_size is None
+            or (_size(target) in _SIZES_UP_TO(rider.maximum_size))
+        ) and (
+            not _charge_rider(rider)
+            or (
+                bool(rider_charged)
+                and limit is not None
+                and (
+                    limit.target_maximum_size is None
+                    or _size(target) in _SIZES_UP_TO(limit.target_maximum_size)
+                )
+            )
         )
         if fits and rider.condition is not None:
             kinds.append(rider.condition.condition)
@@ -384,29 +413,52 @@ def _rider_damage_applies(prepared: PreparedCreatureAttack) -> bool:
         (not when.attack_roll_had_advantage or prepared.advantaged)
         and (not when.source_bloodied or bloodied(prepared.attacker))
         and (not when.target_bloodied or bloodied(prepared.target))
+        and (
+            when.source_moved_straight_toward_target_ft_min is None
+            or bool(prepared.rider_charged)
+        )
+        and (
+            when.target_maximum_size is None
+            or _size(prepared.target) in _SIZES_UP_TO(when.target_maximum_size)
+        )
+    )
+
+
+def _charge_rider(rider: Rider | None) -> bool:
+    """Whether *rider*'s conditional damage is stated under a charge (issue
+    #211 M2c3). Its condition is then under the same predicate: every such
+    entry prints *"If the target is a Large or smaller creature and the
+    rhinoceros moved 20+ feet straight toward it immediately before the hit,
+    the target takes an extra 9 (2d8) Piercing damage and has the Prone
+    condition"*, one sentence."""
+    extra = rider.conditional_damage if rider is not None else None
+    return (
+        extra is not None
+        and extra.when.source_moved_straight_toward_target_ft_min is not None
     )
 
 
 def _check_conditional_damage(rider: Rider, entry: str, terms: int) -> None:
     """Admit damage stated under the attack roll having had Advantage (code
-    knows the roll mode) or the source or target being Bloodied (the
-    certified universal predicate, :func:`.damage.bloodied`)."""
+    knows the roll mode), the source or target being Bloodied (the
+    certified universal predicate, :func:`.damage.bloodied`), or a charge
+    (issue #211 M2c3: settled before any die, from the route travelled on
+    the map or stated by the GameMaster), with the target's size limit."""
     extra = rider.conditional_damage
     if extra is None:
         return
     when = extra.when
+    read = bool(
+        when.attack_roll_had_advantage or when.source_bloodied or when.target_bloodied
+    )
+    charge = when.source_moved_straight_toward_target_ft_min is not None
     others = (
         when.target_grappled_by_source,
-        when.source_moved_straight_toward_target_ft_min,
-        when.target_maximum_size,
+        None if charge else when.target_maximum_size,
     )
     instead = extra.mode is DamageMode.INSTEAD
     if (
-        not (
-            when.attack_roll_had_advantage
-            or when.source_bloodied
-            or when.target_bloodied
-        )
+        read == charge
         or any(v is not None for v in others)
         or extra.term.damage_type is None
         or extra.term.addends
@@ -458,7 +510,11 @@ def _check_rider(
             f"{entry}'s hit effect is not on the target",
         )
     _check_conditional_damage(rider, entry, len(hit_damage))
-    if rider.maximum_size is not None and _size(target) is None:
+    limit = rider.conditional_damage.when if rider.conditional_damage else None
+    if (
+        rider.maximum_size is not None
+        or (limit is not None and limit.target_maximum_size is not None)
+    ) and _size(target) is None:
         raise _refuse(
             RefusalKind.MISSING_STATE,
             f"{entry}'s hit effect turns on the target's size",
@@ -638,14 +694,28 @@ def prepare(
             raise _refuse(RefusalKind.MISSING_AUTHORITY, f"no typed {sel.cover} cover")
         ac_breakdown["cover"] = bonuses[0].bonus
     hit_clauses = creature_clauses.plan(attacker, fact)
-    holds = _predicate(sel, hit_clauses, target, f"{template_of(attacker)}/{sel.entry}")
+    where = f"{template_of(attacker)}/{sel.entry}"
+    rider_ft = creature_clauses.rider_charge_ft(fact)
+    if rider_ft is not None and hit_clauses.charge_ft is not None:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{where} prints a charge twice, which is not executable here",
+        )
+    holds = _predicate(sel, hit_clauses, target, where, rider_ft)
+    rider_charged = (
+        None
+        if rider_ft is None
+        else creature_clauses.charged(sel, hit_clauses, where, rider_ft)
+    )
     excluded, typed = None, None
     rider = fact.hit_effect
     if rider is not None and rider.rider_save and rider.rider_save.target_excludes:
         excluded, typed = creature_types.excluded_by(
             rider.rider_save.target_excludes, target
         )
-    _preflight_reads(fact, hit_clauses, holds, attacker, target, excluded)
+    _preflight_reads(
+        fact, hit_clauses, holds, attacker, target, excluded, rider_charged
+    )
     terms = [*fact.hit_damage]
     if hit_clauses.advantage_damage is not None:
         terms.append(hit_clauses.advantage_damage[1])
@@ -679,6 +749,7 @@ def prepare(
         predicate_holds=holds,
         rider_excluded=excluded,
         rider_target=typed,
+        rider_charged=rider_charged,
     )
 
 
@@ -687,10 +758,11 @@ def _predicate(
     hit_clauses: creature_clauses.HitClauses,
     target: TurnSubject,
     where: str,
+    rider_ft: int | None = None,
 ) -> bool:
     """Whether the clauses' leading predicate holds: the target's size in
-    its own binding, and the GameMaster's charge selection."""
-    charged = creature_clauses.charged(sel, hit_clauses, where)
+    its own binding, and the charge (settled before any die)."""
+    charged = creature_clauses.charged(sel, hit_clauses, where, rider_ft)
     if not hit_clauses.predicated:
         return False
     if hit_clauses.maximum_size is not None:
@@ -718,8 +790,10 @@ def check_follow_up(
         attacker = _subject(subjects, actor, before.attacker)
         target = _subject(subjects, actor, before.target)
         if isinstance(attacker, TurnCreature) and target is not None:
-            plan = creature_clauses.plan(attacker, _attack_fact(attacker, before.entry))
-            if _predicate(before, plan, target, before.entry):
+            fact = _attack_fact(attacker, before.entry)
+            plan = creature_clauses.plan(attacker, fact)
+            rider_ft = creature_clauses.rider_charge_ft(fact)
+            if _predicate(before, plan, target, before.entry, rider_ft):
                 allowed = plan.follow_up
     if (
         sel is None
@@ -865,6 +939,10 @@ def _rider(
             return [], {"result": "too_large"}
     if prepared.rider_excluded is not None:
         return [], {"result": "excluded", "by": prepared.rider_excluded}
+    if _charge_rider(rider) and not _rider_damage_applies(prepared):
+        # Issue #211 M2c3: the extra damage and its condition both need the
+        # charge, and the target within its size limit.
+        return [], {"result": "too_large" if prepared.rider_charged else "not_charged"}
     effects: list[SheetEffect] = []
     out: dict[str, object] = {}
     if prepared.rider_target is not None:
@@ -1002,7 +1080,7 @@ def roll(
     effect = prepared.fact.hit_effect
     rider_damage = effect.conditional_damage if effect is not None else None
     if rider_damage is not None and _rider_damage_applies(prepared):
-        # Admitted only under Advantage and/or Bloodied (_check_rider).
+        # Admitted only under Advantage, Bloodied or a charge (_check_rider).
         if rider_damage.mode is DamageMode.INSTEAD:
             assert rider_damage.replaces_hit_damage_index is not None
             terms[rider_damage.replaces_hit_damage_index] = rider_damage.term
@@ -1089,12 +1167,14 @@ def possible_conditions(
     try:
         fact = _attack_fact(attacker, sel.entry)
         plan = creature_clauses.plan(attacker, fact)
-        if plan.prone and _predicate(sel, plan, target, sel.entry):
+        rider_ft = creature_clauses.rider_charge_ft(fact)
+        if plan.prone and _predicate(sel, plan, target, sel.entry, rider_ft):
             kinds.add(ConditionKind.PRONE)
     except AdjudicationRefusal:
         return {key: frozenset(kinds)}
     rider = fact.hit_effect
-    if rider is not None and rider.condition is not None:
+    charge_holds = not _charge_rider(rider) or sel.moved_straight_toward_target
+    if rider is not None and rider.condition is not None and charge_holds:
         kinds.add(rider.condition.condition)
     if rider is not None and rider.linked is not None:
         kinds.add(rider.linked.condition.condition)
