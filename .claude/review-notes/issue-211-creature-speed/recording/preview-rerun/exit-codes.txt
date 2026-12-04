@@ -1,0 +1,6 @@
+Runs 1 (--twice) and 2 (--verify-existing): the exit code was not captured.
+Each ran as a detached process (longer than the tool's 10-minute limit) and
+was waited on across calls, which lost the process handle. Each printed
+"ALL PROOFS PASSED" as its last line, which the builder prints only after
+every assertion, and wrote nothing to stderr.
+Run 3 (--finish-report): exit 0 (PowerShell $LASTEXITCODE).

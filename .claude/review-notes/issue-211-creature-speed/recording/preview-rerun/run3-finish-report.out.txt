@@ -1,0 +1,45 @@
+{
+ "controls": {
+  "goblin_raw_fact_order": [
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureDefenseFact",
+   "CreatureSizeFact",
+   "CreatureSkillsFact",
+   "CreatureTypeFact",
+   "CreatureSpeedFact"
+  ],
+  "goblin_assembled_fact_order": [
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureAbilityScoreFact",
+   "CreatureDefenseFact",
+   "CreatureSizeFact",
+   "CreatureSkillsFact",
+   "CreatureSpeedFact",
+   "CreatureTypeFact"
+  ],
+  "goblin_raw_equals_assembled": false,
+  "goblin_same_fact_multiset": true,
+  "goblin_aligned_equals_assembled": true,
+  "negative_non_speed_fact_change_not_aligned": true,
+  "negative_field_change_not_aligned": true,
+  "negative_delta_with_real_change_fails": true
+ },
+ "direct": {
+  "hover_on_a_walking_speed": [
+   "a walk speed carries hover"
+  ],
+  "two_conditions_variant_and_spell_level": [
+   "at most one of form, variant, minimum_spell_level and gamemaster_choice"
+  ]
+ }
+}
+PACKET PROOFS PASSED 44 s

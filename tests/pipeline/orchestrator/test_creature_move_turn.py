@@ -6,9 +6,8 @@ any die; the delivered Turn stages the map's next revision and commits the
 creature's spend with its turn's other edges. The Writer gets the moves the
 party sees; the GameMaster alone gets the map as it truly is.
 
-The real adjudication pass runs here with a stub provider. The Rules Package
-types no creature Speed yet, so the goblin walks on a stand-in 30-ft Speed
-(``tests.pipeline.rpg.test_creature_moves``).
+The real adjudication pass runs here with a stub provider. The goblin walks
+on its own recorded 30-ft Speed (the Owner-accepted C10 update, #211).
 """
 
 from __future__ import annotations
@@ -24,7 +23,6 @@ from afterworlds.models.dnd5e_state import InitiativeEntry, SubjectReference
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import SubjectRef
 from afterworlds.pipeline.orchestrator import PipelineDisposition
-from afterworlds.pipeline.rpg import creature_moves
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
 from afterworlds.services.dnd5e_state import coordination
@@ -32,7 +30,6 @@ from afterworlds.services.dnd5e_state.turn import TurnCreature
 from tests.pipeline.orchestrator.test_encounter_movement import _kinds, _reader
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig, _Rig
 from tests.pipeline.rpg.test_adjudication_service import _FakeProvider
-from tests.pipeline.rpg.test_creature_moves import _with_walk
 from tests.pipeline.rpg.test_reactions import GOBLIN_TEMPLATE
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 
@@ -127,8 +124,7 @@ def _setup(session_factory: Any) -> tuple[_Rig, _Pass, TurnCreature]:
 
 
 @pytest.fixture()
-def turn(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
+def turn(session_factory: Any) -> Any:
     rig, adjudication, goblin = _setup(session_factory)
     yield rig, adjudication, goblin
     rig.orch.close()

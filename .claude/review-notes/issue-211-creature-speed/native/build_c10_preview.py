@@ -1128,7 +1128,8 @@ C9_OPERATIONS = (
 )
 assert len(C9_OPERATIONS) == 14
 
-#: The bytes the construction (--twice) wrote, pinned for --verify-existing.
+#: The reviewed preview's bytes: the construction (--twice) must reproduce
+#: them, and --verify-existing and --finish-report read only them.
 CONSTRUCTED: dict[str, str] = {
     "srd-5-2-1-corpus-8781d4e0-a3b-c10-PREVIEW.json": "b8dd7a3a51b8e22dcb78da3e1b265f03c87caff3b9a262c190f84ae7fdcf36b7",  # noqa: E501  # pragma: allowlist secret
     "animals-C10-PROPOSAL.json": "c9e9c90b65b50914d1c59706aa06d694bef7484fa32f02440bb9bb4a8ea6b665",  # noqa: E501  # pragma: allowlist secret
@@ -1138,83 +1139,24 @@ CONSTRUCTED: dict[str, str] = {
 }
 
 
-#: The --verify-existing run whose native and sequencing results
-#: --finish-report carries, and its report.
-VERIFIED: dict[str, str] = {
-    "report": "reports/c10-verification.json",
-    "report_sha256": "dfc7bca088fff67cf92bc7ad8bbd2192f815f2547dcf2ba294eb662856e3bbb1",  # noqa: E501  # pragma: allowlist secret
-    "builder_sha256": "e3e36b904297828045019a6f90920218f448b8cbcc15ba7952e1d748ec57e2b8",  # noqa: E501  # pragma: allowlist secret
-}
-#: Source-segment digests of everything the carried results depend on, taken
-#: from the builder that ran --verify-existing: producer, pins, malformed
-#: variants, native and sequencing proofs. --finish-report refuses if any moved.
-CARRIED_CODE: dict[str, str] = {
-    "SCRIPT_PINS": "974ae8f99c9dfc1476f5b5349b78cfeb881746e8047ea51354afff8752151165",  # noqa: E501  # pragma: allowlist secret
-    "PINS": "08d943d5ecbcc7f46289aab7d212cd405177f27a0ada6ad567ad9fc353cf2b43",  # noqa: E501  # pragma: allowlist secret
-    "ACCEPTED": "32bb89b701d01bd60c84949ab0eea813140cdf3d576d102cc0ee91535f13c192",  # noqa: E501  # pragma: allowlist secret
-    "SIBLING_SPANS": "df5943abb872c9493fe6cc8e5c7f720f46eace59abcfb5f19b26ea2fcd519902",  # noqa: E501  # pragma: allowlist secret
-    "private_inputs": "10b4ae51d82334e502bbf38235c1e4522754688aae72a5c7b30b5937f9546b04",  # noqa: E501  # pragma: allowlist secret
-    "rows": "9b31f3280c2cb0bdbde08a2562ae08c63289be65c063659b97b0c4b65230efa0",  # noqa: E501  # pragma: allowlist secret
-    "build_one": "fad103bb070886d25d488d6334b46d9321c97972937fb3a498d1d58dd4efff84",  # noqa: E501  # pragma: allowlist secret
-    "build": "a4154ef286fa6982bdcee2b19c26b87feedf67ab4dc638eae0f44120d492c3a2",  # noqa: E501  # pragma: allowlist secret
-    "chain": "d1a7077d51af0ce6fd4bb5960344385a1ad84af164d929ecee1983ec3ac1c79b",  # noqa: E501  # pragma: allowlist secret
-    "_is_speed": "1fee95aa700ddeabd343b376ca349506017fa661bbf6a6c1858defa777152ba8",  # noqa: E501  # pragma: allowlist secret
-    "_profile_with": "6c916097f81fa94de011683423f027918e3a003ade3a06795694d09140ae87ed",  # noqa: E501  # pragma: allowlist secret
-    "_edit_facts": "48e189acd32764bdcb35d932b433cecf6baf88d0d34962bd79dbefed4e50d474",  # noqa: E501  # pragma: allowlist secret
-    "_swap_first": "9734241a71782c148d4f3ec827036f34c02d10cda9bafa1e9bf74b808cc9d08a",  # noqa: E501  # pragma: allowlist secret
-    "_onto_non_creature": "50dece78823c6bcbcb3674cfdd215d2df280a6aa050f047e1e323a5bd1d5e521",  # noqa: E501  # pragma: allowlist secret
-    "_shape_shift_primary": "3b08cfe4eb420e669d0c55fb91a73cbde4ac0eca2c0a99c8ea1181da18f4125a",  # noqa: E501  # pragma: allowlist secret
-    "_plain": "0e3b775958ef88f8d825b9b5d1cdf80e938dcd49b0aad2cbe6dcafcea811af77",  # noqa: E501  # pragma: allowlist secret
-    "_walk": "a4b51e777ba4f48f087bb213cb22f93bdc8c8d4b066d8f1ae6ae235d2958193e",  # noqa: E501  # pragma: allowlist secret
-    "MALFORMED": "c9a34ad78f59ad652ea63cb37ccf80c5354143ffe602816658c837cc137b450f",  # noqa: E501  # pragma: allowlist secret
-    "schema_22_refusals": "3d3fd6bc8ba4381e06503c85bbe508c9fc3e2065380bc92bfbf22937e0ebf952",  # noqa: E501  # pragma: allowlist secret
-    "native": "1cb2eda7f43569ce03d943725c68ae5a01c289de33f49c17aa9367c606c5ec3d",  # noqa: E501  # pragma: allowlist secret
-    "sequencing": "be8fb13e017f1278822c71eb0f4efdab6a820817e48c01fbeb5b82440cb0007b",  # noqa: E501  # pragma: allowlist secret
-    "CONSTRUCTED": "44d5e143108570df15e048d8e162b3ba0418d2982826e4272efd4018e5c50453",  # noqa: E501  # pragma: allowlist secret
-}
-CARRIED_NAMES = [
-    "PINS",
-    "SCRIPT_PINS",
-    "ACCEPTED",
-    "SIBLING_SPANS",
-    "CONSTRUCTED",
-    "private_inputs",
-    "rows",
-    "build_one",
-    "build",
-    "chain",
-    "_is_speed",
-    "_profile_with",
-    "_edit_facts",
-    "_swap_first",
-    "_onto_non_creature",
-    "_shape_shift_primary",
-    "_plain",
-    "_walk",
-    "MALFORMED",
-    "schema_22_refusals",
-    "native",
-    "sequencing",
-]
+#: --finish-report carries the native and sequencing results of the
+#: --verify-existing report, and requires that report and the construction
+#: report to come from this same builder file (``builder_sha256``). A builder
+#: cannot pin a report that names the builder's own digest, so the reports'
+#: digests are recorded in the packet report instead of here.
+VERIFICATION_REPORT = "reports/c10-verification.json"
+CONSTRUCTION_REPORT = "reports/c10-preview.json"
 
 
-def segment_digests(names: list[str]) -> dict[str, str]:
-    """SHA-256 of each named top-level definition's source in this file."""
-    import ast
+def executable_operations() -> set[str]:
+    """Every executable operation in this checkout's capability manifest."""
+    from afterworlds.pipeline.rpg.capability import MANIFEST, CapabilityStatus
 
-    src = Path(__file__).read_text("utf-8").replace("\r\n", "\n")
-    out = {}
-    for node in ast.parse(src).body:
-        target = node.targets[0] if isinstance(node, ast.Assign) else None
-        name = getattr(node, "name", None) or (
-            target.id if isinstance(target, ast.Name) else None
-        )
-        if name is None and isinstance(node, ast.AnnAssign):
-            name = getattr(node.target, "id", None)
-        if name in names:
-            seg = ast.get_source_segment(src, node) or ""
-            out[name] = sha(seg.encode("utf-8"))
-    return out
+    return {
+        operation.value
+        for operation, capability in MANIFEST.items()
+        if capability.status is CapabilityStatus.EXECUTABLE
+    }
 
 
 def alignment_controls(
@@ -1346,6 +1288,8 @@ def assert_native(nat: dict[str, Any], seq: dict[str, Any]) -> None:
     assert seq["c9_declares_schema_22_under_a_schema_23_build"]
     on_c9 = seq["c9_as_committed"]
     assert on_c9["equals_certified_release"]
+    # Every executable operation in this checkout is covered, whatever the count.
+    assert set(on_c9["certify"]) == executable_operations(), sorted(on_c9["certify"])
     # The 14 operations the C9 packet certified still certify on C9.
     assert all(on_c9["certify"][op] == "certified" for op in C9_OPERATIONS), on_c9
     # So does every operation added since. The one exception is not a schema
@@ -1361,20 +1305,21 @@ def assert_native(nat: dict[str, Any], seq: dict[str, Any]) -> None:
 
 
 def finish_report(args: Any) -> None:
-    """Carry the --verify-existing native and sequencing results under
-    code-identity guards, recompute the preservation proof and its controls,
+    """Carry the native and sequencing results of this same builder's
+    --verify-existing run, recompute the preservation proof and its controls,
     and complete the packet report."""
     t0 = time.monotonic()
-    current = segment_digests(CARRIED_NAMES)
-    assert current == CARRIED_CODE, {
-        k: (CARRIED_CODE.get(k), v)
-        for k, v in current.items()
-        if CARRIED_CODE.get(k) != v
-    }
-    old_bytes = (HERE / VERIFIED["report"]).read_bytes()
-    assert sha(old_bytes) == VERIFIED["report_sha256"], "carried report changed"
+    me = sha(Path(__file__).read_bytes())
+    old_bytes = (HERE / VERIFICATION_REPORT).read_bytes()
     old = json.loads(old_bytes)
-    assert old["builder_sha256"] == VERIFIED["builder_sha256"]
+    assert old["builder_sha256"] == me, "verification report is another builder's"
+    first_bytes = (HERE / CONSTRUCTION_REPORT).read_bytes()
+    first = json.loads(first_bytes)
+    assert first["builder_sha256"] == me, "construction report is another builder's"
+    assert first["deterministic_twice"] and first["verified_existing"] is None
+    for key in ("preview_sha256", "oracle_identity", "schema", "lifts", "batches"):
+        assert first[key] == old[key], key
+    assert first["sequencing"] == old["sequencing"]
     for path, digest in PINS.items():
         assert sha(path.read_bytes()) == digest, path
     assert {p.relative_to(REPO).as_posix(): d for p, d in PINS.items()} == old["pins"]
@@ -1401,10 +1346,17 @@ def finish_report(args: Any) -> None:
     direct = invariant_findings(rep)
     report = {
         "label": "SIMULATION - review-only native preview; not an Owner acceptance",
-        "builder_sha256": sha(Path(__file__).read_bytes()),
+        "builder_sha256": me,
         "mode": "finish-report: preservation recomputed; native and sequencing carried",
         "constructed_sha256": CONSTRUCTED,
-        "carried_from": {**VERIFIED, "code_segments_unchanged": CARRIED_CODE},
+        "carried_from": {
+            "report": VERIFICATION_REPORT,
+            "report_sha256": sha(old_bytes),
+            "construction_report": CONSTRUCTION_REPORT,
+            "construction_report_sha256": sha(first_bytes),
+            "all_three_reports_from_this_builder": True,
+        },
+        "executable_operations": sorted(executable_operations()),
         "carried_native": old["native"],
         "carried_sequencing": old["sequencing"],
         "carried_successor_lift": old["successor_lift"],
@@ -1472,8 +1424,8 @@ def main() -> None:
     parser.add_argument(
         "--finish-report",
         action="store_true",
-        help="carry the --verify-existing native/sequencing results under "
-        "code-identity guards, recompute the preservation proof and write the "
+        help="carry this same builder's --verify-existing native/sequencing "
+        "results, recompute the preservation proof and write the "
         "packet report",
     )
     args = parser.parse_args()
@@ -1517,6 +1469,11 @@ def main() -> None:
         preview = chain(base, built)
         data = serialize_accepted_inputs(preview)
         print("built", round(time.monotonic() - t0), "s", flush=True)
+        # The construction must reproduce the reviewed bytes, or nothing is written.
+        assert {
+            PREVIEW.name: sha(data),
+            **{f"{b}-C10-PROPOSAL.json": sha(t) for b, t in rendered.items()},
+        } == CONSTRUCTED, "constructed bytes differ from the reviewed preview"
     if args.twice and not args.verify_existing:
         again = build(base, paths)
         assert serialize_accepted_inputs(chain(base, again)) == data, "determinism"

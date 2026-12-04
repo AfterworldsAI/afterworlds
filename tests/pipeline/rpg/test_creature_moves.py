@@ -7,18 +7,16 @@ its turn's movement (and Dash or Disengage its action). The Owner's call of
 2026-12-01: a creature knows its terrain, but not where the party's members
 are unless the GameMaster says it perceived them.
 
-**Stand-in Speed.** The accepted Rules Package types no creature's Speed yet
-(no stat block's Speed line is a ``CreatureSpeedFact``), so every creature
-move is refused in play until it does. These tests add a stand-in walking
-Speed to the template's facts (``stand_in_speed``) and one test pins the
-refusal without it.
+**Speed.** Since the Owner-accepted C10 update (#211, 3 December 2026) the
+accepted Rules Package types every creature's printed Speed, so the Goblin
+Warrior is priced from its own 30 ft. These tests used a stand-in Speed
+before that. One test strips the Speeds to pin the refusal without them.
 """
 
 from __future__ import annotations
 
 import dataclasses
 import json
-from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
@@ -70,17 +68,9 @@ HERO = _attacker()
 _REAL_FACTS = creature_moves._template_facts  # noqa: SLF001
 
 
-def _with_walk(creature: TurnCreature) -> list[object]:
-    return [*_REAL_FACTS(creature), CreatureSpeedFact(MovementMode.WALK, 30)]
-
-
-@pytest.fixture()
-def stand_in_speed(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """A stand-in 30-ft walking Speed on every template (see the module
-    docstring): the Rules Package update that types the real ones is
-    separate."""
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
-    yield
+def _without_speeds(creature: TurnCreature) -> list[object]:
+    """The template's facts as they were before C10 typed its Speeds."""
+    return [f for f in _REAL_FACTS(creature) if not isinstance(f, CreatureSpeedFact)]
 
 
 def _goblin(hp: int = 10) -> TurnCreature:
@@ -104,15 +94,17 @@ def _refusal(kind: RefusalKind, call: Any, *args: Any, **kw: Any) -> str:
 # -- pricing -------------------------------------------------------------------
 
 
-def test_the_rules_package_types_no_creature_speed_so_a_move_is_refused() -> None:
-    """The gap this PR surfaces: without a typed Speed the move is refused,
-    never guessed."""
+def test_a_template_without_a_typed_speed_is_refused_not_guessed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without a typed Speed the move is refused, never guessed."""
+    monkeypatch.setattr(creature_moves, "_template_facts", _without_speeds)
     detail = _refusal(RefusalKind.UNSUPPORTED_CAPABILITY, price_creature, _goblin())
     assert "no walking Speed" in detail
 
 
-@pytest.mark.usefixtures("stand_in_speed")
 def test_a_creature_is_priced_from_its_stat_block() -> None:
+    """The Goblin Warrior's own recorded Speed (C10): 30 ft., walking only."""
     profile, _ = price_creature(_goblin())
     assert profile.walk_ft == 30
     assert profile.strength == 8  # the Goblin Warrior prints Str 8
@@ -131,7 +123,7 @@ def test_only_the_true_form_s_speeds_are_priced(
 
     def facts(creature: TurnCreature) -> list[object]:
         return [
-            *_REAL_FACTS(creature),
+            *_without_speeds(creature),
             CreatureSpeedFact(MovementMode.WALK, 30),
             CreatureSpeedFact(MovementMode.WALK, 40, form="bear"),
             CreatureSpeedFact(MovementMode.CLIMB, 30, form="bear"),
@@ -147,19 +139,16 @@ def test_only_the_true_form_s_speeds_are_priced(
     assert profile.climb_ft == profile.swim_ft == 0
 
 
-@pytest.mark.usefixtures("stand_in_speed")
 def test_a_recorded_speed_is_refused_not_guessed() -> None:
     goblin = _state(_goblin(), speeds=())
     detail = _refusal(RefusalKind.UNSUPPORTED_CAPABILITY, price_creature, goblin)
     assert "records its own Speeds" in detail
 
 
-@pytest.mark.usefixtures("stand_in_speed")
 def test_a_creature_at_zero_hit_points_does_not_move() -> None:
     _refusal(RefusalKind.INVALID_SELECTION, price_creature, _goblin(hp=0))
 
 
-@pytest.mark.usefixtures("stand_in_speed")
 def test_an_effect_that_may_change_speed_holds_the_move() -> None:
     haste = ActiveEffect(
         instance_id="haste",

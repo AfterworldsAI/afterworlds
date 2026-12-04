@@ -404,6 +404,14 @@ Contract 3 family groups after that batch:
   and the 15c operations are recertified on it. Contests stay an authored supplement; the
   representation group above stays *untouched*.
 
+  *Status line, 3 December 2026 (Owner acceptance of the creature Speed update, #211):* C10 is
+  recorded (`srd-5-2-1-corpus-8781d4e0-a3b-c10.json`, schema 23) on the unchanged C9, which is now
+  superseded by digest. It adds the 606 printed Speeds of the 336 creatures and nothing else. All 22
+  executable operations are recertified on it with no governing fingerprint moved. Contests are
+  unchanged: S1 is still not recorded. Whether a hovering creature falls when Paralyzed, Unconscious
+  or killed stays the GameMaster's call; C10 records only what the stat block prints. Receipt and
+  evidence: `.claude/review-notes/issue-211-creature-speed/recording/`.
+
 Known residue from that batch, recorded rather than typed on single instances: an imposed sensory state
 (Blinded's *"You can't see"* and Deafened's parallel — every other blinding effect in the corpus instead
 says *"has the Blinded condition"*), Exhaustion's cumulative level accrual, death threshold, and

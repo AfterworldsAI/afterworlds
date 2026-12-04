@@ -1,5 +1,7 @@
 # #211 M2b3c — C10 creature Speeds, native SIMULATED preview (review packet)
 
+> **Accepted 3 December 2026 and recorded.** The Owner accepted this review copy at commit `b35f846` ("Accept it"; receipt `../recording/owner-acceptance-2026-12-03.md`). The C10 successor is recorded in `../recording/`. Everything below stays what it was: a **simulation** for review. The preview oracle is not the recorded file and carries SIMULATED evidence. After acceptance the builder was rerun on the recording branch, on current `main`; the Evidence and Sequencing sections describe those reruns.
+
 ## In plain words
 
 This is a trial run for the Owner to review. Nothing here is accepted, recorded, published or switched on.
@@ -24,8 +26,12 @@ The Rules Package (the repo's ingested SRD 5.2.1) does not yet hold how fast eac
 | Preview oracle file | `srd-5-2-1-corpus-8781d4e0-a3b-c10-PREVIEW.json`, `b8dd7a3a51b8e22dcb78da3e1b265f03c87caff3b9a262c190f84ae7fdcf36b7` (45,391,417 bytes) |
 | Oracle identity | `ae38e83c8718ee88cd4c2644d1b00f7e9b723cfa84d8e32c04b35fac39b2c0f6` |
 | Projection | `7670c4b3-6ec0-51a7-b4c4-481858459af5`, payload hash `618a06684cb32bcb6df14998d3f2992bb37d45cd325d8d45b1e55941192c427b` |
-| Verification report | `reports/c10-verification.json`, `dfc7bca088fff67cf92bc7ad8bbd2192f815f2547dcf2ba294eb662856e3bbb1` |
-| Packet report | `reports/c10-packet.json`, `683f3d8b247739e6cbc02b689e0f8c8ec67560794245e58172075743c708739a` |
+| Builder | `build_c10_preview.py`, `b171346ce856e0dbcff45b2ac8798eaa79b82809eb225dd393f307b031f05c20`; all three reports name it |
+| Construction report | `reports/c10-preview.json`, `c9cf2d32ddf5f035c9a637faefd0d584ef983567e430307de6958ea517a992e5` |
+| Verification report | `reports/c10-verification.json`, `8bd8b9eadaa8360520017f0578c3f521448989859a7346e9abc656803835eea2` |
+| Packet report | `reports/c10-packet.json`, `d1a51f7c67e97a3042266b3e8b4244d86b581382dd5b8f4f03b6cae340222445` |
+
+The three report digests are the post-acceptance reruns'. At the accepted commit `b35f846` the verification report was `dfc7bca0…` and the packet report `683f3d8b…`; the oracle, projection, payload and proposal identities are the same in both.
 
 | Batch | Accepted C9 proposal → C10 proposal identity | Rendered SHA-256 | Components / facts / claims / rules |
 | --- | --- | --- | --- |
@@ -86,16 +92,19 @@ The candidate files and the schema-23 patch were not edited to make anything fit
 
 | Run | What ran | Result |
 | --- | --- | --- |
-| 1, builder `47eded43…` | `--twice`: four proposals built, chained with SIMULATED evidence, recording the `22→23` lift; built a second time | Byte-identical both times. Every proof passed; the run then stopped on one assertion of mine that expected exactly 14 operations (20 now exist). The assertion was corrected to the statement under "Sequencing"; no proof or output changed |
-| 2 | `--verify-existing` | Stopped by the computer for low memory, part-way. Not a proof result; discarded |
-| 3, builder `e3e36b90…` | `--verify-existing` (796 s) | `ALL PROOFS PASSED`. Re-derived the four proposals and found them identical to the constructed bytes, then ran preservation, native and sequencing proofs |
-| 4, builder `b2414f1e…` (committed) | `--finish-report` (45 s) | `PACKET PROOFS PASSED`. Preservation recomputed and equal to run 3's; native and sequencing results carried under source-segment identity guards |
+| 1 | `--twice` (924 s): four proposals built, chained with SIMULATED evidence, recording the `22→23` lift; built a second time | `ALL PROOFS PASSED`. Byte-identical both times, and equal to the accepted preview and its four proposals (the builder refuses to write otherwise). All proofs ran, including native and sequencing |
+| 2 | `--verify-existing` (754 s) | `ALL PROOFS PASSED`. Re-derived the four proposals and found them identical to the constructed bytes, then ran the preservation, native and sequencing proofs |
+| 3 | `--finish-report` (44 s) | `PACKET PROOFS PASSED`. Preservation recomputed and equal to run 2's; native and sequencing results carried from run 2 |
 
-The committed builder differs from run 3's only by the two pins of run 3's report (`VERIFIED`, `CARRIED_CODE`); run 4 refuses if any carried code segment has moved. `reports/c10-preview.json` is run 1's report: it comes from the run that stopped on the operation-count assertion and predates the per-component speed check, which runs 3 and 4 include.
+All three ran on branch `claude/creature-speed-recording` (`main` at `2dc4454c` plus this packet) on 3 December 2026 (Pacific), after the acceptance and before the C10 successor was selected. One builder file, `b171346c…`, produced all three reports: `--finish-report` refuses unless the construction and verification reports name its own digest. It replaces the earlier arrangement, in which the committed builder pinned the report of a previous builder. Output of the three runs is in `../recording/preview-rerun/`.
+
+The builder asserts that `main` still selects C9, so it passes only before C10 is selected. It cannot be rerun on the recording branch's final head; the recording carries these results instead (`../recording/README.md`).
+
+The review copy's original runs at `b35f846` (builders `47eded43…`, `e3e36b90…`, `b2414f1e…`) gave the same identities and covered the 20 operations that existed then.
 
 **Lift.** `verify_lift` proves every accepted payload is byte-identical under schema 22 and schema 23, over all six collections (components, prose bindings, provenance, records, references, relationships). C9 lifted to 23 has an unchanged representation.
 
-**Preservation** (recomputed in run 4):
+**Preservation** (recomputed in run 3):
 
 - untouched acceptance, review-unit and anchor rows are identical and in order;
 - the lift list is unchanged except that exactly `22→23` is added;
@@ -108,7 +117,7 @@ The committed builder differs from run 3's only by the two pins of run 3's repor
 - the four Shape-Shift sibling components are unchanged;
 - every collection delta equals the proposal delta.
 
-**Native proofs** (run 3):
+**Native proofs** (run 2):
 
 - `validate_candidate` returns 0 findings;
 - each wrong version is refused with the matching finding:
@@ -124,16 +133,17 @@ The committed builder differs from run 3's only by the two pins of run 3's repor
 - the preview's own publication gate passes;
 - lifted C9 is refused against the preview, and the reverse.
 
-**Sequencing** (run 3):
+**Sequencing** (run 2; run 1 gave the same result):
 
 - `main` still selects C9 at schema 22, and its projection `3703faf5-8b51-5c3f-b28c-b378b005f7bf` is the certified release;
-- 20 executable operations now exist. The 14 from the C9 packet still certify on C9. 19 of the 20 certify on C9;
+- 22 executable operations exist on `main`, and the proof covers every one (the builder checks its list against the capability manifest). The 14 from the C9 packet still certify on C9. 21 of the 22 certify on C9;
 - `contest` refuses `missing_authority`. This is by design: it needs the Owner-adopted S1 component, and this check runs with no overrides. It is not a schema effect;
 - the preview projection is not `CERTIFIED_RELEASE`, and every operation refuses on it. So schema 23 can land only together with a recorded C10 successor and recertification.
 
 | Operation | In the C9 packet | On C9 | On the preview |
 | --- | --- | --- | --- |
 | `begin_turn` | yes | certified | incompatible_certification |
+| `close_door` | no | certified | incompatible_certification |
 | `contest` | no | missing_authority | incompatible_certification |
 | `creature_attack` | yes | certified | incompatible_certification |
 | `creature_move` | no | certified | incompatible_certification |
@@ -148,20 +158,21 @@ The committed builder differs from run 3's only by the two pins of run 3's repor
 | `initiative` | yes | certified | incompatible_certification |
 | `knockout_recovery` | yes | certified | incompatible_certification |
 | `leave_encounter` | no | certified | incompatible_certification |
+| `ready` | no | certified | incompatible_certification |
 | `stabilize` | yes | certified | incompatible_certification |
 | `stable_recovery` | yes | certified | incompatible_certification |
 | `start_encounter` | no | certified | incompatible_certification |
 | `tool_check` | yes | certified | incompatible_certification |
 | `weapon_attack` | yes | certified | incompatible_certification |
 
-The six operations added since the C9 packet are `contest`, `creature_move`, `decline_reaction`, `end_encounter`, `leave_encounter` and `start_encounter`.
+The 8 operations added since the C9 packet are `close_door`, `contest`, `creature_move`, `decline_reaction`, `end_encounter`, `leave_encounter`, `ready` and `start_encounter`.
 
 ## Checks
 
-- Tests on the patched build: 1,701 passed.
-- black and ruff: clean on the builder and the patched files.
-- mypy: the builder is clean. One error remains, in the unchanged C9 `issue-15b-c9-native/scripts/common.py:92` (`no-any-return`), which this packet imports and pins by digest and so leaves as it is. `mypy src/` (the repo's gate) is clean on the patched source. Tests are outside that gate: run on its own, the patch's new test file shows 4 errors of its own plus the test folder's usual missing-stub errors, as untouched test files do. The patch was not edited.
-- detect-secrets: no findings in the builder, this README, or the patched source and tests. It does flag SHA-256 digests, which are not secrets, in the three JSON reports here and in two lines the patch adds to `tests/ingestion/mechanical/data/bounded_oracle.json` (the schema 22 and 23 hashes). JSON cannot carry an allowlist comment, and the C9 packet's reports are flagged the same way; `.secrets.baseline` was left untouched.
+- Tests, black, ruff, `mypy src/`, pip-audit and detect-secrets: run on the recording branch's final head and reported in its PR.
+- mypy on the builder: clean except that it cannot find the two C9 scripts the builder imports by path (`common`, `excise`). One error remains in the unchanged C9 `issue-15b-c9-native/scripts/common.py:92` (`no-any-return`), which this packet imports and pins by digest and so leaves as it is.
+- mypy on the patch's test file `tests/ingestion/mechanical/test_creature_speed_facts.py`: its own errors are fixed with types, not ignores. `ComponentHandling` is imported from the module that defines it, and the test helper takes `MechanicalFact` arguments, which removes the `type: ignore`. Checked with `src` on mypy's path: no issues.
+- detect-secrets: no findings in the builder, this README, or the patched source and tests. It does flag SHA-256 digests, which are not secrets, in the three JSON reports here and in two lines the patch adds to `tests/ingestion/mechanical/data/bounded_oracle.json` (the schema 22 and 23 hashes). JSON cannot carry an allowlist comment. The recording adds narrow `.secrets.baseline` entries for them (`../recording/secret-baseline-audit.md`).
 
 ## Reproduce
 
@@ -175,10 +186,8 @@ venv/Scripts/python.exe .claude/review-notes/issue-211-creature-speed/native/bui
 
 `--verify-existing` needs several gigabytes of free memory and about 13 minutes.
 
-## Not done (held)
+## Done since, and still held
 
-- Owner acceptance of this packet.
-- Recording a C10 successor.
-- Landing schema 23 on `main`.
-- Recertifying the operations.
-- Any publication, activation, PR or merge.
+Done under the Owner's acceptance of 3 December 2026, in `../recording/`: the C10 successor is recorded, schema 23 lands with it, and the operations are recertified.
+
+Still held: merging, publication, activation, shared-runtime changes, recording S1, and releasing #129's resume gate.

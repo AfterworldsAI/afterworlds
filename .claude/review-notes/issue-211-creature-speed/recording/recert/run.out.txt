@@ -1,0 +1,5 @@
+governing-components.json ca6169800deccc84eb5d49554407e60329ccdc87e5878dc3d01cec63bc49a92e
+executable operations: 22
+governing sets moved from C9: none
+records changed: {'count': 330, 'outside_monsters_and_animals': ['magic_items.figurine_of_wondrous_power.giant_fly', 'magic_items.mysterious_deck.avatar_of_death', 'spells.animate_objects.animated_object', 'spells.find_steed.otherworldly_steed', 'spells.giant_insect.giant_insect', 'spells.summon_dragon.draconic_spirit']}
+pins differing from evidence: none

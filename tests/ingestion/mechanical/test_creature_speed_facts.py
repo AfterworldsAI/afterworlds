@@ -14,13 +14,14 @@ from typing import Any
 
 import pytest
 
+from afterworlds.ingestion.mechanical.models import ComponentHandling
 from afterworlds.ingestion.mechanical.representation import (
     ComponentDraft,
-    ComponentHandling,
     CreatureSize,
     CreatureSizeFact,
     CreatureSpeedFact,
     MalformedFactPayloadError,
+    MechanicalFact,
     MovementMode,
     RecordDraft,
     RecordKind,
@@ -155,12 +156,12 @@ CHOICE_CLIMB = CreatureSpeedFact(MovementMode.CLIMB, 20, gamemaster_choice=True)
 CHOICE_FLY = CreatureSpeedFact(MovementMode.FLY, 20, gamemaster_choice=True)
 
 
-def _draft(*facts: object, kind: RecordKind = RecordKind.CREATURE) -> Any:
+def _draft(*facts: MechanicalFact, kind: RecordKind = RecordKind.CREATURE) -> Any:
     component = ComponentDraft(
         record_key="monsters.werebear.werebear",
         semantic_key="werebear",
         handling=ComponentHandling.STRUCTURED,
-        facts=facts,  # type: ignore[arg-type]
+        facts=facts,
     )
     return RepresentationDraft(
         records=(RecordDraft(semantic_key=component.record_key, kind=kind),),

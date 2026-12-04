@@ -1,0 +1,11 @@
+44 .claude\review-notes\issue-211-creature-speed\native\reports\c10-packet.json
+42 .claude\review-notes\issue-211-creature-speed\native\reports\c10-preview.json
+42 .claude\review-notes\issue-211-creature-speed\native\reports\c10-verification.json
+19 .claude\review-notes\issue-211-creature-speed\recording\owner-acceptance.json
+23 .claude\review-notes\issue-211-creature-speed\recording\preview-rerun\run1-twice.out.txt
+23 .claude\review-notes\issue-211-creature-speed\recording\preview-rerun\run2-verify-existing.out.txt
+300 .claude\review-notes\issue-211-creature-speed\recording\recert\governing-components.json
+1 .claude\review-notes\issue-211-creature-speed\recording\record.out.txt
+15 .claude\review-notes\issue-211-creature-speed\recording\recorded-followup.json
+2 tests\ingestion\mechanical\data\bounded_oracle.json
+added 511 entries

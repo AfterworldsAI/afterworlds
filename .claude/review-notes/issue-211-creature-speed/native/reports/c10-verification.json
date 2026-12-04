@@ -1,5 +1,5 @@
 {
- "afterworlds_file": "D:\\AI\\Claude\\issue-211-c10-preview\\afterworlds\\src\\afterworlds\\__init__.py",
+ "afterworlds_file": "D:\\AI\\Claude\\issue-211-c10-recording\\afterworlds\\src\\afterworlds\\__init__.py",
  "batches": {
   "animals": {
    "accepted_from_schema": "5d-representation-schema-22",
@@ -71,7 +71,7 @@
    "sibling_spans": {}
   }
  },
- "builder_sha256": "e3e36b904297828045019a6f90920218f448b8cbcc15ba7952e1d748ec57e2b8",
+ "builder_sha256": "b171346ce856e0dbcff45b2ac8798eaa79b82809eb225dd393f307b031f05c20",
  "claimed_spans": {
   "animals.allosaurus/allosaurus": {
    "speed_line": "79df46ca-45e3-5156-b8a1-7577c48deebf"
@@ -1222,7 +1222,7 @@
   "successor_lifted_reconstruction_clean": true,
   "successor_refused_against_preview": true,
   "validate_candidate_findings": [],
-  "validate_candidate_seconds": 19
+  "validate_candidate_seconds": 18
  },
  "oracle_identity": "ae38e83c8718ee88cd4c2644d1b00f7e9b723cfa84d8e32c04b35fac39b2c0f6",
  "pins": {
@@ -1397,9 +1397,9 @@
    "../c10-native-work/inputs",
    "--verify-existing"
   ],
-  "pid": 36980,
-  "seconds": 796,
-  "started_utc": "2026-12-03T22:08:57Z"
+  "pid": 16592,
+  "seconds": 754,
+  "started_utc": "2026-12-04T01:07:34Z"
  },
  "schema": [
   "5d-representation-schema-23",
@@ -1409,6 +1409,7 @@
   "c9_as_committed": {
    "certify": {
     "begin_turn": "certified",
+    "close_door": "certified",
     "contest": "missing_authority",
     "creature_attack": "certified",
     "creature_move": "certified",
@@ -1423,6 +1424,7 @@
     "initiative": "certified",
     "knockout_recovery": "certified",
     "leave_encounter": "certified",
+    "ready": "certified",
     "stabilize": "certified",
     "stable_recovery": "certified",
     "start_encounter": "certified",
@@ -1436,6 +1438,7 @@
   "preview": {
    "certify": {
     "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
     "contest": "incompatible_certification",
     "creature_attack": "incompatible_certification",
     "creature_move": "incompatible_certification",
@@ -1450,6 +1453,7 @@
     "initiative": "incompatible_certification",
     "knockout_recovery": "incompatible_certification",
     "leave_encounter": "incompatible_certification",
+    "ready": "incompatible_certification",
     "stabilize": "incompatible_certification",
     "stable_recovery": "incompatible_certification",
     "start_encounter": "incompatible_certification",

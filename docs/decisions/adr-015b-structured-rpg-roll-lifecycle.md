@@ -45,6 +45,20 @@
 >   cutover and fail-before-destruction guard (Group 12 pointer); the Finesse Strength/Dexterity
 >   pre-roll adjustment as the positive adjustment case; the stored yes/no knockout decision as the
 >   positive result-triggered decision; CRD Issue 19b consuming the settled 15b public API.
+>
+> **Acceptance status, 3 December 2026 (#211, creature Speeds).** The Owner accepted the creature
+> Speed update: *"Accept it"*, for the review copy `review/c10-creature-speed-preview` at `b35f846`,
+> including the succubus reading (Humanoid form: walking 30 ft., no Fly Speed). Receipt:
+> `.claude/review-notes/issue-211-creature-speed/recording/owner-acceptance-2026-12-03.md`.
+> - **Recorded:** the C10 successor `srd-5-2-1-corpus-8781d4e0-a3b-c10.json` (`ebaf532c…`, oracle
+>   identity `ae38e83c…`, projection `7670c4b3-6ec0-51a7-b4c4-481858459af5`), natively on the
+>   unchanged C9 successor, which is now superseded by digest. Schema 23 lands with it. Only
+>   acceptance evidence differs from the reviewed preview, which stays a simulation.
+> - **Recertified:** all 22 executable operations, on C10. No governing set or fingerprint moved,
+>   so no adapter or manifest version changed; `CERTIFIED_RELEASE` moves to `7670c4b3-…`.
+> - **Unchanged:** Group 17, S1 and the Action-cost policy. S1 is still not recorded and is applied
+>   only in memory. PR #129's explicit resume gate is still not released. No merge, publication,
+>   activation or shared-runtime change is authorized.
 
 > **Status note (2026-10-15, Phase 2 backend candidate on `codex/issue-15b-backend-integration`;
 > awaiting review and Owner acceptance, no new authority):** Phase 2 implements this ADR against
@@ -856,8 +870,8 @@ only those:
 4. somewhere for encounter state to live: whose combatant turn it is, movement and Reactions spent,
    Readied actions.
 
-**Rules authority.** The SRD 5.2.1 Rules Package (`srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json`,
-release `5.2.1-corpus.8781d4e0-a3b`). Prose quotations are from
+**Rules authority.** The SRD 5.2.1 Rules Package (`srd-5-2-1-corpus-8781d4e0-a3b-c10.json` since
+3 December 2026; `…-15b-c9.json` when this Group was accepted; release `5.2.1-corpus.8781d4e0-a3b`). Prose quotations are from
 `docs/sources/community/dnd-5e-srd-markdown/`. The records this Group executes:
 
 | Rule | Record › component | Handling |

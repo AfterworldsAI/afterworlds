@@ -345,21 +345,22 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
     (_DAMAGE, "stable"),
 )
 
-#: The release this adapter version was certified against: the accepted CRD
-#: Issue 15b C9 successor (oracle SHA-256 ``01729b53…ec7b``, schema 22), by
-#: the projection identity it derives; a store must publish it before it binds.
-#: Recertified from C8 (projection ``e4f8f4fb-…``), itself from C7
-#: (``8446ab6b-…``) and the native C5 successor (``44f212d5-…``), by reviewing
-#: every governing component. C9 typed only the 336 creature profiles' Skills
-#: entries, which no shared governing set contains (creature templates are
-#: certified per subject by :func:`certify_template`), so no fingerprint and
-#: no adapter code moved; the versions stay, and a certificate's projection
-#: distinguishes C8 from C9
-#: (``.claude/review-notes/issue-15b-c9-recording/recert/``).
+#: The release this adapter version was certified against: the accepted #211
+#: C10 successor (oracle SHA-256 ``ebaf532c…59d3``, schema 23), by the
+#: projection identity it derives; a store must publish it before it binds.
+#: Recertified from C9 (projection ``3703faf5-…``), itself from C8
+#: (``e4f8f4fb-…``), C7 (``8446ab6b-…``) and the native C5 successor
+#: (``44f212d5-…``), by reviewing every governing component. C10 added only
+#: the 336 creature profiles' Speeds, as C9 added only their Skills entries;
+#: no shared governing set contains a creature profile (creature templates
+#: are certified per subject by :func:`certify_template`), so no fingerprint
+#: moved and the versions stay; a certificate's projection distinguishes C9
+#: from C10
+#: (``.claude/review-notes/issue-211-creature-speed/recording/recert/``).
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("3703faf5-8b51-5c3f-b28c-b378b005f7bf"),
+    UUID("7670c4b3-6ec0-51a7-b4c4-481858459af5"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:

@@ -104,35 +104,13 @@
    "sibling_spans": {}
   }
  },
- "builder_sha256": "b2414f1e2253237b9341aaa4ada06d2b86262e10fa211b037dbee8b699a17904",
+ "builder_sha256": "b171346ce856e0dbcff45b2ac8798eaa79b82809eb225dd393f307b031f05c20",
  "carried_from": {
-  "builder_sha256": "e3e36b904297828045019a6f90920218f448b8cbcc15ba7952e1d748ec57e2b8",
-  "code_segments_unchanged": {
-   "ACCEPTED": "32bb89b701d01bd60c84949ab0eea813140cdf3d576d102cc0ee91535f13c192",
-   "CONSTRUCTED": "44d5e143108570df15e048d8e162b3ba0418d2982826e4272efd4018e5c50453",
-   "MALFORMED": "c9a34ad78f59ad652ea63cb37ccf80c5354143ffe602816658c837cc137b450f",
-   "PINS": "08d943d5ecbcc7f46289aab7d212cd405177f27a0ada6ad567ad9fc353cf2b43",
-   "SCRIPT_PINS": "974ae8f99c9dfc1476f5b5349b78cfeb881746e8047ea51354afff8752151165",
-   "SIBLING_SPANS": "df5943abb872c9493fe6cc8e5c7f720f46eace59abcfb5f19b26ea2fcd519902",
-   "_edit_facts": "48e189acd32764bdcb35d932b433cecf6baf88d0d34962bd79dbefed4e50d474",
-   "_is_speed": "1fee95aa700ddeabd343b376ca349506017fa661bbf6a6c1858defa777152ba8",
-   "_onto_non_creature": "50dece78823c6bcbcb3674cfdd215d2df280a6aa050f047e1e323a5bd1d5e521",
-   "_plain": "0e3b775958ef88f8d825b9b5d1cdf80e938dcd49b0aad2cbe6dcafcea811af77",
-   "_profile_with": "6c916097f81fa94de011683423f027918e3a003ade3a06795694d09140ae87ed",
-   "_shape_shift_primary": "3b08cfe4eb420e669d0c55fb91a73cbde4ac0eca2c0a99c8ea1181da18f4125a",
-   "_swap_first": "9734241a71782c148d4f3ec827036f34c02d10cda9bafa1e9bf74b808cc9d08a",
-   "_walk": "a4b51e777ba4f48f087bb213cb22f93bdc8c8d4b066d8f1ae6ae235d2958193e",
-   "build": "a4154ef286fa6982bdcee2b19c26b87feedf67ab4dc638eae0f44120d492c3a2",
-   "build_one": "fad103bb070886d25d488d6334b46d9321c97972937fb3a498d1d58dd4efff84",
-   "chain": "d1a7077d51af0ce6fd4bb5960344385a1ad84af164d929ecee1983ec3ac1c79b",
-   "native": "1cb2eda7f43569ce03d943725c68ae5a01c289de33f49c17aa9367c606c5ec3d",
-   "private_inputs": "10b4ae51d82334e502bbf38235c1e4522754688aae72a5c7b30b5937f9546b04",
-   "rows": "9b31f3280c2cb0bdbde08a2562ae08c63289be65c063659b97b0c4b65230efa0",
-   "schema_22_refusals": "3d3fd6bc8ba4381e06503c85bbe508c9fc3e2065380bc92bfbf22937e0ebf952",
-   "sequencing": "be8fb13e017f1278822c71eb0f4efdab6a820817e48c01fbeb5b82440cb0007b"
-  },
+  "all_three_reports_from_this_builder": true,
+  "construction_report": "reports/c10-preview.json",
+  "construction_report_sha256": "c9cf2d32ddf5f035c9a637faefd0d584ef983567e430307de6958ea517a992e5",
   "report": "reports/c10-verification.json",
-  "report_sha256": "dfc7bca088fff67cf92bc7ad8bbd2192f815f2547dcf2ba294eb662856e3bbb1"
+  "report_sha256": "8bd8b9eadaa8360520017f0578c3f521448989859a7346e9abc656803835eea2"
  },
  "carried_native": {
   "malformed_variants_all_findings": {
@@ -239,7 +217,7 @@
   "successor_lifted_reconstruction_clean": true,
   "successor_refused_against_preview": true,
   "validate_candidate_findings": [],
-  "validate_candidate_seconds": 19
+  "validate_candidate_seconds": 18
  },
  "carried_preservation_equals_recomputed": true,
  "carried_run": {
@@ -248,14 +226,15 @@
    "../c10-native-work/inputs",
    "--verify-existing"
   ],
-  "pid": 36980,
-  "seconds": 796,
-  "started_utc": "2026-12-03T22:08:57Z"
+  "pid": 16592,
+  "seconds": 754,
+  "started_utc": "2026-12-04T01:07:34Z"
  },
  "carried_sequencing": {
   "c9_as_committed": {
    "certify": {
     "begin_turn": "certified",
+    "close_door": "certified",
     "contest": "missing_authority",
     "creature_attack": "certified",
     "creature_move": "certified",
@@ -270,6 +249,7 @@
     "initiative": "certified",
     "knockout_recovery": "certified",
     "leave_encounter": "certified",
+    "ready": "certified",
     "stabilize": "certified",
     "stable_recovery": "certified",
     "start_encounter": "certified",
@@ -283,6 +263,7 @@
   "preview": {
    "certify": {
     "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
     "contest": "incompatible_certification",
     "creature_attack": "incompatible_certification",
     "creature_move": "incompatible_certification",
@@ -297,6 +278,7 @@
     "initiative": "incompatible_certification",
     "knockout_recovery": "incompatible_certification",
     "leave_encounter": "incompatible_certification",
+    "ready": "incompatible_certification",
     "stabilize": "incompatible_certification",
     "stable_recovery": "incompatible_certification",
     "start_encounter": "incompatible_certification",
@@ -360,6 +342,30 @@
   "special_speeds": 42,
   "speed_facts": 606
  },
+ "executable_operations": [
+  "begin_turn",
+  "close_door",
+  "contest",
+  "creature_attack",
+  "creature_move",
+  "creature_save_effect",
+  "creature_species",
+  "death_saving_throw",
+  "decline_reaction",
+  "difficulty_check",
+  "end_encounter",
+  "end_turn",
+  "fixed_dc_check",
+  "initiative",
+  "knockout_recovery",
+  "leave_encounter",
+  "ready",
+  "stabilize",
+  "stable_recovery",
+  "start_encounter",
+  "tool_check",
+  "weapon_attack"
+ ],
  "invariant_findings_direct": {
   "hover_on_a_walking_speed": [
    "a walk speed carries hover"
@@ -550,5 +556,5 @@
   "5d-representation-schema-23",
   "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"
  ],
- "seconds": 45
+ "seconds": 44
 }

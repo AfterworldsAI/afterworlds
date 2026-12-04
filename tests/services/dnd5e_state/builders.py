@@ -201,7 +201,7 @@ def _changed(payload: object, changes: dict[str, object]) -> object:
 
 @lru_cache(maxsize=1)
 def s1_index() -> AuthorityIndex:
-    """The certified C9 release with the accepted S1 supplement applied, in
+    """The certified release with the accepted S1 supplement applied, in
     memory (ADR-015b Group 17: S1 is never activated in a store here)."""
     inputs = committed_inputs_for(PACKAGE, RELEASE)
     assert inputs is not None

@@ -1,5 +1,5 @@
 {
- "afterworlds_file": "D:\\AI\\Claude\\issue-211-c10-preview\\afterworlds\\src\\afterworlds\\__init__.py",
+ "afterworlds_file": "D:\\AI\\Claude\\issue-211-c10-recording\\afterworlds\\src\\afterworlds\\__init__.py",
  "batches": {
   "animals": {
    "accepted_from_schema": "5d-representation-schema-22",
@@ -71,7 +71,7 @@
    "sibling_spans": {}
   }
  },
- "builder_sha256": "47eded43ba6e5f8927cd2e49648a33751bb61fa0d88fe7aaed489301b217ef35",
+ "builder_sha256": "b171346ce856e0dbcff45b2ac8798eaa79b82809eb225dd393f307b031f05c20",
  "claimed_spans": {
   "animals.allosaurus/allosaurus": {
    "speed_line": "79df46ca-45e3-5156-b8a1-7577c48deebf"
@@ -1222,7 +1222,7 @@
   "successor_lifted_reconstruction_clean": true,
   "successor_refused_against_preview": true,
   "validate_candidate_findings": [],
-  "validate_candidate_seconds": 27
+  "validate_candidate_seconds": 19
  },
  "oracle_identity": "ae38e83c8718ee88cd4c2644d1b00f7e9b723cfa84d8e32c04b35fac39b2c0f6",
  "pins": {
@@ -1253,9 +1253,12 @@
   "components.changed_are_exactly_the_candidate_profiles": true,
   "components.changed_only_by_added_speed_facts": true,
   "components.handling_changes": [],
+  "components.one_dropped_speed_fact_is_detected": true,
   "components.same_keys": true,
   "components.speed_facts_added": 606,
   "components.speed_facts_before": 0,
+  "components.speed_facts_compared_to_c10_json": 606,
+  "components.speed_facts_equal_c10_json_per_component": true,
   "lifts.added_exactly_22_to_23": true,
   "lifts.prefix_unchanged": true,
   "obligations.changed_only_on_fact_records": true,
@@ -1391,12 +1394,12 @@
  "run": {
   "argv": [
    "--inputs",
-   "..\\c10-native-work\\inputs",
+   "../c10-native-work/inputs",
    "--twice"
   ],
-  "pid": 39844,
-  "seconds": 1680,
-  "started_utc": "2026-12-02T03:42:12Z"
+  "pid": 28776,
+  "seconds": 924,
+  "started_utc": "2026-12-03T23:21:46Z"
  },
  "schema": [
   "5d-representation-schema-23",
@@ -1406,6 +1409,7 @@
   "c9_as_committed": {
    "certify": {
     "begin_turn": "certified",
+    "close_door": "certified",
     "contest": "missing_authority",
     "creature_attack": "certified",
     "creature_move": "certified",
@@ -1420,6 +1424,7 @@
     "initiative": "certified",
     "knockout_recovery": "certified",
     "leave_encounter": "certified",
+    "ready": "certified",
     "stabilize": "certified",
     "stable_recovery": "certified",
     "start_encounter": "certified",
@@ -1433,6 +1438,7 @@
   "preview": {
    "certify": {
     "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
     "contest": "incompatible_certification",
     "creature_attack": "incompatible_certification",
     "creature_move": "incompatible_certification",
@@ -1447,6 +1453,7 @@
     "initiative": "incompatible_certification",
     "knockout_recovery": "incompatible_certification",
     "leave_encounter": "incompatible_certification",
+    "ready": "incompatible_certification",
     "stabilize": "incompatible_certification",
     "stable_recovery": "incompatible_certification",
     "start_encounter": "incompatible_certification",
