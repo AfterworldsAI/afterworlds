@@ -613,8 +613,8 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: anchor in ``schema_lift``.
 #:
 #: Restamped at schema 23 the same way: CreatureSpeedFact's hover marker and
-#: its four conditions on when a speed applies, of raw candidate C10 (#211
-#: M2b3c, preview only). Schema 22 (``SCHEMA_22_HASH``) stays its historical
+#: its four conditions on when a speed applies, of the Owner-accepted #211 C10
+#: successor (2026-12-03). Schema 22 (``SCHEMA_22_HASH``) stays its historical
 #: anchor in ``schema_lift``.
 EXPECTED_SCHEMA_HASH = "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"  # noqa: E501  # pragma: allowlist secret
 

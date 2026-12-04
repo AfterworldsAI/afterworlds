@@ -1220,6 +1220,35 @@ declares either.
 > contracts and recordings are in `.claude/review-notes/issue-15c-c7-recording/`,
 > `issue-15c-c8-recording/` and `docs/architecture/issue-15c-bounded-d20.md`.
 
+> **Amendment — representation schema 23 (#211 C10, Owner acceptance 3 December 2026).**
+> Schema 23 (`5d-representation-schema-23`, hash `22c9ba0a…5461`) adds five optional fields to the
+> accepted `creature_speed` family, each omitted when unset, and nothing else:
+>
+> - `hover`: only on a Fly Speed printed "(hover)". It records what the stat block prints. Whether
+>   a hovering creature falls when Paralyzed, Unconscious or killed is the GameMaster's call (Owner
+>   Decision, 1 December 2026).
+> - `form`, `variant`, `minimum_spell_level`, `gamemaster_choice`: when the speed applies. At most
+>   one is set; a speed with none is the creature's true form.
+> - Relational rules: a speed only on a creature profile; a mode at most once in one scope; a
+>   GameMaster's choice offers at least two speeds.
+>
+> No accepted family, field or vocabulary changes meaning. The registered lift
+> `5d-lift-schema-22-to-23` proves every previously accepted payload byte-identical under 23.
+> Decision 4 still holds: admitting the fields makes nothing executable.
+>
+> **Recording.** The Owner accepted the creature Speed update
+> (`.claude/review-notes/issue-211-creature-speed/recording/owner-acceptance-2026-12-03.md`): raw
+> C10 (`91cb481a…`), the four replacement proposals, oracle identity `ae38e83c…c0f6` and projection
+> `7670c4b3-6ec0-51a7-b4c4-481858459af5`. It was recorded natively as the same-release successor
+> `srd-5-2-1-corpus-8781d4e0-a3b-c10.json` (SHA-256 `ebaf532c…59d3`, 2026-12-04 UTC), adding 606
+> speeds to 336 profiles.
+> - **Evidence changed:** only the four batches' acceptance evidence differs from the reviewed
+>   simulated preview, which is preserved.
+> - **Preserved:** the other twenty batches' rows equal C9's.
+> - **C9** is kept byte for byte and skipped by digest. The record is
+>   `.claude/review-notes/issue-211-creature-speed/recording/`.
+> - **Design history:** `.claude/review-notes/issue-211-creature-speed/candidate-c10/`.
+
 ### Decision 5 — Exact completeness, not aggregate thresholds
 
 Publication is proven through the complete reviewed source inventory and accepted expected rules,
