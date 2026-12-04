@@ -355,6 +355,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                         },
                                         "auras_in_range": _SUBJECT_LIST,
                                         "enemies_in_area": _SUBJECT_LIST,
+                                        "follows_move": {"type": "boolean"},
                                     },
                                     "required": ["source", "entry", "targets"],
                                     "additionalProperties": False,
@@ -367,6 +368,11 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " creature in its area (for an entry the scene"
                                 " lists under enemy_only_effects: its enemies in"
                                 " the area, also named in enemies_in_area)."
+                                " follows_move: true only right after that"
+                                " creature's creature_move by the same entry"
+                                " (a Trampling Charge), with targets the"
+                                " creatures whose spaces the move entered, in"
+                                " the order it entered them."
                             ),
                         },
                         "creature_move": {
@@ -382,6 +388,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                         },
                                         "dash": {"type": "boolean"},
                                         "disengage": {"type": "boolean"},
+                                        "entry": {"type": "string"},
                                         "aware_of": {
                                             "type": "array",
                                             "items": {"type": "string"},
@@ -414,7 +421,11 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " after_hit: if the Sojourner's Opportunity"
                                 " Attack hits it as it leaves their reach,"
                                 " whether it keeps going along the rest of its"
-                                " route or stops there."
+                                " route or stops there. entry: the creature's"
+                                " own entry that moves it (a Trampling"
+                                " Charge), spending that entry instead of its"
+                                " turn's movement; leave dash, disengage and"
+                                " after_hit out with it."
                             ),
                         },
                         "ready": {

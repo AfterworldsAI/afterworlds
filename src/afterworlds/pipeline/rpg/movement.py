@@ -334,6 +334,11 @@ class MoverProfile:
     #: (ADR-015b 15b-48): it counts against whichever speed a step uses
     #: (glossary.speed › switching). Dash's extra movement is unchanged.
     spent_ft: int = 0
+    #: Issue #211 M2c3: committed movement whose entry lets the mover pass
+    #: through the spaces of smaller creatures (Trampling Charge: "Medium or
+    #: smaller"), as the largest footprint, in squares, it may pass through
+    #: whichever side the token is on; 0 for none (:mod:`.committed`).
+    through_footprint: int = 0
 
     @property
     def strength_mod(self) -> int:
@@ -693,9 +698,12 @@ def walk(
         if open_pit is None and mid and not _passable(known, profile, b):
             return refuse(THROUGH_CREATURE, b)
 
-        # Hidden facts end the move; they never refuse it.
+        # Hidden facts end the move; they never refuse it. A creature the
+        # entry's terms let the mover through is entered, not run into.
         if truth is not known:
-            unseen = unseen_at(b)
+            unseen = [
+                t for t in unseen_at(b) if t.footprint > profile.through_footprint
+            ]
             if unseen:
                 return stop_for(unseen[0])
             hidden_pit = hidden_pit_at(b)
@@ -919,6 +927,8 @@ def _passable(snap: Snapshot, profile: MoverProfile, square: Square) -> bool:
     for t in _others_at(snap, profile, square):
         if mover is not None and t.side == mover.side:
             continue
+        if t.footprint <= profile.through_footprint:
+            continue  # the entry's terms let it through (issue #211 M2c3)
         size = _FOOTPRINT_SIZE.get(t.footprint)
         if size is None or profile.size not in SIZES:
             return False

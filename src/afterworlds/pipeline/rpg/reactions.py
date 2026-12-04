@@ -1007,3 +1007,21 @@ def move_goes_on(
     if current and int(json.loads(current[-1].value_json)) <= 0:
         return False
     return after_hit == "keep_going"
+
+
+def committed_goes_on(record: ResolvedAdjudicationRecord, mover: SubjectRef) -> bool:
+    """Whether a committed move (issue #211 M2c3, ADR-015b 15b-46) goes on
+    past the Sojourner's taken reaction *record*: it keeps its declared route
+    and continues on its own, whatever the hit did, unless it left the mover
+    at 0 Hit Points or dead (15b-41). Whether the rest can still be walked
+    (Speed 0, a door shut) is judged when it is walked, on the map as it then
+    stands."""
+    mine = [
+        e
+        for e in record.sheet_effects
+        if e.subject_kind == mover.kind and e.subject_id == mover.subject_id
+    ]
+    if any(e.target == "death_state" for e in mine):
+        return False
+    current = [e for e in mine if e.target == "current_hp"]
+    return not (current and int(json.loads(current[-1].value_json)) <= 0)

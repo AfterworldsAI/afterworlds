@@ -325,6 +325,10 @@ def costs(
         by = SubjectReference(kind="creature", subject_id=area.source.subject_id)
         from afterworlds.pipeline.rpg.creature_effects import _fact
 
+        if area.follows_move:
+            # Part of the committed move before it, which spent the entry's
+            # action (issue #211 M2c3).
+            return []
         source = subjects.get((area.source.kind, str(area.source.subject_id)))
         if not isinstance(source, TurnCreature):
             raise _refuse(RefusalKind.MISSING_STATE, "the source was not read")
@@ -396,6 +400,17 @@ def _move_costs(
     sel = proposal.creature_move
     assert sel is not None
     by = SubjectReference(kind="creature", subject_id=sel.mover.subject_id)
+    if sel.entry is not None:
+        # Committed movement (issue #211 M2c3) is its entry's: it takes that
+        # entry's action (Trampling Charge: a Bonus Action), never Dash.
+        from afterworlds.pipeline.rpg import committed
+        from afterworlds.pipeline.rpg.creature_effects import _fact
+
+        mover = subjects.get((sel.mover.kind, str(sel.mover.subject_id)))
+        if not isinstance(mover, TurnCreature):
+            raise _refuse(RefusalKind.MISSING_STATE, "the mover was not read")
+        committed.terms(mover, sel.entry)
+        return _section_costs(by, _fact(mover, sel.entry).section)
     used = _used(document, by)
     uses = [
         use

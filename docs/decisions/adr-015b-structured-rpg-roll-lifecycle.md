@@ -1065,6 +1065,29 @@ separate:
 3. **What changed, and when?** Changes apply in order: a door closed earlier in Initiative is closed
    from the first step; a readied response applies at its trigger.
 
+*Implementation note (#211 M2c3b), readings surfaced for the Owner:* the Trampling Charge executes
+(the Charging Horn refuses until Legendary Actions do, and Engulf until engulfing does). The
+GameMaster proposes the move with its entry, and right after it the entry's save effect on exactly
+the creatures whose spaces the move entered, in the order it entered them (with no map, an ordinary
+save effect naming them). Six readings:
+
+- **Its own movement.** "Moves up to its Speed" in a Bonus Action is read as the entry's own
+  movement: it spends the Bonus Action and the Recharge, none of the centaur's turn movement, and a
+  Dash or Disengage taken for the turn's movement is no part of it.
+- **Medium or smaller is one square.** A one-square token holds a Tiny, Small or Medium creature, so
+  the centaur passes through any one-square token, whichever side; a Large or larger one still bars
+  it. The map can't tell a Tiny creature, so every such space is priced as Difficult Terrain unless
+  the creature is an ally, and the centaur can't end its move in one.
+- **Every creature entered is a target,** allies included, as the text says ("each creature whose
+  space the centaur enters").
+- **Each target's damage is its own roll.** The creatures are entered one after another, not "at the
+  same time", so the roll-once rule (playing-the-game.md › "Damage against Multiple Targets") does
+  not apply.
+- **The saves resolve after the move,** as one effect on the creatures entered, in order.
+- **After a Ready (interim).** The move stops at the Ready like any other and goes on by itself
+  afterwards unless the Reaction left the centaur at 0 Hit Points or dead. A route that would enter a
+  creature after the Ready is refused for now, since the rest of the move rolls no dice yet.
+
 **Decision (15b-47): a route left open is the mover's choice (Owner, 2026-11-28).** When refinement
 fails twice and the coarse facts leave materially different outcomes for a move (two routes to the same
 square, one leaving a goblin's reach), nothing that depends on the route resolves until the route is

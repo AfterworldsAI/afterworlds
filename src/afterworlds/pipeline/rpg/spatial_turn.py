@@ -59,6 +59,7 @@ from afterworlds.models.rpg import (
     ReadySelection,
     SubjectRef,
 )
+from afterworlds.pipeline.rpg import committed
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.charges import straight_toward_ft
 from afterworlds.pipeline.rpg.creature_moves import (
@@ -995,12 +996,27 @@ class SpatialTurnService:
                 )
             profile, rules = price_creature(creature)
             profile = replace(profile, token_id=token.token_id, spent_ft=spent_ft)
+            terms = (
+                None
+                if selection.entry is None
+                else committed.terms(creature, selection.entry)
+            )
+            if terms is not None:
+                # Issue #211 M2c3: the entry's own movement, through the
+                # spaces its terms allow; *spent_ft* is what it already moved.
+                profile = replace(profile, through_footprint=terms.through_footprint)
             known = _creature_knows(truth, selection.aware_of)
             # Dash and Disengage last the rest of the creature's turn, over
             # every leg of its movement; *document* holds this leg's own.
-            dashed, disengaged = move_benefits(
-                document,
-                SubjectReference(kind="creature", subject_id=creature.subject_id),
+            dashed, disengaged = (
+                (False, False)
+                if terms is not None
+                # The entry's own movement is "up to its Speed": a Dash or
+                # Disengage taken for the turn's movement is no part of it.
+                else move_benefits(
+                    document,
+                    SubjectReference(kind="creature", subject_id=creature.subject_id),
+                )
             )
             route: tuple[Square, ...] = (token.square,)
             for goal in waypoints(selection, token.square):
@@ -1035,10 +1051,15 @@ class SpatialTurnService:
                     f"{' '.join(coords.label(s) for s in route)} is refused: {why}",
                 )
             pause: CharacterPause | None = None
+            full = outcome
             encounter = document.encounter
-            # Disengage spares the move Opportunity Attacks, not a Ready.
+            # Disengage, or the entry's terms, spare the move Opportunity
+            # Attacks, not a Ready.
+            spared = intent.disengage or (
+                terms is not None and terms.exempt_from_opportunity_attacks
+            )
             holds_ready = encounter is not None and bool(encounter.readied)
-            if not intent.disengage or holds_ready:
+            if not spared or holds_ready:
                 reactors = [
                     r
                     for r in self._reactors(story_id, truth, document)
@@ -1046,7 +1067,7 @@ class SpatialTurnService:
                 ]
                 characters = [r for r in reactors if isinstance(r[2], TurnCharacter)]
                 found_pause: tuple[CharacterPause, int] | None = None
-                if not intent.disengage:
+                if not spared:
                     found = provokers(
                         truth,
                         mover=token,
@@ -1140,6 +1161,22 @@ class SpatialTurnService:
                     pause = self._paused_at(
                         truth, found_pause[0], token, outcome, intent.route
                     )
+            entered: tuple[Token, ...] = ()
+            if terms is not None:
+                entered = committed.entered(truth, token, outcome.travelled)
+                if pause is not None and len(
+                    committed.entered(truth, token, full.travelled)
+                ) > len(entered):
+                    # Interim (issue #211 M2c3): the effect on a creature
+                    # entered after the interruption would be rolled when the
+                    # rest of the move is walked, which rolls no die yet.
+                    raise AdjudicationRefusal(
+                        RefusalKind.UNSUPPORTED_CAPABILITY,
+                        f"{token.token_id}'s {terms.entry} would enter a "
+                        "creature's space after the Sojourner's Ready "
+                        "interrupts it, and that isn't executed yet; choose "
+                        "a route that enters every creature before the Ready",
+                    )
             after = self.scene_after(scene, outcome)
             return CreatureMovePlan(
                 mover=SubjectReference(kind="creature", subject_id=creature.subject_id),
@@ -1150,6 +1187,8 @@ class SpatialTurnService:
                 seen_from=scene.player.token(token.token_id) is not None,
                 seen_to=after.player.token(token.token_id) is not None,
                 pause=pause,
+                entry=selection.entry,
+                entered=entered,
             )
 
         return plan
@@ -1554,6 +1593,14 @@ class SpatialTurnService:
                     "stopped_short": out.status == "stopped" and p.pause is None,
                 }
             )
+            if p.entry is not None:
+                # Issue #211 M2c3: the entry it moved by, and the creatures
+                # it went through that the party can see; the effect on
+                # them is narrated from its own record.
+                facts[-1]["by"] = p.entry
+                facts[-1]["went_through"] = [
+                    t.label or t.token_id for t in p.entered if not t.hidden
+                ]
             if p.pause is not None and p.pause.kind == "ready":
                 # Issue #211 M2c: it has come into the squares the
                 # Sojourner's character readied an action for, and they

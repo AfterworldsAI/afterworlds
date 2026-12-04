@@ -3793,22 +3793,40 @@ class OrchestratorService:
         the map changed) ends the move where it stands, as does the
         GameMaster's ``stop``."""
         records = delivery.records
-        index = next(
+
+        def move_before(i: int) -> int | None:
+            # The paused move is just before its offer, or, for a committed
+            # move that entered creatures, just before the effect on them
+            # (issue #211 M2c3).
+            for at in (i - 1, i - 2):
+                if at < 0:
+                    return None
+                moved = records[at].creature_move
+                if moved is not None:
+                    reaction = records[i].reaction
+                    return (
+                        at
+                        if reaction is not None
+                        and moved.paused_by == reaction.trigger_id
+                        else None
+                    )
+            return None
+
+        found = next(
             (
-                i
+                (i, at)
                 for i in range(len(records) - 1, 0, -1)
                 if records[i].reaction is not None
-                and records[i - 1].creature_move is not None
-                and records[i - 1].creature_move.paused_by
-                == records[i].reaction.trigger_id
+                and (at := move_before(i)) is not None
             ),
             None,
         )
-        if index is None or index < delivery.delivered:
+        if found is None or found[0] < delivery.delivered:
             return None
         from afterworlds.models.dnd5e_state import SubjectReference
 
-        offer, moved = records[index], records[index - 1].creature_move
+        index, moved_at = found
+        offer, moved = records[index], records[moved_at].creature_move
         assert offer.reaction is not None and moved is not None  # noqa: S101
         mover = SubjectReference(kind="creature", subject_id=moved.mover.subject_id)
         if self._spatial is None:
@@ -3864,10 +3882,16 @@ class OrchestratorService:
         spent = coordination.spent_ft(read.document, mover)
         if spent is None:
             raise RuntimeError("the paused creature move left the encounter")
+        # A committed entry's rest goes on from what its own movement has
+        # spent, none of the turn's (issue #211 M2c3).
+        own = moved.movement_spent_ft if moved.entry is not None else spent
         # Dash and Disengage, taken with the first leg, are in the encounter
         # state and last the rest of the creature's turn.
         selection = CreatureMoveSelection(
-            mover=moved.mover, route=moved.ahead, aware_of=moved.aware_of
+            mover=moved.mover,
+            route=moved.ahead,
+            aware_of=moved.aware_of,
+            entry=moved.entry,
         )
         reactor = SubjectReference(
             kind="character", subject_id=prepared.sheet.subject_id
@@ -3876,7 +3900,7 @@ class OrchestratorService:
             plan = self._spatial.creature_planner(base)(
                 selection,
                 creature,
-                spent,
+                own,
                 read.document,
                 (),
                 exempt=frozenset({reactor}),
@@ -3884,7 +3908,10 @@ class OrchestratorService:
             )
         except AdjudicationRefusal:
             return stays
-        if plan.pause is not None:
+        if plan.pause is not None or plan.entered:
+            # Interim (M2c3): the rest of a committed move that would enter a
+            # creature has no dice on this sequence for its effect, so the
+            # move ends where it stands. The first leg refuses such a route.
             return stays
         text = self._spatial.creature_moves_text((plan,))
         return _CreatureRest(
@@ -3892,7 +3919,7 @@ class OrchestratorService:
             text,
             EncounterMove(
                 mover,
-                plan.outcome.movement_spent_ft,
+                0 if moved.entry is not None else plan.outcome.movement_spent_ft,
                 spent,
                 tuple(label(sq) for sq in plan.outcome.travelled),
             ),
@@ -5233,7 +5260,7 @@ class OrchestratorService:
                 document, step = coordination.record_move(
                     document,
                     SubjectReference(kind=mover.kind, subject_id=mover.subject_id),
-                    record.creature_move.movement_spent_ft,
+                    record.creature_move.turn_movement_ft,
                     record.creature_move.travelled,
                 )
                 edges.append(step)

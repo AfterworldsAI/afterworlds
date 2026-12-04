@@ -208,6 +208,12 @@ class CreatureSaveEffectSelection(BaseModel):
     #: enemies (bystander identification; no allegiance is derived). The
     #: targets must be exactly these. Null for any other entry.
     enemies_in_area: tuple[SubjectRef, ...] | None = None
+    #: Issue #211 M2c3: the effect of the committed move just before it, by
+    #: the same creature with the same entry (a Trampling Charge's save for
+    #: each creature whose space it entered). It is part of that move's use:
+    #: it spends no action or use of its own, and on the map its targets are
+    #: exactly the creatures the move entered, in the order it entered them.
+    follows_move: bool = False
 
 
 class LifecycleAttestation(BaseModel):
@@ -302,6 +308,24 @@ class CreatureMoveSelection(BaseModel):
     #: Hit Points (a condition, an effect, 0 Hit Points) ends the move there.
     #: Required for such a route; null otherwise.
     after_hit: Literal["keep_going", "stop"] | None = None
+    #: Issue #211 M2c3 (ADR-015b 15b-46): the printed entry whose movement
+    #: this is, for committed movement (the Centaur Trooper's Trampling
+    #: Charge). Code holds the entry's terms: the movement it grants, the
+    #: spaces it may pass through, its exemption from Opportunity Attacks, and
+    #: that it continues on its own past an interruption. Null for an
+    #: ordinary move.
+    entry: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def _committed_terms(self) -> Self:
+        if self.entry is not None and (
+            self.dash or self.disengage or self.after_hit is not None
+        ):
+            raise ValueError(
+                "a committed move (entry) takes no Dash or Disengage, and it "
+                "continues on its own past a hit, so it names no after_hit"
+            )
+        return self
 
 
 class ReadySelection(BaseModel):
@@ -599,6 +623,17 @@ class CreatureMoveRef(BaseModel):
     #: The doors the move opened before its interruption point: a move opens
     #: one door free, so its rest may open another only if this is 0.
     doors_opened: int = Field(default=0, ge=0)
+    #: Issue #211 M2c3: the printed entry whose committed movement this is
+    #: (``CreatureMoveSelection.entry``), and the tokens whose spaces it
+    #: entered, in order. A committed entry grants its own movement, so it
+    #: counts nothing against the creature's movement in its turn.
+    entry: str | None = None
+    entered: tuple[str, ...] = ()
+
+    @property
+    def turn_movement_ft(self) -> int:
+        """The movement this counts against the creature's turn."""
+        return 0 if self.entry is not None else self.movement_spent_ft
 
 
 class ContestParticipantResult(BaseModel):

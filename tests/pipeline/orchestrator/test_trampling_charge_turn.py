@@ -1,0 +1,487 @@
+"""The Centaur Trooper's Trampling Charge through the Turn (issue #211 M2c3,
+ADR-015b 15b-46 and 15b-42).
+
+*"The centaur moves up to its Speed without provoking Opportunity Attacks and
+can move through the spaces of Medium or smaller creatures. Each creature
+whose space the centaur enters is targeted once by the following effect."*
+
+The GameMaster proposes the move with ``entry`` and, right after it, the
+entry's save effect with ``follows_move`` on exactly the creatures the move
+entered. The move spends the entry's Bonus Action and its Recharge, not the
+centaur's turn movement. The real adjudication pass and the real planner run
+on the mill yard; the Rules Package types no creature Speed until the
+creature Speed update lands, so the centaur walks on a stand-in 50-ft Speed.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from afterworlds.ingestion.mechanical.representation import (
+    CreatureSpeedFact,
+    MovementMode,
+)
+from afterworlds.mapper import coords, fixture
+from afterworlds.mapper.models import Feature, Token
+from afterworlds.models.dnd5e_state import (
+    InitiativeEntry,
+    ReadiedAction,
+    ReadyResponse,
+    ReadyTrigger,
+    SubjectReference,
+)
+from afterworlds.models.enums import RollVisibility
+from afterworlds.pipeline.orchestrator import PipelineDisposition
+from afterworlds.pipeline.rpg import committed, creature_moves
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.services.dnd5e_state import coordination
+from afterworlds.services.dnd5e_state import store as state_store
+from afterworlds.services.dnd5e_state.turn import TurnCreature
+from tests.pipeline.orchestrator import test_readied_action_turn as readied
+from tests.pipeline.orchestrator import test_spatial_turn as spatial_rig
+from tests.pipeline.orchestrator.test_creature_move_turn import _ledger, _Pass
+from tests.pipeline.orchestrator.test_encounter_movement import _kinds, _reader
+from tests.pipeline.orchestrator.test_spatial_turn import _make_rig, _Rig
+from tests.pipeline.rpg.test_weapon_attacks import _creature
+from tests.rpg_characters import srd_character
+
+CENTAUR = "monsters.centaur.centaur_trooper"
+ENTRY = "Trampling Charge"
+
+_REAL_FACTS = creature_moves._template_facts  # noqa: SLF001
+
+
+def _with_speed(creature: TurnCreature) -> list[object]:
+    return [*_REAL_FACTS(creature), CreatureSpeedFact(MovementMode.WALK, 50)]
+
+
+class _Kept(_Pass):
+    """The pass, keeping its last result."""
+
+    last: Any = None
+
+    def adjudicate(self, ctx: Any, state: Any, sheet: Any, dice: Any, **kw: Any) -> Any:
+        self.last = super().adjudicate(ctx, state, sheet, dice, **kw)
+        return self.last
+
+
+def _setup(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    hero_at: str,
+    features: tuple[Feature, ...] = (),
+    sequences: Any = None,
+    ready: ReadyResponse | None = None,
+    extra: tuple[Token, ...] = (),
+) -> tuple[_Rig, _Kept, TurnCreature]:
+    """The mill yard in combat, the centaur's turn begun: the Large centaur
+    stands on F5 (F5 to G6), Kael on *hero_at*."""
+    centaur = _creature(CENTAUR, hp=45)
+    state = centaur.stored.state.model_copy(update={"usage_counters": ()})
+    centaur = dataclasses.replace(
+        centaur, stored=dataclasses.replace(centaur.stored, state=state)
+    )
+    kael = srd_character()
+    monkeypatch.setattr(spatial_rig, "srd_character", lambda: kael)
+    snapshot = fixture.build(
+        fixture.FixtureRefs(
+            hero_ref=f"character:{kael.sheet_id}",
+            goblin_ref=f"creature:{centaur.subject_id}",
+        ),
+        with_hidden=False,
+    )
+    snapshot = snapshot.model_copy(
+        update={
+            "features": (*snapshot.features, *features),
+            "tokens": tuple(
+                (
+                    t.model_copy(
+                        update={
+                            "square": coords.parse("F5"),
+                            "footprint": 2,
+                            "label": "centaur",
+                        }
+                    )
+                    if t.token_id == fixture.GOBLIN
+                    else (
+                        t.model_copy(update={"square": coords.parse(hero_at)})
+                        if t.token_id == fixture.HERO
+                        else t
+                    )
+                )
+                for t in snapshot.tokens
+            )
+            + extra,
+        }
+    )
+    adjudication = _Kept(session_factory, centaur)
+    rig = _make_rig(
+        session_factory,
+        snapshot,
+        coordination_reader=_reader(session_factory),
+        adjudication=adjudication,
+        subject_loader=adjudication._subject,  # noqa: SLF001
+        sequences=sequences,
+    )
+    adjudication.sheet = rig.sheet
+    # The centaur is a creature of the story: the condition and the Recharge
+    # its charge leaves are checked against the story's creatures.
+    with monkeypatch.context() as m, session_factory() as s:
+        m.setattr(state_store, "uuid4", lambda: centaur.subject_id)
+        state_store.create_creature(
+            s,
+            rig.story_id,
+            "Centaur",
+            centaur.stored.state,
+            rig.sheet.stored.binding,
+            now="t",
+        )
+        s.commit()
+    hero = SubjectReference(kind="character", subject_id=rig.sheet.sheet_id)
+    mover = SubjectReference(kind="creature", subject_id=centaur.subject_id)
+    with session_factory() as s:
+        read = coordination.read(s, rig.story_id)
+        if ready is None:
+            order = (
+                InitiativeEntry(subject=mover, total=15),
+                InitiativeEntry(subject=hero, total=9),
+            )
+            doc, start = coordination.start_encounter(
+                read.document, order, encounter_id=uuid4()
+            )
+            steps = [start]
+        else:
+            # Kael's turn came first, and he readied *ready* for the
+            # centaur entering D5.
+            order = (
+                InitiativeEntry(subject=hero, total=15),
+                InitiativeEntry(subject=mover, total=9),
+            )
+            doc, start = coordination.start_encounter(
+                read.document, order, encounter_id=uuid4()
+            )
+            doc, h_begin = coordination.apply_edge(
+                doc, "begin", hero, begun_this_turn=False
+            )
+            doc, held = coordination.ready(
+                doc,
+                ReadiedAction(
+                    reactor=hero,
+                    trigger=ReadyTrigger(squares=("D5",), by=mover),
+                    response=ready,
+                ),
+            )
+            doc, h_end = coordination.apply_edge(doc, "end", hero, begun_this_turn=True)
+            steps = [start, h_begin, held, h_end]
+        doc, begin = coordination.apply_edge(doc, "begin", mover, begun_this_turn=False)
+        coordination.commit(s, read, doc, (*steps, begin), turn_id=uuid4(), now="t")
+        s.commit()
+    return rig, adjudication, centaur
+
+
+@pytest.fixture()
+def charge(session_factory: Any, monkeypatch: pytest.MonkeyPatch, request: Any) -> Any:
+    monkeypatch.setattr(creature_moves, "_template_facts", _with_speed)
+    hero_at = getattr(request, "param", "D5")
+    rig, adjudication, centaur = _setup(session_factory, monkeypatch, hero_at)
+    yield rig, adjudication, centaur
+    rig.orch.close()
+
+
+def _subject(centaur: TurnCreature) -> dict[str, str]:
+    return {"kind": "creature", "subject_id": str(centaur.subject_id)}
+
+
+def _move(centaur: TurnCreature, *route: str, **over: Any) -> dict[str, Any]:
+    return {
+        "check_label": "The centaur charges",
+        "subsystem_tag": "movement",
+        "visibility": RollVisibility.SHOWN.value,
+        "operation": "creature_move",
+        "creature_move": {
+            "mover": _subject(centaur),
+            "route": list(route),
+            "aware_of": [fixture.HERO],
+            **over,
+        },
+    }
+
+
+def _trample(centaur: TurnCreature, rig: _Rig, **over: Any) -> dict[str, Any]:
+    return {
+        "check_label": "The centaur tramples",
+        "subsystem_tag": "trample",
+        "visibility": RollVisibility.SHOWN.value,
+        "operation": "creature_save_effect",
+        "creature_save_effect": {
+            "source": _subject(centaur),
+            "entry": ENTRY,
+            "targets": [{"kind": "character", "subject_id": str(rig.sheet.sheet_id)}],
+            "follows_move": True,
+            **over,
+        },
+    }
+
+
+def _square(rig: _Rig, token_id: str) -> str:
+    token = rig.revisions()[-1].snapshot.token(token_id)
+    assert token is not None and token.square is not None
+    return coords.label(token.square)
+
+
+def _document(rig: _Rig) -> Any:
+    with rig.session_factory() as s:
+        return coordination.read(s, rig.story_id).document
+
+
+def _mover(centaur: TurnCreature) -> SubjectReference:
+    return SubjectReference(kind="creature", subject_id=centaur.subject_id)
+
+
+def _delivered(result: Any) -> None:
+    assert (
+        result.disposition is PipelineDisposition.DELIVERED
+    ), result.pipeline_error_summary
+
+
+def test_the_charge_tramples_kael_and_spends_the_bonus_action(charge: Any) -> None:
+    rig, adjudication, centaur = charge
+    adjudication.rolls = [
+        _move(centaur, "B5", entry=ENTRY),
+        _trample(centaur, rig),
+    ]
+    result = rig.turn("I stand my ground.")
+    _delivered(result)
+    # Through Kael's space on D5: the centaur ends beyond him.
+    assert _square(rig, fixture.GOBLIN) == "B5"
+    assert _square(rig, fixture.HERO) == "D5"
+    document = _document(rig)
+    # The entry's own movement: none of the centaur's turn movement spent.
+    assert coordination.spent_ft(document, _mover(centaur)) == 0
+    keys = [u.key for u in document.uses if u.subject == _mover(centaur)]
+    assert keys == ["play.actions/one_bonus_action"]
+    move, trample = adjudication.last.proposals
+    assert move.creature_move.entry == ENTRY
+    assert move.creature_move.entered == (fixture.HERO,)
+    # The Recharge use is spent with the move, none with the effect.
+    counter = f"{CENTAUR}/{ENTRY}"
+    assert [e.subject_id for e in move.sheet_effects if counter in e.value_json] == [
+        centaur.subject_id
+    ]
+    assert not [e for e in trample.sheet_effects if counter in e.value_json]
+    # Kael's damage is his own roll, as each creature is entered in turn.
+    [result] = json.loads(trample.modifiers_json)["targets"]
+    assert len(result["damage_rolled"]) == 1
+    [facts] = _ledger(rig, "rpg_creature_movement")
+    [moved] = json.loads(facts)["creature_moves"]
+    assert moved["by"] == ENTRY
+    assert moved["went_through"] == ["Kael"]
+
+
+def test_it_still_has_its_turn_movement_after_the_charge(charge: Any) -> None:
+    rig, adjudication, centaur = charge
+    adjudication.rolls = [
+        _move(centaur, "B5", entry=ENTRY),
+        _trample(centaur, rig),
+        # It ends next to Kael: leaving his reach now provokes, as usual.
+        _move(centaur, "B1", disengage=True),
+    ]
+    _delivered(rig.turn("I stand my ground."))
+    assert _square(rig, fixture.GOBLIN) == "B1"
+    assert coordination.spent_ft(_document(rig), _mover(centaur)) == 20
+
+
+def test_a_second_charge_in_the_turn_is_refused(charge: Any) -> None:
+    rig, adjudication, centaur = charge
+    adjudication.rolls = [
+        _move(centaur, "B5", entry=ENTRY),
+        _trample(centaur, rig),
+        _move(centaur, "B1", entry=ENTRY),
+    ]
+    before = rig.revisions()
+    result = rig.turn("I stand my ground.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert rig.revisions() == before
+
+
+def test_a_charge_that_enters_kael_needs_its_effect_next(charge: Any) -> None:
+    rig, adjudication, centaur = charge
+    adjudication.rolls = [_move(centaur, "B5", entry=ENTRY)]
+    before = rig.revisions()
+    result = rig.turn("I stand my ground.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "follows_move" in (result.pipeline_error_summary or "")
+    assert rig.revisions() == before
+    assert _kinds(rig) == ["start_encounter", "begin"]
+
+
+def test_the_effect_follows_only_a_charge_that_entered_someone(charge: Any) -> None:
+    rig, adjudication, centaur = charge
+    # North, away from Kael: it enters no one.
+    adjudication.rolls = [
+        _move(centaur, "F2", entry=ENTRY),
+        _trample(centaur, rig),
+    ]
+    before = rig.revisions()
+    result = rig.turn("I stand my ground.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert rig.revisions() == before
+
+
+def test_a_charge_that_enters_no_one_still_spends_the_bonus_action(
+    charge: Any,
+) -> None:
+    rig, adjudication, centaur = charge
+    adjudication.rolls = [_move(centaur, "F2", entry=ENTRY)]
+    _delivered(rig.turn("I stand my ground."))
+    document = _document(rig)
+    keys = [u.key for u in document.uses if u.subject == _mover(centaur)]
+    assert keys == ["play.actions/one_bonus_action"]
+    assert coordination.spent_ft(document, _mover(centaur)) == 0
+
+
+@pytest.mark.parametrize("charge", ["E7"], indirect=True)
+def test_the_charge_provokes_no_opportunity_attack(charge: Any) -> None:
+    """Kael stands next to the centaur (E7); an ordinary move north leaves
+    his reach and would stop for his Opportunity Attack."""
+    rig, adjudication, centaur = charge
+    adjudication.rolls = [_move(centaur, "F1", entry=ENTRY)]
+    _delivered(rig.turn("I stand my ground."))
+    assert _square(rig, fixture.GOBLIN) == "F1"
+
+
+def test_dash_or_after_hit_with_an_entry_is_refused(charge: Any) -> None:
+    rig, adjudication, centaur = charge
+    for extra in ({"dash": True}, {"disengage": True}, {"after_hit": "stop"}):
+        adjudication.rolls = [_move(centaur, "F2", entry=ENTRY, **extra)]
+        result = rig.turn("I stand my ground.")
+        assert result.disposition is PipelineDisposition.PIPELINE_ERROR, extra
+
+
+def test_an_entry_that_moves_no_one_is_refused(charge: Any) -> None:
+    rig, adjudication, centaur = charge
+    adjudication.rolls = [_move(centaur, "F2", entry="Pike")]
+    result = rig.turn("I stand my ground.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "no committed movement" in (result.pipeline_error_summary or "")
+
+
+def test_it_cannot_charge_through_a_large_creature(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only "Medium or smaller" creatures are passed through: a Large one
+    (a two-square token) still bars the way."""
+    monkeypatch.setattr(creature_moves, "_template_facts", _with_speed)
+    ogre = Token(
+        token_id="ogre",
+        glyph="O",
+        ref=f"creature:{uuid4()}",
+        side="hostile",
+        label="ogre",
+        square=coords.parse("D5"),
+        footprint=2,
+    )
+    rig, adjudication, centaur = _setup(
+        session_factory, monkeypatch, "A1", extra=(ogre,)
+    )
+    try:
+        adjudication.rolls = [_move(centaur, "D5", "B5", entry=ENTRY)]
+        before = rig.revisions()
+        result = rig.turn("I watch.")
+        assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+        assert rig.revisions() == before
+    finally:
+        rig.orch.close()
+
+
+# -- a Ready on the way -------------------------------------------------------
+
+
+@pytest.fixture()
+def gate(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The centaur on F5 and Kael on B5, who readied shutting the gate
+    between B5 and C5 for when the centaur enters D5."""
+    monkeypatch.setattr(creature_moves, "_template_facts", _with_speed)
+    sequences = readied._Sequences()
+    rig, adjudication, centaur = _setup(
+        session_factory,
+        monkeypatch,
+        "B5",
+        features=(readied._gate(),),
+        sequences=sequences,
+        ready=ReadyResponse(kind="close_door", door_id=readied.GATE),
+    )
+    yield rig, adjudication, sequences, centaur
+    rig.orch.close()
+
+
+def _hero(rig: _Rig) -> SubjectReference:
+    return SubjectReference(kind="character", subject_id=rig.sheet.sheet_id)
+
+
+def test_the_charge_stops_for_kael_s_ready_and_goes_on(gate: Any) -> None:
+    rig, adjudication, sequences, centaur = gate
+    adjudication.rolls = [
+        _move(centaur, "D5", "D2", entry=ENTRY),
+        readied._shut(),
+    ]
+    _delivered(rig.turn("Kael waits by the gate."))
+    start = sequences.started
+    assert start is not None
+    [moved] = start.records
+    assert moved.creature_move is not None
+    assert moved.creature_move.paused_by is not None
+    assert _square(rig, fixture.GOBLIN) == "D5"
+    # Kael lets it pass; a committed move goes on to D2 by itself.
+    readied._answer(rig, sequences, centaur, taken=False, goes_on=True, door=True)
+    assert _square(rig, fixture.GOBLIN) == "D2"
+    # The entry's own movement still spends none of the turn's.
+    assert coordination.spent_ft(_document(rig), _mover(centaur)) == 0
+
+
+def test_the_charge_stopped_by_kael_s_ready_stays_put(gate: Any) -> None:
+    rig, adjudication, sequences, centaur = gate
+    adjudication.rolls = [
+        _move(centaur, "D5", "D2", entry=ENTRY),
+        readied._shut(),
+    ]
+    _delivered(rig.turn("Kael waits by the gate."))
+    readied._answer(rig, sequences, centaur, taken=True, goes_on=False, door=True)
+    assert _square(rig, fixture.GOBLIN) == "D5"
+
+
+def test_trampling_after_kael_s_ready_is_refused_for_now(gate: Any) -> None:
+    """Interim: the creature it would enter after the Ready has no dice on
+    the sequence for its effect, so the route is refused before any die."""
+    rig, adjudication, sequences, centaur = gate
+    adjudication.rolls = [
+        _move(centaur, "D5", "B5", "B3", entry=ENTRY),
+        readied._shut(),
+    ]
+    before = rig.revisions()
+    result = rig.turn("Kael waits by the gate.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "after the Sojourner's Ready" in (result.pipeline_error_summary or "")
+    assert rig.revisions() == before
+    assert sequences.started is None
+
+
+# -- the roster's other committed entries --------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("template", "entry"),
+    [
+        ("monsters.unicorn.unicorn", "Charging Horn"),
+        ("monsters.gelatinous_cube.gelatinous_cube", "Engulf"),
+    ],
+)
+def test_the_other_committed_entries_refuse(template: str, entry: str) -> None:
+    with pytest.raises(AdjudicationRefusal) as caught:
+        committed.terms(_creature(template, hp=50), entry)
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY

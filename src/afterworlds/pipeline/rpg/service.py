@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,6 +44,7 @@ from uuid import UUID, uuid4
 from afterworlds.entitlement.enums import PipelinePassId
 from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.mapper import coords
+from afterworlds.mapper.models import Token
 from afterworlds.models.context import AssembledContext
 from afterworlds.models.dnd5e_state import (
     ReadiedAction,
@@ -380,6 +381,8 @@ def _move_ref(plan: CreatureMovePlan, aware_of: tuple[str, ...]) -> CreatureMove
             else tuple(coords.label(s) for s in plan.pause.ahead)
         ),
         doors_opened=0 if plan.pause is None else plan.pause.doors_opened,
+        entry=plan.entry,
+        entered=tuple(t.token_id for t in plan.entered),
     )
 
 
@@ -400,7 +403,11 @@ def _offered(
     for index, proposal in enumerate(proposals):
         if index < delivered:
             continue
-        nxt = proposals[index + 1] if index + 1 < len(proposals) else None
+        # A committed move's own effect comes between it and the offer
+        # (issue #211 M2c3): the creatures it entered before the pause.
+        own = 1 if _follows_move(proposals, index + 1) else 0
+        at = index + 1 + own
+        nxt = proposals[at] if at < len(proposals) else None
         if proposal.operation == _MOVE:
             plan = moves.get(index)
             move = proposal.creature_move
@@ -440,7 +447,7 @@ def _offered(
                     f"{proposal.check_label!r}: {plan.token_id}'s route {where} "
                     f"with reaction_to {wanted!r}, {other}",
                 )
-            if index + 2 != len(proposals):
+            if at + 1 != len(proposals):
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
                     f"{proposal.check_label!r} pauses for the Sojourner's "
@@ -448,7 +455,8 @@ def _offered(
                     "creature's other actions come in a later Turn",
                 )
             attacks_it = readied is None or readied.response.kind == "attack"
-            if attacks_it and move.after_hit is None:
+            # A committed move goes on by its terms, not the GameMaster's.
+            if attacks_it and move.after_hit is None and move.entry is None:
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
                     f"{proposal.check_label!r}: say with after_hit whether "
@@ -468,13 +476,14 @@ def _offered(
             continue
         if not reactions.is_offer(proposal):
             continue
-        before = proposals[index - 1] if index > 0 else None
-        planned_move = moves.get(index - 1)
+        moved_at = _move_index(proposals, index)
+        before = proposals[moved_at] if moved_at >= 0 else None
+        planned_move = moves.get(moved_at)
         if (
             before is None
             or before.operation != _MOVE
             or (
-                index - 1 >= delivered
+                moved_at >= delivered
                 and (planned_move is None or planned_move.pause is None)
             )
         ):
@@ -486,6 +495,99 @@ def _offered(
                 "or enter the squares of their Ready, where they see the "
                 "creature and can react",
             )
+
+
+def _follows_move(proposals: Sequence[RollProposal], index: int) -> bool:
+    """Whether the proposal at *index* is a committed move's own effect
+    (issue #211 M2c3), which comes right after its move."""
+    if not 0 <= index < len(proposals):
+        return False
+    sel = proposals[index].creature_save_effect
+    return sel is not None and sel.follows_move
+
+
+def _move_index(proposals: Sequence[RollProposal], offer: int) -> int:
+    """The index of the move an offer at *offer* answers: the operation just
+    before it, or just before a committed move's own effect between them."""
+    return offer - 2 if _follows_move(proposals, offer - 1) else offer - 1
+
+
+def _trampled(
+    proposals: list[RollProposal],
+    moves: dict[int, CreatureMovePlan],
+    delivered: int,
+) -> None:
+    """A committed move's own effect (issue #211 M2c3), checked before any
+    die: a move that entered creatures' spaces is followed at once by its
+    effect on exactly those creatures, in the order it entered them, and
+    such an effect follows only its own move on the map. With no map, the
+    GameMaster names the creatures of an ordinary save effect (OD-15c-1)."""
+    for index, proposal in enumerate(proposals):
+        if index < delivered:
+            continue
+        plan = moves.get(index)
+        move = proposal.creature_move
+        if plan is not None and move is not None and plan.entered:
+            wanted = tuple(_token_subject(t) for t in plan.entered)
+            nxt = proposals[index + 1] if index + 1 < len(proposals) else None
+            sel = None if nxt is None else nxt.creature_save_effect
+            if (
+                sel is None
+                or not sel.follows_move
+                or sel.entry != move.entry
+                or (sel.source.kind, sel.source.subject_id)
+                != (move.mover.kind, move.mover.subject_id)
+            ):
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r}: {plan.token_id}'s {move.entry} "
+                    "entered the spaces of "
+                    f"{', '.join(t.token_id for t in plan.entered)}: follow the "
+                    "move at once with its creature_save_effect (follows_move) "
+                    "on them",
+                )
+            assert nxt is not None  # noqa: S101 — sel came from it
+            named = tuple((r.kind, r.subject_id) for r in sel.targets)
+            if named != wanted:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{nxt.check_label!r} targets exactly the creatures "
+                    f"{plan.token_id}'s {move.entry} entered, in the order it "
+                    f"entered them: {', '.join(t.token_id for t in plan.entered)}",
+                )
+            continue
+        sel = proposal.creature_save_effect
+        if sel is None or not sel.follows_move:
+            continue
+        prior = moves.get(index - 1)
+        before = proposals[index - 1].creature_move if index > 0 else None
+        if (
+            prior is None
+            or before is None
+            or before.entry != sel.entry
+            or not prior.entered
+            or (before.mover.kind, before.mover.subject_id)
+            != (sel.source.kind, sel.source.subject_id)
+        ):
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{proposal.check_label!r} follows no committed move by its "
+                f"source with {sel.entry} on the map that entered a creature's "
+                "space; with no map, leave follows_move out and name its targets",
+            )
+
+
+def _token_subject(token: Token) -> tuple[str, UUID]:
+    """The subject a token entered stands for, or a typed refusal: the
+    effect can target only a character or creature of the story."""
+    kind, _, subject_id = token.ref.partition(":")
+    try:
+        return kind, UUID(subject_id)
+    except ValueError:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE,
+            f"{token.token_id} is no character or creature the effect can " "target",
+        ) from None
 
 
 def _check_ready_offer(
@@ -699,13 +801,18 @@ def _planned_move(
             RefusalKind.INVALID_SELECTION,
             "a creature moves on the map on its turn in an encounter",
         )
+    if move.entry is not None:
+        # Committed movement (issue #211 M2c3): the entry's own move, which
+        # spends a use of it and none of the creature's turn movement.
+        creature_effects.usable(creature, move.entry)
+        spent = 0
     plan = planner(move, creature, spent, document, tuple(plans.values()))
     plans[index] = plan
     try:
         document, _ = record_move(
             document,
             ref,
-            plan.outcome.movement_spent_ft,
+            0 if move.entry is not None else plan.outcome.movement_spent_ft,
             tuple(coords.label(s) for s in plan.outcome.travelled),
         )
     except EdgeRefused as exc:
@@ -1646,6 +1753,7 @@ class RpgAdjudicationPassService:
             )
             proposals = [charged.get(i, p) for i, p in enumerate(proposals)]
         _offered(proposals, moves, sheet, delivered, decisions)
+        _trampled(proposals, moves, delivered)
         ahead = proposals[delivered:]
         self._limited_uses(ahead, subjects)
         _ammunition_supply(ahead, sheet)
@@ -1846,9 +1954,22 @@ class RpgAdjudicationPassService:
                     record = record.model_copy(
                         update={"turn_uses": tuple(_use_refs(spent))}
                     )
+                entry = proposal.creature_move.entry
+                moving = current_subjects.get(
+                    ("creature", str(proposal.creature_move.mover.subject_id))
+                )
+                if entry is not None and isinstance(moving, TurnCreature):
+                    # Committed movement spends a use of its entry (M2c3).
+                    used = creature_effects.spend(
+                        moving, entry, creature_effects.usable(moving, entry)
+                    )
+                    record = record.model_copy(
+                        update={"sheet_effects": (*record.sheet_effects, *used)}
+                    )
                 records.append(record)
             elif reactions.is_offer(proposal):
-                before = proposals[index - 1].creature_move if index else None
+                moved_at = _move_index(proposals, index)
+                before = proposals[moved_at].creature_move if moved_at >= 0 else None
                 record = self._offer(
                     proposal,
                     None if before is None else before.after_hit,
@@ -1860,6 +1981,7 @@ class RpgAdjudicationPassService:
                     gm_cheating,
                     dice_service,
                     operation,
+                    moved_at=moved_at,
                 )
                 records.append(record)
             else:
@@ -1939,7 +2061,7 @@ class RpgAdjudicationPassService:
                     SubjectReference(
                         kind=moved_by.kind, subject_id=moved_by.subject_id
                     ),
-                    record.creature_move.movement_spent_ft,
+                    record.creature_move.turn_movement_ft,
                     record.creature_move.travelled,
                 )
             if record.route_spent is not None and document is not None:
@@ -2000,6 +2122,8 @@ class RpgAdjudicationPassService:
         gm_cheating: bool,
         dice_service: DiceService,
         operation: Callable[[int, bool], AbstractContextManager[None]] | None,
+        *,
+        moved_at: int | None = None,
     ) -> ResolvedAdjudicationRecord:
         """The Sojourner's own Opportunity Attack on the creature move just
         before it (issue #211 M2b3c2, ADR-015b 15b-39 and 15b-42), or their
@@ -2010,7 +2134,9 @@ class RpgAdjudicationPassService:
         ends the Ready; declined, a Ready still holds. Either way the record
         says whether the move goes on: a shut door is met on the rest of the
         route, walked against the map as it then stands (15b-41)."""
-        moved = records[index - 1].creature_move if index > 0 else None
+        # The move just before, or before a committed move's effect (M2c3).
+        at = index - 1 if moved_at is None else moved_at
+        moved = records[at].creature_move if 0 <= at < len(records) else None
         if moved is None or moved.paused_by is None:
             raise PreflightGapError(
                 f"{proposal.check_label!r} offers a Reaction on a "
@@ -2078,8 +2204,12 @@ class RpgAdjudicationPassService:
                             move_goes_on=(
                                 True
                                 if door
-                                else reactions.move_goes_on(
-                                    record, moved.mover, after_hit
+                                else (
+                                    reactions.committed_goes_on(record, moved.mover)
+                                    if moved.entry is not None
+                                    else reactions.move_goes_on(
+                                        record, moved.mover, after_hit
+                                    )
                                 )
                             ),
                         )
