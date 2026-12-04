@@ -1447,20 +1447,29 @@ class SpatialTurnService:
 
         return check
 
-    def charge_reader(
-        self, base: SceneTurn
-    ) -> Callable[[SubjectReference, SubjectReference, tuple[str, ...]], int]:
-        """Reads, on *base*'s map, how far an attacker charged its target
-        (issue #211 M2c3, ADR-015b 15b-46): the feet of the last straight
-        stretch toward the target's token of the route it travelled (see
-        :mod:`.charges`). Dice-free; refuses a target with no token placed."""
-        truth = base.truth
+    def charge_reader(self, base: SceneTurn) -> Callable[
+        [
+            SubjectReference,
+            SubjectReference,
+            tuple[str, ...],
+            tuple[CreatureMovePlan, ...],
+        ],
+        int,
+    ]:
+        """Reads how far an attacker charged its target (issue #211 M2c3,
+        ADR-015b 15b-46): the feet of the last straight stretch toward the
+        target's token of the route it travelled (see :mod:`.charges`), on
+        the map the Turn's creature moves so far leave (*base*'s with none),
+        as the planner plans each move. Dice-free; refuses a target with no
+        token placed."""
 
         def read(
             attacker: SubjectReference,
             target: SubjectReference,
             travelled: tuple[str, ...],
+            before: tuple[CreatureMovePlan, ...],
         ) -> int:
+            truth = (before[-1].after if before else base).truth
             aim = truth.token_by_ref(f"{target.kind}:{target.subject_id}")
             if aim is None or aim.square is None:
                 raise AdjudicationRefusal(

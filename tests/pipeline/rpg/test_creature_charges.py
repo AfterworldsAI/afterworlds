@@ -270,6 +270,8 @@ class _Walk:
 
     def __init__(self, *legs: tuple[str, ...]) -> None:
         self.legs = list(legs)
+        #: The map each move leaves: the test's own (the target stays put).
+        self.after: Any = None
 
     def __call__(
         self,
@@ -296,12 +298,13 @@ class _Walk:
             source="gamemaster",
         )
         scene: Any = SimpleNamespace()
+        after: Any = SimpleNamespace(truth=self.after)
         return CreatureMovePlan(
             mover=_ref(creature),
             token_id=fixture.GOBLIN,
             scene=scene,
             outcome=outcome,
-            after=scene,
+            after=after,
             seen_from=True,
             seen_to=True,
         )
@@ -376,6 +379,9 @@ def _turn(
     document: TurnCoordination | None = None,
     snap: Snapshot | None = None,
 ) -> Any:
+    snap = snap or _map(rhino)
+    if isinstance(planner, _Walk) and planner.after is None:
+        planner.after = snap
     return _service(document or _combat(rhino), [rhino]).adjudicate(
         _make_assembled(),
         _make_session(DiceHandling.AI_ROLLS),
@@ -386,7 +392,7 @@ def _turn(
         originating_turn_id=_TURN_ID,
         creature_moves=planner,
         gamemaster_map="[GameMaster map]",
-        charge_read=_reader(snap or _map(rhino)),
+        charge_read=_reader(snap),
     )
 
 
@@ -505,3 +511,17 @@ def test_a_follow_up_reads_the_charge_the_map_settled() -> None:
             _Walk(("J7", "I7", "H7", "G7", "F7", "E7", "D8")),
         )
     assert caught.value.kind is RefusalKind.INVALID_SELECTION
+
+
+def test_the_charge_is_read_on_the_map_the_turn_s_moves_left() -> None:
+    """Codex review on #229: a Turn may move one creature and then have
+    another charge it. The reader measures against where the earlier moves
+    left the target, not where the Turn began."""
+    rhino = _creature(RHINO, hp=45)
+    began = _map(rhino, hero_at="J8")  # east of the run: no charge
+    moved = _map(rhino, hero_at="C8")  # west of it, after a move
+    read = _reader(began)
+    me, at = _ref(rhino), _ref(HERO)
+    assert read(me, at, STRAIGHT, ()) == 0
+    plan: Any = SimpleNamespace(after=SimpleNamespace(truth=moved))
+    assert read(me, at, STRAIGHT, (plan,)) == 20

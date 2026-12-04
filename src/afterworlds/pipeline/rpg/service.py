@@ -175,7 +175,16 @@ _COORDINATED = (*_EDGE_OPERATIONS, *_ENCOUNTER_OPERATIONS, _MOVE, _READY)
 ReadyChecker = Callable[[ReadySelection], None]
 #: Reads on the scene's map how far an attacker charged its target, in feet,
 #: from the route it travelled (issue #211 M2c3, ADR-015b 15b-46).
-ChargeReader = Callable[[SubjectReference, SubjectReference, tuple[str, ...]], int]
+#: It reads on the map the Turn's creature moves so far leave.
+ChargeReader = Callable[
+    [
+        SubjectReference,
+        SubjectReference,
+        tuple[str, ...],
+        "tuple[CreatureMovePlan, ...]",
+    ],
+    int,
+]
 #: The operations a Turn with a creature move may hold (issue #211 M2b3c1):
 #: a GameMaster creature's own turn, which never pauses for the Sojourner.
 _WITH_MOVES = frozenset(
@@ -288,7 +297,13 @@ def _ledger(
             _cleave_follows(proposals, index)
         creature = proposal.creature_attack
         if creature is not None:
-            settled = _charge(document, proposal, subjects, charge_read)
+            settled = _charge(
+                document,
+                proposal,
+                subjects,
+                charge_read,
+                tuple(plans.values()) if plans else (),
+            )
             seen[index] = settled
             if settled is not proposal and charged is not None:
                 charged[index] = settled
@@ -597,13 +612,15 @@ def _charge(
     proposal: RollProposal,
     subjects: dict[tuple[str, str], TurnSubject],
     read: ChargeReader | None,
+    before: tuple[CreatureMovePlan, ...] = (),
 ) -> RollProposal:
     """*proposal*, a ``creature_attack``, with whether its attacker charged
     the target read on the map (issue #211 M2c3, ADR-015b 15b-46), when its
     entry prints a charge and a map is read this Turn: the last straight
     stretch toward the target of the route the attacker travelled since its
-    turn began or it last attacked. With no map, the GameMaster states it
-    (OD-15c-1). A statement the map contradicts refuses."""
+    turn began or it last attacked, on the map the Turn's creature moves
+    *before* it leave. With no map, the GameMaster states it (OD-15c-1). A
+    statement the map contradicts refuses."""
     sel = proposal.creature_attack
     if sel is None or read is None or document.encounter is None:
         return proposal
@@ -615,7 +632,7 @@ def _charge(
         return proposal
     by = SubjectReference(kind=sel.attacker.kind, subject_id=sel.attacker.subject_id)
     at = SubjectReference(kind=sel.target.kind, subject_id=sel.target.subject_id)
-    feet = read(by, at, route_of(document, by))
+    feet = read(by, at, route_of(document, by), before)
     moved = feet >= printed
     stated = sel.moved_straight_toward_target
     if stated is not None and stated != moved:
