@@ -259,6 +259,9 @@ def _ledger(
     (M2c3, ADR-015b 15b-46), and goes in *charged* by index with the charge
     settled. An attack by the active combatant ends the route before it."""
     begun = started = False
+    # The proposals as checked so far, each charge settled (issue #211 M2c3):
+    # a follow-up's check reads the attack before it as settled here.
+    seen = list(proposals)
     for index, proposal in enumerate(proposals):
         if index < delivered:
             started = started or proposal.operation == "start_encounter"
@@ -284,12 +287,13 @@ def _ledger(
         if sel is not None and sel.cleave:
             _cleave_follows(proposals, index)
         creature = proposal.creature_attack
-        if creature is not None and creature.follows_up:
-            creature_attacks.check_follow_up(proposals, index, actor, subjects)
         if creature is not None:
             settled = _charge(document, proposal, subjects, charge_read)
+            seen[index] = settled
             if settled is not proposal and charged is not None:
                 charged[index] = settled
+            if creature.follows_up:
+                creature_attacks.check_follow_up(seen, index, actor, subjects)
             document = _route_spent(document, creature.attacker)[0]
         document = _spend(document, proposal, actor, subjects, index, openers)
         if proposal.operation == _MOVE:

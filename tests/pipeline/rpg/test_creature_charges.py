@@ -348,7 +348,7 @@ def _walk(rhino: TurnCreature) -> dict[str, Any]:
     }
 
 
-def _gore_at(rhino: TurnCreature, **facts: Any) -> dict[str, Any]:
+def _gore_at(rhino: TurnCreature, entry: str = "Gore", **facts: Any) -> dict[str, Any]:
     return {
         "check_label": "The rhinoceros gores",
         "subsystem_tag": "attack",
@@ -356,7 +356,7 @@ def _gore_at(rhino: TurnCreature, **facts: Any) -> dict[str, Any]:
         "operation": "creature_attack",
         "creature_attack": {
             "attacker": {"kind": "creature", "subject_id": str(rhino.subject_id)},
-            "entry": "Gore",
+            "entry": entry,
             "target": {"kind": "character", "subject_id": str(HERO.subject_id)},
             "range": "within_reach",
             "cover": "none",
@@ -472,3 +472,36 @@ def test_a_target_with_no_token_refuses() -> None:
     with pytest.raises(AdjudicationRefusal) as caught:
         _turn(rhino, [_walk(rhino), _gore_at(rhino)], _Walk(STRAIGHT), snap=snap)
     assert caught.value.kind is RefusalKind.MISSING_STATE
+
+
+def test_a_follow_up_reads_the_charge_the_map_settled() -> None:
+    """Codex review on #229: the allosaurus's Bite may follow a Claws hit
+    after a 30-ft charge. With the map deciding, neither proposal states the
+    charge, and the Bite's check reads the Claws as settled."""
+    allosaurus = _creature("animals.allosaurus", hp=51)
+    run = ("J8", "I8", "H8", "G8", "F8", "E8", "D8")
+    result = _turn(
+        allosaurus,
+        [
+            _walk(allosaurus),
+            _gore_at(allosaurus, "Claws"),
+            _gore_at(allosaurus, "Bite", follows_up=True),
+        ],
+        _Walk(run),
+    )
+    _, claws, bite = result.proposals
+    provenance = json.loads(claws.modifiers_json)
+    assert provenance["clauses"]["follow_up"] == "may_follow_up"
+    assert json.loads(bite.modifiers_json)["entry"] == "Bite"
+    # Swerving into the last square leaves no charge, so no Bite follows.
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _turn(
+            allosaurus,
+            [
+                _walk(allosaurus),
+                _gore_at(allosaurus, "Claws"),
+                _gore_at(allosaurus, "Bite", follows_up=True),
+            ],
+            _Walk(("J7", "I7", "H7", "G7", "F7", "E7", "D8")),
+        )
+    assert caught.value.kind is RefusalKind.INVALID_SELECTION
