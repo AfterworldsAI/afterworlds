@@ -253,8 +253,8 @@ def _creature_ready(
 ) -> None:
     """A creature's Ready (issue #211 M2c): one of its printed attacks that
     an Opportunity Attack could be made with, melee or ranged, executed
-    here with a use left, and a trigger naming someone other than itself.
-    Its readied door is not executed yet."""
+    here with a use left, or shutting a door; and a trigger naming someone
+    other than itself."""
     from afterworlds.pipeline.rpg.reactions import readied_entry
 
     assert sel.holder is not None  # noqa: S101 — the caller checked
@@ -269,20 +269,24 @@ def _creature_ready(
             "a creature's Ready is set off by someone other than itself",
         )
     if sel.response == "close_door":
-        raise AdjudicationRefusal(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            "a creature readying to shut a door is not executed yet; it can "
-            "ready one of its attacks",
-        )
+        return  # the door is checked on the map, its reach when it fires
     assert sel.entry is not None  # noqa: S101 — the selection validated it
     readied_entry(holder, sel.entry)
 
 
-def _door_selection(proposal: RollProposal, character: TurnCharacter) -> None:
+def _door_selection(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject] | None = None,
+) -> SubjectRef | None:
     """A ``close_door``: only the readied response the service offers on the
-    creature move before it (issue #211 M2c)."""
+    creature move before it, or a creature's readied door the Sojourner's
+    move sets off, naming that creature (issue #211 M2c). Returns the
+    creature, or ``None`` for the Sojourner's character."""
     from afterworlds.pipeline.rpg.reactions import READY_PREFIX
 
+    if proposal.subject is not None:
+        return _creature_door(proposal, character, subjects or {})
     if proposal.reaction_to is None or not proposal.reaction_to.startswith(
         READY_PREFIX
     ):
@@ -303,6 +307,51 @@ def _door_selection(proposal: RollProposal, character: TurnCharacter) -> None:
             RefusalKind.MISSING_STATE, "the acting character was not read"
         )
     certify(Operation.CLOSE_DOOR, character.index)
+    return None
+
+
+def _creature_door(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> SubjectRef:
+    """A creature's readied door, shut on the Sojourner's move (issue #211
+    M2c): it names the creature and the trigger and nothing else. Whether
+    that trigger is on offer is the service's check."""
+    from afterworlds.pipeline.rpg.reactions import READY_PREFIX
+
+    subject = proposal.subject
+    assert subject is not None  # noqa: S101 — the caller checked
+    if proposal.reaction_to is None or not proposal.reaction_to.startswith(
+        READY_PREFIX
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "a creature's close_door answers the trigger of its readied door",
+        )
+    if proposal.ready is not None or any(
+        getattr(proposal, name) is not None
+        for name in _OTHER_SELECTIONS
+        if name != "subject"
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "a creature's close_door names the creature and its trigger only",
+        )
+    if subject.kind != "creature" or not isinstance(
+        subjects.get((subject.kind, str(subject.subject_id))), TurnCreature
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "a close_door naming a subject names the creature whose readied "
+            "door it is",
+        )
+    if character.index is None:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE, "the acting character was not read"
+        )
+    certify(Operation.CLOSE_DOOR, character.index)
+    return subject
 
 
 def _title(key: str) -> str:
@@ -447,7 +496,7 @@ class D20RulesSystemAdapter:
             _ready_selection(proposal, character, subjects or {})
             return
         if proposal.operation == Operation.CLOSE_DOOR.value:
-            _door_selection(proposal, character)
+            _door_selection(proposal, character, subjects)
             return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
@@ -748,19 +797,22 @@ class D20RulesSystemAdapter:
                 readied=proposal.ready,
             )
         if proposal.operation == Operation.CLOSE_DOOR.value:
-            _door_selection(proposal, character)
+            shutter = _door_selection(proposal, character, subjects)
             assert character.index is not None
+            holder = (
+                SubjectReference(kind="character", subject_id=character.subject_id)
+                if shutter is None
+                else SubjectReference(kind="creature", subject_id=shutter.subject_id)
+            )
             held = (
                 None
                 if coordination is None or coordination.encounter is None
-                else coordination.encounter.readied_by(
-                    SubjectReference(kind="character", subject_id=character.subject_id)
-                )
+                else coordination.encounter.readied_by(holder)
             )
             if held is None or held.response.door_id is None:
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
-                    "close_door shuts the door of a Ready the character holds",
+                    "close_door shuts the door of a Ready its holder holds",
                 )
             certificate = certify(Operation.CLOSE_DOOR, character.index)
             return ResolvedAdjudicationRecord(
@@ -783,6 +835,15 @@ class D20RulesSystemAdapter:
                 source=source,
                 gm_cheating_at_roll=gm_cheating,
                 door_closed=held.response.door_id,
+                reaction=(
+                    None
+                    if shutter is None
+                    else ReactionRef(
+                        trigger_id=proposal.reaction_to or "",
+                        reactor=shutter,
+                        taken=True,
+                    )
+                ),
             )
         if proposal.operation == Operation.DECLINE_REACTION.value:
             reactor = _decline_subject(proposal, character, subjects or {})

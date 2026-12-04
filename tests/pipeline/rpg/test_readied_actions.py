@@ -338,6 +338,54 @@ def test_a_readied_ranged_attack_lands_only_within_its_long_range(
         assert pause.reach_ft == 0
 
 
+@pytest.mark.parametrize(("farthest", "refuses"), [(20, False), (30, True)])
+def test_a_readied_attack_that_can_t_land_is_passed_over_before_any_darkness(
+    monkeypatch: pytest.MonkeyPatch, farthest: int, refuses: bool
+) -> None:
+    """Codex round 1 on #226: in a dark yard, a shot beyond the bow's long
+    range can't land whatever Kael sees, so the creature's move goes on; one
+    within it still turns on whether he sees the goblin there."""
+    monkeypatch.setattr(spatial_turn, "readied_range", lambda *_: farthest)
+    built = fixture.build(with_hidden=False)
+    snap = built.model_copy(
+        update={
+            "areas": tuple(
+                a.model_copy(update={"indoors": True}) if a.area_id == "yard" else a
+                for a in built.areas
+            )
+        }
+    )
+    hero_token, goblin_token = snap.token(fixture.HERO), snap.token(fixture.GOBLIN)
+    assert hero_token is not None and goblin_token is not None
+    hero = _attacker(LONGBOW, _arrows(2))
+    ref = _ref(hero)
+    held = ReadiedAction(
+        reactor=ref,
+        trigger=ReadyTrigger(squares=("G8",)),
+        response=ReadyResponse(kind="attack", weapon_item_id=LONGBOW.item_id),
+    )
+
+    def lands() -> Any:
+        return SpatialTurnService._ready_lands(  # noqa: SLF001
+            snap,
+            goblin_token,
+            coords.parse("G8"),
+            3,
+            set(),
+            hero_token,
+            ref,
+            hero,
+            held,
+        )
+
+    if not refuses:
+        assert lands() is None
+        return
+    with pytest.raises(AdjudicationRefusal) as caught:
+        lands()
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+
+
 # -- where the route sets it off ---------------------------------------------
 
 

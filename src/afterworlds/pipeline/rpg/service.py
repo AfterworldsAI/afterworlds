@@ -1263,6 +1263,7 @@ class RpgAdjudicationPassService:
                 mover,
                 sequences,
                 frozenset(t.trigger_id for t in triggers if t.last),
+                frozenset(t.trigger_id for t in triggers if t.bars),
             )
         if not sequences:
             records: list[ResolvedAdjudicationRecord] = []
@@ -1377,6 +1378,7 @@ class RpgAdjudicationPassService:
         mover: SubjectReference,
         sequences: bool,
         ends: frozenset[str] = frozenset(),
+        barring: frozenset[str] = frozenset(),
     ) -> AdjudicationPassResult:
         """A Turn whose move triggered Opportunity Attacks, or a creature's
         readied attack (issue #211 M2c).
@@ -1407,7 +1409,12 @@ class RpgAdjudicationPassService:
         }
         try:
             views = self.resolve_turn(
-                prepared, session_state.gm_cheating, dice, records, ends=ends
+                prepared,
+                session_state.gm_cheating,
+                dice,
+                records,
+                ends=ends,
+                barring=barring,
             )
         except PlayerInputRequired as pause:
             assert isinstance(dice, SequenceDice)  # only a sequence pauses
@@ -1657,6 +1664,7 @@ class RpgAdjudicationPassService:
         delivered: int = 0,
         unreached: frozenset[str] = frozenset(),
         ends: frozenset[str] = frozenset(),
+        barring: frozenset[str] = frozenset(),
     ) -> list[WriterAdjudicationView]:
         """Resolve the prepared operations in order; return their Writer
         views. *records* holds what is already resolved: those operations are
@@ -1675,7 +1683,9 @@ class RpgAdjudicationPassService:
         before any die, as a later trigger past a stop does. *ends* are the
         triggers on the move's last square (a creature's Ready there, M2c):
         nothing is left to keep going along, so a hit there asks nothing
-        (ADR-015b 15b-45)."""
+        (ADR-015b 15b-45). *barring* are a creature's readied doors that
+        stand across the rest of the route (M2c): shut, the door changes the
+        move as a hit would, and the record says so."""
         proposals, sheet = prepared.proposals, prepared.sheet
         subjects, openers = prepared.subjects, prepared.openers
         coordination = prepared.coordination
@@ -1761,6 +1771,18 @@ class RpgAdjudicationPassService:
                     unreached,
                     ends,
                 )
+                if (
+                    record.door_closed is not None
+                    and record.reaction is not None
+                    and record.reaction.trigger_id in barring
+                ):
+                    record = record.model_copy(
+                        update={
+                            "reaction": record.reaction.model_copy(
+                                update={"bars_route": True}
+                            )
+                        }
+                    )
                 if document is not None and not skipped:
                     # A Cleave or follow-up attack that is not triggered takes
                     # no use.

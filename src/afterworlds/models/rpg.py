@@ -561,6 +561,10 @@ class ReactionRef(BaseModel):
     #: Hit Points when the GameMaster chose ``keep_going``). ``None`` for any
     #: other Reaction.
     move_goes_on: bool | None = None
+    #: Issue #211 M2c: for a GameMaster creature's readied door shut on the
+    #: Sojourner's move, whether the door stands across the rest of their
+    #: route, which changes the move as a hit would. ``None`` otherwise.
+    bars_route: bool | None = None
 
 
 class CreatureMoveRef(BaseModel):

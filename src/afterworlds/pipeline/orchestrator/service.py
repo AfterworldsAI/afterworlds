@@ -1737,6 +1737,24 @@ class OrchestratorService:
                             else None
                         ),
                     )
+                    # Issue #211 M2c: a creature's readied door, shut as the
+                    # mover entered its square, stands shut after the move.
+                    for door in _creature_doors(adj_result):
+                        _after = self._spatial.scene_after(_scene, movement)
+                        _, _shut = self._spatial.shut(_after, door)
+                        self._spatial.stage_update(
+                            session,
+                            _after,
+                            _shut,
+                            turn_id=writer_turn_id,
+                            node_id=node_id,
+                            sequence_id=(
+                                adj_result.sequence.sequence_id
+                                if adj_result is not None
+                                and adj_result.sequence is not None
+                                else None
+                            ),
+                        )
                 for plan in plans:
                     # Issue #211 M2b3c2: a move stopped for the Sojourner's
                     # Opportunity Attack is held by its sequence (15b-40).
@@ -5892,6 +5910,21 @@ def _joined(walked: tuple[tuple[SceneTurn, MoveOutcome], ...]) -> MoveOutcome:
         warnings=tuple(w for _, o in walked for w in o.warnings),
         citations=tuple(c for _, o in walked for c in o.citations),
         dash=any(o.dash for _, o in walked),
+    )
+
+
+def _creature_doors(adj_result: AdjudicationPassResult | None) -> tuple[str, ...]:
+    """The doors GameMaster creatures shut on the Turn's move with a Ready
+    they held (issue #211 M2c), in the order they shut."""
+    if adj_result is None:
+        return ()
+    return tuple(
+        r.door_closed
+        for r in adj_result.proposals
+        if r.door_closed is not None
+        and r.reaction is not None
+        and r.reaction.taken
+        and r.reaction.reactor.kind == "creature"
     )
 
 

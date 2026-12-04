@@ -44,7 +44,6 @@ from afterworlds.mapper.models import (
     SpatialUpdate,
     Square,
     Token,
-    token_squares,
 )
 from afterworlds.mapper.updates import apply_all
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
@@ -77,6 +76,7 @@ from afterworlds.pipeline.rpg.creature_moves import (
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.pipeline.rpg.economy import move_benefits
 from afterworlds.pipeline.rpg.movement import (
+    DOOR_SHUT_PREFIX,
     EFFECT_HELD,
     NOT_AT_START,
     NOT_YOURS,
@@ -105,6 +105,7 @@ from afterworlds.pipeline.rpg.movement import (
 from afterworlds.pipeline.rpg.reactions import (
     READY_PREFIX,
     OpportunityTrigger,
+    can_shut,
     creature_tokens,
     entries_into,
     gap_ft,
@@ -494,7 +495,25 @@ class SpatialTurnService:
             creatures=creatures,
             opened=opened,
         )
-        return in_order(attacks + readied, document)
+        triggers = in_order(attacks + readied, document)
+        doors = {t.reactor for t in triggers if t.door_id is not None}
+        if doors and any(t.door_id is None or t.reactor not in doors for t in triggers):
+            # Interim (issue #211 M2c): a creature's readied door is decided
+            # alone on a move, so the door is known to stand across the
+            # route, or not, as the decision resolves.
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                "this move sets off a creature's readied door and another "
+                "Reaction; a readied door on a move with any other Reaction "
+                "is not executed yet",
+            )
+        if len(doors) > 1:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                "this move sets off more than one creature's readied door, "
+                "which is not executed yet",
+            )
+        return triggers
 
     @staticmethod
     def route_text(scene: SceneTurn, triggers: tuple[OpportunityTrigger, ...]) -> str:
@@ -510,8 +529,10 @@ class SpatialTurnService:
                     "attacks below, in the order they come. Decide each: its "
                     "reactor's creature_attack with reaction_to (a readied "
                     "attack with its readied entry, at one of its range "
-                    "bands), or decline_reaction (a declined Ready still "
-                    "holds). After one that hits, the Sojourner chooses "
+                    "bands; a readied door with close_door naming the "
+                    "creature as subject), or decline_reaction (a declined "
+                    "Ready still holds). After one that hits, or a door "
+                    "shut across the route, the Sojourner chooses "
                     "whether to keep going; if they stop, the move ends at "
                     "its interruption_point. A creature takes at most one of "
                     "its triggers; once it takes one, its later ones need no "
@@ -540,7 +561,14 @@ class SpatialTurnService:
         on_entry = False
         if isinstance(stop, OpportunityTrigger):
             on_entry = stop.on_entry
-            stop = None if stop.last else (stop.step, stop.trigger_id)
+            # A creature's readied door stops the move as a door shut in its
+            # way (issue #211 M2c), not as an attack.
+            why = (
+                stop.trigger_id
+                if stop.door_id is None
+                else f"{DOOR_SHUT_PREFIX}{stop.trigger_id}"
+            )
+            stop = None if stop.last else (stop.step, why)
         return resolve(
             scene.truth,
             scene.player,
@@ -661,6 +689,23 @@ class SpatialTurnService:
                 intent=replace(intent, route=leg_route, carried=carried),
             )
             outcome = rest_of_move(leg, None if stop is None else (stop, why))
+            if outcome is not None and outcome.status == "refused" and not out:
+                # The Sojourner chose to keep going and the mover can't take
+                # even the first step (issue #211 M2c: a door shut across the
+                # route that its one free door can't open again). It stays
+                # where it paused, and the Writer is told why.
+                out.append(
+                    (
+                        leg,
+                        replace(
+                            outcome,
+                            status="stopped",
+                            stopped_by=outcome.refused,
+                            refused=None,
+                        ),
+                    )
+                )
+                break
             if outcome is None or outcome.status == "refused":
                 break
             spent += outcome.movement_spent_ft
@@ -1295,24 +1340,8 @@ class SpatialTurnService:
         don't see the creature, the readied weapon has no ammunition left to
         fire, the creature is beyond the readied melee weapon's reach or the
         ranged weapon's long range, or the door is out of their reach. A dark
-        square refuses."""
-        sees = sees_at(
-            truth,
-            reactor=reactor,
-            mover_token=mover.token_id,
-            square=square,
-            doors=doors,
-        )
-        if sees is False:
-            return None
-        if sees is None:
-            raise AdjudicationRefusal(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"{mover.token_id} enters the squares {reactor.token_id} "
-                f"readied an action for at {coords.label(square)}, which is "
-                "dark: whether they see it there turns on senses the accepted "
-                "authority leaves untyped",
-            )
+        square refuses, once the response could land there (a response that
+        can't never turns on senses left untyped)."""
         reach = 0
         response = held.response
         if response.kind == "attack":
@@ -1339,6 +1368,23 @@ class SpatialTurnService:
                 truth, response.door_id, reactor, mover, square, doors
             ):
                 return None
+        sees = sees_at(
+            truth,
+            reactor=reactor,
+            mover_token=mover.token_id,
+            square=square,
+            doors=doors,
+        )
+        if sees is False:
+            return None
+        if sees is None:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{mover.token_id} enters the squares {reactor.token_id} "
+                f"readied an action for at {coords.label(square)}, which is "
+                "dark: whether they see it there turns on senses the accepted "
+                "authority leaves untyped",
+            )
         return CharacterPause(
             trigger_id=ready_trigger_id(reactor.token_id, step, square),
             reactor=ref,
@@ -1362,21 +1408,8 @@ class SpatialTurnService:
         opened: set[str],
     ) -> bool:
         """Whether *reactor* can shut *door_id* as the mover stands on
-        *square*: a door (not a portcullis) that is open, or that the move
-        opened on its way there, on a grid line beside a square the
-        character fills, and with the creature not standing across it."""
-        door = truth.feature(door_id)
-        if door is None or door.kind not in ("door", "secret_door"):
-            return False
-        if door.edge is None:
-            return False
-        if door.state != "open" and door_id not in opened:
-            return False
-        sides = set(door.edge.sides())
-        if not sides & set(token_squares(reactor)):
-            return False
-        standing = token_squares(mover.model_copy(update={"square": square}))
-        return not sides <= set(standing)
+        *square* (:func:`~.reactions.can_shut`)."""
+        return can_shut(truth, door_id, reactor, mover, square, opened)
 
     def ready_checker(self, base: SceneTurn) -> Callable[[ReadySelection], None]:
         """Checks a ``ready``'s squares and door on *base*'s map (issue #211

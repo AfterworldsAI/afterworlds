@@ -316,8 +316,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " leave_encounter: the combatant leaving the"
                                 " Initiative order (fled, gone or out of the"
                                 " fight). For decline_reaction: the creature"
-                                " that does not take its Opportunity Attack."
-                                " Null otherwise."
+                                " that does not take its Opportunity Attack or"
+                                " readied action. For close_door answering a"
+                                " trigger: the creature shutting its readied"
+                                " door. Null otherwise."
                             ),
                         },
                         "species": {
@@ -476,7 +478,9 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " 'close_door' with door_id, a door beside one"
                                 " of its squares; or a creature you control,"
                                 " whose response is 'attack' with entry, one of"
-                                " its printed attacks. It holds until it fires"
+                                " its printed attacks, or 'close_door' with"
+                                " door_id, a door it means to shut. It holds"
+                                " until it fires"
                                 " or the holder's next turn starts."
                             ),
                         },
@@ -574,7 +578,9 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " creature_attack: the reactor takes it, one of"
                                 " its listed entries against the mover, within"
                                 " reach. On decline_reaction: the reactor does"
-                                " not. Decide every listed trigger exactly once."
+                                " not. On close_door with subject: the creature"
+                                " shuts the door it readied."
+                                " Decide every listed trigger exactly once."
                                 " On weapon_attack: 'opportunity_attack:' and the"
                                 " moving creature's token id, offering the"
                                 " Sojourner their Opportunity Attack as your"
