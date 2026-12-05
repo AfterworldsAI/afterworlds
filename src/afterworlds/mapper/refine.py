@@ -27,6 +27,7 @@ from afterworlds.mapper.geometry import edge_between, edge_fact, sight_line
 from afterworlds.mapper.models import (
     TERRAIN_CHARS,
     Area,
+    CoarsePlacement,
     Edge,
     RefineArea,
     Snapshot,
@@ -281,25 +282,46 @@ def _seeded_placements(
 ) -> dict[str, Square]:
     """*placed* plus a seeded square for each coarse token in *area* that it
     leaves out: the first square, in seeded order, with room that keeps the
-    token's ``at`` and its ``beside`` relations. A token with no such square
-    is left out, and the refinement then fails naming it."""
+    token's ``at`` and its ``beside`` relations. A token beside (or at) a token
+    still waiting for its square here is placed after it, and a pair beside
+    each other both ways is held to it from the second one placed. A token
+    with no such square is left out, and the refinement then fails naming
+    it."""
     zone_area = {z.zone_id: z.area_id for z in before.coarse.zones}
     rng = tcod.random.Random(tcod.random.MERSENNE_TWISTER, seed ^ 0x5EED)
     out = dict(placed)
     taken = set(out.values())
-    for p in before.coarse.placements:
-        if zone_area.get(p.zone_id) != area.area_id or p.token_id in out:
-            continue
+    pending = [
+        p
+        for p in before.coarse.placements
+        if zone_area.get(p.zone_id) == area.area_id
+        and p.token_id not in out
+        and staged.token(p.token_id) is not None
+    ]
+    waiting = {p.token_id for p in pending}
+    besides = [
+        (r.subject, r.object) for r in before.coarse.relations if r.relation == "beside"
+    ]
+    # A placement ``at`` a thing is held beside it the same way.
+    besides += [
+        (p.token_id, p.at) for p in before.coarse.placements if p.at is not None
+    ]
+    for p in _beside_order(pending, besides, waiting):
         token = staged.token(p.token_id)
-        if token is None:
-            continue
+        assert token is not None
+        waiting.discard(p.token_id)
+        # Each thing this token must be beside that has its place by now: the
+        # objects of its own relations, and the subjects of relations naming
+        # it whose token was placed first (beside, between two tokens, holds
+        # both ways).
+        near = [b for a, b in besides if a == p.token_id and b not in waiting]
+        near += [
+            a
+            for a, b in besides
+            if b == p.token_id and a in out and staged.token(a) is not None
+        ]
         squares = area.squares()
         order = sorted(squares, key=lambda s: (rng.randint(0, 1 << 30), s))
-        besides = [
-            r.object
-            for r in before.coarse.relations
-            if r.relation == "beside" and r.subject == p.token_id
-        ]
         for sq in order:
             if sq in taken:
                 continue
@@ -318,13 +340,38 @@ def _seeded_placements(
                 _check_room(probe, trial)
             except RefinementFailed:
                 continue
-            if p.at is not None and not _beside(probe, sq, p.at):
-                continue
-            if any(not _beside(probe, sq, b) for b in besides):
+            if any(not _beside(probe, sq, b) for b in near):
                 continue
             out[p.token_id] = sq
             taken.add(sq)
             break
+    return out
+
+
+def _beside_order(
+    pending: list[CoarsePlacement],
+    besides: list[tuple[str, str]],
+    waiting: set[str],
+) -> list[CoarsePlacement]:
+    """*pending* with each token after the waiting tokens it must be beside,
+    in their own order otherwise. A loop of such relations is broken at its
+    first token in that order."""
+    by_id = {p.token_id: p for p in pending}
+    done: set[str] = set()
+    out: list[CoarsePlacement] = []
+
+    def visit(token_id: str, seen: frozenset[str]) -> None:
+        if token_id in done or token_id in seen:
+            return
+        for a, b in besides:
+            if a == token_id and b in waiting and b in by_id:
+                visit(b, seen | {token_id})
+        if token_id not in done:
+            done.add(token_id)
+            out.append(by_id[token_id])
+
+    for p in pending:
+        visit(p.token_id, frozenset())
     return out
 
 
