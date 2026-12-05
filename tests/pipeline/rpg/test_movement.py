@@ -1527,3 +1527,39 @@ def test_a_route_walks_on_from_what_it_carried() -> None:
     assert _resolve(gated, through).refused is None
     after_one = dataclasses.replace(through, carried=(1, 0))
     assert _resolve(gated, after_one).refused == movement.SECOND_DOOR
+
+
+# -- passing through an unseen creature (issue #211 M2c3, Codex round 3) ---
+
+_CHARGER = dataclasses.replace(HERO, through_footprint=1)
+_FOE = Token(token_id="foe", glyph="F", ref="foe", side="hostile", square=(3, 4))
+
+
+def _foe_unseen() -> tuple[Snapshot, Snapshot]:
+    truth = _truth(with_hidden=False)
+    truth = truth.model_copy(update={"tokens": (*truth.tokens, _FOE)})
+    known = truth.model_copy(
+        update={"tokens": tuple(t for t in truth.tokens if t.token_id != "foe")}
+    )
+    return truth, known
+
+
+def test_a_creature_passed_through_unseen_is_priced_as_if_seen() -> None:
+    truth, known = _foe_unseen()
+    route = ((1, 4), (2, 4), (3, 4), (4, 4), (5, 4))
+    seen = walk(truth, truth, _CHARGER, rules(), MoveIntent(route=route))
+    unseen = walk(truth, known, _CHARGER, rules(), MoveIntent(route=route))
+    assert seen.refused is None and unseen.refused is None
+    assert seen.stopped_by is None and unseen.stopped_by is None
+    assert [s.cost_ft for s in unseen.steps] == [s.cost_ft for s in seen.steps]
+    assert unseen.steps[1].difficult and unseen.steps[-1].cumulative_ft == 25
+
+
+def test_a_move_cannot_end_on_a_creature_it_passed_through_unseen() -> None:
+    truth, known = _foe_unseen()
+    route = ((1, 4), (2, 4), (3, 4))
+    out = walk(truth, known, _CHARGER, rules(), MoveIntent(route=route))
+    assert out.refused is None
+    assert out.stopped_by == "creature:foe"
+    assert out.stopped_at == (2, 4)
+    assert [s.square for s in out.steps] == [(2, 4)]

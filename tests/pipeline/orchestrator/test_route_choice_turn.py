@@ -10,6 +10,7 @@ the mill are joined twice.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -28,7 +29,13 @@ from afterworlds.mapper.models import (
     Zone,
 )
 from afterworlds.mapper.updates import UpdateRefused, apply_all
-from afterworlds.models.dnd5e_state import InitiativeEntry, SubjectReference
+from afterworlds.models.dnd5e_state import (
+    InitiativeEntry,
+    ReadiedAction,
+    ReadyResponse,
+    ReadyTrigger,
+    SubjectReference,
+)
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg.models import (
     AdjudicationPassResult,
@@ -434,9 +441,14 @@ def _beside_the_door(
     session_factory: Any,
     adjudication: type[_Reacting] = _Reacting,
     sequences: Any = None,
+    *,
+    hero_to: str = "H5",
+    goblin_to: str = "G6",
+    ready_at: str | None = None,
 ) -> tuple[_Rig, _Reacting]:
     """The hero stands at the open mill door with the goblin beside it, in
-    an encounter, the mill still a sketch that won't draw."""
+    an encounter, the mill still a sketch that won't draw. With *ready_at*,
+    the goblin has readied its Shortbow for when the hero enters it."""
     goblin = _creature(GOBLIN_TEMPLATE, hp=10)
     truth = apply_all(
         fixture.build(fixture.FixtureRefs(goblin_ref=f"creature:{goblin.subject_id}")),
@@ -452,13 +464,21 @@ def _beside_the_door(
                 base_revision=0,
                 token_id=fixture.HERO,
                 route=tuple(
-                    coords.parse(q) for q in ("B5", "C5", "D5", "E5", "F5", "G5", "H5")
+                    coords.parse(q)
+                    for q in ("B5", "C5", "D5", "E5", "F5", "G5", "H5")[
+                        : ("B5", "C5", "D5", "E5", "F5", "G5", "H5").index(hero_to) + 1
+                    ]
                 ),
             ),
             MoveToken(
                 base_revision=0,
                 token_id=fixture.GOBLIN,
-                route=tuple(coords.parse(q) for q in ("G8", "G7", "G6")),
+                route=tuple(
+                    coords.parse(q)
+                    for q in ("G8", "G7", "G6")[
+                        : ("G8", "G7", "G6").index(goblin_to) + 1
+                    ]
+                ),
             ),
         ],
         current_revision=0,
@@ -485,18 +505,65 @@ def _beside_the_door(
     goblin_ref = SubjectReference(kind="creature", subject_id=goblin.subject_id)
     with session_factory() as s:
         read = coordination.read(s, r.story_id)
+        order = (
+            InitiativeEntry(subject=hero, total=15),
+            InitiativeEntry(subject=goblin_ref, total=9),
+        )
         doc, start = coordination.start_encounter(
             read.document,
             (
-                InitiativeEntry(subject=hero, total=15),
-                InitiativeEntry(subject=goblin_ref, total=9),
+                order
+                if ready_at is None
+                else tuple(
+                    InitiativeEntry(subject=e.subject, total=24 - e.total)
+                    for e in reversed(order)
+                )
             ),
             encounter_id=uuid4(),
         )
+        events = [start]
+        if ready_at is not None:
+            # The goblin's turn comes first: it readies, then ends it.
+            doc, g_begin = coordination.apply_edge(
+                doc, "begin", goblin_ref, begun_this_turn=False
+            )
+            doc, ready = coordination.ready(
+                doc,
+                ReadiedAction(
+                    reactor=goblin_ref,
+                    trigger=ReadyTrigger(squares=(ready_at,)),
+                    response=ReadyResponse(kind="attack", entry="Shortbow"),
+                ),
+            )
+            doc, g_end = coordination.apply_edge(
+                doc, "end", goblin_ref, begun_this_turn=True
+            )
+            events += [g_begin, ready, g_end]
         doc, begin = coordination.apply_edge(doc, "begin", hero, begun_this_turn=False)
-        coordination.commit(s, read, doc, (start, begin), turn_id=uuid4(), now="t")
+        events.append(begin)
+        coordination.commit(s, read, doc, tuple(events), turn_id=uuid4(), now="t")
         s.commit()
     return r, reacting
+
+
+def test_a_ready_before_an_open_way_can_stop_the_step_through_it(
+    session_factory: Any,
+) -> None:
+    """A Ready set off on the route's last square, with the step through the
+    open way still to take, is not the move's last trigger (Codex round 3):
+    it can stop that step."""
+    r, _ = _beside_the_door(
+        session_factory, hero_to="G5", goblin_to="G8", ready_at="H5"
+    )
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        assert scene.intent.coarse_hop is not None
+        [trigger] = [t for t in r.spatial.opportunities(scene) if t.kind == "ready"]
+        assert coords.label(trigger.square) == "H5"
+        assert trigger.last is False
+    finally:
+        r.orch.close()
 
 
 def test_a_step_through_the_way_from_beside_it_can_provoke(
@@ -830,3 +897,22 @@ def test_an_answer_on_a_map_that_moved_on_fails_closed(
         assert r.revisions() == before
     finally:
         r.orch.close()
+
+
+def test_a_trigger_before_an_open_way_is_not_the_move_s_last() -> None:
+    """A trigger on the last gridded square, with a step through an open way
+    still to take, can stop that step (Codex round 3): it is not counted
+    among the last square's triggers, which stop nothing."""
+    from afterworlds.pipeline.rpg.sequence import _ends
+
+    rest = MoveContinuation(
+        mover_token=fixture.HERO,
+        travelled=("B5", "C5", "D5"),
+        paused_at=1,
+        triggers=(("early", 1), ("late", 2)),
+    )
+    assert _ends(rest) == frozenset({"late"})
+    hop = {"via": "mill_door", "area": "mill", "zone": "z", "crossing": "E5"}
+    assert _ends(replace(rest, hop={**hop, "passable": True})) == frozenset()
+    shut = replace(rest, hop={**hop, "passable": False})
+    assert _ends(shut) == frozenset({"late"})

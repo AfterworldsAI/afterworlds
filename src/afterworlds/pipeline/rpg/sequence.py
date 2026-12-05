@@ -140,8 +140,11 @@ __all__ = [
 def _ends(continuation: MoveContinuation | None) -> frozenset[str]:
     """The paused move's triggers on its last square (issue #211 M2c): a
     creature's Ready there asks no "keep going?", as nothing is left to go
-    along."""
+    along. A move with an open step through a way still to take after its
+    last square (issue #211) has none: a trigger there can stop that step."""
     if continuation is None:
+        return frozenset()
+    if continuation.hop is not None and continuation.hop.get("passable"):
         return frozenset()
     last = len(continuation.travelled) - 1
     return frozenset(t for t, step in continuation.triggers if step == last)

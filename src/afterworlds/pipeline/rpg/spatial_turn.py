@@ -765,6 +765,10 @@ class SpatialTurnService:
             creatures=creatures,
             opened=opened,
         )
+        if leaving is not travelled:
+            # A step through an open way follows the route's last square, so
+            # a Ready there can still stop the move (Codex round 3).
+            readied = tuple(replace(t, last=False) for t in readied)
         triggers = in_order(attacks + readied, document)
         doors = {t.reactor for t in triggers if t.door_id is not None}
         if doors and any(t.door_id is None or t.reactor not in doors for t in triggers):

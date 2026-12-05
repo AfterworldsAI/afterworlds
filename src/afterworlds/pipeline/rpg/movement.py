@@ -824,8 +824,16 @@ def walk(
             i = j
             continue
 
+        # A creature the entry's terms let the mover through unseen still
+        # holds its space: the step is priced with it there, as it would be
+        # if the mover knew of it (play.combat › moving_around).
+        priced = known
+        if truth is not known:
+            passed = unseen_at(b)
+            if passed:
+                priced = known.model_copy(update={"tokens": (*known.tokens, *passed)})
         cost, difficult, squeezing = _enter_cost(
-            known, profile, rules, b, a, swim_speed=False
+            priced, profile, rules, b, a, swim_speed=False
         )
         if squeezing is None:
             return refuse(TOO_NARROW, b)
@@ -856,7 +864,7 @@ def walk(
         climbing = climb_ft * (1 + rules.climb_extra_per_ft + terrain_ft)
         options = [(cost + jumped_up + climbing, profile.walk_ft)]
         if water and profile.swim_ft:
-            swim, _, _ = _enter_cost(known, profile, rules, b, a, swim_speed=True)
+            swim, _, _ = _enter_cost(priced, profile, rules, b, a, swim_speed=True)
             options.append((swim + jumped_up + climbing, profile.swim_ft))
         if climb_ft and profile.climb_ft:
             options.append((cost + climb_ft * (1 + terrain_ft), profile.climb_ft))
@@ -895,6 +903,10 @@ def walk(
         if not _can_end(known, profile, end):
             steps.pop()
             return refuse(OCCUPIED_END, end)
+        if truth is not known and unseen_at(end):
+            # Passing through an unseen creature is the entry's to allow;
+            # ending in its space is not: the move ends where it last fitted.
+            return stop_for(unseen_at(end)[0])
     run_up = -(-rules.jump_run_up_ft // rules.square_ft)
     return Walk(
         steps=tuple(steps),
