@@ -286,3 +286,46 @@ def test_a_save_another_creatures_aura_could_change(named: Any, kind: Any) -> No
     with pytest.raises(AdjudicationRefusal) as caught:
         run()
     assert caught.value.kind is kind
+
+
+CENTAUR = "monsters.centaur.centaur_trooper"
+
+
+@pytest.mark.parametrize(("face", "prone"), [(2, True), (19, False)])
+def test_the_trampling_charge_knocks_a_failed_save_prone(
+    face: int, prone: bool
+) -> None:
+    """Issue #211 M2c3b: the trample is a certified creature save effect,
+    a Strength save whose failure deals the damage and gives the Prone
+    condition; a success takes nothing."""
+    centaur, wizard = _creature(CENTAUR, hp=45), _medium_wizard()
+    # The charge's move spent its Recharge use; the effect follows it.
+    spent = UsageCounter(
+        counter_id=f"{CENTAUR}/Trampling Charge",
+        source=GrantSource(record_key=CENTAUR),
+        maximum=1,
+        expended=1,
+    )
+    state = centaur.stored.state.model_copy(update={"usage_counters": (spent,)})
+    centaur = dataclasses.replace(
+        centaur, stored=dataclasses.replace(centaur.stored, state=state)
+    )
+    proposal = RollProposal(
+        check_label="Trampling Charge",
+        subsystem_tag="trample",
+        visibility=RollVisibility.SHOWN,
+        operation="creature_save_effect",
+        creature_save_effect=CreatureSaveEffectSelection(
+            source=_ref(centaur),
+            entry="Trampling Charge",
+            targets=(_ref(wizard),),
+            follows_move=True,
+        ),
+    )
+    record = D20RulesSystemAdapter().resolve_roll(
+        proposal, wizard, None, _dice([face], d6=3), False, _subjects(centaur)
+    )
+    [target] = json.loads(record.modifiers_json)["targets"]
+    assert target["save"]["ability"] == "strength"
+    assert ("prone" in {e.target for e in record.sheet_effects}) is prone
+    assert target.get("damage", {}).get("taken", 0) == (7 if prone else 0)
