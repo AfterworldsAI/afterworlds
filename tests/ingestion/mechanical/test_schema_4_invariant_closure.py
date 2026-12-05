@@ -1144,6 +1144,31 @@ CASES["creature_speed.form+variant.lowercase-name"] = (
     _speed(mode="walk", feet=40, form="wolf"),
 )
 
+#: Schema 24 (CRD Issue 15d C11): a modifier without its score, and Find
+#: Steed's Incapacitated branch on a placement that is not a shared count.
+CASES["creature_initiative.modifier+score.both-or-neither"] = (
+    fact_from_payload({"family": "creature_initiative", "modifier": 1, "score": None}),
+    fact_from_payload({"family": "creature_initiative", "modifier": 1, "score": 11}),
+)
+CASES["created_creature_turn.branches.shared-count-only"] = (
+    fact_from_payload(
+        {
+            "family": "created_creature_turn",
+            "turn": "after_creator",
+            "controlled_while_ridden": False,
+            "independent_after_incapacitated_creator": True,
+        }
+    ),
+    fact_from_payload(
+        {
+            "family": "created_creature_turn",
+            "turn": "shares_creator_count",
+            "controlled_while_ridden": True,
+            "independent_after_incapacitated_creator": True,
+        }
+    ),
+)
+
 for _case in _SCHEMA_19_CASES:
     CASES[_case["id"]] = (
         _schema_19_refused(_case)[0],

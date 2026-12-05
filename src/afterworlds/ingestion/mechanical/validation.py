@@ -26,6 +26,8 @@ here means the representation is internally honest, not that it is finished.
 
 from __future__ import annotations
 
+from typing import Any
+
 from afterworlds.ingestion.mechanical.bound_corpus import BoundCorpusSnapshot
 from afterworlds.ingestion.mechanical.models import (
     ClassificationLedger,
@@ -43,6 +45,8 @@ from afterworlds.ingestion.mechanical.representation import (
     AmmunitionKind,
     AmmunitionSupplyFact,
     ComponentDraft,
+    CreatedCreatureTurnFact,
+    CreatureInitiativeFact,
     CreatureSizeFact,
     CreatureSkillsFact,
     CreatureSpeedFact,
@@ -1210,7 +1214,9 @@ def _validate_creature_speeds(draft: RepresentationDraft) -> list[str]:
     return findings
 
 
-def _validate_creature_skills(draft: RepresentationDraft) -> list[str]:
+def _validate_creature_skills(
+    draft: RepresentationDraft, cls: type[Any] = CreatureSkillsFact
+) -> list[str]:
     """A ``creature_skills`` fact sits only on a creature profile, at most once.
 
     Schema 22 (CRD Issue 15b C9). A creature profile is a component of a
@@ -1218,8 +1224,10 @@ def _validate_creature_skills(draft: RepresentationDraft) -> list[str]:
     ``summoned_creature_type`` terms. Only structurally admitted facts are
     read: a refused ``creature_skills`` fact is not counted, and a component
     whose ``creature_size`` is refused is not judged (each refusal stays the
-    finding).
+    finding). Schema 24 (CRD Issue 15d C11) holds ``creature_initiative``
+    (*cls*) to the same terms.
     """
+    family = cls.FAMILY.value
     kinds = {r.semantic_key: r.kind for r in draft.records}
     findings: list[str] = []
     for component in draft.components:
@@ -1228,22 +1236,51 @@ def _validate_creature_skills(draft: RepresentationDraft) -> list[str]:
         if any(fact_invariant_violations(f) for f in sizes):
             continue  # its own refusal is the finding
         skills = [
-            f
-            for f in facts
-            if type(f) is CreatureSkillsFact and not fact_invariant_violations(f)
+            f for f in facts if type(f) is cls and not fact_invariant_violations(f)
         ]
         if not skills:
             continue
         where = f"component {component.record_key}/{component.semantic_key}"
         if kinds.get(component.record_key) is not RecordKind.CREATURE or not sizes:
             findings.append(
-                f"{where}: creature_skills sits only on a creature profile (a "
+                f"{where}: {family} sits only on a creature profile (a "
                 "creature record's component carrying creature_size)"
             )
         if len(skills) > 1:
             findings.append(
-                f"{where}: states {len(skills)} creature_skills facts; a profile "
+                f"{where}: states {len(skills)} {family} facts; a profile "
                 "has at most one"
+            )
+    return findings
+
+
+def _validate_created_creature_turns(draft: RepresentationDraft) -> list[str]:
+    """A ``created_creature_turn`` fact sits on a creating effect's component,
+    at most once, and never on a creature profile (a component carrying
+    ``creature_size``): the effect, not the stat block, places the creature.
+
+    Schema 24 (CRD Issue 15d C11). Only structurally admitted facts are read.
+    """
+    findings: list[str] = []
+    for component in draft.components:
+        facts = (*component.facts, *(f for o in component.options for f in o.facts))
+        turns = [
+            f
+            for f in facts
+            if type(f) is CreatedCreatureTurnFact and not fact_invariant_violations(f)
+        ]
+        if not turns:
+            continue
+        where = f"component {component.record_key}/{component.semantic_key}"
+        if any(type(f) is CreatureSizeFact for f in facts):
+            findings.append(
+                f"{where}: created_creature_turn sits on the creating effect, "
+                "never on a creature profile"
+            )
+        if len(turns) > 1:
+            findings.append(
+                f"{where}: states {len(turns)} created_creature_turn facts; an "
+                "effect has at most one"
             )
     return findings
 
@@ -1280,4 +1317,6 @@ def validate_representation(
     findings.extend(_validate_summoned_creature_types(draft))
     findings.extend(_validate_creature_skills(draft))
     findings.extend(_validate_creature_speeds(draft))
+    findings.extend(_validate_creature_skills(draft, CreatureInitiativeFact))
+    findings.extend(_validate_created_creature_turns(draft))
     return tuple(findings)

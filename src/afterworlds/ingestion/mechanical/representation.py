@@ -3029,6 +3029,26 @@ class CreatureTypeKind(StrEnum):
     UNDEAD = "undead"
 
 
+class CreatedCreatureTurn(StrEnum):
+    """Schema 24 (CRD Issue 15d C11): the turn placements a creating effect
+    prints for the creature it brings into play."""
+
+    #: *"takes its turn immediately after yours"* and its printed variants.
+    AFTER_CREATOR = "after_creator"
+    #: *"acts on your turn in combat"* (Simulacrum): no turn of its own.
+    ON_CREATOR_TURN = "on_creator_turn"
+    #: *"it shares your Initiative count"* and nothing more. Owner Decision
+    #: 2026-12-05 (D2 a): a shared count is a tie, ordered by the printed Ties
+    #: rule (``playing-the-game.md``:897), which this value does not restate.
+    SHARES_CREATOR_COUNT = "shares_creator_count"
+    #: *"It rolls its own Initiative and acts on its own turn."*
+    OWN_ROLL = "own_roll"
+    #: *"acts on its Initiative"* (Black Pudding and Ochre Jelly, Split). Owner
+    #: Decision 2026-12-05: each new creature takes the original creature's
+    #: existing Initiative count; ties among them follow the Ties rule.
+    INHERITS_CREATOR_COUNT = "inherits_creator_count"
+
+
 class TwoHandedException(StrEnum):
     """The Lance's *"unless mounted"*."""
 
@@ -3469,6 +3489,11 @@ class FactFamily(StrEnum):
     SUMMONED_CREATURE_TYPE = "summoned_creature_type"
     #: Schema 22, CRD Issue 15b C9. A creature profile's printed Skills entry.
     CREATURE_SKILLS = "creature_skills"
+    #: Schema 24, CRD Issue 15d C11. A creature profile's printed Initiative.
+    CREATURE_INITIATIVE = "creature_initiative"
+    #: Schema 24, CRD Issue 15d C11. When a creature an effect creates takes
+    #: its turn, as the creating effect prints it.
+    CREATED_CREATURE_TURN = "created_creature_turn"
 
 
 # ---------------------------------------------------------------------------
@@ -7038,6 +7063,55 @@ class CreatureSkillsFact:
     skills: tuple[CreatureSkillBonus, ...]
 
 
+@dataclass(frozen=True, kw_only=True)
+class CreatureInitiativeFact:
+    """Schema 24 (CRD Issue 15d C11): a creature profile's printed Initiative
+    entry, ``Initiative +1 (11)``.
+
+    ``modifier`` and ``score`` are the printed totals, both stated or both
+    None. Both None is a positive statement -- the stat block prints no
+    Initiative entry -- distinct from a missing fact, which states nothing.
+    Never decomposed into Dexterity, Proficiency Bonus or Advantage, and the
+    score is not checked against ``10 + modifier``: the SRD prints two scores
+    that differ from it by 5. That the fact sits on a creature profile, once,
+    is relational and checked by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_INITIATIVE
+
+    modifier: int | None
+    score: int | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class CreatedCreatureTurnFact:
+    """Schema 24 (CRD Issue 15d C11, Owner Decision 2026-12-05 D1 A): when
+    the creatures this effect brings into play take their turns, as the
+    effect prints it. It sits on the creating effect's component, never on a
+    creature profile, and records only printed clauses. Which creatures the
+    effect brings is not restated here.
+
+    ``turn`` is the placement that applies when no branch does. The two
+    branches are Find Steed's (``spells.md``:2315) and are stated only with
+    ``shares_creator_count``:
+
+    ``controlled_while_ridden``
+        While the creator rides it, it functions as a controlled mount, so
+        the mounted-combat rule places it (``playing-the-game.md``:1112).
+    ``independent_after_incapacitated_creator``
+        While the creator has the Incapacitated condition, it takes its turn
+        immediately after the creator's and acts independently. This branch
+        governs over ``controlled_while_ridden``: an Incapacitated creator's
+        steed acts independently, and so is not controlled.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CREATED_CREATURE_TURN
+
+    turn: CreatedCreatureTurn
+    controlled_while_ridden: bool
+    independent_after_incapacitated_creator: bool
+
+
 @dataclass(frozen=True)
 class EffectTerminationFact:
     """The effect this component is about stops.
@@ -8205,6 +8279,8 @@ MechanicalFact = (
     | CreatureTypeFact
     | SummonedCreatureTypeFact
     | CreatureSkillsFact
+    | CreatureInitiativeFact
+    | CreatedCreatureTurnFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -12636,6 +12712,8 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     BaseArmorClassExclusivityFact: {"maximum": 1},
     # Schema 22 (CRD Issue 15b C9): a printed skill total.
     CreatureSkillBonus: {"bonus": SIGNED},
+    # Schema 24 (CRD Issue 15d C11): a printed Initiative modifier and score.
+    CreatureInitiativeFact: {"modifier": SIGNED, "score": 0},
 }
 
 
@@ -12958,6 +13036,21 @@ def _rule_creature_skills(fact: CreatureSkillsFact) -> list[str]:
     return findings
 
 
+def _rule_creature_initiative(fact: CreatureInitiativeFact) -> list[str]:
+    if (fact.modifier is None) != (fact.score is None):
+        return ["an Initiative entry states both modifier and score, or neither"]
+    return []
+
+
+def _rule_created_creature_turn(fact: CreatedCreatureTurnFact) -> list[str]:
+    branched = fact.controlled_while_ridden or (
+        fact.independent_after_incapacitated_creator
+    )
+    if branched and fact.turn is not CreatedCreatureTurn.SHARES_CREATOR_COUNT:
+        return ["a printed branch is stated only on a shared Initiative count"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -12973,6 +13066,9 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.SUMMONED_CREATURE_TYPE: _rule_summoned_creature_type,
     # Schema 22 (CRD Issue 15b C9), likewise.
     FactFamily.CREATURE_SKILLS: _rule_creature_skills,
+    # Schema 24 (CRD Issue 15d C11), likewise.
+    FactFamily.CREATURE_INITIATIVE: _rule_creature_initiative,
+    FactFamily.CREATED_CREATURE_TURN: _rule_created_creature_turn,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -13078,6 +13174,24 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_22_FACT_CLASSES}
+)
+
+#: The families schema 24 admitted (CRD Issue 15d C11), on the same terms.
+_SCHEMA_24_FACT_CLASSES: tuple[type[Any], ...] = (
+    CreatureInitiativeFact,
+    CreatedCreatureTurnFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_24_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_24_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_24_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -13333,7 +13447,13 @@ assert (
 #: Each is omitted when unset, so every accepted fact key and provenance
 #: coordinate has the same canonical form under 22 and 23. No family, value
 #: shape, vocabulary member or component key.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-23"
+#:
+#: Version ``24`` admits two fact families, :class:`CreatureInitiativeFact`
+#: and :class:`CreatedCreatureTurnFact`, and the one vocabulary minted with
+#: them, :class:`CreatedCreatureTurn` (CRD Issue 15d C11). No field on any
+#: accepted family and no component key, so every accepted fact key and
+#: provenance coordinate has the same canonical form under 23 and 24.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-24"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -13964,6 +14084,16 @@ def _introductions() -> tuple[_Introduction, ...]:
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_22)
         for family in _SCHEMA_22_FAMILIES
     )
+    # Schema 24 adds two families and the one vocabulary minted with them.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_24)
+        for family in _SCHEMA_24_FAMILIES
+    )
+    for vocabulary, members in _SCHEMA_24_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_24)
+            for member in members
+        )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -14031,6 +14161,7 @@ def _vocabulary_shape(owner: str) -> list[str] | None:
         or _SCHEMA_18_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_19_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_21_VOCABULARY_MEMBERS.get(owner)
+        or _SCHEMA_24_VOCABULARY_MEMBERS.get(owner)
     )
     return None if members is None else sorted(members)
 
@@ -14133,6 +14264,7 @@ def _collect_post_schema_3(
             (_SCHEMA_18_MEMBER_INDEX, SCHEMA_18),
             (_SCHEMA_19_MEMBER_INDEX, SCHEMA_19),
             (_SCHEMA_21_MEMBER_INDEX, SCHEMA_21),
+            (_SCHEMA_24_MEMBER_INDEX, SCHEMA_24),
         ):
             if (
                 type(value).__name__,
@@ -14883,6 +15015,24 @@ _SCHEMA_22_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_22_FACT_CLASSES
 )
 
+SCHEMA_24 = "5d-representation-schema-24"
+
+#: The families schema 24 admitted, CRD Issue 15d C11.
+_SCHEMA_24_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_24_FACT_CLASSES
+)
+
+#: The vocabulary minted with them, wholly new.
+_SCHEMA_24_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    CreatedCreatureTurn.__name__: tuple(sorted(m.value for m in CreatedCreatureTurn))
+}
+
+_SCHEMA_24_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_24_VOCABULARY_MEMBERS.items()
+    for member in members
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -14966,6 +15116,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_20_FAMILIES, SCHEMA_20),
     (_SCHEMA_21_FAMILIES, SCHEMA_21),
     (_SCHEMA_22_FAMILIES, SCHEMA_22),
+    (_SCHEMA_24_FAMILIES, SCHEMA_24),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -15304,6 +15455,31 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_21,
             SCHEMA_22,
             SCHEMA_23,
+        }
+    ),
+    SCHEMA_24: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
         }
     ),
 }
@@ -17635,6 +17811,21 @@ _SCHEMA_19_INVARIANTS: tuple[_Invariant, ...] = (
         locus="fact:creature_speed",
         field="form+variant",
         rule="a non-empty lowercase name without surrounding whitespace",
+    ),
+    # Schema 24 (CRD Issue 15d C11).
+    _Invariant(
+        id="creature_initiative.modifier+score.both-or-neither",
+        locus="fact:creature_initiative",
+        field="modifier+score",
+        rule="both printed totals or neither; neither states that the stat block "
+        "prints no Initiative entry",
+    ),
+    _Invariant(
+        id="created_creature_turn.branches.shared-count-only",
+        locus="fact:created_creature_turn",
+        field="controlled_while_ridden+independent_after_incapacitated_creator",
+        rule="a printed branch is stated only with shares_creator_count; the "
+        "Incapacitated branch governs over the ridden one",
     ),
     # Schema 22 (CRD Issue 15b C9).
     _Invariant(

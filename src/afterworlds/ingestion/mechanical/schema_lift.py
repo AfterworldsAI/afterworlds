@@ -123,6 +123,8 @@ __all__ = [
     "SCHEMA_22_VERSION",
     "SCHEMA_23_HASH",
     "SCHEMA_23_VERSION",
+    "SCHEMA_24_HASH",
+    "SCHEMA_24_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -182,6 +184,8 @@ SCHEMA_22_VERSION = "5d-representation-schema-22"
 SCHEMA_22_HASH = "b073cd4f429631826efd628ed164a5ad680050c7e957e74680777922affb414f"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_23_VERSION = "5d-representation-schema-23"
 SCHEMA_23_HASH = "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_24_VERSION = "5d-representation-schema-24"
+SCHEMA_24_HASH = "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -899,6 +903,33 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "rather than asserting. A schema-22 declaration carrying any of the "
             "new fields is refused by the field registry, never flattened. The "
             "policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_23_VERSION, SCHEMA_23_HASH): SchemaLift(
+        lift_id="5d-lift-schema-23-to-24",
+        from_version=SCHEMA_23_VERSION,
+        from_hash=SCHEMA_23_HASH,
+        to_version=SCHEMA_24_VERSION,
+        to_hash=SCHEMA_24_HASH,
+        rationale=(
+            "Schema 24 admits two families (CRD Issue 15d C11): "
+            "creature_initiative, a creature profile's printed Initiative "
+            "modifier and score, never decomposed, both absent when the stat "
+            "block prints none; and created_creature_turn, the turn placement "
+            "a creating effect prints for the creatures it brings into play "
+            "(Owner Decision 2026-12-05, D1 A and D2 a), with the one "
+            "vocabulary minted with it: after the creator, on the creator's "
+            "turn, sharing the creator's count, inheriting the original "
+            "creature's count, or its own roll. It adds no "
+            "field to any accepted family, no value shape on an accepted family "
+            "and no component key. "
+            "Nothing accepted moves. No accepted component states a fact of "
+            "either new family, so every accepted payload -- and its fact key "
+            "and provenance coordinate -- is byte-identical under both "
+            "contracts, which verify_lift proves element by element rather "
+            "than asserting. A schema-23 declaration carrying either new family "
+            "or vocabulary member is refused by the introduction manifest, "
+            "never flattened. The policy contract does not move with it."
         ),
     ),
 }
