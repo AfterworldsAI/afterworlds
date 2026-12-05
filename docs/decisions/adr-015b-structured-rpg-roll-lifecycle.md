@@ -1111,6 +1111,38 @@ wanted.
 - **A GameMaster-controlled mover.** Its route is the GameMaster's choice, made in the same adjudication
   and recorded as a decision event (15b-44); nothing is offered to the Sojourner.
 
+*Implementation note (#211, 2026-12-05).* How the code reads 15b-47, for review:
+
+- **What counts as materially different** is judged on the player view, so the question never hints at
+  anything hidden. Candidates differ when they end at different places (a shut way stops the mover at
+  it) or when one leaves a creature's reach and another doesn't. Ways that end alike settle on the
+  first and nothing is asked: disengaging, for example, removes the reach difference.
+- **The announce Turn** runs the Planner and the Writer, which narrates the question. It adjudicates
+  nothing else and makes no model call to build the question: the sequence it starts holds the route
+  choice and the decision alone, with no operation. Nothing is staged on the map.
+- **The answer's Turn** resolves the move exactly as a drawn route: the Planner runs again with the
+  chosen route, then the move, its Opportunity Attacks and the GameMaster's adjudication, against the
+  map and the mover as they then stand. This departs from 15b-22, where a resume only narrates, because
+  nothing that depends on the route has resolved yet. Input Safety is not rerun: the Turn adds no
+  Sojourner prose, and its input was checked on the announce Turn. The answered sequence completes
+  first in that Turn's transaction (its decision event is never an audit row), so the move's own
+  sequence, if it pauses, can start.
+- **A coarse step through a way.** Into an area still sketched, the move ends at a zone, not a square.
+  An open or broken way is passed; a shut one stops the mover at it and stays shut. A gridded walk opens
+  a closed door instead, so the two differ until the area is drawn. The mover's token is placed in the
+  zone, its square cleared.
+- **Fails closed.** Without the mapper, the sequence service or an in-play character with adjudication,
+  the Turn is a pipeline error and nothing changes. An answer on a map that moved on is refused the same
+  way, and the answered sequence stays ready: play cannot move the map while the question stands (the
+  in-character gate, 15b-31), so this needs an outside edit, but a refused answer then has no way back
+  except the GameMaster's repair. Flagged for the Owner, not decided.
+- **A GameMaster-controlled mover** never reaches this: a creature's route is a list of squares and
+  cannot name a sketched area, so a creature's move into one is refused, not offered as a choice. Its
+  move into a sketched area waits for the area to be drawn.
+- **The map pop-up** opens the view while the question stands, draws each candidate's squares from the
+  player view with its letter, and returns the view to how the Sojourner had it once answered. The
+  answer is given with the question's own buttons; the auto-open preference is never touched.
+
 **Decision (15b-48): encounter state (Owner, 2026-11-28, for CRD Issue 15 and 15c).** Accepted as
 proposed: extend 15c's `TurnCoordination` (contract G1), which already holds the active turn, the turn instance
 counter and once-per-turn uses, into the story's encounter state:
