@@ -16,11 +16,13 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
 import pytest
 
+from afterworlds.entitlement.enums import RuntimeAccessPath
 from afterworlds.mapper import coords, fixture
 from afterworlds.mapper.models import Feature, Token
 from afterworlds.models.dnd5e_state import (
@@ -33,7 +35,9 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.models.enums import DiceHandling, RollVisibility
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg import committed
+from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.sequence import Delivery
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state import store as state_store
 from afterworlds.services.dnd5e_state.turn import TurnCreature
@@ -41,6 +45,7 @@ from tests.pipeline.orchestrator import test_readied_action_turn as readied
 from tests.pipeline.orchestrator import test_spatial_turn as spatial_rig
 from tests.pipeline.orchestrator.test_creature_move_turn import _ledger, _Pass
 from tests.pipeline.orchestrator.test_encounter_movement import _kinds, _reader
+from tests.pipeline.orchestrator.test_opportunity_attack_turn import SOJOURNER
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig, _Rig
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 from tests.rpg_characters import srd_character
@@ -357,36 +362,6 @@ def _player_rolled(adjudication: _Kept, monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(adjudication, "adjudicate", rolled)
 
 
-def test_with_player_rolled_dice_the_charge_goes_around_kael(
-    session_factory: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Interim: a Turn with a creature's move doesn't pause for the
-    Sojourner's own die yet, and the charge's effect can't wait for a later
-    Turn, so while they roll their own dice it may not enter Kael's space.
-    The GameMaster is told to route it around him; one that doesn't enter
-    him still charges."""
-    rig, adjudication, centaur = _setup(
-        session_factory, monkeypatch, "D5", sequences=readied._Sequences()
-    )
-    try:
-        _player_rolled(adjudication, monkeypatch)
-        adjudication.rolls = [
-            _move(centaur, "B5", entry=ENTRY),
-            _trample(centaur, rig),
-        ]
-        before = rig.revisions()
-        result = rig.turn("I stand my ground.")
-        assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-        summary = result.pipeline_error_summary or ""
-        assert "around their character's space" in summary
-        assert rig.revisions() == before
-        adjudication.rolls = [_move(centaur, "F2", entry=ENTRY)]
-        _delivered(rig.turn("I stand my ground."))
-        assert _square(rig, fixture.GOBLIN) == "F2"
-    finally:
-        rig.orch.close()
-
-
 @pytest.mark.parametrize("charge", ["E7"], indirect=True)
 def test_the_charge_provokes_no_opportunity_attack(charge: Any) -> None:
     """Kael stands next to the centaur (E7); an ordinary move north leaves
@@ -525,3 +500,289 @@ def test_the_other_committed_entries_refuse(template: str, entry: str) -> None:
     with pytest.raises(AdjudicationRefusal) as caught:
         committed.terms(_creature(template, hp=50), entry)
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+
+
+# -- The save pause: the creature's Turn waits for the Sojourner's die -------
+
+
+def _service(adjudication: _Kept) -> Any:
+    """The real adjudication pass on the rig's store, as a resumed sequence
+    runs it: no map planner, as the sequence service reads it."""
+    from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+
+    return RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        subject_loader=adjudication._subject,  # noqa: SLF001
+        coordination_loader=adjudication._coordination,  # noqa: SLF001
+        bounded_loader=lambda _story, _ref: [],
+        aura_loader=lambda _story: [],
+    )
+
+
+def _announce(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, rolls: Any
+) -> tuple[_Rig, _Kept, TurnCreature, Any, Any]:
+    """Kael on D5, the Sojourner rolling their own dice, and the centaur's
+    Turn proposed by *rolls* (a function of the centaur and the rig)."""
+    sequences = readied._Sequences()
+    rig, adjudication, centaur = _setup(
+        session_factory, monkeypatch, "D5", sequences=sequences
+    )
+    _player_rolled(adjudication, monkeypatch)
+    adjudication.rolls = rolls(centaur, rig)
+    return rig, adjudication, centaur, sequences, rig.turn("I stand my ground.")
+
+
+def _prone(rig: _Rig) -> bool:
+    with rig.session_factory() as s:
+        stored = state_store.get_character(s, rig.sheet.sheet_id)
+    assert stored is not None
+    return any(c.condition.value == "prone" for c in stored.state.conditions or ())
+
+
+def _hp(rig: _Rig) -> int:
+    with rig.session_factory() as s:
+        stored = state_store.get_character(s, rig.sheet.sheet_id)
+    assert stored is not None and stored.state.hit_points is not None
+    return stored.state.hit_points.current
+
+
+def _resume(
+    rig: _Rig,
+    adjudication: _Kept,
+    sequences: Any,
+    reported: int,
+) -> Any:
+    """The Sojourner reports their save's total: the sequence resolves the
+    rest from the delivered move, as the sequence service replays it, and
+    the resume Turn delivers it."""
+    from afterworlds.models.rpg import PhysicalAggregateRollSubmission
+    from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
+    from afterworlds.pipeline.rpg.sequence import _validate_roll
+    from afterworlds.pipeline.rpg.steps import SequenceDice
+
+    start = sequences.started
+    assert start is not None and start.pause.roll is not None
+    snapshot = start.pause.roll
+    service = _service(adjudication)
+    delivered = len(start.records)
+    prepared = service.prepare_turn(
+        rig.story_id, adjudication.sheet, list(start.proposals), delivered=delivered
+    )
+    dice = SequenceDice(
+        backend=SystemRandomDiceService(3),
+        sequence_id=start.sequence_id,
+        actor=("character", str(rig.sheet.sheet_id)),
+        player_rolls=True,
+        accept=_validate_roll(
+            snapshot,
+            PhysicalAggregateRollSubmission(
+                source="physical_self_report",
+                pending_roll_request_id=uuid4(),
+                expected_instruction_revision=snapshot.instruction_revision,
+                reported_aggregate=reported,
+            ),
+        ),
+    )
+    records = list(start.records)
+    service.resolve_turn(prepared, False, dice, records, delivered=delivered)
+    state = rig.orch._rpg_session_resolver(rig.story_id)  # noqa: SLF001
+    sequences.delivery = Delivery(
+        bundle=SimpleNamespace(  # type: ignore[arg-type]
+            originating_user_input="I stand my ground.",
+            writer_views=tuple(
+                D20RulesSystemAdapter().to_writer_view(r) for r in records
+            ),
+            session_id=state.session_id,
+            character_id=rig.sheet.sheet_id,
+            sequence_id=start.sequence_id,
+        ),
+        records=tuple(records),
+        events=(),
+        prepared=prepared,
+        revision=2,
+        delivered=delivered,
+    )
+    result = rig.orch.orchestrate_rpg_resume(
+        rig.story_id,
+        rig.node_id,
+        start.sequence_id,
+        access_path=RuntimeAccessPath.HOSTED,
+        sojourner_id=SOJOURNER,
+    )
+    _delivered(result)
+    return records
+
+
+def _charge(centaur: TurnCreature, rig: _Rig) -> list[dict[str, Any]]:
+    return [_move(centaur, "B5", entry=ENTRY), _trample(centaur, rig)]
+
+
+def test_with_player_rolled_dice_the_charge_pauses_for_kael_s_save(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While the Sojourner rolls their own dice, the charge still goes
+    through Kael (Owner, 2026-12-05): the Turn delivers the move and pauses
+    for his Strength save; nothing of the effect is applied yet."""
+    rig, adjudication, centaur, sequences, result = _announce(
+        session_factory, monkeypatch, _charge
+    )
+    try:
+        _delivered(result)
+        start = sequences.started
+        assert start is not None and start.pause.roll is not None
+        assert start.pause.roll.operation_index == 1
+        [moved] = start.records
+        assert moved.creature_move is not None
+        assert moved.creature_move.entered == (fixture.HERO,)
+        # The announce Turn delivers the move, staged with the sequence.
+        assert _square(rig, fixture.GOBLIN) == "B5"
+        assert rig.revisions()[-1].sequence_id == start.sequence_id
+        [(sequence_id, delivered, _)] = sequences.checkpoints
+        assert (sequence_id, delivered) == (start.sequence_id, 1)
+        document = _document(rig)
+        keys = [u.key for u in document.uses if u.subject == _mover(centaur)]
+        assert keys == ["play.actions/one_bonus_action"]
+        assert not _prone(rig)
+        [facts] = _ledger(rig, "rpg_creature_movement")
+        [fact] = json.loads(facts)["creature_moves"]
+        assert fact["went_through"] == ["Kael"]
+        ledger = json.loads(dict(rig.seen.writer)["rpg_adjudication"])
+        assert ledger["pending_player_roll_instruction"]
+    finally:
+        rig.orch.close()
+
+
+@pytest.mark.parametrize(("reported", "prone"), [(1, True), (19, False)])
+def test_kael_s_save_resumes_the_charge_s_effect(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    reported: int,
+    prone: bool,
+) -> None:
+    """His reported save settles the effect when the sequence resumes: a
+    failure knocks him Prone and hurts him, a success does neither. The
+    move the announce Turn delivered is not walked or spent again."""
+    rig, adjudication, centaur, sequences, result = _announce(
+        session_factory, monkeypatch, _charge
+    )
+    try:
+        _delivered(result)
+        hp, head = _hp(rig), rig.revisions()[-1]
+        spent = coordination.spent_ft(_document(rig), _mover(centaur))
+        records = _resume(rig, adjudication, sequences, reported)
+        _, trample = records
+        assert trample.check_label == "The centaur tramples"
+        [target] = json.loads(trample.modifiers_json)["targets"]
+        assert target
+        assert _prone(rig) is prone
+        assert (_hp(rig) < hp) is prone
+        assert _square(rig, fixture.GOBLIN) == "B5"
+        assert rig.revisions()[-1].snapshot == head.snapshot
+        assert coordination.spent_ft(_document(rig), _mover(centaur)) == spent
+        assert len(sequences.completed) == 1
+    finally:
+        rig.orch.close()
+
+
+# -- Sweep: the Turn's shapes against who rolls the dice ---------------------
+
+
+def _edge(subject: dict[str, str], operation: str) -> dict[str, Any]:
+    return {
+        "check_label": operation,
+        "subsystem_tag": "turn",
+        "visibility": RollVisibility.SHOWN.value,
+        "operation": operation,
+        "subject": subject,
+    }
+
+
+def _kael(rig: _Rig) -> dict[str, str]:
+    return {"kind": "character", "subject_id": str(rig.sheet.sheet_id)}
+
+
+#: Each shape of the centaur's Turn, Kael on D5: its proposals, and what
+#: comes of it while the Sojourner rolls their own dice: ``pause`` (the
+#: moves delivered, the Turn paused at Kael's save, with the coordination
+#: steps the resume then records), ``refused`` (a die of theirs before a
+#: later move), or ``whole`` (nothing of theirs to roll). With the backend
+#: rolling every die, every shape is delivered whole.
+_SHAPES: dict[str, tuple[Any, str, tuple[str, ...]]] = {
+    "through Kael": (_charge, "pause", ()),
+    "through Kael, then its turn ends": (
+        lambda c, r: [*_charge(c, r), _edge(_subject(c), "end_turn")],
+        "pause",
+        ("end",),
+    ),
+    "through Kael, its turn ends and his begins": (
+        lambda c, r: [
+            *_charge(c, r),
+            _edge(_subject(c), "end_turn"),
+            _edge(_kael(r), "begin_turn"),
+        ],
+        "pause",
+        ("end", "begin"),
+    ),
+    "through Kael, then a move away": (
+        lambda c, r: [*_charge(c, r), _move(c, "B1", disengage=True)],
+        "refused",
+        (),
+    ),
+    "past Kael": (lambda c, r: [_move(c, "F2", entry=ENTRY)], "whole", ()),
+    "past Kael, then its turn ends": (
+        lambda c, r: [_move(c, "F2", entry=ENTRY), _edge(_subject(c), "end_turn")],
+        "whole",
+        (),
+    ),
+}
+
+
+@pytest.mark.parametrize("shape", list(_SHAPES))
+@pytest.mark.parametrize("player_rolls", [True, False])
+def test_each_shape_of_the_charge_turn_against_who_rolls(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    shape: str,
+    player_rolls: bool,
+) -> None:
+    rolls, expected, resumed = _SHAPES[shape]
+    if not player_rolls:
+        expected = "whole"
+    sequences = readied._Sequences()
+    rig, adjudication, centaur = _setup(
+        session_factory, monkeypatch, "D5", sequences=sequences
+    )
+    try:
+        if player_rolls:
+            _player_rolled(adjudication, monkeypatch)
+        adjudication.rolls = rolls(centaur, rig)
+        before = rig.revisions()
+        kinds = _kinds(rig)
+        result = rig.turn("I stand my ground.")
+        if expected == "refused":
+            assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+            assert "after its last move" in (result.pipeline_error_summary or "")
+            assert rig.revisions() == before
+            assert _kinds(rig) == kinds
+            return
+        _delivered(result)
+        last = [r for r in adjudication.rolls if "creature_move" in r][-1]
+        assert _square(rig, fixture.GOBLIN) == last["creature_move"]["route"][-1]
+        if expected == "whole":
+            # Every die came from the backend: the Turn is whole.
+            assert sequences.started is None
+            return
+        start = sequences.started
+        assert start is not None and start.pause.roll is not None
+        assert start.pause.roll.operation_index == 1
+        assert len(start.records) == 1
+        held = _kinds(rig)
+        # Nothing after the save is recorded yet.
+        assert held[-len(resumed) :] != list(resumed) or not resumed
+        _resume(rig, adjudication, sequences, 1)
+        assert _prone(rig)
+        assert _square(rig, fixture.GOBLIN) == "B5"
+        assert _kinds(rig)[len(held) :] == list(resumed)
+    finally:
+        rig.orch.close()

@@ -580,6 +580,11 @@ def _trampled(
                     "move entered",
                 )
             continue
+        if index - 1 < delivered:
+            # Its move was delivered by a checkpoint, and checked with this
+            # effect when it was planned (issue #211): the sequence resumes
+            # at the effect.
+            continue
         prior = moves.get(index - 1)
         before = proposals[index - 1].creature_move if index > 0 else None
         if (
@@ -847,11 +852,17 @@ def _moves_alone(
     player_rolls: bool,
     triggers: tuple[reactions.OpportunityTrigger, ...],
 ) -> None:
-    """A Turn with a creature move is a GameMaster creature's own turn that
-    never pauses for the Sojourner (issue #211 M2b3c1): its operations are
-    the creature's turn edges, attacks and effects, and none asks for a die
-    or decision of theirs. A move the Sojourner's own move interrupts is
-    refused, as their Opportunity Attack comes with M2b3c2."""
+    """A Turn with a creature move is a GameMaster creature's own turn
+    (issue #211 M2b3c1): its operations are the creature's turn edges,
+    attacks and effects. A move the Sojourner's own move interrupts is
+    refused, as their Opportunity Attack comes with M2b3c2.
+
+    While the Sojourner rolls their own dice, the Turn may pause for one of
+    their dice only after its last move (issue #211): the moves are
+    delivered with the announce Turn, a delivery checkpoint (ADR-015b
+    15b-50), and the sequence holds the die and what follows, so no move is
+    left to plan again when it resumes. A die asked before or between the
+    moves is refused, as before."""
     if not prepared.moves:
         return
     if triggers:
@@ -862,7 +873,8 @@ def _moves_alone(
         )
     sheet, subjects = prepared.sheet, prepared.subjects
     actor = ("character", str(sheet.subject_id))
-    for proposal in prepared.proposals:
+    last_move = max(prepared.moves)
+    for index, proposal in enumerate(prepared.proposals):
         if reactions.is_offer(proposal):
             continue  # the Sojourner's own, checked with its move (M2b3c2)
         if proposal.operation not in _WITH_MOVES or proposal.reaction_to:
@@ -872,7 +884,7 @@ def _moves_alone(
                 "move yet: a creature's move comes with its own turn's edges, "
                 "attacks and effects only",
             )
-        if not player_rolls:
+        if not player_rolls or index > last_move:
             continue
         ref = proposal.subject
         own_turn = (
@@ -881,22 +893,12 @@ def _moves_alone(
             and (ref.kind, str(ref.subject_id)) == actor
         )
         if own_turn or actor in adapter.savers(proposal, sheet, subjects):
-            effect = proposal.creature_save_effect
-            if effect is not None and effect.follows_move:
-                # Interim (issue #211): the move's own effect can't wait for
-                # a later Turn, so the move may not enter their space.
-                raise AdjudicationRefusal(
-                    RefusalKind.UNSUPPORTED_CAPABILITY,
-                    f"{proposal.check_label!r} would ask the Sojourner for a "
-                    "saving throw, and a Turn with a creature's move doesn't "
-                    f"pause yet: while they roll their own dice, route the "
-                    f"{effect.entry} around their character's space",
-                )
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"{proposal.check_label!r} could ask the Sojourner for a die, "
-                "and a Turn with a creature's move doesn't pause yet; it "
-                "comes in a later Turn",
+                f"{proposal.check_label!r} could ask the Sojourner for a die "
+                "before a creature's move later in the Turn, and the Turn can "
+                "pause for their dice only after its last move: put the move "
+                "first, or play the rest in a later Turn",
             )
 
 
@@ -922,6 +924,13 @@ def _lapses(
     return reactions.stopped_by(records, ref, kept, ends) is not None
 
 
+def _paused_at(pause: PlayerInputRequired) -> int:
+    """The operation a sequence paused at: its die's, or its question's."""
+    if isinstance(pause.roll, RollInstructionSnapshot):
+        return pause.roll.operation_index
+    return int(pause.decision[1]) if pause.decision is not None else -1
+
+
 def _paused_offer(
     pause: PlayerInputRequired, proposals: list[RollProposal]
 ) -> int | None:
@@ -929,11 +938,7 @@ def _paused_offer(
     paused at (issue #211 M2b3c2), its question or one of its dice, or
     ``None`` for any other pause; their Ready's response pauses the same
     way (M2c)."""
-    op = (
-        pause.roll.operation_index
-        if isinstance(pause.roll, RollInstructionSnapshot)
-        else int(pause.decision[1]) if pause.decision is not None else -1
-    )
+    op = _paused_at(pause)
     if 0 <= op < len(proposals) and reactions.is_offer(proposals[op]):
         return op
     return None
@@ -1583,11 +1588,13 @@ class RpgAdjudicationPassService:
             )
         except PlayerInputRequired as pause:
             offer = _paused_offer(pause, prepared.proposals)
-            if prepared.moves and offer is None:
+            after_moves = bool(prepared.moves) and _paused_at(pause) > max(
+                prepared.moves
+            )
+            if prepared.moves and offer is None and not after_moves:
                 raise PreflightGapError(
                     "a Turn with a creature's move paused for the Sojourner "
-                    "outside their Opportunity Attack, which its preflight "
-                    "refuses"
+                    "before its last move, which its preflight refuses"
                 ) from pause
             start = SequenceStart(
                 sequence_id=dice.sequence_id,
@@ -1599,14 +1606,17 @@ class RpgAdjudicationPassService:
                 steps=tuple(dice.new_steps),
                 pause=pause,
             )
-            if offer is not None:
+            if offer is not None or after_moves:
                 # Issue #211 M2b3c2: a GameMaster creature's move stopped at
                 # the edge of the character's reach for the Sojourner's
                 # Opportunity Attack. The announce Turn is a delivery
                 # checkpoint (ADR-015b 15b-50): the operations before the
                 # offer, the move so far among them, are narrated, applied
                 # and audited with it; the sequence holds the offer and what
-                # follows.
+                # follows. A pause for the Sojourner's die after the Turn's
+                # last move (their save against a charge that entered their
+                # space, say) is the same checkpoint: the moves are
+                # delivered, and the die and what follows wait (issue #211).
                 return usage.model_copy(
                     update={
                         **read,
@@ -1783,7 +1793,8 @@ class RpgAdjudicationPassService:
         same reads.
 
         *creature_moves* plans each ``creature_move`` (issue #211 M2b3c1);
-        a Turn that holds one never pauses, so it is never delivered.
+        a sequence pauses such a Turn only after its last move, which the
+        announce Turn delivers, so no move is ever left to plan on resume.
 
         *ready_check* checks each ``ready``'s squares and door on the scene's
         map (M2c). *charge_read* reads a charge on it (M2c3): the turn's
