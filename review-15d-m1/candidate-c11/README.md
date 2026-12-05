@@ -6,7 +6,7 @@
 
 Two gaps make the game give wrong or refused answers today:
 
-1. **Creature Initiative.** The code rolls Initiative only for the 220 creatures whose printed Initiative equals their Dexterity modifier, and refuses the other 116. The Rules Package doesn't record the printed number. This update records it for all 336 stat blocks, exactly as printed. For the 4 summoned creatures that print no Initiative, it records that they print none.
+1. **Creature Initiative.** The code rolls Initiative only for the 220 creatures whose printed Initiative equals their Dexterity modifier, and refuses the other 116. The Rules Package doesn't record the printed number. This update records one fact for each of the 336 stat blocks: for the 332 that print an Initiative, the value exactly as printed; for the 4 summoned creatures that print none, the fact that they print none.
 2. **Subclass feature levels.** The Rules Package records when a class gains its features, but not when a subclass's features arrive. So the code treats any listed subclass feature as held once the subclass is. For example, a level-3 Devotion Paladin "holds" Holy Nimbus (level 20), and its saving throws are refused (`saves.py`:279, `saves.py`:106). The same prefix rule is in `checks.py`:543, `attacks.py`:391 and `defense.py`:128. This update records the printed level of all 58 subclass features.
 
 ## Baseline (the exact inputs)
@@ -22,7 +22,7 @@ Two gaps make the game give wrong or refused answers today:
 
 ## Part A: creature Initiative (needs schema 24, `schema-24-delta.md`)
 
-One `creature_initiative` fact per profile, holding the printed modifier and score. Nothing is derived. The breakdown below is explanation only (`correspondence.json` › `creature_profiles`, one row each):
+One `creature_initiative` fact per profile, 336 in all: 332 hold the printed modifier and score, and 4 record that the stat block prints none. Nothing is derived. The breakdown below is explanation only (`correspondence.json` › `creature_profiles`, one row each):
 
 | Printed Initiative is | Profiles |
 | --- | --- |
@@ -38,11 +38,11 @@ Two printed scores are 5 above 10 + modifier. The Invisible Stalker's +5 is expl
 **Findings for the milestone-1 code** (data here; code not changed):
 - **112 creatures** currently refused now have authority: 336, less the 220 allowed, less the 4 that print none.
 - **Troll Limb** is on today's allowlist and rolls its own +1, but its trait says it "acts immediately after the troll's turn" (D1).
-- **14 other allowlisted creatures** can also be created by effects that fix their turn: Figurine animals and elementals from items. As stand-alone creatures they roll their own Initiative correctly.
+- **34 other allowlisted creatures** have at least one route that places them immediately after their creator. These include animals from the Bag of Tricks or a Figurine of Wondrous Power, and elementals from items. As stand-alone creatures they roll their own Initiative.
 
 ## Part B: subclass gain levels (no schema change)
 
-One accepted-family `progression_entry` fact per subclass feature: `{level, entitlement_key: <the feature's record key>}`. It sits on the component that already binds the feature's `#### Level N:` heading, so no binding is widened. That component's handling becomes `mixed`.
+One accepted-family `progression_entry` fact per subclass feature: `{level, entitlement_key: <the feature's record key>}`. It sits on the component that already binds the feature's `#### Level N:` heading, so no binding is widened. For 57 of the 58 components the handling moves from `prose_bound` to `mixed`; one (College of Lore's Bonus Proficiencies) is already `mixed` and stays so.
 
 - **Coverage:** 58 features in 12 subclasses. Levels: 3 (23), 6 (8), 7 (3), 9 (1), 10 (5), 11 (2), 13 (1), 14 (6), 15 (3), 17 (3), 18 (2), 20 (1).
 - **Cross-check:** every class types its subclass at level 3, and each class's later subclass headings equal its typed `subclass_feature` levels exactly.
@@ -60,7 +60,7 @@ One accepted-family `progression_entry` fact per subclass feature: `{level, enti
 
 ## Part C: entry routes (evidence; typing waits on D1)
 
-22 effects that bring a stat block into play (14 "immediately after the creator", Find Steed, Find Familiar, 7 silent), plus 4 general rules (controlled mount, independent mount, transformation, group roll). The validator sweeps the four creature-bearing source files for any placement clause not traced here and finds none.
+22 effects that bring a stat block into play: 15 that state a placement (13 "immediately after the creator", Find Steed, Find Familiar) and 7 that are silent. Plus 4 general rules (controlled mount, independent mount, transformation, group roll). The validator sweeps the four creature-bearing source files for any placement clause not traced here and finds none.
 
 ## Files and identities
 
@@ -88,10 +88,10 @@ python -X utf8 review-15d-m1/candidate-c11/validate_c11.py
 
 ## What comes next (not done here)
 
-1. **Review and decision.** Independent review of this raw candidate. The Owner's answer to D1/D2.
+1. **Review and decision.** Independent review of this raw candidate. The Owner's answer to D1/D2. That answer is a design decision about what the update records. It accepts nothing; acceptance is step 4.
 2. **Schema 24.** The schema-24 code and lift as a patch, built to `schema-24-delta.md`, plus the D1 family if chosen.
-3. **Native SIMULATED preview.** Like C10, it must run where the private inputs are: the accepted C10 proposals and an isolated release-store copy. The builder adds 336 Initiative facts (contextual provenance on each profile's bound stat-block spans, listed as `claim_spans`) and 58 gain-level facts (on the listed `heading_span`). It excises and re-accepts the touched batches (animals, monsters, spell-descriptions, magic-items, classes) and recertifies. Adding facts to all 336 creature components makes every per-creature certificate stale; the governing-component diff will show whether any operation moves.
-4. **Owner acceptance** of that exact packet. Only then recording, selector change and dependent execution.
+3. **Native SIMULATED preview.** Like C10, it must run where the private inputs are: the accepted C10 proposals and an isolated release-store copy. The builder adds 336 Initiative facts, 332 with printed values and 4 recording that none is printed (contextual provenance on each profile's bound stat-block spans, listed as `claim_spans`) and 58 gain-level facts (on the listed `heading_span`). It excises and re-accepts the touched batches (animals, monsters, spell-descriptions, magic-items, classes) and recertifies. Adding facts to all 336 creature components makes every per-creature certificate stale; the governing-component diff will show whether any operation moves.
+4. **Owner acceptance** of that exact simulated package, by identity. This is a separate, later act from the D1/D2 design decision. Only then recording, selector change and dependent execution.
 
 ## Boundary
 
