@@ -1,0 +1,199 @@
+{
+ "baseline": {
+  "adapter": "15b-d20-8",
+  "code_revision": "a3bcf86252cc1ae9b18bced87a1648472031d6a1",
+  "manifest": "15b-manifest-8",
+  "oracle_sha256": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+  "projection": "7670c4b3-6ec0-51a7-b4c4-481858459af5",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-23",
+  "schema_hash": "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461",
+  "successor": "C10"
+ },
+ "candidate_id": "15d-C11-initiative-and-subclass-levels",
+ "held": 0,
+ "part_a_creature_initiative": {
+  "allowlist": {
+   "allowlist_size": 220,
+   "dexterity_not_on_allowlist": [
+    "magic_items.figurine_of_wondrous_power.giant_fly",
+    "magic_items.mysterious_deck.avatar_of_death"
+   ],
+   "dexterity_typed": 222,
+   "enters_only_through_its_effect": {
+    "magic_items.figurine_of_wondrous_power.giant_fly": [
+     "after_creator"
+    ],
+    "magic_items.mysterious_deck.avatar_of_death": [
+     "silent"
+    ],
+    "monsters.troll.troll_limb": [
+     "after_creator"
+    ],
+    "spells.animate_objects.animated_object": [
+     "after_creator"
+    ],
+    "spells.find_steed.otherworldly_steed": [
+     "shares_creator_count_branched"
+    ],
+    "spells.giant_insect.giant_insect": [
+     "after_creator"
+    ],
+    "spells.summon_dragon.draconic_spirit": [
+     "after_creator"
+    ]
+   },
+   "on_allowlist_not_dexterity": [],
+   "on_allowlist_with_fixed_placement": [
+    "animals.ape",
+    "animals.baboon",
+    "animals.badger",
+    "animals.black_bear",
+    "animals.boar",
+    "animals.brown_bear",
+    "animals.dire_wolf",
+    "animals.elephant",
+    "animals.giant_badger",
+    "animals.giant_boar",
+    "animals.giant_constrictor_snake",
+    "animals.giant_goat",
+    "animals.giant_hyena",
+    "animals.giant_owl",
+    "animals.giant_rat",
+    "animals.giant_weasel",
+    "animals.goat",
+    "animals.jackal",
+    "animals.lion",
+    "animals.mastiff",
+    "animals.owl",
+    "animals.panther",
+    "animals.rat",
+    "animals.raven",
+    "animals.riding_horse",
+    "animals.tiger",
+    "animals.weasel",
+    "monsters.air_elemental.air_elemental",
+    "monsters.axe_beak.axe_beak",
+    "monsters.earth_elemental.earth_elemental",
+    "monsters.fire_elemental.fire_elemental",
+    "monsters.griffon.griffon",
+    "monsters.nightmare.nightmare",
+    "monsters.troll.troll_limb",
+    "monsters.water_elemental.water_elemental"
+   ],
+   "previously_refused_now_typed": 112
+  },
+  "explanation": {
+   "dexterity": 222,
+   "dexterity_plus_pb": 73,
+   "dexterity_plus_twice_pb": 36,
+   "prints_none": 4,
+   "score_plus_5": 2,
+   "unexplained_additional": 1
+  },
+  "printed_initiative_lines": 332,
+  "profiles": 336,
+  "readings_to_check": [
+   "monsters.gray_ooze.gray_ooze",
+   "monsters.invisible_stalker.invisible_stalker",
+   "monsters.mages.archmage"
+  ],
+  "schema": "proposed 5d-representation-schema-24 (schema-24-delta.md)",
+  "touched_components_by_batch": {
+   "animals": 95,
+   "magic-items": 2,
+   "monsters": 235,
+   "spell-descriptions": 4
+  },
+  "typed_prints_none": 4,
+  "typed_with_values": 332
+ },
+ "part_b_subclass_gain_levels": {
+  "by_level": {
+   "10": 5,
+   "11": 2,
+   "13": 1,
+   "14": 6,
+   "15": 3,
+   "17": 3,
+   "18": 2,
+   "20": 1,
+   "3": 23,
+   "6": 8,
+   "7": 3,
+   "9": 1
+  },
+  "excluded_option_records": 38,
+  "existing_level_statements_agreeing": 1,
+  "features_with_choices": 12,
+  "features_with_dependencies": 14,
+  "features_with_later_levels": 13,
+  "heading_span_batches": {
+   "classes": 58
+  },
+  "schema": "accepted progression_entry (schema 3); no schema change",
+  "subclass_features": 58,
+  "subclasses": 12,
+  "typed_progression_entries": 58
+ },
+ "part_c_entry_routes": {
+  "by_basis": {
+   "explicit": 19,
+   "general_rule": 18,
+   "inherited": 1
+  },
+  "by_placement": {
+   "acts_on_its_initiative": 2,
+   "after_creator": 14,
+   "on_creator_turn": 1,
+   "own_roll": 2,
+   "shares_creator_count_branched": 1,
+   "silent": 18
+  },
+  "decisions": {
+   "D1": "A",
+   "D2": "a",
+   "by": "Owner",
+   "date": "2026-12-05"
+  },
+  "distinct_effects": 34,
+  "effects_recorded_under_d1a": [
+   "magic_items.bag_of_tricks",
+   "magic_items.bowl_of_commanding_water_elementals",
+   "magic_items.brazier_of_commanding_fire_elementals",
+   "magic_items.censer_of_controlling_air_elementals",
+   "magic_items.elemental_gem",
+   "magic_items.figurine_of_wondrous_power",
+   "magic_items.staff_of_the_python",
+   "magic_items.stone_of_controlling_earth_elementals",
+   "monsters.black_pudding.black_pudding",
+   "monsters.ochre_jelly.ochre_jelly",
+   "monsters.treant.treant",
+   "monsters.troll.troll",
+   "spells.animate_objects",
+   "spells.find_familiar",
+   "spells.find_steed",
+   "spells.giant_insect",
+   "spells.simulacrum",
+   "spells.summon_dragon",
+   "spells.true_polymorph"
+  ],
+  "find_steed_branches": [
+   "ridden_by_creator",
+   "creator_incapacitated",
+   "otherwise"
+  ],
+  "general_rules": 4,
+  "not_entry_routes": {
+   "magic_items.iron_flask": "releases a creature trapped earlier",
+   "spells.gate": "transports a named existing creature",
+   "spells.planar_binding": "binds an existing creature to service"
+  },
+  "readings_to_check": [
+   "monsters.black_pudding.black_pudding",
+   "monsters.ochre_jelly.ochre_jelly"
+  ],
+  "route_rows": 38,
+  "typed_in_c11_json": 0
+ }
+}

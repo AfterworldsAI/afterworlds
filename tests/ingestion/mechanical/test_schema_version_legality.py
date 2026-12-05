@@ -253,7 +253,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_21_VERSION,
     SCHEMA_22_HASH,
     SCHEMA_22_VERSION,
+    SCHEMA_23_HASH,
     SCHEMA_23_VERSION,
+    SCHEMA_24_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -974,6 +976,34 @@ SCHEMA_23_ONLY = [
 ]
 
 
+#: Schema 24 (CRD Issue 15d C11): the two families, one exemplar of each
+#: Initiative shape and each printed turn placement, as the candidate types them.
+SCHEMA_24_ONLY = [
+    pytest.param(fact_from_payload(p), id=f"schema-24-{i}")
+    for i, p in enumerate(
+        (
+            {"family": "creature_initiative", "modifier": 7, "score": 17},
+            {"family": "creature_initiative", "modifier": None, "score": None},
+            *(
+                {
+                    "family": "created_creature_turn",
+                    "turn": turn,
+                    "controlled_while_ridden": branched,
+                    "independent_after_incapacitated_creator": branched,
+                }
+                for turn, branched in (
+                    ("after_creator", False),
+                    ("on_creator_turn", False),
+                    ("own_roll", False),
+                    ("inherits_creator_count", False),
+                    ("shares_creator_count", True),
+                )
+            ),
+        )
+    )
+]
+
+
 # ---------------------------------------------------------------------------
 # The contract, driven from the manifest rather than from a hand-written list
 # ---------------------------------------------------------------------------
@@ -1005,6 +1035,7 @@ def test_every_manifest_row_has_an_exemplar_here() -> None:
         *SCHEMA_20_ONLY,
         *SCHEMA_21_ONLY,
         *SCHEMA_22_ONLY,
+        *SCHEMA_24_ONLY,
     ):
         (obj,) = param.values
         exercised |= _groups_exercised_by(obj)
@@ -1338,6 +1369,18 @@ def test_schema_22_refuses_every_schema_23_only_field(obj: object) -> None:
 @pytest.mark.parametrize("obj", [*SCHEMA_23_ONLY, *SCHEMA_22_ONLY, *SCHEMA_21_ONLY])
 def test_schema_23_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
     assert post_schema_3_violations(obj, SCHEMA_23_VERSION) == []
+
+
+@pytest.mark.parametrize("obj", SCHEMA_24_ONLY)
+def test_schema_23_refuses_every_schema_24_only_family(obj: object) -> None:
+    """Schema 23 cannot state a creature's Initiative or a created creature's
+    turn placement (CRD Issue 15d C11)."""
+    assert post_schema_3_violations(obj, SCHEMA_23_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_24_ONLY, *SCHEMA_23_ONLY, *SCHEMA_22_ONLY])
+def test_schema_24_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_24_VERSION) == []
 
 
 def test_schema_16_leaves_every_pre_existing_relationship_kind_readable() -> None:
@@ -1828,8 +1871,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         # 12, schema 12 at schema 13, schema 13 at schema 14, schema 14 at
         # schema 15, schema 15 at schema 16, schema 16 at schema 17 and schema
         # 17 at schema 18, schema 18 at schema 19, schema 19 at schema 20,
-        # schema 20 at schema 21, schema 21 at schema 22, and schema 22 at
-        # schema 23.
+        # schema 20 at schema 21, schema 21 at schema 22, schema 22 at
+        # schema 23, and schema 23 at schema 24.
         # The
         # rule is the registry, not a list of versions somebody kept up to date.
         (SCHEMA_5_VERSION, SCHEMA_5_HASH),
@@ -1850,6 +1893,7 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_20_VERSION, SCHEMA_20_HASH),
         (SCHEMA_21_VERSION, SCHEMA_21_HASH),
         (SCHEMA_22_VERSION, SCHEMA_22_HASH),
+        (SCHEMA_23_VERSION, SCHEMA_23_HASH),
     }
 
 
