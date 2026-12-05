@@ -1919,6 +1919,16 @@ class RpgAdjudicationPassService:
             if self._adapter.savers(proposal, sheet, subjects):
                 # "Out of range" of each aura holder is consumed too.
                 spatial |= aura_holders
+            effect = proposal.creature_save_effect
+            if effect is not None and effect.follows_move:
+                # A committed move's own effect (issue #211): code found its
+                # targets on the route walked, which ends where it stopped,
+                # a Ready's interruption point included, so where its source
+                # and targets stand is no fact the GameMaster stated.
+                spatial = spatial - {
+                    (r.kind, str(r.subject_id))
+                    for r in (effect.source, *effect.targets)
+                }
             if reactions.is_offer(proposal) and proposal.weapon_attack is not None:
                 # The Sojourner's Opportunity Attack on the move just before
                 # it: code checked its distance at the interruption point.

@@ -4057,10 +4057,15 @@ class OrchestratorService:
             )
         except AdjudicationRefusal:
             return stays
-        if plan.pause is not None or plan.entered:
+        trampled = set(moved.entered)
+        if plan.pause is not None or any(
+            t.token_id not in trampled for t in plan.entered
+        ):
             # Interim (M2c3): the rest of a committed move that would enter a
             # creature has no dice on this sequence for its effect, so the
             # move ends where it stands. The first leg refuses such a route.
+            # One the first leg already entered was targeted once, as the
+            # entry says, so the rest may pass through it again.
             return stays
         text = self._spatial.creature_moves_text((plan,))
         return _CreatureRest(

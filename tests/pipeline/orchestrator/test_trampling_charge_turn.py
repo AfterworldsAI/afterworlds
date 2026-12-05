@@ -25,7 +25,7 @@ import pytest
 
 from afterworlds.entitlement.enums import RuntimeAccessPath
 from afterworlds.mapper import coords, fixture
-from afterworlds.mapper.models import Feature, Token
+from afterworlds.mapper.models import Edge, Feature, Token
 from afterworlds.models.dnd5e_state import (
     InitiativeEntry,
     ReadiedAction,
@@ -543,6 +543,92 @@ def test_trampling_after_kael_s_ready_is_refused_for_now(gate: Any) -> None:
     assert "after the Sojourner's Ready" in (result.pipeline_error_summary or "")
     assert rig.revisions() == before
     assert sequences.started is None
+
+
+@pytest.fixture()
+def gate_beside_kael(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """As *gate*, but Kael stands on F3, where a charge by way of E3 goes
+    through him on its way to D5, beside a gate to his north (F2 to F3)."""
+    sequences = readied._Sequences()
+    north = readied._gate().model_copy(update={"edge": Edge(orient="h", col=5, row=2)})
+    rig, adjudication, centaur = _setup(
+        session_factory,
+        monkeypatch,
+        "F3",
+        features=(north,),
+        sequences=sequences,
+        ready=ReadyResponse(kind="close_door", door_id=readied.GATE),
+    )
+    yield rig, adjudication, sequences, centaur
+    rig.orch.close()
+
+
+@pytest.mark.parametrize(
+    ("rest", "ends"),
+    [
+        # Back through Kael, whom it already trampled: no second save, and
+        # the rest is walked.
+        (("E3", "F5"), "F5"),
+        # Back through Kael and on beyond him.
+        (("E3", "G4"), "G4"),
+        # Away from Kael, through no one.
+        (("D2",), "D2"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("taken", "goes_on"),
+    [(False, True), (True, True), (True, False)],
+    ids=["declined", "gate-shut-goes-on", "gate-shut-stops"],
+)
+def test_the_rest_may_pass_again_through_creatures_already_trampled(
+    gate_beside_kael: Any,
+    rest: tuple[str, ...],
+    ends: str,
+    taken: bool,
+    goes_on: bool,
+) -> None:
+    """Codex round 14, swept: a charge that tramples Kael, stops for his
+    Ready, then goes on (back through him, on beyond him, or away) or
+    stays, whether he shuts the gate or lets it pass. The rest of a charge
+    a Ready paused was checked for creatures entered on its own, so going
+    back through one already trampled ended the move where it stood; and
+    the effect before the Ready was refused as stating where a moved
+    creature stood."""
+    rig, adjudication, sequences, centaur = gate_beside_kael
+    adjudication.rolls = [
+        _move(centaur, "E3", "D5", *rest, entry=ENTRY),
+        _trample(centaur, rig),
+        readied._shut(),
+    ]
+    _delivered(rig.turn("Kael waits by the gate."))
+    start = sequences.started
+    assert start is not None
+    assert start.records[0].creature_move is not None
+    assert start.records[0].creature_move.entered == (fixture.HERO,)
+    # It stops for the Ready as it comes into D5 (D4 to E5).
+    assert _square(rig, fixture.GOBLIN) == "D4"
+    readied._answer(rig, sequences, centaur, taken=taken, goes_on=goes_on, door=True)
+    assert _square(rig, fixture.GOBLIN) == (ends if goes_on else "D4")
+    assert coordination.spent_ft(_document(rig), _mover(centaur)) == 0
+
+
+def test_with_player_rolled_dice_a_trample_before_a_ready_holds_kael_s_save(
+    gate_beside_kael: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checked as far as the first Turn: the move to the Ready is delivered
+    and the sequence holds Kael's save (and the Ready after it)."""
+    rig, adjudication, sequences, centaur = gate_beside_kael
+    _player_rolled(adjudication, monkeypatch)
+    adjudication.rolls = [
+        _move(centaur, "E3", "D5", "D2", entry=ENTRY),
+        _trample(centaur, rig),
+        readied._shut(),
+    ]
+    _delivered(rig.turn("Kael waits by the gate."))
+    start = sequences.started
+    assert start is not None
+    assert [r.check_label for r in start.records] == ["The centaur charges"]
+    assert _square(rig, fixture.GOBLIN) == "D4"
 
 
 # -- the roster's other committed entries --------------------------------------
