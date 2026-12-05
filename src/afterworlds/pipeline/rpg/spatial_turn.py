@@ -101,6 +101,8 @@ from afterworlds.pipeline.rpg.movement import (
     Preview,
     WordsRoute,
     allowance,
+    can_cross,
+    crossing_ft,
     explored_after,
     load_rules,
     lookup_from_index,
@@ -735,6 +737,12 @@ class SpatialTurnService:
             and w.refused is None
             and w.stopped_by is None
             and travelled[-1] == scene.intent.route[-1]
+            and can_cross(
+                scene.mover.profile,
+                scene.mover.rules,
+                w.cost_ft,
+                dash=scene.intent.dash,
+            )
             else travelled
         )
         if w.refused is not None or len(leaving) < 2:
@@ -912,12 +920,20 @@ class SpatialTurnService:
         label = way.label if way is not None and way.label else hop.via
         if way is not None and way.state not in (None, "open", "broken"):
             return replace(outcome, status="stopped", stopped_by=f"way:{label}")
+        assert scene.mover is not None  # noqa: S101 — the move was just walked
+        profile, rules = scene.mover.profile, scene.mover.rules
+        # The step through the way is a step like any other: it costs
+        # movement, and with too little left the mover stays beside the way.
+        if not can_cross(profile, rules, outcome.movement_spent_ft, dash=outcome.dash):
+            return replace(outcome, status="stopped", stopped_by=OUT_OF_MOVEMENT)
         token = truth.token(outcome.token_id)
         area = truth.area(hop.area)
         assert token is not None  # noqa: S101 — the move just walked it
         bare = token.model_copy(update={"square": None})
         return replace(
             outcome,
+            movement_spent_ft=outcome.movement_spent_ft + crossing_ft(profile, rules),
+            distance_ft=outcome.distance_ft + rules.square_ft,
             updates=(
                 *outcome.updates,
                 *_place(

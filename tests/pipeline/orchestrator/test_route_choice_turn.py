@@ -67,6 +67,19 @@ from tests.pipeline.rpg.test_weapon_attacks import _creature
 
 _HIDDEN = (fixture.HIDDEN_PIT, fixture.LURKER, fixture.SECRET_DOOR)
 
+#: The hero a square nearer the mill than the fixture puts it, so the
+#: route to either way and the step through it fit its 30-ft Speed (the step
+#: through the way costs movement: Codex round 8).
+_NEARER = MoveToken(
+    base_revision=0,
+    token_id=fixture.HERO,
+    route=tuple(coords.parse(q) for q in ("B5", "C4", "D4")),
+)
+
+
+def _near(truth: Snapshot) -> Snapshot:
+    return apply_all(truth, [_NEARER], current_revision=0, seed=fixture.SEED)
+
 
 def _refused(
     truth: Snapshot, update: RefineArea, seed: int
@@ -80,7 +93,7 @@ def _rig(session_factory: Any, snapshot: Snapshot, **kw: Any) -> _Rig:
 
 @pytest.fixture()
 def refused_two_ways(session_factory: Any) -> Any:
-    r = _rig(session_factory, fixture.build(two_ways=True), refiner=_refused)
+    r = _rig(session_factory, _near(fixture.build(two_ways=True)), refiner=_refused)
     yield r
     r.orch.close()
 
@@ -195,7 +208,12 @@ def test_ways_that_end_alike_settle_on_the_first(session_factory: Any) -> None:
     move and nothing is asked."""
     truth = apply_all(
         fixture.build(two_ways=True),
-        [SetFeatureState(base_revision=0, feature_id=fixture.MILL_DOOR, state="open")],
+        [
+            SetFeatureState(
+                base_revision=0, feature_id=fixture.MILL_DOOR, state="open"
+            ),
+            _NEARER,
+        ],
         current_revision=0,
         seed=fixture.SEED,
     )
@@ -279,7 +297,7 @@ def test_the_candidates_start_on_the_mover(refused_two_ways: _Rig) -> None:
     scene = r.spatial.prepare(r.story_id, "I head into the mill.")
     assert scene is not None and scene.route_choice is not None
     for c in scene.route_choice.candidates:
-        assert coords.label(c.route[0]) == "B5"
+        assert coords.label(c.route[0]) == "D4"
         mill = scene.player.area("mill")
         assert mill is not None and mill.contains(c.hop.crossing)
 
@@ -342,6 +360,7 @@ def test_a_coarse_hop_lands_in_the_area(session_factory: Any) -> None:
                 base_revision=0,
                 zone=Zone(zone_id=fixture.MILL_FLOOR, label="floor", area_id="mill"),
             ),
+            _NEARER,
         ],
         current_revision=0,
         seed=fixture.SEED,
@@ -380,6 +399,7 @@ def _hopped_in(session_factory: Any, refiner: Any) -> _Rig:
                 base_revision=0,
                 zone=Zone(zone_id=fixture.MILL_FLOOR, label="floor", area_id="mill"),
             ),
+            _NEARER,
         ],
         current_revision=0,
         seed=fixture.SEED,
@@ -718,7 +738,7 @@ def _asked(session_factory: Any) -> tuple[_Rig, _Asking, _Sequences]:
     asking, sequences = _Asking(), _Sequences()
     r = _rig(
         session_factory,
-        fixture.build(two_ways=True),
+        _near(fixture.build(two_ways=True)),
         refiner=_refused,
         adjudication=asking,
         sequences=sequences,
@@ -777,7 +797,7 @@ def test_the_announce_turn_asks_and_moves_nothing(session_factory: Any) -> None:
     asking, sequences = _Asking(), _Sequences()
     r = _rig(
         session_factory,
-        fixture.build(two_ways=True),
+        _near(fixture.build(two_ways=True)),
         refiner=_refused,
         adjudication=asking,
         sequences=sequences,
@@ -935,7 +955,8 @@ def test_ways_are_compared_on_each_creature_s_own_reach(
 ) -> None:
     """With the goblin at E3, both ways leave its 5-ft reach alike, so the
     first settles the move; a 10-ft reach is left by only one of them, so
-    the Sojourner is asked (Codex round 4)."""
+    the Sojourner is asked (Codex round 4). The hero dashes, as from B5
+    neither way and the step through it fits its Speed alone."""
     base = apply_all(
         fixture.build(two_ways=True),
         [SetFeatureState(base_revision=0, feature_id=fixture.MILL_DOOR, state="open")],
@@ -956,11 +977,11 @@ def test_ways_are_compared_on_each_creature_s_own_reach(
     )
     r = _rig(session_factory, truth, refiner=_refused)
     try:
-        settled = r.spatial.prepare(r.story_id, "I head into the mill.")
+        settled = r.spatial.prepare(r.story_id, "I dash into the mill.")
         assert settled is not None and settled.route_choice is None
         assert settled.intent is not None and settled.intent.coarse_hop is not None
         monkeypatch.setattr(r.spatial, "_reaches", lambda *_: {fixture.GOBLIN: (10,)})
-        asked = r.spatial.prepare(r.story_id, "I head into the mill.")
+        asked = r.spatial.prepare(r.story_id, "I dash into the mill.")
         assert asked is not None and asked.route_choice is not None
     finally:
         r.orch.close()
@@ -1037,5 +1058,92 @@ def test_a_later_pause_before_an_open_way_keeps_its_attack(
         paused, unreached = out.paused
         assert paused.paused_by == "second" and paused.hop == rest.hop
         assert unreached == ()
+    finally:
+        r.orch.close()
+
+
+@pytest.mark.parametrize(("spent", "through"), [(25, True), (30, False)])
+def test_the_step_through_the_way_costs_movement(
+    session_factory: Any, spent: int, through: bool
+) -> None:
+    """The step through an open way into the sketch is a step like any other
+    (Codex round 8): it costs a square's movement, and a mover with none
+    left stays beside the way, out of movement, with no attack as it would
+    have stepped through."""
+    from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
+
+    r, _ = _beside_the_door(session_factory)
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        assert scene.mover is not None and scene.intent.coarse_hop is not None
+        assert scene.mover.profile.walk_ft == 30
+        mover = replace(
+            scene.mover, profile=replace(scene.mover.profile, spent_ft=spent)
+        )
+        scene = replace(scene, mover=mover)
+        outcome = r.spatial.resolve(scene, dice=SystemRandomDiceService(1))
+        assert outcome is not None
+        if through:
+            assert outcome.status == "completed" and outcome.entered is not None
+            assert outcome.movement_spent_ft == 5
+            assert r.spatial.opportunities(scene) != ()
+        else:
+            assert outcome.status == "stopped"
+            assert outcome.stopped_by == "out_of_movement"
+            assert outcome.entered is None
+            assert coords.label(outcome.final_square) == "H5"
+            assert r.spatial.opportunities(scene) == ()
+        legs, left, _, _ = r.spatial.walk_on(scene, ((mover, None, ""),))
+        assert (legs[-1][1].entered is not None) is through
+        assert left == (1 if through else 0)
+    finally:
+        r.orch.close()
+
+
+def test_ways_are_compared_on_the_movement_left_for_the_step_through(
+    session_factory: Any,
+) -> None:
+    """Both ways open into the mill floor, and disengaging leaves nothing
+    else to tell them apart; but with 5 ft already spent only the mill door
+    leaves the movement for the step through it, so the Sojourner is asked
+    (Codex round 8)."""
+    from afterworlds.pipeline.rpg.route_choice import coarse_ways
+
+    truth = apply_all(
+        fixture.build(two_ways=True),
+        [
+            SetFeatureState(
+                base_revision=0, feature_id=fixture.MILL_DOOR, state="open"
+            ),
+            _NEARER,
+        ],
+        current_revision=0,
+        seed=fixture.SEED,
+    )
+    r = _rig(session_factory, truth, refiner=_refused)
+    try:
+        scene = r.spatial.prepare(r.story_id, "I disengage and head into the mill.")
+        assert scene is not None and scene.mover is not None
+        mill = scene.player.area("mill")
+        assert mill is not None
+        hero = scene.player.token(fixture.HERO)
+        assert hero is not None and hero.square is not None
+
+        def ways(spent: int) -> Any:
+            return coarse_ways(
+                scene.player,
+                replace(scene.mover.profile, spent_ft=spent),
+                scene.mover.rules,
+                (hero.square,),
+                mill,
+                dash=False,
+                disengage=True,
+                source="words",
+                revision=scene.revision.revision,
+            )
+
+        assert ways(0).choice is None
+        assert ways(5).choice is not None
     finally:
         r.orch.close()

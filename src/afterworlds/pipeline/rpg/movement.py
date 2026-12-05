@@ -473,6 +473,26 @@ class CoarseHop:
     passable: bool = True
 
 
+def crossing_ft(profile: MoverProfile, rules: MovementRules) -> int:
+    """What the step through a coarse hop's way costs: one square on foot,
+    crawled at crawling's cost (``glossary.prone › restricted_movement``).
+    The record grids nothing past the way, so nothing else is priced."""
+    crawl = rules.crawl_extra_per_ft if profile.crawling else 0
+    return rules.square_ft * (1 + crawl)
+
+
+def can_cross(
+    profile: MoverProfile, rules: MovementRules, walked_ft: int, *, dash: bool
+) -> bool:
+    """Whether the mover has the movement left, after *walked_ft* of the
+    gridded route on top of what it already spent this turn, for the step
+    through a coarse hop's way (issue #211). It is taken on foot, so it
+    counts against the mover's Speed, plus Dash's extra movement."""
+    extra = profile.dash_ft if dash else 0
+    total = profile.spent_ft + walked_ft + crossing_ft(profile, rules)
+    return total <= profile.walk_ft + extra
+
+
 @dataclass(frozen=True)
 class MoveIntent:
     route: tuple[Square, ...]
@@ -1760,6 +1780,8 @@ __all__ = [
     "Walk",
     "WordsRoute",
     "allowance",
+    "can_cross",
+    "crossing_ft",
     "explored_after",
     "is_door",
     "load_rules",

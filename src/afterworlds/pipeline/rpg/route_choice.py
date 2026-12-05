@@ -45,6 +45,7 @@ from afterworlds.pipeline.rpg.movement import (
     MoveIntent,
     MovementRules,
     MoverProfile,
+    can_cross,
     route_through,
     walk,
 )
@@ -351,18 +352,18 @@ def _outcome(
             coarse_hop=None,
         ),
     )
-    ends = (
+    # Through the way only if the step through it fits the movement left;
+    # otherwise the mover stays beside the way, as at a shut one.
+    through = candidate.hop.passable and (
+        w.refused is not None or can_cross(profile, rules, w.cost_ft, dash=dash)
+    )
+    ends: tuple[str, str] = (
         ("area", candidate.hop.zone)
-        if candidate.hop.passable
-        else (
-            "way",
-            candidate.hop.via,
-        )
+        if through
+        else ("way" if not candidate.hop.passable else "short", candidate.hop.via)
     )
     travelled = (
-        (*candidate.route, candidate.hop.crossing)
-        if candidate.hop.passable
-        else candidate.route
+        (*candidate.route, candidate.hop.crossing) if through else candidate.route
     )
     pits = frozenset(
         p.pit_id for s in candidate.route if (p := player.pit_at(s)) is not None
