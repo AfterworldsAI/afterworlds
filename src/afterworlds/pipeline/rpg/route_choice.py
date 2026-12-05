@@ -26,17 +26,15 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from afterworlds.mapper import coords
-from afterworlds.mapper.geometry import chebyshev
 from afterworlds.mapper.models import (
     Area,
     RefineArea,
     Snapshot,
     Square,
-    token_squares,
 )
 from afterworlds.mapper.refine import refine_attempts
 from afterworlds.models.rpg import PlayerRoute
@@ -50,6 +48,7 @@ from afterworlds.pipeline.rpg.movement import (
     route_through,
     walk,
 )
+from afterworlds.pipeline.rpg.reactions import DEFAULT_REACH_FT, leaves_reach
 
 #: ``(truth, update, seed) -> (refined, update that worked, reasons)``.
 Refiner = Callable[
@@ -261,9 +260,12 @@ def coarse_ways(
     disengage: bool,
     source: str,
     revision: int,
+    reaches: Mapping[str, tuple[int, ...]] | None = None,
 ) -> Settled:
     """The move into *area* on coarse facts, judged on *player*: settled,
-    a choice for the Sojourner, or held with a player-safe reason."""
+    a choice for the Sojourner, or held with a player-safe reason.
+    *reaches* gives each creature's Opportunity Attack reaches in feet, by
+    token; one not given is taken to have the 5-ft default."""
     mover = player.token(profile.token_id)
     if mover is None or mover.square is None:
         return Settled(held=NO_WAY)
@@ -300,7 +302,13 @@ def coarse_ways(
             via_label=label,
         )
         key = _outcome(
-            player, profile, rules, candidate, dash=dash, disengage=disengage
+            player,
+            profile,
+            rules,
+            candidate,
+            dash=dash,
+            disengage=disengage,
+            reaches=reaches or {},
         )
         candidates.append((candidate, key))
     first = candidates[0][0]
@@ -328,6 +336,7 @@ def _outcome(
     *,
     dash: bool,
     disengage: bool,
+    reaches: Mapping[str, tuple[int, ...]],
 ) -> tuple[object, ...]:
     """What the Sojourner could know of a candidate's outcome: where it ends,
     whether it can be walked with the movement left, the reaches it leaves
@@ -358,7 +367,12 @@ def _outcome(
     pits = frozenset(
         p.pit_id for s in candidate.route if (p := player.pit_at(s)) is not None
     )
-    return (ends, w.refused, _reaches_left(player, profile, travelled, disengage), pits)
+    return (
+        ends,
+        w.refused,
+        _reaches_left(player, profile, travelled, disengage, reaches),
+        pits,
+    )
 
 
 def _reaches_left(
@@ -366,27 +380,23 @@ def _reaches_left(
     profile: MoverProfile,
     travelled: tuple[Square, ...],
     disengage: bool,
-) -> frozenset[str]:
-    """The creatures the Sojourner sees whose 5-ft reach the route leaves."""
+    reaches: Mapping[str, tuple[int, ...]],
+) -> frozenset[tuple[str, int]]:
+    """The reaches of creatures the Sojourner sees that the route leaves, by
+    token and reach: each creature's own Opportunity Attack reaches, measured
+    from every square of both footprints as the reaction checks measure."""
     if disengage:
         return frozenset()
     mover = player.token(profile.token_id)
     if mover is None:
         return frozenset()
-    out: set[str] = set()
+    out: set[tuple[str, int]] = set()
     for t in player.tokens:
         if t.token_id == mover.token_id or t.side == mover.side or t.square is None:
             continue
-        near = token_squares(t)
-
-        def within(s: Square, near: list[Square] = near) -> bool:
-            return any(chebyshev(s, n) <= 1 for n in near)
-
-        if any(
-            within(travelled[i]) and not within(travelled[i + 1])
-            for i in range(len(travelled) - 1)
-        ):
-            out.add(t.token_id)
+        for reach_ft in reaches.get(t.token_id, (DEFAULT_REACH_FT,)):
+            if leaves_reach(travelled, mover, t, reach_ft):
+                out.add((t.token_id, reach_ft))
     return frozenset(out)
 
 

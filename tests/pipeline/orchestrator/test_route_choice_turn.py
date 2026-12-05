@@ -916,3 +916,51 @@ def test_a_trigger_before_an_open_way_is_not_the_move_s_last() -> None:
     assert _ends(replace(rest, hop={**hop, "passable": True})) == frozenset()
     shut = replace(rest, hop={**hop, "passable": False})
     assert _ends(shut) == frozenset({"late"})
+
+
+def test_ways_are_compared_on_each_creature_s_own_reach(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the goblin at E3, both ways leave its 5-ft reach alike, so the
+    first settles the move; a 10-ft reach is left by only one of them, so
+    the Sojourner is asked (Codex round 4)."""
+    base = apply_all(
+        fixture.build(two_ways=True),
+        [SetFeatureState(base_revision=0, feature_id=fixture.MILL_DOOR, state="open")],
+        current_revision=0,
+        seed=fixture.SEED,
+    )
+    truth = base.model_copy(
+        update={
+            "tokens": tuple(
+                (
+                    t.model_copy(update={"square": coords.parse("E3")})
+                    if t.token_id == fixture.GOBLIN
+                    else t
+                )
+                for t in base.tokens
+            )
+        }
+    )
+    r = _rig(session_factory, truth, refiner=_refused)
+    try:
+        settled = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert settled is not None and settled.route_choice is None
+        assert settled.intent is not None and settled.intent.coarse_hop is not None
+        monkeypatch.setattr(r.spatial, "_reaches", lambda *_: {fixture.GOBLIN: (10,)})
+        asked = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert asked is not None and asked.route_choice is not None
+    finally:
+        r.orch.close()
+
+
+def test_the_reaches_compared_are_the_creatures_own(session_factory: Any) -> None:
+    """In an encounter, each creature the Sojourner sees is compared on the
+    reaches of the attacks it could make an Opportunity Attack with."""
+    r, _ = _beside_the_door(session_factory)
+    try:
+        scene = r.spatial.prepare(r.story_id, "I look around.")
+        assert scene is not None
+        assert r.spatial._reaches(r.story_id, scene.player) == {fixture.GOBLIN: (5,)}
+    finally:
+        r.orch.close()

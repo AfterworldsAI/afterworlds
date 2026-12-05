@@ -120,6 +120,7 @@ from afterworlds.pipeline.rpg.reactions import (
     OpportunityTrigger,
     can_shut,
     creature_tokens,
+    eligible_reaches,
     entries_into,
     gap_ft,
     in_order,
@@ -578,6 +579,7 @@ class SpatialTurnService:
             disengage=words.disengage,
             source="words",
             revision=base,
+            reaches=self._reaches(record.story_id, player),
         )
         return SceneTurn(
             record,
@@ -678,6 +680,29 @@ class SpatialTurnService:
         )
 
     # -- adjudication and staging ----------------------------------------------
+
+    def _reaches(
+        self, story_id: UUID, player: Snapshot
+    ) -> dict[str, tuple[int, ...]] | None:
+        """The Opportunity Attack reaches, in feet, of each creature in the
+        encounter that the Sojourner sees, by token, for comparing ways into
+        a sketched area; ``None`` outside an encounter or with no reader."""
+        if self._coordination_reader is None or self._subject_loader is None:
+            return None
+        document = self._coordination_reader(story_id)
+        if document.encounter is None:
+            return None
+        order = {e.subject for e in document.encounter.order}
+        out: dict[str, tuple[int, ...]] = {}
+        for token_id, ref in creature_tokens(player).items():
+            if ref not in order:
+                continue
+            read = self._subject_loader(
+                story_id, SubjectRef(kind="creature", subject_id=ref.subject_id)
+            )
+            if isinstance(read, TurnCreature):
+                out[token_id] = tuple(sorted(set(eligible_reaches(read))))
+        return out
 
     def opportunities(self, scene: SceneTurn) -> tuple[OpportunityTrigger, ...]:
         """The Opportunity Attacks the intended move triggers (issue #211
