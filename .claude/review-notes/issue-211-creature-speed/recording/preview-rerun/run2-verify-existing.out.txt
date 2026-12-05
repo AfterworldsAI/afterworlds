@@ -1,0 +1,301 @@
+verified existing construction 21 s
+preserved 54 s
+control changed_speed_figure 3 True
+control hover_on_a_walking_speed 5 True
+control two_conditions_variant_and_spell_level 4 True
+control same_mode_twice_in_one_form 2 True
+control gamemaster_choice_of_one_speed 2 True
+control speed_on_a_non_creature_component 2 True
+control shape_shift_speed_claimed_primary_on_the_sibling_span 1 True
+native 753 s
+{
+ "label": "SIMULATION - review-only native preview; not an Owner acceptance",
+ "afterworlds_file": "D:\\AI\\Claude\\issue-211-c10-recording\\afterworlds\\src\\afterworlds\\__init__.py",
+ "builder_sha256": "b171346ce856e0dbcff45b2ac8798eaa79b82809eb225dd393f307b031f05c20",
+ "private_inputs": {
+  "root": "..\\c10-native-work\\inputs",
+  "proposals": {
+   "animals": [
+    "animals-C9-PROPOSAL.json",
+    "c3dbcc7184f9167b356ec39bee9afbdb0c8bf22822f54d7951878f311275bc37"
+   ],
+   "magic-items": [
+    "magic-items-C9-PROPOSAL.json",
+    "5255c82699780573c27905898720666d930abaf7d98f41e3524ea011a0e44168"
+   ],
+   "monsters": [
+    "monsters-C9-PROPOSAL.json",
+    "5b726871e6aa5b64120a1c01d33cd20764b6937e4ecce99102bac7a6456000a0"
+   ],
+   "spell-descriptions": [
+    "spell-descriptions-C9-PROPOSAL.json",
+    "48f1ba1291c2cba7aacc99e80a5552e49249467f9c6bf85c65cf2f64d4650848"
+   ]
+  },
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9",
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "scripts": {
+   "common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+   "excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3"
+  }
+ },
+ "touched_batches": [
+  "animals",
+  "magic-items",
+  "monsters",
+  "spell-descriptions"
+ ],
+ "counts": {
+  "speed_facts": 606,
+  "profiles": 336,
+  "by_mode": {
+   "burrow": 21,
+   "climb": 55,
+   "fly": 116,
+   "swim": 65,
+   "walk": 349
+  },
+  "by_schema_23_field": {
+   "hover": 18,
+   "form": 21,
+   "variant": 1,
+   "minimum_spell_level": 1,
+   "gamemaster_choice": 2
+  },
+  "special_speeds": 42
+ },
+ "preview_sha256": "b8dd7a3a51b8e22dcb78da3e1b265f03c87caff3b9a262c190f84ae7fdcf36b7",
+ "preview_bytes": 45391417,
+ "oracle_identity": "ae38e83c8718ee88cd4c2644d1b00f7e9b723cfa84d8e32c04b35fac39b2c0f6",
+ "schema": [
+  "5d-representation-schema-23",
+  "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"
+ ],
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23"
+ ],
+ "successor_lift": {
+  "lift_ids": [
+   "5d-lift-schema-22-to-23"
+  ],
+  "representation_unchanged": true,
+  "verify_lift": {
+   "lift_id": "5d-lift-schema-22-to-23",
+   "from": [
+    "5d-representation-schema-22",
+    "b073cd4f429631826efd628ed164a5ad680050c7e957e74680777922affb414f"
+   ],
+   "to": [
+    "5d-representation-schema-23",
+    "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"
+   ],
+   "verified_collections": [
+    "components",
+    "prose_bindings",
+    "provenance",
+    "records",
+    "references",
+    "relationships"
+   ]
+  }
+ },
+ "native": {
+  "validate_candidate_findings": [],
+  "validate_candidate_seconds": 18,
+  "malformed_variants_refused": {
+   "changed_speed_figure": [
+    "provenance fact['monsters.goblins.goblin_warrior', 'goblin_warrior', '7a0e4c5fa67ecae7']: claim for an undeclared element"
+   ],
+   "hover_on_a_walking_speed": [
+    "component monsters.goblins.goblin_warrior/goblin_warrior: a walk speed carries hover",
+    "component monsters.goblins.goblin_warrior/goblin_warrior: a walk speed carries hover"
+   ],
+   "two_conditions_variant_and_spell_level": [
+    "component spells.giant_insect.giant_insect/giant_insect: at most one of form, variant, minimum_spell_level and gamemaster_choice",
+    "component spells.giant_insect.giant_insect/giant_insect: at most one of form, variant, minimum_spell_level and gamemaster_choice"
+   ],
+   "same_mode_twice_in_one_form": [
+    "component monsters.imp.imp/imp: states a speed mode twice in one scope ('rat', None, None, False): ['walk', 'walk']"
+   ],
+   "gamemaster_choice_of_one_speed": [
+    "component animals.swarm_of_insects/swarm_of_insects: a GameMaster's choice of speed offers at least two speeds"
+   ],
+   "speed_on_a_non_creature_component": [
+    "component equipment.weapons.finesse/finesse: creature_speed sits only on a creature profile (a creature record's component carrying creature_size)"
+   ],
+   "shape_shift_speed_claimed_primary_on_the_sibling_span": [
+    "span d5961109-1252-5ed4-bb1c-65f73811b17e: conflicting primary claims by [\"['monsters.imp.imp', 'actions', '633ac39f-2d39-592d-8f1d-8fc97eba7d06', 'd5961109-1252-5ed4-bb1c-65f73811b17e', 'no_identified_structured_use']\", \"['monsters.imp.imp', 'imp', '1161e8d417e2e3fa']\"]"
+   ]
+  },
+  "malformed_variants_all_findings": {
+   "changed_speed_figure": {
+    "findings": 3,
+    "first": [
+     "review unit monsters/goblins.goblin_warrior: expected rule monsters.goblins.goblin_warrior/goblin_warrior requires fact family 'creature_speed' read from ['81466ea9-143c-5076-863d-15bf768acbd1'], and the component carries no fact of that family read from there",
+     "provenance fact['monsters.goblins.goblin_warrior', 'goblin_warrior', '7a0e4c5fa67ecae7']: claim for an undeclared element",
+     "fact ['monsters.goblins.goblin_warrior', 'goblin_warrior', '7019836dcaf4d315']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "hover_on_a_walking_speed": {
+    "findings": 5,
+    "first": [
+     "component monsters.goblins.goblin_warrior/goblin_warrior: a walk speed carries hover",
+     "review unit monsters/goblins.goblin_warrior: expected rule monsters.goblins.goblin_warrior/goblin_warrior requires fact family 'creature_speed' read from ['81466ea9-143c-5076-863d-15bf768acbd1'], and the component carries no fact of that family read from there",
+     "component monsters.goblins.goblin_warrior/goblin_warrior: a walk speed carries hover"
+    ]
+   },
+   "two_conditions_variant_and_spell_level": {
+    "findings": 4,
+    "first": [
+     "component spells.giant_insect.giant_insect/giant_insect: at most one of form, variant, minimum_spell_level and gamemaster_choice",
+     "component spells.giant_insect.giant_insect/giant_insect: at most one of form, variant, minimum_spell_level and gamemaster_choice",
+     "provenance fact['spells.giant_insect.giant_insect', 'giant_insect', '0c0379c62737e579']: claim for an undeclared element"
+    ]
+   },
+   "same_mode_twice_in_one_form": {
+    "findings": 2,
+    "first": [
+     "fact ['monsters.imp.imp', 'imp', '5cbebc1464cec37a']: no provenance to a 5c leaf subspan",
+     "component monsters.imp.imp/imp: states a speed mode twice in one scope ('rat', None, None, False): ['walk', 'walk']"
+    ]
+   },
+   "gamemaster_choice_of_one_speed": {
+    "findings": 2,
+    "first": [
+     "provenance fact['animals.swarm_of_insects', 'swarm_of_insects', '5d2b20a744c78d55']: claim for an undeclared element",
+     "component animals.swarm_of_insects/swarm_of_insects: a GameMaster's choice of speed offers at least two speeds"
+    ]
+   },
+   "speed_on_a_non_creature_component": {
+    "findings": 2,
+    "first": [
+     "fact ['equipment.weapons.finesse', 'finesse', '7a0e4c5fa67ecae7']: no provenance to a 5c leaf subspan",
+     "component equipment.weapons.finesse/finesse: creature_speed sits only on a creature profile (a creature record's component carrying creature_size)"
+    ]
+   },
+   "shape_shift_speed_claimed_primary_on_the_sibling_span": {
+    "findings": 1,
+    "first": [
+     "span d5961109-1252-5ed4-bb1c-65f73811b17e: conflicting primary claims by [\"['monsters.imp.imp', 'actions', '633ac39f-2d39-592d-8f1d-8fc97eba7d06', 'd5961109-1252-5ed4-bb1c-65f73811b17e', 'no_identified_structured_use']\", \"['monsters.imp.imp', 'imp', '1161e8d417e2e3fa']\"]"
+    ]
+   }
+  },
+  "schema_22_declaration": {
+   "special_speed_facts": 42,
+   "hover_facts": 18,
+   "hover_fact_refused_under_22": [
+    "hover: declares schema '5d-representation-schema-22', which has no 'hover' key \u2014 that arrived with 5d-representation-schema-23; refusing to omit meaning-bearing data to reproduce a legacy identity"
+   ],
+   "every_special_fact_refused_under_22": true,
+   "every_special_fact_admitted_under_23": true,
+   "preview_declared_at_22_violations": 43,
+   "preview_declared_at_22_first": [
+    "components[2402].facts[9].minimum_spell_level: declares schema '5d-representation-schema-22', which has no 'minimum_spell_level' key \u2014 that arrived with 5d-representation-schema-23; refusing to omit meaning-bearing data to reproduce a legacy identity",
+    "components[2405].facts[10].form: declares schema '5d-representation-schema-22', which has no 'form' key \u2014 that arrived with 5d-representation-schema-23; refusing to omit meaning-bearing data to reproduce a legacy identity"
+   ],
+   "preview_declared_at_23_violations": 0
+  },
+  "preview_reconstruction_clean": true,
+  "successor_lifted_reconstruction_clean": true,
+  "projection": "7670c4b3-6ec0-51a7-b4c4-481858459af5",
+  "payload_hash": "618a06684cb32bcb6df14998d3f2992bb37d45cd325d8d45b1e55941192c427b",
+  "successor_lifted_projection": "5ca51708-bc6c-570d-a1d3-87d324225a02",
+  "successor_lifted_payload_hash": "19c61a0f3a06a862b20d9bf7a38bf812ca28f70464f220b44ae02bcfe8a839fe",
+  "own_gate_passed": true,
+  "own_gate_failures": [],
+  "successor_refused_against_preview": true,
+  "preview_refused_against_successor": true
+ },
+ "sequencing": {
+  "production_selection_is_still_c9_at_schema_22": true,
+  "preview_not_in_committed_oracles": true,
+  "c9_declares_schema_22_under_a_schema_23_build": true,
+  "c9_as_committed": {
+   "projection": "3703faf5-8b51-5c3f-b28c-b378b005f7bf",
+   "equals_certified_release": true,
+   "certify": {
+    "begin_turn": "certified",
+    "close_door": "certified",
+    "contest": "missing_authority",
+    "creature_attack": "certified",
+    "creature_move": "certified",
+    "creature_save_effect": "certified",
+    "creature_species": "certified",
+    "death_saving_throw": "certified",
+    "decline_reaction": "certified",
+    "difficulty_check": "certified",
+    "end_encounter": "certified",
+    "end_turn": "certified",
+    "fixed_dc_check": "certified",
+    "initiative": "certified",
+    "knockout_recovery": "certified",
+    "leave_encounter": "certified",
+    "ready": "certified",
+    "stabilize": "certified",
+    "stable_recovery": "certified",
+    "start_encounter": "certified",
+    "tool_check": "certified",
+    "weapon_attack": "certified"
+   }
+  },
+  "preview": {
+   "projection": "7670c4b3-6ec0-51a7-b4c4-481858459af5",
+   "equals_certified_release": false,
+   "certify": {
+    "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
+    "contest": "incompatible_certification",
+    "creature_attack": "incompatible_certification",
+    "creature_move": "incompatible_certification",
+    "creature_save_effect": "incompatible_certification",
+    "creature_species": "incompatible_certification",
+    "death_saving_throw": "incompatible_certification",
+    "decline_reaction": "incompatible_certification",
+    "difficulty_check": "incompatible_certification",
+    "end_encounter": "incompatible_certification",
+    "end_turn": "incompatible_certification",
+    "fixed_dc_check": "incompatible_certification",
+    "initiative": "incompatible_certification",
+    "knockout_recovery": "incompatible_certification",
+    "leave_encounter": "incompatible_certification",
+    "ready": "incompatible_certification",
+    "stabilize": "incompatible_certification",
+    "stable_recovery": "incompatible_certification",
+    "start_encounter": "incompatible_certification",
+    "tool_check": "incompatible_certification",
+    "weapon_attack": "incompatible_certification"
+   }
+  }
+ },
+ "deterministic_twice": true,
+ "verified_existing": {
+  "constructed_sha256": {
+   "srd-5-2-1-corpus-8781d4e0-a3b-c10-PREVIEW.json": "b8dd7a3a51b8e22dcb78da3e1b265f03c87caff3b9a262c190f84ae7fdcf36b7",
+   "animals-C10-PROPOSAL.json": "c9e9c90b65b50914d1c59706aa06d694bef7484fa32f02440bb9bb4a8ea6b665",
+   "magic-items-C10-PROPOSAL.json": "0d1e5df71af2f954556acb20a552b7b0fd3b64299db86a9e1d0aea8c283568c3",
+   "monsters-C10-PROPOSAL.json": "4aa791847cb33d9909d9b558c37c6157199e6ff0c74fdec4814a18eaa3fa04c6",
+   "spell-descriptions-C10-PROPOSAL.json": "bfca393667f054dc30594c7a58a7da919f58295ae09ab575b6e78f1e163d3019"
+  },
+  "proposals_rederived_identical": true,
+  "acceptance_chain_rerun": false
+ },
+ "pins_after": true,
+ "run": {
+  "pid": 16592,
+  "started_utc": "2026-12-04T01:07:34Z",
+  "seconds": 754,
+  "argv": [
+   "--inputs",
+   "../c10-native-work/inputs",
+   "--verify-existing"
+  ]
+ }
+}
+ALL PROOFS PASSED 754 s

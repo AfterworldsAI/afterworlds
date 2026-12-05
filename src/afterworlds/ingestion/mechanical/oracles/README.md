@@ -13,7 +13,22 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json`** (SHA-256 `01729b53…ec7b`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c10.json`** (SHA-256 `ebaf532c…59d3`)
+— the #211 C10 successor for the same official-order release at representation
+schema 23 (`22c9ba0a…5461`, registered lift `5d-lift-schema-22-to-23`), oracle
+identity `ae38e83c…c0f6`, projection `7670c4b3-6ec0-51a7-b4c4-481858459af5`. On
+3 December 2026 the Owner accepted the creature Speed update (the review copy
+at `b35f846`, including the succubus reading). `.claude/review-notes/issue-211-creature-speed/recording/
+record_successor.py` recorded it natively on the C9 successor: the four touched
+batches (spell-descriptions, magic-items, monsters, animals) were excised and
+their exact accepted C10 proposals accepted in their place, adding 606
+`creature_speed` facts across 336 creature profiles. Only those batches'
+reviewer, time and rule differ from the reviewed preview (`b8dd7a3a…`, a
+simulation, preserved); the other twenty batches' rows equal C9's. Record:
+`.claude/review-notes/issue-211-creature-speed/recording/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json`** (SHA-256
+`01729b53…ec7b`). What follows describes it as it was accepted
 — the CRD Issue 15b C9 successor for the same official-order release at
 representation schema 22 (`b073cd4f…414f`, registered lift
 `5d-lift-schema-21-to-22`), oracle identity `924321df…ab0c`, projection

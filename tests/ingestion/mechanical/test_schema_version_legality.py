@@ -251,7 +251,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_20_VERSION,
     SCHEMA_21_HASH,
     SCHEMA_21_VERSION,
+    SCHEMA_22_HASH,
     SCHEMA_22_VERSION,
+    SCHEMA_23_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -956,6 +958,22 @@ SCHEMA_22_ONLY = [
 ]
 
 
+#: Schema 23 (#211 M2b3c, raw candidate C10): five fields on the accepted
+#: creature_speed family, one exemplar each, as the candidate types them.
+SCHEMA_23_ONLY = [
+    pytest.param(
+        fact_from_payload({"family": "creature_speed", **p}), id=f"creature-speed-{k}"
+    )
+    for k, p in (
+        ("hover", {"mode": "fly", "feet": 90, "hover": True}),
+        ("form", {"mode": "walk", "feet": 40, "form": "wolf"}),
+        ("variant", {"mode": "fly", "feet": 40, "variant": "wasp"}),
+        ("spell-level", {"mode": "fly", "feet": 60, "minimum_spell_level": 4}),
+        ("choice", {"mode": "climb", "feet": 20, "gamemaster_choice": True}),
+    )
+]
+
+
 # ---------------------------------------------------------------------------
 # The contract, driven from the manifest rather than from a hand-written list
 # ---------------------------------------------------------------------------
@@ -1309,6 +1327,17 @@ def test_schema_21_refuses_every_schema_22_only_family(obj: object) -> None:
 @pytest.mark.parametrize("obj", [*SCHEMA_22_ONLY, *SCHEMA_21_ONLY, *SCHEMA_20_ONLY])
 def test_schema_22_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
     assert post_schema_3_violations(obj, SCHEMA_22_VERSION) == []
+
+
+@pytest.mark.parametrize("obj", SCHEMA_23_ONLY)
+def test_schema_22_refuses_every_schema_23_only_field(obj: object) -> None:
+    """Schema 22 cannot state hover or a condition on a creature speed (#211)."""
+    assert post_schema_3_violations(obj, SCHEMA_22_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_23_ONLY, *SCHEMA_22_ONLY, *SCHEMA_21_ONLY])
+def test_schema_23_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_23_VERSION) == []
 
 
 def test_schema_16_leaves_every_pre_existing_relationship_kind_readable() -> None:
@@ -1799,7 +1828,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         # 12, schema 12 at schema 13, schema 13 at schema 14, schema 14 at
         # schema 15, schema 15 at schema 16, schema 16 at schema 17 and schema
         # 17 at schema 18, schema 18 at schema 19, schema 19 at schema 20,
-        # schema 20 at schema 21, and schema 21 at schema 22.
+        # schema 20 at schema 21, schema 21 at schema 22, and schema 22 at
+        # schema 23.
         # The
         # rule is the registry, not a list of versions somebody kept up to date.
         (SCHEMA_5_VERSION, SCHEMA_5_HASH),
@@ -1819,6 +1849,7 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_19_VERSION, SCHEMA_19_HASH),
         (SCHEMA_20_VERSION, SCHEMA_20_HASH),
         (SCHEMA_21_VERSION, SCHEMA_21_HASH),
+        (SCHEMA_22_VERSION, SCHEMA_22_HASH),
     }
 
 

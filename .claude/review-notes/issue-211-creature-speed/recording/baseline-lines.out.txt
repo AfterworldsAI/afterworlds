@@ -1,0 +1,5 @@
+0 added, 1 line numbers moved: src\afterworlds\ingestion\mechanical\oracle.py
+0 added, 2 line numbers moved: src\afterworlds\ingestion\mechanical\schema_lift.py
+0 added, 3 line numbers moved: tests\ingestion\mechanical\data\bounded_oracle.json
+0 added, 25 line numbers moved: tests\ingestion\mechanical\test_committed_accepted_authority.py
+added 0 entries

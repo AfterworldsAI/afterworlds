@@ -37,7 +37,7 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import ReactionRef, ResolvedAdjudicationRecord, SubjectRef
 from afterworlds.pipeline.orchestrator import PipelineDisposition
-from afterworlds.pipeline.rpg import creature_moves, reactions
+from afterworlds.pipeline.rpg import reactions
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.sequence import Delivery
 from afterworlds.services.dnd5e_state import coordination
@@ -55,7 +55,6 @@ from tests.pipeline.orchestrator.test_opportunity_attack_turn import (
     _Sequences,
 )
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig, _Rig
-from tests.pipeline.rpg.test_creature_moves import _with_walk
 from tests.pipeline.rpg.test_reactions import GOBLIN_TEMPLATE
 from tests.pipeline.rpg.test_weapon_attacks import CLUB, _creature, hands_for
 from tests.rpg_characters import srd_character
@@ -153,7 +152,6 @@ def _setup(
 
 @pytest.fixture()
 def club(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
     response = ReadyResponse(kind="attack", weapon_item_id=CLUB.item_id)
     rig, adjudication, sequences, goblin = _setup(
         session_factory, monkeypatch, response
@@ -165,7 +163,6 @@ def club(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
 @pytest.fixture()
 def club_far_and_near(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     """The club readied for E7, out of its reach from B5, and C5, in it."""
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
     response = ReadyResponse(kind="attack", weapon_item_id=CLUB.item_id)
     rig, adjudication, sequences, goblin = _setup(
         session_factory, monkeypatch, response, ("E7", "C5")
@@ -182,7 +179,6 @@ NORTH_DOOR = "north-door"
 @pytest.fixture()
 def club_before_a_door(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     """The club readied for C5, with a closed door north of C5."""
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
     response = ReadyResponse(kind="attack", weapon_item_id=CLUB.item_id)
     door = Feature(
         feature_id=NORTH_DOOR,
@@ -203,7 +199,6 @@ def club_before_a_door(session_factory: Any, monkeypatch: pytest.MonkeyPatch) ->
 @pytest.fixture()
 def gate_behind_an_ally(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     """The gate readied for D5, where another goblin stands."""
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
     response = ReadyResponse(kind="close_door", door_id=GATE)
     ally = Token(
         token_id="ally",
@@ -222,7 +217,6 @@ def gate_behind_an_ally(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -
 
 @pytest.fixture()
 def gate(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
     response = ReadyResponse(kind="close_door", door_id=GATE)
     rig, adjudication, sequences, goblin = _setup(
         session_factory, monkeypatch, response

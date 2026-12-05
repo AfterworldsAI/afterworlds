@@ -45,6 +45,7 @@ from afterworlds.ingestion.mechanical.representation import (
     ComponentDraft,
     CreatureSizeFact,
     CreatureSkillsFact,
+    CreatureSpeedFact,
     CreatureTypeFact,
     FactFamily,
     ProseBindingDraft,
@@ -1158,6 +1159,57 @@ def _validate_summoned_creature_types(draft: RepresentationDraft) -> list[str]:
     return findings
 
 
+def _validate_creature_speeds(draft: RepresentationDraft) -> list[str]:
+    """``creature_speed`` facts sit only on a creature profile, one per mode in
+    each scope, and a GameMaster's choice offers at least two speeds.
+
+    Schema 23 (#211 M2b3c). A creature profile is a component of a
+    ``creature`` record carrying ``creature_size``, on the ``creature_skills``
+    terms. A scope is the speeds that apply together: the true form (no
+    condition), each named form, each variant, each least spell level, and the
+    GameMaster's choice set. Within one scope a mode is stated at most once.
+    Only structurally admitted facts are read; a refused fact, or a component
+    whose ``creature_size`` is refused, is not judged (each refusal stays the
+    finding).
+    """
+    kinds = {r.semantic_key: r.kind for r in draft.records}
+    findings: list[str] = []
+    for component in draft.components:
+        facts = (*component.facts, *(f for o in component.options for f in o.facts))
+        sizes = [f for f in facts if type(f) is CreatureSizeFact]
+        if any(fact_invariant_violations(f) for f in sizes):
+            continue  # its own refusal is the finding
+        speeds = [
+            f
+            for f in facts
+            if type(f) is CreatureSpeedFact and not fact_invariant_violations(f)
+        ]
+        if not speeds:
+            continue
+        where = f"component {component.record_key}/{component.semantic_key}"
+        if kinds.get(component.record_key) is not RecordKind.CREATURE or not sizes:
+            findings.append(
+                f"{where}: creature_speed sits only on a creature profile (a "
+                "creature record's component carrying creature_size)"
+            )
+        scopes: dict[tuple[object, ...], list[str]] = {}
+        for f in speeds:
+            key = (f.form, f.variant, f.minimum_spell_level, f.gamemaster_choice)
+            scopes.setdefault(key, []).append(f.mode.value)
+        for scope, modes in sorted(scopes.items(), key=lambda kv: repr(kv[0])):
+            if len(modes) != len(set(modes)):
+                findings.append(
+                    f"{where}: states a speed mode twice in one scope "
+                    f"{scope!r}: {sorted(modes)}"
+                )
+        choices = [f for f in speeds if f.gamemaster_choice]
+        if len(choices) == 1:
+            findings.append(
+                f"{where}: a GameMaster's choice of speed offers at least two " "speeds"
+            )
+    return findings
+
+
 def _validate_creature_skills(draft: RepresentationDraft) -> list[str]:
     """A ``creature_skills`` fact sits only on a creature profile, at most once.
 
@@ -1227,4 +1279,5 @@ def validate_representation(
     findings.extend(_validate_ammunition_supplies(draft))
     findings.extend(_validate_summoned_creature_types(draft))
     findings.extend(_validate_creature_skills(draft))
+    findings.extend(_validate_creature_speeds(draft))
     return tuple(findings)

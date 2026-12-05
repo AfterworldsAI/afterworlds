@@ -30,7 +30,7 @@ from afterworlds.models.dnd5e_state import InitiativeEntry, SubjectReference
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import ReactionRef, ResolvedAdjudicationRecord, SubjectRef
 from afterworlds.pipeline.orchestrator import PipelineDisposition
-from afterworlds.pipeline.rpg import creature_moves, reactions
+from afterworlds.pipeline.rpg import reactions
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.sequence import Delivery
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
@@ -45,7 +45,6 @@ from tests.pipeline.orchestrator.test_opportunity_attack_turn import (
 )
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig, _Rig
 from tests.pipeline.rpg.test_adjudication_service import _FakeProvider
-from tests.pipeline.rpg.test_creature_moves import _with_walk
 from tests.pipeline.rpg.test_reactions import GOBLIN_TEMPLATE
 from tests.pipeline.rpg.test_weapon_attacks import CLUB, _creature, hands_for
 from tests.rpg_characters import srd_character
@@ -163,7 +162,6 @@ def _setup(
 
 @pytest.fixture()
 def yard(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_walk)
     rig, adjudication, sequences, goblin = _setup(session_factory, monkeypatch)
     yield rig, adjudication, sequences, goblin
     rig.orch.close()

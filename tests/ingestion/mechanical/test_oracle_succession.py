@@ -24,6 +24,8 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     CreatureSkillBonus,
     CreatureSkillsFact,
+    CreatureSpeedFact,
+    MovementMode,
     Skill,
 )
 from tests.ingestion.mechanical.conftest import PACKAGE_UUID, RELEASE_VERSION
@@ -77,22 +79,24 @@ def test_superseding_the_only_claimant_resolves_nothing(
     assert _resolve_committed_inputs(PACKAGE_UUID, RELEASE_VERSION, tmp_path) is None
 
 
-def test_only_the_predecessor_g1_c5_c7_and_c8_are_superseded_by_digest() -> None:
-    """The original artifact, its CRD Issue 2b G1 successor and the CRD Issue
-    15c native C5, C7 and C8 successors, each kept byte for byte; the CRD Issue
-    15b C9 successor is the one claimant."""
+def test_only_the_predecessor_g1_c5_c7_c8_and_c9_are_superseded_by_digest() -> None:
+    """The original artifact, its CRD Issue 2b G1 successor, the CRD Issue 15c
+    native C5, C7 and C8 successors and the CRD Issue 15b C9 successor, each
+    kept byte for byte; the #211 C10 successor is the one claimant."""
     directory = oracle.COMMITTED_ORACLE_DIR
     prior = directory / "srd-5-2-1-corpus-8781d4e0-a3b.json"
     g1 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-g1.json"
     c5 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-15c.json"
     c7 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-15c-c7.json"
     c8 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-15c-c8.json"
+    c9 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json"
     assert {
         _digest(prior),
         _digest(g1),
         _digest(c5),
         _digest(c7),
         _digest(c8),
+        _digest(c9),
     } == oracle.SUPERSEDED_ORACLE_SHA256
     assert _digest(g1) == (
         "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258"  # noqa: E501  # pragma: allowlist secret
@@ -106,8 +110,11 @@ def test_only_the_predecessor_g1_c5_c7_and_c8_are_superseded_by_digest() -> None
     assert _digest(c8) == (
         "ead7fa9d4fde484098f71221ca5ef82dfb2c82229d8fca80ab5feeb4e4d62d0d"  # noqa: E501  # pragma: allowlist secret
     )
-    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json") == (
+    assert _digest(c9) == (
         "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b"  # noqa: E501  # pragma: allowlist secret
+    )
+    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c10.json") == (
+        "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3"  # noqa: E501  # pragma: allowlist secret
     )
 
 
@@ -175,10 +182,23 @@ _ACCEPTED_C9_PROPOSALS = {
 }
 
 
-def test_the_committed_release_resolves_to_the_recorded_c9_successor() -> None:
-    """The C9 successor: C5's eleven accepted proposals, two replaced by C7's,
-    five (one of them C7's) by C8's and four of C8's by C9's, at the accepted
-    oracle identity and schema 22."""
+#: The four proposals the Owner accepted with the native C10 creature Speed
+#: packet (``.claude/review-notes/issue-211-creature-speed/recording/
+#: owner-acceptance-2026-12-03.md``).
+_ACCEPTED_C10_PROPOSALS = {
+    "animals": "6e2389500d55402f96796230d770e42d5d0646285c551d107adcdc236ec28bc4",  # noqa: E501  # pragma: allowlist secret
+    "magic-items": "c1f2309c71fa7ffa3a859d45248bf419bc9c6647b4634400e9ed9387caa2ba50",  # noqa: E501  # pragma: allowlist secret
+    "monsters": "6b0a66d7fe85af2365c35491ae8141fa6cd8150c0bfc4d5053339a4a8a01f877",  # noqa: E501  # pragma: allowlist secret
+    "spell-descriptions": (
+        "7233013a264d3d1588d747ac5e6e2b3ed6a1a82d7d1edc7a4e1b9d13e41a865b"  # noqa: E501  # pragma: allowlist secret
+    ),
+}
+
+
+def test_the_committed_release_resolves_to_the_recorded_c10_successor() -> None:
+    """The C10 successor: C5's eleven accepted proposals, two replaced by C7's,
+    five (one of them C7's) by C8's, four of C8's by C9's and those four by
+    C10's, at the accepted oracle identity and schema 23."""
     inputs = oracle.committed_inputs_for(
         "1299484e-c72d-509b-bd8d-d0169ee1f8d2", "5.2.1-corpus.8781d4e0-a3b"
     )
@@ -189,13 +209,38 @@ def test_the_committed_release_resolves_to_the_recorded_c9_successor() -> None:
         **_ACCEPTED_C7_PROPOSALS,
         **_ACCEPTED_C8_PROPOSALS,
         **_ACCEPTED_C9_PROPOSALS,
+        **_ACCEPTED_C10_PROPOSALS,
     }
     assert {k: identities[k] for k in expected} == expected
     assert oracle.oracle_identity(inputs.oracle) == (
-        "924321dff5ab1821de3a4cdf464e3db1aa28859238458ddd6a58663ddf15ab0c"  # noqa: E501  # pragma: allowlist secret
+        "ae38e83c8718ee88cd4c2644d1b00f7e9b723cfa84d8e32c04b35fac39b2c0f6"  # noqa: E501  # pragma: allowlist secret
     )
-    assert inputs.oracle.schema_version == "5d-representation-schema-22"
-    assert [lf.lift_id for lf in inputs.lifts][-1] == "5d-lift-schema-21-to-22"
+    assert inputs.oracle.schema_version == "5d-representation-schema-23"
+    assert [lf.lift_id for lf in inputs.lifts][-2:] == [
+        "5d-lift-schema-21-to-22",
+        "5d-lift-schema-22-to-23",
+    ]
+    # Each of the 336 creature profiles carries its printed Speeds: 606 in all.
+    speeds = {
+        (c.record_key, c.semantic_key): tuple(
+            f for f in c.facts if isinstance(f, CreatureSpeedFact)
+        )
+        for c in inputs.oracle.representation.components
+        if any(isinstance(f, CreatureSpeedFact) for f in c.facts)
+    }
+    assert len(speeds) == 336
+    assert sum(map(len, speeds.values())) == 606
+    assert speeds[("monsters.goblins.goblin_warrior", "goblin_warrior")] == (
+        CreatureSpeedFact(MovementMode.WALK, 30),
+    )
+    # The accepted succubus reading: its Humanoid form walks 30 ft. and has no
+    # Fly Speed; the Fly Speed belongs to its true form only.
+    succubus = speeds[("monsters.succubus.succubus", "succubus")]
+    assert sorted(succubus, key=lambda f: (f.form or "", f.mode.value)) == [
+        CreatureSpeedFact(MovementMode.FLY, 60),
+        CreatureSpeedFact(MovementMode.WALK, 30),
+        CreatureSpeedFact(MovementMode.WALK, 30, form="humanoid"),
+    ]
     # Each of the 336 creature profiles carries its printed Skills entry.
     skills = {
         (c.record_key, c.semantic_key): f

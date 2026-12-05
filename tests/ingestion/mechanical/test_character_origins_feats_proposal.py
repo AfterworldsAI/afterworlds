@@ -1693,7 +1693,7 @@ def test_composed_every_glossary_target_closes_and_208_leaves_gain_coverage(
     # Validated at the build's schema, so it crosses every later registered
     # succession too: 16 -> 17, since CRD Issue 2b's G1 17 -> 18, and since
     # CRD Issue 15c's native C5 18 -> 19, C7's 19 -> 20, C8's 20 -> 21 and
-    # CRD Issue 15b C9's 21 -> 22. Written
+    # CRD Issue 15b C9's 21 -> 22 and #211 C10's 22 -> 23. Written
     # out as the literal chain so a new succession is reviewed here, not
     # inherited.
     assert [r.lift_id for r in crossed] == [
@@ -1704,6 +1704,7 @@ def test_composed_every_glossary_target_closes_and_208_leaves_gain_coverage(
         "5d-lift-schema-19-to-20",
         "5d-lift-schema-20-to-21",
         "5d-lift-schema-21-to-22",
+        "5d-lift-schema-22-to-23",
     ]
     assert current.oracle.representation is accepted
     composed = _composed(current, recorded)

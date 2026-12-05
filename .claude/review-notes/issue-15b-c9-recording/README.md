@@ -1,5 +1,7 @@
 # CRD Issue 15b — C9 successor recording and 15c recertification
 
+> **Superseded (3 December 2026):** the #211 C10 successor supersedes C9 by digest (`../issue-211-creature-speed/recording/`). C9's bytes are kept. This note stays as the record of the C9 recording.
+
 
 > **Delivery update (14 October 2026):** PR #195 targets main because the unchanged CI workflow only triggers for that base and has no manual dispatch. It includes #194's already accepted foundation; #194 remains unmerged. The candidate descends from its accepted head. Earlier stack/pre-rebase preparation notes are historical. #129 remains explicitly frozen.
 

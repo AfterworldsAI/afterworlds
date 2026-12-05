@@ -1,6 +1,8 @@
 # Creature Speeds for the Rules Package (draft for review, #211 M2b3c)
 
-**Status: draft only.** Nothing here is accepted, recorded or published. Accepting it is the Owner's call.
+> **Accepted 3 December 2026 and recorded.** The Owner accepted this candidate with its native packet (`../recording/owner-acceptance-2026-12-03.md`). It is recorded as `srd-5-2-1-corpus-8781d4e0-a3b-c10.json` (`../recording/`). The text below is the draft as it was reviewed; where it says "in use now" it means before the recording.
+
+**Status when written: draft only.** Nothing here was accepted, recorded or published at the time.
 
 **Names used in this folder.** "C9" is the Rules Package update the Owner accepted on 14 Oct 2026, which added creature skills; it is the version in use now. "C10" is this draft, the next update after it. "Schema 22" and "schema 23" are the version numbers of the Rules Package's data format: 22 is in use now, and this draft needs 23.
 

@@ -1,0 +1,66 @@
+{
+  "owner": "Ravenlok (Owner)",
+  "exact_user_message": "Accept it",
+  "accepted_on": "2026-12-03",
+  "receipt": ".claude/review-notes/issue-211-creature-speed/recording/owner-acceptance-2026-12-03.md",
+  "receipt_source": "Recorded by Claude Code from the Owner's words as relayed in the Dispatch task that assigned this recording",
+  "receipt_sha256": "b12839165f9ca8ae7edb6e75a47a7d97a8bb0c4c857bf34621a5ecbd25d2124b",
+  "accepted_branch": "review/c10-creature-speed-preview",
+  "accepted_commit": "b35f846050a93a61b47f0339f3e932c15d0b2962",
+  "accepted_packet": ".claude/review-notes/issue-211-creature-speed/native/",
+  "accepted_packet_report_sha256": "683f3d8b247739e6cbc02b689e0f8c8ec67560794245e58172075743c708739a",
+  "accepted_reading": "Succubus, Humanoid form: walking 30 ft., no Fly Speed",
+  "c10_sha256": "91cb481afddeb137b145a857d275882d0b61ed174c8370d7cdfad5187f99dac1",
+  "reviewed_preview_sha256": "b8dd7a3a51b8e22dcb78da3e1b265f03c87caff3b9a262c190f84ae7fdcf36b7",
+  "proposals": {
+    "spell-descriptions": {
+      "proposal_identity": "7233013a264d3d1588d747ac5e6e2b3ed6a1a82d7d1edc7a4e1b9d13e41a865b",
+      "rendered_sha256": "bfca393667f054dc30594c7a58a7da919f58295ae09ab575b6e78f1e163d3019"
+    },
+    "magic-items": {
+      "proposal_identity": "c1f2309c71fa7ffa3a859d45248bf419bc9c6647b4634400e9ed9387caa2ba50",
+      "rendered_sha256": "0d1e5df71af2f954556acb20a552b7b0fd3b64299db86a9e1d0aea8c283568c3"
+    },
+    "monsters": {
+      "proposal_identity": "6b0a66d7fe85af2365c35491ae8141fa6cd8150c0bfc4d5053339a4a8a01f877",
+      "rendered_sha256": "4aa791847cb33d9909d9b558c37c6157199e6ff0c74fdec4814a18eaa3fa04c6"
+    },
+    "animals": {
+      "proposal_identity": "6e2389500d55402f96796230d770e42d5d0646285c551d107adcdc236ec28bc4",
+      "rendered_sha256": "c9e9c90b65b50914d1c59706aa06d694bef7484fa32f02440bb9bb4a8ea6b665"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-23",
+    "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"
+  ],
+  "lift": "5d-lift-schema-22-to-23",
+  "oracle_identity": "ae38e83c8718ee88cd4c2644d1b00f7e9b723cfa84d8e32c04b35fac39b2c0f6",
+  "projection": "7670c4b3-6ec0-51a7-b4c4-481858459af5",
+  "projection_payload_hash": "618a06684cb32bcb6df14998d3f2992bb37d45cd325d8d45b1e55941192c427b",
+  "post_acceptance_rerun": {
+    "note": "Evidence produced after the acceptance, not itself accepted; every accepted identity came out the same",
+    "builder_sha256": "b171346ce856e0dbcff45b2ac8798eaa79b82809eb225dd393f307b031f05c20",
+    "packet_report": ".claude/review-notes/issue-211-creature-speed/native/reports/c10-packet.json",
+    "packet_report_sha256": "d1a51f7c67e97a3042266b3e8b4244d86b581382dd5b8f4f03b6cae340222445",
+    "executable_operations": 22
+  },
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json",
+  "prior_oracle_sha256": "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c10.json",
+  "permits": [
+    "recording the C10 successor on the unchanged C9 successor",
+    "landing schema 23 with it",
+    "recertifying the operations",
+    "one PR for all three"
+  ],
+  "does_not_permit": [
+    "merging",
+    "publication",
+    "activation",
+    "shared-runtime changes",
+    "recording S1",
+    "releasing #129's resume gate"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview on the four touched batches, so the recorded file has its own digest, reported separately. S1 is not recorded. Not publication or activation; no merge or shared-runtime change. #129's resume gate is not released."
+}

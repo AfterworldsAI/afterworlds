@@ -113,13 +113,14 @@ from afterworlds.services.rules_authority.targets import (
 NOW = "2026-10-09T00:00:00Z"
 PACKAGE = "1299484e-c72d-509b-bd8d-d0169ee1f8d2"
 RELEASE = "5.2.1-corpus.8781d4e0-a3b"
-#: The effective projection the accepted authority derives: the CRD Issue 15b
-#: C9 successor recorded 2026-10-14 (C8's ``e4f8f4fb-…``, C7's ``8446ab6b-…``,
-#: the native C5 successor's ``44f212d5-…``, G1's ``efab27a9-…`` and the
-#: restart's ``1f0db408-…`` were its predecessors', superseded by digest).
-PROJECTION = "3703faf5-8b51-5c3f-b28c-b378b005f7bf"
-ORACLE_FILE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json"
-ORACLE_SHA256 = "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b"  # noqa: E501  # pragma: allowlist secret
+#: The effective projection the accepted authority derives: the #211 C10
+#: successor recorded 2026-12-04 UTC (C9's ``3703faf5-…``, C8's ``e4f8f4fb-…``,
+#: C7's ``8446ab6b-…``, the native C5 successor's ``44f212d5-…``, G1's
+#: ``efab27a9-…`` and the restart's ``1f0db408-…`` were its predecessors',
+#: superseded by digest).
+PROJECTION = "7670c4b3-6ec0-51a7-b4c4-481858459af5"
+ORACLE_FILE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c10.json"
+ORACLE_SHA256 = "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3"  # noqa: E501  # pragma: allowlist secret
 ACCEPTED_RECORDS = 1847
 
 #: One real accepted record, read back with its exact provenance.

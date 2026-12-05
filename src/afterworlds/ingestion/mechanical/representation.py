@@ -4327,12 +4327,49 @@ class CreatureDefenseFact:
 
 @dataclass(frozen=True)
 class CreatureSpeedFact:
-    """One of a creature's movement speeds. ``Speed 20 ft.``"""
+    """One of a creature's movement speeds. ``Speed 20 ft.``
+
+    Schema 23 (#211 M2b3c, raw candidate C10) adds five fields, each omitted
+    when unset so every accepted payload keeps its canonical form:
+
+    ``hover``
+        Only on a Fly Speed printed *"(hover)"*. It records what the stat
+        block prints and nothing more: the creature doesn't fall when it has
+        the Prone condition or a Speed of 0 (``rules-glossary.md``:899).
+        Whether a hovering creature falls when it is Paralyzed, Unconscious or
+        killed is not stated here; that is the GameMaster's call (Owner
+        Decision 2026-12-01: magic or effort keeps it aloft).
+
+    The other four say when the speed applies. At most one is set, and a fact
+    with none of them is the creature's true form, which always applies:
+
+    ``form``
+        Only while the creature is in the named form (a Shape-Shift form or a
+        lycanthrope's beast form). A form that states speeds of its own uses
+        exactly those in place of the true form's; a form that states none
+        keeps the true form's.
+    ``variant``
+        Only for the named variant chosen when the creature is summoned
+        (Giant Insect *"Wasp only"*), in addition to the speeds with no
+        condition.
+    ``minimum_spell_level``
+        Only when the creature was summoned with a spell of at least that
+        level (Otherworldly Steed *"requires level 4+ spell"*), in addition.
+    ``gamemaster_choice``
+        One of the profile's choice speeds applies, chosen by the GameMaster
+        (Swarm of Insects *"Climb or Fly 20 ft. (GM's choice)"*), in addition.
+        A profile states none or at least two; that count is relational.
+    """
 
     FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_SPEED
 
     mode: MovementMode
     feet: int
+    hover: bool = False
+    form: str | None = None
+    variant: str | None = None
+    minimum_spell_level: int | None = None
+    gamemaster_choice: bool = False
 
 
 @dataclass(frozen=True)
@@ -9782,6 +9819,46 @@ def _check_creature_speed(fact: CreatureSpeedFact) -> list[str]:
         return findings
     if fact.feet < 0:
         findings.append(f"negative speed {fact.feet}")
+    return [*findings, *_check_creature_speed_23(fact)]
+
+
+def _speed_condition_name(value: str | None, name: str) -> list[str]:
+    if value is None:
+        return []
+    if type(value) is not str:
+        return [f"{name} is not a string"]
+    if not value or value != value.strip() or value != value.lower():
+        return [f"{name} {value!r} is not a non-empty lowercase name"]
+    return []
+
+
+def _check_creature_speed_23(fact: CreatureSpeedFact) -> list[str]:
+    """The schema-23 fields: hover only on a Fly Speed, and at most one
+    condition on when the speed applies."""
+    findings = [
+        *_bool_field(fact.hover, "hover"),
+        *_bool_field(fact.gamemaster_choice, "gamemaster_choice"),
+        *_speed_condition_name(fact.form, "form"),
+        *_speed_condition_name(fact.variant, "variant"),
+        *_optional_int_field(fact.minimum_spell_level, "minimum_spell_level"),
+    ]
+    if findings:
+        return findings
+    if fact.hover and fact.mode is not MovementMode.FLY:
+        findings.append(f"a {fact.mode.value} speed carries hover")
+    level = fact.minimum_spell_level
+    if level is not None and not 1 <= level <= 9:
+        findings.append(f"minimum_spell_level {level} is not a spell level")
+    conditions = [
+        fact.form is not None,
+        fact.variant is not None,
+        level is not None,
+        fact.gamemaster_choice,
+    ]
+    if sum(conditions) > 1:
+        findings.append(
+            "at most one of form, variant, minimum_spell_level and " "gamemaster_choice"
+        )
     return findings
 
 
@@ -11424,7 +11501,27 @@ def _build_creature_speed(p: Mapping[str, Any]) -> CreatureSpeedFact:
             *_int_field(p["feet"], "feet"),
         ],
     )
-    return CreatureSpeedFact(mode=MovementMode(p["mode"]), feet=p["feet"])
+    return CreatureSpeedFact(
+        mode=MovementMode(p["mode"]),
+        feet=p["feet"],
+        hover=cast(bool, _declared_from_json(bool, p.get("hover", False), "hover")),
+        form=cast(str | None, _declared_from_json(str | None, p.get("form"), "form")),
+        variant=cast(
+            str | None, _declared_from_json(str | None, p.get("variant"), "variant")
+        ),
+        minimum_spell_level=cast(
+            int | None,
+            _declared_from_json(
+                int | None, p.get("minimum_spell_level"), "minimum_spell_level"
+            ),
+        ),
+        gamemaster_choice=cast(
+            bool,
+            _declared_from_json(
+                bool, p.get("gamemaster_choice", False), "gamemaster_choice"
+            ),
+        ),
+    )
 
 
 def _build_creature_challenge(p: Mapping[str, Any]) -> CreatureChallengeFact:
@@ -13229,7 +13326,14 @@ assert (
 #: No vocabulary member (``Skill`` is accepted), no field on any accepted
 #: family and no component key, so every accepted fact key and provenance
 #: coordinate has the same canonical form under 21 and 22.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-22"
+#:
+#: Version ``23`` adds five fields to :class:`CreatureSpeedFact` (#211 M2b3c,
+#: raw candidate C10): ``hover`` and four conditions on when a speed applies
+#: (``form``, ``variant``, ``minimum_spell_level``, ``gamemaster_choice``).
+#: Each is omitted when unset, so every accepted fact key and provenance
+#: coordinate has the same canonical form under 22 and 23. No family, value
+#: shape, vocabulary member or component key.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-23"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -14772,6 +14876,7 @@ _SCHEMA_21_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
 )
 
 SCHEMA_22 = "5d-representation-schema-22"
+SCHEMA_23 = "5d-representation-schema-23"
 
 #: The family schema 22 admitted, CRD Issue 15b C9.
 _SCHEMA_22_FAMILIES: tuple[FactFamily, ...] = tuple(
@@ -15177,7 +15282,53 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_22,
         }
     ),
+    SCHEMA_23: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+        }
+    ),
 }
+
+_register_post_schema_3(
+    # Schema 23 (#211 M2b3c, raw candidate C10). CreatureSpeedFact's hover
+    # marker and its four conditions on when a speed applies, each omitted
+    # when unset, so every accepted creature speed keeps its canonical payload
+    # and fact key.
+    *(
+        _PostSchema3Field(
+            owner="CreatureSpeedFact",
+            key=key,
+            introduced_in=SCHEMA_23,
+            is_empty=is_empty,
+        )
+        for key, is_empty in (
+            ("hover", _empty_false),
+            ("form", _empty_none),
+            ("variant", _empty_none),
+            ("minimum_spell_level", _empty_none),
+            ("gamemaster_choice", _empty_false),
+        )
+    )
+)
 
 _register_post_schema_3(
     # Schema 19. WeaponPropertyFact's ammunition, ammunition range and
@@ -17457,6 +17608,33 @@ _SCHEMA_19_INVARIANTS: tuple[_Invariant, ...] = (
         locus="fact:summoned_creature_type",
         field="forms",
         rule="non-empty, distinct and sorted by record and component key",
+    ),
+    # Schema 23 (#211 M2b3c, raw candidate C10).
+    _Invariant(
+        id="creature_speed.hover.fly-only",
+        locus="fact:creature_speed",
+        field="hover",
+        rule="stated only on a fly speed: the creature doesn't fall when Prone "
+        "or at Speed 0",
+    ),
+    _Invariant(
+        id="creature_speed.condition.at-most-one",
+        locus="fact:creature_speed",
+        field="form+variant+minimum_spell_level+gamemaster_choice",
+        rule="at most one condition on when the speed applies; none is the true "
+        "form, which always applies",
+    ),
+    _Invariant(
+        id="creature_speed.minimum_spell_level.spell-level",
+        locus="fact:creature_speed",
+        field="minimum_spell_level",
+        rule="a spell level, 1 to 9",
+    ),
+    _Invariant(
+        id="creature_speed.form+variant.lowercase-name",
+        locus="fact:creature_speed",
+        field="form+variant",
+        rule="a non-empty lowercase name without surrounding whitespace",
     ),
     # Schema 22 (CRD Issue 15b C9).
     _Invariant(
