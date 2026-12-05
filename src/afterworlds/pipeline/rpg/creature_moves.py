@@ -153,6 +153,10 @@ class CreatureMovePlan:
     #: Set when the route leaves the Sojourner's character's reach (M2b3c2):
     #: *outcome* then goes only as far as the interruption point.
     pause: CharacterPause | None = None
+    #: Committed movement (issue #211 M2c3): the entry it moves by, and the
+    #: tokens whose spaces *outcome* entered, in order.
+    entry: str | None = None
+    entered: tuple[Token, ...] = ()
 
 
 class CreatureMovePlanner(Protocol):

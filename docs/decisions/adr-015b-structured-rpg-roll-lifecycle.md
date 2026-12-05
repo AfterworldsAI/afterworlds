@@ -1065,6 +1065,35 @@ separate:
 3. **What changed, and when?** Changes apply in order: a door closed earlier in Initiative is closed
    from the first step; a readied response applies at its trigger.
 
+*Implementation note (#211 M2c3b), readings surfaced for the Owner:* the Trampling Charge executes
+(the Charging Horn refuses until Legendary Actions do, and Engulf until engulfing does). The
+GameMaster proposes the move with its entry, and right after it the entry's save effect on exactly
+the creatures whose spaces the move entered, in the order it entered them (with no map, an ordinary
+save effect naming them). Six readings:
+
+- **Its own movement.** "Moves up to its Speed" in a Bonus Action is read as the entry's own
+  movement: it spends the Bonus Action and the Recharge, none of the centaur's turn movement, and a
+  Dash or Disengage taken for the turn's movement is no part of it.
+- **Medium or smaller is one square.** A one-square token holds a Tiny, Small or Medium creature, so
+  the centaur passes through any one-square token, whichever side; a Large or larger one still bars
+  it. The map can't tell a Tiny creature, so every such space is priced as Difficult Terrain unless
+  the creature is an ally, and the centaur can't end its move in one.
+- **Every creature entered is a target,** allies included, as the text says ("each creature whose
+  space the centaur enters").
+- **Each target's damage is its own roll.** The creatures are entered one after another, not "at the
+  same time", so the roll-once rule (playing-the-game.md › "Damage against Multiple Targets") does
+  not apply.
+- **The saves resolve after the move,** as one effect on the creatures entered, in order.
+- **After a Ready (interim).** The move stops at the Ready like any other and goes on by itself
+  afterwards unless the Reaction left the centaur at 0 Hit Points or dead. A route that would enter a
+  creature after the Ready is refused for now, since the rest of the move rolls no dice yet.
+- **Player-rolled dice.** When the Sojourner rolls their own dice, the charge can still enter their
+  character's space (Owner, 2026-12-05: "Build the save pause now"). The creature's Turn pauses for
+  their save after its last move: the announce Turn delivers the move (a delivery checkpoint, 15b-50),
+  and the sequence holds their save, its effect and the rest of the creature's turn. A die of theirs
+  asked before a move later in the same Turn is still refused, since a held move would have to be
+  planned again on resume.
+
 **Decision (15b-47): a route left open is the mover's choice (Owner, 2026-11-28).** When refinement
 fails twice and the coarse facts leave materially different outcomes for a move (two routes to the same
 square, one leaving a goblin's reach), nothing that depends on the route resolves until the route is
@@ -1087,6 +1116,38 @@ wanted.
   Opportunity Attack only on the route that leaves the reach).
 - **A GameMaster-controlled mover.** Its route is the GameMaster's choice, made in the same adjudication
   and recorded as a decision event (15b-44); nothing is offered to the Sojourner.
+
+*Implementation note (#211, 2026-12-05).* How the code reads 15b-47, for review:
+
+- **What counts as materially different** is judged on the player view, so the question never hints at
+  anything hidden. Candidates differ when they end at different places (a shut way stops the mover at
+  it) or when one leaves a creature's reach and another doesn't. Ways that end alike settle on the
+  first and nothing is asked: disengaging, for example, removes the reach difference.
+- **The announce Turn** runs the Planner and the Writer, which narrates the question. It adjudicates
+  nothing else and makes no model call to build the question: the sequence it starts holds the route
+  choice and the decision alone, with no operation. Nothing is staged on the map.
+- **The answer's Turn** resolves the move exactly as a drawn route: the Planner runs again with the
+  chosen route, then the move, its Opportunity Attacks and the GameMaster's adjudication, against the
+  map and the mover as they then stand. This departs from 15b-22, where a resume only narrates, because
+  nothing that depends on the route has resolved yet. Input Safety is not rerun: the Turn adds no
+  Sojourner prose, and its input was checked on the announce Turn. The answered sequence completes
+  first in that Turn's transaction (its decision event is never an audit row), so the move's own
+  sequence, if it pauses, can start.
+- **A coarse step through a way.** Into an area still sketched, the move ends at a zone, not a square.
+  An open or broken way is passed; a shut one stops the mover at it and stays shut. A gridded walk opens
+  a closed door instead, so the two differ until the area is drawn. The mover's token is placed in the
+  zone, its square cleared.
+- **Fails closed.** Without the mapper, the sequence service or an in-play character with adjudication,
+  the Turn is a pipeline error and nothing changes. An answer on a map that moved on is refused the same
+  way, and the answered sequence stays ready: play cannot move the map while the question stands (the
+  in-character gate, 15b-31), so this needs an outside edit, but a refused answer then has no way back
+  except the GameMaster's repair. Flagged for the Owner, not decided.
+- **A GameMaster-controlled mover** never reaches this: a creature's route is a list of squares and
+  cannot name a sketched area, so a creature's move into one is refused, not offered as a choice. Its
+  move into a sketched area waits for the area to be drawn.
+- **The map pop-up** opens the view while the question stands, draws each candidate's squares from the
+  player view with its letter, and returns the view to how the Sojourner had it once answered. The
+  answer is given with the question's own buttons; the auto-open preference is never touched.
 
 **Decision (15b-48): encounter state (Owner, 2026-11-28, for CRD Issue 15 and 15c).** Accepted as
 proposed: extend 15c's `TurnCoordination` (contract G1), which already holds the active turn, the turn instance

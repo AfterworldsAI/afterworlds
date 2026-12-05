@@ -8,6 +8,7 @@ import type {
   TurnSubmissionResponse,
   VisibleState,
 } from "./api/client";
+import scene from "./fixtures/millYardScene.json";
 import SetupForm, { WritingSetupForm } from "./SetupForm";
 import StoryView from "./StoryView";
 
@@ -1215,5 +1216,69 @@ describe("StoryView load-error retry (PR #126 round 3)", () => {
     expect(
       screen.queryByRole("button", { name: /retry/i }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("StoryView route choice (issue #211, ADR-015b 15b-47)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.getStory.mockResolvedValue({ ...baseStory, mode: "rpg" });
+    mocks.getLatestTranscript.mockResolvedValue([]);
+    mocks.getVisibleState.mockResolvedValue(null);
+    mocks.getSetupState.mockResolvedValue(null);
+    mocks.getScene.mockResolvedValue(scene as never);
+  });
+
+  it("pops the map up with the ways asked about beside their buttons", async () => {
+    const route = (letter: string, label: string, squares: string[]) => ({
+      schema_version: 1 as const,
+      letter,
+      summary: `by the ${label}`,
+      squares,
+      via_label: label,
+      area_label: "the mill",
+      map_revision: 1,
+    });
+    const sequence = "33333333-3333-3333-3333-333333333333";
+    mocks.getPendingInteraction.mockResolvedValue({
+      schema_version: 1,
+      sequence_id: sequence,
+      interaction_phase: "pending_mechanical_decision",
+      pending_roll: null,
+      pending_decision: {
+        schema_version: 1,
+        decision_request_id: "66666666-6666-6666-6666-666666666666",
+        sequence_id: sequence,
+        decision_revision: 1,
+        interaction_phase: "pending_mechanical_decision",
+        prompt: "Which way did you mean?",
+        options: [
+          {
+            schema_version: 1,
+            option_id: "path_a",
+            player_visible_label: "Path A: by the mill door",
+            route: route("A", "mill door", ["B5", "C5", "D5"]),
+          },
+          {
+            schema_version: 1,
+            option_id: "path_b",
+            player_visible_label: "Path B: by the loading bay",
+            route: route("B", "loading bay", ["B5", "C6", "D7"]),
+          },
+        ],
+      },
+    });
+    const { container } = render(<StoryView storyId={baseStory.story_id} />);
+    expect(
+      await screen.findByRole("button", { name: "Path B: by the loading bay" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("img", { name: /map of/i }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        container.querySelector('[data-testid="route-choice-B"]'),
+      ).not.toBeNull(),
+    );
   });
 });

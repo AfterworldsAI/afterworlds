@@ -473,7 +473,10 @@ def _answer(
     sequence resolved it, the move a checkpoint already delivered."""
     start = sequences.started
     assert start is not None
-    [moved] = start.records
+    # The move, and any records delivered with it (a charge's effect on the
+    # creatures it entered before the Ready).
+    head = start.records
+    moved = head[0]
     assert moved.creature_move is not None
     hero = SubjectRef(kind="character", subject_id=rig.sheet.sheet_id)
     struck = taken and not door
@@ -498,7 +501,7 @@ def _answer(
             move_goes_on=goes_on,
         ),
     )
-    records = (moved, offer)
+    records = (*head, offer)
     with rig.session_factory() as s:
         read = coordination.read(s, rig.story_id)
     state = rig.orch._rpg_session_resolver(rig.story_id)  # noqa: SLF001
@@ -521,7 +524,7 @@ def _answer(
             discovery=None,
         ),
         revision=2,
-        delivered=1,
+        delivered=len(head),
     )
     result = rig.orch.orchestrate_rpg_resume(
         rig.story_id,

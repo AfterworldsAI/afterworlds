@@ -199,6 +199,7 @@ def build_decision(
                 provisional_effects_json=json.dumps(
                     [e.model_dump(mode="json") for e in o.effects], sort_keys=True
                 ),
+                route=o.route,
             )
             for o in described.options
         ),
@@ -495,9 +496,14 @@ class MoveContinuation:
     #: What the move carried at the pause (``MoveIntent.carried``): doors
     #: opened and squares on foot toward a run-up, so the rest keeps them.
     carried: tuple[int, int] = (0, 0)
+    #: A move on into an area still sketched (issue #211): its coarse step
+    #: through the way after the route's last square, as plain data (the
+    #: way, the area, the zone, the crossing square's label, passable).
+    hop: dict[str, Any] | None = None
 
     def dump(self) -> dict[str, Any]:
         return {
+            "hop": self.hop,
             "carried": list(self.carried),
             "paused_by": self.paused_by,
             "mover_token": self.mover_token,
@@ -521,6 +527,7 @@ class MoveContinuation:
             kind=str(data["kind"]),
             paused_by=str(data.get("paused_by", "")),
             carried=_carried(data.get("carried")),
+            hop=data.get("hop"),
         )
 
     def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:
@@ -561,6 +568,10 @@ class SequenceStart:
     #: The later triggers that move can't reach from its pause (issue #211
     #: M2b3): their attacks lapse before any die.
     unreached: tuple[str, ...] = ()
+    #: Issue #211 (ADR-015b 15b-47): the route left to the Sojourner, as
+    #: ``RouteChoice.as_json()``. Its decision is the sequence's only step;
+    #: the move resolves on the delivery Turn, on the route chosen.
+    route_choice: dict[str, Any] | None = None
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,
@@ -689,7 +700,9 @@ def decision_view(
         prompt=snapshot.prompt,
         options=tuple(
             MechanicalDecisionOption(
-                option_id=o.option_id, player_visible_label=o.player_visible_label
+                option_id=o.option_id,
+                player_visible_label=o.player_visible_label,
+                route=o.route,
             )
             for o in snapshot.options
         ),

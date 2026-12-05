@@ -589,6 +589,11 @@ export default function StoryView({
             refreshKey={setupRefresh}
             disabled={inFlight}
             onSendMove={(path) => submitTurn(draft.trim() || "I move.", path)}
+            routeChoice={
+              pending?.pending_decision?.options.flatMap((o) =>
+                o.route ? [o.route] : [],
+              ) ?? []
+            }
           />
         )}
         <form

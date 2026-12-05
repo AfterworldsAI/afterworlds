@@ -62,6 +62,15 @@ SETTLED_FOR: dict[str, tuple[frozenset[str], str]] = {
         "issue #211 M2c3 charges read from the travelled route "
         "(test_creature_charges)",
     ),
+    # Issue #211 M2c3 (ADR-015b 15b-46): the Centaur Trooper's committed move
+    # through the spaces of Medium or smaller creatures, each entered one the
+    # effect's target. The Bulette's Deadly Leap, the Gelatinous Cube's
+    # Engulf, the Kraken's Fling and the Solar's Radiant Teleport carry the
+    # same blocker and are not settled.
+    "encounter movement and placement": (
+        frozenset({"monsters.centaur.centaur_trooper:Trampling Charge"}),
+        "issue #211 M2c3 committed movement (test_trampling_charge)",
+    ),
 }
 
 

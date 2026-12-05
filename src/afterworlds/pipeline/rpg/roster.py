@@ -176,6 +176,7 @@ EXECUTABLE: frozenset[str] = frozenset(
         "monsters.bulette.bulette:Bite",
         "monsters.centaur.centaur_trooper:Longbow",
         "monsters.centaur.centaur_trooper:Pike",
+        "monsters.centaur.centaur_trooper:Trampling Charge",
         "monsters.chimera.chimera:Bite",
         "monsters.chimera.chimera:Claw",
         "monsters.chimera.chimera:Fire Breath",

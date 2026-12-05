@@ -23,6 +23,7 @@ triggers, exclusions) refuse before any die.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -257,6 +258,10 @@ class PreparedSaveEffect:
     half: DamageModificationFact | None = None
     #: Each creature subject's certified template digest.
     templates: dict[str, str] = field(default_factory=dict)
+    #: Issue #211 M2c3: the targets don't save at the same time (each a
+    #: creature a committed move entered in turn), so each target's damage
+    #: is rolled on its own.
+    per_target: bool = False
 
 
 @dataclass(frozen=True)
@@ -330,6 +335,10 @@ def _fact(source: TurnCreature, entry: str) -> CreatureSaveEffectFact:
             and not c.underwater_fire_resistance_applies
         )
     ]
+    from afterworlds.pipeline.rpg import committed
+
+    if committed.is_committed(source, entry):
+        fact, printed = _failure_outcome(fact, printed)
     if printed:
         family = printed[0].FAMILY.value  # type: ignore[attr-defined]
         raise _refuse(
@@ -401,6 +410,78 @@ def _fact(source: TurnCreature, entry: str) -> CreatureSaveEffectFact:
 
         _rider_turn(rider.duration)  # a turn-bounded end, or a refusal
     return fact
+
+
+def _failure_outcome(
+    fact: CreatureSaveEffectFact, printed: list[object]
+) -> tuple[CreatureSaveEffectFact, list[object]]:
+    """A committed entry's failure outcome, printed as clauses of its
+    "outcomes" part rather than typed on the save (issue #211 M2c3): the
+    Trampling Charge's *"Failure: 7 (1d6 + 4) Bludgeoning damage, and the
+    target has the Prone condition."* Exactly a failure branch label, its
+    damage and, optionally, one condition it applies, with no predicate or
+    link, is read as the save's failure damage and effect; the clauses left
+    over are returned for the caller to refuse."""
+    from afterworlds.ingestion.mechanical.representation import (
+        ClauseBranch,
+        ClauseBranchFact,
+        ClauseConditionFact,
+        ClauseDamageBranchFact,
+        ClausePart,
+        Rider,
+    )
+
+    if fact.failure_damage or fact.failure_effect is not None:
+        return fact, printed
+
+    def plain(c: object) -> bool:
+        return (
+            getattr(c, "part", None) is ClausePart.OUTCOMES
+            and getattr(c, "branch", None) is ClauseBranch.FAILURE
+            and not getattr(c, "under_predicates", ())
+            and not any(
+                getattr(c, name, None)
+                for name in (
+                    "bound_effect",
+                    "lasts_while_effect",
+                    "ends_effects",
+                    "duration_of_effects",
+                )
+            )
+        )
+
+    labels = [c for c in printed if isinstance(c, ClauseBranchFact) and plain(c)]
+    damage = [c for c in printed if isinstance(c, ClauseDamageBranchFact) and plain(c)]
+    conditions = [
+        c
+        for c in printed
+        if isinstance(c, ClauseConditionFact)
+        and plain(c)
+        and c.replaces_condition is None
+        and len(c.effects) == 1
+        and c.effects[0].effect is ConditionEffectKind.APPLIES
+    ]
+    if len(labels) != 1 or len(damage) != 1 or len(conditions) > 1:
+        return fact, printed
+    used = [labels[0], damage[0], *conditions]
+    rider = None
+    if conditions:
+        rider = Rider(
+            applies_to=None,
+            condition=conditions[0].effects[0],
+            speed=None,
+            duration=None,
+            escape_dc=None,
+            maximum_size=None,
+            conditional_damage=None,
+            forced_movement=None,
+            linked=None,
+            rider_save=None,
+        )
+    outcome = dataclasses.replace(
+        fact, failure_damage=damage[0].terms, failure_effect=rider
+    )
+    return outcome, [c for c in printed if not any(c is u for u in used)]
 
 
 def enemy_only(fact: CreatureSaveEffectFact) -> bool:
@@ -484,7 +565,16 @@ def prepare(
             "an active effect on the source can change this and is not executable",
         )
     fact = _fact(source, sel.entry)
-    usage = usable(source, sel.entry)
+    from afterworlds.pipeline.rpg import committed
+
+    trample = committed.is_committed(source, sel.entry)
+    if sel.follows_move and not trample:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"{sel.entry} is no committed move's effect; leave follows_move out",
+        )
+    # The committed move before it spent the entry's use (issue #211 M2c3).
+    usage = None if sel.follows_move else usable(source, sel.entry)
     keys = [(r.kind, str(r.subject_id)) for r in sel.targets]
     if len(set(keys)) != len(keys):
         raise _refuse(RefusalKind.INVALID_SELECTION, "a target is named twice")
@@ -592,6 +682,7 @@ def prepare(
         certificate,
         half,
         template_digests(source, *targets),
+        per_target=trample,
     )
 
 
@@ -605,35 +696,40 @@ def roll(
 
     fact = prepared.fact
     rolls: list[int] = []
-    parts: list[tuple[int, DamageType]] = []
-    for term in fact.failure_damage:
-        amount = fixed_part(term) or 0
-        if term.dice is not None:
-            drawn = request(
-                dice,
-                f"{term.dice.count}{term.dice.die.value}",
-                RollRequest(
-                    purpose=RollPurpose.DAMAGE,
-                    roller=("creature", str(prepared.source.subject_id)),
-                    label=f"{fact.entry} damage",
-                    modifiers=(
-                        (
+
+    def damage() -> list[tuple[int, DamageType]]:
+        parts: list[tuple[int, DamageType]] = []
+        for term in fact.failure_damage:
+            amount = fixed_part(term) or 0
+            if term.dice is not None:
+                drawn = request(
+                    dice,
+                    f"{term.dice.count}{term.dice.die.value}",
+                    RollRequest(
+                        purpose=RollPurpose.DAMAGE,
+                        roller=("creature", str(prepared.source.subject_id)),
+                        label=f"{fact.entry} damage",
+                        modifiers=(
                             (
-                                "Damage",
-                                term.dice.modifier + (fixed_part(term) or 0),
-                                fact.entry,
-                            ),
-                        )
-                        if term.dice.modifier or fixed_part(term)
-                        else ()
+                                (
+                                    "Damage",
+                                    term.dice.modifier + (fixed_part(term) or 0),
+                                    fact.entry,
+                                ),
+                            )
+                            if term.dice.modifier or fixed_part(term)
+                            else ()
+                        ),
+                        source_refs=(fact.entry,),
                     ),
-                    source_refs=(fact.entry,),
-                ),
-            )
-            rolls.extend(drawn.raw_rolls)
-            amount += drawn.chosen + term.dice.modifier
-        assert term.damage_type is not None
-        parts.append((max(0, amount), term.damage_type))
+                )
+                rolls.extend(drawn.raw_rolls)
+                amount += drawn.chosen + term.dice.modifier
+            assert term.damage_type is not None
+            parts.append((max(0, amount), term.damage_type))
+        return parts
+
+    once = None if prepared.per_target else damage()
     effects: list[SheetEffect] = list(
         spend(prepared.source, fact.entry, prepared.usage)
     )
@@ -641,9 +737,14 @@ def roll(
     taken: list[DamageTaken | None] = []
     results: list[dict[str, object]] = []
     for target, save in zip(prepared.targets, prepared.saves, strict=True):
+        # Each target entered in turn has its own damage roll (M2c3), made
+        # before its save, as the one roll for all is made before theirs.
+        parts = damage() if once is None else once
         rolled = roll_save(save, dice)
         saves.append(rolled)
         result: dict[str, object] = {"save": rolled.provenance()}
+        if once is None:
+            result["damage_rolled"] = [a for a, _ in parts]
         own = parts
         if rolled.succeeded:
             if prepared.half is None:
@@ -747,6 +848,11 @@ def limited_entries(proposal: RollProposal) -> list[tuple[tuple[str, str], str]]
     if attack is not None:
         return [((attack.attacker.kind, str(attack.attacker.subject_id)), attack.entry)]
     area = proposal.creature_save_effect
-    if area is not None:
+    if area is not None and not area.follows_move:
         return [((area.source.kind, str(area.source.subject_id)), area.entry)]
+    move = proposal.creature_move
+    if move is not None and move.entry is not None:
+        # Committed movement spends its entry's use (issue #211 M2c3); the
+        # effect that follows it is part of that use.
+        return [((move.mover.kind, str(move.mover.subject_id)), move.entry)]
     return []

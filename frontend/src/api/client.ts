@@ -53,6 +53,9 @@ export type DecisionSubmission =
 export type SceneView = components["schemas"]["SceneViewResponse"];
 export type SceneAllowance = components["schemas"]["SceneAllowanceDTO"];
 export type MovePath = components["schemas"]["MovePathDTO"];
+// One way the Sojourner may have meant, when Sojourn asks which (ADR-015b
+// 15b-47): drawn on the map while the question stands.
+export type PlayerRoute = components["schemas"]["PlayerRoute"];
 
 // CRD Issue 20: authoritative account view and BYOK settings.
 export type AccountStatus = components["schemas"]["AccountStatusResponse"];
