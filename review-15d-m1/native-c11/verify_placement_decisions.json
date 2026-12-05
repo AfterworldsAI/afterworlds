@@ -1,0 +1,648 @@
+{
+ "correspondence": {
+  "blob": "57325c859152f83fca701c369c164ee6b9d09256",
+  "commit": "f1fc72e",
+  "sha256": "66469d22d3a026f2f38641da6d1a525adcd49ff4e4225116b745e0fde9a948a7",
+  "working_tree_identical": true
+ },
+ "expected_19": {
+  "magic_items.bag_of_tricks": [
+   "after_creator",
+   false,
+   false
+  ],
+  "magic_items.bowl_of_commanding_water_elementals": [
+   "after_creator",
+   false,
+   false
+  ],
+  "magic_items.brazier_of_commanding_fire_elementals": [
+   "after_creator",
+   false,
+   false
+  ],
+  "magic_items.censer_of_controlling_air_elementals": [
+   "after_creator",
+   false,
+   false
+  ],
+  "magic_items.elemental_gem": [
+   "after_creator",
+   false,
+   false
+  ],
+  "magic_items.figurine_of_wondrous_power": [
+   "after_creator",
+   false,
+   false
+  ],
+  "magic_items.staff_of_the_python": [
+   "after_creator",
+   false,
+   false
+  ],
+  "magic_items.stone_of_controlling_earth_elementals": [
+   "after_creator",
+   false,
+   false
+  ],
+  "monsters.black_pudding.black_pudding": [
+   "inherits_creator_count",
+   false,
+   false
+  ],
+  "monsters.ochre_jelly.ochre_jelly": [
+   "inherits_creator_count",
+   false,
+   false
+  ],
+  "monsters.treant.treant": [
+   "after_creator",
+   false,
+   false
+  ],
+  "monsters.troll.troll": [
+   "after_creator",
+   false,
+   false
+  ],
+  "spells.animate_objects": [
+   "after_creator",
+   false,
+   false
+  ],
+  "spells.find_familiar": [
+   "own_roll",
+   false,
+   false
+  ],
+  "spells.find_steed": [
+   "shares_creator_count",
+   true,
+   true
+  ],
+  "spells.giant_insect": [
+   "after_creator",
+   false,
+   false
+  ],
+  "spells.simulacrum": [
+   "on_creator_turn",
+   false,
+   false
+  ],
+  "spells.summon_dragon": [
+   "after_creator",
+   false,
+   false
+  ],
+  "spells.true_polymorph": [
+   "after_creator",
+   false,
+   false
+  ]
+ },
+ "expected_scenarios (from expected table, not packet evidence)": {
+  "by_effect": {
+   "magic_items.bag_of_tricks": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "magic_items.bowl_of_commanding_water_elementals": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "magic_items.brazier_of_commanding_fire_elementals": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "magic_items.censer_of_controlling_air_elementals": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "magic_items.elemental_gem": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "magic_items.figurine_of_wondrous_power": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "magic_items.staff_of_the_python": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "magic_items.stone_of_controlling_earth_elementals": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "monsters.black_pudding.black_pudding": {
+    "ridden=False,incap=False": "replaces the original on its existing count; no new roll, original not in a tie",
+    "ridden=False,incap=True": "replaces the original on its existing count; no new roll, original not in a tie",
+    "ridden=True,incap=False": "replaces the original on its existing count; no new roll, original not in a tie",
+    "ridden=True,incap=True": "replaces the original on its existing count; no new roll, original not in a tie"
+   },
+   "monsters.ochre_jelly.ochre_jelly": {
+    "ridden=False,incap=False": "replaces the original on its existing count; no new roll, original not in a tie",
+    "ridden=False,incap=True": "replaces the original on its existing count; no new roll, original not in a tie",
+    "ridden=True,incap=False": "replaces the original on its existing count; no new roll, original not in a tie",
+    "ridden=True,incap=True": "replaces the original on its existing count; no new roll, original not in a tie"
+   },
+   "monsters.treant.treant": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "monsters.troll.troll": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "spells.animate_objects": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "spells.find_familiar": {
+    "ridden=False,incap=False": "own Initiative roll, own turn",
+    "ridden=False,incap=True": "own Initiative roll, own turn",
+    "ridden=True,incap=False": "own Initiative roll, own turn",
+    "ridden=True,incap=True": "own Initiative roll, own turn"
+   },
+   "spells.find_steed": {
+    "ridden=False,incap=False": "creator's existing count (tie: Ties rule)",
+    "ridden=False,incap=True": "own turn immediately after creator, acting independently",
+    "ridden=True,incap=False": "controlled mount: moves on creator's turn as directed",
+    "ridden=True,incap=True": "own turn immediately after creator, acting independently"
+   },
+   "spells.giant_insect": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "spells.simulacrum": {
+    "ridden=False,incap=False": "no turn of its own: acts on creator's turn",
+    "ridden=False,incap=True": "no turn of its own: acts on creator's turn",
+    "ridden=True,incap=False": "no turn of its own: acts on creator's turn",
+    "ridden=True,incap=True": "no turn of its own: acts on creator's turn"
+   },
+   "spells.summon_dragon": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   },
+   "spells.true_polymorph": {
+    "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+    "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+   }
+  },
+  "orders_by_placement": {
+   "acts_on_its_initiative": [
+    "new A @15",
+    "new B @15 (tie between new: Ties rule)",
+    "Goblin @12"
+   ],
+   "after_creator": [
+    "Creator @15",
+    "new @15 (after Creator)",
+    "Goblin @12"
+   ],
+   "on_creator_turn": [
+    "Creator @15 (+ new within)",
+    "Goblin @12"
+   ],
+   "own_roll": [
+    "Creator @15",
+    "Goblin @12",
+    "new @9"
+   ],
+   "shares_creator_count_branched": [
+    "Creator @15",
+    "new @15 (tie with Creator: Ties rule)",
+    "Goblin @12"
+   ]
+  }
+ },
+ "findings": [],
+ "head": "8163723ae1708cf806b27e41b00c25ee3dc3d9ee",
+ "label": "REVIEW ONLY - created-creature turn placement verification; not an Owner acceptance",
+ "limitations": [
+  "True Polymorph: the fact sits on component 'effect' with no typed selector (applies_when, options, fact_qualifiers all empty). Object-into-Creature-only scope, and exclusion of existing-creature transformations, rest on the claimed provenance span and the fact contract ('creatures this effect brings into play'), not on typed data."
+ ],
+ "negative_controls": {
+  "packet": {
+   "added_on_inherited_pact_of_the_chain": [
+    "packet: 20 created_creature_turn facts, want 19",
+    "packet: turn fact on silent/inherited route classes.warlock.eldritch_invocation_options.pact_of_the_chain"
+   ],
+   "added_on_silent_animate_dead": [
+    "packet: 20 created_creature_turn facts, want 19",
+    "packet: turn fact on silent/inherited route spells.animate_dead"
+   ],
+   "black_pudding_split_after_creator": [
+    "packet: monsters.black_pudding.black_pudding is ('after_creator', False, False), want ('inherits_creator_count', False, False)"
+   ],
+   "black_pudding_split_dropped": [
+    "packet: 18 created_creature_turn facts, want 19",
+    "packet: monsters.black_pudding.black_pudding has 0 turn facts, want 1"
+   ],
+   "black_pudding_split_duplicated": [
+    "packet: 20 created_creature_turn facts, want 19",
+    "packet: monsters.black_pudding.black_pudding has 2 turn facts, want 1"
+   ],
+   "black_pudding_split_find_steed_shape": [
+    "packet: monsters.black_pudding.black_pudding is ('shares_creator_count', True, True), want ('inherits_creator_count', False, False)"
+   ],
+   "black_pudding_split_incap_branch_set": [
+    "packet: monsters.black_pudding.black_pudding is ('inherits_creator_count', False, True), want ('inherits_creator_count', False, False)"
+   ],
+   "black_pudding_split_on_creator_turn": [
+    "packet: monsters.black_pudding.black_pudding is ('on_creator_turn', False, False), want ('inherits_creator_count', False, False)"
+   ],
+   "black_pudding_split_on_profile_component": [
+    "packet: monsters.black_pudding.black_pudding turn fact on a creature profile component"
+   ],
+   "black_pudding_split_own_roll": [
+    "packet: monsters.black_pudding.black_pudding is ('own_roll', False, False), want ('inherits_creator_count', False, False)"
+   ],
+   "black_pudding_split_ridden_branch_set": [
+    "packet: monsters.black_pudding.black_pudding is ('inherits_creator_count', True, False), want ('inherits_creator_count', False, False)"
+   ],
+   "black_pudding_split_shares_creator_count": [
+    "packet: monsters.black_pudding.black_pudding is ('shares_creator_count', False, False), want ('inherits_creator_count', False, False)"
+   ],
+   "duplicate_simulacrum": [
+    "packet: 20 created_creature_turn facts, want 19",
+    "packet: spells.simulacrum has 2 turn facts, want 1"
+   ],
+   "find_familiar_after_creator": [
+    "packet: spells.find_familiar is ('after_creator', False, False), want ('own_roll', False, False)"
+   ],
+   "find_steed_after_creator": [
+    "packet: spells.find_steed is ('after_creator', False, False), want ('shares_creator_count', True, True)"
+   ],
+   "find_steed_inherits": [
+    "packet: spells.find_steed is ('inherits_creator_count', False, False), want ('shares_creator_count', True, True)"
+   ],
+   "find_steed_minus_incap_branch": [
+    "packet: spells.find_steed is ('shares_creator_count', True, False), want ('shares_creator_count', True, True)"
+   ],
+   "find_steed_minus_ridden_branch": [
+    "packet: spells.find_steed is ('shares_creator_count', False, True), want ('shares_creator_count', True, True)"
+   ],
+   "ochre_jelly_split_after_creator": [
+    "packet: monsters.ochre_jelly.ochre_jelly is ('after_creator', False, False), want ('inherits_creator_count', False, False)"
+   ],
+   "ochre_jelly_split_dropped": [
+    "packet: 18 created_creature_turn facts, want 19",
+    "packet: monsters.ochre_jelly.ochre_jelly has 0 turn facts, want 1"
+   ],
+   "ochre_jelly_split_duplicated": [
+    "packet: 20 created_creature_turn facts, want 19",
+    "packet: monsters.ochre_jelly.ochre_jelly has 2 turn facts, want 1"
+   ],
+   "ochre_jelly_split_find_steed_shape": [
+    "packet: monsters.ochre_jelly.ochre_jelly is ('shares_creator_count', True, True), want ('inherits_creator_count', False, False)"
+   ],
+   "ochre_jelly_split_incap_branch_set": [
+    "packet: monsters.ochre_jelly.ochre_jelly is ('inherits_creator_count', False, True), want ('inherits_creator_count', False, False)"
+   ],
+   "ochre_jelly_split_on_creator_turn": [
+    "packet: monsters.ochre_jelly.ochre_jelly is ('on_creator_turn', False, False), want ('inherits_creator_count', False, False)"
+   ],
+   "ochre_jelly_split_on_profile_component": [
+    "packet: monsters.ochre_jelly.ochre_jelly turn fact on a creature profile component"
+   ],
+   "ochre_jelly_split_own_roll": [
+    "packet: monsters.ochre_jelly.ochre_jelly is ('own_roll', False, False), want ('inherits_creator_count', False, False)"
+   ],
+   "ochre_jelly_split_ridden_branch_set": [
+    "packet: monsters.ochre_jelly.ochre_jelly is ('inherits_creator_count', True, False), want ('inherits_creator_count', False, False)"
+   ],
+   "ochre_jelly_split_shares_creator_count": [
+    "packet: monsters.ochre_jelly.ochre_jelly is ('shares_creator_count', False, False), want ('inherits_creator_count', False, False)"
+   ],
+   "simulacrum_after_creator": [
+    "packet: spells.simulacrum is ('after_creator', False, False), want ('on_creator_turn', False, False)"
+   ],
+   "true_polymorph_inherits": [
+    "packet: spells.true_polymorph is ('inherits_creator_count', False, False), want ('after_creator', False, False)"
+   ],
+   "true_polymorph_on_creator_turn": [
+    "packet: spells.true_polymorph is ('on_creator_turn', False, False), want ('after_creator', False, False)"
+   ],
+   "true_polymorph_own_roll": [
+    "packet: spells.true_polymorph is ('own_roll', False, False), want ('after_creator', False, False)"
+   ]
+  },
+  "run_on": "packet",
+  "source": {
+   "quote_moved_off_line": true,
+   "recorded_route_dropped": true,
+   "simulacrum_labelled_after_creator": true,
+   "split_labelled_own_roll": true,
+   "split_labelled_shared_branched": true
+  },
+  "span_text (pure-string, runs without packet)": {
+   "split_span_quote_only": true,
+   "steed_span_without_incap_branch": true,
+   "tp_span_creature_into_creature": true,
+   "tp_span_creature_into_object": true,
+   "tp_span_object_plus_creature_paragraphs": true,
+   "tp_span_quote_without_object_heading": true
+  }
+ },
+ "observed_in_packet": [
+  [
+   "magic_items.bag_of_tricks",
+   "bag_of_tricks",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "magic_items.bowl_of_commanding_water_elementals",
+   "bowl_of_commanding_water_elementals",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "magic_items.brazier_of_commanding_fire_elementals",
+   "brazier_of_commanding_fire_elementals",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "magic_items.censer_of_controlling_air_elementals",
+   "censer_of_controlling_air_elementals",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "magic_items.elemental_gem",
+   "elemental_gem",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "magic_items.figurine_of_wondrous_power",
+   "figurine_of_wondrous_power",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "magic_items.staff_of_the_python",
+   "staff_of_the_python",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "magic_items.stone_of_controlling_earth_elementals",
+   "stone_of_controlling_earth_elementals",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "monsters.black_pudding.black_pudding",
+   "reactions",
+   "inherits_creator_count",
+   false,
+   false
+  ],
+  [
+   "monsters.ochre_jelly.ochre_jelly",
+   "reactions",
+   "inherits_creator_count",
+   false,
+   false
+  ],
+  [
+   "monsters.treant.treant",
+   "actions",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "monsters.troll.troll",
+   "traits",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "spells.animate_objects",
+   "effect",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "spells.find_familiar",
+   "effect",
+   "own_roll",
+   false,
+   false
+  ],
+  [
+   "spells.find_steed",
+   "effect",
+   "shares_creator_count",
+   true,
+   true
+  ],
+  [
+   "spells.giant_insect",
+   "effect",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "spells.simulacrum",
+   "effect",
+   "on_creator_turn",
+   false,
+   false
+  ],
+  [
+   "spells.summon_dragon",
+   "effect",
+   "after_creator",
+   false,
+   false
+  ],
+  [
+   "spells.true_polymorph",
+   "effect",
+   "after_creator",
+   false,
+   false
+  ]
+ ],
+ "owner_split_decision": "Use the original creature's Initiative count for both Splits.",
+ "packet_scenarios": {
+  "magic_items.bag_of_tricks": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "magic_items.bowl_of_commanding_water_elementals": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "magic_items.brazier_of_commanding_fire_elementals": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "magic_items.censer_of_controlling_air_elementals": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "magic_items.elemental_gem": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "magic_items.figurine_of_wondrous_power": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "magic_items.staff_of_the_python": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "magic_items.stone_of_controlling_earth_elementals": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "monsters.black_pudding.black_pudding": {
+   "ridden=False,incap=False": "replaces the original on its existing count; no new roll, original not in a tie",
+   "ridden=False,incap=True": "replaces the original on its existing count; no new roll, original not in a tie",
+   "ridden=True,incap=False": "replaces the original on its existing count; no new roll, original not in a tie",
+   "ridden=True,incap=True": "replaces the original on its existing count; no new roll, original not in a tie"
+  },
+  "monsters.ochre_jelly.ochre_jelly": {
+   "ridden=False,incap=False": "replaces the original on its existing count; no new roll, original not in a tie",
+   "ridden=False,incap=True": "replaces the original on its existing count; no new roll, original not in a tie",
+   "ridden=True,incap=False": "replaces the original on its existing count; no new roll, original not in a tie",
+   "ridden=True,incap=True": "replaces the original on its existing count; no new roll, original not in a tie"
+  },
+  "monsters.treant.treant": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "monsters.troll.troll": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "spells.animate_objects": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "spells.find_familiar": {
+   "ridden=False,incap=False": "own Initiative roll, own turn",
+   "ridden=False,incap=True": "own Initiative roll, own turn",
+   "ridden=True,incap=False": "own Initiative roll, own turn",
+   "ridden=True,incap=True": "own Initiative roll, own turn"
+  },
+  "spells.find_steed": {
+   "ridden=False,incap=False": "creator's existing count (tie: Ties rule)",
+   "ridden=False,incap=True": "own turn immediately after creator, acting independently",
+   "ridden=True,incap=False": "controlled mount: moves on creator's turn as directed",
+   "ridden=True,incap=True": "own turn immediately after creator, acting independently"
+  },
+  "spells.giant_insect": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "spells.simulacrum": {
+   "ridden=False,incap=False": "no turn of its own: acts on creator's turn",
+   "ridden=False,incap=True": "no turn of its own: acts on creator's turn",
+   "ridden=True,incap=False": "no turn of its own: acts on creator's turn",
+   "ridden=True,incap=True": "no turn of its own: acts on creator's turn"
+  },
+  "spells.summon_dragon": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  },
+  "spells.true_polymorph": {
+   "ridden=False,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=False,incap=True": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=False": "own turn immediately after creator, on creator's count",
+   "ridden=True,incap=True": "own turn immediately after creator, on creator's count"
+  }
+ },
+ "preview": {
+  "path": "review-15d-m1/native-c11/preview/srd-5-2-1-corpus-8781d4e0-a3b-c11-PREVIEW.json",
+  "sha256": "78ff3c6ef9fae804d67d2cfe96e5dfd03e8d7d56654b18103ee865a83c894676",
+  "span_text_checked": true
+ },
+ "status": "PASS WITH LIMITATIONS (see limitations)",
+ "true_polymorph_typed_component": {
+  "applies_when": "None",
+  "claim_roles": [
+   "contextual"
+  ],
+  "component": "effect",
+  "fact_qualifiers": "()",
+  "handling": "mixed",
+  "options": "()",
+  "selector": false
+ },
+ "verifier_sha256": "d83050fbe1bb69e53fc20e247d16659271720dc1f45cab765f193568aba5d7a2"
+}
