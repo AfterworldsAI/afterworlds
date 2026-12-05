@@ -2268,6 +2268,7 @@ export interface components {
             option_id: string;
             /** Player Visible Label */
             player_visible_label: string;
+            route?: components["schemas"]["PlayerRoute"] | null;
         };
         /** MechanicalDecisionSubmission */
         MechanicalDecisionSubmission: {
@@ -2584,6 +2585,32 @@ export interface components {
             contribution: components["schemas"]["RollContribution"];
             /** Label */
             label?: string | null;
+        };
+        /**
+         * PlayerRoute
+         * @description One way the Sojourner may have meant, drawn when the map pops up for a
+         *     route choice (issue #211, ADR-015b 15b-47). Built from the player view
+         *     only: a square over an unspotted pit is just a square.
+         */
+        PlayerRoute: {
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Letter */
+            letter: string;
+            /** Summary */
+            summary: string;
+            /** Squares */
+            squares: string[];
+            /** Via Label */
+            via_label: string;
+            /** Area Label */
+            area_label: string;
+            /** Map Revision */
+            map_revision: number;
         };
         /** ProviderEnabledRequest */
         ProviderEnabledRequest: {

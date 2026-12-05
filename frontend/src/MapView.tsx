@@ -10,11 +10,16 @@
  * features only (orderly for worked stone, looser for natural rock),
  * charcoal crosshatching for solid rock, lettered SVG tokens.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import rough from "roughjs";
 
 import { api, ApiRequestError } from "./api/client";
-import type { MovePath, SceneAllowance, SceneView } from "./api/client";
+import type {
+  MovePath,
+  PlayerRoute,
+  SceneAllowance,
+  SceneView,
+} from "./api/client";
 import { localStorageState } from "./localStorage";
 import {
   asSnapshot,
@@ -34,6 +39,9 @@ const INK = "#3a3a3a";
 const GRID = "#b9c8d6";
 
 const generator = rough.generator();
+
+/** Distinct inks for the ways a route choice offers (Path A, Path B, ...). */
+const CHOICE_INKS = ["#2f6db5", "#b5462f", "#3d8b4f", "#7a4fa3"];
 
 function seedFor(key: string): number {
   let h = 2166136261;
@@ -228,11 +236,19 @@ export default function MapView({
   refreshKey,
   disabled,
   onSendMove,
+  routeChoice = [],
 }: {
   storyId: string;
   refreshKey: number;
   disabled: boolean;
   onSendMove: (movePath: MovePath) => Promise<boolean>;
+  /**
+   * The ways Sojourn is asking about (ADR-015b 15b-47), from the pending
+   * decision: the map pops up to show them while the question stands, then
+   * goes back to how the Sojourner had it. The answer is given with the
+   * question's own buttons; the auto-open preference is never touched.
+   */
+  routeChoice?: PlayerRoute[];
 }) {
   const [view, setView] = useState<SceneView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -243,6 +259,23 @@ export default function MapView({
   const [route, setRoute] = useState<Square[]>([]);
   const [dash, setDash] = useState(false);
   const [disengage, setDisengage] = useState(false);
+  // Whether the map was open before a route choice popped it up; null while
+  // no route choice is showing.
+  const openBefore = useRef<boolean | null>(null);
+  const asking = routeChoice.length > 0;
+
+  useEffect(() => {
+    if (asking && openBefore.current === null) {
+      setOpen((was) => {
+        openBefore.current = was;
+        return true;
+      });
+    } else if (!asking && openBefore.current !== null) {
+      const was = openBefore.current;
+      openBefore.current = null;
+      setOpen(was);
+    }
+  }, [asking]);
 
   useEffect(() => {
     let live = true;
@@ -348,6 +381,13 @@ export default function MapView({
           Open the map automatically
         </label>
       </div>
+      {open && asking && (
+        <p className="map-route-choice" role="status">
+          Which way did you mean?{" "}
+          {routeChoice.map((r) => `Path ${r.letter}: ${r.summary}`).join("; ")}.
+          Choose below.
+        </p>
+      )}
       {open && (
         <>
           <svg
@@ -411,6 +451,49 @@ export default function MapView({
                 fill="none"
               />
             )}
+            {routeChoice.map((choice, i) => {
+              const squares = choice.squares
+                .map(parseLabel)
+                .filter((sq): sq is Square => sq !== null);
+              const last = squares[squares.length - 1];
+              if (last === undefined) return null;
+              const ink = CHOICE_INKS[i % CHOICE_INKS.length];
+              return (
+                <g
+                  key={`choice-${choice.letter}`}
+                  data-testid={`route-choice-${choice.letter}`}
+                  aria-label={`Path ${choice.letter}: ${choice.summary}`}
+                >
+                  <polyline
+                    points={squares
+                      .map(([c, r]) => `${x(c) + CELL / 2},${y(r) + CELL / 2}`)
+                      .join(" ")}
+                    stroke={ink}
+                    strokeWidth={3}
+                    strokeDasharray="2 4"
+                    fill="none"
+                  />
+                  <circle
+                    cx={x(last[0]) + CELL / 2}
+                    cy={y(last[1]) + CELL / 2}
+                    r={CELL / 3}
+                    fill="#fbfaf5"
+                    stroke={ink}
+                    strokeWidth={2}
+                  />
+                  <text
+                    x={x(last[0]) + CELL / 2}
+                    y={y(last[1]) + CELL / 2 + 5}
+                    textAnchor="middle"
+                    fontSize={13}
+                    fontFamily="Georgia, serif"
+                    fill={ink}
+                  >
+                    {choice.letter}
+                  </text>
+                </g>
+              );
+            })}
             {snap.tokens
               .filter((t) => t.square !== null)
               .map((t) => {
