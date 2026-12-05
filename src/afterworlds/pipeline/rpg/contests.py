@@ -297,6 +297,7 @@ def _participant(
         disadvantage_sources=check.disadvantage_sources,
         certificate=certificate,
         roll_hidden=participant.roll_hidden,
+        templates=check.authorities,
     )
 
 

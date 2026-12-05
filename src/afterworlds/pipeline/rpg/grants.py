@@ -64,6 +64,7 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.models.dnd5e_state import (
     AbilityAdjustment,
+    ArmorTrainingGrant,
     ChoiceRecord,
     Dnd5eCharacterState,
     FeatSelection,
@@ -87,6 +88,7 @@ __all__ = [
     "EXPERTISE_RULE",
     "ability_score",
     "armor_training",
+    "chosen_option",
     "save_proficiency",
     "skill_proficiency",
     "tool_proficiency",
@@ -1083,6 +1085,19 @@ def weapon_proficiency(
     return False
 
 
+def _armor_admitted(fact: object, category: ArmorCategory) -> bool:
+    """Whether a typed armor grant *fact* trains *category*."""
+    if isinstance(fact, ArmorTrainingGrantFact):
+        armor, shields = fact.armor, fact.shields
+    elif isinstance(fact, (MulticlassProficiencyGrantFact, WeaponAndArmorGrantFact)):
+        armor, shields = fact.armor_training.armor, fact.armor_training.shields
+    else:
+        return False
+    return category.value in {a.value for a in armor} or (
+        category is ArmorCategory.SHIELD and shields
+    )
+
+
 def armor_training(
     index: AuthorityIndex, state: Dnd5eCharacterState, category: ArmorCategory
 ) -> bool:
@@ -1094,21 +1109,7 @@ def armor_training(
             continue
         facts = _facts(index, grant.source, state)
         for fact in facts:
-            training: tuple[tuple[str, ...], bool] | None = None
-            if isinstance(fact, ArmorTrainingGrantFact):
-                training = (tuple(a.value for a in fact.armor), fact.shields)
-            elif isinstance(
-                fact, (MulticlassProficiencyGrantFact, WeaponAndArmorGrantFact)
-            ):
-                t = fact.armor_training
-                training = (tuple(a.value for a in t.armor), t.shields)
-            if training is None:
-                continue
-            armor, shields = training
-            if not (
-                category.value in armor
-                or (category is ArmorCategory.SHIELD and shields)
-            ):
+            if not _armor_admitted(fact, category):
                 continue
             if isinstance(fact, MulticlassProficiencyGrantFact):
                 _require_held(index, state, classes, grant.source, multiclass=True)
@@ -1121,6 +1122,67 @@ def armor_training(
             f"{_where(grant.source)} does not grant {category.value} training"
         )
     return False
+
+
+def chosen_option(
+    index: AuthorityIndex, state: Dnd5eCharacterState, feature: str, option: str
+) -> bool:
+    """Whether the character validly chose *option* of class feature *feature*.
+
+    State records that choice only through the option's weapon and armor
+    grants. Every grant citing *option* is validated against the option's typed
+    grant for *feature*, its category and the option's gain level; a grant that
+    fails refuses rather than being ignored, so no unproven grant decides the
+    choice.
+    """
+    classes = _classes(state)
+    cited = False
+    recorded: list[WeaponProficiencyGrant | ArmorTrainingGrant] = [
+        *(state.weapon_proficiencies or ()),
+        *(state.armor_training or ()),
+    ]
+    for grant in recorded:
+        source = grant.source
+        if (source.record_key, source.component_key) != (feature, option):
+            continue
+        where = _where(source)
+        facts = [
+            f
+            for f in _facts(index, source, state)
+            if isinstance(f, WeaponAndArmorGrantFact) and f.chosen_option_of == feature
+        ]
+        if not facts:
+            raise _missing(f"{where} states no typed grant of a {feature} choice")
+        if isinstance(grant, ArmorTrainingGrant):
+            what = f"{grant.category.value} training"
+            admitted = [f for f in facts if _armor_admitted(f, grant.category)]
+        else:
+            what = grant.weapon_record_key or str(grant.category)
+            category = grant.category or _weapon_category(index, what)
+            admitted = [
+                f for f in facts if _weapon_admitted(f, grant, category, frozenset())
+            ]
+        if not admitted:
+            raise _invalid(f"{where} does not grant {what}")
+        _require_held(index, state, classes, source)
+        gained_by = admitted[0].gain_levels.entitlement_key
+        if not _gains(index, classes, gained_by):
+            raise _invalid(f"the character has not gained {gained_by}")
+        cited = True
+    return cited
+
+
+def _weapon_category(index: AuthorityIndex, weapon_record: str) -> WeaponCategory:
+    weapon = index.record(weapon_record)
+    categories = [
+        f.fact.category
+        for c in (weapon.components if weapon is not None else ())
+        for f in c.facts
+        if isinstance(f.fact, WeaponCategoryFact)
+    ]
+    if len(categories) != 1:
+        raise _missing(f"{weapon_record} states no single weapon category")
+    return categories[0]
 
 
 def weapon_mastery(

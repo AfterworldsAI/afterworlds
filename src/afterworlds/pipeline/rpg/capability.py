@@ -58,8 +58,12 @@ __all__ = [
 #: creature attack's fingerprint moves with the Reaction procedure.
 #: Issue #211 M2b3c1 (ADR-015b Group 18): ``creature_move`` walks a GameMaster
 #: creature over the map on its own turn. No other governing set moved.
+#: CRD Issue 15d (#231): checks a Thaumaturge or Magician bonus can change
+#: refuse unless validated grants prove the alternative role; those that roll
+#: certify the order feature per subject. Runtime behaviour changed under an
+#: unchanged manifest and fingerprints, so only the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-8"
-ADAPTER_VERSION = "15b-d20-8"
+ADAPTER_VERSION = "15b-d20-9"
 
 
 class RefusalKind(StrEnum):
@@ -878,7 +882,9 @@ def certify_template(index: AuthorityIndex, template: str) -> str:
     pinned shared-procedure fingerprint: each creature an operation reads is
     certified against its own binding. The adapter was certified against the
     accepted source templates; an override that supplied, replaced or
-    suppressed any part of one is not that authority.
+    suppressed any part of one is not that authority. The same holds for any
+    other subject-specific record a result rests on, such as a class feature
+    whose recorded choice decides whether a check may roll.
     """
     record = index.record(template)
     if record is None:
@@ -893,7 +899,7 @@ def certify_template(index: AuthorityIndex, template: str) -> str:
         raise AdjudicationRefusal(
             RefusalKind.INCOMPATIBLE_CERTIFICATION,
             f"an override changed {template}; this adapter is certified against "
-            "the accepted creature templates only",
+            "the accepted source records only",
         )
     entries = sorted(
         [template, c.semantic_key, component_schema_id(c)] for c in record.components

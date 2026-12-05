@@ -15,7 +15,7 @@ Every figure and check below is against:
 | Representation schema | `5d-representation-schema-23` |
 | Projection | `7670c4b3-6ec0-51a7-b4c4-481858459af5` |
 | Override set | empty (the base binding every certificate pins) |
-| Adapter / manifest | `15b-d20-8` / `15b-manifest-8` |
+| Adapter / manifest | `15b-d20-9` / `15b-manifest-8` |
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
 The inventory header records the same values and the check fails when any of
@@ -118,13 +118,23 @@ findings are M1 rows, each with its finding as a note.
 +1, on Intelligence (Arcana or Religion) / (Arcana or Nature) checks,
 `classes.md:2176`, `:3450`) is prose-bound in C10, and the check path rolled
 those checks without it. `checks.ORDER_CHECK_BONUSES` now refuses such a
-check before any die unless a weapon or armor grant cites the alternative
-role (Protector, Warden), since 2b records the role choice only through that
-role's grants. An unrelated Intelligence skill, a proven Protector or Warden
-and a character without the feature still roll; a bypass test shows the
-omission the guard prevents. Executing the bonus needs a typed fact in a
-reviewed successor, which needs Owner acceptance; the candidate is not
-prepared in this PR.
+check before any die unless the alternative role (Protector, Warden) is
+proven, since 2b records the role choice only through that role's weapon and
+armor grants. Ordinary validation and readiness accept any well-formed grant,
+so `grants.chosen_option` validates every grant citing the role against the
+role's typed `WeaponAndArmorGrantFact` (its `chosen_option_of`, the armor or
+weapon category, the gain level); one the source does not grant (a Medium
+"Protector") refuses as an invalid selection, a role with no typed grant as
+missing authority. The role choice is subject-specific authority outside
+the operation's fingerprint, so a check that rolls on it certifies the order
+record per subject (`certify_template`, its digest in the record's
+`authorities`), and any override of the order, such as a PROSE REPLACE that
+leaves the typed grant intact, refuses as an incompatible certification. An
+unrelated Intelligence skill, a legal Protector or Warden and a character
+without the feature still roll; a bypass test shows the omission the guard
+prevents, and a delivered-Turn witness runs both outcomes through the
+orchestrator. Executing the bonus needs a typed fact in a reviewed successor,
+which needs Owner acceptance; the candidate is not prepared in this PR.
 
 Still open in milestone 1:
 
@@ -154,8 +164,14 @@ be added as the families that need them start closing rows.
   (for example *Fireball*'s slot scaling) appears to answer the scope half.
   The typed parameter contract is still an ADR-015b amendment, needed before
   milestone 3 casts.
-* **Adapter version.** The Thaumaturge/Magician guard changes refusal
-  behaviour without changing any governing component, so `15b-d20-8` and every
-  certificate fingerprint are unchanged. No documented rule says whether a
-  new refusal bumps `ADAPTER_VERSION`. If it should, inventory proofs re-bind
-  by regeneration.
+* **Adapter version (decided under existing precedent, for review).** The
+  guard changes runtime behaviour (Thaumaturge Religion checks rolled under
+  `15b-d20-8` on `main`; they now refuse) without moving any governing set or
+  fingerprint. ADR-005c binds certification to the adapter version, and
+  `issue-15c-bounded-d20.md` treats a version as covering the behaviour of
+  the branch that introduced it, so a published version is not reused for
+  new behaviour: the adapter is now `15b-d20-9` (manifest unchanged), and the
+  inventory header and the two proofs are re-bound to it. ADR-015b's C10
+  recertification kept its versions because no fingerprint moved *and* no
+  runtime behaviour changed; here behaviour changes. The version is
+  provenance only; no resume or stored-record path compares it.
