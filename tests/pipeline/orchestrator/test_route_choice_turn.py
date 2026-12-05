@@ -43,7 +43,7 @@ from afterworlds.pipeline.rpg.models import (
 )
 from afterworlds.pipeline.rpg.route_choice import PROMPT, RouteChoice, refine
 from afterworlds.pipeline.rpg.sequence import Delivery
-from afterworlds.pipeline.rpg.spatial_turn import UNDRAWN_HERE, RouteRefused
+from afterworlds.pipeline.rpg.spatial_turn import UNDRAWN_HERE, RouteRefused, happened
 from afterworlds.pipeline.rpg.steps import MoveContinuation, SequenceStart
 from afterworlds.pipeline.safety.models import SafetyTarget
 from afterworlds.services.dnd5e_state import coordination
@@ -358,6 +358,10 @@ def test_a_coarse_hop_lands_in_the_area(session_factory: Any) -> None:
             p for p in latest.snapshot.coarse.placements if p.token_id == fixture.HERO
         ]
         assert placed.zone_id == fixture.MILL_FLOOR
+        # Placed by the way it came through, so a later refinement keeps the
+        # hero beside it (Codex round 6).
+        assert placed.at is not None
+        assert latest.snapshot.feature(placed.at) is not None
         hero = latest.snapshot.token(fixture.HERO)
         assert hero is not None and hero.square is None
     finally:
@@ -404,8 +408,9 @@ def test_a_move_from_the_sketch_draws_it_first(session_factory: Any) -> None:
     r = _hopped_in(session_factory, later)
     try:
         hopped = r.revisions()[-1].revision
-        # The mill is dark: the hero sees only the squares around it.
-        result = r.turn("I walk to K8.")
+        # The mill is dark: the hero sees only the squares around it, and is
+        # drawn in beside the door it came through (J6), so K7 is in sight.
+        result = r.turn("I walk to K7.")
         assert result.disposition is PipelineDisposition.DELIVERED
         revisions = r.revisions()
         # The mill is drawn ahead of the move, then the hero walks on.
@@ -416,9 +421,16 @@ def test_a_move_from_the_sketch_draws_it_first(session_factory: Any) -> None:
         placed = drawn.snapshot.token(fixture.HERO)
         assert placed is not None and placed.square is not None
         assert mill.contains(placed.square)
+        # Beside the mill door, as the hop placed it (Codex round 6).
+        door = drawn.snapshot.feature(fixture.MILL_DOOR)
+        assert door is not None and door.edge is not None
+        assert any(
+            max(abs(placed.square[0] - c), abs(placed.square[1] - row)) <= 1
+            for c, row in door.edge.sides()
+        )
         hero = moved.snapshot.token(fixture.HERO)
         assert hero is not None and hero.square is not None
-        assert coords.label(hero.square) == "K8"
+        assert coords.label(hero.square) == "K7"
         assert _facts(r)["status"] == "completed"
     finally:
         r.orch.close()
@@ -962,5 +974,28 @@ def test_the_reaches_compared_are_the_creatures_own(session_factory: Any) -> Non
         scene = r.spatial.prepare(r.story_id, "I look around.")
         assert scene is not None
         assert r.spatial._reaches(r.story_id, scene.player) == {fixture.GOBLIN: (5,)}
+    finally:
+        r.orch.close()
+
+
+def test_a_resumed_step_through_the_way_leaves_the_last_square(
+    session_factory: Any,
+) -> None:
+    """Walking on from a pause through an open way steps off the route's
+    last square, so an Opportunity Attack there still comes (Codex round
+    6): it is counted among the squares the mover left."""
+    r, _ = _beside_the_door(session_factory, hero_to="F5")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        assert scene.mover is not None and scene.intent.coarse_hop is not None
+        route = scene.intent.route
+        assert [coords.label(q) for q in route] == ["F5", "G5", "H5"]
+        [trigger] = r.spatial.opportunities(scene)
+        assert coords.label(trigger.square) == "H5"
+        legs, left, _, reached = r.spatial.walk_on(scene, ((scene.mover, None, ""),))
+        assert legs[-1][1].entered is not None
+        assert left == len(route)
+        assert happened(trigger.trigger_id, trigger.step, left, reached)
     finally:
         r.orch.close()

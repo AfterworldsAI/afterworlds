@@ -923,7 +923,9 @@ class SpatialTurnService:
                 *_place(
                     bare,
                     hop.zone,
-                    None,
+                    # Just inside the way: a later refinement keeps the
+                    # mover beside it, so it gains no movement unpriced.
+                    hop.via,
                     f"just inside, by the {label}",
                     scene.revision.revision,
                 ),
@@ -1109,6 +1111,10 @@ class SpatialTurnService:
             leg, outcome = out[-1]
             if outcome.status == "completed" and outcome.final_square == route[-1]:
                 out[-1] = (leg, self._through(leg, outcome))
+                if out[-1][1].status == "completed":
+                    # Through the way: the mover left the route's last
+                    # square too, so an attack as it leaves comes.
+                    left += 1
         return tuple(out), left, carried, reached
 
     def scene_after(self, scene: SceneTurn, outcome: MoveOutcome) -> SceneTurn:
