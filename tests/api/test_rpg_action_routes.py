@@ -551,7 +551,22 @@ _PUBLIC = {
         "prompt",
         "options",
     },
-    "MechanicalDecisionOption": {"schema_version", "option_id", "player_visible_label"},
+    "MechanicalDecisionOption": {
+        "schema_version",
+        "option_id",
+        "player_visible_label",
+        "route",
+    },
+    # A route choice's way, drawn from the player view only (ADR-015b 15b-47).
+    "PlayerRoute": {
+        "schema_version",
+        "letter",
+        "summary",
+        "squares",
+        "via_label",
+        "area_label",
+        "map_revision",
+    },
     "RawPlayerRollSubmission": {
         "schema_version",
         "source",
