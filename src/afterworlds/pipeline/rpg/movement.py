@@ -1280,9 +1280,7 @@ def _with_mover_at(snap: Snapshot, token_id: str, square: Square) -> Snapshot:
 
 # A waypoint is a place named straight after "via", "through", "by way of"
 # or "past", with or without "the" between.
-_VIA = re.compile(
-    r"\b(?:via|through|by way of|past)(?:\s+the)?\s*$", re.IGNORECASE
-)
+_VIA = re.compile(r"\b(?:via|through|by way of|past)(?:\s+the)?\s*$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
