@@ -40,6 +40,7 @@ v1 is the first release-capable MVP, not merely an internal milestone.
 - Rolling Summary + Story Bible.
 - Rules Package support with one curated, ingested, published, and queryable d20 Rules Package.
 - Bounded d20 Rules System Adapter for RPG deterministic rails.
+- Full SRD 5.2.1 playability in RPG Mode (CRD Issue 15d, #231; Owner-confirmed v1 release requirement): every mechanically substantive rule of the approved SRD 5.2.1 corpus and its accepted source interpretations is playable through the ordinary RPG product, with code resolving fixed consequences, the Sojourner making source-assigned choices and the GameMaster exercising source-granted judgment. Release requires the CRD Issue 15d source-to-play inventory to report zero open rows; the bounded adapter above is the starting point, and its historical exclusions are starting gaps, not v1 exclusions.
 - Vector retrieval memory through ChromaDB.
 - Extractor update classification policy.
 - Contradiction Checker.
@@ -126,6 +127,7 @@ A minimal v1 success statement:
 - Maintain Story Bible and Rolling Summary.
 - Query vector retrieval memory during play.
 - In RPG mode, adjudicate against one active, ingested, queryable d20 Rules Package with bounded deterministic rails.
+- In RPG mode, play any mechanically substantive rule of the approved SRD 5.2.1 corpus (CRD Issue 15d): the source-to-play inventory's release check reports zero open rows, and the Owner has accepted the four milestone playtests and the final coverage report.
 - Run contradiction checking before delivery.
 - Use BYOK model access.
 - Use hosted access with runtime entitlement enforcement.
@@ -541,6 +543,7 @@ Issue 21 remains the narrative spine gate. It is necessary but not sufficient fo
 - **Deliverables:** RPG mode orchestration layer, d20 adapter, dice/audit services, hidden-roll visibility controls, visible-state DTO/service contract, tests for rules/roll invariants.
 - **Acceptance:** LLM may request/propose rolls but not author trust-relevant numeric results; hidden rolls are backend-visible and code-generated; `gm_cheating = off` preserves results; Rules Package / Rules System Adapter / Character Sheet Model / RPG Adjudication Loop remain separate; Issue 15 defines visible-state payload shape while Issue 19 renders it through the frontend/API shell.
 - **Superseded in part by Issue 15b:** the player-roll request/response shape and consume path shipped under Issue 15 were narrower than ordinary bounded-d20 play requires (single hardcoded expression set, total-only consumption, no persisted unit above one request, no product-API reachability). ADR-015b (CRD Issue 15b) supersedes that shape with a structured roll instruction, action-resolution sequences, and typed adjustments/decisions without reopening any acceptance criterion listed above. See `/docs/decisions/adr-015b-structured-rpg-roll-lifecycle.md`.
+- **Extended by Issue 15d (#231, 2026-12-05):** the bounded adapter delivered by Issues 15 and 15c keeps its historical acceptance. Full SRD 5.2.1 playability is a v1 release requirement owned by CRD Issue 15d, which tracks every accepted record and component in a generated source-to-play inventory (`/docs/architecture/issue-15d-srd-inventory/`) and delivers it in four Owner-playtested milestones. Issue 2b keeps package-bound character and creature state, Issues 15b/19b the roll, decision and resume paths, and #211 the scene's spatial record. See `/docs/architecture/issue-15d-srd-playability.md`.
 
 ### Issue 16 — Branching Mode Integration
 

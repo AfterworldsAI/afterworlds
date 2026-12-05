@@ -1,0 +1,118 @@
+# CRD Issue 15d — Full SRD 5.2.1 playability in RPG Mode (#231)
+
+Status: milestone 1 in progress. Nothing here is merged, published or activated.
+Only the Owner closes #231.
+
+## Evidence binding
+
+Every figure and check below is against:
+
+| Item | Value |
+| --- | --- |
+| Base code revision | `a3bcf86252cc1ae9b18bced87a1648472031d6a1` (main after #229) |
+| Package / release | `1299484e-c72d-509b-bd8d-d0169ee1f8d2` / `5.2.1-corpus.8781d4e0-a3b` |
+| Accepted successor | C10, `srd-5-2-1-corpus-8781d4e0-a3b-c10.json`, SHA-256 `ebaf532c…59d3` |
+| Representation schema | `5d-representation-schema-23` |
+| Projection | `7670c4b3-6ec0-51a7-b4c4-481858459af5` |
+| Override set | empty (the base binding every certificate pins) |
+| Adapter / manifest | `15b-d20-8` / `15b-manifest-8` |
+| Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
+
+The inventory header records the same values and the check fails when any of
+them moves, so evidence cannot silently outlive its binding.
+
+## The source-to-play inventory
+
+`docs/architecture/issue-15d-srd-inventory/inventory.json` holds one row per
+accepted record (1,847) and per accepted component (3,956): 5,803 rows. It is
+generated **from the accepted successor outward**
+(`src/afterworlds/pipeline/rpg/srd_inventory.py`,
+`python scripts/srd_inventory.py generate`), so a rule with no operation still
+has a row.
+
+Each row's **generated** half:
+
+* identity (`record` or `record/component`), kind, parent, child components;
+* source anchor: the earliest of the row's accepted spans, as `file:line` and
+  heading path in the pinned source, recomputed with CRD Issue 5c's own leaf
+  identities (all 9,961 span leaves resolve);
+* handling, judgment (irreducibility) code, fact families and option keys;
+* an evidence digest over the component, its options and facts, and its
+  source span identities;
+* joins: the manifest operations whose governing components include it
+  (`governed_by`, held operations marked), and for each creature profile the
+  printed attack/save-effect entries the roster admits and those it does not,
+  and whether the Initiative roster admits it.
+
+Each row's **reviewed** half: `disposition`, `owner`, `milestone`, `proof`,
+`note`. Regeneration keeps it by identity. A new row starts `open`, owner
+`crd-15d`, with a provisional milestone (priority findings, creature
+Initiative and sheet legality M1; martial classes, origins, everyday rules M2;
+other classes and spells of levels 0–3 M3; the rest M4). Milestones are
+planning, not claims; reviewers move rows.
+
+Reconciliation with the issue's independent counts (tested):
+1,847 / 3,956; 240 judgment components over 134 records; 23 manifest
+operations, one held; 389 of 616 creature entries admitted over 278 of 336
+profiles (227 off-roster); 220 of 336 profiles Initiative-admitted.
+
+### Dispositions
+
+| Disposition | Meaning | Closed at release? | Needs |
+| --- | --- | --- | --- |
+| `open` | not yet playable | no | owner, milestone |
+| `guarded_refusal` | precise tested refusal before any wrong result or mutation | no | proof |
+| `playable` | every legal use demonstrated | yes | proof |
+| `proposed_nonmechanical` / `proposed_gm_judged` | awaiting Owner approval | no | — |
+| `nonmechanical` / `gm_judged` | Owner-approved exception | yes | approval for the exact digest |
+
+`proof` names pytest node IDs (each must be a test defined in `tests/`), the
+projection and adapter version it ran on, and the evidence digest it proved.
+CI runs every test, so a linked failing proof fails CI.
+
+### CI contract
+
+`tests/pipeline/rpg/test_srd_inventory.py::test_the_checked_in_inventory_passes_the_development_check`
+regenerates membership and fails on:
+
+* a header field (oracle digest, projection, schema, adapter, manifest,
+  exclusions, counts) differing from what the committed successor generates;
+* a missing identity (unmapped), a duplicate, or a checked-in identity the
+  successor lacks without a reasoned entry in `header.retired`;
+* any stale generated field;
+* a `playable` or `guarded_refusal` row without linked proof, with a proof
+  naming no test, or bound to another projection or adapter;
+* a proof whose recorded digest differs from the current evidence digest
+  (reported separately as **invalidated**);
+* a `nonmechanical`/`gm_judged` row without an approval for its exact digest
+  in `approvals.json`, or an approval whose row no longer carries it.
+
+`python scripts/srd_inventory.py check --release` additionally fails on any
+row not closed; `report` lists open rows by milestone and owner. Each failure
+has a negative control in the same test module, including regeneration from a
+mutated artifact (a renamed clause shows as an unexplained removal and an
+unmapped identity; an unanchored clause refuses generation).
+
+A successor (C11 and on) is reconciled by regenerating: added identities
+appear open, changed ones invalidate their proofs, removed ones fail until
+retired with a reason.
+
+## Milestone 1 status
+
+Delivered in the first PR: the inventory, its CI and release checks, and the
+v1 scope in Construction Readiness and ADR-015 Decision 7. The 23 priority
+findings are open M1 rows, each with its finding as a note.
+
+Still open in milestone 1:
+
+* a witnessed result or precise tested refusal for each priority finding;
+* the contributor comparison of AC1 (a source-reviewed inventory of effects
+  that modify checks, saves, attacks, damage, falls and turn/zero-HP
+  triggers, with a controlled negative test);
+* sheet legality at creation and advancement (AC2);
+* subclass gain-level and activation validation;
+* reviewed Initiative authority for all 336 profiles (116 refused today);
+* the first Owner batch of proposed non-mechanical and wholly GM-judged rows.
+  None is proposed yet: C10 classifies every span as substantive or
+  supporting authority, so a proposal needs a clause-by-clause reading, not
+  a derivation from `handling` or judgment codes.
