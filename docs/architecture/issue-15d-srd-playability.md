@@ -1,0 +1,242 @@
+# CRD Issue 15d — Full SRD 5.2.1 playability in RPG Mode (#231)
+
+Status: milestone 1 in progress. Nothing here is merged, published or activated.
+Only the Owner closes #231.
+
+## Evidence binding
+
+Every figure and check below is against:
+
+| Item | Value |
+| --- | --- |
+| Base code revision | `a3bcf86252cc1ae9b18bced87a1648472031d6a1` (main after #229) |
+| Package / release | `1299484e-c72d-509b-bd8d-d0169ee1f8d2` / `5.2.1-corpus.8781d4e0-a3b` |
+| Accepted successor | C10, `srd-5-2-1-corpus-8781d4e0-a3b-c10.json`, SHA-256 `ebaf532c…59d3` |
+| Representation schema | `5d-representation-schema-23` |
+| Projection | `7670c4b3-6ec0-51a7-b4c4-481858459af5` |
+| Override set | empty (the base binding every certificate pins) |
+| Adapter / manifest | `15b-d20-9` / `15b-manifest-8` |
+| Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
+
+The inventory header records the same values and the check fails when any of
+them moves, so evidence cannot silently outlive its binding.
+
+## The source-to-play inventory
+
+`docs/architecture/issue-15d-srd-inventory/inventory.json` holds one row per
+accepted record (1,847) and per accepted component (3,956): 5,803 rows. It is
+generated **from the accepted successor outward**
+(`src/afterworlds/pipeline/rpg/srd_inventory.py`,
+`python scripts/srd_inventory.py generate`), so a rule with no operation still
+has a row.
+
+Each row's **generated** half:
+
+* identity (`record` or `record/component`), kind, parent, child components;
+* source anchor: the earliest of the row's accepted spans, as `file:line` and
+  heading path in the pinned source, recomputed with CRD Issue 5c's own leaf
+  identities (all 9,961 span leaves resolve); and `sources`, every location
+  of the row's spans in source order, so a multi-span row (1,128 draw on more
+  than one file) keeps its complete membership. Generation fails unless every
+  one of the artifact's 10,495 spans belongs to a row;
+* handling, judgment (irreducibility) code, fact families and option keys;
+* an evidence digest over the component, its options and facts, and its
+  source span identities;
+* joins: `certificate_inputs`, the manifest operations whose certificate
+  fingerprint includes the component (held operations marked, and the
+  contest marked as requiring the S1 supplement's override set). This is a
+  fingerprint dependency, **not execution evidence**, and credits nothing.
+  S1's authored `play.d20_tests/contest` is not in the base binding, so the
+  header lists it under `certificate_inputs_outside_binding`. Each printed
+  creature attack/save-effect entry sits on the one component whose typed
+  fact names it (`roster_admitted` / `roster_off`; generation fails on an
+  entry with no owner or several), and each profile record says whether the
+  Initiative roster admits it.
+
+Each row's **reviewed** half: `disposition`, `owner`, `milestone`, `proof`,
+`transition`, `note`. Regeneration keeps it by identity, and keeps a row the
+successor no longer generates until it is retired with a reason (so the
+check still reports the removal). A new row starts `open`, owner
+`crd-15d`, with a provisional milestone (priority findings, creature
+Initiative and sheet legality M1; martial classes, origins, everyday rules M2;
+other classes and spells of levels 0–3 M3; the rest M4). Milestones are
+planning, not claims; reviewers move rows.
+
+**Source accounting.** Generation also fails unless every unit of the
+release's source files (the thirteen content files and Legal Information:
+10,464 units) is either spanned by an accepted component, and so reaches a row
+(9,961), or covered by an accepted 5d review unit: as an excluded group with
+its accepted reason (450 headings, subclass mottos and legal text) or as
+supporting material (53). The header records these counts and the excluded
+reasons. The 450 are existing Owner-accepted 5d classifications. They stay
+visible without inflating the executable denominator.
+
+Reconciliation with the issue's independent counts (tested):
+1,847 / 3,956; 240 judgment components over 134 records; 23 manifest
+operations, one held; 389 of 616 creature entries admitted over 278 of 336
+profiles (227 off-roster); 220 of 336 profiles Initiative-admitted.
+
+### Dispositions
+
+| Disposition | Meaning | Closed at release? | Needs |
+| --- | --- | --- | --- |
+| `open` | not yet playable | no | owner, milestone |
+| `guarded_refusal` | precise tested refusal before any wrong result or mutation | no | passing proof |
+| `playable` | every legal use demonstrated | yes | passing proof covering every option |
+| `proposed_nonmechanical` / `proposed_gm_judged` | awaiting Owner approval or route proof | no | — |
+| `nonmechanical` | Owner-approved exception | yes | approval for the exact digest |
+| `gm_judged` | Owner-approved wholly GM-judged clause | yes | approval for the exact digest and passing proof of a reachable in-play decision |
+
+A `proof` names exact pytest node IDs (class and parameter included) and the
+binding it ran on: package, release, projection, override set, adapter and
+manifest version, plus the evidence digest it proved. The override set must
+apply to the row: the base (empty) set, or S1's
+(`ffcb9a48-901a-5fe7-9e80-9054b05a9097`) for a rule the contest reads; a
+rule only the contest reads needs S1.
+
+**Who judges what.** The check proves that linked evidence exists, passes and
+is bound to the current release; it cannot judge whether the evidence is
+semantically sufficient for the rule. Sufficiency of ordinary proof is
+reviewed by Codex under #231, and one PR or family proof may back several
+rows. No per-row sign-off is recorded. Explicit Owner acceptance remains for
+classified exceptions (`approvals.json`), milestones, semantic candidates
+(reviewed successors) and final closure.
+
+The check runs every linked test (`run_evidence`: pytest over the linked
+files under the checkout's own `src`, recording each exact node's outcome;
+the node list travels in a file and the file arguments in bounded batches,
+so v1-scale evidence stays within Windows' command-line and environment
+limits) and reports each as `passed`, `skipped` (including xfail), `failed`
+(any phase, or its file failed to collect) or `absent` (no such collected
+test). Only `passed` credits a claim. The inventory's own tests are never
+evidence.
+
+**Pending claims.** A proof linked to a row that does not (yet) claim it,
+and an Owner approval whose row is still `proposed_…` because its route
+proof cannot be provided yet, are kept and reported as pending. They are
+never credited: the row stays open and fails the release check, and no one
+has to delete the claim to keep CI green.
+
+**Transitions.** The check compares the inventory with the prior accepted
+inventory (the PR's base commit; an absent file means every row is new and
+compares against `open`). An identity removed relative to it needs a
+reasoned retirement; the base's retirements cannot be dropped or changed;
+and a disposition differing from it needs `transition: {from, to, reason}`
+matching the change.
+
+### CI contract
+
+`tests/pipeline/rpg/test_srd_inventory.py::test_the_checked_in_inventory_passes_the_development_check`
+regenerates membership and runs every linked proof, and the CI job step
+`SRD inventory — transitions against the accepted base` runs
+`python scripts/srd_inventory.py check --baseline <PR base sha>`. They fail on:
+
+* a header field (oracle digest, projection, override set, supplements,
+  schema, adapter, manifest, exclusions, counts, source accounting)
+  differing from what the committed successor generates;
+* a missing identity (unmapped), a duplicate, or a checked-in identity the
+  successor lacks without a reasoned entry in `header.retired`;
+* any stale generated field;
+* a `playable`, `guarded_refusal` or `gm_judged` row without linked proof,
+  with linked evidence absent, skipped or failed, with an inventory test as
+  evidence, bound to another binding or an inapplicable override set; a
+  `playable` proof not covering every option;
+* a proof whose recorded digest differs from the current evidence digest
+  (reported separately as **invalidated**);
+* a `nonmechanical`/`gm_judged` row without an approval for its exact digest
+  in `approvals.json`, or an approval whose row carries neither it nor its
+  `proposed_` form;
+* a closed record row with any component not closed;
+* a removal, erased retirement or unrecorded disposition change relative to
+  the baseline.
+
+`check --release` additionally fails on any row not closed. `report` prints
+open-row counts by milestone, disposition and owner, then every open row as
+`OPEN <milestone> <owner> <disposition> <id>`, plus pending claims. Each
+failure has a negative control driven through `check()` in the same test
+module, including regeneration from a mutated artifact (a renamed clause
+shows as an unexplained removal and an unmapped identity, and regenerating
+keeps it failing until retired; an unanchored clause, an ownerless creature
+entry or an unaccounted source unit refuses generation) and the
+exact-outcome runner on passing, skipped, xfail, failing, uncollectable and
+mistyped (class, parameter, helper) node IDs.
+
+A successor (C11 and on) is reconciled by regenerating: added identities
+appear open, changed ones invalidate their proofs, removed ones fail until
+retired with a reason.
+
+**Not modelled yet (cannot close a row today).** Splitting a component into
+clause rows, per-level/variant applicability, and the AC1 contributor
+comparison are later slices. Until then a row closes only as a whole: every
+named option must be proven, and a record cannot close over an open
+component.
+
+## Milestone 1 status
+
+Delivered in the first PR: the inventory, its CI and release checks, and the
+v1 scope in Construction Readiness and ADR-015 Decision 7. The 23 priority
+findings are M1 rows, each with its finding as a note.
+
+**Protected (guarded refusal, rows still open):** Thaumaturge
+(`classes.cleric.divine_order/thaumaturge`) and Magician
+(`classes.druid.primal_order/magician`). Their bonus (Wisdom modifier, minimum
++1, on Intelligence (Arcana or Religion) / (Arcana or Nature) checks,
+`classes.md:2176`, `:3450`) is prose-bound in C10, and the check path rolled
+those checks without it. `checks.ORDER_CHECK_BONUSES` now refuses such a
+check before any die unless the alternative role (Protector, Warden) is
+proven, since 2b records the role choice only through that role's weapon and
+armor grants. Ordinary validation and readiness accept any well-formed grant,
+so `grants.chosen_option` validates every grant citing the role against the
+role's typed `WeaponAndArmorGrantFact` (its `chosen_option_of`, the armor or
+weapon category, the gain level); one the source does not grant (a Medium
+"Protector") refuses as an invalid selection, a role with no typed grant as
+missing authority. The role choice is subject-specific authority outside
+the operation's fingerprint, so a check that rolls on it certifies the order
+record per subject (`certify_template`, its digest in the record's
+`authorities`), and any override of the order, such as a PROSE REPLACE that
+leaves the typed grant intact, refuses as an incompatible certification. An
+unrelated Intelligence skill, a legal Protector or Warden and a character
+without the feature still roll; a bypass test shows the omission the guard
+prevents, and a delivered-Turn witness runs both outcomes through the
+orchestrator. Executing the bonus needs a typed fact in a reviewed successor,
+which needs Owner acceptance; the candidate is not prepared in this PR.
+
+Still open in milestone 1:
+
+* a witnessed result or precise tested refusal for each other priority finding;
+* the contributor comparison of AC1 (a source-reviewed inventory of effects
+  that modify checks, saves, attacks, damage, falls and turn/zero-HP
+  triggers, with a controlled negative test);
+* sheet legality at creation and advancement (AC2);
+* subclass gain-level and activation validation;
+* reviewed Initiative authority for all 336 profiles (116 refused today);
+* the first Owner batch of proposed non-mechanical and wholly GM-judged rows.
+  None is proposed yet. Every row is an accepted component whose spans C10
+  classifies as substantive or supporting authority (headings and legal text
+  are already the accepted exclusions above), so a proposal needs a
+  clause-by-clause reading, not a derivation from `handling` or judgment
+  codes.
+
+Rows do not yet carry several fields the issue names: proof code revision,
+product entry point, level/variant, dependencies and clause splits. They will
+be added as the families that need them start closing rows.
+
+## Surfaced for the Owner
+
+* **Parameterized adjustments (Known Unknown).** `known_unknowns.md` keeps
+  upcasting and variable resource recovery open, pending an Owner scope
+  decision and an ADR-015b parameter contract. CRD Issue 15d's requirement
+  (for example *Fireball*'s slot scaling) appears to answer the scope half.
+  The typed parameter contract is still an ADR-015b amendment, needed before
+  milestone 3 casts.
+* **Adapter version (decided under existing precedent, for review).** The
+  guard changes runtime behaviour (Thaumaturge Religion checks rolled under
+  `15b-d20-8` on `main`; they now refuse) without moving any governing set or
+  fingerprint. ADR-005c binds certification to the adapter version, and
+  `issue-15c-bounded-d20.md` treats a version as covering the behaviour of
+  the branch that introduced it, so a published version is not reused for
+  new behaviour: the adapter is now `15b-d20-9` (manifest unchanged), and the
+  inventory header and the two proofs are re-bound to it. ADR-015b's C10
+  recertification kept its versions because no fingerprint moved *and* no
+  runtime behaviour changed; here behaviour changes. The version is
+  provenance only; no resume or stored-record path compares it.

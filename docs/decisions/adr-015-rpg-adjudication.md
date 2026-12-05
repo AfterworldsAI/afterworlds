@@ -231,6 +231,21 @@ expressly admitted behavior (an Initiative roll with no comparison). The
 hand-authored, bounded adapter boundary of this decision is unchanged. See
 [`issue-15c-bounded-d20.md`](../architecture/issue-15c-bounded-d20.md).
 
+**Coverage obligation (CRD Issue 15d, #231, 2026-12-05):** the Owner confirmed
+that full SRD 5.2.1 playability in RPG Mode is a v1 release requirement. The
+adapter stays hand-authored and code-owned (this decision is unchanged), but
+its boundary is no longer the v1 boundary: every mechanically substantive
+record and component of the accepted 5d successor is a row of the generated
+source-to-play inventory
+([`issue-15d-srd-inventory/`](../architecture/issue-15d-srd-inventory/)), and a
+release requires that inventory's release check to report zero open rows. A
+row closes only with linked proof bound to the current projection and adapter,
+or as a non-mechanical or wholly GameMaster-judged clause the Owner approved
+for its exact evidence digest. A typed refusal protects play but leaves its row
+open. Historical exclusions of CRD Issues 15 and 15c are starting gaps wherever the
+SRD supplies an in-scope rule. See
+[`issue-15d-srd-playability.md`](../architecture/issue-15d-srd-playability.md).
+
 ---
 
 ## Decision 8: Active mechanical conditions/effects are sheet-owned concrete d20 state (owner decision)
