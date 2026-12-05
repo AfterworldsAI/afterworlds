@@ -1208,3 +1208,67 @@ def test_a_later_pause_on_the_last_square_before_an_open_way(
         assert unreached == ()
     finally:
         r.orch.close()
+
+
+def test_a_later_pause_on_the_last_square_after_walking_to_it(
+    session_factory: Any,
+) -> None:
+    """A move paused at F5 walks on to a later attack on H5, the last square
+    before the open mill door: the mover leaves H5 only by the step through
+    the door, taken after the decision, so the pause is taken rather than
+    refused as no longer reached (Codex round 10)."""
+    from afterworlds.pipeline.rpg.spatial_turn import hop_data
+
+    r, _ = _beside_the_door(session_factory, hero_to="F5")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        assert scene.intent.coarse_hop is not None
+        rest = MoveContinuation(
+            mover_token=fixture.HERO,
+            travelled=("F5", "G5", "H5"),
+            paused_at=0,
+            triggers=(("first", 0), ("opportunity_attack:goblin:2", 2)),
+            paused_by="first",
+            hop=hop_data(scene.intent.coarse_hop),
+        )
+        delivery = SimpleNamespace(
+            continuation=rest,
+            due="opportunity_attack:goblin:2",
+            stopped_by="opportunity_attack:goblin:2",
+            prepared=SimpleNamespace(sheet=r.sheet),
+            records=(),
+            delivered=0,
+        )
+        out = r.orch._remainder(r.story_id, delivery)
+        assert out is not None and out.paused is not None
+        paused, unreached = out.paused
+        assert paused.paused_by == "opportunity_attack:goblin:2"
+        assert paused.hop == rest.hop and unreached == ()
+        [(_, walked)] = out.legs
+        assert coords.label(walked.final_square) == "H5" and walked.entered is None
+    finally:
+        r.orch.close()
+
+
+def test_a_hit_on_the_last_square_prices_the_step_through(
+    session_factory: Any,
+) -> None:
+    """A hit on the route's last square that leaves the mover Prone is felt
+    by the step through the way after it: crawled, it costs 10 ft, not 5
+    (found auditing Codex round 10)."""
+    r, _ = _beside_the_door(session_factory, hero_to="F5")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.mover is not None
+        prone = replace(
+            scene.mover, profile=replace(scene.mover.profile, crawling=True)
+        )
+        legs, _, _, _ = r.spatial.walk_on(
+            scene, ((scene.mover, 2, "hit"), (prone, None, ""))
+        )
+        outcome = legs[-1][1]
+        assert outcome.status == "completed" and outcome.entered is not None
+        assert outcome.movement_spent_ft == 20
+    finally:
+        r.orch.close()

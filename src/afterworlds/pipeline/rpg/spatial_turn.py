@@ -909,6 +909,17 @@ class SpatialTurnService:
             return replace(outcome, status="stopped", stopped_by=ends_at)
         return self._through(scene, outcome)
 
+    @classmethod
+    def could_step_through(
+        cls, scene: SceneTurn, outcome: MoveOutcome, hop: CoarseHop
+    ) -> bool:
+        """Whether the mover, as *outcome* leaves it on a route's last
+        square, could go on through *hop*'s way: the way open and the
+        movement left for the step. Nothing is crossed (issue #211)."""
+        assert scene.intent is not None  # noqa: S101 — a move's scene
+        ahead = replace(scene, intent=replace(scene.intent, coarse_hop=hop))
+        return cls._through(ahead, outcome).status == "completed"
+
     @staticmethod
     def _through(scene: SceneTurn, outcome: MoveOutcome) -> MoveOutcome:
         """A completed route's coarse hop (issue #211): through the way into
@@ -1126,7 +1137,21 @@ class SpatialTurnService:
         if hop_last and out:
             leg, outcome = out[-1]
             if outcome.status == "completed" and outcome.final_square == route[-1]:
-                out[-1] = (leg, self._through(leg, outcome))
+                # The step through is priced on the mover as the last leg
+                # has it: a hit on the route's last square (a leg ending
+                # there) changes the mover before it steps through.
+                last = legs[-1][0]
+                before = spent - outcome.movement_spent_ft
+                crossing = replace(
+                    leg,
+                    mover=replace(
+                        last,
+                        profile=replace(
+                            last.profile, spent_ft=last.profile.spent_ft + before
+                        ),
+                    ),
+                )
+                out[-1] = (leg, self._through(crossing, outcome))
                 if out[-1][1].status == "completed":
                     # Through the way: the mover left the route's last
                     # square too, so an attack as it leaves comes.
