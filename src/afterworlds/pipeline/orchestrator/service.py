@@ -4112,7 +4112,12 @@ class OrchestratorService:
         # A move on into a sketched area (issue #211) still steps through the
         # way when the Sojourner keeps going from its last square.
         hop = hop_from(continuation.hop) if stop is None and due is None else None
-        if (len(squares) < 2 and hop is None) or (stop == 0 and due is None):
+        # A later pause on the route's last square still has the step
+        # through the way ahead of it, though no square is left to walk.
+        ahead_of_due = due is not None and continuation.hop is not None
+        if (len(squares) < 2 and hop is None and not ahead_of_due) or (
+            stop == 0 and due is None
+        ):
             if due is not None:
                 raise RuntimeError("the paused move has no route past its pause")
             return _Rest((), None, frozenset(), None)

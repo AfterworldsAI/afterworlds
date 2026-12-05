@@ -1147,3 +1147,64 @@ def test_ways_are_compared_on_the_movement_left_for_the_step_through(
         assert ways(5).choice is not None
     finally:
         r.orch.close()
+
+
+def _at_the_door_rest(scene: Any) -> MoveContinuation:
+    """A move paused on its last square, beside the open mill door, by the
+    first of two attacks as it steps through."""
+    from afterworlds.pipeline.rpg.spatial_turn import hop_data
+
+    return MoveContinuation(
+        mover_token=fixture.HERO,
+        travelled=("H5",),
+        paused_at=0,
+        triggers=(("first", 0), ("second", 0)),
+        paused_by="first",
+        hop=hop_data(scene.intent.coarse_hop),
+    )
+
+
+def test_a_pause_on_the_last_square_still_reaches_the_step_through(
+    session_factory: Any,
+) -> None:
+    """Two attacks as the mover steps through the way: the first pauses it on
+    the route's last square, and the second is still reached by that step,
+    so it doesn't lapse (Codex round 9)."""
+    r, _ = _beside_the_door(session_factory)
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        assert scene.mover is not None and scene.intent.coarse_hop is not None
+        assert [coords.label(q) for q in scene.intent.route] == ["H5"]
+        rest = _at_the_door_rest(scene)
+        assert r.spatial.unreached(scene, rest, scene.mover) == ()
+    finally:
+        r.orch.close()
+
+
+def test_a_later_pause_on_the_last_square_before_an_open_way(
+    session_factory: Any,
+) -> None:
+    """The second of two attacks as the mover steps through the way pauses
+    it again on the same square: there is no square to walk, but the step
+    through the way is still ahead, so the pause is taken (Codex round 9)."""
+    r, _ = _beside_the_door(session_factory)
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        rest = _at_the_door_rest(scene)
+        delivery = SimpleNamespace(
+            continuation=rest,
+            due="second",
+            stopped_by="second",
+            prepared=SimpleNamespace(sheet=r.sheet),
+            records=(),
+            delivered=0,
+        )
+        out = r.orch._remainder(r.story_id, delivery)
+        assert out is not None and out.paused is not None
+        paused, unreached = out.paused
+        assert paused.paused_by == "second" and paused.hop == rest.hop
+        assert unreached == ()
+    finally:
+        r.orch.close()

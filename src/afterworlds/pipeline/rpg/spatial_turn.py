@@ -1179,7 +1179,9 @@ class SpatialTurnService:
             coords.parse(t) for t in continuation.travelled[continuation.paused_at :]
         )
         left = reached = 0
-        if len(rest) >= 2:
+        # A move on into a sketched area still steps through the way from
+        # its last square, so a pause there leaves that step to walk.
+        if len(rest) >= 2 or (rest and scene.intent.coarse_hop is not None):
             _, left, _, reached = self.walk_on(
                 replace(scene, intent=replace(scene.intent, route=rest)),
                 ((mover, None, ""),),
