@@ -523,6 +523,37 @@ def can_cross(
     return profile.spent_ft + walked_ft + cost <= profile.walk_ft + extra
 
 
+#: Why a move stops on a route's last square with too little movement left
+#: for the step through a coarse hop's way.
+OUT_OF_MOVEMENT = "out_of_movement"
+
+
+def crossing_stop(
+    snap: Snapshot,
+    profile: MoverProfile,
+    rules: MovementRules,
+    hop: CoarseHop,
+    walked_ft: int,
+    *,
+    dash: bool,
+) -> str | None:
+    """Why the mover, after *walked_ft* of the gridded route, could not take
+    the step through *hop*'s way as *snap* has the way: shut
+    (``way:<label>``), too narrow (``narrow:<label>``) or too little
+    movement left (:data:`OUT_OF_MOVEMENT`); ``None`` when it can (issue
+    #211)."""
+    way = snap.feature(hop.via)
+    label = way.label if way is not None and way.label else hop.via
+    if way is not None and way.state not in (None, "open", "broken"):
+        return f"way:{label}"
+    fits = way.fits if way is not None else None
+    if crossing_ft(profile, rules, fits) is None:
+        return f"narrow:{label}"
+    if not can_cross(profile, rules, walked_ft, dash=dash, fits=fits):
+        return OUT_OF_MOVEMENT
+    return None
+
+
 @dataclass(frozen=True)
 class MoveIntent:
     route: tuple[Square, ...]
@@ -621,6 +652,7 @@ def walk(
     *,
     check_end: bool = True,
     try_plain: bool = True,
+    cross_dash: bool | None = None,
 ) -> Walk:
     """Walk *intent* over *truth*, with *known* saying what the mover knows.
 
@@ -628,7 +660,13 @@ def walk(
     truth and the player snapshot. Without *check_end*, the last square
     isn't checked as a place to end (the allowance probes routes on).
     Without *try_plain*, a Dash intent is priced with Dash throughout
-    rather than first without it (the allowance's Dash search)."""
+    rather than first without it (the allowance's Dash search).
+
+    A route that goes on through a coarse hop's way the mover can take, as
+    far as it knows, doesn't end on its last square: that square is passed
+    like any other, so an ally may hold it (issue #211). Whoever crosses
+    keeps a legal place to stop if the truth then won't let it through.
+    *cross_dash* is the Dash that step is priced with (the intent's own)."""
     mover = truth.token(profile.token_id)
     route = intent.route
     if mover is None or mover.square is None:
@@ -647,6 +685,7 @@ def walk(
             rules,
             replace(intent, dash=False),
             check_end=check_end,
+            cross_dash=True if cross_dash is None else cross_dash,
         )
         if plain.refused != OVER_BUDGET and not plain.spent_unseen:
             return plain
@@ -969,6 +1008,25 @@ def walk(
         i += 1
 
     end = route[-1]
+    hop = intent.coarse_hop
+    # Through a way it can take, the route's last square is passed, not
+    # ended on (play.combat › moving_around): judged on what is known, and
+    # on the route as known, so a hidden thing never turns it into a refusal.
+    goes_on = (
+        hop is not None
+        and hop.passable
+        and len(route) > 1
+        and _passable(known, profile, end)
+        and crossing_stop(
+            known,
+            profile,
+            rules,
+            hop,
+            total - surcharge,
+            dash=intent.dash if cross_dash is None else cross_dash,
+        )
+        is None
+    )
     if len(route) > 1 and check_end:
         # The whole footprint has to fit where the move ends, as the record
         # checks: judged on what is known, so a refusal reveals nothing.
@@ -976,10 +1034,10 @@ def walk(
         if any(not known.on_map(sq) or known.char(sq) in "# " for sq in here):
             steps.pop()
             return refuse(NO_ROOM, end)
-        if not _can_end(known, profile, end):
+        if not goes_on and not _can_end(known, profile, end):
             steps.pop()
             return refuse(OCCUPIED_END, end)
-        if truth is not known and unseen_at(end):
+        if not goes_on and truth is not known and unseen_at(end):
             # Passing through an unseen creature is the entry's to allow;
             # ending in its space is not: the move ends where it last fitted.
             return stop_for(unseen_at(end)[0])

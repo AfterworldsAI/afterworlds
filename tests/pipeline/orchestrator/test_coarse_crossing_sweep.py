@@ -28,8 +28,10 @@ from typing import Any
 import pytest
 
 from afterworlds.mapper import coords, fixture
+from afterworlds.mapper.views import player_snapshot
 from afterworlds.models.rpg import SheetEffect
-from afterworlds.pipeline.rpg import spatial_turn
+from afterworlds.pipeline.rpg import movement, spatial_turn
+from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.reactions import READY_PREFIX
 from afterworlds.pipeline.rpg.spatial_turn import hop_data
 from afterworlds.pipeline.rpg.steps import MoveContinuation
@@ -328,5 +330,248 @@ def test_a_hit_anywhere_on_the_resumed_walk(
         assert set(still) == {
             n for n, a in _ALL if n != hit and a >= at and n in lapsed
         }, case
+    finally:
+        r.orch.close()
+
+
+#: Trigger layouts with an ally on the route's last square, by the index of
+#: the square the move pauses at; the hero can stand anywhere but there.
+_ALLY_LAYOUTS: dict[int, list[tuple[tuple[str, int], ...]]] = {
+    i: layouts for i, layouts in _LAYOUTS.items() if i < LAST
+}
+
+
+def _reached_past_ally(trigger: tuple[str, int], crosses: bool) -> bool:
+    """As :func:`_reached`, with an ally on the last square: a hero who can't
+    go through the way can't end there, so it stops on the square before
+    it, never entering the last square nor leaving the one before."""
+    if crosses:
+        return True
+    name, at = trigger
+    if name.startswith(READY_PREFIX):
+        return at < LAST
+    return at < LAST - 1
+
+
+@pytest.mark.parametrize("kind", _SPENT)
+@pytest.mark.parametrize("paused_at", sorted(_ALLY_LAYOUTS))
+def test_an_ally_on_the_last_square_is_passed_on_the_way_through(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    paused_at: int,
+    kind: str,
+) -> None:
+    """The same sweep with an ally on the route's last square (Codex round
+    15): the hero passes through the ally's space when it can go on through
+    the way, and otherwise stops on the last square before it where it fits,
+    whatever pauses, stops or resumes come on the way."""
+    spent = _spent_for(paused_at, kind)
+    crosses = _crosses(paused_at, spent)
+    stands = LAST if crosses else LAST - 1
+    monkeypatch.setattr(spatial_turn, "spent_ft", lambda *_: spent)
+    r, _ = _beside_the_door(session_factory, hero_to=ROUTE[paused_at], ally_at="H5")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        assert scene.intent.coarse_hop is not None
+        assert [coords.label(q) for q in scene.intent.route] == list(ROUTE[paused_at:])
+        hop = hop_data(scene.intent.coarse_hop)
+        for layout in _ALLY_LAYOUTS[paused_at]:
+            case = f"{kind} spent {spent}, pause at {paused_at}, {layout}"
+            first, *later = layout
+            rest = MoveContinuation(
+                mover_token=fixture.HERO,
+                travelled=ROUTE,
+                paused_at=paused_at,
+                triggers=layout,
+                paused_by=first[0],
+                hop=hop,
+            )
+
+            out = r.orch._remainder(r.story_id, _delivery(rest, r, None, None))
+            assert out is not None, case
+            moved = out.legs[-1][1] if out.legs else None
+            crossed = moved is not None and moved.entered is not None
+            assert crossed is crosses, case
+            if not crosses and moved is not None:
+                assert coords.label(moved.final_square) == ROUTE[stands], case
+            walked_ft = sum(o.movement_spent_ft for _, o in out.legs)
+            assert walked_ft == (stands - paused_at) * SQUARE_FT + (
+                SQUARE_FT if crosses else 0
+            ), case
+
+            lapsed = set(r.spatial.unreached(scene, rest, scene.mover))
+            expected = {
+                name
+                for name, at in later
+                if not _reached_past_ally((name, at), crosses)
+            }
+            assert lapsed == expected, case
+
+            for name, at in later:
+                if name in lapsed:
+                    continue
+                sub = f"{case}, then {name}"
+                # Stopping there ends where the hero fits: never on the ally.
+                stopped = r.orch._remainder(r.story_id, _delivery(rest, r, None, name))
+                assert stopped is not None, sub
+                if stopped.legs:
+                    end = stopped.legs[-1][1]
+                    assert (
+                        coords.label(end.final_square) == ROUTE[min(at, LAST - 1)]
+                    ), sub
+                    assert end.entered is None, sub
+                # A later pause there is taken, the hero waiting where it fits.
+                again = r.orch._remainder(r.story_id, _delivery(rest, r, name, name))
+                assert again is not None and again.paused is not None, sub
+                paused, still = again.paused
+                assert paused.paused_by == name and paused.hop == hop, sub
+                if again.legs:
+                    end = again.legs[-1][1]
+                    assert coords.label(end.final_square) != "H5", sub
+    finally:
+        r.orch.close()
+
+
+def _with_door(truth: Any, **update: Any) -> Any:
+    return truth.model_copy(
+        update={
+            "features": tuple(
+                f.model_copy(update=update) if f.feature_id == fixture.MILL_DOOR else f
+                for f in truth.features
+            )
+        }
+    )
+
+
+def _truth(scene: Any, truth: Any) -> Any:
+    """*scene* with *truth* as its true map."""
+    return replace(
+        scene, revision=scene.revision.model_copy(update={"snapshot": truth})
+    )
+
+
+#: How the step through the mill door can be kept from the hero: the door
+#: shut, built too small, or too little movement left.
+_KEPT = {
+    "open": ({}, 0, None),
+    "shut": ({"state": "closed"}, 0, "way:mill door"),
+    "too narrow": ({"fits": "tiny"}, 0, "narrow:mill door"),
+    "out of movement": ({}, 20, "out_of_movement"),
+}
+
+
+@pytest.mark.parametrize("dash", [False, True])
+@pytest.mark.parametrize("kept", sorted(_KEPT))
+@pytest.mark.parametrize("start", ["F5", "G5"])
+def test_an_ally_beside_the_way_is_passed_when_the_step_through_can_be_taken(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    start: str,
+    kept: str,
+    dash: bool,
+) -> None:
+    """Codex round 15: with an ally on the square outside the open mill
+    door, the hero walks through the ally's space and on through the door;
+    a step through it can't take, as it knows the map, leaves the ally's
+    square an end it can't have, so the move is refused as on the grid.
+    Dash adds the movement the step through needs."""
+    door, spent, why = _KEPT[kept]
+    walked_ft = (LAST - ROUTE.index(start)) * SQUARE_FT
+    if spent:
+        # One square short of the step through without Dash.
+        spent = SPEED_FT - walked_ft
+    monkeypatch.setattr(spatial_turn, "spent_ft", lambda *_: spent)
+    r, _ = _beside_the_door(session_factory, hero_to=start, ally_at="H5")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        assert scene.intent.coarse_hop is not None
+        assert [coords.label(q) for q in scene.intent.route][-1] == "H5"
+        truth = _with_door(scene.truth, **door)
+        scene = replace(
+            _truth(scene, truth),
+            player=player_snapshot(truth),
+            intent=replace(scene.intent, dash=dash),
+        )
+        out = r.spatial.resolve(scene, dice=SystemRandomDiceService(1))
+        assert out is not None
+        crosses = why is None or (why == "out_of_movement" and dash)
+        if crosses:
+            assert out.status == "completed" and out.entered == "the mill", out
+            assert out.movement_spent_ft == walked_ft + SQUARE_FT
+        else:
+            assert out.status == "refused", out
+            assert out.refused == movement.OCCUPIED_END
+            assert coords.label(out.final_square) == start
+    finally:
+        r.orch.close()
+
+
+@pytest.mark.parametrize("start", ["F5", "G5"])
+@pytest.mark.parametrize("how", ["shut", "trigger"])
+def test_a_hero_kept_from_the_way_never_ends_on_the_ally_s_square(
+    session_factory: Any, start: str, how: str
+) -> None:
+    """What the hero couldn't know keeps it from the way (the door shut
+    unseen), or an attack as it steps through stops it: either way it is
+    left on the ally's square it only passed, so it ends on the last square
+    before it where it fits, as a stop on the grid does."""
+    r, _ = _beside_the_door(session_factory, hero_to=start, ally_at="H5")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        stop: tuple[int, str] | None = None
+        if how == "shut":
+            scene = _truth(scene, _with_door(scene.truth, state="closed"))
+            why = "way:mill door"
+        else:
+            why = "opportunity_attack:goblin:9:0"
+            stop = (len(scene.intent.route) - 1, why)
+        out = r.spatial.resolve(scene, dice=SystemRandomDiceService(1), stop=stop)
+        assert out is not None
+        assert out.status == "stopped" and out.stopped_by == why, out
+        assert coords.label(out.final_square) == ROUTE[LAST - 1]
+        assert out.entered is None
+        back = (LAST - 1 - ROUTE.index(start)) * SQUARE_FT
+        assert out.movement_spent_ft == back
+        if back:
+            r.spatial.scene_after(scene, out)  # the record holds it there
+    finally:
+        r.orch.close()
+
+
+@pytest.mark.parametrize("due", ["oa", "ready"])
+def test_a_later_pause_on_an_ally_s_square_waits_before_it(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, due: str
+) -> None:
+    """A resumed move paused again by a trigger on an ally's square, mid-route
+    (an Opportunity Attack as the hero leaves it, a Ready as it enters it):
+    the hero can't wait there, so it waits on the last square before it
+    where it fits, and the pause names that square, as a first pause does.
+    This raised before (the same on the grid as at the way)."""
+    monkeypatch.setattr(spatial_turn, "spent_ft", lambda *_: 0)
+    r, _ = _beside_the_door(session_factory, hero_to="F5", ally_at="G5")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        later = _oa(1) if due == "oa" else _ready(1)
+        rest = MoveContinuation(
+            mover_token=fixture.HERO,
+            travelled=ROUTE,
+            paused_at=0,
+            triggers=(_oa(0), later),
+            paused_by=_oa(0)[0],
+            hop=hop_data(scene.intent.coarse_hop),
+        )
+        again = r.orch._remainder(r.story_id, _delivery(rest, r, later[0], later[0]))
+        assert again is not None and again.paused is not None
+        paused, _ = again.paused
+        assert paused.paused_by == later[0] and paused.paused_at == 0
+        for _, leg in again.legs:
+            assert coords.label(leg.final_square) == "F5"
+        # Keeping going from there passes the ally and goes through the way.
+        on = r.orch._remainder(r.story_id, _delivery(paused, r, None, None))
+        assert on is not None and on.legs[-1][1].entered == "the mill"
     finally:
         r.orch.close()

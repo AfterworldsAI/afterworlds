@@ -4155,8 +4155,12 @@ class OrchestratorService:
         if scene is None or scene.mover is None or scene.intent is None:
             raise RuntimeError("the paused move's map or mover is gone")
         base_mover = scene.mover
-        if hop is not None:
-            scene = replace(scene, intent=replace(scene.intent, coarse_hop=hop))
+        # The rest goes on through the way only when the Sojourner keeps
+        # going (``hop``), but every walk of it passes the route's last square
+        # on that way, so a square only passed there (an ally's) is passed.
+        through = hop_from(continuation.hop)
+        if through is not None:
+            scene = replace(scene, intent=replace(scene.intent, coarse_hop=through))
         prepared = delivery.prepared
         paused_step = continuation.step_of(continuation.paused_by)
         if paused_step is None:
@@ -4213,12 +4217,23 @@ class OrchestratorService:
                     # by that step, taken after the decision, so the attack
                     # against it comes if the step could be taken.
                     came = True
+                waits = stop
+                if not came and walked:
+                    # The pause is on a square the mover only passes (an
+                    # ally's): it waits on the last square before it where
+                    # it fits, as a first pause there does.
+                    before = self._spatial.waits_before(
+                        scene, walked[-1], stop, due, ahead
+                    )
+                    if before is not None:
+                        came, waits = True, before
                 if not came:
                     raise RuntimeError(
                         "the paused move no longer reaches the attack it paused at"
                     )
                 here = self._spatial.scene_after(*walked[-1])
                 moved_ft = sum(o.movement_spent_ft for _, o in walked)
+                due_step = continuation.paused_at + waits
             paused = replace(
                 continuation, paused_at=due_step, paused_by=due, carried=carried
             )

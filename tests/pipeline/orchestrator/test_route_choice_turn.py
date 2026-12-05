@@ -22,10 +22,12 @@ from afterworlds.entitlement.enums import RuntimeAccessPath
 from afterworlds.mapper import coords, fixture, store
 from afterworlds.mapper.models import (
     MoveToken,
+    PlaceToken,
     RefineArea,
     SetFeatureState,
     SetZone,
     Snapshot,
+    Token,
     Zone,
 )
 from afterworlds.mapper.updates import UpdateRefused, apply_all
@@ -469,6 +471,10 @@ def test_a_move_from_a_sketch_that_won_t_draw_is_held(session_factory: Any) -> N
         r.orch.close()
 
 
+#: An ally of the hero's, for a square it only passes on the way in.
+ALLY = "ally"
+
+
 def _beside_the_door(
     session_factory: Any,
     adjudication: type[_Reacting] = _Reacting,
@@ -478,11 +484,13 @@ def _beside_the_door(
     goblin_to: str = "G6",
     ready_at: str | None = None,
     door_fits: str | None = None,
+    ally_at: str | None = None,
 ) -> tuple[_Rig, _Reacting]:
     """The hero stands at the open mill door with the goblin beside it, in
     an encounter, the mill still a sketch that won't draw. With *ready_at*,
     the goblin has readied its Shortbow for when the hero enters it; with
-    *door_fits*, the door is built for a creature of that size."""
+    *door_fits*, the door is built for a creature of that size; with
+    *ally_at*, an ally of the hero's stands on that square."""
     goblin = _creature(GOBLIN_TEMPLATE, hp=10)
     truth = apply_all(
         fixture.build(fixture.FixtureRefs(goblin_ref=f"creature:{goblin.subject_id}")),
@@ -518,6 +526,25 @@ def _beside_the_door(
         current_revision=0,
         seed=fixture.SEED,
     )
+    if ally_at is not None:
+        truth = apply_all(
+            truth,
+            [
+                PlaceToken(
+                    base_revision=0,
+                    token=Token(
+                        token_id=ALLY,
+                        glyph="A",
+                        ref="npc:ally",
+                        side="party",
+                        label="Brannoc",
+                        square=coords.parse(ally_at),
+                    ),
+                )
+            ],
+            current_revision=0,
+            seed=fixture.SEED,
+        )
     if door_fits is not None:
         truth = truth.model_copy(
             update={

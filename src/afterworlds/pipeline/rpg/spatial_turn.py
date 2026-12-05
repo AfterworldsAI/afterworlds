@@ -53,6 +53,7 @@ from afterworlds.mapper.updates import (
     UpdateRefused,
     apply_all,
     content_hash,
+    footprint_free,
 )
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
 from afterworlds.models.dnd5e_state import (
@@ -92,6 +93,7 @@ from afterworlds.pipeline.rpg.movement import (
     HOUSE_RULE_SQUEEZING,
     NOT_AT_START,
     NOT_YOURS,
+    OUT_OF_MOVEMENT,
     OVER_BUDGET,
     STALE,
     CoarseHop,
@@ -105,6 +107,7 @@ from afterworlds.pipeline.rpg.movement import (
     allowance,
     can_cross,
     crossing_ft,
+    crossing_stop,
     explored_after,
     load_rules,
     lookup_from_index,
@@ -885,25 +888,40 @@ class SpatialTurnService:
             stop = None if stop.last else (stop.step, why)
         hop = scene.intent.coarse_hop
         ends_at: str | None = None
-        if hop is not None and stop is not None:
-            _, travelled = planned(
+        if hop is not None:
+            w, travelled = planned(
                 scene.truth,
                 scene.player,
                 scene.mover.profile,
                 scene.mover.rules,
                 scene.intent,
             )
-            if stop[0] >= len(travelled) - 1:
+            last = len(travelled) - 1
+            if stop is not None and stop[0] >= last:
                 # Stopped as it would step through the way: it stays on the
                 # route's last square.
                 ends_at = stop[1]
                 stop = None
+            if stop is None and w.refused is None and w.stopped_by is None:
+                kept_by = ends_at or crossing_stop(
+                    scene.truth,
+                    scene.mover.profile,
+                    scene.mover.rules,
+                    hop,
+                    w.cost_ft,
+                    dash=scene.intent.dash,
+                )
+                if kept_by and last > 0 and not _holds(scene, travelled[-1]):
+                    # Its last square was only passed on the way through (an
+                    # ally's): kept from the way, the mover stops on the last
+                    # square before it where it fits, as on the grid.
+                    stop, ends_at, on_entry = (last - 1, kept_by), None, False
         outcome = resolve(
             scene.truth,
             scene.player,
             scene.mover.profile,
             scene.mover.rules,
-            replace(scene.intent, coarse_hop=None),
+            scene.intent,
             dice=dice,
             roller=scene.mover.roller,
             revision=scene.revision.revision,
@@ -915,6 +933,58 @@ class SpatialTurnService:
         if ends_at is not None:
             return replace(outcome, status="stopped", stopped_by=ends_at)
         return self._through(scene, outcome)
+
+    def waits_before(
+        self,
+        scene: SceneTurn,
+        walked: tuple[SceneTurn, MoveOutcome],
+        stop: int,
+        trigger_id: str,
+        hop: CoarseHop | None,
+    ) -> int | None:
+        """Where a rest's walk to a later pause at *stop* (an index on
+        *scene*'s route) waits for the decision when the mover can't end on
+        that square, another creature's space it only passes: the index of
+        the square *walked* left it on, the last before it where it fits, as
+        a pause on the grid ends there. ``None`` unless the mover, as it
+        stands there, could still reach the trigger: enter the square for a
+        Ready, and for an Opportunity Attack leave it, through *hop*'s way
+        when it is the route's last square (issue #211)."""
+        leg, outcome = walked
+        assert scene.intent is not None and leg.mover is not None  # noqa: S101
+        route = scene.intent.route
+        k = _steps_along(route, outcome.travelled)
+        if k >= stop or route[k] != outcome.final_square:
+            return None
+        here = self.scene_after(leg, outcome)
+        if _holds(here, route[stop]):
+            return None  # it could have waited there: something else kept it
+        mover = leg.mover
+        profile = replace(
+            mover.profile,
+            spent_ft=mover.profile.spent_ft + outcome.movement_spent_ft,
+        )
+        ready = trigger_id.startswith(READY_PREFIX)
+        through = not ready and stop == len(route) - 1
+        if through and hop is None:
+            return None
+        intent = replace(
+            scene.intent,
+            route=route[k : stop + 1] if ready else route[k : stop + 2],
+            coarse_hop=hop if through else None,
+        )
+        w = walk(
+            here.truth, here.player, profile, mover.rules, intent, check_end=through
+        )
+        if w.refused is not None or w.stopped_by is not None:
+            return None
+        if through:
+            assert hop is not None  # noqa: S101 — checked above
+            if crossing_stop(
+                here.truth, profile, mover.rules, hop, w.cost_ft, dash=intent.dash
+            ):
+                return None
+        return k
 
     @classmethod
     def could_step_through(
@@ -936,21 +1006,19 @@ class SpatialTurnService:
         truth = scene.truth
         way = truth.feature(hop.via)
         label = way.label if way is not None and way.label else hop.via
-        if way is not None and way.state not in (None, "open", "broken"):
-            return replace(outcome, status="stopped", stopped_by=f"way:{label}")
         assert scene.mover is not None  # noqa: S101 — the move was just walked
         profile, rules = scene.mover.profile, scene.mover.rules
         # The step through the way is a step like any other: it costs
         # movement (more to squeeze through a way built for a smaller
         # creature), and with too little left the mover stays beside the way.
+        why = crossing_stop(
+            truth, profile, rules, hop, outcome.movement_spent_ft, dash=outcome.dash
+        )
+        if why is not None:
+            return replace(outcome, status="stopped", stopped_by=why)
         fits = way.fits if way is not None else None
         step_ft = crossing_ft(profile, rules, fits)
-        if step_ft is None:
-            return replace(outcome, status="stopped", stopped_by=f"narrow:{label}")
-        if not can_cross(
-            profile, rules, outcome.movement_spent_ft, dash=outcome.dash, fits=fits
-        ):
-            return replace(outcome, status="stopped", stopped_by=OUT_OF_MOVEMENT)
+        assert step_ft is not None  # noqa: S101 — crossing_stop checked it
         squeezing = squeezes_through(profile, fits)
         token = truth.token(outcome.token_id)
         area = truth.area(hop.area)
@@ -1096,6 +1164,16 @@ class SpatialTurnService:
                 intent=replace(intent, route=leg_route, carried=carried),
             )
             outcome = rest_of_move(leg, None if stop is None else (stop, why))
+            if (
+                not hop_last
+                and outcome is not None
+                and outcome.status == "completed"
+                and not _holds(leg, outcome.final_square)
+            ):
+                # A leg to the route's last square, passed only on the way
+                # through the way (an ally's), ends on the last square before
+                # it where the mover fits, as a stop on the grid does.
+                outcome = rest_of_move(leg, (len(outcome.travelled) - 2, why))
             if outcome is not None and outcome.status == "refused" and not out:
                 # The Sojourner chose to keep going and the mover can't take
                 # even the first step (issue #211 M2c: a door shut across the
@@ -1183,6 +1261,17 @@ class SpatialTurnService:
 
                 last = legs[-1][0]
                 out[-1] = (leg, self._through(at_the_way(last), outcome))
+                kept = out[-1][1]
+                if kept.status != "completed" and not _holds(leg, kept.final_square):
+                    # Kept from the way on a square it only passed (an
+                    # ally's): it ends on the last square before it where it
+                    # fits. It entered that square, so what came there came.
+                    back = rest_of_move(
+                        leg, (len(outcome.travelled) - 2, str(kept.stopped_by))
+                    )
+                    assert back is not None  # noqa: S101 — the leg just walked
+                    spent += back.movement_spent_ft - outcome.movement_spent_ft
+                    out[-1] = (leg, back)
                 # An Opportunity Attack on the last square is made against
                 # the step through the way, so it comes if the mover, as it
                 # stood before the first such attack, could take that step,
@@ -2155,8 +2244,14 @@ class _NoFallDice:
         raise _FallAhead(expression)
 
 
-#: Why the rest of a paused move stopped short (``movement._player_reason``).
-OUT_OF_MOVEMENT = "out_of_movement"
+def _holds(scene: SceneTurn, square: Square) -> bool:
+    """Whether the mover's whole footprint can end at *square* in the true
+    scene, with no other creature there (an ally's space is only passed)."""
+    assert scene.mover is not None  # noqa: S101 — a move's scene
+    token = scene.truth.token(scene.mover.profile.token_id)
+    return token is None or footprint_free(scene.truth, token, square) is None
+
+
 FALL_DEFERRED = "deferred:fall"
 
 
