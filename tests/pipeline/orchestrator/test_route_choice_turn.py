@@ -999,3 +999,43 @@ def test_a_resumed_step_through_the_way_leaves_the_last_square(
         assert happened(trigger.trigger_id, trigger.step, left, reached)
     finally:
         r.orch.close()
+
+
+def test_a_later_pause_before_an_open_way_keeps_its_attack(
+    session_factory: Any,
+) -> None:
+    """A resumed move that pauses again before an open way still reaches the
+    Opportunity Attack as it steps through it (Codex round 7): the later
+    pause walks only to its own square, but the triggers past it are judged
+    with the step through the way."""
+    from afterworlds.pipeline.rpg.spatial_turn import hop_data
+
+    r, _ = _beside_the_door(session_factory, hero_to="F5")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.intent is not None
+        assert scene.intent.coarse_hop is not None
+        entrance = "opportunity_attack:goblin:2"
+        rest = MoveContinuation(
+            mover_token=fixture.HERO,
+            travelled=("F5", "G5", "H5"),
+            paused_at=0,
+            triggers=(("first", 0), ("second", 1), (entrance, 2)),
+            paused_by="first",
+            hop=hop_data(scene.intent.coarse_hop),
+        )
+        delivery = SimpleNamespace(
+            continuation=rest,
+            due="second",
+            stopped_by="second",
+            prepared=SimpleNamespace(sheet=r.sheet),
+            records=(),
+            delivered=0,
+        )
+        out = r.orch._remainder(r.story_id, delivery)
+        assert out is not None and out.paused is not None
+        paused, unreached = out.paused
+        assert paused.paused_by == "second" and paused.hop == rest.hop
+        assert unreached == ()
+    finally:
+        r.orch.close()

@@ -4196,6 +4196,12 @@ class OrchestratorService:
             paused = replace(
                 continuation, paused_at=due_step, paused_by=due, carried=carried
             )
+            # The move walks only to this pause, but the triggers past it
+            # are judged on the whole rest, the step through the way
+            # included, so an attack there isn't wrongly lapsed.
+            ahead = hop_from(continuation.hop)
+            if ahead is not None and here.intent is not None:
+                here = replace(here, intent=replace(here.intent, coarse_hop=ahead))
             unreached = self._spatial.unreached(
                 here,
                 paused,
