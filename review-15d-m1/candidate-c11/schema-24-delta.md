@@ -25,7 +25,7 @@ The values are printed totals only. They are never decomposed into Dexterity, Pr
 
 `verify_lift` must prove byte identity element by element. The introduction manifest must refuse a schema-23 declaration carrying `creature_initiative`.
 
-**If the Owner chooses D1 option A**, schema 24 also adds the created-creature turn family described in `OWNER-DECISION.md`. That family sits only on the creating effect's component and records only clauses the source prints. Its lift is the same kind: nothing accepted moves.
+The Owner selected D1 A and D2 a on 2026-12-05. Schema 24 also records turn placement on the creating effect. Preserve the three Find Steed branches. An unmounted steed with a capable caster shares the caster's count, with ties settled by the SRD's participant-type rule. The reviewed route count is subject to source verification. In particular, Simulacrum acts on the caster's turn (`spells.md`, line 5009), and True Polymorph's object-to-creature option places the new creature immediately after the caster (`spells.md`, line 5674). Preserve these distinctions in the preview and reconcile the finalized raw correspondence before seeking acceptance.
 
 ## Consumer contract (dependent execution, not in this candidate)
 

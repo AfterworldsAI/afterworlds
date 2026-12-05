@@ -15,3 +15,8 @@ None is a credential. If `c11.json`, `correspondence.json` or `validation.json` 
 - 10 `c11.json` line numbers moved; their digests are unchanged.
 - In `validation.json`, the two old digests of `c11.json` and `correspondence.json` were replaced by the new ones. The helper never removes an entry, so the file's 3 old entries were dropped first and then re-added.
 - Nothing else changed.
+
+**Simulacrum/sibling-route correction.** Same procedure: the 3 `validation.json` entries were dropped and re-added, then the helper ran on every candidate file. Still 20 entries:
+- `validation.json`: the `correspondence.json` digest entry was replaced by the new one. The `c11.json` digest is unchanged.
+- `derive_c11.py`: the oracle pin moved from line 85 to 86.
+- Nothing else changed.

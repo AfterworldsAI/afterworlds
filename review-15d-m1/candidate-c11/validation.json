@@ -22,11 +22,20 @@
  },
  "inputs": {
   "c11.json": "96fc4d7f200282337c7802e066255637d296aafac7780b53e870fa80a819d92f",
-  "correspondence.json": "c41eb17a2e779135278146142db33284919702fc064e207baef7e3e4b28bd7d3",
+  "correspondence.json": "66469d22d3a026f2f38641da6d1a525adcd49ff4e4225116b745e0fde9a948a7",
   "markdown_triples": 332,
   "official_pdf": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
   "pdf_triples": 332
  },
  "result": "PASS",
- "untraced_placement_clauses": []
+ "route_breaks": {
+  "Black Pudding Split 1936 dropped": 1,
+  "Find Steed 'otherwise' branch dropped": 1,
+  "Ochre Jelly Split 12494 dropped": 1,
+  "Pact of the Chain flipped to explicit": 2,
+  "Simulacrum back to silent at 5007": 2,
+  "True Polymorph 5674 dropped": 1,
+  "on_creator_turn typed as after_creator": 1
+ },
+ "route_checks": []
 }

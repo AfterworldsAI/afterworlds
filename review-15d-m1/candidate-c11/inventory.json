@@ -137,19 +137,63 @@
   "typed_progression_entries": 58
  },
  "part_c_entry_routes": {
+  "by_basis": {
+   "explicit": 19,
+   "general_rule": 18,
+   "inherited": 1
+  },
   "by_placement": {
-   "after_creator": 13,
+   "acts_on_its_initiative": 2,
+   "after_creator": 14,
+   "on_creator_turn": 1,
    "own_roll": 2,
    "shares_creator_count_branched": 1,
-   "silent": 11
+   "silent": 18
   },
-  "distinct_effects": 25,
+  "decisions": {
+   "D1": "A",
+   "D2": "a",
+   "by": "Owner",
+   "date": "2026-12-05"
+  },
+  "distinct_effects": 34,
+  "effects_recorded_under_d1a": [
+   "magic_items.bag_of_tricks",
+   "magic_items.bowl_of_commanding_water_elementals",
+   "magic_items.brazier_of_commanding_fire_elementals",
+   "magic_items.censer_of_controlling_air_elementals",
+   "magic_items.elemental_gem",
+   "magic_items.figurine_of_wondrous_power",
+   "magic_items.staff_of_the_python",
+   "magic_items.stone_of_controlling_earth_elementals",
+   "monsters.black_pudding.black_pudding",
+   "monsters.ochre_jelly.ochre_jelly",
+   "monsters.treant.treant",
+   "monsters.troll.troll",
+   "spells.animate_objects",
+   "spells.find_familiar",
+   "spells.find_steed",
+   "spells.giant_insect",
+   "spells.simulacrum",
+   "spells.summon_dragon",
+   "spells.true_polymorph"
+  ],
+  "find_steed_branches": [
+   "ridden_by_creator",
+   "creator_incapacitated",
+   "otherwise"
+  ],
   "general_rules": 4,
-  "route_rows": 27,
-  "typed": 0,
-  "waits_on": [
-   "D1",
-   "D2"
-  ]
+  "not_entry_routes": {
+   "magic_items.iron_flask": "releases a creature trapped earlier",
+   "spells.gate": "transports a named existing creature",
+   "spells.planar_binding": "binds an existing creature to service"
+  },
+  "readings_to_check": [
+   "monsters.black_pudding.black_pudding",
+   "monsters.ochre_jelly.ochre_jelly"
+  ],
+  "route_rows": 38,
+  "typed_in_c11_json": 0
  }
 }

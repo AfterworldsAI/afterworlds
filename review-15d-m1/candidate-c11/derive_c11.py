@@ -21,8 +21,9 @@ one fact per subclass feature on the feature's own component, at the class
 level its ``Level N:`` heading prints, keyed by the feature's record key.
 
 Part C, the turn placement an effect fixes for the creature it creates, is
-traced here as evidence and is NOT typed: it waits on Owner Decision D1
-(``OWNER-DECISION.md``).
+traced in ``correspondence.json`` and not typed in ``c11.json``. The Owner
+approved D1 A and D2 a (2026-12-05): explicit placements are recorded by the
+native schema-24 build from these rows.
 """
 
 from __future__ import annotations
@@ -210,11 +211,8 @@ READINGS_TO_CHECK = {
 # ---------------------------------------------------------------------------
 
 #: (effect record, file, line, clause quote, placement kind, created profiles).
-#: ``after_creator``: the source fixes the turn immediately after the creator on
-#: its Initiative count. ``own_roll``: the source says the creature rolls its own
-#: Initiative. ``silent``: the source states nothing, so the general rule (every
-#: combatant rolls Initiative) governs. Profiles are named only where the effect
-#: names them.
+#: Kinds are in ``PLACEMENT_KINDS`` below. Profiles are named only where the
+#: effect names them.
 ROUTES: list[tuple[str, str, int, str, str, tuple[str, ...]]] = [
     (
         "spells.animate_objects",
@@ -482,10 +480,103 @@ ROUTES: list[tuple[str, str, int, str, str, tuple[str, ...]]] = [
     (
         "spells.simulacrum",
         "spells.md",
-        5007,
-        "You create a simulacrum of one Beast or Humanoid",
-        "silent",
+        5009,
+        "It obeys your commands and acts on your turn in combat.",
+        "on_creator_turn",
         (),
+    ),
+    (
+        "spells.true_polymorph",
+        "spells.md",
+        5674,
+        "In combat, it takes its turns immediately after yours",
+        "after_creator",
+        (),
+    ),
+    (
+        "monsters.black_pudding.black_pudding",
+        "monsters-A-Z.md",
+        1936,
+        "Each new pudding is one size smaller than the original pudding and acts on its Initiative.",
+        "acts_on_its_initiative",
+        ("monsters.black_pudding.black_pudding",),
+    ),
+    (
+        "monsters.ochre_jelly.ochre_jelly",
+        "monsters-A-Z.md",
+        12494,
+        "Each new jelly is one size smaller than the original jelly and acts on its Initiative.",
+        "acts_on_its_initiative",
+        ("monsters.ochre_jelly.ochre_jelly",),
+    ),
+    (
+        "magic_items.efreeti_bottle",
+        "magic-items.md",
+        1908,
+        "an **Efreeti** appears in an unoccupied space within 30 feet of you",
+        "silent",
+        ("monsters.efreeti.efreeti",),
+    ),
+    (
+        "magic_items.ring_of_djinni_summoning",
+        "magic-items.md",
+        3499,
+        "summon a particular **Djinni** from the Elemental Plane of Air",
+        "silent",
+        ("monsters.djinni.djinni",),
+    ),
+    (
+        "magic_items.hat_of_many_spells",
+        "magic-items.md",
+        2367,
+        "on a **1**, a **Camel**; on a **2**, a **Constrictor Snake**; on a **3**, an **Elephant**; on a **4**, a **Mule**",
+        "silent",
+        (
+            "animals.camel",
+            "animals.constrictor_snake",
+            "animals.elephant",
+            "animals.mule",
+        ),
+    ),
+    (
+        "magic_items.wand_of_wonder",
+        "magic-items.md",
+        4923,
+        "On a 1, a Rhinoceros appears; on a 2, an Elephant appears; and on a 3–4, a Rat appears.",
+        "silent",
+        ("animals.rhinoceros", "animals.elephant", "animals.rat"),
+    ),
+    (
+        "magic_items.bag_of_beans",
+        "magic-items.md",
+        899,
+        "A Treant sprouts.",
+        "silent",
+        ("monsters.treant.treant",),
+    ),
+    (
+        "magic_items.bag_of_beans",
+        "magic-items.md",
+        911,
+        "Three Shrieker Fungi sprout.",
+        "silent",
+        ("monsters.fungi.shrieker_fungus",),
+    ),
+    (
+        "magic_items.bag_of_beans",
+        "magic-items.md",
+        919,
+        "A hungry Bulette burrows up and attacks.",
+        "silent",
+        ("monsters.bulette.bulette",),
+    ),
+    (
+        "monsters.troll.troll_limb",
+        "monsters-A-Z.md",
+        17331,
+        "On a 12, the limb turns into a **Troll**.",
+        "silent",
+        ("monsters.troll.troll",),
     ),
     (
         "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
@@ -527,12 +618,121 @@ ROUTE_NOTES = {
         9126,
     ): "Special forms of the Find Familiar familiar: the familiar rolls its own Initiative "
     "(spells.md:2296).",
-    ("spells.simulacrum", 5007): "Any Beast or Humanoid; no profile is named.",
+    (
+        "spells.simulacrum",
+        5009,
+    ): "Any Beast or Humanoid; no profile is named. The simulacrum acts on the "
+    "creator's own turn: it has no turn of its own, unlike 'immediately after yours'. "
+    "Corrected from silent (the prior row cited line 5007 and missed this clause).",
+    (
+        "spells.true_polymorph",
+        5674,
+    ): "Object into Creature only: any creature no larger than the object, CR 9 or lower; "
+    "no profile is named. Creature into Creature (line 5666) is a transformation (general rule).",
+    (
+        "monsters.black_pudding.black_pudding",
+        1936,
+    ): "Split. 'its Initiative' has two readings: the original pudding's Initiative "
+    "(the new puddings take its place in the order) or each new pudding's own. Typed as "
+    "printed; a reading to check (OWNER-DECISION.md). Official PDF p.265 prints the same.",
+    (
+        "monsters.ochre_jelly.ochre_jelly",
+        12494,
+    ): "Split. Same wording and the same two readings as the Black Pudding's Split. "
+    "Official PDF p.312 prints the same.",
+    (
+        "magic_items.hat_of_many_spells",
+        2367,
+    ): "'isn't under your control and acts as it normally would': not a placement clause.",
+    (
+        "magic_items.wand_of_wonder",
+        4923,
+    ): "'isn't under your control, acts as it normally would': not a placement clause.",
+    (
+        "monsters.troll.troll_limb",
+        17331,
+    ): "Troll Spawn: after 24 hours, outside combat; no placement is stated.",
     (
         "spells.create_undead",
         1543,
     ): "Higher-level slots: Ghouls, Ghasts or Wights, Mummies.",
 }
+
+#: Placement kinds. ``on_creator_turn`` (Simulacrum) is distinct from
+#: ``after_creator``: the creature acts during the creator's turn, not on a turn
+#: of its own. ``acts_on_its_initiative`` is typed as printed (antecedent open).
+PLACEMENT_KINDS = {
+    "after_creator": "takes its turn immediately after the creator, on the creator's Initiative count",
+    "on_creator_turn": "acts on the creator's turn; no turn of its own",
+    "shares_creator_count_branched": "shares the creator's count; see branches (D2 a)",
+    "own_roll": "rolls its own Initiative",
+    "acts_on_its_initiative": "as printed, 'acts on its Initiative'; antecedent is a reading to check",
+    "silent": "nothing printed; the general rule (each combatant rolls) governs",
+}
+
+#: How a row's placement is grounded. ``explicit``: the cited clause prints it.
+#: ``inherited``: the effect creates a creature under another effect that prints
+#: it (no separate fact). ``general_rule``: nothing printed.
+INHERITS = {
+    "classes.warlock.eldritch_invocation_options.pact_of_the_chain": "spells.find_familiar",
+}
+
+#: Find Steed, as approved (D1 A, D2 a; Owner, 2026-12-05).
+FIND_STEED_BRANCHES = [
+    {
+        "when": "ridden_by_creator",
+        "placement": "controlled_mount",
+        "basis": "explicit_by_reference",
+        "source": [
+            _src(
+                "spells.md",
+                2315,
+                "it functions as a controlled mount while you ride it (as defined in the rules on mounted combat)",
+            ),
+            _src(
+                "playing-the-game.md",
+                1112,
+                "It moves on your turn as you direct it",
+            ),
+        ],
+    },
+    {
+        "when": "creator_incapacitated",
+        "placement": "after_creator",
+        "basis": "explicit",
+        "source": [
+            _src(
+                "spells.md",
+                2315,
+                "If you have the Incapacitated condition, the steed takes its turn immediately after yours and acts independently",
+            )
+        ],
+    },
+    {
+        "when": "otherwise",
+        "placement": "shares_creator_count_tie",
+        "basis": "owner_decision_D2a",
+        "source": [
+            _src("spells.md", 2315, "In combat, it shares your Initiative count"),
+            _src(
+                "playing-the-game.md",
+                897,
+                "The GM decides the order if the tie is between a monster and a player character.",
+            ),
+        ],
+        "note": "The shared count is treated as a tie and the GameMaster's ordering is "
+        "recorded. Decision-derived, not printed: the source fixes no order for this case.",
+    },
+]
+
+#: Effects that move an existing creature rather than create one: not entry routes.
+NOT_ENTRY_ROUTES = {
+    "spells.gate": "transports a named existing creature",
+    "spells.planar_binding": "binds an existing creature to service",
+    "magic_items.iron_flask": "releases a creature trapped earlier",
+}
+
+DECISIONS = {"D1": "A", "D2": "a", "by": "Owner", "date": "2026-12-05"}
 
 #: General rules that change a profile's place without a creating effect.
 GENERAL_ROUTES = [
@@ -1071,18 +1271,37 @@ def main() -> None:
             assert printed == levels * per, (key, printed)
 
     # ---------------- Outputs ------------------------------------------------
-    route_rows = [
-        {
-            "effect": effect,
-            "source": _src(file, line, quote),
-            "placement": kind,
-            "profiles": list(created),
-            "typed_here": False,
-            "decision": "D1" if kind != "silent" else None,
-            "note": ROUTE_NOTES.get((effect, line)),
-        }
-        for effect, file, line, quote, kind, created in ROUTES
-    ]
+    assert all(r[4] in PLACEMENT_KINDS for r in ROUTES)
+    assert set(NOT_ENTRY_ROUTES) <= set(records), NOT_ENTRY_ROUTES
+    route_rows = []
+    for effect, file, line, quote, kind, created in ROUTES:
+        basis = (
+            "inherited"
+            if effect in INHERITS
+            else "general_rule" if kind == "silent" else "explicit"
+        )
+        route_rows.append(
+            {
+                "effect": effect,
+                "source": _src(file, line, quote),
+                "placement": kind,
+                "basis": basis,
+                "inherits_from": INHERITS.get(effect),
+                "branches": (
+                    FIND_STEED_BRANCHES if effect == "spells.find_steed" else None
+                ),
+                "profiles": list(created),
+                # D1 A: an explicit placement is recorded on the creating effect's
+                # component by the native schema-24 build; this raw file only traces it.
+                "record_under_d1a": basis == "explicit",
+                "typed_here": False,
+                "note": ROUTE_NOTES.get((effect, line)),
+            }
+        )
+    for effect, parent in INHERITS.items():
+        assert any(
+            r["effect"] == parent and r["basis"] == "explicit" for r in route_rows
+        ), (effect, parent)
     assert set(ROUTE_NOTES) <= {(r[0], r[2]) for r in ROUTES}
     by_batch: dict[str, int] = collections.Counter(r["batch"] for r in a_rows)
     inventory = {
@@ -1127,9 +1346,22 @@ def main() -> None:
             "by_placement": dict(
                 sorted(collections.Counter(r[4] for r in ROUTES).items())
             ),
+            "by_basis": dict(
+                sorted(collections.Counter(r["basis"] for r in route_rows).items())
+            ),
+            "effects_recorded_under_d1a": sorted(
+                {r["effect"] for r in route_rows if r["record_under_d1a"]}
+            ),
+            "find_steed_branches": [b["when"] for b in FIND_STEED_BRANCHES],
+            "readings_to_check": sorted(
+                r["effect"]
+                for r in route_rows
+                if r["placement"] == "acts_on_its_initiative"
+            ),
+            "not_entry_routes": NOT_ENTRY_ROUTES,
             "general_rules": len(GENERAL_ROUTES),
-            "typed": 0,
-            "waits_on": ["D1", "D2"],
+            "typed_in_c11_json": 0,
+            "decisions": DECISIONS,
         },
         "held": 0,
     }

@@ -219,6 +219,104 @@ def check(c11: dict[str, Any], ctx: dict[str, Any]) -> list[str]:
     return fails
 
 
+#: Placement phrases with a creature subject, mapped to the kind each prints.
+#: First match wins (Find Steed's line also prints "immediately after yours").
+#: Kept separate from derive_c11.py on purpose.
+CLAUSE_KIND = [
+    (re.compile(r"functions as a controlled mount"), "shares_creator_count_branched"),
+    (re.compile(r"acts on your turn"), "on_creator_turn"),
+    (re.compile(r"rolls its own Initiative"), "own_roll"),
+    (re.compile(r"acts on its Initiative"), "acts_on_its_initiative"),
+    (re.compile(r"(acts|turns?) immediately after"), "after_creator"),
+]
+#: Any line matching this in a creature file must be a traced route row.
+SWEEP = re.compile(
+    r"Initiative count|own Initiative|acts on your turn|acts on its Initiative"
+    r"|acts immediately after the|turns? immediately after (the|you)"
+)
+STEED_BRANCHES = {
+    "ridden_by_creator": "controlled_mount",
+    "creator_incapacitated": "after_creator",
+    "otherwise": "shares_creator_count_tie",
+}
+
+
+def printed_kind(line: str) -> str | None:
+    return next((k for p, k in CLAUSE_KIND if p.search(line)), None)
+
+
+def entry(file: str, line: int) -> list[str]:
+    """The lines of the ``####`` section holding ``line``."""
+    src = text(file)
+    start = max(n for n in range(line) if src[n].startswith("#### "))
+    end = next(
+        (n for n in range(line, len(src)) if src[n].startswith("#### ")), len(src)
+    )
+    return src[start:end]
+
+
+def check_routes(corr: dict[str, Any]) -> list[str]:
+    fails: list[str] = []
+
+    def need(ok: bool, what: str) -> None:
+        if not ok:
+            fails.append(what)
+
+    rows = corr["entry_routes"]
+    traced = {(r["source"]["file"], r["source"]["line"]): r for r in rows}
+    for f in FILES:
+        for n, x in enumerate(text(f), 1):
+            if SWEEP.search(x):
+                need((f, n) in traced, f"{f}:{n}: placement clause is traced")
+    by_effect = collections.defaultdict(list)
+    for r in rows:
+        by_effect[r["effect"]].append(r)
+    for r in rows:
+        f, n = r["source"]["file"], r["source"]["line"]
+        at = f"{r['effect']} {f}:{n}"
+        line = text(f)[n - 1]
+        need(r["source"]["quote"] in line, f"{at}: quote is on the cited line")
+        kind = printed_kind(line)
+        if r["basis"] == "explicit":
+            need(kind == r["placement"], f"{at}: {r['placement']} is printed {kind}")
+        elif r["basis"] == "inherited":
+            parent = by_effect.get(r["inherits_from"] or "", [])
+            need(
+                kind is None
+                and any(
+                    p["basis"] == "explicit" and p["placement"] == r["placement"]
+                    for p in parent
+                ),
+                f"{at}: inherits {r['placement']} from an explicit row",
+            )
+        else:
+            need(
+                r["placement"] == "silent"
+                and not any(SWEEP.search(x) or printed_kind(x) for x in entry(f, n)),
+                f"{at}: silent, and its whole entry prints no placement",
+            )
+        need(
+            r["record_under_d1a"] == (r["basis"] == "explicit"),
+            f"{at}: recorded under D1 A exactly when explicit",
+        )
+    steed = by_effect.get("spells.find_steed", [])
+    need(
+        len(steed) == 1
+        and {b["when"]: b["placement"] for b in steed[0]["branches"] or []}
+        == STEED_BRANCHES,
+        "Find Steed carries the three approved branches",
+    )
+    pact = by_effect.get(
+        "classes.warlock.eldritch_invocation_options.pact_of_the_chain", []
+    )
+    need(
+        [(p["basis"], p["inherits_from"]) for p in pact]
+        == [("inherited", "spells.find_familiar")],
+        "Pact of the Chain inherits Find Familiar's rule",
+    )
+    return fails
+
+
 def main() -> None:
     assert hashlib.sha256(ORACLE.read_bytes()).hexdigest() == ORACLE_SHA
     c11 = json.loads((HERE / "c11.json").read_bytes())
@@ -294,18 +392,10 @@ def main() -> None:
     results["explanation_recomputed"] = dict(sorted(explain.items()))
     results["explanation_mismatches"] = mismatched
 
-    # Every fixed-placement clause in the template files is a traced route.
-    clause = re.compile(
-        r"Initiative count|own Initiative|acts immediately after the|turn immediately after the"
-    )
-    traced = {(r["source"]["file"], r["source"]["line"]) for r in corr["entry_routes"]}
-    untraced = [
-        f"{f}:{n}"
-        for f in FILES
-        for n, x in enumerate(text(f), 1)
-        if clause.search(x) and (f, n) not in traced
-    ]
-    results["untraced_placement_clauses"] = untraced
+    # Every placement clause in the creature files is traced, and each row's kind
+    # and basis match its own words (route breaks below).
+    route_fails = check_routes(corr)
+    results["route_checks"] = route_fails
     excluded = {r["record_key"] for r in corr["excluded_option_records"]}
     depth3 = {
         r["semantic_key"]
@@ -363,10 +453,57 @@ def main() -> None:
             ("duplicated subclass fact", duplicate_feature),
         )
     }
+
+    def broken_routes(edit: Any) -> int:
+        c = copy.deepcopy(corr)
+        edit(c["entry_routes"])
+        return len(check_routes(c))
+
+    def row(rows: list[dict[str, Any]], effect: str) -> dict[str, Any]:
+        return next(r for r in rows if r["effect"] == effect)
+
+    def simulacrum_silent(rows: list[dict[str, Any]]) -> None:
+        r = row(rows, "spells.simulacrum")
+        r["source"] = {
+            "file": "spells.md",
+            "line": 5007,
+            "quote": "You create a simulacrum of one Beast or Humanoid",
+        }
+        r.update(placement="silent", basis="general_rule", record_under_d1a=False)
+
+    def on_turn_as_after(rows: list[dict[str, Any]]) -> None:
+        row(rows, "spells.simulacrum")["placement"] = "after_creator"
+
+    def drop_line(line: int) -> Any:
+        return lambda rows: rows.remove(
+            next(r for r in rows if r["source"]["line"] == line)
+        )
+
+    def pact_explicit(rows: list[dict[str, Any]]) -> None:
+        row(
+            rows, "classes.warlock.eldritch_invocation_options.pact_of_the_chain"
+        ).update(basis="explicit", inherits_from=None, record_under_d1a=True)
+
+    def steed_unbranched(rows: list[dict[str, Any]]) -> None:
+        row(rows, "spells.find_steed")["branches"].pop()
+
+    results["route_breaks"] = {
+        name: broken_routes(edit)
+        for name, edit in (
+            ("Simulacrum back to silent at 5007", simulacrum_silent),
+            ("on_creator_turn typed as after_creator", on_turn_as_after),
+            ("True Polymorph 5674 dropped", drop_line(5674)),
+            ("Black Pudding Split 1936 dropped", drop_line(1936)),
+            ("Ochre Jelly Split 12494 dropped", drop_line(12494)),
+            ("Pact of the Chain flipped to explicit", pact_explicit),
+            ("Find Steed 'otherwise' branch dropped", steed_unbranched),
+        )
+    }
     passed = (
         not results["checks"]
         and not mismatched
-        and not untraced
+        and not route_fails
+        and all(v > 0 for v in results["route_breaks"].values())
         and results["excluded_option_records_ok"]
         and all(v > 0 for v in results["breaks"].values())
     )

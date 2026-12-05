@@ -1,4 +1,6 @@
-# Owner Decision needed: turn order for creatures that effects create (C11)
+# Owner Decision: turn order for creatures that effects create (C11)
+
+**Decided 2026-12-05: D1 A, D2 a (Owner).** The text below is the question as it was asked. It is kept for the record; its route counts are those of `b2401c0`. Corrected counts are under "After the decision" at the end. The decision accepts nothing; acceptance is a later act on the exact native SIMULATED package.
 
 **What is settled and ready for review.** Every creature stat block's Initiative entry (336 of 336: 332 printed values, and 4 recorded as printing none) and every subclass feature's gain level (58 of 58). See `README.md`. Neither needs a ruling.
 
@@ -47,3 +49,33 @@ The source fixes the order only for the Incapacitated case. While you ride it, t
 | Invisible Stalker | +7 (22) | The score includes +5 for Advantage from its permanent Invisible condition (`rules-glossary.md`:986, 992). When rolled, the code must apply that Advantage, never +5 to the roll. |
 
 **Your reply can be short**, for example: "D1 A, D2 a, readings fine." Neither choice changes the 336 Initiative facts (332 printed values, 4 printing none) or the 58 gain levels. The reply settles design only; it is not acceptance of the later simulated package.
+
+## After the decision (corrections since `b2401c0`)
+
+A review found a fixed rule the question above had classed as silent. A bounded sibling audit then found three more placement clauses and seven creating effects that had no row. Counts now (`inventory.json` › `part_c_entry_routes`): **34 effects in 38 rows**.
+
+- **Simulacrum** (`spells.md`:5009): *"It obeys your commands and acts on your turn in combat."* It was listed as silent above (the row cited line 5007). It is now `on_creator_turn`: it acts during your turn and has no turn of its own. This is distinct from "immediately after yours".
+- **True Polymorph**, Object into Creature (`spells.md`:5674): *"In combat, it takes its turns immediately after yours"*. This is `after_creator`. No profile is named.
+- **Black Pudding and Ochre Jelly**, Split (`monsters-A-Z.md`:1936, 12494): *"acts on its Initiative"*. This is typed as printed (`acts_on_its_initiative`); see the reading below.
+- **New silent rows:**
+  - Efreeti Bottle (Efreeti);
+  - Ring of Djinni Summoning (Djinni);
+  - Hat of Many Spells (Camel, Constrictor Snake, Elephant, Mule);
+  - Wand of Wonder (Rhinoceros, Elephant, Rat);
+  - Bag of Beans, in three rows (Treant, Shrieker Fungi, Bulette);
+  - the Troll Limb's Troll Spawn (Troll).
+- **Not entry routes:** Gate, Planar Binding and Iron Flask move an existing creature rather than create one.
+
+Under D1 A, **19 effects** carry an explicit placement for the native build to record: the 13 above, Find Steed, Find Familiar, Simulacrum, True Polymorph and the two Splits. **Pact of the Chain** is `inherited` from Find Familiar and gets no separate fact. **Find Steed** carries the three approved branches:
+- ridden: controlled mount (`playing-the-game.md`:1112);
+- you are Incapacitated: immediately after you (printed);
+- otherwise: the shared count is a tie, and the GameMaster orders it (`playing-the-game.md`:897). This branch is marked as derived from D2 a, not printed.
+
+The 336 Initiative facts and the 58 gain levels are unchanged (`c11.json` SHA-256 `96fc4d7f…d92f`, the same as before).
+
+### One new reading to check (not D1 or D2)
+
+| Effect | Printed | Readings |
+| --- | --- | --- |
+| Black Pudding / Ochre Jelly, Split | "Each new pudding is one size smaller than the original pudding and acts on its Initiative." The official PDF prints the same (p.265, p.312). | (i) The new creatures act on the **original's** Initiative, taking its place in the order. (ii) Each acts on **its own**, which a newly made creature doesn't yet have, so it would roll. Typed as printed. The native build needs one reading before it records a placement. Reading (i) is the natural one in play. |
+

@@ -1,6 +1,6 @@
 # C11: creature Initiative and subclass gain levels (CRD Issue 15d, milestone 1)
 
-**Status: raw candidate for independent review. Nothing is accepted, recorded, installed or switched on.** The selector still picks C10. Dependent code is not changed. One Owner Decision (`OWNER-DECISION.md`) is open; it doesn't change anything below.
+**Status: raw candidate for independent review. Nothing is accepted, recorded, installed or switched on.** The selector still picks C10. Dependent code is not changed. The Owner decided D1 A and D2 a on 2026-12-05 (`OWNER-DECISION.md`). That decision is about design only and accepts nothing.
 
 ## In plain words
 
@@ -37,9 +37,10 @@ Two printed scores are 5 above 10 + modifier. The Invisible Stalker's +5 is expl
 
 **Findings for the milestone-1 code** (data here; code not changed):
 - **112 creatures** currently refused now have authority: 336, less the 220 allowed, less the 4 that print none.
-- **Troll Limb.** The allowlist admits it to roll its own +1, but the Troll's trait says the limb "acts immediately after the troll's turn" (D1). No production path severs a limb today, so this is wrong only if a GameMaster places one directly.
+- **Troll Limb.** The allowlist admits it to roll its own +1, but the Troll's trait says the limb "acts immediately after the troll's turn" (recorded under D1 A). No production path severs a limb today, so this is wrong only if a GameMaster places one directly.
 - **6 creatures enter play only through an effect that fixes their turn:** the four spell creatures, the Troll Limb and the Figurine's Giant Fly (`inventory.json` › `enters_only_through_its_effect`). The Avatar of Death is the one stat block defined inside an effect that says nothing about turn order, so it rolls its own Initiative.
-- **34 other allowlisted creatures** have at least one route that places them immediately after their creator. These include animals from the Bag of Tricks or a Figurine of Wondrous Power, and elementals from items. As stand-alone creatures they roll their own Initiative.
+- **34 other allowlisted creatures** have at least one route that places them immediately after their creator. These include animals from the Bag of Tricks or a Figurine of Wondrous Power, and elementals from items. As stand-alone creatures they roll their own Initiative. (The correction since `b2401c0` doesn't change this list or the 6 above.)
+- **Black Pudding and Ochre Jelly** are allowlisted. Their Split creates new ones that "act on its Initiative", a reading to check (`OWNER-DECISION.md`).
 
 ## Part B: subclass gain levels (no schema change)
 
@@ -62,31 +63,55 @@ One accepted-family `progression_entry` fact per subclass feature: `{level, enti
 - **Excluded (38):** the 10 Metamagic and 28 Eldritch Invocation option records. They look like subclass features by key depth, but class features choose them, not a subclass.
 - **Activation conditions** (Rage active, armor worn and so on) are code-side and outside this candidate.
 
-## Part C: entry routes (evidence; typing waits on D1)
+## Part C: entry routes (traced here; recorded by the native build under D1 A)
 
-25 effects (27 rows) that bring a stat block into play:
-- 15 state a placement: 13 "immediately after the creator", Find Steed and Find Familiar;
-- Pact of the Chain's special forms follow Find Familiar's rule;
-- 9 are silent.
+`correspondence.json` › `entry_routes` has 34 effects in 38 rows. Each row has a `placement`, a `basis` and `record_under_d1a`:
 
-Plus 4 general rules: controlled mount, independent mount, transformation and group roll. The rows came from a search for stat-block wording and bold creature names; Goat of Travail's ambiguous bold cue is noted on its row. The validator sweeps the four creature files for any placement clause not traced here and finds none. That proves the placement clauses are complete, not that every creating effect was found.
+| Placement | Rows | Meaning |
+| --- | --- | --- |
+| `after_creator` | 14 | takes its turn immediately after the creator, on the creator's count |
+| `on_creator_turn` | 1 | Simulacrum: acts on the creator's turn and has no turn of its own |
+| `shares_creator_count_branched` | 1 | Find Steed, with the three approved `branches` (ridden; creator Incapacitated; otherwise, a tie the GameMaster orders, per D2 a) |
+| `own_roll` | 2 | Find Familiar (explicit); Pact of the Chain (`inherited` from Find Familiar, so no separate fact) |
+| `acts_on_its_initiative` | 2 | the Black Pudding and Ochre Jelly Splits, typed as printed (a reading to check) |
+| `silent` | 18 | nothing printed, so the general rule applies |
+
+- **Basis:** 19 rows are `explicit` (19 effects to record), 1 is `inherited` and 18 are `general_rule`.
+- **Not entry routes:** Gate, Planar Binding and Iron Flask. They move an existing creature.
+- **General rules:** 4 (controlled mount, independent mount, transformation, group roll).
+- **Who types them:** this raw candidate doesn't type placements in `c11.json`. The native schema-24 build records the explicit ones on each creating effect's component.
+
+The rows came from a search for stat-block wording and bold creature names, plus a sweep for placement phrasings. The validator checks three things:
+- every line in the four creature files that carries a placement phrase is traced;
+- each explicit row's kind equals the kind its own words print;
+- every silent row's whole `####` entry prints no placement phrase.
+
+That proves the placement clauses are complete and correctly classed. It doesn't prove that every creating effect was found.
 
 ## Files and identities
 
 | File | SHA-256 |
 | --- | --- |
-| `c11.json` (the candidate) | `96fc4d7f200282337c7802e066255637d296aafac7780b53e870fa80a819d92f` |
-| `correspondence.json` | `c41eb17a2e779135278146142db33284919702fc064e207baef7e3e4b28bd7d3` |
-| `inventory.json` | `2295ddf9c474d6b3bc4598027e711e421f2c17f80fe013456c1c87d76ea2d68c` |
+| `c11.json` (the candidate, unchanged since `b2401c0`) | `96fc4d7f200282337c7802e066255637d296aafac7780b53e870fa80a819d92f` |
+| `correspondence.json` | `66469d22d3a026f2f38641da6d1a525adcd49ff4e4225116b745e0fde9a948a7` |
+| `inventory.json` | `6d0a07c4fe024812618404b6d4d63dc7d511683c7409949010a8bfc9e957a5a5` |
 
 - `derive_c11.py` writes the three files and gives byte-identical output across runs (checked twice).
 - `validate_c11.py` shares no parser with the derivation. It writes `validation.json`; the result is **PASS**:
   - every printed line is claimed once, and the 332 (AC, modifier, score) triples equal the official PDF's;
   - the explanation categories recompute identically from the printed ability grid;
   - 58 headings map one-to-one, at levels that agree with each class table and with the one level C10 already states;
-  - no placement clause is untraced;
+  - no placement clause is untraced, each explicit row's kind matches its own words, every silent entry prints none, Find Steed has its three branches and Pact of the Chain inherits;
   - 38 option records are excluded;
-  - all **6 deliberate breaks are caught**: a bumped modifier, the Gray Ooze score "corrected" to 8, a dropped profile, Initiative invented for a summon, a level-14 feature typed at 3, and a duplicated subclass fact.
+  - all **6 deliberate breaks are caught**: a bumped modifier, the Gray Ooze score "corrected" to 8, a dropped profile, Initiative invented for a summon, a level-14 feature typed at 3, and a duplicated subclass fact;
+  - all **7 route breaks are caught**:
+    - Simulacrum set back to silent at 5007;
+    - `on_creator_turn` retyped as `after_creator`;
+    - True Polymorph 5674 dropped;
+    - Black Pudding Split dropped;
+    - Ochre Jelly Split dropped;
+    - Pact of the Chain flipped to explicit;
+    - Find Steed's "otherwise" branch dropped.
 
 Rerun from the repository root (Python 3.12; the scripts put this checkout's `src` first and assert it):
 
@@ -97,8 +122,8 @@ python -X utf8 review-15d-m1/candidate-c11/validate_c11.py
 
 ## What comes next (not done here)
 
-1. **Review and decision.** Independent review of this raw candidate. The Owner's answer to D1/D2. That answer is a design decision about what the update records. It accepts nothing; acceptance is step 4.
-2. **Schema 24.** The schema-24 code and lift as a patch, built to `schema-24-delta.md`, plus the D1 family if chosen.
+1. **Review and decision.** Independent review of this raw candidate. D1 A and D2 a are decided (2026-12-05). The Split reading is open (`OWNER-DECISION.md`).
+2. **Schema 24.** The schema-24 code and lift as a patch, built to `schema-24-delta.md`, with the D1 A placement family. It covers `after_creator`, `on_creator_turn`, the Find Steed branches and `own_roll`, plus the Split once read.
 3. **Native SIMULATED preview.** Like C10, it must run where the private inputs are: the accepted C10 proposals and an isolated release-store copy. The builder adds 336 Initiative facts, 332 with printed values and 4 recording that none is printed (contextual provenance on each profile's bound stat-block spans, listed as `claim_spans`) and 58 gain-level facts (on the listed `heading_span`). It excises and re-accepts the touched batches (animals, monsters, spell-descriptions, magic-items, classes) and recertifies. Adding facts to all 336 creature components makes every per-creature certificate stale; the governing-component diff will show whether any operation moves.
 4. **Owner acceptance** of that exact simulated package, by identity. This is a separate, later act from the D1/D2 design decision. Only then recording, selector change and dependent execution.
 
@@ -114,3 +139,37 @@ python -X utf8 review-15d-m1/candidate-c11/validate_c11.py
   - mypy;
   - the native build (private inputs unavailable here).
 - **What did run:** black and ruff on the two scripts, and detect-secrets. The only executed counts are the validator's checks and its 6 breaks.
+
+## Changes since `b2401c0`
+
+Bounded correction after review. The Part A and Part B facts are unchanged: `c11.json` is byte-identical, with 336 Initiative facts and 58 gain levels.
+
+**Entry routes** (`derive_c11.py` › `ROUTES`, regenerated into `correspondence.json` and `inventory.json`):
+- **Corrected:** Simulacrum. The row cited `spells.md`:5007 and was classed `silent`. It now cites 5009, "It obeys your commands and acts on your turn in combat.", as `on_creator_turn`.
+- **Added placement rows (3):**
+  - True Polymorph, `spells.md`:5674, `after_creator`;
+  - Black Pudding Split, `monsters-A-Z.md`:1936, `acts_on_its_initiative`;
+  - Ochre Jelly Split, `monsters-A-Z.md`:12494, `acts_on_its_initiative`.
+- **Added silent rows (8):**
+  - Efreeti Bottle, `magic-items.md`:1908;
+  - Ring of Djinni Summoning, 3499;
+  - Hat of Many Spells, 2367;
+  - Wand of Wonder, 4923;
+  - Bag of Beans at 899, 911 and 919;
+  - Troll Spawn, `monsters-A-Z.md`:17331.
+- **New fields on every row:**
+  - `basis` (`explicit`, `inherited` or `general_rule`), with `inherits_from`;
+  - `record_under_d1a`;
+  - `branches`, on Find Steed only, holding the approved three.
+- **Removed field:** `decision`.
+- **Inventory:** Part C now records `by_basis`, `effects_recorded_under_d1a`, `find_steed_branches`, `readings_to_check`, `not_entry_routes` and `decisions` (D1 A, D2 a, Owner, 2026-12-05). `waits_on` is removed.
+- **Counts:** 25 effects in 27 rows became 34 effects in 38 rows. Effects with a stated placement went from 15 to 19. The 34/6 lists in Part A are unchanged.
+- **Official PDF check:** the four new clauses read the same in the official PDF: p.163 (Simulacrum), p.170 (True Polymorph), p.265 and p.312 (the Splits).
+
+**Validator** (`validate_c11.py`):
+- **The defect.** The old sweep missed "acts on your turn", "turns immediately after" and "acts on its Initiative". It checked only that a line was traced, never that the row's kind matched the line's words.
+- **The fix.** The new `check_routes` has its own clause-to-kind table and checks every row. It is wired into seven route breaks.
+
+**Docs:**
+- `OWNER-DECISION.md` records the decision and the corrections, and adds the Split reading.
+- `schema-24-delta.md` carries a separate in-worktree edit recording D1 A / D2 a. It is committed here as found.
