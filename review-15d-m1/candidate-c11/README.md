@@ -123,7 +123,7 @@ python -X utf8 review-15d-m1/candidate-c11/validate_c11.py
 ## What comes next (not done here)
 
 1. **Review and decision.** Independent review of this raw candidate. D1 A and D2 a are decided (2026-12-05). The Split reading is open (`OWNER-DECISION.md`).
-2. **Schema 24.** The schema-24 code and lift as a patch, built to `schema-24-delta.md`, with the D1 A placement family. It covers `after_creator`, `on_creator_turn`, the Find Steed branches and `own_roll`, plus the Split once read.
+2. **Schema 24.** The schema-24 code and lift as a patch, built to `schema-24-delta.md`, with the D1 A placement family. It covers `after_creator`, `on_creator_turn`, the Find Steed branches and `own_roll`, plus the Split as printed (its reading is needed before code orders those creatures).
 3. **Native SIMULATED preview.** Like C10, it must run where the private inputs are: the accepted C10 proposals and an isolated release-store copy. The builder adds 336 Initiative facts, 332 with printed values and 4 recording that none is printed (contextual provenance on each profile's bound stat-block spans, listed as `claim_spans`) and 58 gain-level facts (on the listed `heading_span`). It excises and re-accepts the touched batches (animals, monsters, spell-descriptions, magic-items, classes) and recertifies. Adding facts to all 336 creature components makes every per-creature certificate stale; the governing-component diff will show whether any operation moves.
 4. **Owner acceptance** of that exact simulated package, by identity. This is a separate, later act from the D1/D2 design decision. Only then recording, selector change and dependent execution.
 
@@ -162,7 +162,7 @@ Bounded correction after review. The Part A and Part B facts are unchanged: `c11
   - `record_under_d1a`;
   - `branches`, on Find Steed only, holding the approved three.
 - **Removed field:** `decision`.
-- **Inventory:** Part C now records `by_basis`, `effects_recorded_under_d1a`, `find_steed_branches`, `readings_to_check`, `not_entry_routes` and `decisions` (D1 A, D2 a, Owner, 2026-12-05). `waits_on` is removed.
+- **Inventory:** Part C now records `by_basis`, `effects_recorded_under_d1a`, `find_steed_branches`, `readings_to_check`, `not_entry_routes` and `decisions` (D1 A, D2 a, Owner, 2026-12-05). `waits_on` is removed, and `typed` is renamed `typed_in_c11_json` (still 0).
 - **Counts:** 25 effects in 27 rows became 34 effects in 38 rows. Effects with a stated placement went from 15 to 19. The 34/6 lists in Part A are unchanged.
 - **Official PDF check:** the four new clauses read the same in the official PDF: p.163 (Simulacrum), p.170 (True Polymorph), p.265 and p.312 (the Splits).
 

@@ -52,7 +52,7 @@ The source fixes the order only for the Incapacitated case. While you ride it, t
 
 ## After the decision (corrections since `b2401c0`)
 
-A review found a fixed rule the question above had classed as silent. A bounded sibling audit then found three more placement clauses and seven creating effects that had no row. Counts now (`inventory.json` › `part_c_entry_routes`): **34 effects in 38 rows**.
+A review found a fixed rule the question above had classed as silent. A bounded sibling audit then found three more placement clauses and six silent creating effects (eight rows) that had no row. Counts now (`inventory.json` › `part_c_entry_routes`): **34 effects in 38 rows**.
 
 - **Simulacrum** (`spells.md`:5009): *"It obeys your commands and acts on your turn in combat."* It was listed as silent above (the row cited line 5007). It is now `on_creator_turn`: it acts during your turn and has no turn of its own. This is distinct from "immediately after yours".
 - **True Polymorph**, Object into Creature (`spells.md`:5674): *"In combat, it takes its turns immediately after yours"*. This is `after_creator`. No profile is named.
@@ -64,7 +64,10 @@ A review found a fixed rule the question above had classed as silent. A bounded 
   - Wand of Wonder (Rhinoceros, Elephant, Rat);
   - Bag of Beans, in three rows (Treant, Shrieker Fungi, Bulette);
   - the Troll Limb's Troll Spawn (Troll).
-- **Not entry routes:** Gate, Planar Binding and Iron Flask move an existing creature rather than create one.
+- **Not entry routes:** Gate, Planar Binding and Iron Flask move an existing creature rather than create one. Efreeti Bottle and Ring of Djinni Summoning also bring a creature that already exists, but each names a stat block, so they got rows. Seen and left without a row because they are silent and name no single profile:
+  - Planar Ally, `spells.md`:4091 (an entity sends aid);
+  - Mirror of Life Trapping, `magic-items.md`:2743;
+  - Bag of Beans' pyramid (Mummy, Mummy Lord) and its toads.
 
 Under D1 A, **19 effects** carry an explicit placement for the native build to record: the 13 above, Find Steed, Find Familiar, Simulacrum, True Polymorph and the two Splits. **Pact of the Chain** is `inherited` from Find Familiar and gets no separate fact. **Find Steed** carries the three approved branches:
 - ridden: controlled mount (`playing-the-game.md`:1112);
@@ -77,5 +80,5 @@ The 336 Initiative facts and the 58 gain levels are unchanged (`c11.json` SHA-25
 
 | Effect | Printed | Readings |
 | --- | --- | --- |
-| Black Pudding / Ochre Jelly, Split | "Each new pudding is one size smaller than the original pudding and acts on its Initiative." The official PDF prints the same (p.265, p.312). | (i) The new creatures act on the **original's** Initiative, taking its place in the order. (ii) Each acts on **its own**, which a newly made creature doesn't yet have, so it would roll. Typed as printed. The native build needs one reading before it records a placement. Reading (i) is the natural one in play. |
+| Black Pudding / Ochre Jelly, Split | "Each new pudding is one size smaller than the original pudding and acts on its Initiative." The official PDF prints the same (p.265, p.312). | (i) The new creatures act on the **original's** Initiative, taking its place in the order. (ii) Each acts on **its own**, which a newly made creature doesn't yet have, so it would roll. The clause is recorded as printed (`record_under_d1a`), like the Archmage and Gray Ooze readings. A reading is needed before code orders these creatures. Reading (i) is the natural one in play. |
 
