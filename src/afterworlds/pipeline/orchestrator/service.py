@@ -1190,15 +1190,20 @@ class OrchestratorService:
         writing_turn_request: WritingTurnRequest | None = None,
         story_start: bool = False,
         _scene: SceneTurn | None = None,
+        _route_resume: Delivery | None = None,
     ) -> OrchestrationResult:
-        # 3. Input Safety Preflight, conditional.
+        # 3. Input Safety Preflight, conditional. A chosen route's Turn adds
+        # no Sojourner prose: its input was checked on the announce Turn
+        # (15b-22), and a route option is a code-owned answer.
         input_safety: SafetyResult | None = None
         preflight_ctx = SafetyPolicyContext(
             eligible_writer_routes=binding.eligible_writer_routes,
             request_risk_signal=request_risk_signal,
             access_path=binding.access_path,
         )
-        if self._safety_policy.should_run_input_preflight(preflight_ctx):
+        if _route_resume is None and self._safety_policy.should_run_input_preflight(
+            preflight_ctx
+        ):
             try:
                 input_safety, ms = _timed(
                     lambda: self._safety_service.check(
@@ -1431,27 +1436,46 @@ class OrchestratorService:
                     _gm_map = self._spatial.gamemaster_map(_base)
                     _ready_check = self._spatial.ready_checker(_base)
                     _charge_read = self._spatial.charge_reader(_base)
-                try:
-                    adj_result, adj_ms = _timed(
-                        lambda: _adj_svc.adjudicate(
-                            ctx,
-                            session_state,
-                            sheet,
-                            _dice_svc,
-                            provider=ScopedProviderAdapter(
-                                binding.adapter,  # type: ignore[arg-type]
-                                sojourner_id,
-                            ),
-                            story_id=story_id,
-                            originating_turn_id=writer_turn_id,
-                            sequences=self._rpg_sequence_service is not None,
-                            triggers=triggers,
-                            creature_moves=_planner,
-                            gamemaster_map=_gm_map,
-                            ready_check=_ready_check,
-                            charge_read=_charge_read,
+                _route = _scene.route_choice if _scene is not None else None
+
+                def _adjudicate() -> AdjudicationPassResult:
+                    if _route is not None:
+                        # Issue #211 (ADR-015b 15b-47): the route is the
+                        # Sojourner's to choose first; nothing else resolves
+                        # this Turn, and no model is asked.
+                        return _adj_svc.ask_route(
+                            story_id, session_state, sheet, _dice_svc, _route.as_json()
                         )
+                    return _adj_svc.adjudicate(
+                        ctx,
+                        session_state,
+                        sheet,
+                        _dice_svc,
+                        provider=ScopedProviderAdapter(
+                            binding.adapter,  # type: ignore[arg-type]
+                            sojourner_id,
+                        ),
+                        story_id=story_id,
+                        originating_turn_id=writer_turn_id,
+                        sequences=self._rpg_sequence_service is not None,
+                        triggers=triggers,
+                        creature_moves=_planner,
+                        gamemaster_map=_gm_map,
+                        ready_check=_ready_check,
+                        charge_read=_charge_read,
                     )
+
+                if _route is not None and self._rpg_sequence_service is None:
+                    return self._pipeline_error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        "a route choice needs the action sequence service wired",
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                    )
+                try:
+                    adj_result, adj_ms = _timed(_adjudicate)
                     latency["rpg_adjudication"] = adj_ms
                 except ProviderRefusalError as exc:
                     return self._build_result(
@@ -1659,6 +1683,36 @@ class OrchestratorService:
                 input_safety_result=input_safety,
                 planner_result=planner_result,
             )
+        if (
+            _scene is not None
+            and _scene.route_choice is not None
+            and (adj_result is None or adj_result.sequence is None)
+        ):
+            # Issue #211 (15b-47): play waits for the route; it never goes on
+            # past an unasked choice.
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                "a route choice needs an in-play character with RPG adjudication"
+                " wired to ask it",
+                input_safety_result=input_safety,
+                planner_result=planner_result,
+            )
+        if _route_resume is not None and (
+            adj_result is None or rpg_session_id is None or rpg_character_id is None
+        ):
+            # The answered route sequence completes with this Turn's
+            # adjudication; without one it would wait forever.
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                "a chosen route needs an in-play character with RPG adjudication"
+                " wired to resolve it",
+                input_safety_result=input_safety,
+                planner_result=planner_result,
+            )
         if movement is not None and movement.fall is not None and not fall_recorded:
             # A fall never goes unrecorded: its damage and Prone need an
             # in-play character and the adjudication path to audit them.
@@ -1707,6 +1761,7 @@ class OrchestratorService:
                 rpg_play_status=rpg_play_status,
                 rpg_session_state=rpg_session_state,
                 story_start=story_start,
+                route_settled=_route_resume,
             )
             # Issue #211 M2b3c1: the GameMaster creatures' moves, each on the
             # map as the moves before it leave it, stage after the
@@ -1843,6 +1898,7 @@ class OrchestratorService:
         rpg_play_status: RpgPlayStatus | None = None,
         rpg_session_state: RpgSessionState | None = None,
         story_start: bool = False,
+        route_settled: Delivery | None = None,
     ) -> OrchestrationResult:
         """Writer, Output Safety, Extractor/Contradiction and the RPG delivery
         commits, inside the outer transaction: the shared delivery core of an
@@ -2765,6 +2821,12 @@ class OrchestratorService:
         ):
             sequences = self._rpg_sequence_service
             try:
+                if route_settled is not None:
+                    # Issue #211 (15b-47): the route sequence the Sojourner
+                    # answered completes first, its decision audited with
+                    # this Turn, so the move's own sequence can start.
+                    assert sequences is not None  # noqa: S101 — it was read
+                    sequences.complete(session, route_settled, writer_result.turn_id)
                 if delivery is not None and delivery.due is not None:
                     # Issue #211 M2b3: a later pause's Turn completes nothing;
                     # it checkpoints below, after its effects apply.
@@ -3567,6 +3629,19 @@ class OrchestratorService:
                 f"context assembly failed: {exc}",
                 planner_skipped=True,
             )
+        if delivery.route is not None:
+            return self._resume_route(
+                ctx,
+                story_id,
+                node_id,
+                sojourner_id,
+                intent_result,
+                binding,
+                latency,
+                turn_start,
+                request_risk_signal,
+                delivery,
+            )
         # ADR-015b 15b-50: what a checkpoint already narrated and applied is
         # neither narrated nor applied again.
         delivered = delivery.delivered
@@ -3781,6 +3856,73 @@ class OrchestratorService:
         )
         self._maybe_ingest_retrieval_memory(result, story_id, StoryMode.RPG)
         return result
+
+    def _resume_route(
+        self,
+        ctx: AssembledContext,
+        story_id: UUID,
+        node_id: UUID,
+        sojourner_id: UUID,
+        intent_result: IntentClassificationResult,
+        binding: TurnProviderBinding,
+        latency: dict[str, int],
+        turn_start: float,
+        request_risk_signal: bool,
+        delivery: Delivery,
+    ) -> OrchestrationResult:
+        """Issue #211 (ADR-015b 15b-47): the Turn after the Sojourner chose
+        which way a move into a sketched area goes. The move is then played
+        exactly as a drawn route would be: the Planner, the move, its
+        Opportunity Attacks and the GameMaster's adjudication run against
+        the map and the mover as they now stand, and the answered route
+        sequence completes with this Turn."""
+        from afterworlds.pipeline.rpg.route_choice import RouteChoice
+
+        assert delivery.route is not None  # noqa: S101 — the caller checked
+        if self._spatial is None:
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                "a chosen route needs the mapper wired",
+                planner_skipped=True,
+            )
+        stored, option_id = delivery.route
+        try:
+            scene = self._spatial.prepare_chosen(
+                story_id, RouteChoice.from_json(stored), option_id
+            )
+        except RouteRefused as exc:
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                f"spatial route refused: {exc.reason}",
+                planner_skipped=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                f"spatial consult failed: {exc}",
+                planner_skipped=True,
+            )
+        ctx.pass_forward_ledger.add("spatial_scene", scene.planner_text())
+        return self._run_narrative(
+            ctx,
+            story_id,
+            node_id,
+            sojourner_id,
+            intent_result,
+            binding,
+            latency,
+            turn_start,
+            request_risk_signal,
+            StoryMode.RPG,
+            _scene=scene,
+            _route_resume=delivery,
+        )
 
     def _creature_rest(self, story_id: UUID, delivery: Any) -> _CreatureRest | None:
         """What became of a GameMaster creature's move that stopped for the

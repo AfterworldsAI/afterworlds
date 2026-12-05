@@ -216,6 +216,9 @@ class Delivery:
     #: Set by that Turn: where the move then stands, and the later triggers
     #: it can't reach from there, recorded by its checkpoint.
     paused: tuple[MoveContinuation, tuple[str, ...]] | None = None
+    #: Issue #211 (15b-47): the route the Sojourner was asked for, as
+    #: ``RouteChoice.as_json()``, and the option they chose.
+    route: tuple[dict[str, Any], str] | None = None
 
 
 @dataclass
@@ -245,10 +248,14 @@ class _Plan:
     #: Turn is due before the Sojourner answers (ADR-015b 15b-50: each
     #: pause is delivered). ``None`` when no narration is due.
     due: str | None = None
+    #: Issue #211 (ADR-015b 15b-47): a route left to the Sojourner, as
+    #: ``RouteChoice.as_json()``; its decision is asked before any operation.
+    route_choice: dict[str, Any] | None = None
 
     def dump(self) -> str:
         return _dump(
             {
+                "route_choice": self.route_choice,
                 "continuation": (
                     None if self.continuation is None else self.continuation.dump()
                 ),
@@ -280,7 +287,17 @@ class _Plan:
             player_rolls=bool(data["player_rolls"]),
             revisions={k: int(v) for k, v in data["revisions"].items()},
             pending_decision=(int(pending[0]), int(pending[1])) if pending else None,
+            route_choice=data.get("route_choice"),
         )
+
+
+def route_decision(
+    stored: dict[str, Any], decider: tuple[str, str]
+) -> dice_engine.DecisionRequest:
+    """The decision a stored route choice asks (issue #211, 15b-47)."""
+    from afterworlds.pipeline.rpg import route_choice
+
+    return route_choice.decision(route_choice.RouteChoice.from_json(stored), decider)
 
 
 def _records(raw: str) -> list[ResolvedAdjudicationRecord]:
@@ -489,6 +506,7 @@ class ActionResolutionService:
             player_rolls=start.player_rolls,
             continuation=start.continuation,
             unreached=start.unreached,
+            route_choice=start.route_choice,
         )
         row = ActionResolutionSequenceORM(
             sequence_id=str(start.sequence_id),
@@ -813,12 +831,27 @@ class ActionResolutionService:
             stopped_by = reactions.stopped_by(
                 records, mover, _kept(events), _ends(continuation)
             )
+        route = None
+        if plan.route_choice is not None:
+            chosen = [
+                e.payload.accepted_decision_option_id
+                for e in events
+                if isinstance(e.payload, MechanicalDecisionEventPayload)
+                and e.payload.decision_snapshot.source_rule_refs
+                == route_decision(plan.route_choice, ("", "")).source_refs
+            ]
+            if len(chosen) != 1:
+                raise ActionSequenceIntegrityError(
+                    "a route choice's sequence does not hold exactly one answer"
+                )
+            route = (plan.route_choice, chosen[0])
         return Delivery(
             bundle,
             records,
             events,
             prepared,
             identity[3],
+            route=route,
             continuation=continuation,
             stopped_by=stopped_by,
             delivered=plan.delivered,
@@ -1069,6 +1102,11 @@ class ActionResolutionService:
         records = _records(row.records_json)
         pause: PlayerInputRequired | None = None
         try:
+            if plan.route_choice is not None:
+                # Issue #211 (15b-47): the route is the Sojourner's to choose
+                # before anything that depends on it resolves.
+                with dice.operation(len(plan.proposals), False):
+                    dice.decide(route_decision(plan.route_choice, dice.actor))
             self._adjudication.resolve_turn(
                 prepared,
                 plan.gm_cheating,

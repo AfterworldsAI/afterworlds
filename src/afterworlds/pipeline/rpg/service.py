@@ -1299,6 +1299,53 @@ class RpgAdjudicationPassService:
         """Delegate to adapter — True if the recorded state is ready."""
         return self._adapter.is_adjudicable(character)
 
+    def ask_route(
+        self,
+        story_id: UUID,
+        session_state: RpgSessionState,
+        sheet: TurnCharacter,
+        dice_service: DiceService,
+        choice: dict[str, Any],
+    ) -> AdjudicationPassResult:
+        """The Turn that leaves a move's route to the Sojourner (issue #211,
+        ADR-015b 15b-47): no model call and no operation. The sequence it
+        starts asks which way they meant and holds nothing else; the move,
+        its rolls and its Reactions resolve on the Turn that delivers the
+        answer, on the route chosen. *choice* is ``RouteChoice.as_json()``."""
+        from afterworlds.pipeline.rpg.sequence import route_decision
+
+        prepared = self.prepare_turn(story_id, sheet, [])
+        dice = SequenceDice(
+            backend=dice_service,
+            sequence_id=uuid4(),
+            actor=("character", str(sheet.subject_id)),
+            player_rolls=session_state.dice_handling is DiceHandling.PLAYER_ROLLS,
+        )
+        try:
+            with dice.operation(0, False):
+                dice.decide(route_decision(choice, dice.actor))
+        except PlayerInputRequired as pause:
+            start = SequenceStart(
+                sequence_id=dice.sequence_id,
+                proposals=(),
+                reads=prepared.reads(),
+                gm_cheating=session_state.gm_cheating,
+                player_rolls=dice.player_rolls,
+                records=(),
+                steps=(),
+                pause=pause,
+                route_choice=choice,
+            )
+            return AdjudicationPassResult(
+                proposals=(),
+                writer_views=(start.announcement(),),
+                subjects=tuple(prepared.subjects.values()),
+                coordination=prepared.coordination,
+                discovery=prepared.discovery,
+                sequence=start,
+            )
+        raise PreflightGapError("a route choice was answered before it was asked")
+
     def adjudicate(
         self,
         built_context: AssembledContext,

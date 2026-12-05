@@ -199,6 +199,7 @@ def build_decision(
                 provisional_effects_json=json.dumps(
                     [e.model_dump(mode="json") for e in o.effects], sort_keys=True
                 ),
+                route=o.route,
             )
             for o in described.options
         ),
@@ -561,6 +562,10 @@ class SequenceStart:
     #: The later triggers that move can't reach from its pause (issue #211
     #: M2b3): their attacks lapse before any die.
     unreached: tuple[str, ...] = ()
+    #: Issue #211 (ADR-015b 15b-47): the route left to the Sojourner, as
+    #: ``RouteChoice.as_json()``. Its decision is the sequence's only step;
+    #: the move resolves on the delivery Turn, on the route chosen.
+    route_choice: dict[str, Any] | None = None
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,
@@ -689,7 +694,9 @@ def decision_view(
         prompt=snapshot.prompt,
         options=tuple(
             MechanicalDecisionOption(
-                option_id=o.option_id, player_visible_label=o.player_visible_label
+                option_id=o.option_id,
+                player_visible_label=o.player_visible_label,
+                route=o.route,
             )
             for o in snapshot.options
         ),

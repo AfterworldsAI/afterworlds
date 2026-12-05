@@ -39,7 +39,9 @@ from afterworlds.mapper.models import (
     token_squares,
 )
 from afterworlds.mapper.refine import refine_attempts
+from afterworlds.models.rpg import PlayerRoute
 from afterworlds.pipeline.rpg.coarse_fallback import NO_WAY, NO_ZONE
+from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest
 from afterworlds.pipeline.rpg.movement import (
     CoarseHop,
     MoveIntent,
@@ -79,6 +81,8 @@ class RouteCandidate:
     hop: CoarseHop
     #: Player-visible words for it ("by the mill door").
     summary: str
+    #: The way's player-visible label ("mill door").
+    via_label: str = ""
 
     def intent(self, *, dash: bool, disengage: bool, source: str) -> MoveIntent:
         return MoveIntent(
@@ -94,6 +98,7 @@ class RouteCandidate:
             "option_id": self.option_id,
             "letter": self.letter,
             "summary": self.summary,
+            "via_label": self.via_label,
             "squares": [coords.label(s) for s in self.route],
             "via": self.hop.via,
             "area": self.hop.area,
@@ -109,6 +114,7 @@ class RouteCandidate:
             option_id=str(data["option_id"]),
             letter=str(data["letter"]),
             summary=str(data["summary"]),
+            via_label=str(data.get("via_label", "")),
             route=tuple(coords.parse(str(s)) for s in squares),
             hop=CoarseHop(
                 via=str(data["via"]),
@@ -174,6 +180,33 @@ class RouteChoice:
             f"the known ways in lead to different outcomes. The move has not "
             f"happened: the Sojourner chooses the way first ({options})."
         )
+
+
+def decision(choice: RouteChoice, decider: tuple[str, str]) -> DecisionRequest:
+    """The pending decision a route choice puts to the Sojourner (15b-47):
+    one option per way, each with its player-safe route for the map. Built
+    from the stored choice alone, so a replay reproduces it exactly."""
+    return DecisionRequest(
+        decider=decider,
+        prompt=PROMPT,
+        options=tuple(
+            DecisionOption(
+                option_id=c.option_id,
+                label=f"Path {c.letter}: {c.summary}",
+                effects=(),
+                route=PlayerRoute(
+                    letter=c.letter,
+                    summary=c.summary,
+                    squares=tuple(coords.label(s) for s in c.route),
+                    via_label=c.via_label or c.hop.via,
+                    area_label=choice.area_label,
+                    map_revision=choice.revision,
+                ),
+            )
+            for c in choice.candidates
+        ),
+        source_refs=(":".join(SOURCE),),
+    )
 
 
 @dataclass(frozen=True)
@@ -264,6 +297,7 @@ def coarse_ways(
             route=route,
             hop=hop,
             summary=f"by the {label}",
+            via_label=label,
         )
         key = _outcome(
             player, profile, rules, candidate, dash=dash, disengage=disengage
@@ -364,6 +398,7 @@ __all__ = [
     "RouteChoice",
     "Settled",
     "coarse_ways",
+    "decision",
     "known_ways",
     "refine",
 ]

@@ -1012,6 +1012,26 @@ class PlayerRollInstructionView(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+class PlayerRoute(BaseModel):
+    """One way the Sojourner may have meant, drawn when the map pops up for a
+    route choice (issue #211, ADR-015b 15b-47). Built from the player view
+    only: a square over an unspotted pit is just a square."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal[1] = 1
+    letter: str
+    #: Player-visible words for the way ("by the mill door").
+    summary: str
+    #: The gridded squares walked, the mover's own first, as labels ("B5").
+    squares: tuple[str, ...]
+    #: The way the route crosses into the area, and the area, by label.
+    via_label: str
+    area_label: str
+    #: The map revision the route was drawn on.
+    map_revision: int = Field(ge=0)
+
+
 class MechanicalDecisionOptionSnapshot(BaseModel):
     """``source_rule_ref`` and ``provisional_effects_json`` are backend-only."""
 
@@ -1022,6 +1042,8 @@ class MechanicalDecisionOptionSnapshot(BaseModel):
     player_visible_label: str
     source_rule_ref: str | None = None
     provisional_effects_json: str
+    #: A route choice's way (issue #211, 15b-47); player-safe by construction.
+    route: PlayerRoute | None = None
 
 
 class MechanicalDecisionSnapshot(BaseModel):
@@ -1053,6 +1075,7 @@ class MechanicalDecisionOption(BaseModel):
     schema_version: Literal[1] = 1
     option_id: str
     player_visible_label: str
+    route: PlayerRoute | None = None
 
 
 class PendingMechanicalDecisionView(BaseModel):
@@ -1486,6 +1509,7 @@ __all__ = [
     "PlayerRollInstructionView",
     "PlayerRollTermResult",
     "PlayerRollTermView",
+    "PlayerRoute",
     "RawPlayerRollSubmission",
     "ReactionRef",
     "ReadyActionResolutionBundle",

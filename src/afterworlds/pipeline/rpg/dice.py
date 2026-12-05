@@ -27,6 +27,7 @@ from afterworlds.models.enums import DiceSelectionRule, RollContribution, RollPu
 from afterworlds.models.rpg import (
     DerivedRollTermResult,
     DiceResult,
+    PlayerRoute,
     RollInstructionSnapshot,
     RollTerm,
     SheetEffect,
@@ -145,6 +146,8 @@ class DecisionOption:
     option_id: str
     label: str
     effects: tuple[SheetEffect, ...]
+    #: A route choice's way, for the map (issue #211, ADR-015b 15b-47).
+    route: PlayerRoute | None = None
 
 
 @dataclass(frozen=True)

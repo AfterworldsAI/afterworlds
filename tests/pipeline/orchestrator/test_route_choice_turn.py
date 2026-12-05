@@ -10,11 +10,15 @@ the mill are joined twice.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
-from afterworlds.mapper import coords, fixture
+from afterworlds.entitlement.enums import RuntimeAccessPath
+from afterworlds.mapper import coords, fixture, store
 from afterworlds.mapper.models import (
     RefineArea,
     SetFeatureState,
@@ -24,9 +28,25 @@ from afterworlds.mapper.models import (
 )
 from afterworlds.mapper.updates import apply_all
 from afterworlds.pipeline.orchestrator import PipelineDisposition
-from afterworlds.pipeline.rpg.route_choice import RouteChoice
+from afterworlds.pipeline.rpg.models import (
+    AdjudicationPassResult,
+    PlayerInputRequired,
+)
+from afterworlds.pipeline.rpg.route_choice import PROMPT, RouteChoice
+from afterworlds.pipeline.rpg.sequence import Delivery
 from afterworlds.pipeline.rpg.spatial_turn import RouteRefused
-from tests.pipeline.orchestrator.test_spatial_turn import _make_rig, _Rig
+from afterworlds.pipeline.rpg.steps import SequenceStart
+from afterworlds.pipeline.safety.models import SafetyTarget
+from afterworlds.services.dnd5e_state import coordination
+from afterworlds.services.dnd5e_state import store as character_store
+from afterworlds.services.dnd5e_state.turn import TurnCharacter
+from tests.pipeline.orchestrator.test_opportunity_attack_turn import _Sequences
+from tests.pipeline.orchestrator.test_spatial_turn import (
+    SOJOURNER,
+    _make_rig,
+    _NoRolls,
+    _Rig,
+)
 
 _HIDDEN = (fixture.HIDDEN_PIT, fixture.LURKER, fixture.SECRET_DOOR)
 
@@ -309,6 +329,7 @@ def test_a_shut_way_stops_the_coarse_hop_at_it(session_factory: Any) -> None:
         result = r.turn("I head into the mill by way of E3.")
         assert result.disposition is PipelineDisposition.DELIVERED
         facts = _facts(r)
+        print(facts)
         assert facts["status"] == "stopped"
         assert facts["final_position"] == "H5"
         latest = r.revisions()[-1]
@@ -329,5 +350,239 @@ def test_a_refused_move_still_saves_the_refinement(session_factory: Any) -> None
         latest = r.revisions()[-1]
         assert [u.op for u in latest.updates] == ["refine_area"]
         assert latest.turn_id == result.turn_id
+    finally:
+        r.orch.close()
+
+
+# -- asking the Sojourner, and the Turn that resolves their answer -----------
+
+
+class _Asking(_NoRolls):
+    """Adjudication as the announce Turn of a route choice sees it: the
+    route question alone (``ask_route``), and nothing to roll after."""
+
+    def __init__(self) -> None:
+        self.asked: list[dict[str, Any]] = []
+        self.adjudicated = 0
+
+    def adjudicate(self, *args: object, **kwargs: object) -> AdjudicationPassResult:
+        self.adjudicated += 1
+        return super().adjudicate(*args, **kwargs)
+
+    def ask_route(
+        self, _story: Any, _state: Any, _sheet: Any, _dice: Any, choice: Any
+    ) -> AdjudicationPassResult:
+        self.asked.append(choice)
+        start = SequenceStart(
+            sequence_id=uuid4(),
+            proposals=(),
+            reads={},
+            gm_cheating=False,
+            player_rolls=True,
+            records=(),
+            steps=(),
+            pause=PlayerInputRequired(
+                decision=(SimpleNamespace(prompt=PROMPT), 0, 0)  # type: ignore[arg-type]
+            ),
+            route_choice=choice,
+        )
+        return AdjudicationPassResult(
+            proposals=(), writer_views=(start.announcement(),), sequence=start
+        )
+
+
+def _asked(session_factory: Any) -> tuple[_Rig, _Asking, _Sequences]:
+    asking, sequences = _Asking(), _Sequences()
+    r = _rig(
+        session_factory,
+        fixture.build(two_ways=True),
+        refiner=_refused,
+        adjudication=asking,
+        sequences=sequences,
+    )
+    result = r.turn("I head into the mill.")
+    assert (
+        result.disposition is PipelineDisposition.DELIVERED
+    ), result.pipeline_error_summary
+    return r, asking, sequences
+
+
+def _answer(r: _Rig, sequences: _Sequences, option_id: str) -> Any:
+    started = sequences.started
+    assert started is not None and started.route_choice is not None
+    with r.session_factory() as s:
+        read = coordination.read(s, r.story_id)
+        stored = character_store.get_character(s, r.sheet.sheet_id)
+    assert stored is not None
+    state = r.orch._rpg_session_resolver(r.story_id)  # noqa: SLF001
+    sequences.delivery = Delivery(
+        bundle=SimpleNamespace(  # type: ignore[arg-type]
+            originating_user_input="I head into the mill.",
+            writer_views=(),
+            session_id=state.session_id,
+            character_id=r.sheet.sheet_id,
+            sequence_id=started.sequence_id,
+        ),
+        records=(),
+        events=(),
+        prepared=SimpleNamespace(  # type: ignore[arg-type]
+            sheet=TurnCharacter(stored, (), (), r.sheet.index),
+            subjects={},
+            coordination=read,
+            discovery=None,
+        ),
+        revision=2,
+        route=(started.route_choice, option_id),
+    )
+    return r.orch.orchestrate_rpg_resume(
+        r.story_id,
+        r.node_id,
+        started.sequence_id,
+        access_path=RuntimeAccessPath.HOSTED,
+        sojourner_id=SOJOURNER,
+    )
+
+
+def _option(sequences: _Sequences, via: str) -> str:
+    assert sequences.started is not None
+    choice = RouteChoice.from_json(sequences.started.route_choice or {})
+    [option] = [c.option_id for c in choice.candidates if c.hop.via == via]
+    return option
+
+
+def test_the_announce_turn_asks_and_moves_nothing(session_factory: Any) -> None:
+    asking, sequences = _Asking(), _Sequences()
+    r = _rig(
+        session_factory,
+        fixture.build(two_ways=True),
+        refiner=_refused,
+        adjudication=asking,
+        sequences=sequences,
+    )
+    try:
+        before = r.revisions()
+        result = r.turn("I head into the mill.")
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        assert sequences.started is not None
+        [choice] = asking.asked
+        assert sequences.started.route_choice == choice
+        assert [c["letter"] for c in choice["candidates"]] == ["A", "B"]
+        # The GameMaster adjudicates nothing on the announce Turn, and the
+        # map and the hero stay as they were.
+        assert asking.adjudicated == 0
+        assert r.revisions() == before
+        ledger = dict(r.seen.writer)
+        assert "rpg_movement" not in ledger
+        assert PROMPT in ledger["rpg_adjudication"]
+    finally:
+        r.orch.close()
+
+
+def test_a_route_choice_without_the_sequence_service_fails_closed(
+    session_factory: Any,
+) -> None:
+    r = _rig(
+        session_factory,
+        fixture.build(two_ways=True),
+        refiner=_refused,
+        adjudication=_Asking(),
+    )
+    try:
+        before = r.revisions()
+        result = r.turn("I head into the mill.")
+        assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+        assert "sequence service" in (result.pipeline_error_summary or "")
+        assert r.revisions() == before
+    finally:
+        r.orch.close()
+
+
+def test_the_answer_moves_the_hero_through_the_chosen_way(
+    session_factory: Any,
+) -> None:
+    """The move plays as a drawn route would, Planner and GameMaster
+    included, against the map as it truly stands: the way by the mill door
+    crosses the hidden pit the Sojourner chose without seeing. The answered
+    sequence completes with the Turn."""
+    r, asking, sequences = _asked(session_factory)
+    try:
+        plans = r.seen.plans
+        safety = r.orch._safety_service  # noqa: SLF001
+        checked = len(safety.calls)  # type: ignore[attr-defined]
+        result = _answer(r, sequences, _option(sequences, fixture.MILL_DOOR))
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        assert sequences.completed == [sequences.delivery]
+        assert asking.adjudicated == 1
+        assert r.seen.plans == plans + 1
+        # The Sojourner added no words: nothing new for Input Safety.
+        assert SafetyTarget.INPUT not in [
+            t for t, _ in safety.calls[checked:]  # type: ignore[attr-defined]
+        ]
+        facts = _facts(r)
+        assert facts["status"] == "stopped"
+        assert facts["stopped_by"] == "a hidden pit"
+        assert facts["final_position"] == "E5"
+        latest = r.revisions()[-1]
+        assert latest.turn_id == result.turn_id
+        hero = latest.snapshot.token(fixture.HERO)
+        assert hero is not None and coords.label(hero.square) == "E5"
+    finally:
+        r.orch.close()
+
+
+def test_the_other_answer_goes_by_the_other_way(session_factory: Any) -> None:
+    r, _, sequences = _asked(session_factory)
+    try:
+        result = _answer(r, sequences, _option(sequences, fixture.LOADING_BAY))
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        assert sequences.completed == [sequences.delivery]
+        facts = _facts(r)
+        assert facts["status"] == "completed"
+        assert facts["final_position"] == "the mill"
+        latest = r.revisions()[-1]
+        assert latest.turn_id == result.turn_id
+        assert [u.op for u in latest.updates][-1] == "place_coarse"
+        hero = latest.snapshot.token(fixture.HERO)
+        assert hero is not None and hero.square is None
+        assert fixture.HERO in [p.token_id for p in latest.snapshot.coarse.placements]
+    finally:
+        r.orch.close()
+
+
+def test_an_answer_on_a_map_that_moved_on_fails_closed(
+    session_factory: Any,
+) -> None:
+    r, _, sequences = _asked(session_factory)
+    try:
+        assert sequences.started is not None
+        # The loading bay is shut before the answer resolves.
+        with r.session_factory() as s:
+            head = r.revisions()[-1]
+            store.stage_revision(
+                s,
+                map_id=head.map_id,
+                updates=[
+                    SetFeatureState(
+                        base_revision=head.revision,
+                        feature_id=fixture.LOADING_BAY,
+                        state="closed",
+                    )
+                ],
+                base_revision=head.revision,
+                now=datetime.now(tz=UTC),
+            )
+            s.commit()
+        before = r.revisions()
+        result = _answer(r, sequences, _option(sequences, fixture.LOADING_BAY))
+        assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+        assert "route refused" in (result.pipeline_error_summary or "")
+        assert sequences.completed == []
+        assert r.revisions() == before
     finally:
         r.orch.close()
