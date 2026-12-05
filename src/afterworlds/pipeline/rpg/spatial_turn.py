@@ -1131,7 +1131,9 @@ class SpatialTurnService:
                 out.append((leg, replace(outcome, status="stopped", stopped_by=cannot)))
                 break
             out.append((leg, outcome))
-            left = offset + stop + 1
+            # An Opportunity Attack came as the mover left the square; a
+            # Ready as it entered, so the next leg says whether it leaves.
+            left = offset + stop + (0 if why.startswith(READY_PREFIX) else 1)
             reached = offset + stop
             offset += stop
         if hop_last and out:
@@ -1140,21 +1142,43 @@ class SpatialTurnService:
                 # The step through is priced on the mover as the last leg
                 # has it: a hit on the route's last square (a leg ending
                 # there) changes the mover before it steps through.
-                last = legs[-1][0]
                 before = spent - outcome.movement_spent_ft
-                crossing = replace(
-                    leg,
-                    mover=replace(
-                        last,
-                        profile=replace(
-                            last.profile, spent_ft=last.profile.spent_ft + before
+
+                def at_the_way(mover: Mover) -> SceneTurn:
+                    profile = mover.profile
+                    return replace(
+                        leg,
+                        mover=replace(
+                            mover,
+                            profile=replace(
+                                profile, spent_ft=profile.spent_ft + before
+                            ),
                         ),
+                    )
+
+                last = legs[-1][0]
+                out[-1] = (leg, self._through(at_the_way(last), outcome))
+                # An Opportunity Attack on the last square is made against
+                # the step through the way, so it comes if the mover, as it
+                # stood before the first such attack, could take that step,
+                # even when the attack's hit (Prone) leaves it unable to.
+                end = len(route) - 1
+                before_hit = next(
+                    (
+                        m
+                        for m, at, why in legs
+                        if at == end and not why.startswith(READY_PREFIX)
                     ),
+                    last,
                 )
-                out[-1] = (leg, self._through(crossing, outcome))
-                if out[-1][1].status == "completed":
-                    # Through the way: the mover left the route's last
-                    # square too, so an attack as it leaves comes.
+                if out[-1][1].status == "completed" or (
+                    before_hit is not last
+                    and self._through(at_the_way(before_hit), outcome).status
+                    == "completed"
+                ):
+                    # Through the way, or attacked trying: the mover left the
+                    # route's last square too, so an attack as it leaves
+                    # comes.
                     left += 1
         return tuple(out), left, carried, reached
 

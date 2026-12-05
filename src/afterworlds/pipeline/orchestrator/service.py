@@ -171,7 +171,7 @@ from afterworlds.pipeline.rolling_summary import (
     RollingSummaryPassService,
 )
 from afterworlds.pipeline.rpg.movement import MoveIntent, MoveOutcome
-from afterworlds.pipeline.rpg.reactions import READY_PREFIX, OpportunityTrigger
+from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
 from afterworlds.pipeline.rpg.setup_writer import RpgSetupWriterService
 from afterworlds.pipeline.rpg.spatial_turn import (
     DrawnRoute,
@@ -4188,28 +4188,27 @@ class OrchestratorService:
             here, carried, moved_ft = scene, continuation.carried, 0
             ahead = hop_from(continuation.hop)
             if stop:
-                walked, left, carried, _ = self._spatial.walk_on(
+                walked, left, carried, reached = self._spatial.walk_on(
                     scene,
                     ((mover_after(paused_step), stop, due),),
                     carried,
                 )
+                came = bool(walked) and happened(due, stop, left, reached)
                 if (
-                    ahead is not None
+                    not came
+                    and ahead is not None
                     and walked
                     and stop == len(squares) - 1
                     and left == stop
                     and walked[-1][1].final_square == _parse_square(squares[stop])
-                    and (
-                        due.startswith(READY_PREFIX)
-                        or self._spatial.could_step_through(*walked[-1], ahead)
-                    )
+                    and self._spatial.could_step_through(*walked[-1], ahead)
                 ):
                     # The pause is on the route's last square, the step
                     # through the way still ahead: the mover leaves it only
-                    # by that step, taken after the decision, so it counts
-                    # as left if it could be taken (a Ready came on entry).
-                    left = stop + 1
-                if left != stop + 1 or not walked:
+                    # by that step, taken after the decision, so the attack
+                    # against it comes if the step could be taken.
+                    came = True
+                if not came:
                     raise RuntimeError(
                         "the paused move no longer reaches the attack it paused at"
                     )

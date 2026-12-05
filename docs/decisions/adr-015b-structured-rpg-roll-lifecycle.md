@@ -1087,6 +1087,10 @@ save effect naming them). Six readings:
 - **After a Ready (interim).** The move stops at the Ready like any other and goes on by itself
   afterwards unless the Reaction left the centaur at 0 Hit Points or dead. A route that would enter a
   creature after the Ready is refused for now, since the rest of the move rolls no dice yet.
+- **Player-rolled dice (interim).** A Turn with a creature's move doesn't pause for the Sojourner's
+  own die yet (#211 M2b3c1), and the charge's effect can't wait for a later Turn. So while the
+  Sojourner rolls their own dice, the charge may not enter their character's space; the GameMaster is
+  told to go around it. Pausing the creature's turn for their save is a follow-up.
 
 **Decision (15b-47): a route left open is the mover's choice (Owner, 2026-11-28).** When refinement
 fails twice and the coarse facts leave materially different outcomes for a move (two routes to the same

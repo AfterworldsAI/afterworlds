@@ -1,7 +1,7 @@
 # RPG Adjudication Pass Prompt Contract v15
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: December 2026*
@@ -304,7 +304,9 @@ One proposal per required roll:
   passes through creatures no bigger than one square, and once begun goes
   on without your `after_hit`. Leave `dash`, `disengage` and `after_hit`
   out with it. If it enters any creature's space, propose its effect next
-  with `follows_move` (above). Null otherwise.
+  with `follows_move` (above). When the Sojourner rolls their own dice, its
+  route may not enter their character's space yet (the effect would ask
+  them for a saving throw): go around it. Null otherwise.
 - `ready` — for `ready` only: `holder` (`{kind: "creature", subject_id}`
   for a creature you control, or null for the Sojourner's character),
   `squares` (as the GameMaster map labels them), `by` (`{kind, subject_id}`

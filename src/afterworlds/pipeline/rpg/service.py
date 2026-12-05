@@ -881,6 +881,17 @@ def _moves_alone(
             and (ref.kind, str(ref.subject_id)) == actor
         )
         if own_turn or actor in adapter.savers(proposal, sheet, subjects):
+            effect = proposal.creature_save_effect
+            if effect is not None and effect.follows_move:
+                # Interim (issue #211): the move's own effect can't wait for
+                # a later Turn, so the move may not enter their space.
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"{proposal.check_label!r} would ask the Sojourner for a "
+                    "saving throw, and a Turn with a creature's move doesn't "
+                    f"pause yet: while they roll their own dice, route the "
+                    f"{effect.entry} around their character's space",
+                )
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"{proposal.check_label!r} could ask the Sojourner for a die, "

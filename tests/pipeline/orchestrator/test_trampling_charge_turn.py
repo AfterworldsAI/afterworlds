@@ -30,7 +30,7 @@ from afterworlds.models.dnd5e_state import (
     ReadyTrigger,
     SubjectReference,
 )
-from afterworlds.models.enums import RollVisibility
+from afterworlds.models.enums import DiceHandling, RollVisibility
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg import committed
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
@@ -343,6 +343,48 @@ def test_a_charge_that_enters_no_one_still_spends_the_bonus_action(
     keys = [u.key for u in document.uses if u.subject == _mover(centaur)]
     assert keys == ["play.actions/one_bonus_action"]
     assert coordination.spent_ft(document, _mover(centaur)) == 0
+
+
+def _player_rolled(adjudication: _Kept, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = adjudication.adjudicate
+
+    def rolled(ctx: Any, state: Any, sheet: Any, dice: Any, **kw: Any) -> Any:
+        mode = DiceHandling.PLAYER_ROLLS
+        return real(
+            ctx, state.model_copy(update={"dice_handling": mode}), sheet, dice, **kw
+        )
+
+    monkeypatch.setattr(adjudication, "adjudicate", rolled)
+
+
+def test_with_player_rolled_dice_the_charge_goes_around_kael(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Interim: a Turn with a creature's move doesn't pause for the
+    Sojourner's own die yet, and the charge's effect can't wait for a later
+    Turn, so while they roll their own dice it may not enter Kael's space.
+    The GameMaster is told to route it around him; one that doesn't enter
+    him still charges."""
+    rig, adjudication, centaur = _setup(
+        session_factory, monkeypatch, "D5", sequences=readied._Sequences()
+    )
+    try:
+        _player_rolled(adjudication, monkeypatch)
+        adjudication.rolls = [
+            _move(centaur, "B5", entry=ENTRY),
+            _trample(centaur, rig),
+        ]
+        before = rig.revisions()
+        result = rig.turn("I stand my ground.")
+        assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+        summary = result.pipeline_error_summary or ""
+        assert "around their character's space" in summary
+        assert rig.revisions() == before
+        adjudication.rolls = [_move(centaur, "F2", entry=ENTRY)]
+        _delivered(rig.turn("I stand my ground."))
+        assert _square(rig, fixture.GOBLIN) == "F2"
+    finally:
+        rig.orch.close()
 
 
 @pytest.mark.parametrize("charge", ["E7"], indirect=True)
