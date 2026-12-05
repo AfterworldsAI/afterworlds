@@ -146,12 +146,20 @@ def test_the_manifest_join_matches_the_issue() -> None:
 
 
 def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
+    """Open or guarded: a refusal protects play but does not close a row."""
     inventory = _inventory()
     for ident, finding in inv.PRIORITY_FINDINGS.items():
         row = _row(inventory, ident)
         assert row["milestone"] == "M1"
-        assert row["disposition"] == "open"
-        assert row["note"] == "priority finding: " + finding
+        assert row["disposition"] in ("open", "guarded_refusal")
+        assert row["note"].startswith("priority finding: " + finding)
+    guarded = {
+        r["id"] for r in inventory["rows"] if r["disposition"] == "guarded_refusal"
+    }
+    assert guarded == {
+        "classes.cleric.divine_order/thaumaturge",
+        "classes.druid.primal_order/magician",
+    }
 
 
 # ---------------------------------------------------------------------------

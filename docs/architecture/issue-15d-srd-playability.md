@@ -101,11 +101,25 @@ retired with a reason.
 
 Delivered in the first PR: the inventory, its CI and release checks, and the
 v1 scope in Construction Readiness and ADR-015 Decision 7. The 23 priority
-findings are open M1 rows, each with its finding as a note.
+findings are M1 rows, each with its finding as a note.
+
+**Protected (guarded refusal, rows still open):** Thaumaturge
+(`classes.cleric.divine_order/thaumaturge`) and Magician
+(`classes.druid.primal_order/magician`). Their bonus (Wisdom modifier, minimum
++1, on Intelligence (Arcana or Religion) / (Arcana or Nature) checks,
+`classes.md:2176`, `:3450`) is prose-bound in C10, and the check path rolled
+those checks without it. `checks.ORDER_CHECK_BONUSES` now refuses such a
+check before any die unless a weapon or armor grant cites the alternative
+role (Protector, Warden), since 2b records the role choice only through that
+role's grants. An unrelated Intelligence skill, a proven Protector or Warden
+and a character without the feature still roll; a bypass test shows the
+omission the guard prevents. Executing the bonus needs a typed fact in a
+reviewed successor, which needs Owner acceptance; the candidate is not
+prepared in this PR.
 
 Still open in milestone 1:
 
-* a witnessed result or precise tested refusal for each priority finding;
+* a witnessed result or precise tested refusal for each other priority finding;
 * the contributor comparison of AC1 (a source-reviewed inventory of effects
   that modify checks, saves, attacks, damage, falls and turn/zero-HP
   triggers, with a controlled negative test);
