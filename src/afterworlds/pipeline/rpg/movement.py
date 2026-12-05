@@ -34,6 +34,7 @@ from afterworlds.mapper.geometry import chebyshev, edge_between, edge_fact, is_d
 from afterworlds.mapper.models import (
     FEET_PER_SQUARE,
     SIZES,
+    Area,
     Feature,
     MarkExplored,
     MoveToken,
@@ -456,6 +457,23 @@ def under_conditions(profile: MoverProfile, subject: object) -> MoverProfile | N
 
 
 @dataclass(frozen=True)
+class CoarseHop:
+    """The end of a move into an area that is still a sketch (issue #211,
+    acceptance 8 and 15): after the gridded route, through the recorded way
+    *via* into the area's zone *zone*. *crossing* is the square across the
+    way's line, which the record does not grid; stepping toward it leaves
+    any reach the route's last square is in. A closed way stops the mover at
+    it, the way unchanged."""
+
+    via: str
+    area: str
+    zone: str
+    crossing: Square
+    #: Whether the way lets the mover through (an open or broken door).
+    passable: bool = True
+
+
+@dataclass(frozen=True)
 class MoveIntent:
     route: tuple[Square, ...]
     dash: bool = False
@@ -466,6 +484,8 @@ class MoveIntent:
     #: doors opened, squares on foot toward a run-up). A paused move's rest
     #: walks on from where it stopped, not from a standstill (issue #211 M2b2).
     carried: tuple[int, int] = (0, 0)
+    #: Where the move goes on into an area still sketched (issue #211).
+    coarse_hop: CoarseHop | None = None
 
 
 # -- walking ---------------------------------------------------------------
@@ -1180,13 +1200,24 @@ class WordsRoute:
     waypoints: tuple[str, ...]
     dash: bool
     disengage: bool
+    #: The area named as the destination when it is still a sketch (coarse):
+    #: *route* then ends where the waypoints leave the mover, and Sojourn
+    #: refines the area or falls back to coarse facts (issue #211,
+    #: acceptance 8 and 15).
+    area: str | None = None
 
 
-def _targets(player: Snapshot) -> list[tuple[str, Square | Feature]]:
-    names: list[tuple[str, Square | Feature]] = []
+def _targets(player: Snapshot) -> list[tuple[str, Square | Feature | Area]]:
+    names: list[tuple[str, Square | Feature | Area]] = []
     for f in player.features:
         if f.label:
             names.append((f.label.lower(), f))
+    for a in player.areas:
+        label = a.label.lower().strip()
+        bare = label.removeprefix("the ").strip()
+        for name in {label, bare}:
+            if name:
+                names.append((name, a))
     return sorted(names, key=lambda n: -len(n[0]))
 
 
@@ -1194,32 +1225,44 @@ def route_from_words(
     text: str, player: Snapshot, profile: MoverProfile, rules: MovementRules
 ) -> WordsRoute | None:
     """A route from a move described in words, using only player-visible
-    labels (squares like ``H5`` and named features like "the mill door").
+    labels (squares like ``H5``, named features like "the mill door" and
+    areas like "the mill").
 
     Deterministic, no model call: the destination is the last place named,
     places after "via", "through", "by way of" or "past" are waypoints, and
     each leg is the straight line (diagonals first) where it is legal, else
-    the cheapest legal route. ``None`` when the words name no place."""
+    the cheapest legal route. An area is reached at its nearest known open
+    square; one that is still a sketch is returned as ``area`` for the caller
+    to refine (it is never a waypoint). ``None`` when the words name no
+    place."""
     mover = player.token(profile.token_id)
     if mover is None or mover.square is None:
         return None
+    here = player.area_at(mover.square)
     lowered = text.lower()
-    found: list[tuple[int, str, Square, bool]] = []
+    found: list[tuple[int, str, Square | None, bool, str | None]] = []
     taken: list[tuple[int, int]] = []
     for name, target in _targets(player):
-        for m in re.finditer(re.escape(name), lowered):
+        for m in re.finditer(rf"\b{re.escape(name)}\b", lowered):
             if any(s < m.end() and m.start() < e for s, e in taken):
                 continue
             taken.append((m.start(), m.end()))
-            square = (
-                target
-                if isinstance(target, tuple)
-                else _approach(player, target, mover.square)
-            )
+            via = bool(_VIA.search(lowered[: m.start()].rstrip(" the")))
+            if isinstance(target, Area):
+                if here is not None and target.area_id == here.area_id:
+                    continue
+                if target.level == "coarse":
+                    if not via:
+                        found.append((m.start(), name, None, via, target.area_id))
+                    continue
+                square = _nearest_in(player, target, mover.square)
+            elif isinstance(target, tuple):
+                square = target
+            else:
+                square = _approach(player, target, mover.square)
             if square is None:
                 continue
-            via = bool(_VIA.search(lowered[: m.start()].rstrip(" the")))
-            found.append((m.start(), name, square, via))
+            found.append((m.start(), name, square, via, None))
     for m in re.finditer(r"\b([a-z]{1,2}\d{1,3})\b", lowered):
         if any(s < m.end() and m.start() < e for s, e in taken):
             continue
@@ -1227,15 +1270,17 @@ def route_from_words(
         if not player.on_map(square):
             continue
         via = bool(_VIA.search(lowered[: m.start()]))
-        found.append((m.start(), m.group(1).upper(), square, via))
-    found.sort()
+        found.append((m.start(), m.group(1).upper(), square, via, None))
+    found.sort(key=lambda f: f[0])
     goals = [f for f in found if not f[3]]
     if not goals:
         return None
     dest = goals[-1]
     waypoints = [f for f in found if f[3]]
     route: tuple[Square, ...] = (mover.square,)
-    for _, _, square, _ in [*waypoints, dest]:
+    legs = [*waypoints] if dest[4] is not None else [*waypoints, dest]
+    for _, _, square, _, _ in legs:
+        assert square is not None  # noqa: S101 — only a coarse area has none
         leg = _leg(player, profile, rules, route, square)
         route = (*route, *leg)
     return WordsRoute(
@@ -1244,7 +1289,14 @@ def route_from_words(
         waypoints=tuple(w[1] for w in waypoints),
         dash=bool(re.search(r"\bdash", lowered)),
         disengage=bool(re.search(r"\bdisengag", lowered)),
+        area=dest[4],
     )
+
+
+def _nearest_in(player: Snapshot, area: Area, origin: Square) -> Square | None:
+    """The known open square of *area* nearest *origin*."""
+    open_ = [s for s in area.squares() if player.char(s) not in "# _"]
+    return min(open_, key=lambda s: (chebyshev(s, origin), s)) if open_ else None
 
 
 def _approach(player: Snapshot, feature: Feature, origin: Square) -> Square | None:
@@ -1357,6 +1409,8 @@ class MoveOutcome:
     squeezing: bool = False
     citations: tuple[tuple[str, str], ...] = field(default=())
     fall: FallRoll | None = None
+    #: The sketched area the move went on into (a coarse hop), by its label.
+    entered: str | None = None
 
     def writer_facts(self) -> dict[str, object]:
         """The Writer's spatial facts: distance travelled, any interruption
@@ -1364,7 +1418,11 @@ class MoveOutcome:
         return {
             "status": self.status,
             "distance_travelled_ft": self.distance_ft,
-            "final_position": coords.label(self.final_square),
+            "final_position": (
+                self.entered
+                if self.entered is not None
+                else coords.label(self.final_square)
+            ),
             "interruption_point": (
                 coords.label(self.final_square) if self.status == "stopped" else None
             ),
@@ -1395,6 +1453,8 @@ def _player_reason(stopped_by: str | None) -> str | None:
         "deferred": "a step this Turn can't yet resolve",
         # A hit made the rest of the move cost more than the mover has left.
         "out_of_movement": "no movement left",
+        # Issue #211: the way into a sketched area is shut.
+        "way": "the way in is shut",
     }.get(kind, kind)
 
 

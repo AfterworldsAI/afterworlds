@@ -17,6 +17,11 @@ Layout (12 by 10 squares, A1 top left)::
 
 Two routes lead from B5 to the mill door (acceptance 6): straight along row
 5, over the hidden pit, or by way of E3, which reaches the door.
+
+With ``two_ways`` the mill has a second way in, the open loading bay door on
+the line between H8 and I8, beside the goblin at G8, and a recorded place to
+stand inside ("the mill floor"): two known ways into a sketch whose outcomes
+differ (acceptance 15).
 """
 
 from __future__ import annotations
@@ -52,6 +57,8 @@ LURKER = "lurker"
 HIDDEN_PIT = "hidden-pit"
 SECRET_DOOR = "secret-door"  # pragma: allowlist secret
 MILL_DOOR = "mill-door"
+LOADING_BAY = "loading-bay"
+MILL_FLOOR = "mill-floor"
 
 
 @dataclass(frozen=True)
@@ -89,7 +96,9 @@ def base_snapshot(*, with_hidden: bool = True) -> Snapshot:
     )
 
 
-def updates(refs: FixtureRefs, *, with_hidden: bool = True) -> list[SpatialUpdate]:
+def updates(
+    refs: FixtureRefs, *, with_hidden: bool = True, two_ways: bool = False
+) -> list[SpatialUpdate]:
     """The typed updates that build the encounter, revision by revision
     (each list item is applied at ``base_revision`` 0 in one revision)."""
     terrain = tuple("." * 8 for _ in range(HEIGHT))
@@ -113,6 +122,17 @@ def updates(refs: FixtureRefs, *, with_hidden: bool = True) -> list[SpatialUpdat
             blocks_sight="partial",
         ),
     ]
+    if two_ways:
+        features.append(
+            Feature(
+                feature_id=LOADING_BAY,
+                kind="door",
+                label="loading bay door",
+                edge=Edge(orient="v", col=8, row=7),
+                state="open",
+                fits="large",
+            )
+        )
     walls = [Edge(orient="v", col=2, row=r) for r in (7, 9)]
     pits = [Pit(pit_id="open-pit", squares=((1, 7),), depth_ft=10)]
     if with_hidden:
@@ -154,6 +174,22 @@ def updates(refs: FixtureRefs, *, with_hidden: bool = True) -> list[SpatialUpdat
             features=(mill_door, *features),
             placements=((HERO, (1, 4)),),
         ),
+        # The second way exists once the yard's features are drawn.
+        *(
+            [
+                Relate(
+                    base_revision=0,
+                    relation=Relation(
+                        subject="yard",
+                        relation="joined_by",
+                        object="mill",
+                        via=LOADING_BAY,
+                    ),
+                )
+            ]
+            if two_ways
+            else []
+        ),
         PlaceToken(
             base_revision=0,
             token=Token(
@@ -184,24 +220,40 @@ def updates(refs: FixtureRefs, *, with_hidden: bool = True) -> list[SpatialUpdat
     return out
 
 
-def zones() -> list[SpatialUpdate]:
+def zones(*, two_ways: bool = False) -> list[SpatialUpdate]:
     from afterworlds.mapper.models import SetZone
 
-    return [
+    out: list[SpatialUpdate] = [
         SetZone(
             base_revision=0,
             zone=Zone(zone_id="yard-west", label="west yard", area_id="yard"),
         )
     ]
+    if two_ways:
+        out.append(
+            SetZone(
+                base_revision=0,
+                zone=Zone(zone_id=MILL_FLOOR, label="the mill floor", area_id="mill"),
+            )
+        )
+    return out
 
 
-def build(refs: FixtureRefs | None = None, *, with_hidden: bool = True) -> Snapshot:
+def build(
+    refs: FixtureRefs | None = None,
+    *,
+    with_hidden: bool = True,
+    two_ways: bool = False,
+) -> Snapshot:
     """The encounter's truth as one snapshot (for tests and the seeder)."""
     refs = refs or FixtureRefs()
     snap = base_snapshot(with_hidden=with_hidden)
-    snap = apply_all(snap, zones(), current_revision=0, seed=SEED)
+    snap = apply_all(snap, zones(two_ways=two_ways), current_revision=0, seed=SEED)
     snap = apply_all(
-        snap, updates(refs, with_hidden=with_hidden), current_revision=0, seed=SEED
+        snap,
+        updates(refs, with_hidden=with_hidden, two_ways=two_ways),
+        current_revision=0,
+        seed=SEED,
     )
     from afterworlds.mapper.models import MarkExplored
 

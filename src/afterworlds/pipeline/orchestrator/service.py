@@ -1713,13 +1713,19 @@ class OrchestratorService:
             # Sojourner's own; their spend commits with the Turn's edges.
             plans = adj_result.creature_moves if adj_result is not None else ()
             if (
-                (movement is None and not plans)
-                or _scene is None
+                _scene is None
                 or persisted.disposition is not PipelineDisposition.DELIVERED
             ):
                 return persisted
+            if movement is None and not plans and not _scene.staged_first:
+                return persisted
             assert self._spatial is not None  # noqa: S101 — set with _scene
             try:
+                # Issue #211 acceptance 15: an area refined for this Turn's
+                # move is recorded ahead of it, even when no move follows.
+                self._spatial.stage_first(
+                    session, _scene, turn_id=writer_turn_id, node_id=node_id
+                )
                 if movement is not None:
                     moved = _encounter_move(_scene, movement)
                     if moved is not None and not _edges_committed(

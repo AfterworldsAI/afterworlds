@@ -1,0 +1,369 @@
+"""A move into an area that is still a sketch (issue #211, acceptance 8 and
+15; ADR-015b 15b-47).
+
+A move named in words ("I head into the mill") whose destination is an area
+with no squares yet asks the mapper to refine it, twice at most, each try
+with a fresh derived seed (map generation doc). The refinement is staged
+with the Turn, so it commits or rolls back with it.
+
+When both tries are refused, Sojourn works from coarse facts: each recorded
+way into the area that the Sojourner knows is a candidate, walked as a
+gridded route to the near side of the way and then a coarse hop through it.
+The candidates are judged on what the Sojourner knows (the player view), so
+whether Sojourn asks reveals nothing hidden. One candidate, or candidates
+that end alike, settle the move (acceptance 8). Candidates that differ
+(where they end, a reach they leave, a pit they cross, whether the movement
+left covers them) leave the route to the Sojourner: play waits for "Path A or
+Path B" (15b-47).
+
+Every reading here is the mapper's and this module's (surfaced in the PR):
+"materially different" compares the outcomes listed above; a closed way
+stops the mover at it, the way unchanged, as the coarse fallback already
+read; the mover arrives in the area's first recorded zone.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+
+from afterworlds.mapper import coords
+from afterworlds.mapper.geometry import chebyshev
+from afterworlds.mapper.models import (
+    Area,
+    RefineArea,
+    Snapshot,
+    Square,
+    token_squares,
+)
+from afterworlds.mapper.refine import refine_attempts
+from afterworlds.pipeline.rpg.coarse_fallback import NO_WAY, NO_ZONE
+from afterworlds.pipeline.rpg.movement import (
+    CoarseHop,
+    MoveIntent,
+    MovementRules,
+    MoverProfile,
+    route_through,
+    walk,
+)
+
+#: ``(truth, update, seed) -> (refined, update that worked, reasons)``.
+Refiner = Callable[
+    [Snapshot, RefineArea, int],
+    tuple[Snapshot | None, RefineArea | None, tuple[str, ...]],
+]
+
+#: The prompt the Sojourner answers (15b-47).
+PROMPT = "Which way did you mean?"
+#: Where a route choice's decision points in the rules (the movement doc).
+SOURCE = ("issue-211", "route_choice")
+
+
+def refine(
+    truth: Snapshot, update: RefineArea, seed: int
+) -> tuple[Snapshot | None, RefineArea | None, tuple[str, ...]]:
+    """The production refiner: the mapper's two tries."""
+    return refine_attempts(truth, update, seed=seed)
+
+
+@dataclass(frozen=True)
+class RouteCandidate:
+    """One way into the area, as the Sojourner would be shown it."""
+
+    option_id: str
+    letter: str
+    #: The gridded route, the mover's square first, then the coarse hop.
+    route: tuple[Square, ...]
+    hop: CoarseHop
+    #: Player-visible words for it ("by the mill door").
+    summary: str
+
+    def intent(self, *, dash: bool, disengage: bool, source: str) -> MoveIntent:
+        return MoveIntent(
+            route=self.route,
+            dash=dash,
+            disengage=disengage,
+            source=source,
+            coarse_hop=self.hop,
+        )
+
+    def as_json(self) -> dict[str, object]:
+        return {
+            "option_id": self.option_id,
+            "letter": self.letter,
+            "summary": self.summary,
+            "squares": [coords.label(s) for s in self.route],
+            "via": self.hop.via,
+            "area": self.hop.area,
+            "zone": self.hop.zone,
+            "crossing": coords.label(self.hop.crossing),
+        }
+
+    @staticmethod
+    def from_json(data: dict[str, object]) -> RouteCandidate:
+        squares = data["squares"]
+        assert isinstance(squares, list)  # noqa: S101 — written by as_json
+        return RouteCandidate(
+            option_id=str(data["option_id"]),
+            letter=str(data["letter"]),
+            summary=str(data["summary"]),
+            route=tuple(coords.parse(str(s)) for s in squares),
+            hop=CoarseHop(
+                via=str(data["via"]),
+                area=str(data["area"]),
+                zone=str(data["zone"]),
+                crossing=coords.parse(str(data["crossing"])),
+                passable=bool(data.get("passable", True)),
+            ),
+        )
+
+
+@dataclass(frozen=True)
+class RouteChoice:
+    """A move left open by the coarse facts: the Sojourner chooses (15b-47).
+
+    ``revision`` and ``view_hash`` pin the map it was asked on, so an answer
+    after the map moved on is refused rather than resolved on another map."""
+
+    area: str
+    area_label: str
+    candidates: tuple[RouteCandidate, ...]
+    revision: int
+    dash: bool = False
+    disengage: bool = False
+
+    def candidate(self, option_id: str) -> RouteCandidate | None:
+        return next((c for c in self.candidates if c.option_id == option_id), None)
+
+    def as_json(self) -> dict[str, object]:
+        return {
+            "area": self.area,
+            "area_label": self.area_label,
+            "revision": self.revision,
+            "dash": self.dash,
+            "disengage": self.disengage,
+            "candidates": [
+                {**c.as_json(), "passable": c.hop.passable} for c in self.candidates
+            ],
+        }
+
+    @staticmethod
+    def from_json(data: dict[str, object]) -> RouteChoice:
+        raw = data["candidates"]
+        assert isinstance(raw, list)  # noqa: S101 — written by as_json
+        return RouteChoice(
+            area=str(data["area"]),
+            area_label=str(data["area_label"]),
+            revision=int(str(data["revision"])),
+            dash=bool(data.get("dash", False)),
+            disengage=bool(data.get("disengage", False)),
+            candidates=tuple(RouteCandidate.from_json(c) for c in raw),
+        )
+
+    def digest(self) -> str:
+        encoded = json.dumps(self.as_json(), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+    def text(self) -> str:
+        """The choice as the Planner and the Writer may see it: player-safe."""
+        options = "; ".join(f"Path {c.letter}: {c.summary}" for c in self.candidates)
+        return (
+            f"The Sojourner's character means to go into {self.area_label}, and "
+            f"the known ways in lead to different outcomes. The move has not "
+            f"happened: the Sojourner chooses the way first ({options})."
+        )
+
+
+@dataclass(frozen=True)
+class Settled:
+    """What the coarse facts make of the move."""
+
+    intent: MoveIntent | None = None
+    choice: RouteChoice | None = None
+    held: str | None = None
+
+
+def known_ways(
+    player: Snapshot, here: str, there: str
+) -> list[tuple[str, Square, Square]]:
+    """Each way the Sojourner knows between the two areas, as
+    ``(feature id, near square, crossing square)``, in feature-id order."""
+    out: list[tuple[str, Square, Square]] = []
+    area = player.area(here)
+    for rel in player.coarse.relations:
+        if rel.relation != "joined_by" or {rel.subject, rel.object} != {here, there}:
+            continue
+        if rel.via is None:
+            continue
+        way = player.feature(rel.via)
+        if way is None or way.edge is None or area is None:
+            continue
+        a, b = way.edge.sides()
+        near, far = (a, b) if area.contains(a) else (b, a)
+        if not area.contains(near):
+            continue
+        out.append((way.feature_id, near, far))
+    return sorted(out)
+
+
+def _passable(player: Snapshot, via: str) -> bool:
+    way = player.feature(via)
+    return way is None or way.state in (None, "open", "broken")
+
+
+def _letter(i: int) -> str:
+    return chr(ord("A") + i)
+
+
+def coarse_ways(
+    player: Snapshot,
+    profile: MoverProfile,
+    rules: MovementRules,
+    so_far: tuple[Square, ...],
+    area: Area,
+    *,
+    dash: bool,
+    disengage: bool,
+    source: str,
+    revision: int,
+) -> Settled:
+    """The move into *area* on coarse facts, judged on *player*: settled,
+    a choice for the Sojourner, or held with a player-safe reason."""
+    mover = player.token(profile.token_id)
+    if mover is None or mover.square is None:
+        return Settled(held=NO_WAY)
+    here = player.area_at(mover.square)
+    if here is None:
+        return Settled(held=NO_WAY)
+    zone = next(
+        (z.zone_id for z in player.coarse.zones if z.area_id == area.area_id), None
+    )
+    ways = known_ways(player, here.area_id, area.area_id)
+    if not ways:
+        return Settled(held=NO_WAY)
+    if zone is None:
+        return Settled(held=NO_ZONE)
+    candidates: list[tuple[RouteCandidate, tuple[object, ...]]] = []
+    for i, (via, near, far) in enumerate(ways):
+        leg = route_through(player, profile, rules, so_far, near)
+        route = (*so_far, *leg)
+        way = player.feature(via)
+        label = way.label if way is not None and way.label else via
+        hop = CoarseHop(
+            via=via,
+            area=area.area_id,
+            zone=zone,
+            crossing=far,
+            passable=_passable(player, via),
+        )
+        candidate = RouteCandidate(
+            option_id=f"path_{_letter(i).lower()}",
+            letter=_letter(i),
+            route=route,
+            hop=hop,
+            summary=f"by the {label}",
+        )
+        key = _outcome(
+            player, profile, rules, candidate, dash=dash, disengage=disengage
+        )
+        candidates.append((candidate, key))
+    first = candidates[0][0]
+    if len({key for _, key in candidates}) == 1:
+        return Settled(
+            intent=first.intent(dash=dash, disengage=disengage, source=source)
+        )
+    return Settled(
+        choice=RouteChoice(
+            area=area.area_id,
+            area_label=area.label,
+            candidates=tuple(c for c, _ in candidates),
+            revision=revision,
+            dash=dash,
+            disengage=disengage,
+        )
+    )
+
+
+def _outcome(
+    player: Snapshot,
+    profile: MoverProfile,
+    rules: MovementRules,
+    candidate: RouteCandidate,
+    *,
+    dash: bool,
+    disengage: bool,
+) -> tuple[object, ...]:
+    """What the Sojourner could know of a candidate's outcome: where it ends,
+    whether it can be walked with the movement left, the reaches it leaves
+    and the known pits it crosses. Never the true scene."""
+    w = walk(
+        player,
+        player,
+        profile,
+        rules,
+        replace(
+            candidate.intent(dash=dash, disengage=disengage, source="words"),
+            coarse_hop=None,
+        ),
+    )
+    ends = (
+        ("area", candidate.hop.zone)
+        if candidate.hop.passable
+        else (
+            "way",
+            candidate.hop.via,
+        )
+    )
+    travelled = (
+        (*candidate.route, candidate.hop.crossing)
+        if candidate.hop.passable
+        else candidate.route
+    )
+    pits = frozenset(
+        p.pit_id for s in candidate.route if (p := player.pit_at(s)) is not None
+    )
+    return (ends, w.refused, _reaches_left(player, profile, travelled, disengage), pits)
+
+
+def _reaches_left(
+    player: Snapshot,
+    profile: MoverProfile,
+    travelled: tuple[Square, ...],
+    disengage: bool,
+) -> frozenset[str]:
+    """The creatures the Sojourner sees whose 5-ft reach the route leaves."""
+    if disengage:
+        return frozenset()
+    mover = player.token(profile.token_id)
+    if mover is None:
+        return frozenset()
+    out: set[str] = set()
+    for t in player.tokens:
+        if t.token_id == mover.token_id or t.side == mover.side or t.square is None:
+            continue
+        near = token_squares(t)
+
+        def within(s: Square, near: list[Square] = near) -> bool:
+            return any(chebyshev(s, n) <= 1 for n in near)
+
+        if any(
+            within(travelled[i]) and not within(travelled[i + 1])
+            for i in range(len(travelled) - 1)
+        ):
+            out.add(t.token_id)
+    return frozenset(out)
+
+
+__all__ = [
+    "PROMPT",
+    "SOURCE",
+    "Refiner",
+    "RouteCandidate",
+    "RouteChoice",
+    "Settled",
+    "coarse_ways",
+    "known_ways",
+    "refine",
+]

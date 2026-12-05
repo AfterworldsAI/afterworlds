@@ -164,12 +164,29 @@ def _relate(snap: Snapshot, u: Relate) -> Snapshot:
             rel.object,
             rel.relation,
         )
-        if same_pair and (existing.via, existing.side) != (rel.via, rel.side):
+        # Two areas may be joined by more than one way (a door, a gap in a
+        # wall): each such way is its own fact.
+        another_way = (
+            rel.relation == "joined_by"
+            and existing.via != rel.via
+            and _is_way(snap, existing.via)
+            and _is_way(snap, rel.via)
+        )
+        if (
+            same_pair
+            and not another_way
+            and (existing.via, existing.side) != (rel.via, rel.side)
+        ):
             raise UpdateRefused(
                 f"{rel.subject} is already {existing.relation} {rel.object}"
             )
     coarse = snap.coarse.model_copy(update={"relations": (*snap.coarse.relations, rel)})
     return snap.model_copy(update={"coarse": coarse})
+
+
+def _is_way(snap: Snapshot, via: str | None) -> bool:
+    feature = snap.feature(via) if via is not None else None
+    return feature is not None and feature.edge is not None
 
 
 def _place_coarse(snap: Snapshot, u: PlaceCoarse) -> Snapshot:
