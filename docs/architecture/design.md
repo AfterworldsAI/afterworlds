@@ -131,6 +131,8 @@ A Rules Package is a versioned, modular, externally stored corpus containing:
 
 **v1 assumption:** d20 is the first curated Rules Package, based on the approved SRD ingestion path. A bounded d20 Rules System Adapter is the first supported deterministic rail.
 
+**v1 coverage (CRD Issue 15d, #231, 2026-12-05):** the Owner confirmed full SRD 5.2.1 playability in RPG Mode as a v1 release requirement. The adapter stays hand-authored, but every mechanically substantive rule of the approved SRD 5.2.1 corpus must be playable through the ordinary RPG product; release requires the CRD Issue 15d source-to-play inventory to report zero open rows (see `issue-15d-srd-playability.md`).
+
 A Rules Package may exist without a compatible Rules System Adapter. Such a package can be ingested and queried, but it cannot be offered as a fully supported adjudicated RPG system until a compatible adapter exists.
 
 ### Rules System Adapter
@@ -398,7 +400,7 @@ RPG mode uses four separate parts:
 | Character Sheet Model | Persistent ruleset-specific state. |
 | RPG Adjudication Loop | Orchestration layer using all three plus dice services and the narrative pipeline. |
 
-For v1, the supported adapter is a bounded d20 adapter.
+For v1, the supported adapter is a bounded d20 adapter, extended by CRD Issue 15d until it covers the full approved SRD 5.2.1 corpus.
 
 ### Branching Mode
 
@@ -806,6 +808,7 @@ v1 includes:
 - ChromaDB retrieval memory
 - one ingested, published, queryable d20 Rules Package
 - bounded d20 Rules System Adapter
+- full SRD 5.2.1 playability in RPG Mode (CRD Issue 15d): zero open rows in the source-to-play inventory
 - BYOK API support through local credential storage
 - hosted subscription credit/top-up entitlement framework using the same full pipeline (commercial direction per ADR-020: a 15-day free trial and one paid subscription, delivered by CRD Issue 23; the earlier optional paid Starter Access offer is superseded)
 - user-facing billing/BYOK visibility/configuration

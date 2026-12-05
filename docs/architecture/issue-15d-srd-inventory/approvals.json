@@ -1,0 +1,4 @@
+{
+ "about": "Owner approvals of non-mechanical or wholly GameMaster-judged inventory rows (CRD Issue 15d #231). Each entry pins one row identity, its approved disposition and the evidence digest it was approved against, with the approval reference. A changed digest needs renewed approval. Empty: no batch has been approved.",
+ "approvals": []
+}

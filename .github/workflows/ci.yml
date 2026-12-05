@@ -98,6 +98,14 @@ jobs:
       - name: Type checking — mypy (strict)
         run: mypy src/
 
+      - name: SRD inventory — transitions against the accepted base (CRD Issue 15d)
+        # The pull request's base commit holds the prior accepted inventory; a
+        # removed identity, erased retirement or changed disposition without a
+        # recorded reason fails here, and every linked proof test is run.
+        run: |
+          git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
+          python scripts/srd_inventory.py check --baseline ${{ github.event.pull_request.base.sha }}
+
       - name: Tests — every shard passed
         run: test "${{ needs.tests.result }}" = success
 
