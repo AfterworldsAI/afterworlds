@@ -4790,8 +4790,10 @@
  "part_b": {
   "facts": [
    {
+    "batch": "classes",
     "component_key": "frenzy",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.barbarian.path_of_the_berserker.frenzy",
      "family": "progression_entry",
@@ -4803,6 +4805,7 @@
      "before": "prose_bound"
     },
     "heading_span": "7ba2a9b5-43ff-5e23-8300-28f2973cbdd0",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.barbarian.path_of_the_berserker.frenzy",
     "source": {
      "file": "classes.md",
@@ -4811,8 +4814,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "mindless_rage",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.barbarian.path_of_the_berserker.mindless_rage",
      "family": "progression_entry",
@@ -4824,6 +4829,7 @@
      "before": "prose_bound"
     },
     "heading_span": "6ac2657c-aebf-5f42-b22e-aa62226ad7cc",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.barbarian.path_of_the_berserker.mindless_rage",
     "source": {
      "file": "classes.md",
@@ -4832,8 +4838,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "retaliation",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.barbarian.path_of_the_berserker.retaliation",
      "family": "progression_entry",
@@ -4845,6 +4853,7 @@
      "before": "prose_bound"
     },
     "heading_span": "ec021a7a-8eec-51ac-8d0b-cb3a95f2ebd0",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.barbarian.path_of_the_berserker.retaliation",
     "source": {
      "file": "classes.md",
@@ -4853,8 +4862,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "intimidating_presence",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.barbarian.path_of_the_berserker.intimidating_presence",
      "family": "progression_entry",
@@ -4866,6 +4877,7 @@
      "before": "prose_bound"
     },
     "heading_span": "974599f1-ec38-52ea-b851-05a74ed3ed36",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.barbarian.path_of_the_berserker.intimidating_presence",
     "source": {
      "file": "classes.md",
@@ -4874,9 +4886,16 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "bonus_proficiencies",
     "existing_fact_families": [
      "skill_proficiency_choice"
+    ],
+    "existing_level_statements": [
+     {
+      "family": "skill_proficiency_choice",
+      "minimum_class_level": 3
+     }
     ],
     "fact": {
      "entitlement_key": "classes.bard.college_of_lore.bonus_proficiencies",
@@ -4889,6 +4908,7 @@
      "before": "mixed"
     },
     "heading_span": "e5f4501d-062e-5b7c-8c4b-eb63ffd1d749",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.bard.college_of_lore.bonus_proficiencies",
     "source": {
      "file": "classes.md",
@@ -4897,8 +4917,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "cutting_words",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.bard.college_of_lore.cutting_words",
      "family": "progression_entry",
@@ -4910,6 +4932,7 @@
      "before": "prose_bound"
     },
     "heading_span": "73f2276c-2786-59c1-945a-3af0ebaac868",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.bard.college_of_lore.cutting_words",
     "source": {
      "file": "classes.md",
@@ -4918,8 +4941,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "magical_discoveries",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.bard.college_of_lore.magical_discoveries",
      "family": "progression_entry",
@@ -4931,6 +4956,7 @@
      "before": "prose_bound"
     },
     "heading_span": "f3bc9588-d352-5665-8135-66eed6e91b6c",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.bard.college_of_lore.magical_discoveries",
     "source": {
      "file": "classes.md",
@@ -4939,8 +4965,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "peerless_skill",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.bard.college_of_lore.peerless_skill",
      "family": "progression_entry",
@@ -4952,6 +4980,7 @@
      "before": "prose_bound"
     },
     "heading_span": "46e25f84-04ac-560d-b506-9d6a3fe1538e",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.bard.college_of_lore.peerless_skill",
     "source": {
      "file": "classes.md",
@@ -4960,8 +4989,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "disciple_of_life",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.cleric.life_domain.disciple_of_life",
      "family": "progression_entry",
@@ -4973,6 +5004,7 @@
      "before": "prose_bound"
     },
     "heading_span": "806c301b-0cfa-5537-96dd-94eae658f319",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.cleric.life_domain.disciple_of_life",
     "source": {
      "file": "classes.md",
@@ -4981,8 +5013,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "life_domain_spells",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.cleric.life_domain.life_domain_spells",
      "family": "progression_entry",
@@ -4994,6 +5028,7 @@
      "before": "prose_bound"
     },
     "heading_span": "961e02b4-91e9-59d8-886c-cc73ef3d4f74",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.cleric.life_domain.life_domain_spells",
     "source": {
      "file": "classes.md",
@@ -5002,8 +5037,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "preserve_life",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.cleric.life_domain.preserve_life",
      "family": "progression_entry",
@@ -5015,6 +5052,7 @@
      "before": "prose_bound"
     },
     "heading_span": "313056fe-37e4-51fa-bc40-2e13cb69b3a5",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.cleric.life_domain.preserve_life",
     "source": {
      "file": "classes.md",
@@ -5023,8 +5061,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "blessed_healer",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.cleric.life_domain.blessed_healer",
      "family": "progression_entry",
@@ -5036,6 +5076,7 @@
      "before": "prose_bound"
     },
     "heading_span": "54228fe7-8311-5a93-9422-0e47b48b1422",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.cleric.life_domain.blessed_healer",
     "source": {
      "file": "classes.md",
@@ -5044,8 +5085,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "supreme_healing",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.cleric.life_domain.supreme_healing",
      "family": "progression_entry",
@@ -5057,6 +5100,7 @@
      "before": "prose_bound"
     },
     "heading_span": "8f808dd8-1eab-51d4-adf5-defe027ba724",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.cleric.life_domain.supreme_healing",
     "source": {
      "file": "classes.md",
@@ -5065,8 +5109,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "circle_of_the_land_spells",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.druid.circle_of_the_land.circle_of_the_land_spells",
      "family": "progression_entry",
@@ -5078,6 +5124,7 @@
      "before": "prose_bound"
     },
     "heading_span": "9a5f319a-f314-5eac-a83d-ffa8956a9bd1",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.druid.circle_of_the_land.circle_of_the_land_spells",
     "source": {
      "file": "classes.md",
@@ -5086,8 +5133,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "lands_aid",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.druid.circle_of_the_land.lands_aid",
      "family": "progression_entry",
@@ -5099,6 +5148,7 @@
      "before": "prose_bound"
     },
     "heading_span": "039d4b4c-db94-5cf1-a12c-f8cfd9d2c404",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.druid.circle_of_the_land.lands_aid",
     "source": {
      "file": "classes.md",
@@ -5107,8 +5157,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "natural_recovery",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.druid.circle_of_the_land.natural_recovery",
      "family": "progression_entry",
@@ -5120,6 +5172,7 @@
      "before": "prose_bound"
     },
     "heading_span": "5e039c30-0f02-5e88-8308-bc63fc666b43",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.druid.circle_of_the_land.natural_recovery",
     "source": {
      "file": "classes.md",
@@ -5128,8 +5181,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "natures_ward",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.druid.circle_of_the_land.natures_ward",
      "family": "progression_entry",
@@ -5141,6 +5196,7 @@
      "before": "prose_bound"
     },
     "heading_span": "03936cd5-5a40-553b-ae84-996308839352",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.druid.circle_of_the_land.natures_ward",
     "source": {
      "file": "classes.md",
@@ -5149,8 +5205,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "natures_sanctuary",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.druid.circle_of_the_land.natures_sanctuary",
      "family": "progression_entry",
@@ -5162,6 +5220,7 @@
      "before": "prose_bound"
     },
     "heading_span": "5a1d929b-b3a2-5544-83fb-0e3f37e03a62",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.druid.circle_of_the_land.natures_sanctuary",
     "source": {
      "file": "classes.md",
@@ -5170,8 +5229,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "improved_critical",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.fighter.champion.improved_critical",
      "family": "progression_entry",
@@ -5183,6 +5244,7 @@
      "before": "prose_bound"
     },
     "heading_span": "5830af66-9e45-517c-857c-71d8de4d9796",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.fighter.champion.improved_critical",
     "source": {
      "file": "classes.md",
@@ -5191,8 +5253,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "remarkable_athlete",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.fighter.champion.remarkable_athlete",
      "family": "progression_entry",
@@ -5204,6 +5268,7 @@
      "before": "prose_bound"
     },
     "heading_span": "763716fe-8bed-5e75-9521-46f68867d3f4",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.fighter.champion.remarkable_athlete",
     "source": {
      "file": "classes.md",
@@ -5212,8 +5277,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "additional_fighting_style",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.fighter.champion.additional_fighting_style",
      "family": "progression_entry",
@@ -5225,6 +5292,7 @@
      "before": "prose_bound"
     },
     "heading_span": "b0308d46-344b-5bdc-8b4f-5201f4ca1414",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.fighter.champion.additional_fighting_style",
     "source": {
      "file": "classes.md",
@@ -5233,8 +5301,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "heroic_warrior",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.fighter.champion.heroic_warrior",
      "family": "progression_entry",
@@ -5246,6 +5316,7 @@
      "before": "prose_bound"
     },
     "heading_span": "e8e8b9a7-d1c7-5c90-8245-01b9457c2afa",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.fighter.champion.heroic_warrior",
     "source": {
      "file": "classes.md",
@@ -5254,8 +5325,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "superior_critical",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.fighter.champion.superior_critical",
      "family": "progression_entry",
@@ -5267,6 +5340,7 @@
      "before": "prose_bound"
     },
     "heading_span": "20d93198-9eb6-566b-bccc-d7b6e99a9eb9",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.fighter.champion.superior_critical",
     "source": {
      "file": "classes.md",
@@ -5275,8 +5349,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "survivor",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.fighter.champion.survivor",
      "family": "progression_entry",
@@ -5288,6 +5364,7 @@
      "before": "prose_bound"
     },
     "heading_span": "03747b36-cfe4-578e-8576-2aea8d3094a8",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.fighter.champion.survivor",
     "source": {
      "file": "classes.md",
@@ -5296,8 +5373,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "open_hand_technique",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.monk.warrior_of_the_open_hand.open_hand_technique",
      "family": "progression_entry",
@@ -5309,6 +5388,7 @@
      "before": "prose_bound"
     },
     "heading_span": "53e9cbd0-1b96-5cb3-9254-e0d2e1c53fe6",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.monk.warrior_of_the_open_hand.open_hand_technique",
     "source": {
      "file": "classes.md",
@@ -5317,8 +5397,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "wholeness_of_body",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.monk.warrior_of_the_open_hand.wholeness_of_body",
      "family": "progression_entry",
@@ -5330,6 +5412,7 @@
      "before": "prose_bound"
     },
     "heading_span": "f228ff27-eb8c-55a3-8350-a0b34dbe562f",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.monk.warrior_of_the_open_hand.wholeness_of_body",
     "source": {
      "file": "classes.md",
@@ -5338,8 +5421,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "fleet_step",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.monk.warrior_of_the_open_hand.fleet_step",
      "family": "progression_entry",
@@ -5351,6 +5436,7 @@
      "before": "prose_bound"
     },
     "heading_span": "a1c3a928-5c7a-5024-acc1-094c6b5e17c4",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.monk.warrior_of_the_open_hand.fleet_step",
     "source": {
      "file": "classes.md",
@@ -5359,8 +5445,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "quivering_palm",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.monk.warrior_of_the_open_hand.quivering_palm",
      "family": "progression_entry",
@@ -5372,6 +5460,7 @@
      "before": "prose_bound"
     },
     "heading_span": "ccdca9a3-ac0f-59d4-ac43-811eb8ae0a2d",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.monk.warrior_of_the_open_hand.quivering_palm",
     "source": {
      "file": "classes.md",
@@ -5380,8 +5469,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "oath_of_devotion_spells",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.paladin.oath_of_devotion.oath_of_devotion_spells",
      "family": "progression_entry",
@@ -5393,6 +5484,7 @@
      "before": "prose_bound"
     },
     "heading_span": "e873fd90-ffde-5542-97d5-1b7cd47d1186",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.paladin.oath_of_devotion.oath_of_devotion_spells",
     "source": {
      "file": "classes.md",
@@ -5401,8 +5493,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "sacred_weapon",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.paladin.oath_of_devotion.sacred_weapon",
      "family": "progression_entry",
@@ -5414,6 +5508,7 @@
      "before": "prose_bound"
     },
     "heading_span": "4895d1e8-7fa2-5241-a82c-fd076817d0d9",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.paladin.oath_of_devotion.sacred_weapon",
     "source": {
      "file": "classes.md",
@@ -5422,8 +5517,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "aura_of_devotion",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.paladin.oath_of_devotion.aura_of_devotion",
      "family": "progression_entry",
@@ -5435,6 +5532,7 @@
      "before": "prose_bound"
     },
     "heading_span": "02a96771-ea44-5d54-aa7e-e2611e4be7d6",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.paladin.oath_of_devotion.aura_of_devotion",
     "source": {
      "file": "classes.md",
@@ -5443,8 +5541,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "smite_of_protection",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.paladin.oath_of_devotion.smite_of_protection",
      "family": "progression_entry",
@@ -5456,6 +5556,7 @@
      "before": "prose_bound"
     },
     "heading_span": "0eaa0945-9c4a-5773-adc6-36c0aead40fe",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.paladin.oath_of_devotion.smite_of_protection",
     "source": {
      "file": "classes.md",
@@ -5464,8 +5565,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "holy_nimbus",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.paladin.oath_of_devotion.holy_nimbus",
      "family": "progression_entry",
@@ -5477,6 +5580,7 @@
      "before": "prose_bound"
     },
     "heading_span": "32c96b88-d963-5cb3-9d20-8818d19bafd9",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.paladin.oath_of_devotion.holy_nimbus",
     "source": {
      "file": "classes.md",
@@ -5485,8 +5589,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "hunters_lore",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.ranger.hunter.hunters_lore",
      "family": "progression_entry",
@@ -5498,6 +5604,7 @@
      "before": "prose_bound"
     },
     "heading_span": "bf18e9dc-57b2-58f1-8a6c-a9bcdd80a54f",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.ranger.hunter.hunters_lore",
     "source": {
      "file": "classes.md",
@@ -5506,8 +5613,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "hunters_prey",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.ranger.hunter.hunters_prey",
      "family": "progression_entry",
@@ -5519,6 +5628,7 @@
      "before": "prose_bound"
     },
     "heading_span": "f8ef8aa0-2c6c-56f8-b17c-410d80f601ea",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.ranger.hunter.hunters_prey",
     "source": {
      "file": "classes.md",
@@ -5527,8 +5637,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "defensive_tactics",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.ranger.hunter.defensive_tactics",
      "family": "progression_entry",
@@ -5540,6 +5652,7 @@
      "before": "prose_bound"
     },
     "heading_span": "caceb8cf-bf34-58a7-8a81-12924f1c607c",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.ranger.hunter.defensive_tactics",
     "source": {
      "file": "classes.md",
@@ -5548,8 +5661,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "superior_hunters_prey",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.ranger.hunter.superior_hunters_prey",
      "family": "progression_entry",
@@ -5561,6 +5676,7 @@
      "before": "prose_bound"
     },
     "heading_span": "975d57cb-66c9-5f99-a60d-531917f40447",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.ranger.hunter.superior_hunters_prey",
     "source": {
      "file": "classes.md",
@@ -5569,8 +5685,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "superior_hunters_defense",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.ranger.hunter.superior_hunters_defense",
      "family": "progression_entry",
@@ -5582,6 +5700,7 @@
      "before": "prose_bound"
     },
     "heading_span": "ca72699d-8aaf-5cb8-912b-828642f6067b",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.ranger.hunter.superior_hunters_defense",
     "source": {
      "file": "classes.md",
@@ -5590,8 +5709,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "fast_hands",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.rogue.thief.fast_hands",
      "family": "progression_entry",
@@ -5603,6 +5724,7 @@
      "before": "prose_bound"
     },
     "heading_span": "9bab9edf-b65d-513d-8c44-a43d2decee8e",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.rogue.thief.fast_hands",
     "source": {
      "file": "classes.md",
@@ -5611,8 +5733,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "second_story_work",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.rogue.thief.second_story_work",
      "family": "progression_entry",
@@ -5624,6 +5748,7 @@
      "before": "prose_bound"
     },
     "heading_span": "d455d991-ea25-5cbc-9d2b-48340ce84ddd",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.rogue.thief.second_story_work",
     "source": {
      "file": "classes.md",
@@ -5632,8 +5757,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "supreme_sneak",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.rogue.thief.supreme_sneak",
      "family": "progression_entry",
@@ -5645,6 +5772,7 @@
      "before": "prose_bound"
     },
     "heading_span": "30f167c2-ff68-574a-8732-18c247ef32a7",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.rogue.thief.supreme_sneak",
     "source": {
      "file": "classes.md",
@@ -5653,8 +5781,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "use_magic_device",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.rogue.thief.use_magic_device",
      "family": "progression_entry",
@@ -5666,6 +5796,7 @@
      "before": "prose_bound"
     },
     "heading_span": "7f46d47a-4d55-55af-b68c-88d06be7740f",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.rogue.thief.use_magic_device",
     "source": {
      "file": "classes.md",
@@ -5674,8 +5805,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "thiefs_reflexes",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.rogue.thief.thiefs_reflexes",
      "family": "progression_entry",
@@ -5687,6 +5820,7 @@
      "before": "prose_bound"
     },
     "heading_span": "a45b0e19-eb93-5f82-8b97-9d4f4d6faffc",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.rogue.thief.thiefs_reflexes",
     "source": {
      "file": "classes.md",
@@ -5695,8 +5829,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "draconic_resilience",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.sorcerer.draconic_sorcery.draconic_resilience",
      "family": "progression_entry",
@@ -5708,6 +5844,7 @@
      "before": "prose_bound"
     },
     "heading_span": "35a08f62-5594-521d-8b8a-e324d50cc188",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.sorcerer.draconic_sorcery.draconic_resilience",
     "source": {
      "file": "classes.md",
@@ -5716,8 +5853,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "draconic_spells",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.sorcerer.draconic_sorcery.draconic_spells",
      "family": "progression_entry",
@@ -5729,6 +5868,7 @@
      "before": "prose_bound"
     },
     "heading_span": "57f3b195-5853-5d38-849f-baf486116ec6",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.sorcerer.draconic_sorcery.draconic_spells",
     "source": {
      "file": "classes.md",
@@ -5737,8 +5877,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "elemental_affinity",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.sorcerer.draconic_sorcery.elemental_affinity",
      "family": "progression_entry",
@@ -5750,6 +5892,7 @@
      "before": "prose_bound"
     },
     "heading_span": "a6786216-7875-57fb-91e0-941a18e2f421",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity",
     "source": {
      "file": "classes.md",
@@ -5758,8 +5901,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "dragon_wings",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.sorcerer.draconic_sorcery.dragon_wings",
      "family": "progression_entry",
@@ -5771,6 +5916,7 @@
      "before": "prose_bound"
     },
     "heading_span": "60f24541-5c7e-519c-92b4-038993d0354d",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.sorcerer.draconic_sorcery.dragon_wings",
     "source": {
      "file": "classes.md",
@@ -5779,8 +5925,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "dragon_companion",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.sorcerer.draconic_sorcery.dragon_companion",
      "family": "progression_entry",
@@ -5792,6 +5940,7 @@
      "before": "prose_bound"
     },
     "heading_span": "3eb50dd4-4f3a-5451-9333-ed0900c47880",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.sorcerer.draconic_sorcery.dragon_companion",
     "source": {
      "file": "classes.md",
@@ -5800,8 +5949,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "dark_ones_blessing",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.warlock.fiend_patron.dark_ones_blessing",
      "family": "progression_entry",
@@ -5813,6 +5964,7 @@
      "before": "prose_bound"
     },
     "heading_span": "a868f824-b2bc-589c-9378-63056c4de36c",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.warlock.fiend_patron.dark_ones_blessing",
     "source": {
      "file": "classes.md",
@@ -5821,8 +5973,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "fiend_spells",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.warlock.fiend_patron.fiend_spells",
      "family": "progression_entry",
@@ -5834,6 +5988,7 @@
      "before": "prose_bound"
     },
     "heading_span": "685eba4c-ea4f-5d50-ac48-c272d82046b4",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.warlock.fiend_patron.fiend_spells",
     "source": {
      "file": "classes.md",
@@ -5842,8 +5997,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "dark_ones_own_luck",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.warlock.fiend_patron.dark_ones_own_luck",
      "family": "progression_entry",
@@ -5855,6 +6012,7 @@
      "before": "prose_bound"
     },
     "heading_span": "d313e4e3-f448-5363-8945-1b627ea1c65e",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.warlock.fiend_patron.dark_ones_own_luck",
     "source": {
      "file": "classes.md",
@@ -5863,8 +6021,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "fiendish_resilience",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.warlock.fiend_patron.fiendish_resilience",
      "family": "progression_entry",
@@ -5876,6 +6036,7 @@
      "before": "prose_bound"
     },
     "heading_span": "8634d3ba-5633-5d42-8c1b-f9c029134842",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
     "source": {
      "file": "classes.md",
@@ -5884,8 +6045,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "hurl_through_hell",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.warlock.fiend_patron.hurl_through_hell",
      "family": "progression_entry",
@@ -5897,6 +6060,7 @@
      "before": "prose_bound"
     },
     "heading_span": "c63dfc15-6ef5-5d0f-a926-b42c271af7ff",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.warlock.fiend_patron.hurl_through_hell",
     "source": {
      "file": "classes.md",
@@ -5905,8 +6069,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "evocation_savant",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.wizard.evoker.evocation_savant",
      "family": "progression_entry",
@@ -5918,6 +6084,7 @@
      "before": "prose_bound"
     },
     "heading_span": "05651be8-a5c9-5a29-a425-44e48fa7cddc",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.wizard.evoker.evocation_savant",
     "source": {
      "file": "classes.md",
@@ -5926,8 +6093,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "potent_cantrip",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.wizard.evoker.potent_cantrip",
      "family": "progression_entry",
@@ -5939,6 +6108,7 @@
      "before": "prose_bound"
     },
     "heading_span": "79174f58-fcc2-5307-b2f3-0e009181ac12",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.wizard.evoker.potent_cantrip",
     "source": {
      "file": "classes.md",
@@ -5947,8 +6117,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "sculpt_spells",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.wizard.evoker.sculpt_spells",
      "family": "progression_entry",
@@ -5960,6 +6132,7 @@
      "before": "prose_bound"
     },
     "heading_span": "049fbdd7-0372-5858-aad5-76df1e010a52",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.wizard.evoker.sculpt_spells",
     "source": {
      "file": "classes.md",
@@ -5968,8 +6141,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "empowered_evocation",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.wizard.evoker.empowered_evocation",
      "family": "progression_entry",
@@ -5981,6 +6156,7 @@
      "before": "prose_bound"
     },
     "heading_span": "e7c52942-9d8c-5ff1-8d1a-1d0aa93b4a95",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.wizard.evoker.empowered_evocation",
     "source": {
      "file": "classes.md",
@@ -5989,8 +6165,10 @@
     }
    },
    {
+    "batch": "classes",
     "component_key": "overchannel",
     "existing_fact_families": [],
+    "existing_level_statements": [],
     "fact": {
      "entitlement_key": "classes.wizard.evoker.overchannel",
      "family": "progression_entry",
@@ -6002,6 +6180,7 @@
      "before": "prose_bound"
     },
     "heading_span": "4e01a01c-ff63-501a-a0ab-333c71ffb4c3",
+    "heading_span_match": "binding whose chunk length equals the heading line's length; the native builder must confirm the span text",
     "record_key": "classes.wizard.evoker.overchannel",
     "source": {
      "file": "classes.md",

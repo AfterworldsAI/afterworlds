@@ -3586,7 +3586,13 @@
     "printed_modifier": null,
     "score": 15
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+     "placement": "own_roll",
+     "source": "classes.md:9126"
+    }
+   ],
    "explanation": "dexterity",
    "file": "animals.md",
    "header_line": 6572,
@@ -5556,7 +5562,13 @@
     "printed_modifier": null,
     "score": 9
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "magic_items.manual_of_golems",
+     "placement": "silent",
+     "source": "magic-items.md:2666"
+    }
+   ],
    "explanation": "dexterity_plus_pb",
    "file": "monsters-A-Z.md",
    "header_line": 3722,
@@ -6688,7 +6700,13 @@
     "printed_modifier": null,
     "score": 9
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "magic_items.manual_of_golems",
+     "placement": "silent",
+     "source": "magic-items.md:2666"
+    }
+   ],
    "explanation": "dexterity",
    "file": "monsters-A-Z.md",
    "header_line": 6214,
@@ -6910,7 +6928,13 @@
     "printed_modifier": null,
     "score": 17
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "spells.create_undead",
+     "placement": "silent",
+     "source": "spells.md:1543"
+    }
+   ],
    "explanation": "dexterity",
    "file": "monsters-A-Z.md",
    "header_line": 6683,
@@ -6984,7 +7008,18 @@
     "printed_modifier": null,
     "score": 15
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "spells.create_undead",
+     "placement": "silent",
+     "source": "spells.md:1537"
+    },
+    {
+     "effect": "spells.create_undead",
+     "placement": "silent",
+     "source": "spells.md:1543"
+    }
+   ],
    "explanation": "dexterity",
    "file": "monsters-A-Z.md",
    "header_line": 6851,
@@ -8363,7 +8398,13 @@
     "printed_modifier": null,
     "score": 17
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+     "placement": "own_roll",
+     "source": "classes.md:9126"
+    }
+   ],
    "explanation": "dexterity",
    "file": "monsters-A-Z.md",
    "header_line": 9864,
@@ -8479,7 +8520,13 @@
     "printed_modifier": null,
     "score": 9
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "magic_items.manual_of_golems",
+     "placement": "silent",
+     "source": "magic-items.md:2666"
+    }
+   ],
    "explanation": "dexterity_plus_twice_pb",
    "file": "monsters-A-Z.md",
    "header_line": 10119,
@@ -9266,7 +9313,13 @@
     "printed_modifier": null,
     "score": 8
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "spells.create_undead",
+     "placement": "silent",
+     "source": "spells.md:1543"
+    }
+   ],
    "explanation": "dexterity",
    "file": "monsters-A-Z.md",
    "header_line": 11881,
@@ -9975,7 +10028,13 @@
     "printed_modifier": null,
     "score": 15
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+     "placement": "own_roll",
+     "source": "classes.md:9126"
+    }
+   ],
    "explanation": "dexterity",
    "file": "monsters-A-Z.md",
    "header_line": 13481,
@@ -10049,7 +10108,13 @@
     "printed_modifier": null,
     "score": 17
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+     "placement": "own_roll",
+     "source": "classes.md:9126"
+    }
+   ],
    "explanation": "dexterity",
    "file": "monsters-A-Z.md",
    "header_line": 13647,
@@ -10911,6 +10976,11 @@
      "effect": "spells.animate_dead",
      "placement": "silent",
      "source": "spells.md:386"
+    },
+    {
+     "effect": "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+     "placement": "own_roll",
+     "source": "classes.md:9126"
     }
    ],
    "explanation": "dexterity",
@@ -11134,7 +11204,13 @@
     "printed_modifier": null,
     "score": 17
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+     "placement": "own_roll",
+     "source": "classes.md:9126"
+    }
+   ],
    "explanation": "dexterity",
    "file": "monsters-A-Z.md",
    "header_line": 15899,
@@ -11208,7 +11284,13 @@
     "printed_modifier": null,
     "score": 18
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+     "placement": "own_roll",
+     "source": "classes.md:9126"
+    }
+   ],
    "explanation": "dexterity",
    "file": "monsters-A-Z.md",
    "header_line": 16264,
@@ -11356,7 +11438,13 @@
     "printed_modifier": null,
     "score": 9
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "magic_items.manual_of_golems",
+     "placement": "silent",
+     "source": "magic-items.md:2666"
+    }
+   ],
    "explanation": "dexterity_plus_pb",
    "file": "monsters-A-Z.md",
    "header_line": 16569,
@@ -12341,7 +12429,13 @@
     "printed_modifier": null,
     "score": 14
    },
-   "entry_routes": [],
+   "entry_routes": [
+    {
+     "effect": "spells.create_undead",
+     "placement": "silent",
+     "source": "spells.md:1543"
+    }
+   ],
    "explanation": "dexterity_plus_pb",
    "file": "monsters-A-Z.md",
    "header_line": 18834,
@@ -12860,6 +12954,7 @@
   {
    "decision": "D1",
    "effect": "spells.animate_objects",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "spells.animate_objects.animated_object"
@@ -12874,6 +12969,7 @@
   {
    "decision": "D1",
    "effect": "spells.find_steed",
+   "note": null,
    "placement": "shares_creator_count_branched",
    "profiles": [
     "spells.find_steed.otherworldly_steed"
@@ -12888,6 +12984,7 @@
   {
    "decision": "D1",
    "effect": "spells.giant_insect",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "spells.giant_insect.giant_insect"
@@ -12902,6 +12999,7 @@
   {
    "decision": "D1",
    "effect": "spells.summon_dragon",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "spells.summon_dragon.draconic_spirit"
@@ -12916,6 +13014,7 @@
   {
    "decision": "D1",
    "effect": "magic_items.bag_of_tricks",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "animals.weasel",
@@ -12953,6 +13052,7 @@
   {
    "decision": "D1",
    "effect": "magic_items.bowl_of_commanding_water_elementals",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "monsters.water_elemental.water_elemental"
@@ -12967,6 +13067,7 @@
   {
    "decision": "D1",
    "effect": "magic_items.brazier_of_commanding_fire_elementals",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "monsters.fire_elemental.fire_elemental"
@@ -12981,6 +13082,7 @@
   {
    "decision": "D1",
    "effect": "magic_items.censer_of_controlling_air_elementals",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "monsters.air_elemental.air_elemental"
@@ -12995,6 +13097,7 @@
   {
    "decision": "D1",
    "effect": "magic_items.elemental_gem",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "monsters.air_elemental.air_elemental",
@@ -13012,6 +13115,7 @@
   {
    "decision": "D1",
    "effect": "magic_items.figurine_of_wondrous_power",
+   "note": "The figurine list (magic-items.md 2098-2122) names Griffon, Giant Fly, Lion, Giant Goat (Goat of Terror), Riding Horse (Goat of Traveling, 'the same statistics as a Riding Horse'), Elephant, Nightmare, Mastiff, Giant Owl and Raven. Goat of Travail prints 'a Giant **Goat**' (line 2110): the bold cue (line 580) points at Goat while the words say Giant Goat. It is read as Giant Goat; either way it acts after its owner.",
    "placement": "after_creator",
    "profiles": [
     "monsters.griffon.griffon",
@@ -13035,6 +13139,7 @@
   {
    "decision": "D1",
    "effect": "magic_items.staff_of_the_python",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "animals.giant_constrictor_snake"
@@ -13049,6 +13154,7 @@
   {
    "decision": "D1",
    "effect": "magic_items.stone_of_controlling_earth_elementals",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "monsters.earth_elemental.earth_elemental"
@@ -13063,6 +13169,7 @@
   {
    "decision": "D1",
    "effect": "monsters.treant.treant",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "monsters.treant.treant"
@@ -13077,6 +13184,7 @@
   {
    "decision": "D1",
    "effect": "monsters.troll.troll",
+   "note": null,
    "placement": "after_creator",
    "profiles": [
     "monsters.troll.troll_limb"
@@ -13091,6 +13199,7 @@
   {
    "decision": "D1",
    "effect": "spells.find_familiar",
+   "note": "Also 'another Beast that has a Challenge Rating of 0' (line 2290), bounded by the accepted SRD-only familiar source decision; only the named forms are listed.",
    "placement": "own_roll",
    "profiles": [
     "animals.bat",
@@ -13115,6 +13224,7 @@
   {
    "decision": null,
    "effect": "spells.animate_dead",
+   "note": null,
    "placement": "silent",
    "profiles": [
     "monsters.skeletons.skeleton",
@@ -13130,6 +13240,7 @@
   {
    "decision": null,
    "effect": "spells.finger_of_death",
+   "note": null,
    "placement": "silent",
    "profiles": [
     "monsters.zombies.zombie"
@@ -13144,6 +13255,7 @@
   {
    "decision": null,
    "effect": "spells.phantom_steed",
+   "note": null,
    "placement": "silent",
    "profiles": [
     "animals.riding_horse"
@@ -13158,6 +13270,7 @@
   {
    "decision": null,
    "effect": "magic_items.feather_token",
+   "note": null,
    "placement": "silent",
    "profiles": [
     "monsters.roc.roc"
@@ -13172,6 +13285,7 @@
   {
    "decision": null,
    "effect": "magic_items.horn_of_valhalla",
+   "note": null,
    "placement": "silent",
    "profiles": [
     "monsters.berserker.berserker"
@@ -13186,6 +13300,7 @@
   {
    "decision": null,
    "effect": "magic_items.mysterious_deck",
+   "note": null,
    "placement": "silent",
    "profiles": [
     "monsters.knight.knight"
@@ -13200,6 +13315,7 @@
   {
    "decision": null,
    "effect": "magic_items.mysterious_deck",
+   "note": null,
    "placement": "silent",
    "profiles": [
     "magic_items.mysterious_deck.avatar_of_death"
@@ -13208,6 +13324,91 @@
     "file": "magic-items.md",
     "line": 2937,
     "quote": "An **Avatar of Death** (see the accompanying stat block) appears"
+   },
+   "typed_here": false
+  },
+  {
+   "decision": null,
+   "effect": "spells.create_undead",
+   "note": null,
+   "placement": "silent",
+   "profiles": [
+    "monsters.ghoul.ghoul"
+   ],
+   "source": {
+    "file": "spells.md",
+    "line": 1537,
+    "quote": "Each one becomes a **Ghoul** under your control"
+   },
+   "typed_here": false
+  },
+  {
+   "decision": null,
+   "effect": "spells.create_undead",
+   "note": "Higher-level slots: Ghouls, Ghasts or Wights, Mummies.",
+   "placement": "silent",
+   "profiles": [
+    "monsters.ghoul.ghoul",
+    "monsters.ghast.ghast",
+    "monsters.wight.wight",
+    "monsters.mummies.mummy"
+   ],
+   "source": {
+    "file": "spells.md",
+    "line": 1543,
+    "quote": "two **Ghasts** or **Wights**"
+   },
+   "typed_here": false
+  },
+  {
+   "decision": null,
+   "effect": "magic_items.manual_of_golems",
+   "note": null,
+   "placement": "silent",
+   "profiles": [
+    "monsters.clay_golem.clay_golem",
+    "monsters.flesh_golem.flesh_golem",
+    "monsters.iron_golem.iron_golem",
+    "monsters.stone_golem.stone_golem"
+   ],
+   "source": {
+    "file": "magic-items.md",
+    "line": 2666,
+    "quote": "See \"Monsters\" for the golem's stat block."
+   },
+   "typed_here": false
+  },
+  {
+   "decision": null,
+   "effect": "spells.simulacrum",
+   "note": "Any Beast or Humanoid; no profile is named.",
+   "placement": "silent",
+   "profiles": [],
+   "source": {
+    "file": "spells.md",
+    "line": 5007,
+    "quote": "You create a simulacrum of one Beast or Humanoid"
+   },
+   "typed_here": false
+  },
+  {
+   "decision": "D1",
+   "effect": "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+   "note": "Special forms of the Find Familiar familiar: the familiar rolls its own Initiative (spells.md:2296).",
+   "placement": "own_roll",
+   "profiles": [
+    "monsters.imp.imp",
+    "monsters.pseudodragon.pseudodragon",
+    "monsters.quasit.quasit",
+    "monsters.skeletons.skeleton",
+    "monsters.sphinxes.sphinx_of_wonder",
+    "monsters.sprite.sprite",
+    "animals.venomous_snake"
+   ],
+   "source": {
+    "file": "classes.md",
+    "line": 9126,
+    "quote": "**Imp, Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite,** or **Venomous Snake**"
    },
    "typed_here": false
   }

@@ -445,7 +445,94 @@ ROUTES: list[tuple[str, str, int, str, str, tuple[str, ...]]] = [
         "silent",
         ("magic_items.mysterious_deck.avatar_of_death",),
     ),
+    (
+        "spells.create_undead",
+        "spells.md",
+        1537,
+        "Each one becomes a **Ghoul** under your control",
+        "silent",
+        ("monsters.ghoul.ghoul",),
+    ),
+    (
+        "spells.create_undead",
+        "spells.md",
+        1543,
+        "two **Ghasts** or **Wights**",
+        "silent",
+        (
+            "monsters.ghoul.ghoul",
+            "monsters.ghast.ghast",
+            "monsters.wight.wight",
+            "monsters.mummies.mummy",
+        ),
+    ),
+    (
+        "magic_items.manual_of_golems",
+        "magic-items.md",
+        2666,
+        'See "Monsters" for the golem\'s stat block.',
+        "silent",
+        (
+            "monsters.clay_golem.clay_golem",
+            "monsters.flesh_golem.flesh_golem",
+            "monsters.iron_golem.iron_golem",
+            "monsters.stone_golem.stone_golem",
+        ),
+    ),
+    (
+        "spells.simulacrum",
+        "spells.md",
+        5007,
+        "You create a simulacrum of one Beast or Humanoid",
+        "silent",
+        (),
+    ),
+    (
+        "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+        "classes.md",
+        9126,
+        "**Imp, Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite,** or **Venomous Snake**",
+        "own_roll",
+        (
+            "monsters.imp.imp",
+            "monsters.pseudodragon.pseudodragon",
+            "monsters.quasit.quasit",
+            "monsters.skeletons.skeleton",
+            "monsters.sphinxes.sphinx_of_wonder",
+            "monsters.sprite.sprite",
+            "animals.venomous_snake",
+        ),
+    ),
 ]
+
+#: Notes on how a route's profiles were read, by (effect, line).
+ROUTE_NOTES = {
+    (
+        "magic_items.figurine_of_wondrous_power",
+        2094,
+    ): "The figurine list (magic-items.md "
+    "2098-2122) names Griffon, Giant Fly, Lion, Giant Goat (Goat of Terror), Riding Horse "
+    "(Goat of Traveling, 'the same statistics as a Riding Horse'), Elephant, Nightmare, "
+    "Mastiff, Giant Owl and Raven. Goat of Travail prints 'a Giant **Goat**' (line 2110): "
+    "the bold cue (line 580) points at Goat while the words say Giant Goat. It is read as "
+    "Giant Goat; either way it acts after its owner.",
+    (
+        "spells.find_familiar",
+        2296,
+    ): "Also 'another Beast that has a Challenge Rating of 0' "
+    "(line 2290), bounded by the accepted SRD-only familiar source decision; only the named "
+    "forms are listed.",
+    (
+        "classes.warlock.eldritch_invocation_options.pact_of_the_chain",
+        9126,
+    ): "Special forms of the Find Familiar familiar: the familiar rolls its own Initiative "
+    "(spells.md:2296).",
+    ("spells.simulacrum", 5007): "Any Beast or Humanoid; no profile is named.",
+    (
+        "spells.create_undead",
+        1543,
+    ): "Higher-level slots: Ghouls, Ghasts or Wights, Mummies.",
+}
 
 #: General rules that change a profile's place without a creating effect.
 GENERAL_ROUTES = [
@@ -807,6 +894,14 @@ def main() -> None:
         "previously_refused_now_typed": len(sized)
         - len(roster)
         - sum(1 for r in a_rows if r["explanation"] == "prints_none"),
+        # A stat block defined inside the effect that creates it: its only way
+        # into play is that effect, so the effect's placement rule governs.
+        "enters_only_through_its_effect": {
+            r["record_key"]: sorted({x["placement"] for x in r["entry_routes"]})
+            for r in a_rows
+            if r["record_key"].startswith(("spells.", "magic_items."))
+            or r["record_key"] == "monsters.troll.troll_limb"
+        },
     }
 
     # ---------------- Part B -------------------------------------------------
@@ -838,6 +933,9 @@ def main() -> None:
     b_facts: list[dict[str, Any]] = []
     b_rows: list[dict[str, Any]] = []
     seen: set[str] = set()
+    span_batch: dict[str, str] = {}
+    for r in oracle["acceptance"]["records"]:
+        assert span_batch.setdefault(r["span_id"], r["batch_id"]) == r["batch_id"]
     for n, cls, name, level, feature in headings:
         cls_key = f"classes.{cls.lower()}"
         sub_key = f"{cls_key}.{slug(name)}"
@@ -864,6 +962,18 @@ def main() -> None:
             for f in c["facts"]
         ), key
         existing = sorted({f["family"] for f in comp["facts"]})
+        # Any accepted statement of a level for this feature must agree.
+        stated = sorted(
+            {
+                (f["family"], f["eligibility"]["minimum_class_level"])
+                for c in components[key]
+                for f in c["facts"]
+                if isinstance(f.get("eligibility"), dict)
+                and "minimum_class_level" in f["eligibility"]
+            }
+        )
+        for family, minimum in stated:
+            assert minimum == level, (key, family, minimum, level)
         before = comp["handling"]
         assert before in ("prose_bound", "mixed"), (key, before)
         prog = progression[cls_key]
@@ -890,8 +1000,14 @@ def main() -> None:
                 "fact": fact,
                 "handling": {"before": before, "after": "mixed"},
                 "existing_fact_families": existing,
+                "existing_level_statements": [
+                    {"family": fam, "minimum_class_level": lv} for fam, lv in stated
+                ],
                 "source": {"file": "classes.md", "line": n, "quote": heading_text},
                 "heading_span": spans[0],
+                "heading_span_match": "binding whose chunk length equals the heading "
+                "line's length; the native builder must confirm the span text",
+                "batch": span_batch[spans[0]],
             }
         )
         b_rows.append(
@@ -963,9 +1079,11 @@ def main() -> None:
             "profiles": list(created),
             "typed_here": False,
             "decision": "D1" if kind != "silent" else None,
+            "note": ROUTE_NOTES.get((effect, line)),
         }
         for effect, file, line, quote, kind, created in ROUTES
     ]
+    assert set(ROUTE_NOTES) <= {(r[0], r[2]) for r in ROUTES}
     by_batch: dict[str, int] = collections.Counter(r["batch"] for r in a_rows)
     inventory = {
         "candidate_id": "15d-C11-initiative-and-subclass-levels",
@@ -995,10 +1113,17 @@ def main() -> None:
             "features_with_choices": len(CHOICES),
             "features_with_dependencies": len(DEPENDS_ON),
             "excluded_option_records": len(excluded_rows),
+            "heading_span_batches": dict(
+                sorted(collections.Counter(f["batch"] for f in b_facts).items())
+            ),
+            "existing_level_statements_agreeing": sum(
+                len(f["existing_level_statements"]) for f in b_facts
+            ),
             "schema": "accepted progression_entry (schema 3); no schema change",
         },
         "part_c_entry_routes": {
-            "effects": len(ROUTES),
+            "route_rows": len(ROUTES),
+            "distinct_effects": len({r[0] for r in ROUTES}),
             "by_placement": dict(
                 sorted(collections.Counter(r[4] for r in ROUTES).items())
             ),

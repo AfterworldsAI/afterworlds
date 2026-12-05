@@ -37,7 +37,8 @@ Two printed scores are 5 above 10 + modifier. The Invisible Stalker's +5 is expl
 
 **Findings for the milestone-1 code** (data here; code not changed):
 - **112 creatures** currently refused now have authority: 336, less the 220 allowed, less the 4 that print none.
-- **Troll Limb** is on today's allowlist and rolls its own +1, but its trait says it "acts immediately after the troll's turn" (D1).
+- **Troll Limb.** The allowlist admits it to roll its own +1, but the Troll's trait says the limb "acts immediately after the troll's turn" (D1). No production path severs a limb today, so this is wrong only if a GameMaster places one directly.
+- **6 creatures enter play only through an effect that fixes their turn:** the four spell creatures, the Troll Limb and the Figurine's Giant Fly (`inventory.json` › `enters_only_through_its_effect`). The Avatar of Death is the one stat block defined inside an effect that says nothing about turn order, so it rolls its own Initiative.
 - **34 other allowlisted creatures** have at least one route that places them immediately after their creator. These include animals from the Bag of Tricks or a Figurine of Wondrous Power, and elementals from items. As stand-alone creatures they roll their own Initiative.
 
 ## Part B: subclass gain levels (no schema change)
@@ -46,6 +47,9 @@ One accepted-family `progression_entry` fact per subclass feature: `{level, enti
 
 - **Coverage:** 58 features in 12 subclasses. Levels: 3 (23), 6 (8), 7 (3), 9 (1), 10 (5), 11 (2), 13 (1), 14 (6), 15 (3), 17 (3), 18 (2), 20 (1).
 - **Cross-check:** every class types its subclass at level 3, and each class's later subclass headings equal its typed `subclass_feature` levels exactly.
+- **Agreement with what C10 already says.** C10 states a level for one of these features already: Bonus Proficiencies' skill choice is eligible at "College of Lore, Bard level 3" (`grants.py`:698 reads it). The new fact says level 3 too, and the validator checks the two agree. They record different things: who may make that choice, and when the feature is gained. A reviewer may still prefer to drop one; say so.
+- **Same pattern as class features.** Class grant facts already find their levels through `gain_levels: {entitlement_key: <feature key>}`, which points at a `progression_entry` keyed by the feature (for example Disciplined Survivor). The 58 new entries use the same key form.
+- **Where the facts go.** All 58 heading spans were accepted in the `classes` batch, a lookup, not an assumption. Each span was found as the binding whose length equals the heading line's length; the native build must confirm its text.
 
 **Traced, not typed** (`correspondence.json` › `subclass_features`). The gain level is right for each feature below; what is listed stays open with its owner.
 - **Later levels inside a feature (13):**
@@ -60,21 +64,26 @@ One accepted-family `progression_entry` fact per subclass feature: `{level, enti
 
 ## Part C: entry routes (evidence; typing waits on D1)
 
-22 effects that bring a stat block into play: 15 that state a placement (13 "immediately after the creator", Find Steed, Find Familiar) and 7 that are silent. Plus 4 general rules (controlled mount, independent mount, transformation, group roll). The validator sweeps the four creature-bearing source files for any placement clause not traced here and finds none.
+25 effects (27 rows) that bring a stat block into play:
+- 15 state a placement: 13 "immediately after the creator", Find Steed and Find Familiar;
+- Pact of the Chain's special forms follow Find Familiar's rule;
+- 9 are silent.
+
+Plus 4 general rules: controlled mount, independent mount, transformation and group roll. The rows came from a search for stat-block wording and bold creature names; Goat of Travail's ambiguous bold cue is noted on its row. The validator sweeps the four creature files for any placement clause not traced here and finds none. That proves the placement clauses are complete, not that every creating effect was found.
 
 ## Files and identities
 
 | File | SHA-256 |
 | --- | --- |
-| `c11.json` (the candidate) | `30d3980cb3f2aabcb2b965310f6240dd6649c487dabe1ebc6b6ef826d25bef3a` |
-| `correspondence.json` | `ae6d47f019c842495cb345bc6bd1cc1a615f61ab1fefe648b692c4494f48c268` |
-| `inventory.json` | `f9f22d1342141f6463310f0d5b2af40f511d23741d9142326213ab575329ccf1` |
+| `c11.json` (the candidate) | `96fc4d7f200282337c7802e066255637d296aafac7780b53e870fa80a819d92f` |
+| `correspondence.json` | `c41eb17a2e779135278146142db33284919702fc064e207baef7e3e4b28bd7d3` |
+| `inventory.json` | `2295ddf9c474d6b3bc4598027e711e421f2c17f80fe013456c1c87d76ea2d68c` |
 
 - `derive_c11.py` writes the three files and gives byte-identical output across runs (checked twice).
 - `validate_c11.py` shares no parser with the derivation. It writes `validation.json`; the result is **PASS**:
   - every printed line is claimed once, and the 332 (AC, modifier, score) triples equal the official PDF's;
   - the explanation categories recompute identically from the printed ability grid;
-  - 58 headings map one-to-one, at levels that agree with each class table;
+  - 58 headings map one-to-one, at levels that agree with each class table and with the one level C10 already states;
   - no placement clause is untraced;
   - 38 option records are excluded;
   - all **6 deliberate breaks are caught**: a bumped modifier, the Gray Ooze score "corrected" to 8, a dropped profile, Initiative invented for a summon, a level-14 feature typed at 3, and a duplicated subclass fact.
@@ -95,9 +104,13 @@ python -X utf8 review-15d-m1/candidate-c11/validate_c11.py
 
 ## Boundary
 
-- **Worktree.** This work is independent of #232. Only this folder is committed: no `src/`, `tests/` or mapper change, and no successor installed or selected.
+- **Worktree.** This work is independent of #232. The commits hold this folder and `.secrets.baseline`:
+  - the baseline gains digest entries only (`secret-baseline-audit.md`);
+  - no `src/`, `tests/` or mapper change, and no successor installed or selected.
 - **Location.** The candidate lives in `review-15d-m1/`, not `.claude/review-notes/`, because writes under `.claude/` are not permitted in this session.
 - **Not run:**
   - Graphify (its helper isn't present in this worktree);
-  - repository gates (no source changed);
+  - the repository test suite (no source changed; plain `pytest` here would import another checkout's installed package);
+  - mypy;
   - the native build (private inputs unavailable here).
+- **What did run:** black and ruff on the two scripts, and detect-secrets. The only executed counts are the validator's checks and its 6 breaks.

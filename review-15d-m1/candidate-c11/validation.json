@@ -1,4 +1,7 @@
 {
+ "accepted_level_statements_checked": [
+  "classes.bard.college_of_lore.bonus_proficiencies minimum_class_level 3"
+ ],
  "breaks": {
   "bumped modifier": 1,
   "dropped profile": 2,
@@ -18,8 +21,8 @@
   "unexplained_additional": 1
  },
  "inputs": {
-  "c11.json": "30d3980cb3f2aabcb2b965310f6240dd6649c487dabe1ebc6b6ef826d25bef3a",
-  "correspondence.json": "ae6d47f019c842495cb345bc6bd1cc1a615f61ab1fefe648b692c4494f48c268",
+  "c11.json": "96fc4d7f200282337c7802e066255637d296aafac7780b53e870fa80a819d92f",
+  "correspondence.json": "c41eb17a2e779135278146142db33284919702fc064e207baef7e3e4b28bd7d3",
   "markdown_triples": 332,
   "official_pdf": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
   "pdf_triples": 332

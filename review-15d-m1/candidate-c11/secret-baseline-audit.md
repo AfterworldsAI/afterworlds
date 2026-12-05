@@ -10,3 +10,8 @@
 | `derive_c11.py` | 1 | the C10 oracle digest pin |
 
 None is a credential. If `c11.json`, `correspondence.json` or `validation.json` is regenerated with different content, rerun the helper on it.
+
+**Review-fix update.** After the review fixes were regenerated, the helper was run again on every candidate file. Still 20 entries:
+- 10 `c11.json` line numbers moved; their digests are unchanged.
+- In `validation.json`, the two old digests of `c11.json` and `correspondence.json` were replaced by the new ones. The helper never removes an entry, so the file's 3 old entries were dropped first and then re-added.
+- Nothing else changed.

@@ -208,6 +208,14 @@ def check(c11: dict[str, Any], ctx: dict[str, Any]) -> list[str]:
             printed_later == levels,
             f"classes.{cls}: later subclass headings equal the class table's subclass_feature levels",
         )
+    # Any level an accepted fact already states for one of these features must
+    # equal the typed gain level (Bonus Proficiencies' skill-choice eligibility).
+    typed = {f["record_key"]: f["fact"]["level"] for f in b}
+    for key, minimum in ctx["stated_levels"]:
+        need(
+            typed.get(key) == minimum,
+            f"{key}: accepted minimum_class_level {minimum} equals the typed gain level",
+        )
     return fails
 
 
@@ -247,6 +255,12 @@ def main() -> None:
         "no_line": no_line,
         "headings": subclass_headings(),
         "subclass_feature_levels": {k: sorted(v) for k, v in later.items()},
+        "stated_levels": sorted(
+            (c["record_key"], int(m.group(1)))
+            for c in rep["components"]
+            if c["record_key"].count(".") == 3
+            for m in re.finditer(r'"minimum_class_level": (\d+)', json.dumps(c))
+        ),
     }
     ctx["profiles"] = sorted(tuple(p) for p in ctx["profiles"])
     results: dict[str, Any] = {"checks": check(c11, ctx)}
@@ -301,6 +315,9 @@ def main() -> None:
     results["excluded_option_records_ok"] = (
         excluded == depth3 - set(ctx["headings"]) and len(excluded) == 38
     )
+    results["accepted_level_statements_checked"] = [
+        f"{k} minimum_class_level {lv}" for k, lv in ctx["stated_levels"]
+    ]
 
     # Deliberate breaks: each must be caught.
     def broken(edit: Any) -> int:

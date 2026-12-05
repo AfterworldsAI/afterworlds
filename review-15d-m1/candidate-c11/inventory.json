@@ -20,6 +20,29 @@
     "magic_items.mysterious_deck.avatar_of_death"
    ],
    "dexterity_typed": 222,
+   "enters_only_through_its_effect": {
+    "magic_items.figurine_of_wondrous_power.giant_fly": [
+     "after_creator"
+    ],
+    "magic_items.mysterious_deck.avatar_of_death": [
+     "silent"
+    ],
+    "monsters.troll.troll_limb": [
+     "after_creator"
+    ],
+    "spells.animate_objects.animated_object": [
+     "after_creator"
+    ],
+    "spells.find_steed.otherworldly_steed": [
+     "shares_creator_count_branched"
+    ],
+    "spells.giant_insect.giant_insect": [
+     "after_creator"
+    ],
+    "spells.summon_dragon.draconic_spirit": [
+     "after_creator"
+    ]
+   },
    "on_allowlist_not_dexterity": [],
    "on_allowlist_with_fixed_placement": [
     "animals.ape",
@@ -101,9 +124,13 @@
    "9": 1
   },
   "excluded_option_records": 38,
+  "existing_level_statements_agreeing": 1,
   "features_with_choices": 12,
   "features_with_dependencies": 14,
   "features_with_later_levels": 13,
+  "heading_span_batches": {
+   "classes": 58
+  },
   "schema": "accepted progression_entry (schema 3); no schema change",
   "subclass_features": 58,
   "subclasses": 12,
@@ -112,12 +139,13 @@
  "part_c_entry_routes": {
   "by_placement": {
    "after_creator": 13,
-   "own_roll": 1,
+   "own_roll": 2,
    "shares_creator_count_branched": 1,
-   "silent": 7
+   "silent": 11
   },
-  "effects": 22,
+  "distinct_effects": 25,
   "general_rules": 4,
+  "route_rows": 27,
   "typed": 0,
   "waits_on": [
    "D1",
