@@ -187,6 +187,13 @@ def current_revision(session: Session, map_id: UUID) -> int | None:
     return None if row is None else row.revision
 
 
+def revision_hash(session: Session, map_id: UUID, revision: int) -> str | None:
+    """The content hash of revision *revision* of the map, staged ones
+    included; ``None`` when there is no such revision."""
+    row = session.get(SpatialMapRevisionORM, (str(map_id), revision))
+    return None if row is None else row.content_hash
+
+
 def stage_revision(
     session: Session,
     *,

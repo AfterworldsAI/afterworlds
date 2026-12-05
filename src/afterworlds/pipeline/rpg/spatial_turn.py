@@ -48,7 +48,12 @@ from afterworlds.mapper.models import (
     Token,
     token_squares,
 )
-from afterworlds.mapper.updates import apply_all
+from afterworlds.mapper.updates import (
+    MAP_MOVED_ON,
+    UpdateRefused,
+    apply_all,
+    content_hash,
+)
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
 from afterworlds.models.dnd5e_state import (
     ReadiedAction,
@@ -1194,12 +1199,19 @@ class SpatialTurnService:
     ) -> None:
         """Stage what the Turn's preparation applied in memory ahead of the
         move (an area refined on demand, issue #211 acceptance 15), once: a
-        later call on the same scene finds it staged and leaves it."""
+        later call on the same scene finds it staged and leaves it. A
+        revision of that number holding anything else is an outside edit:
+        ``UpdateRefused``, so the stale scene is not used."""
         if not scene.staged_first or scene.before is None:
             return
         if store.current_revision(session, scene.record.map_id) == (
             scene.revision.revision
         ):
+            staged = store.revision_hash(
+                session, scene.record.map_id, scene.revision.revision
+            )
+            if staged != content_hash(scene.revision.snapshot):
+                raise UpdateRefused(MAP_MOVED_ON)
             return
         store.stage_revision(
             session,

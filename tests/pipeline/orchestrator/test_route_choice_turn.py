@@ -27,7 +27,7 @@ from afterworlds.mapper.models import (
     Snapshot,
     Zone,
 )
-from afterworlds.mapper.updates import apply_all
+from afterworlds.mapper.updates import UpdateRefused, apply_all
 from afterworlds.models.dnd5e_state import InitiativeEntry, SubjectReference
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg.models import (
@@ -92,6 +92,41 @@ def test_a_move_into_the_sketch_refines_it_first(session_factory: Any) -> None:
         # The move ends across a way into the mill, now gridded.
         assert mill.contains(scene.intent.route[-1])
         assert scene.route_choice is None
+    finally:
+        r.orch.close()
+
+
+def test_staging_checks_the_refinement_is_the_one_it_drew(
+    session_factory: Any,
+) -> None:
+    """An outside edit that took the refinement's revision number is not
+    mistaken for it: staging refuses the stale scene. (A second call on a
+    scene already staged leaving it is covered by
+    ``test_the_refinement_is_saved_ahead_of_the_move``.)"""
+    r = _rig(session_factory, fixture.build())
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.before is not None
+        base = scene.before.revision
+        with r.session_factory() as s:
+            store.stage_revision(
+                s,
+                map_id=scene.record.map_id,
+                updates=[
+                    SetFeatureState(
+                        base_revision=base,
+                        feature_id=fixture.MILL_DOOR,
+                        state="open",
+                    )
+                ],
+                base_revision=base,
+                now=datetime.now(UTC),
+            )
+            assert store.current_revision(s, scene.record.map_id) == (
+                scene.revision.revision
+            )
+            with pytest.raises(UpdateRefused):
+                r.spatial.stage_first(s, scene, turn_id=uuid4())
     finally:
         r.orch.close()
 
