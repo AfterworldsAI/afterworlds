@@ -521,6 +521,9 @@ class Walk:
     #: on foot toward a run-up (capped where it stops mattering). The allowance's
     #: search keys on it, so a route that keeps more of either survives.
     carry: tuple[int, ...] = ()
+    #: The move was stopped because the cost of creatures passed through
+    #: unseen used up its movement (a Dash may still carry it further).
+    spent_unseen: bool = False
 
     @property
     def cost_ft(self) -> int:
@@ -595,7 +598,7 @@ def walk(
             replace(intent, dash=False),
             check_end=check_end,
         )
-        if plain.refused != OVER_BUDGET:
+        if plain.refused != OVER_BUDGET and not plain.spent_unseen:
             return plain
     # Movement spent so far counts against the speed each step uses, and
     # Dash adds the same extra movement to each (glossary.speed › switching).
@@ -693,6 +696,18 @@ def walk(
             stopped_at=kept[-1].square if kept else route[0],
             warnings=tuple(warnings),
         )
+
+    # Feet added to the move by creatures passed through unseen, and the
+    # first of them: when that cost uses up the movement the known route
+    # fitted in, the move is stopped there, never refused (a hidden thing
+    # stops a move; it never refuses it).
+    surcharge = 0
+    surcharged_by: Token | None = None
+
+    def spent_short() -> Walk:
+        assert surcharged_by is not None  # noqa: S101 — set with surcharge
+        out = stop_for(surcharged_by)
+        return replace(out, spent_unseen=True)
 
     def fits_at(square: Square) -> bool:
         assert mover is not None  # noqa: S101 — checked above
@@ -800,6 +815,8 @@ def walk(
             cost = jump_ft + enter
             total += cost
             if spent + total > profile.walk_ft + extra:
+                if surcharge:
+                    return spent_short()
                 return refuse(OVER_BUDGET, landing)
             steps.append(
                 Step(
@@ -828,6 +845,7 @@ def walk(
         # holds its space: the step is priced with it there, as it would be
         # if the mover knew of it (play.combat › moving_around).
         priced = known
+        passed: list[Token] = []
         if truth is not known:
             passed = unseen_at(b)
             if passed:
@@ -835,6 +853,9 @@ def walk(
         cost, difficult, squeezing = _enter_cost(
             priced, profile, rules, b, a, swim_speed=False
         )
+        added = 0
+        if passed:
+            added = cost - _enter_cost(known, profile, rules, b, a, swim_speed=False)[0]
         if squeezing is None:
             return refuse(TOO_NARROW, b)
         water = known.char(b) == "="
@@ -869,8 +890,13 @@ def walk(
         if climb_ft and profile.climb_ft:
             options.append((cost + climb_ft * (1 + terrain_ft), profile.climb_ft))
         fitting = [(c, s) for c, s in options if spent + total + c <= s + extra]
+        if added > 0 and surcharged_by is None:
+            surcharged_by = passed[0]
+        if not fitting and (surcharge or added > 0):
+            return spent_short()
         if not fitting:
             return refuse(OVER_BUDGET, b)
+        surcharge += added
         cost, speed = min(fitting)
         total += cost
         if difficult:

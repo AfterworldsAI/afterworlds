@@ -1563,3 +1563,21 @@ def test_a_move_cannot_end_on_a_creature_it_passed_through_unseen() -> None:
     assert out.stopped_by == "creature:foe"
     assert out.stopped_at == (2, 4)
     assert [s.square for s in out.steps] == [(2, 4)]
+
+
+def test_movement_spent_on_a_creature_passed_unseen_stops_the_move() -> None:
+    # Known, the route costs its 30 ft exactly; the unseen foe at D5 adds
+    # 5 ft, so the move runs out a square short. It is stopped there, never
+    # refused, and keeps every square it walked (the foe's space included).
+    truth, known = _foe_unseen()
+    intent = MoveIntent(route=STRAIGHT)
+    assert walk(known, known, _CHARGER, rules(), intent).cost_ft == 30
+    out, travelled = movement.planned(truth, known, _CHARGER, rules(), intent)
+    assert out.refused is None
+    assert out.stopped_by == "creature:foe" and out.spent_unseen
+    assert out.stopped_at == (6, 4)
+    assert travelled == STRAIGHT[:-1]
+    # A Dash still carries the move to its end.
+    dashed = walk(truth, known, _CHARGER, rules(), MoveIntent(STRAIGHT, dash=True))
+    assert dashed.refused is None and dashed.stopped_by is None
+    assert dashed.steps[-1].square == (7, 4)
