@@ -580,13 +580,21 @@ def _trampled(
                     "move entered",
                 )
             continue
-        if index - 1 < delivered:
+        before = proposals[index - 1].creature_move if index > 0 else None
+        if (
+            index > 0
+            and index - 1 < delivered
+            and before is not None
+            and before.entry == sel.entry
+            and (before.mover.kind, before.mover.subject_id)
+            == (sel.source.kind, sel.source.subject_id)
+        ):
             # Its move was delivered by a checkpoint, and checked with this
             # effect when it was planned (issue #211): the sequence resumes
-            # at the effect.
+            # at the effect. Nothing else is exempt: an effect with no move
+            # before it is refused here, on a fresh Turn or a resumed one.
             continue
         prior = moves.get(index - 1)
-        before = proposals[index - 1].creature_move if index > 0 else None
         if (
             prior is None
             or before is None

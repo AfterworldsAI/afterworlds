@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from functools import partial
 from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
@@ -33,8 +34,10 @@ from afterworlds.models.dnd5e_state import (
     SubjectReference,
 )
 from afterworlds.models.enums import DiceHandling, RollVisibility
+from afterworlds.models.rpg import RollProposal
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg import committed
+from afterworlds.pipeline.rpg import service as rpg_service
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.sequence import Delivery
@@ -336,6 +339,62 @@ def test_on_the_map_the_effect_cannot_stand_alone(charge: Any) -> None:
     assert "on the map" in (result.pipeline_error_summary or "")
     assert rig.revisions() == before
     assert _kinds(rig) == ["start_encounter", "begin"]
+
+
+def test_on_the_map_the_move_s_own_effect_cannot_stand_alone(charge: Any) -> None:
+    # Codex round 13: an effect marked as following its move, with no move
+    # before it, was let through as if a checkpoint had delivered its move.
+    rig, adjudication, centaur = charge
+    adjudication.rolls = [_trample(centaur, rig)]
+    before = rig.revisions()
+    square = _square(rig, fixture.GOBLIN)
+    result = rig.turn("I stand my ground.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "follows no committed move" in (result.pipeline_error_summary or "")
+    assert rig.revisions() == before
+    assert _square(rig, fixture.GOBLIN) == square
+    document = _document(rig)
+    assert [u.key for u in document.uses if u.subject == _mover(centaur)] == []
+
+
+@pytest.mark.parametrize(
+    ("first", "exempt"),
+    [
+        ("none", False),
+        ("matching move", True),
+        ("other entry", False),
+        ("other mover", False),
+        ("effect", False),
+    ],
+)
+@pytest.mark.parametrize("delivered", [0, 1, 2])
+def test_only_a_delivered_move_of_its_own_lets_the_effect_skip_the_check(
+    charge: Any, first: str, exempt: bool, delivered: int
+) -> None:
+    """The resume exemption, swept: what comes before the effect against how
+    much of the Turn a checkpoint delivered. Only the effect's own move,
+    already delivered, spares it the check; the move's plan is not read
+    again on resume, so with no plan the check refuses."""
+    rig, _, centaur = charge
+    other = {"kind": "character", "subject_id": str(rig.sheet.sheet_id)}
+    effect = _trample(centaur, rig)
+    lead = {
+        "none": [],
+        "matching move": [_move(centaur, "F2", entry=ENTRY)],
+        "other entry": [_move(centaur, "F2")],
+        "other mover": [_move(centaur, "F2", entry=ENTRY, mover=other)],
+        "effect": [_trample(centaur, rig)],
+    }[first]
+    proposals = [RollProposal.model_validate(p) for p in [*lead, effect]]
+    index = len(proposals) - 1
+    if delivered > index:
+        return  # the effect itself delivered: not checked at all
+    run = partial(rpg_service._trampled, proposals, {}, delivered, {}, mapped=True)
+    if exempt and delivered > index - 1:
+        run()
+    else:
+        with pytest.raises(AdjudicationRefusal, match="follows no committed move"):
+            run()
 
 
 def test_a_charge_that_enters_no_one_still_spends_the_bonus_action(
