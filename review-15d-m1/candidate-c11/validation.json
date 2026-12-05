@@ -1,0 +1,29 @@
+{
+ "breaks": {
+  "bumped modifier": 1,
+  "dropped profile": 2,
+  "duplicated subclass fact": 1,
+  "gray ooze score 'corrected' to 8": 1,
+  "invented Initiative for a summon": 2,
+  "level-14 feature typed at 3": 1
+ },
+ "checks": [],
+ "excluded_option_records_ok": true,
+ "explanation_mismatches": [],
+ "explanation_recomputed": {
+  "dexterity": 222,
+  "dexterity_plus_pb": 73,
+  "dexterity_plus_twice_pb": 36,
+  "prints_none": 4,
+  "unexplained_additional": 1
+ },
+ "inputs": {
+  "c11.json": "30d3980cb3f2aabcb2b965310f6240dd6649c487dabe1ebc6b6ef826d25bef3a",
+  "correspondence.json": "ae6d47f019c842495cb345bc6bd1cc1a615f61ab1fefe648b692c4494f48c268",
+  "markdown_triples": 332,
+  "official_pdf": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "pdf_triples": 332
+ },
+ "result": "PASS",
+ "untraced_placement_clauses": []
+}
