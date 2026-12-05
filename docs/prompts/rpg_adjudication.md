@@ -1,7 +1,7 @@
-# RPG Adjudication Pass Prompt Contract v14
+# RPG Adjudication Pass Prompt Contract v15
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v17 (#211: when the Sojourner rolls their own dice, your creature's turn pauses for their die after its last move, so a Trampling Charge can enter their character's space); v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: December 2026*
@@ -143,7 +143,9 @@ One proposal per required roll:
   `creature_attack` (not as a reaction) and `creature_save_effect`, and
   `end_turn`, `end_encounter` and `leave_encounter`; never when the ledger
   lists Opportunity Attacks. When the Sojourner rolls their own dice, it may
-  not also begin their turn or ask them for a saving throw.
+  begin their turn or ask them for a saving throw only after its last
+  `creature_move`: the Turn pauses there for their die, and the moves are
+  narrated before it.
 
   A readied action the scene's encounter lists under `readied` fires the
   same way. When your creature's route first enters one of its `squares`
@@ -282,7 +284,13 @@ One proposal per required roll:
   (it affects each enemy in its area), name in `enemies_in_area` the
   creatures in the area that are the source's enemies (an empty list if
   none); `targets` must be exactly those. Leave `enemies_in_area` null for
-  any other entry. Null otherwise.
+  any other entry. Set `follows_move` true only for the effect of a
+  `creature_move` made by that same entry (a Trampling Charge), proposed
+  right after that move: `targets` are then the creatures whose spaces the
+  move entered, in the order it entered them, and the effect spends nothing
+  more (the move spent the entry). With no GameMaster map, propose the
+  entry as an ordinary `creature_save_effect` naming the creatures it
+  trampled. Null otherwise.
 - `creature_move` — for `creature_move` only: `mover` (`{kind, subject_id}`,
   a creature whose turn is active), `route`, the squares (as the GameMaster
   map labels them, such as `C4`) its route passes through in order (the
@@ -291,7 +299,14 @@ One proposal per required roll:
   ids of the party's members it has seen, heard or scented (an empty list if
   none), and `after_hit` (`keep_going` or `stop`) when the route leaves the
   reach of the Sojourner's character or enters the squares of their
-  readied attack. Null otherwise.
+  readied attack. Set `entry` to the creature's own entry that moves it
+  (only the Centaur Trooper's Trampling Charge so far): the move is that
+  entry's own, up to the creature's Speed, spending the entry's action and
+  its recharge, not the turn's movement; it provokes no Opportunity Attacks,
+  passes through creatures no bigger than one square, and once begun goes
+  on without your `after_hit`. Leave `dash`, `disengage` and `after_hit`
+  out with it. If it enters any creature's space, propose its effect next
+  with `follows_move` (above). Null otherwise.
 - `ready` — for `ready` only: `holder` (`{kind: "creature", subject_id}`
   for a creature you control, or null for the Sojourner's character),
   `squares` (as the GameMaster map labels them), `by` (`{kind, subject_id}`

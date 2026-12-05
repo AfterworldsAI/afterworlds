@@ -352,6 +352,13 @@ class RefineArea(_Update):
     #: ``token_id -> square`` for tokens placed coarsely in the area.
     placements: tuple[tuple[str, Square], ...] = ()
     light: bool | None = None
+    #: Which try this is (map generation doc: two, each with a fresh derived
+    #: seed). Recorded so the revision replays to the same squares.
+    attempt: int = Field(default=0, ge=0)
+    #: Give each coarsely placed token in the area that ``placements`` leaves
+    #: out a seeded square that keeps its coarse facts (a refinement Sojourn
+    #: makes on demand, where no story fact places them).
+    seed_placements: bool = False
 
 
 class PlaceToken(_Update):

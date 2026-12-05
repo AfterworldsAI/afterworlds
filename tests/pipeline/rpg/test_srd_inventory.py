@@ -219,7 +219,7 @@ def test_each_creature_entry_is_traceable_to_its_owning_component() -> None:
     assert all(r["component"] is not None for r in owners)
     admitted = sum(len(r["roster_admitted"]) for r in owners)
     off = sum(len(r["roster_off"]) for r in owners)
-    assert (admitted, admitted + off) == (389, 616)
+    assert (admitted, admitted + off) == (390, 616)
     assert len({r["record"] for r in owners if r["roster_admitted"]}) == 278
     assert sum(r["initiative"] == "admitted" for r in profiles) == 220
     snake = rows["animals.constrictor_snake/actions"]

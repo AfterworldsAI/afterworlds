@@ -180,6 +180,20 @@ def revisions(session: Session, map_id: UUID) -> list[Revision]:
     return [_revision(r) for r in rows]
 
 
+def current_revision(session: Session, map_id: UUID) -> int | None:
+    """The map's latest revision number in this session, staged ones
+    included; ``None`` for no such map."""
+    row = session.get(SpatialMapORM, str(map_id))
+    return None if row is None else row.revision
+
+
+def revision_hash(session: Session, map_id: UUID, revision: int) -> str | None:
+    """The content hash of revision *revision* of the map, staged ones
+    included; ``None`` when there is no such revision."""
+    row = session.get(SpatialMapRevisionORM, (str(map_id), revision))
+    return None if row is None else row.content_hash
+
+
 def stage_revision(
     session: Session,
     *,

@@ -170,7 +170,7 @@ from afterworlds.pipeline.rolling_summary import (
     RollingSummaryPassResult,
     RollingSummaryPassService,
 )
-from afterworlds.pipeline.rpg.movement import MoveOutcome
+from afterworlds.pipeline.rpg.movement import MoveIntent, MoveOutcome
 from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
 from afterworlds.pipeline.rpg.setup_writer import RpgSetupWriterService
 from afterworlds.pipeline.rpg.spatial_turn import (
@@ -180,6 +180,7 @@ from afterworlds.pipeline.rpg.spatial_turn import (
     SceneTurn,
     SpatialTurnService,
     happened,
+    hop_from,
     outcome_text,
     price_character,
 )
@@ -1190,15 +1191,20 @@ class OrchestratorService:
         writing_turn_request: WritingTurnRequest | None = None,
         story_start: bool = False,
         _scene: SceneTurn | None = None,
+        _route_resume: Delivery | None = None,
     ) -> OrchestrationResult:
-        # 3. Input Safety Preflight, conditional.
+        # 3. Input Safety Preflight, conditional. A chosen route's Turn adds
+        # no Sojourner prose: its input was checked on the announce Turn
+        # (15b-22), and a route option is a code-owned answer.
         input_safety: SafetyResult | None = None
         preflight_ctx = SafetyPolicyContext(
             eligible_writer_routes=binding.eligible_writer_routes,
             request_risk_signal=request_risk_signal,
             access_path=binding.access_path,
         )
-        if self._safety_policy.should_run_input_preflight(preflight_ctx):
+        if _route_resume is None and self._safety_policy.should_run_input_preflight(
+            preflight_ctx
+        ):
             try:
                 input_safety, ms = _timed(
                     lambda: self._safety_service.check(
@@ -1431,27 +1437,46 @@ class OrchestratorService:
                     _gm_map = self._spatial.gamemaster_map(_base)
                     _ready_check = self._spatial.ready_checker(_base)
                     _charge_read = self._spatial.charge_reader(_base)
-                try:
-                    adj_result, adj_ms = _timed(
-                        lambda: _adj_svc.adjudicate(
-                            ctx,
-                            session_state,
-                            sheet,
-                            _dice_svc,
-                            provider=ScopedProviderAdapter(
-                                binding.adapter,  # type: ignore[arg-type]
-                                sojourner_id,
-                            ),
-                            story_id=story_id,
-                            originating_turn_id=writer_turn_id,
-                            sequences=self._rpg_sequence_service is not None,
-                            triggers=triggers,
-                            creature_moves=_planner,
-                            gamemaster_map=_gm_map,
-                            ready_check=_ready_check,
-                            charge_read=_charge_read,
+                _route = _scene.route_choice if _scene is not None else None
+
+                def _adjudicate() -> AdjudicationPassResult:
+                    if _route is not None:
+                        # Issue #211 (ADR-015b 15b-47): the route is the
+                        # Sojourner's to choose first; nothing else resolves
+                        # this Turn, and no model is asked.
+                        return _adj_svc.ask_route(
+                            story_id, session_state, sheet, _dice_svc, _route.as_json()
                         )
+                    return _adj_svc.adjudicate(
+                        ctx,
+                        session_state,
+                        sheet,
+                        _dice_svc,
+                        provider=ScopedProviderAdapter(
+                            binding.adapter,  # type: ignore[arg-type]
+                            sojourner_id,
+                        ),
+                        story_id=story_id,
+                        originating_turn_id=writer_turn_id,
+                        sequences=self._rpg_sequence_service is not None,
+                        triggers=triggers,
+                        creature_moves=_planner,
+                        gamemaster_map=_gm_map,
+                        ready_check=_ready_check,
+                        charge_read=_charge_read,
                     )
+
+                if _route is not None and self._rpg_sequence_service is None:
+                    return self._pipeline_error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        "a route choice needs the action sequence service wired",
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                    )
+                try:
+                    adj_result, adj_ms = _timed(_adjudicate)
                     latency["rpg_adjudication"] = adj_ms
                 except ProviderRefusalError as exc:
                     return self._build_result(
@@ -1659,6 +1684,36 @@ class OrchestratorService:
                 input_safety_result=input_safety,
                 planner_result=planner_result,
             )
+        if (
+            _scene is not None
+            and _scene.route_choice is not None
+            and (adj_result is None or adj_result.sequence is None)
+        ):
+            # Issue #211 (15b-47): play waits for the route; it never goes on
+            # past an unasked choice.
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                "a route choice needs an in-play character with RPG adjudication"
+                " wired to ask it",
+                input_safety_result=input_safety,
+                planner_result=planner_result,
+            )
+        if _route_resume is not None and (
+            adj_result is None or rpg_session_id is None or rpg_character_id is None
+        ):
+            # The answered route sequence completes with this Turn's
+            # adjudication; without one it would wait forever.
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                "a chosen route needs an in-play character with RPG adjudication"
+                " wired to resolve it",
+                input_safety_result=input_safety,
+                planner_result=planner_result,
+            )
         if movement is not None and movement.fall is not None and not fall_recorded:
             # A fall never goes unrecorded: its damage and Prone need an
             # in-play character and the adjudication path to audit them.
@@ -1707,19 +1762,26 @@ class OrchestratorService:
                 rpg_play_status=rpg_play_status,
                 rpg_session_state=rpg_session_state,
                 story_start=story_start,
+                route_settled=_route_resume,
             )
             # Issue #211 M2b3c1: the GameMaster creatures' moves, each on the
             # map as the moves before it leave it, stage after the
             # Sojourner's own; their spend commits with the Turn's edges.
             plans = adj_result.creature_moves if adj_result is not None else ()
             if (
-                (movement is None and not plans)
-                or _scene is None
+                _scene is None
                 or persisted.disposition is not PipelineDisposition.DELIVERED
             ):
                 return persisted
+            if movement is None and not plans and not _scene.staged_first:
+                return persisted
             assert self._spatial is not None  # noqa: S101 — set with _scene
             try:
+                # Issue #211 acceptance 15: an area refined for this Turn's
+                # move is recorded ahead of it, even when no move follows.
+                self._spatial.stage_first(
+                    session, _scene, turn_id=writer_turn_id, node_id=node_id
+                )
                 if movement is not None:
                     moved = _encounter_move(_scene, movement)
                     if moved is not None and not _edges_committed(
@@ -1837,6 +1899,7 @@ class OrchestratorService:
         rpg_play_status: RpgPlayStatus | None = None,
         rpg_session_state: RpgSessionState | None = None,
         story_start: bool = False,
+        route_settled: Delivery | None = None,
     ) -> OrchestrationResult:
         """Writer, Output Safety, Extractor/Contradiction and the RPG delivery
         commits, inside the outer transaction: the shared delivery core of an
@@ -2759,6 +2822,12 @@ class OrchestratorService:
         ):
             sequences = self._rpg_sequence_service
             try:
+                if route_settled is not None:
+                    # Issue #211 (15b-47): the route sequence the Sojourner
+                    # answered completes first, its decision audited with
+                    # this Turn, so the move's own sequence can start.
+                    assert sequences is not None  # noqa: S101 — it was read
+                    sequences.complete(session, route_settled, writer_result.turn_id)
                 if delivery is not None and delivery.due is not None:
                     # Issue #211 M2b3: a later pause's Turn completes nothing;
                     # it checkpoints below, after its effects apply.
@@ -3561,6 +3630,19 @@ class OrchestratorService:
                 f"context assembly failed: {exc}",
                 planner_skipped=True,
             )
+        if delivery.route is not None:
+            return self._resume_route(
+                ctx,
+                story_id,
+                node_id,
+                sojourner_id,
+                intent_result,
+                binding,
+                latency,
+                turn_start,
+                request_risk_signal,
+                delivery,
+            )
         # ADR-015b 15b-50: what a checkpoint already narrated and applied is
         # neither narrated nor applied again.
         delivered = delivery.delivered
@@ -3776,6 +3858,73 @@ class OrchestratorService:
         self._maybe_ingest_retrieval_memory(result, story_id, StoryMode.RPG)
         return result
 
+    def _resume_route(
+        self,
+        ctx: AssembledContext,
+        story_id: UUID,
+        node_id: UUID,
+        sojourner_id: UUID,
+        intent_result: IntentClassificationResult,
+        binding: TurnProviderBinding,
+        latency: dict[str, int],
+        turn_start: float,
+        request_risk_signal: bool,
+        delivery: Delivery,
+    ) -> OrchestrationResult:
+        """Issue #211 (ADR-015b 15b-47): the Turn after the Sojourner chose
+        which way a move into a sketched area goes. The move is then played
+        exactly as a drawn route would be: the Planner, the move, its
+        Opportunity Attacks and the GameMaster's adjudication run against
+        the map and the mover as they now stand, and the answered route
+        sequence completes with this Turn."""
+        from afterworlds.pipeline.rpg.route_choice import RouteChoice
+
+        assert delivery.route is not None  # noqa: S101 — the caller checked
+        if self._spatial is None:
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                "a chosen route needs the mapper wired",
+                planner_skipped=True,
+            )
+        stored, option_id = delivery.route
+        try:
+            scene = self._spatial.prepare_chosen(
+                story_id, RouteChoice.from_json(stored), option_id
+            )
+        except RouteRefused as exc:
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                f"spatial route refused: {exc.reason}",
+                planner_skipped=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                f"spatial consult failed: {exc}",
+                planner_skipped=True,
+            )
+        ctx.pass_forward_ledger.add("spatial_scene", scene.planner_text())
+        return self._run_narrative(
+            ctx,
+            story_id,
+            node_id,
+            sojourner_id,
+            intent_result,
+            binding,
+            latency,
+            turn_start,
+            request_risk_signal,
+            StoryMode.RPG,
+            _scene=scene,
+            _route_resume=delivery,
+        )
+
     def _creature_rest(self, story_id: UUID, delivery: Any) -> _CreatureRest | None:
         """What became of a GameMaster creature's move that stopped for the
         Sojourner's Opportunity Attack (issue #211 M2b3c2, ADR-015b 15b-45)
@@ -3793,22 +3942,40 @@ class OrchestratorService:
         the map changed) ends the move where it stands, as does the
         GameMaster's ``stop``."""
         records = delivery.records
-        index = next(
+
+        def move_before(i: int) -> int | None:
+            # The paused move is just before its offer, or, for a committed
+            # move that entered creatures, just before the effect on them
+            # (issue #211 M2c3).
+            for at in (i - 1, i - 2):
+                if at < 0:
+                    return None
+                moved = records[at].creature_move
+                if moved is not None:
+                    reaction = records[i].reaction
+                    return (
+                        at
+                        if reaction is not None
+                        and moved.paused_by == reaction.trigger_id
+                        else None
+                    )
+            return None
+
+        found = next(
             (
-                i
+                (i, at)
                 for i in range(len(records) - 1, 0, -1)
                 if records[i].reaction is not None
-                and records[i - 1].creature_move is not None
-                and records[i - 1].creature_move.paused_by
-                == records[i].reaction.trigger_id
+                and (at := move_before(i)) is not None
             ),
             None,
         )
-        if index is None or index < delivery.delivered:
+        if found is None or found[0] < delivery.delivered:
             return None
         from afterworlds.models.dnd5e_state import SubjectReference
 
-        offer, moved = records[index], records[index - 1].creature_move
+        index, moved_at = found
+        offer, moved = records[index], records[moved_at].creature_move
         assert offer.reaction is not None and moved is not None  # noqa: S101
         mover = SubjectReference(kind="creature", subject_id=moved.mover.subject_id)
         if self._spatial is None:
@@ -3864,10 +4031,16 @@ class OrchestratorService:
         spent = coordination.spent_ft(read.document, mover)
         if spent is None:
             raise RuntimeError("the paused creature move left the encounter")
+        # A committed entry's rest goes on from what its own movement has
+        # spent, none of the turn's (issue #211 M2c3).
+        own = moved.movement_spent_ft if moved.entry is not None else spent
         # Dash and Disengage, taken with the first leg, are in the encounter
         # state and last the rest of the creature's turn.
         selection = CreatureMoveSelection(
-            mover=moved.mover, route=moved.ahead, aware_of=moved.aware_of
+            mover=moved.mover,
+            route=moved.ahead,
+            aware_of=moved.aware_of,
+            entry=moved.entry,
         )
         reactor = SubjectReference(
             kind="character", subject_id=prepared.sheet.subject_id
@@ -3876,7 +4049,7 @@ class OrchestratorService:
             plan = self._spatial.creature_planner(base)(
                 selection,
                 creature,
-                spent,
+                own,
                 read.document,
                 (),
                 exempt=frozenset({reactor}),
@@ -3884,7 +4057,15 @@ class OrchestratorService:
             )
         except AdjudicationRefusal:
             return stays
-        if plan.pause is not None:
+        trampled = set(moved.entered)
+        if plan.pause is not None or any(
+            t.token_id not in trampled for t in plan.entered
+        ):
+            # Interim (M2c3): the rest of a committed move that would enter a
+            # creature has no dice on this sequence for its effect, so the
+            # move ends where it stands. The first leg refuses such a route.
+            # One the first leg already entered was targeted once, as the
+            # entry says, so the rest may pass through it again.
             return stays
         text = self._spatial.creature_moves_text((plan,))
         return _CreatureRest(
@@ -3892,7 +4073,7 @@ class OrchestratorService:
             text,
             EncounterMove(
                 mover,
-                plan.outcome.movement_spent_ft,
+                0 if moved.entry is not None else plan.outcome.movement_spent_ft,
                 spent,
                 tuple(label(sq) for sq in plan.outcome.travelled),
             ),
@@ -3926,29 +4107,60 @@ class OrchestratorService:
         mover can't reach from there (``_Rest.paused``)."""
         from dataclasses import replace
 
+        from afterworlds.mapper.coords import parse as _parse_square
+
         continuation = delivery.continuation
         if continuation is None:
             return None
         due = delivery.due
         squares, stop = continuation.remaining(delivery.stopped_by)
-        if len(squares) < 2 or (stop == 0 and due is None):
+        # A move on into a sketched area (issue #211) still steps through the
+        # way when the Sojourner keeps going from its last square.
+        hop = hop_from(continuation.hop) if stop is None and due is None else None
+        # A later pause on the route's last square still has the step
+        # through the way ahead of it, though no square is left to walk.
+        ahead_of_due = due is not None and continuation.hop is not None
+        if (len(squares) < 2 and hop is None and not ahead_of_due) or (
+            stop == 0 and due is None
+        ):
             if due is not None:
                 raise RuntimeError("the paused move has no route past its pause")
             return _Rest((), None, frozenset(), None)
         if self._spatial is None:
             raise RuntimeError("no spatial service is wired")
-        scene = self._spatial.prepare(
-            story_id,
-            "",
-            DrawnRoute(
-                squares=squares,
-                dash=continuation.dash,
-                disengage=continuation.disengage,
-            ),
-        )
+        if len(squares) < 2:
+            scene = self._spatial.prepare(story_id, "")
+            if scene is not None and scene.mover is not None:
+                token = scene.truth.token(scene.mover.profile.token_id)
+                if token is None or token.square != _parse_square(squares[0]):
+                    raise RuntimeError("the paused mover is no longer at its pause")
+                scene = replace(
+                    scene,
+                    intent=MoveIntent(
+                        route=(token.square,),
+                        dash=continuation.dash,
+                        disengage=continuation.disengage,
+                    ),
+                )
+        else:
+            scene = self._spatial.prepare(
+                story_id,
+                "",
+                DrawnRoute(
+                    squares=squares,
+                    dash=continuation.dash,
+                    disengage=continuation.disengage,
+                ),
+            )
         if scene is None or scene.mover is None or scene.intent is None:
             raise RuntimeError("the paused move's map or mover is gone")
         base_mover = scene.mover
+        # The rest goes on through the way only when the Sojourner keeps
+        # going (``hop``), but every walk of it passes the route's last square
+        # on that way, so a square only passed there (an ally's) is passed.
+        through = hop_from(continuation.hop)
+        if through is not None:
+            scene = replace(scene, intent=replace(scene.intent, coarse_hop=through))
         prepared = delivery.prepared
         paused_step = continuation.step_of(continuation.paused_by)
         if paused_step is None:
@@ -3983,21 +4195,53 @@ class OrchestratorService:
                 raise RuntimeError("the move paused again at no trigger of its own")
             walked: tuple[tuple[SceneTurn, MoveOutcome], ...] = ()
             here, carried, moved_ft = scene, continuation.carried, 0
+            ahead = hop_from(continuation.hop)
             if stop:
-                walked, left, carried, _ = self._spatial.walk_on(
+                walked, left, carried, reached = self._spatial.walk_on(
                     scene,
                     ((mover_after(paused_step), stop, due),),
                     carried,
                 )
-                if left != stop + 1 or not walked:
+                came = bool(walked) and happened(due, stop, left, reached)
+                if (
+                    not came
+                    and ahead is not None
+                    and walked
+                    and stop == len(squares) - 1
+                    and left == stop
+                    and walked[-1][1].final_square == _parse_square(squares[stop])
+                    and self._spatial.could_step_through(*walked[-1], ahead)
+                ):
+                    # The pause is on the route's last square, the step
+                    # through the way still ahead: the mover leaves it only
+                    # by that step, taken after the decision, so the attack
+                    # against it comes if the step could be taken.
+                    came = True
+                waits = stop
+                if not came and walked:
+                    # The pause is on a square the mover only passes (an
+                    # ally's): it waits on the last square before it where
+                    # it fits, as a first pause there does.
+                    before = self._spatial.waits_before(
+                        scene, walked[-1], stop, due, ahead
+                    )
+                    if before is not None:
+                        came, waits = True, before
+                if not came:
                     raise RuntimeError(
                         "the paused move no longer reaches the attack it paused at"
                     )
                 here = self._spatial.scene_after(*walked[-1])
                 moved_ft = sum(o.movement_spent_ft for _, o in walked)
+                due_step = continuation.paused_at + waits
             paused = replace(
                 continuation, paused_at=due_step, paused_by=due, carried=carried
             )
+            # The move walks only to this pause, but the triggers past it
+            # are judged on the whole rest, the step through the way
+            # included, so an attack there isn't wrongly lapsed.
+            if ahead is not None and here.intent is not None:
+                here = replace(here, intent=replace(here.intent, coarse_hop=ahead))
             unreached = self._spatial.unreached(
                 here,
                 paused,
@@ -5233,7 +5477,7 @@ class OrchestratorService:
                 document, step = coordination.record_move(
                     document,
                     SubjectReference(kind=mover.kind, subject_id=mover.subject_id),
-                    record.creature_move.movement_spent_ft,
+                    record.creature_move.turn_movement_ft,
                     record.creature_move.travelled,
                 )
                 edges.append(step)

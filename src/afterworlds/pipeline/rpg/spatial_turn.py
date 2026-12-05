@@ -31,6 +31,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -38,6 +39,7 @@ from sqlalchemy.orm import Session
 from afterworlds.mapper import coords, store
 from afterworlds.mapper.models import (
     MapRecord,
+    RefineArea,
     Revision,
     SetFeatureState,
     Snapshot,
@@ -46,7 +48,13 @@ from afterworlds.mapper.models import (
     Token,
     token_squares,
 )
-from afterworlds.mapper.updates import apply_all
+from afterworlds.mapper.updates import (
+    MAP_MOVED_ON,
+    UpdateRefused,
+    apply_all,
+    content_hash,
+    footprint_free,
+)
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
 from afterworlds.models.dnd5e_state import (
     ReadiedAction,
@@ -59,8 +67,10 @@ from afterworlds.models.rpg import (
     ReadySelection,
     SubjectRef,
 )
+from afterworlds.pipeline.rpg import committed
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.charges import straight_toward_ft
+from afterworlds.pipeline.rpg.coarse_fallback import NO_WAY, NOT_PLACED, _place
 from afterworlds.pipeline.rpg.creature_moves import (
     CharacterPause,
     CreatureMovePlan,
@@ -80,16 +90,24 @@ from afterworlds.pipeline.rpg.economy import move_benefits
 from afterworlds.pipeline.rpg.movement import (
     DOOR_SHUT_PREFIX,
     EFFECT_HELD,
+    HOUSE_RULE_SQUEEZING,
     NOT_AT_START,
     NOT_YOURS,
+    OUT_OF_MOVEMENT,
     OVER_BUDGET,
     STALE,
+    CoarseHop,
+    Consequence,
     MoveIntent,
     MovementRules,
     MoveOutcome,
     MoverProfile,
     Preview,
+    WordsRoute,
     allowance,
+    can_cross,
+    crossing_ft,
+    crossing_stop,
     explored_after,
     load_rules,
     lookup_from_index,
@@ -100,15 +118,18 @@ from afterworlds.pipeline.rpg.movement import (
     resolve,
     route_from_words,
     route_through,
+    squeezes_through,
     steps_through,
     under_conditions,
     walk,
+    way_fits,
 )
 from afterworlds.pipeline.rpg.reactions import (
     READY_PREFIX,
     OpportunityTrigger,
     can_shut,
     creature_tokens,
+    eligible_reaches,
     entries_into,
     gap_ft,
     in_order,
@@ -118,6 +139,14 @@ from afterworlds.pipeline.rpg.reactions import (
     sees_at,
     trigger_id,
 )
+from afterworlds.pipeline.rpg.route_choice import (
+    Refiner,
+    RouteChoice,
+    coarse_ways,
+    known_ways,
+    named_ways,
+)
+from afterworlds.pipeline.rpg.route_choice import refine as _refine_twice
 from afterworlds.pipeline.rpg.steps import MoveContinuation
 from afterworlds.services.dnd5e_state.coordination import EdgeRefused, spent_ft
 from afterworlds.services.dnd5e_state.turn import (
@@ -171,6 +200,12 @@ SubjectLoader = Callable[[UUID, SubjectRef], TurnSubject]
 
 #: A move refused because the Initiative order says another combatant acts.
 NOT_YOUR_TURN = "it isn't your turn in the Initiative order"
+#: Player-safe reasons a move from a sketched area is held (issue #211).
+UNDRAWN_HERE = "the area you're in won't draw yet, so a move from it can't be priced"
+ONE_SKETCH_AT_A_TIME = (
+    "the area you're in was only just drawn; step into the next sketched "
+    "area as a move of its own"
+)
 
 
 class RouteRefused(Exception):
@@ -196,6 +231,13 @@ class SceneTurn:
     #: The movement the mover had spent in its active encounter turn when
     #: the Turn read it, or ``None`` outside an encounter (15b-48).
     spent_ft: int | None = None
+    #: A move into a sketched area the coarse facts leave open: the
+    #: Sojourner chooses the way before anything resolves (15b-47).
+    route_choice: RouteChoice | None = None
+    #: Updates staged on *before* ahead of the move (an area refined on
+    #: demand), so *revision* is the revision after them, in memory.
+    staged_first: tuple[SpatialUpdate, ...] = ()
+    before: Revision | None = None
 
     @property
     def mover_subject(self) -> SubjectReference | None:
@@ -223,10 +265,16 @@ class SceneTurn:
                 if on
             ]
             extra = f", with {' and '.join(how)}" if how else ""
+            hop = self.intent.coarse_hop
+            into = (
+                f", then through {hop.via} into {hop.area}" if hop is not None else ""
+            )
             lines.append(
                 f"Intended move ({self.intent.source}): {self.mover.profile.token_id}"
-                f" along {route}{extra}"
+                f" along {route}{into}{extra}"
             )
+        if self.route_choice is not None:
+            lines.append(f"Route note: {self.route_choice.text()}")
         lines.extend(f"Route note: {w}" for w in self.warnings)
         return "\n".join(lines)
 
@@ -247,9 +295,11 @@ class SpatialTurnService:
         clock: Callable[[], datetime] | None = None,
         coordination_reader: CoordinationReader | None = None,
         subject_loader: SubjectLoader | None = None,
+        refiner: Refiner | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._mover_resolver = mover_resolver
+        self._refiner: Refiner = refiner or _refine_twice
         self._clock = clock or (lambda: datetime.now(UTC))
         self._coordination_reader = coordination_reader
         self._subject_loader = subject_loader
@@ -349,11 +399,18 @@ class SpatialTurnService:
             # is told, and nothing moves.
             note = (NOT_YOUR_TURN,) if _MOVE_VERBS.search(user_input) else ()
             return SceneTurn(record, revision, player, text, mover, None, note)
+        token = player.token(mover.profile.token_id)
+        if token is not None and token.square is None and drawn is None:
+            if not _MOVE_VERBS.search(user_input):
+                return SceneTurn(record, revision, player, text, mover, None)
+            return self._from_sketch(record, revision, user_input, mover, spent)
         words = (
             route_from_words(user_input, player, mover.profile, mover.rules)
             if _MOVE_VERBS.search(user_input)
             else None
         )
+        if drawn is None and words is not None and words.area is not None:
+            return self._into_area(record, revision, player, text, mover, spent, words)
         warnings: list[str] = []
         intent: MoveIntent | None = None
         if drawn is not None:
@@ -373,6 +430,220 @@ class SpatialTurnService:
             )
         return SceneTurn(
             record, revision, player, text, mover, intent, tuple(warnings), spent
+        )
+
+    def _from_sketch(
+        self,
+        record: MapRecord,
+        revision: Revision,
+        user_input: str,
+        mover: Mover,
+        spent: int | None,
+    ) -> SceneTurn:
+        """A move by a mover placed only in a sketched area (after a coarse
+        step into it, issue #211 acceptance 15): its area is refined on
+        demand first, twice at most, which gives it a square, and the
+        refinement stages ahead of the move. A move that names another
+        sketched area, or an area that won't refine, is held with a note."""
+        truth = revision.snapshot
+        placement = next(
+            (
+                p
+                for p in truth.coarse.placements
+                if p.token_id == mover.profile.token_id
+            ),
+            None,
+        )
+        zones = {z.zone_id: z.area_id for z in truth.coarse.zones}
+        area = (
+            truth.area(zones[placement.zone_id])
+            if placement is not None and placement.zone_id in zones
+            else None
+        )
+        player = player_snapshot(truth)
+        text = text_view(player, label=record.label)
+        if area is None:
+            return SceneTurn(
+                record, revision, player, text, mover, None, (NOT_PLACED,), spent
+            )
+        base = revision.revision
+        update = RefineArea(base_revision=base, area=area.area_id, seed_placements=True)
+        refined, used, _ = self._refiner(truth, update, record.seed)
+        if refined is None or used is None:
+            return SceneTurn(
+                record, revision, player, text, mover, None, (UNDRAWN_HERE,), spent
+            )
+        after = revision.model_copy(
+            update={"revision": base + 1, "parent_revision": base, "snapshot": refined}
+        )
+        known = player_snapshot(refined)
+        words = route_from_words(user_input, known, mover.profile, mover.rules)
+        notes: tuple[str, ...] = ()
+        intent: MoveIntent | None = None
+        if words is not None and words.area is not None:
+            notes = (ONE_SKETCH_AT_A_TIME,)
+        elif words is not None and len(words.route) > 1:
+            intent = MoveIntent(
+                route=words.route,
+                dash=words.dash,
+                disengage=words.disengage,
+                source="words",
+            )
+        return SceneTurn(
+            record,
+            after,
+            known,
+            text_view(known, label=record.label),
+            mover,
+            intent,
+            notes,
+            spent,
+            staged_first=(used,),
+            before=revision,
+        )
+
+    def _into_area(
+        self,
+        record: MapRecord,
+        revision: Revision,
+        player: Snapshot,
+        text: str,
+        mover: Mover,
+        spent: int | None,
+        words: WordsRoute,
+    ) -> SceneTurn:
+        """A move named into a sketched area (issue #211, acceptance 8 and
+        15): refine it on demand, twice at most; the refinement stages ahead
+        of the move. After two refusals, the coarse facts settle the move,
+        hold it, or leave the way to the Sojourner (15b-47)."""
+        truth = revision.snapshot
+        assert words.area is not None  # noqa: S101 — the caller checked
+        area = truth.area(words.area)
+        assert area is not None  # noqa: S101 — named from the player view
+        base = revision.revision
+        update = RefineArea(base_revision=base, area=area.area_id, seed_placements=True)
+        refined, used, _ = self._refiner(truth, update, record.seed)
+        if refined is not None and used is not None:
+            after = revision.model_copy(
+                update={
+                    "revision": base + 1,
+                    "parent_revision": base,
+                    "snapshot": refined,
+                }
+            )
+            known = player_snapshot(refined)
+            here = known.area_at(words.route[-1])
+            ways = (
+                named_ways(known_ways(known, here.area_id, area.area_id), words.ways)
+                if here is not None
+                else []
+            )
+            # The square across a way is seen as the mover steps through it.
+            known = _seeing(known, refined, [far for _, _, far in ways])
+            best: tuple[int, tuple[Square, ...]] | None = None
+            for _, near, far in ways:
+                leg = route_through(
+                    known, mover.profile, mover.rules, words.route, near
+                )
+                route = (*words.route, *leg, far)
+                w = walk(
+                    known,
+                    known,
+                    mover.profile,
+                    mover.rules,
+                    MoveIntent(route=route, dash=words.dash),
+                )
+                cost = w.cost_ft if w.refused is None else 1 << 30
+                if best is None or cost < best[0]:
+                    best = (cost, route)
+            intent = (
+                MoveIntent(
+                    route=best[1],
+                    dash=words.dash,
+                    disengage=words.disengage,
+                    source="words",
+                )
+                if best is not None
+                else None
+            )
+            notes = () if intent is not None else (NO_WAY,)
+            return SceneTurn(
+                record,
+                after,
+                known,
+                text_view(known, label=record.label),
+                mover,
+                intent,
+                notes,
+                spent,
+                staged_first=(used,),
+                before=revision,
+            )
+        settled = coarse_ways(
+            player,
+            mover.profile,
+            mover.rules,
+            words.route,
+            area,
+            dash=words.dash,
+            disengage=words.disengage,
+            source="words",
+            revision=base,
+            map_id=str(record.map_id),
+            reaches=self._reaches(record.story_id, player),
+            named=words.ways,
+        )
+        return SceneTurn(
+            record,
+            revision,
+            player,
+            text,
+            mover,
+            settled.intent,
+            (settled.held,) if settled.held is not None else (),
+            spent,
+            route_choice=settled.choice,
+        )
+
+    def prepare_chosen(
+        self, story_id: UUID, choice: RouteChoice, option_id: str
+    ) -> SceneTurn:
+        """The Turn that resolves a route the Sojourner chose (15b-47): the
+        chosen candidate as the intended move, on the map it was asked on.
+        Raises :class:`RouteRefused` when the map moved on since, or the
+        option is not one offered."""
+        scene = self._scene(story_id)
+        if scene is None:
+            raise RouteRefused(STALE)
+        record, revision = scene
+        # Revisions count within one map: the choice holds for the map it
+        # was asked on, at the revision it was asked at, and no other.
+        if choice.map_id != str(record.map_id) or revision.revision != choice.revision:
+            raise RouteRefused(STALE)
+        candidate = choice.candidate(option_id)
+        if candidate is None:
+            raise RouteRefused("that route was not one offered")
+        truth = revision.snapshot
+        player = player_snapshot(truth)
+        mover, spent, its_turn = self._priced(
+            story_id, self._mover_resolver(story_id, truth)
+        )
+        if mover is None:
+            raise RouteRefused(NOT_YOURS)
+        if not its_turn:
+            raise RouteRefused(NOT_YOUR_TURN)
+        intent = candidate.intent(
+            dash=choice.dash, disengage=choice.disengage, source="chosen"
+        )
+        return SceneTurn(
+            record,
+            revision,
+            player,
+            text_view(player, label=record.label),
+            mover,
+            intent,
+            (),
+            spent,
         )
 
     def check(self, story_id: UUID, drawn: DrawnRoute) -> tuple[MoveIntent, Preview]:
@@ -424,6 +695,29 @@ class SpatialTurnService:
 
     # -- adjudication and staging ----------------------------------------------
 
+    def _reaches(
+        self, story_id: UUID, player: Snapshot
+    ) -> dict[str, tuple[int, ...]] | None:
+        """The Opportunity Attack reaches, in feet, of each creature in the
+        encounter that the Sojourner sees, by token, for comparing ways into
+        a sketched area; ``None`` outside an encounter or with no reader."""
+        if self._coordination_reader is None or self._subject_loader is None:
+            return None
+        document = self._coordination_reader(story_id)
+        if document.encounter is None:
+            return None
+        order = {e.subject for e in document.encounter.order}
+        out: dict[str, tuple[int, ...]] = {}
+        for token_id, ref in creature_tokens(player).items():
+            if ref not in order:
+                continue
+            read = self._subject_loader(
+                story_id, SubjectRef(kind="creature", subject_id=ref.subject_id)
+            )
+            if isinstance(read, TurnCreature):
+                out[token_id] = tuple(sorted(set(eligible_reaches(read))))
+        return out
+
     def opportunities(self, scene: SceneTurn) -> tuple[OpportunityTrigger, ...]:
         """The Opportunity Attacks the intended move triggers (issue #211
         M2b, ADR-015b 15b-42), checked in code before any die: the move's
@@ -444,7 +738,27 @@ class SpatialTurnService:
             scene.mover.rules,
             scene.intent,
         )
-        if w.refused is not None or len(travelled) < 2:
+        hop = scene.intent.coarse_hop
+        # A move on into a sketched area leaves the last square's reach as it
+        # steps through the way (issue #211, acceptance 15), even from a
+        # square beside the way, where no square is walked first.
+        leaving = (
+            (*travelled, hop.crossing)
+            if hop is not None
+            and hop.passable
+            and w.refused is None
+            and w.stopped_by is None
+            and travelled[-1] == scene.intent.route[-1]
+            and can_cross(
+                scene.mover.profile,
+                scene.mover.rules,
+                w.cost_ft,
+                dash=scene.intent.dash,
+                fits=way_fits(scene.truth, hop.via),
+            )
+            else travelled
+        )
+        if w.refused is not None or len(leaving) < 2:
             return ()
         story_id = scene.record.story_id
         document = self._coordination_reader(story_id)
@@ -479,7 +793,7 @@ class SpatialTurnService:
             scene.truth,
             mover_token=scene.mover.profile.token_id,
             mover=mover,
-            travelled=travelled,
+            travelled=leaving,
             disengage=scene.intent.disengage,
             document=document,
             creatures=creatures,
@@ -497,6 +811,10 @@ class SpatialTurnService:
             creatures=creatures,
             opened=opened,
         )
+        if leaving is not travelled:
+            # A step through an open way follows the route's last square, so
+            # a Ready there can still stop the move (Codex round 3).
+            readied = tuple(replace(t, last=False) for t in readied)
         triggers = in_order(attacks + readied, document)
         doors = {t.reactor for t in triggers if t.door_id is not None}
         if doors and any(t.door_id is None or t.reactor not in doors for t in triggers):
@@ -571,7 +889,37 @@ class SpatialTurnService:
                 else f"{DOOR_SHUT_PREFIX}{stop.trigger_id}"
             )
             stop = None if stop.last else (stop.step, why)
-        return resolve(
+        hop = scene.intent.coarse_hop
+        ends_at: str | None = None
+        if hop is not None:
+            w, travelled = planned(
+                scene.truth,
+                scene.player,
+                scene.mover.profile,
+                scene.mover.rules,
+                scene.intent,
+            )
+            last = len(travelled) - 1
+            if stop is not None and stop[0] >= last:
+                # Stopped as it would step through the way: it stays on the
+                # route's last square.
+                ends_at = stop[1]
+                stop = None
+            if stop is None and w.refused is None and w.stopped_by is None:
+                kept_by = ends_at or crossing_stop(
+                    scene.truth,
+                    scene.mover.profile,
+                    scene.mover.rules,
+                    hop,
+                    w.cost_ft,
+                    dash=scene.intent.dash,
+                )
+                if kept_by and last > 0 and not _holds(scene, travelled[-1]):
+                    # Its last square was only passed on the way through (an
+                    # ally's): kept from the way, the mover stops on the last
+                    # square before it where it fits, as on the grid.
+                    stop, ends_at, on_entry = (last - 1, kept_by), None, False
+        outcome = resolve(
             scene.truth,
             scene.player,
             scene.mover.profile,
@@ -582,6 +930,130 @@ class SpatialTurnService:
             revision=scene.revision.revision,
             stop=stop,
             on_entry=on_entry,
+        )
+        if hop is None or outcome.status != "completed":
+            return outcome
+        if ends_at is not None:
+            return replace(outcome, status="stopped", stopped_by=ends_at)
+        return self._through(scene, outcome)
+
+    def waits_before(
+        self,
+        scene: SceneTurn,
+        walked: tuple[SceneTurn, MoveOutcome],
+        stop: int,
+        trigger_id: str,
+        hop: CoarseHop | None,
+    ) -> int | None:
+        """Where a rest's walk to a later pause at *stop* (an index on
+        *scene*'s route) waits for the decision when the mover can't end on
+        that square, another creature's space it only passes: the index of
+        the square *walked* left it on, the last before it where it fits, as
+        a pause on the grid ends there. ``None`` unless the mover, as it
+        stands there, could still reach the trigger: enter the square for a
+        Ready, and for an Opportunity Attack leave it, through *hop*'s way
+        when it is the route's last square (issue #211)."""
+        leg, outcome = walked
+        assert scene.intent is not None and leg.mover is not None  # noqa: S101
+        route = scene.intent.route
+        k = _steps_along(route, outcome.travelled)
+        if k >= stop or route[k] != outcome.final_square:
+            return None
+        here = self.scene_after(leg, outcome)
+        if _holds(here, route[stop]):
+            return None  # it could have waited there: something else kept it
+        mover = leg.mover
+        profile = replace(
+            mover.profile,
+            spent_ft=mover.profile.spent_ft + outcome.movement_spent_ft,
+        )
+        ready = trigger_id.startswith(READY_PREFIX)
+        through = not ready and stop == len(route) - 1
+        if through and hop is None:
+            return None
+        intent = replace(
+            scene.intent,
+            route=route[k : stop + 1] if ready else route[k : stop + 2],
+            coarse_hop=hop if through else None,
+        )
+        w = walk(
+            here.truth, here.player, profile, mover.rules, intent, check_end=through
+        )
+        if w.refused is not None or w.stopped_by is not None:
+            return None
+        if through:
+            assert hop is not None  # noqa: S101 — checked above
+            if crossing_stop(
+                here.truth, profile, mover.rules, hop, w.cost_ft, dash=intent.dash
+            ):
+                return None
+        return k
+
+    @classmethod
+    def could_step_through(
+        cls, scene: SceneTurn, outcome: MoveOutcome, hop: CoarseHop
+    ) -> bool:
+        """Whether the mover, as *outcome* leaves it on a route's last
+        square, could go on through *hop*'s way: the way open and the
+        movement left for the step. Nothing is crossed (issue #211)."""
+        assert scene.intent is not None  # noqa: S101 — a move's scene
+        ahead = replace(scene, intent=replace(scene.intent, coarse_hop=hop))
+        return cls._through(ahead, outcome).status == "completed"
+
+    @staticmethod
+    def _through(scene: SceneTurn, outcome: MoveOutcome) -> MoveOutcome:
+        """A completed route's coarse hop (issue #211): through the way into
+        the area's zone, or stopped at a way that is shut."""
+        assert scene.intent is not None and scene.intent.coarse_hop is not None
+        hop = scene.intent.coarse_hop
+        truth = scene.truth
+        way = truth.feature(hop.via)
+        label = way.label if way is not None and way.label else hop.via
+        assert scene.mover is not None  # noqa: S101 — the move was just walked
+        profile, rules = scene.mover.profile, scene.mover.rules
+        # The step through the way is a step like any other: it costs
+        # movement (more to squeeze through a way built for a smaller
+        # creature), and with too little left the mover stays beside the way.
+        why = crossing_stop(
+            truth, profile, rules, hop, outcome.movement_spent_ft, dash=outcome.dash
+        )
+        if why is not None:
+            return replace(outcome, status="stopped", stopped_by=why)
+        fits = way.fits if way is not None else None
+        step_ft = crossing_ft(profile, rules, fits)
+        assert step_ft is not None  # noqa: S101 — crossing_stop checked it
+        squeezing = squeezes_through(profile, fits)
+        token = truth.token(outcome.token_id)
+        area = truth.area(hop.area)
+        assert token is not None  # noqa: S101 — the move just walked it
+        bare = token.model_copy(update={"square": None})
+        return replace(
+            outcome,
+            movement_spent_ft=outcome.movement_spent_ft + step_ft,
+            distance_ft=outcome.distance_ft + rules.square_ft,
+            updates=(
+                *outcome.updates,
+                *_place(
+                    bare,
+                    hop.zone,
+                    # Just inside the way: a later refinement keeps the
+                    # mover beside it, so it gains no movement unpriced.
+                    hop.via,
+                    f"just inside, by the {label}",
+                    scene.revision.revision,
+                ),
+            ),
+            entered=area.label if area is not None else hop.area,
+            # Squeezed through the way as its last step, as on the grid.
+            squeezing=squeezing,
+            consequences=(
+                (
+                    *outcome.consequences,
+                    Consequence(kind="squeezing", detail=HOUSE_RULE_SQUEEZING),
+                )
+                if squeezing and not outcome.squeezing
+                else outcome.consequences
+            ),
         )
 
     @staticmethod
@@ -633,6 +1105,7 @@ class SpatialTurnService:
             disengage=scene.intent.disengage,
             paused_by=paused.trigger_id,
             carried=_pair(carried),
+            hop=hop_data(scene.intent.coarse_hop),
         )
 
     def walk_on(
@@ -671,6 +1144,9 @@ class SpatialTurnService:
         assert scene.intent is not None  # noqa: S101 — the caller prepared it
         intent = scene.intent
         route = intent.route
+        # A move on into a sketched area that runs to its end steps through
+        # the way last (issue #211), even when only the last square is left.
+        hop_last = intent.coarse_hop is not None and bool(legs) and legs[-1][1] is None
         spent = 0
         offset = 0
         left = 0
@@ -679,7 +1155,7 @@ class SpatialTurnService:
         current = scene
         for mover, end, why in legs:
             leg_route = route[offset:]
-            if len(leg_route) < 2:
+            if len(leg_route) < 2 and not (hop_last and leg_route):
                 break
             stop = None if end is None else end - offset
             if stop is not None and stop >= len(leg_route) - 1:
@@ -691,6 +1167,16 @@ class SpatialTurnService:
                 intent=replace(intent, route=leg_route, carried=carried),
             )
             outcome = rest_of_move(leg, None if stop is None else (stop, why))
+            if (
+                not hop_last
+                and outcome is not None
+                and outcome.status == "completed"
+                and not _holds(leg, outcome.final_square)
+            ):
+                # A leg to the route's last square, passed only on the way
+                # through the way (an ally's), ends on the last square before
+                # it where the mover fits, as a stop on the grid does.
+                outcome = rest_of_move(leg, (len(outcome.travelled) - 2, why))
             if outcome is not None and outcome.status == "refused" and not out:
                 # The Sojourner chose to keep going and the mover can't take
                 # even the first step (issue #211 M2c: a door shut across the
@@ -751,9 +1237,66 @@ class SpatialTurnService:
                 out.append((leg, replace(outcome, status="stopped", stopped_by=cannot)))
                 break
             out.append((leg, outcome))
-            left = offset + stop + 1
+            # An Opportunity Attack came as the mover left the square; a
+            # Ready as it entered, so the next leg says whether it leaves.
+            left = offset + stop + (0 if why.startswith(READY_PREFIX) else 1)
             reached = offset + stop
             offset += stop
+        if hop_last and out:
+            leg, outcome = out[-1]
+            if outcome.status == "completed" and outcome.final_square == route[-1]:
+                # The step through is priced on the mover as the last leg
+                # has it: a hit on the route's last square (a leg ending
+                # there) changes the mover before it steps through.
+                before = spent - outcome.movement_spent_ft
+
+                def at_the_way(mover: Mover) -> SceneTurn:
+                    profile = mover.profile
+                    return replace(
+                        leg,
+                        mover=replace(
+                            mover,
+                            profile=replace(
+                                profile, spent_ft=profile.spent_ft + before
+                            ),
+                        ),
+                    )
+
+                last = legs[-1][0]
+                out[-1] = (leg, self._through(at_the_way(last), outcome))
+                kept = out[-1][1]
+                if kept.status != "completed" and not _holds(leg, kept.final_square):
+                    # Kept from the way on a square it only passed (an
+                    # ally's): it ends on the last square before it where it
+                    # fits. It entered that square, so what came there came.
+                    back = rest_of_move(
+                        leg, (len(outcome.travelled) - 2, str(kept.stopped_by))
+                    )
+                    assert back is not None  # noqa: S101 — the leg just walked
+                    spent += back.movement_spent_ft - outcome.movement_spent_ft
+                    out[-1] = (leg, back)
+                # An Opportunity Attack on the last square is made against
+                # the step through the way, so it comes if the mover, as it
+                # stood before the first such attack, could take that step,
+                # even when the attack's hit (Prone) leaves it unable to.
+                end = len(route) - 1
+                before_hit = next(
+                    (
+                        m
+                        for m, at, why in legs
+                        if at == end and not why.startswith(READY_PREFIX)
+                    ),
+                    last,
+                )
+                if out[-1][1].status == "completed" or (
+                    before_hit is not last
+                    and self._through(at_the_way(before_hit), outcome).status
+                    == "completed"
+                ):
+                    # Through the way, or attacked trying: the mover left the
+                    # route's last square too, so an attack as it leaves
+                    # comes.
+                    left += 1
         return tuple(out), left, carried, reached
 
     def scene_after(self, scene: SceneTurn, outcome: MoveOutcome) -> SceneTurn:
@@ -777,6 +1320,8 @@ class SpatialTurnService:
                 }
             ),
             player=player_snapshot(after),
+            staged_first=(),
+            before=None,
         )
 
     def unreached(
@@ -800,7 +1345,9 @@ class SpatialTurnService:
             coords.parse(t) for t in continuation.travelled[continuation.paused_at :]
         )
         left = reached = 0
-        if len(rest) >= 2:
+        # A move on into a sketched area still steps through the way from
+        # its last square, so a pause there leaves that step to walk.
+        if len(rest) >= 2 or (rest and scene.intent.coarse_hop is not None):
             _, left, _, reached = self.walk_on(
                 replace(scene, intent=replace(scene.intent, route=rest)),
                 ((mover, None, ""),),
@@ -843,6 +1390,9 @@ class SpatialTurnService:
         ``UpdateRefused`` when the record moved on since preparation.
         *sequence_id* names the sequence that holds a paused move (ADR-015b
         15b-40)."""
+        self.stage_first(
+            session, scene, turn_id=turn_id, node_id=node_id, sequence_id=sequence_id
+        )
         updates = self.updates_for(scene, outcome)
         if not updates:
             return None
@@ -851,6 +1401,42 @@ class SpatialTurnService:
             map_id=scene.record.map_id,
             updates=updates,
             base_revision=scene.revision.revision,
+            now=self._clock(),
+            turn_id=turn_id,
+            node_id=node_id,
+            sequence_id=sequence_id,
+        )
+
+    def stage_first(
+        self,
+        session: Session,
+        scene: SceneTurn,
+        *,
+        turn_id: UUID,
+        node_id: UUID | None = None,
+        sequence_id: UUID | None = None,
+    ) -> None:
+        """Stage what the Turn's preparation applied in memory ahead of the
+        move (an area refined on demand, issue #211 acceptance 15), once: a
+        later call on the same scene finds it staged and leaves it. A
+        revision of that number holding anything else is an outside edit:
+        ``UpdateRefused``, so the stale scene is not used."""
+        if not scene.staged_first or scene.before is None:
+            return
+        if store.current_revision(session, scene.record.map_id) == (
+            scene.revision.revision
+        ):
+            staged = store.revision_hash(
+                session, scene.record.map_id, scene.revision.revision
+            )
+            if staged != content_hash(scene.revision.snapshot):
+                raise UpdateRefused(MAP_MOVED_ON)
+            return
+        store.stage_revision(
+            session,
+            map_id=scene.record.map_id,
+            updates=scene.staged_first,
+            base_revision=scene.before.revision,
             now=self._clock(),
             turn_id=turn_id,
             node_id=node_id,
@@ -995,12 +1581,27 @@ class SpatialTurnService:
                 )
             profile, rules = price_creature(creature)
             profile = replace(profile, token_id=token.token_id, spent_ft=spent_ft)
+            terms = (
+                None
+                if selection.entry is None
+                else committed.terms(creature, selection.entry)
+            )
+            if terms is not None:
+                # Issue #211 M2c3: the entry's own movement, through the
+                # spaces its terms allow; *spent_ft* is what it already moved.
+                profile = replace(profile, through_footprint=terms.through_footprint)
             known = _creature_knows(truth, selection.aware_of)
             # Dash and Disengage last the rest of the creature's turn, over
             # every leg of its movement; *document* holds this leg's own.
-            dashed, disengaged = move_benefits(
-                document,
-                SubjectReference(kind="creature", subject_id=creature.subject_id),
+            dashed, disengaged = (
+                (False, False)
+                if terms is not None
+                # The entry's own movement is "up to its Speed": a Dash or
+                # Disengage taken for the turn's movement is no part of it.
+                else move_benefits(
+                    document,
+                    SubjectReference(kind="creature", subject_id=creature.subject_id),
+                )
             )
             route: tuple[Square, ...] = (token.square,)
             for goal in waypoints(selection, token.square):
@@ -1035,10 +1636,15 @@ class SpatialTurnService:
                     f"{' '.join(coords.label(s) for s in route)} is refused: {why}",
                 )
             pause: CharacterPause | None = None
+            full = outcome
             encounter = document.encounter
-            # Disengage spares the move Opportunity Attacks, not a Ready.
+            # Disengage, or the entry's terms, spare the move Opportunity
+            # Attacks, not a Ready.
+            spared = intent.disengage or (
+                terms is not None and terms.exempt_from_opportunity_attacks
+            )
             holds_ready = encounter is not None and bool(encounter.readied)
-            if not intent.disengage or holds_ready:
+            if not spared or holds_ready:
                 reactors = [
                     r
                     for r in self._reactors(story_id, truth, document)
@@ -1046,7 +1652,7 @@ class SpatialTurnService:
                 ]
                 characters = [r for r in reactors if isinstance(r[2], TurnCharacter)]
                 found_pause: tuple[CharacterPause, int] | None = None
-                if not intent.disengage:
+                if not spared:
                     found = provokers(
                         truth,
                         mover=token,
@@ -1140,6 +1746,22 @@ class SpatialTurnService:
                     pause = self._paused_at(
                         truth, found_pause[0], token, outcome, intent.route
                     )
+            entered: tuple[Token, ...] = ()
+            if terms is not None:
+                entered = committed.entered(truth, token, outcome.travelled)
+                if pause is not None and len(
+                    committed.entered(truth, token, full.travelled)
+                ) > len(entered):
+                    # Interim (issue #211 M2c3): the effect on a creature
+                    # entered after the interruption would be rolled when the
+                    # rest of the move is walked, which rolls no die yet.
+                    raise AdjudicationRefusal(
+                        RefusalKind.UNSUPPORTED_CAPABILITY,
+                        f"{token.token_id}'s {terms.entry} would enter a "
+                        "creature's space after the Sojourner's Ready "
+                        "interrupts it, and that isn't executed yet; choose "
+                        "a route that enters every creature before the Ready",
+                    )
             after = self.scene_after(scene, outcome)
             return CreatureMovePlan(
                 mover=SubjectReference(kind="creature", subject_id=creature.subject_id),
@@ -1150,6 +1772,8 @@ class SpatialTurnService:
                 seen_from=scene.player.token(token.token_id) is not None,
                 seen_to=after.player.token(token.token_id) is not None,
                 pause=pause,
+                entry=selection.entry,
+                entered=entered,
             )
 
         return plan
@@ -1554,6 +2178,14 @@ class SpatialTurnService:
                     "stopped_short": out.status == "stopped" and p.pause is None,
                 }
             )
+            if p.entry is not None:
+                # Issue #211 M2c3: the entry it moved by, and the creatures
+                # it went through that the party can see; the effect on
+                # them is narrated from its own record.
+                facts[-1]["by"] = p.entry
+                facts[-1]["went_through"] = [
+                    t.label or t.token_id for t in p.entered if not t.hidden
+                ]
             if p.pause is not None and p.pause.kind == "ready":
                 # Issue #211 M2c: it has come into the squares the
                 # Sojourner's character readied an action for, and they
@@ -1568,6 +2200,20 @@ class SpatialTurnService:
         if not facts:
             return None
         return json.dumps({"creature_moves": facts}, sort_keys=True)
+
+
+def _seeing(known: Snapshot, truth: Snapshot, squares: list[Square]) -> Snapshot:
+    """*known* with *squares* as the party would see them: a hidden pit's
+    square shows its disguise."""
+    rows = [list(r) for r in known.terrain]
+    for c, r in squares:
+        if not truth.on_map((c, r)):
+            continue
+        pit = truth.pit_at((c, r))
+        rows[r][c] = (
+            pit.disguise if pit is not None and pit.hidden else truth.char((c, r))
+        )
+    return known.model_copy(update={"terrain": tuple("".join(r) for r in rows)})
 
 
 def _creature_knows(truth: Snapshot, aware_of: tuple[str, ...]) -> Snapshot:
@@ -1601,8 +2247,14 @@ class _NoFallDice:
         raise _FallAhead(expression)
 
 
-#: Why the rest of a paused move stopped short (``movement._player_reason``).
-OUT_OF_MOVEMENT = "out_of_movement"
+def _holds(scene: SceneTurn, square: Square) -> bool:
+    """Whether the mover's whole footprint can end at *square* in the true
+    scene, with no other creature there (an ally's space is only passed)."""
+    assert scene.mover is not None  # noqa: S101 — a move's scene
+    token = scene.truth.token(scene.mover.profile.token_id)
+    return token is None or footprint_free(scene.truth, token, square) is None
+
+
 FALL_DEFERRED = "deferred:fall"
 
 
@@ -1676,6 +2328,32 @@ def _pair(carry: tuple[int, ...]) -> tuple[int, int]:
     """``Walk.carry`` as ``MoveIntent.carried``."""
     doors, on_foot = carry if carry else (0, 0)
     return (doors, on_foot)
+
+
+def hop_data(hop: CoarseHop | None) -> dict[str, Any] | None:
+    """*hop* as plain data, for a paused move's continuation (issue #211)."""
+    if hop is None:
+        return None
+    return {
+        "via": hop.via,
+        "area": hop.area,
+        "zone": hop.zone,
+        "crossing": coords.label(hop.crossing),
+        "passable": hop.passable,
+    }
+
+
+def hop_from(data: dict[str, Any] | None) -> CoarseHop | None:
+    """The coarse hop a continuation recorded, or ``None``."""
+    if data is None:
+        return None
+    return CoarseHop(
+        via=str(data["via"]),
+        area=str(data["area"]),
+        zone=str(data["zone"]),
+        crossing=coords.parse(str(data["crossing"])),
+        passable=bool(data.get("passable", True)),
+    )
 
 
 def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome | None:

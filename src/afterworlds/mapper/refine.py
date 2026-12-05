@@ -27,6 +27,7 @@ from afterworlds.mapper.geometry import edge_between, edge_fact, sight_line
 from afterworlds.mapper.models import (
     TERRAIN_CHARS,
     Area,
+    CoarsePlacement,
     Edge,
     RefineArea,
     Snapshot,
@@ -49,14 +50,13 @@ def area_seed(map_seed: int, area_id: str, attempt: int = 0) -> int:
     return int.from_bytes(digest[:4], "big")
 
 
-def refine_area(
-    snap: Snapshot, update: RefineArea, *, seed: int, attempt: int = 0
-) -> Snapshot:
-    """*snap* with *update*'s area gridded, or :class:`UpdateRefused`."""
+def refine_area(snap: Snapshot, update: RefineArea, *, seed: int) -> Snapshot:
+    """*snap* with *update*'s area gridded, or :class:`UpdateRefused`. The
+    update's own ``attempt`` picks the derived seed, so a revision replays."""
     from afterworlds.mapper.updates import UpdateRefused
 
     try:
-        return _refine(snap, update, area_seed(seed, update.area, attempt))
+        return _refine(snap, update, area_seed(seed, update.area, update.attempt))
     except RefinementFailed as exc:
         raise UpdateRefused(exc.reason) from exc
 
@@ -152,6 +152,8 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
     # 6. Placements of coarse tokens.
     zone_area = {z.zone_id: z.area_id for z in snap.coarse.zones}
     placed = dict(u.placements)
+    if u.seed_placements:
+        placed = _seeded_placements(snap, staged, area, placed, seed)
     for token_id in placed:
         if staged.token(token_id) is None:
             raise RefinementFailed(f"nothing called {token_id}")
@@ -269,6 +271,108 @@ def _with_light(snap: Snapshot, area: Area, lit: bool) -> Snapshot:
             ),
         )
     return snap.model_copy(update={"features": features})
+
+
+def _seeded_placements(
+    before: Snapshot,
+    staged: Snapshot,
+    area: Area,
+    placed: dict[str, Square],
+    seed: int,
+) -> dict[str, Square]:
+    """*placed* plus a seeded square for each coarse token in *area* that it
+    leaves out: the first square, in seeded order, with room that keeps the
+    token's ``at`` and its ``beside`` relations. A token beside (or at) a token
+    still waiting for its square here is placed after it, and a pair beside
+    each other both ways is held to it from the second one placed. A token
+    with no such square is left out, and the refinement then fails naming
+    it."""
+    zone_area = {z.zone_id: z.area_id for z in before.coarse.zones}
+    rng = tcod.random.Random(tcod.random.MERSENNE_TWISTER, seed ^ 0x5EED)
+    out = dict(placed)
+    taken = set(out.values())
+    pending = [
+        p
+        for p in before.coarse.placements
+        if zone_area.get(p.zone_id) == area.area_id
+        and p.token_id not in out
+        and staged.token(p.token_id) is not None
+    ]
+    waiting = {p.token_id for p in pending}
+    besides = [
+        (r.subject, r.object) for r in before.coarse.relations if r.relation == "beside"
+    ]
+    # A placement ``at`` a thing is held beside it the same way.
+    besides += [
+        (p.token_id, p.at) for p in before.coarse.placements if p.at is not None
+    ]
+    for p in _beside_order(pending, besides, waiting):
+        token = staged.token(p.token_id)
+        assert token is not None
+        waiting.discard(p.token_id)
+        # Each thing this token must be beside that has its place by now: the
+        # objects of its own relations, and the subjects of relations naming
+        # it whose token was placed first (beside, between two tokens, holds
+        # both ways).
+        near = [b for a, b in besides if a == p.token_id and b not in waiting]
+        near += [
+            a
+            for a, b in besides
+            if b == p.token_id and a in out and staged.token(a) is not None
+        ]
+        squares = area.squares()
+        order = sorted(squares, key=lambda s: (rng.randint(0, 1 << 30), s))
+        for sq in order:
+            if sq in taken:
+                continue
+            trial = token.model_copy(update={"square": sq})
+            others = tuple(
+                (
+                    t.model_copy(update={"square": out[t.token_id]})
+                    if t.token_id in out
+                    else t
+                )
+                for t in staged.tokens
+                if t.token_id != token.token_id
+            )
+            probe = staged.model_copy(update={"tokens": (*others, trial)})
+            try:
+                _check_room(probe, trial)
+            except RefinementFailed:
+                continue
+            if any(not _beside(probe, sq, b) for b in near):
+                continue
+            out[p.token_id] = sq
+            taken.add(sq)
+            break
+    return out
+
+
+def _beside_order(
+    pending: list[CoarsePlacement],
+    besides: list[tuple[str, str]],
+    waiting: set[str],
+) -> list[CoarsePlacement]:
+    """*pending* with each token after the waiting tokens it must be beside,
+    in their own order otherwise. A loop of such relations is broken at its
+    first token in that order."""
+    by_id = {p.token_id: p for p in pending}
+    done: set[str] = set()
+    out: list[CoarsePlacement] = []
+
+    def visit(token_id: str, seen: frozenset[str]) -> None:
+        if token_id in done or token_id in seen:
+            return
+        for a, b in besides:
+            if a == token_id and b in waiting and b in by_id:
+                visit(b, seen | {token_id})
+        if token_id not in done:
+            done.add(token_id)
+            out.append(by_id[token_id])
+
+    for p in pending:
+        visit(p.token_id, frozenset())
+    return out
 
 
 def _check_room(snap: Snapshot, token: Token) -> None:
@@ -390,10 +494,20 @@ def refine_with_retry(
     """*snap* with *update*'s area gridded, trying up to
     :data:`REFINE_ATTEMPTS` derived seeds. ``(None, reasons)`` when every
     attempt was refused; the caller then works from coarse facts only."""
+    refined, _, reasons = refine_attempts(snap, update, seed=seed)
+    return refined, reasons
+
+
+def refine_attempts(
+    snap: Snapshot, update: RefineArea, *, seed: int
+) -> tuple[Snapshot | None, RefineArea | None, tuple[str, ...]]:
+    """As :func:`refine_with_retry`, with the update that succeeded (its
+    ``attempt`` set, so staging it replays the same squares)."""
     reasons: list[str] = []
     for attempt in range(REFINE_ATTEMPTS):
+        tried = update.model_copy(update={"attempt": attempt})
         try:
-            return _refine(snap, update, area_seed(seed, update.area, attempt)), ()
+            return _refine(snap, tried, area_seed(seed, tried.area, attempt)), tried, ()
         except RefinementFailed as exc:
             reasons.append(exc.reason)
-    return None, tuple(reasons)
+    return None, None, tuple(reasons)

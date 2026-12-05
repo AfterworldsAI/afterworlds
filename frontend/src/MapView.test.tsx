@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SceneView } from "./api/client";
+import type { PlayerRoute, SceneView } from "./api/client";
 import scene from "./fixtures/millYardScene.json";
 import MapView from "./MapView";
 
@@ -14,6 +14,23 @@ vi.mock("./api/client", async () => {
     await vi.importActual<typeof import("./api/client")>("./api/client");
   return { ...actual, api: { getScene: mocks.getScene } };
 });
+
+function way(letter: string, label: string, squares: string[]): PlayerRoute {
+  return {
+    schema_version: 1,
+    letter,
+    summary: `by the ${label}`,
+    squares,
+    via_label: label,
+    area_label: "the mill",
+    map_revision: 1,
+  };
+}
+
+const CHOICE = [
+  way("A", "mill door", ["B5", "C5", "D5"]),
+  way("B", "loading bay", ["B5", "C6", "D7"]),
+];
 
 function tapSquare(container: HTMLElement, square: string) {
   const el = container.querySelector(`[data-square="${square}"]`);
@@ -236,5 +253,54 @@ describe("MapView (issue #211)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send move" }));
     await waitFor(() => expect(onSendMove).toHaveBeenCalled());
     expect(screen.getByTestId("route")).toBeInTheDocument();
+  });
+
+  it("pops up for a route choice, then goes back to how it was", async () => {
+    const props = {
+      storyId: "s",
+      refreshKey: 0,
+      disabled: false,
+      onSendMove: vi.fn(),
+    };
+    const { container, rerender } = render(<MapView {...props} />);
+    await screen.findByRole("button", { name: "Show map" });
+    expect(screen.queryByRole("img")).toBeNull();
+    rerender(<MapView {...props} routeChoice={CHOICE} />);
+    expect(await screen.findByRole("img")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Which way did you mean? Path A: by the mill door; Path B: by the loading bay",
+    );
+    for (const letter of ["A", "B"]) {
+      const drawn = container.querySelector(
+        `[data-testid="route-choice-${letter}"]`,
+      );
+      expect(drawn).not.toBeNull();
+      expect(drawn?.textContent).toBe(letter);
+    }
+    // Answered: the map closes again, and the saved preference is untouched.
+    rerender(<MapView {...props} routeChoice={[]} />);
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(
+      screen.getByRole("checkbox", { name: /open the map automatically/i }),
+    ).not.toBeChecked();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("a map the Sojourner had open stays open after the choice", async () => {
+    const props = {
+      storyId: "s",
+      refreshKey: 0,
+      disabled: false,
+      onSendMove: vi.fn(),
+    };
+    const { container, rerender } = render(<MapView {...props} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show map" }));
+    rerender(<MapView {...props} routeChoice={CHOICE} />);
+    rerender(<MapView {...props} routeChoice={[]} />);
+    expect(screen.getByRole("img")).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-testid^="route-choice-"]'),
+    ).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

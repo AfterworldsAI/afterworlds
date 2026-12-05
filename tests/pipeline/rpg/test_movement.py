@@ -210,6 +210,23 @@ def test_words_name_dash_and_disengage_and_nothing_else_is_parsed() -> None:
     assert route_from_words("to H5", player, nobody, rules()) is None
 
 
+@pytest.mark.parametrize("word", ["via", "through", "by way of", "past"])
+def test_a_named_way_with_the_before_it_is_a_waypoint(word: str) -> None:
+    """Each waypoint word works with "the" after it (Codex round 12: "through
+    the" and "past the" were read as a destination), and a feature named as
+    a waypoint is kept as a named way."""
+    player = views.player_snapshot(_truth(two_ways=True))
+    spoken = route_from_words(
+        f"I head into the mill {word} the loading bay door", player, HERO, rules()
+    )
+    assert spoken is not None
+    assert spoken.area == "mill"
+    assert spoken.waypoints == ("loading bay door",)
+    assert spoken.ways == (fixture.LOADING_BAY,)
+    bare = route_from_words("I head into the mill", player, HERO, rules())
+    assert bare is not None and bare.ways == ()
+
+
 def test_words_route_around_what_blocks_the_line() -> None:
     player = views.player_snapshot(_truth())
     spoken = route_from_words("I go to G7", player, HERO, rules())
@@ -1527,3 +1544,57 @@ def test_a_route_walks_on_from_what_it_carried() -> None:
     assert _resolve(gated, through).refused is None
     after_one = dataclasses.replace(through, carried=(1, 0))
     assert _resolve(gated, after_one).refused == movement.SECOND_DOOR
+
+
+# -- passing through an unseen creature (issue #211 M2c3, Codex round 3) ---
+
+_CHARGER = dataclasses.replace(HERO, through_footprint=1)
+_FOE = Token(token_id="foe", glyph="F", ref="foe", side="hostile", square=(3, 4))
+
+
+def _foe_unseen() -> tuple[Snapshot, Snapshot]:
+    truth = _truth(with_hidden=False)
+    truth = truth.model_copy(update={"tokens": (*truth.tokens, _FOE)})
+    known = truth.model_copy(
+        update={"tokens": tuple(t for t in truth.tokens if t.token_id != "foe")}
+    )
+    return truth, known
+
+
+def test_a_creature_passed_through_unseen_is_priced_as_if_seen() -> None:
+    truth, known = _foe_unseen()
+    route = ((1, 4), (2, 4), (3, 4), (4, 4), (5, 4))
+    seen = walk(truth, truth, _CHARGER, rules(), MoveIntent(route=route))
+    unseen = walk(truth, known, _CHARGER, rules(), MoveIntent(route=route))
+    assert seen.refused is None and unseen.refused is None
+    assert seen.stopped_by is None and unseen.stopped_by is None
+    assert [s.cost_ft for s in unseen.steps] == [s.cost_ft for s in seen.steps]
+    assert unseen.steps[1].difficult and unseen.steps[-1].cumulative_ft == 25
+
+
+def test_a_move_cannot_end_on_a_creature_it_passed_through_unseen() -> None:
+    truth, known = _foe_unseen()
+    route = ((1, 4), (2, 4), (3, 4))
+    out = walk(truth, known, _CHARGER, rules(), MoveIntent(route=route))
+    assert out.refused is None
+    assert out.stopped_by == "creature:foe"
+    assert out.stopped_at == (2, 4)
+    assert [s.square for s in out.steps] == [(2, 4)]
+
+
+def test_movement_spent_on_a_creature_passed_unseen_stops_the_move() -> None:
+    # Known, the route costs its 30 ft exactly; the unseen foe at D5 adds
+    # 5 ft, so the move runs out a square short. It is stopped there, never
+    # refused, and keeps every square it walked (the foe's space included).
+    truth, known = _foe_unseen()
+    intent = MoveIntent(route=STRAIGHT)
+    assert walk(known, known, _CHARGER, rules(), intent).cost_ft == 30
+    out, travelled = movement.planned(truth, known, _CHARGER, rules(), intent)
+    assert out.refused is None
+    assert out.stopped_by == "creature:foe" and out.spent_unseen
+    assert out.stopped_at == (6, 4)
+    assert travelled == STRAIGHT[:-1]
+    # A Dash still carries the move to its end.
+    dashed = walk(truth, known, _CHARGER, rules(), MoveIntent(STRAIGHT, dash=True))
+    assert dashed.refused is None and dashed.stopped_by is None
+    assert dashed.steps[-1].square == (7, 4)

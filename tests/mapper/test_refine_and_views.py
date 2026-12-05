@@ -345,3 +345,107 @@ def test_text_view_is_the_party_visible_projection() -> None:
     coarse = _room()
     sketch = views.text_view(views.player_snapshot(coarse, sees=()), label="hall")
     assert "kael" in sketch and "(sketch)" in sketch
+
+
+def _related(snap: Snapshot, *pairs: tuple[str, str]) -> Snapshot:
+    return apply_all(
+        snap,
+        [
+            Relate(
+                base_revision=0,
+                relation=Relation(subject=a, relation="beside", object=b),
+            )
+            for a, b in pairs
+        ],
+        current_revision=0,
+        seed=1,
+    )
+
+
+def _third(snap: Snapshot) -> Snapshot:
+    return apply(
+        snap,
+        PlaceCoarse(
+            base_revision=0,
+            token=Token(token_id="m", glyph="M", ref="character:m", side="party"),
+            placement=CoarsePlacement(token_id="m", zone_id="hall-north"),
+        ),
+        current_revision=0,
+        seed=1,
+    )
+
+
+def _adjacent(snap: Snapshot, a: str, b: str) -> bool:
+    sa, sb = snap.token(a).square, snap.token(b).square  # type: ignore[union-attr]
+    assert sa is not None and sb is not None
+    return max(abs(sa[0] - sb[0]), abs(sa[1] - sb[1])) <= 1
+
+
+#: Codex round 16: a token beside another coarse token placed after it in the
+#: sketch, both ways round, a pair beside each other both ways, and a chain.
+@pytest.mark.parametrize(
+    ("third", "pairs"),
+    [
+        (False, (("kael", "g"),)),
+        (False, (("g", "kael"),)),
+        (False, (("kael", "g"), ("g", "kael"))),
+        (True, (("kael", "g"), ("g", "m"))),
+        (True, (("kael", "m"), ("m", "g"), ("g", "kael"))),
+    ],
+)
+@pytest.mark.parametrize("seed", range(8))
+def test_seeded_placements_keep_beside_whatever_the_order(
+    third: bool, pairs: tuple[tuple[str, str], ...], seed: int
+) -> None:
+    snap = _room()
+    if third:
+        snap = _third(snap)
+    snap = _related(snap, *pairs)
+    update = RefineArea(base_revision=0, area="hall", seed_placements=True)
+    done = refine_area(snap, update, seed=seed)
+    for a, b in pairs:
+        assert _adjacent(done, a, b), (a, b)
+
+
+def test_a_seeded_token_stays_beside_one_placed_by_hand() -> None:
+    """The hand-placed token is the relation's subject: the seeded one, its
+    object, is put beside it rather than anywhere and then refused."""
+    snap = _related(_room(), ("kael", "g"))
+    for seed in range(8):
+        update = RefineArea(
+            base_revision=0,
+            area="hall",
+            placements=(("kael", (6, 5)),),
+            seed_placements=True,
+        )
+        done = refine_area(snap, update, seed=seed)
+        assert _adjacent(done, "kael", "g")
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_a_seeded_token_at_a_token_placed_after_it_is_beside_it(seed: int) -> None:
+    """A coarse placement ``at`` another coarse token in the same sketch,
+    listed before it, is held beside it as a ``beside`` relation is."""
+    snap = apply(
+        _room(),
+        PlaceCoarse(
+            base_revision=0,
+            token=Token(token_id="m", glyph="M", ref="character:m", side="party"),
+            placement=CoarsePlacement(token_id="m", zone_id="hall-north", at="z"),
+        ),
+        current_revision=0,
+        seed=1,
+    )
+    snap = apply(
+        snap,
+        PlaceCoarse(
+            base_revision=0,
+            token=Token(token_id="z", glyph="Z", ref="creature:z", side="hostile"),
+            placement=CoarsePlacement(token_id="z", zone_id="hall-north"),
+        ),
+        current_revision=0,
+        seed=1,
+    )
+    update = RefineArea(base_revision=0, area="hall", seed_placements=True)
+    done = refine_area(snap, update, seed=seed)
+    assert _adjacent(done, "m", "z")

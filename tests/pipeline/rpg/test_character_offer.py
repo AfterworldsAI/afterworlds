@@ -400,3 +400,23 @@ def test_taking_the_readied_attack_rolls_it_and_follows_after_hit() -> None:
 def test_a_ready_offer_names_the_mover_s_token() -> None:
     assert reactions.ready_offer_for(fixture.GOBLIN) == f"ready:{fixture.GOBLIN}"
     assert reactions.is_offer(_SHUT)
+
+
+@pytest.mark.parametrize(
+    ("record", "goes_on"),
+    [
+        (_hit(), True),
+        (_hit(outcome="critical_success"), True),
+        (_hit(("current_hp", "set", 3)), True),
+        # Knocked Prone, it still goes on, crawling if it must (15b-46).
+        (_hit(("current_hp", "set", 3), ("conditions", "apply_condition", {})), True),
+        (_hit(("current_hp", "set", 0)), False),
+        (_hit(("death_state", "set", {"dead": True})), False),
+    ],
+)
+def test_a_committed_move_goes_on_unless_the_hit_drops_it(
+    record: ResolvedAdjudicationRecord, goes_on: bool
+) -> None:
+    """Issue #211 M2c3: a committed move keeps its route whatever the
+    GameMaster would have chosen; only 0 Hit Points or death ends it."""
+    assert reactions.committed_goes_on(record, MOVER) is goes_on
