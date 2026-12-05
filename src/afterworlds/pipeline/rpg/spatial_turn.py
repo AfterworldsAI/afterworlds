@@ -89,11 +89,13 @@ from afterworlds.pipeline.rpg.economy import move_benefits
 from afterworlds.pipeline.rpg.movement import (
     DOOR_SHUT_PREFIX,
     EFFECT_HELD,
+    HOUSE_RULE_SQUEEZING,
     NOT_AT_START,
     NOT_YOURS,
     OVER_BUDGET,
     STALE,
     CoarseHop,
+    Consequence,
     MoveIntent,
     MovementRules,
     MoveOutcome,
@@ -113,9 +115,11 @@ from afterworlds.pipeline.rpg.movement import (
     resolve,
     route_from_words,
     route_through,
+    squeezes_through,
     steps_through,
     under_conditions,
     walk,
+    way_fits,
 )
 from afterworlds.pipeline.rpg.reactions import (
     READY_PREFIX,
@@ -137,6 +141,7 @@ from afterworlds.pipeline.rpg.route_choice import (
     RouteChoice,
     coarse_ways,
     known_ways,
+    named_ways,
 )
 from afterworlds.pipeline.rpg.route_choice import refine as _refine_twice
 from afterworlds.pipeline.rpg.steps import MoveContinuation
@@ -526,7 +531,7 @@ class SpatialTurnService:
             known = player_snapshot(refined)
             here = known.area_at(words.route[-1])
             ways = (
-                known_ways(known, here.area_id, area.area_id)
+                named_ways(known_ways(known, here.area_id, area.area_id), words.ways)
                 if here is not None
                 else []
             )
@@ -582,6 +587,7 @@ class SpatialTurnService:
             source="words",
             revision=base,
             reaches=self._reaches(record.story_id, player),
+            named=words.ways,
         )
         return SceneTurn(
             record,
@@ -742,6 +748,7 @@ class SpatialTurnService:
                 scene.mover.rules,
                 w.cost_ft,
                 dash=scene.intent.dash,
+                fits=way_fits(scene.truth, hop.via),
             )
             else travelled
         )
@@ -934,16 +941,24 @@ class SpatialTurnService:
         assert scene.mover is not None  # noqa: S101 — the move was just walked
         profile, rules = scene.mover.profile, scene.mover.rules
         # The step through the way is a step like any other: it costs
-        # movement, and with too little left the mover stays beside the way.
-        if not can_cross(profile, rules, outcome.movement_spent_ft, dash=outcome.dash):
+        # movement (more to squeeze through a way built for a smaller
+        # creature), and with too little left the mover stays beside the way.
+        fits = way.fits if way is not None else None
+        step_ft = crossing_ft(profile, rules, fits)
+        if step_ft is None:
+            return replace(outcome, status="stopped", stopped_by=f"narrow:{label}")
+        if not can_cross(
+            profile, rules, outcome.movement_spent_ft, dash=outcome.dash, fits=fits
+        ):
             return replace(outcome, status="stopped", stopped_by=OUT_OF_MOVEMENT)
+        squeezing = squeezes_through(profile, fits)
         token = truth.token(outcome.token_id)
         area = truth.area(hop.area)
         assert token is not None  # noqa: S101 — the move just walked it
         bare = token.model_copy(update={"square": None})
         return replace(
             outcome,
-            movement_spent_ft=outcome.movement_spent_ft + crossing_ft(profile, rules),
+            movement_spent_ft=outcome.movement_spent_ft + step_ft,
             distance_ft=outcome.distance_ft + rules.square_ft,
             updates=(
                 *outcome.updates,
@@ -958,6 +973,16 @@ class SpatialTurnService:
                 ),
             ),
             entered=area.label if area is not None else hop.area,
+            # Squeezed through the way as its last step, as on the grid.
+            squeezing=squeezing,
+            consequences=(
+                (
+                    *outcome.consequences,
+                    Consequence(kind="squeezing", detail=HOUSE_RULE_SQUEEZING),
+                )
+                if squeezing and not outcome.squeezing
+                else outcome.consequences
+            ),
         )
 
     @staticmethod

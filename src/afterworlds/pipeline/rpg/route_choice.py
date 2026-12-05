@@ -46,8 +46,10 @@ from afterworlds.pipeline.rpg.movement import (
     MovementRules,
     MoverProfile,
     can_cross,
+    crossing_ft,
     route_through,
     walk,
+    way_fits,
 )
 from afterworlds.pipeline.rpg.reactions import DEFAULT_REACH_FT, leaves_reach
 
@@ -241,6 +243,16 @@ def known_ways(
     return sorted(out)
 
 
+def named_ways(
+    ways: list[tuple[str, Square, Square]], named: tuple[str, ...]
+) -> list[tuple[str, Square, Square]]:
+    """*ways* narrowed to those the Sojourner named ("via the mill door"),
+    when any is named: the move takes the way named, not one picked among
+    the others (Codex round 12). All of them when none is."""
+    chosen = [w for w in ways if w[0] in named]
+    return chosen or ways
+
+
 def _passable(player: Snapshot, via: str) -> bool:
     way = player.feature(via)
     return way is None or way.state in (None, "open", "broken")
@@ -262,11 +274,14 @@ def coarse_ways(
     source: str,
     revision: int,
     reaches: Mapping[str, tuple[int, ...]] | None = None,
+    named: tuple[str, ...] = (),
 ) -> Settled:
     """The move into *area* on coarse facts, judged on *player*: settled,
     a choice for the Sojourner, or held with a player-safe reason.
     *reaches* gives each creature's Opportunity Attack reaches in feet, by
-    token; one not given is taken to have the 5-ft default."""
+    token; one not given is taken to have the 5-ft default. *named* are the
+    features the Sojourner named on the way: a way among them is the one
+    taken."""
     mover = player.token(profile.token_id)
     if mover is None or mover.square is None:
         return Settled(held=NO_WAY)
@@ -276,7 +291,7 @@ def coarse_ways(
     zone = next(
         (z.zone_id for z in player.coarse.zones if z.area_id == area.area_id), None
     )
-    ways = known_ways(player, here.area_id, area.area_id)
+    ways = named_ways(known_ways(player, here.area_id, area.area_id), named)
     if not ways:
         return Settled(held=NO_WAY)
     if zone is None:
@@ -352,15 +367,22 @@ def _outcome(
             coarse_hop=None,
         ),
     )
-    # Through the way only if the step through it fits the movement left;
-    # otherwise the mover stays beside the way, as at a shut one.
-    through = candidate.hop.passable and (
-        w.refused is not None or can_cross(profile, rules, w.cost_ft, dash=dash)
+    # Through the way only if the mover fits through it and the step
+    # through fits the movement left; otherwise it stays beside the way, as
+    # at a shut one.
+    fits = way_fits(player, candidate.hop.via)
+    narrow = crossing_ft(profile, rules, fits) is None
+    through = (
+        candidate.hop.passable
+        and not narrow
+        and (
+            w.refused is not None
+            or can_cross(profile, rules, w.cost_ft, dash=dash, fits=fits)
+        )
     )
+    beside = "way" if not candidate.hop.passable else "narrow" if narrow else "short"
     ends: tuple[str, str] = (
-        ("area", candidate.hop.zone)
-        if through
-        else ("way" if not candidate.hop.passable else "short", candidate.hop.via)
+        ("area", candidate.hop.zone) if through else (beside, candidate.hop.via)
     )
     travelled = (
         (*candidate.route, candidate.hop.crossing) if through else candidate.route
@@ -411,5 +433,6 @@ __all__ = [
     "coarse_ways",
     "decision",
     "known_ways",
+    "named_ways",
     "refine",
 ]

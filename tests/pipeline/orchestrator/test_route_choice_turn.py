@@ -477,10 +477,12 @@ def _beside_the_door(
     hero_to: str = "H5",
     goblin_to: str = "G6",
     ready_at: str | None = None,
+    door_fits: str | None = None,
 ) -> tuple[_Rig, _Reacting]:
     """The hero stands at the open mill door with the goblin beside it, in
     an encounter, the mill still a sketch that won't draw. With *ready_at*,
-    the goblin has readied its Shortbow for when the hero enters it."""
+    the goblin has readied its Shortbow for when the hero enters it; with
+    *door_fits*, the door is built for a creature of that size."""
     goblin = _creature(GOBLIN_TEMPLATE, hp=10)
     truth = apply_all(
         fixture.build(fixture.FixtureRefs(goblin_ref=f"creature:{goblin.subject_id}")),
@@ -516,6 +518,19 @@ def _beside_the_door(
         current_revision=0,
         seed=fixture.SEED,
     )
+    if door_fits is not None:
+        truth = truth.model_copy(
+            update={
+                "features": tuple(
+                    (
+                        f.model_copy(update={"fits": door_fits})
+                        if f.feature_id == fixture.MILL_DOOR
+                        else f
+                    )
+                    for f in truth.features
+                )
+            }
+        )
     reacting = adjudication(session_factory, goblin, taken=True, hits=False)
     holder: dict[str, Any] = {}
 
@@ -1097,6 +1112,202 @@ def test_the_step_through_the_way_costs_movement(
         legs, left, _, _ = r.spatial.walk_on(scene, ((mover, None, ""),))
         assert (legs[-1][1].entered is not None) is through
         assert left == (1 if through else 0)
+    finally:
+        r.orch.close()
+
+
+def test_a_way_too_narrow_for_the_mover_stops_it_beside_the_way(
+    session_factory: Any,
+) -> None:
+    """A Medium hero can't fit through a way built for a Tiny creature (Codex
+    round 12): as on the grid, where such a step is refused as too narrow,
+    the hero stays beside the way, and no attack comes as they would have
+    stepped through it."""
+    from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
+
+    r, _ = _beside_the_door(session_factory, door_fits="tiny")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.mover is not None
+        assert scene.mover.profile.size == "medium"
+        outcome = r.spatial.resolve(scene, dice=SystemRandomDiceService(1))
+        assert outcome is not None
+        assert outcome.status == "stopped"
+        assert outcome.stopped_by == "narrow:mill door"
+        assert outcome.entered is None
+        assert coords.label(outcome.final_square) == "H5"
+        assert r.spatial.opportunities(scene) == ()
+        _, left, _, _ = r.spatial.walk_on(scene, ((scene.mover, None, ""),))
+        assert left == 0
+    finally:
+        r.orch.close()
+
+
+@pytest.mark.parametrize(("spent", "through"), [(0, True), (20, True), (25, False)])
+def test_squeezing_through_a_smaller_way_costs_the_squeeze(
+    session_factory: Any, spent: int, through: bool
+) -> None:
+    """A Medium hero squeezes through a way built for a Small creature (Codex
+    round 12), as on the grid: the step costs 10 ft, not 5, the squeeze is
+    reported, and with only 5 ft left the hero stays beside the way, with no
+    attack as they would have stepped through it."""
+    from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
+
+    r, _ = _beside_the_door(session_factory, door_fits="small")
+    try:
+        scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+        assert scene is not None and scene.mover is not None
+        mover = replace(
+            scene.mover, profile=replace(scene.mover.profile, spent_ft=spent)
+        )
+        scene = replace(scene, mover=mover)
+        outcome = r.spatial.resolve(scene, dice=SystemRandomDiceService(1))
+        assert outcome is not None
+        if through:
+            assert outcome.status == "completed" and outcome.entered is not None
+            assert outcome.movement_spent_ft == 10
+            assert outcome.squeezing is True
+            assert [c.kind for c in outcome.consequences].count("squeezing") == 1
+            assert r.spatial.opportunities(scene) != ()
+        else:
+            assert outcome.status == "stopped"
+            assert outcome.stopped_by == "out_of_movement"
+            assert outcome.entered is None
+            assert r.spatial.opportunities(scene) == ()
+    finally:
+        r.orch.close()
+
+
+def test_ways_are_compared_on_whether_the_mover_fits_through(
+    session_factory: Any,
+) -> None:
+    """Both ways open into the mill floor, but the mill door is built for a
+    Tiny creature (Codex round 12): only the loading bay lets the hero in, so
+    the two ways no longer end alike and the Sojourner is asked."""
+    from afterworlds.pipeline.rpg.route_choice import coarse_ways
+
+    truth = apply_all(
+        fixture.build(two_ways=True),
+        [
+            SetFeatureState(
+                base_revision=0, feature_id=fixture.MILL_DOOR, state="open"
+            ),
+            _NEARER,
+        ],
+        current_revision=0,
+        seed=fixture.SEED,
+    )
+    narrow = truth.model_copy(
+        update={
+            "features": tuple(
+                (
+                    f.model_copy(update={"fits": "tiny"})
+                    if f.feature_id == fixture.MILL_DOOR
+                    else f
+                )
+                for f in truth.features
+            )
+        }
+    )
+    for snapshot, asked in ((truth, False), (narrow, True)):
+        r = _rig(session_factory, snapshot, refiner=_refused)
+        try:
+            scene = r.spatial.prepare(r.story_id, "I disengage and head into the mill.")
+            assert scene is not None and scene.mover is not None
+            mill = scene.player.area("mill")
+            hero = scene.player.token(fixture.HERO)
+            assert mill is not None and hero is not None and hero.square
+            ways = coarse_ways(
+                scene.player,
+                scene.mover.profile,
+                scene.mover.rules,
+                (hero.square,),
+                mill,
+                dash=False,
+                disengage=True,
+                source="words",
+                revision=scene.revision.revision,
+            )
+            assert (ways.choice is not None) is asked
+        finally:
+            r.orch.close()
+
+
+@pytest.mark.parametrize(
+    ("words", "via"),
+    [
+        ("I disengage and head into the mill via the mill door.", fixture.MILL_DOOR),
+        (
+            "I disengage and head into the mill through the loading bay door.",
+            fixture.LOADING_BAY,
+        ),
+    ],
+)
+def test_a_named_way_into_the_sketch_is_the_way_taken(
+    session_factory: Any, words: str, via: str
+) -> None:
+    """Both ways into the mill are open and end alike, so unnamed the move
+    settles on the first (Codex round 12); named, it goes by the way the
+    Sojourner named, never quietly by the other."""
+    truth = apply_all(
+        fixture.build(two_ways=True),
+        [
+            SetFeatureState(
+                base_revision=0, feature_id=fixture.MILL_DOOR, state="open"
+            ),
+            _NEARER,
+        ],
+        current_revision=0,
+        seed=fixture.SEED,
+    )
+    r = _rig(session_factory, truth, refiner=_refused)
+    try:
+        scene = r.spatial.prepare(r.story_id, words)
+        assert scene is not None and scene.intent is not None
+        assert scene.route_choice is None
+        assert scene.intent.coarse_hop is not None
+        assert scene.intent.coarse_hop.via == via
+    finally:
+        r.orch.close()
+
+
+@pytest.mark.parametrize("via", [fixture.MILL_DOOR, fixture.LOADING_BAY])
+def test_a_named_way_into_a_drawn_area_is_the_way_taken(
+    session_factory: Any, via: str
+) -> None:
+    """When the mill is drawn for the move, the cheapest way in is taken
+    unless the Sojourner named one (Codex round 12): then the move ends
+    across the way named, whichever is cheaper."""
+    from afterworlds.mapper.views import player_snapshot
+    from afterworlds.pipeline.rpg.route_choice import known_ways
+
+    truth = apply_all(
+        fixture.build(two_ways=True),
+        [
+            SetFeatureState(
+                base_revision=0, feature_id=fixture.MILL_DOOR, state="open"
+            ),
+            _NEARER,
+        ],
+        current_revision=0,
+        seed=fixture.SEED,
+    )
+    r = _rig(session_factory, truth)
+    try:
+        way = truth.feature(via)
+        assert way is not None and way.label
+        scene = r.spatial.prepare(
+            r.story_id, f"I head into the mill by way of the {way.label}."
+        )
+        assert scene is not None and scene.intent is not None
+        assert scene.staged_first
+        known = player_snapshot(scene.revision.snapshot)
+        hero = known.token(fixture.HERO)
+        assert hero is not None and hero.square is not None
+        here = known.area_at(hero.square)
+        assert here is not None
+        [far] = [f for v, _, f in known_ways(known, here.area_id, "mill") if v == via]
+        assert scene.intent.route[-1] == far
     finally:
         r.orch.close()
 

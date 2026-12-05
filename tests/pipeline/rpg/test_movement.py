@@ -210,6 +210,23 @@ def test_words_name_dash_and_disengage_and_nothing_else_is_parsed() -> None:
     assert route_from_words("to H5", player, nobody, rules()) is None
 
 
+@pytest.mark.parametrize("word", ["via", "through", "by way of", "past"])
+def test_a_named_way_with_the_before_it_is_a_waypoint(word: str) -> None:
+    """Each waypoint word works with "the" after it (Codex round 12: "through
+    the" and "past the" were read as a destination), and a feature named as
+    a waypoint is kept as a named way."""
+    player = views.player_snapshot(_truth(two_ways=True))
+    spoken = route_from_words(
+        f"I head into the mill {word} the loading bay door", player, HERO, rules()
+    )
+    assert spoken is not None
+    assert spoken.area == "mill"
+    assert spoken.waypoints == ("loading bay door",)
+    assert spoken.ways == (fixture.LOADING_BAY,)
+    bare = route_from_words("I head into the mill", player, HERO, rules())
+    assert bare is not None and bare.ways == ()
+
+
 def test_words_route_around_what_blocks_the_line() -> None:
     player = views.player_snapshot(_truth())
     spoken = route_from_words("I go to G7", player, HERO, rules())

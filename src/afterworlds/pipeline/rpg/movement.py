@@ -473,24 +473,54 @@ class CoarseHop:
     passable: bool = True
 
 
-def crossing_ft(profile: MoverProfile, rules: MovementRules) -> int:
+def crossing_ft(
+    profile: MoverProfile, rules: MovementRules, fits: str | None = None
+) -> int | None:
     """What the step through a coarse hop's way costs: one square on foot,
     crawled at crawling's cost (``glossary.prone › restricted_movement``).
-    The record grids nothing past the way, so nothing else is priced."""
+    The record grids nothing past the way, so nothing else is priced but the
+    way itself, as a gridded step through it is: a way built for *fits*, one
+    size smaller than the mover, is squeezed through as Difficult Terrain;
+    one smaller still is too narrow (``None``)."""
     crawl = rules.crawl_extra_per_ft if profile.crawling else 0
+    if fits is not None:
+        gap = SIZES.index(profile.size) - SIZES.index(fits)
+        if gap > 1:
+            return None
+        if gap == 1:
+            return rules.square_ft * (1 + rules.difficult_extra_per_ft + crawl)
     return rules.square_ft * (1 + crawl)
 
 
+def way_fits(snap: Snapshot, via: str) -> str | None:
+    """The size the recorded way *via* is built for, if *snap* knows it."""
+    way = snap.feature(via)
+    return way.fits if way is not None else None
+
+
+def squeezes_through(profile: MoverProfile, fits: str | None) -> bool:
+    """Whether the mover squeezes through a way built for *fits*."""
+    return fits is not None and SIZES.index(profile.size) - SIZES.index(fits) == 1
+
+
 def can_cross(
-    profile: MoverProfile, rules: MovementRules, walked_ft: int, *, dash: bool
+    profile: MoverProfile,
+    rules: MovementRules,
+    walked_ft: int,
+    *,
+    dash: bool,
+    fits: str | None = None,
 ) -> bool:
     """Whether the mover has the movement left, after *walked_ft* of the
     gridded route on top of what it already spent this turn, for the step
-    through a coarse hop's way (issue #211). It is taken on foot, so it
+    through a coarse hop's way (issue #211), and fits through it (*fits*,
+    the size the way is built for, if known). It is taken on foot, so it
     counts against the mover's Speed, plus Dash's extra movement."""
+    cost = crossing_ft(profile, rules, fits)
+    if cost is None:
+        return False
     extra = profile.dash_ft if dash else 0
-    total = profile.spent_ft + walked_ft + crossing_ft(profile, rules)
-    return total <= profile.walk_ft + extra
+    return profile.spent_ft + walked_ft + cost <= profile.walk_ft + extra
 
 
 @dataclass(frozen=True)
@@ -1248,7 +1278,11 @@ def _with_mover_at(snap: Snapshot, token_id: str, square: Square) -> Snapshot:
 
 # -- routes from words -----------------------------------------------------
 
-_VIA = re.compile(r"\b(?:via|through|by way of|past)\s*$", re.IGNORECASE)
+# A waypoint is a place named straight after "via", "through", "by way of"
+# or "past", with or without "the" between.
+_VIA = re.compile(
+    r"\b(?:via|through|by way of|past)(?:\s+the)?\s*$", re.IGNORECASE
+)
 
 
 @dataclass(frozen=True)
@@ -1263,6 +1297,10 @@ class WordsRoute:
     #: refines the area or falls back to coarse facts (issue #211,
     #: acceptance 8 and 15).
     area: str | None = None
+    #: Features named as waypoints, by id: a way into *area* named in the
+    #: words ("via the mill door") is the way the move takes, not one picked
+    #: among the area's known ways (issue #211, Codex round 12).
+    ways: tuple[str, ...] = ()
 
 
 def _targets(player: Snapshot) -> list[tuple[str, Square | Feature | Area]]:
@@ -1299,13 +1337,14 @@ def route_from_words(
     here = player.area_at(mover.square)
     lowered = text.lower()
     found: list[tuple[int, str, Square | None, bool, str | None]] = []
+    named: list[tuple[int, str]] = []
     taken: list[tuple[int, int]] = []
     for name, target in _targets(player):
         for m in re.finditer(rf"\b{re.escape(name)}\b", lowered):
             if any(s < m.end() and m.start() < e for s, e in taken):
                 continue
             taken.append((m.start(), m.end()))
-            via = bool(_VIA.search(lowered[: m.start()].rstrip(" the")))
+            via = bool(_VIA.search(lowered[: m.start()]))
             if isinstance(target, Area):
                 if here is not None and target.area_id == here.area_id:
                     continue
@@ -1321,6 +1360,8 @@ def route_from_words(
             if square is None:
                 continue
             found.append((m.start(), name, square, via, None))
+            if via and isinstance(target, Feature):
+                named.append((m.start(), target.feature_id))
     for m in re.finditer(r"\b([a-z]{1,2}\d{1,3})\b", lowered):
         if any(s < m.end() and m.start() < e for s, e in taken):
             continue
@@ -1348,6 +1389,7 @@ def route_from_words(
         dash=bool(re.search(r"\bdash", lowered)),
         disengage=bool(re.search(r"\bdisengag", lowered)),
         area=dest[4],
+        ways=tuple(f for _, f in sorted(named)),
     )
 
 
@@ -1513,6 +1555,9 @@ def _player_reason(stopped_by: str | None) -> str | None:
         "out_of_movement": "no movement left",
         # Issue #211: the way into a sketched area is shut.
         "way": "the way in is shut",
+        # Issue #211: the way into a sketched area is built for a creature
+        # two or more sizes smaller than the mover.
+        "narrow": "the way in is too narrow",
     }.get(kind, kind)
 
 
@@ -1781,6 +1826,8 @@ __all__ = [
     "WordsRoute",
     "allowance",
     "can_cross",
+    "squeezes_through",
+    "way_fits",
     "crossing_ft",
     "explored_after",
     "is_door",
