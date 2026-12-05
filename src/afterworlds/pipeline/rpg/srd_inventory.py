@@ -183,6 +183,8 @@ def provisional_milestone(row: Mapping[str, Any], spell_level: int | None) -> st
         # Initiative authority for every profile is milestone 1; the rest of
         # a stat block's traits and entries close in milestone 4.
         return "M1" if row["component"] is None else "M4"
+    if "multiclass" in ident:
+        return "M4"  # multiclass progression closes in milestone 4
     if kind in ("character_creation", "character_advancement"):
         return "M1"  # sheet legality at creation and advancement (AC2)
     if kind in ("class", "class_feature"):
@@ -221,16 +223,15 @@ def _digest(value: object) -> str:
 
 @cache
 def _source_units(source_dir: Path) -> dict[str, tuple[str, int, int, str]]:
-    """``leaf_id -> (file, file_index, line, heading)`` over the pinned source,
-    computed exactly as CRD Issue 5c mints leaf identities."""
+    """``leaf_id -> (file, file_index, line, heading)`` over the release's
+    source files (the thirteen content files and the controlled Legal
+    Information addition), computed exactly as CRD Issue 5c mints leaf
+    identities."""
     from afterworlds.ingestion.corpus.hashing import content_id
     from afterworlds.ingestion.corpus.source_units import build_structure
+    from afterworlds.ingestion.source.community_compare import CONTENT_FILES
 
-    files = sorted(
-        p.name
-        for p in source_dir.glob("*.md")
-        if p.name not in ("README.md", "CHANGELOG.md")
-    )
+    files = sorted((*CONTENT_FILES, "legal-information.md"))
     structure = build_structure(
         {f: (source_dir / f).read_text(encoding="utf-8") for f in files}
     )
@@ -464,8 +465,43 @@ def generate_membership(
         "exclusions": list(EXCLUSIONS),
         "records": len(rep["records"]),
         "components": len(rep["components"]),
+        "source_units": _source_accounting(data, units),
     }
     return Membership(header, rows, spell_levels)
+
+
+def _source_accounting(
+    data: Mapping[str, Any], units: Mapping[str, tuple[str, int, int, str]]
+) -> dict[str, Any]:
+    """Every source unit of the release is spanned by an accepted component
+    (so it reaches a row), or covered by an accepted 5d review unit as an
+    excluded group (a heading, motto or legal text, with the accepted reason)
+    or as supporting material. Anything else is a source clause with no
+    disposition, and generation refuses."""
+    spanned = {s["leaf_id"] for s in data["spans"]}
+    excluded: dict[str, str] = {}
+    supporting: set[str] = set()
+    for unit in data["review_units"]:
+        for group in unit["excluded_groups"]:
+            excluded.update({leaf: group["reason"] for leaf in group["leaf_ids"]})
+        for group in unit["supporting_groups"]:
+            supporting.update(group["leaf_ids"])
+    unaccounted = sorted(
+        f"{units[leaf][0]}:{units[leaf][2]}"
+        for leaf in units.keys() - spanned - excluded.keys() - supporting
+    )
+    if unaccounted:
+        raise ValueError(f"source units with no disposition: {unaccounted[:10]}")
+    rest = units.keys() - spanned
+    reasons: dict[str, int] = defaultdict(int)
+    for leaf in rest & excluded.keys():
+        reasons[excluded[leaf]] += 1
+    return {
+        "total": len(units),
+        "spanned": len(units.keys() & spanned),
+        "excluded_by_accepted_review": dict(sorted(reasons.items())),
+        "supporting_only": len((rest - excluded.keys()) & supporting),
+    }
 
 
 # ---------------------------------------------------------------------------

@@ -51,6 +51,15 @@ Initiative and sheet legality M1; martial classes, origins, everyday rules M2;
 other classes and spells of levels 0–3 M3; the rest M4). Milestones are
 planning, not claims; reviewers move rows.
 
+**Source accounting.** Generation also fails unless every unit of the
+release's source files (the thirteen content files and Legal Information:
+10,464 units) is either spanned by an accepted component, and so reaches a row
+(9,961), or covered by an accepted 5d review unit: as an excluded group with
+its accepted reason (450 headings, subclass mottos and legal text) or as
+supporting material (53). The header records these counts and the excluded
+reasons. The 450 are existing Owner-accepted 5d classifications. They stay
+visible without inflating the executable denominator.
+
 Reconciliation with the issue's independent counts (tested):
 1,847 / 3,956; 240 judgment components over 134 records; 23 manifest
 operations, one held; 389 of 616 creature entries admitted over 278 of 336
@@ -127,6 +136,26 @@ Still open in milestone 1:
 * subclass gain-level and activation validation;
 * reviewed Initiative authority for all 336 profiles (116 refused today);
 * the first Owner batch of proposed non-mechanical and wholly GM-judged rows.
-  None is proposed yet: C10 classifies every span as substantive or
-  supporting authority, so a proposal needs a clause-by-clause reading, not
-  a derivation from `handling` or judgment codes.
+  None is proposed yet. Every row is an accepted component whose spans C10
+  classifies as substantive or supporting authority (headings and legal text
+  are already the accepted exclusions above), so a proposal needs a
+  clause-by-clause reading, not a derivation from `handling` or judgment
+  codes.
+
+Rows do not yet carry several fields the issue names: proof code revision,
+product entry point, level/variant, dependencies and clause splits. They will
+be added as the families that need them start closing rows.
+
+## Surfaced for the Owner
+
+* **Parameterized adjustments (Known Unknown).** `known_unknowns.md` keeps
+  upcasting and variable resource recovery open, pending an Owner scope
+  decision and an ADR-015b parameter contract. CRD Issue 15d's requirement
+  (for example *Fireball*'s slot scaling) appears to answer the scope half.
+  The typed parameter contract is still an ADR-015b amendment, needed before
+  milestone 3 casts.
+* **Adapter version.** The Thaumaturge/Magician guard changes refusal
+  behaviour without changing any governing component, so `15b-d20-8` and every
+  certificate fingerprint are unchanged. No documented rule says whether a
+  new refusal bumps `ADAPTER_VERSION`. If it should, inventory proofs re-bind
+  by regeneration.

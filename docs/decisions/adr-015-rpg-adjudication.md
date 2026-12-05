@@ -242,7 +242,7 @@ release requires that inventory's release check to report zero open rows. A
 row closes only with linked proof bound to the current projection and adapter,
 or as a non-mechanical or wholly GameMaster-judged clause the Owner approved
 for its exact evidence digest. A typed refusal protects play but leaves its row
-open. Historical exclusions of Issues 15 and 15c are starting gaps wherever the
+open. Historical exclusions of CRD Issues 15 and 15c are starting gaps wherever the
 SRD supplies an in-scope rule. See
 [`issue-15d-srd-playability.md`](../architecture/issue-15d-srd-playability.md).
 

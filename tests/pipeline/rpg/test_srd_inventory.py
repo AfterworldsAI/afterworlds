@@ -114,6 +114,28 @@ def test_the_inventory_covers_every_accepted_record_and_component() -> None:
         assert row["anchor"]["source"].split(":")[0].endswith(".md")
 
 
+def test_every_release_source_unit_has_a_disposition() -> None:
+    """Each unit of the release's source files reaches a row through an
+    accepted span, or carries an accepted 5d review disposition."""
+    source = _membership().header["source_units"]
+    excluded = sum(source["excluded_by_accepted_review"].values())
+    assert (source["spanned"], excluded, source["supporting_only"]) == (9961, 450, 53)
+    assert source["total"] == 9961 + 450 + 53
+
+
+def test_a_source_unit_without_a_disposition_refuses_generation() -> None:
+    payload = json.loads(
+        inv._committed_oracle_path(
+            _membership().header["package_uuid"],
+            _membership().header["release_version"],
+        ).read_bytes()
+    )
+    for unit in payload["review_units"]:
+        unit["excluded_groups"] = []
+    with pytest.raises(ValueError, match="source units with no disposition"):
+        inv.generate_membership(payload)
+
+
 def test_the_judgment_count_matches_the_issue() -> None:
     judged = [r for r in _membership().rows.values() if r.get("judgment")]
     assert (len(judged), len({r["record"] for r in judged})) == (240, 134)

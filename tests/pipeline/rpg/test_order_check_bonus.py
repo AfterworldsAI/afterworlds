@@ -13,13 +13,13 @@ import json
 
 import pytest
 
-from afterworlds.ingestion.mechanical.representation import ArmorCategory
 from afterworlds.models.dnd5e_state import (
     ArmorTrainingGrant,
     Dnd5eCharacterState,
     GrantSource,
 )
-from afterworlds.pipeline.rpg import checks
+from afterworlds.models.dnd5e_vocabulary import ArmorCategory
+from afterworlds.pipeline.rpg import checks, grants
 from afterworlds.pipeline.rpg.capability import RefusalKind
 from tests.pipeline.rpg.test_bounded_checks import _op, _refused, _resolve
 from tests.rpg_characters import srd_character
@@ -27,6 +27,8 @@ from tests.services.dnd5e_state.builders import complete_character, real_index
 
 CLERIC = ("classes.cleric", "classes.cleric.divine_order", "protector", "religion")
 DRUID = ("classes.druid", "classes.druid.primal_order", "warden", "nature")
+#: The armor training each alternative role's typed grant gives (C10).
+TRAINING = {"protector": ArmorCategory.HEAVY, "warden": ArmorCategory.MEDIUM}
 
 
 def _check(skill: str) -> object:
@@ -36,16 +38,20 @@ def _check(skill: str) -> object:
 
 
 def _caster(cls: str, *, alternative: tuple[str, str] | None = None) -> object:
-    state: Dnd5eCharacterState = complete_character(real_index(), cls, 1)
+    index = real_index()
+    state: Dnd5eCharacterState = complete_character(index, cls, 1)
     if alternative is not None:
         feature, role = alternative
         granted = ArmorTrainingGrant(
-            category=ArmorCategory.MEDIUM,
+            category=TRAINING[role],
             source=GrantSource(record_key=feature, component_key=role),
         )
         state = state.model_copy(
             update={"armor_training": (*(state.armor_training or ()), granted)}
         )
+        # The production grant validator admits exactly this provenance: it
+        # reads the role component's typed weapon-and-armor grant.
+        assert grants.armor_training(index, state, TRAINING[role])
     return srd_character(state)
 
 
