@@ -496,9 +496,14 @@ class MoveContinuation:
     #: What the move carried at the pause (``MoveIntent.carried``): doors
     #: opened and squares on foot toward a run-up, so the rest keeps them.
     carried: tuple[int, int] = (0, 0)
+    #: A move on into an area still sketched (issue #211): its coarse step
+    #: through the way after the route's last square, as plain data (the
+    #: way, the area, the zone, the crossing square's label, passable).
+    hop: dict[str, Any] | None = None
 
     def dump(self) -> dict[str, Any]:
         return {
+            "hop": self.hop,
             "carried": list(self.carried),
             "paused_by": self.paused_by,
             "mover_token": self.mover_token,
@@ -522,6 +527,7 @@ class MoveContinuation:
             kind=str(data["kind"]),
             paused_by=str(data.get("paused_by", "")),
             carried=_carried(data.get("carried")),
+            hop=data.get("hop"),
         )
 
     def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:

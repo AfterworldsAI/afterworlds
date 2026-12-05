@@ -321,6 +321,18 @@ def test_the_effect_follows_only_a_charge_that_entered_someone(charge: Any) -> N
     assert rig.revisions() == before
 
 
+def test_on_the_map_the_effect_cannot_stand_alone(charge: Any) -> None:
+    # Without its move, the map could not say whose spaces it entered.
+    rig, adjudication, centaur = charge
+    adjudication.rolls = [_trample(centaur, rig, follows_move=False)]
+    before = rig.revisions()
+    result = rig.turn("I stand my ground.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "on the map" in (result.pipeline_error_summary or "")
+    assert rig.revisions() == before
+    assert _kinds(rig) == ["start_encounter", "begin"]
+
+
 def test_a_charge_that_enters_no_one_still_spends_the_bonus_action(
     charge: Any,
 ) -> None:

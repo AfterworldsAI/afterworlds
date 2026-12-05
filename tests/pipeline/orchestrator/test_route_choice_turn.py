@@ -20,6 +20,7 @@ import pytest
 from afterworlds.entitlement.enums import RuntimeAccessPath
 from afterworlds.mapper import coords, fixture, store
 from afterworlds.mapper.models import (
+    MoveToken,
     RefineArea,
     SetFeatureState,
     SetZone,
@@ -27,26 +28,35 @@ from afterworlds.mapper.models import (
     Zone,
 )
 from afterworlds.mapper.updates import apply_all
+from afterworlds.models.dnd5e_state import InitiativeEntry, SubjectReference
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg.models import (
     AdjudicationPassResult,
     PlayerInputRequired,
 )
-from afterworlds.pipeline.rpg.route_choice import PROMPT, RouteChoice
+from afterworlds.pipeline.rpg.route_choice import PROMPT, RouteChoice, refine
 from afterworlds.pipeline.rpg.sequence import Delivery
-from afterworlds.pipeline.rpg.spatial_turn import RouteRefused
-from afterworlds.pipeline.rpg.steps import SequenceStart
+from afterworlds.pipeline.rpg.spatial_turn import UNDRAWN_HERE, RouteRefused
+from afterworlds.pipeline.rpg.steps import MoveContinuation, SequenceStart
 from afterworlds.pipeline.safety.models import SafetyTarget
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state import store as character_store
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
-from tests.pipeline.orchestrator.test_opportunity_attack_turn import _Sequences
+from tests.pipeline.orchestrator.test_encounter_movement import _reader
+from tests.pipeline.orchestrator.test_opportunity_attack_turn import (
+    _deliver,
+    _Pausing,
+    _Reacting,
+    _Sequences,
+)
 from tests.pipeline.orchestrator.test_spatial_turn import (
     SOJOURNER,
     _make_rig,
     _NoRolls,
     _Rig,
 )
+from tests.pipeline.rpg.test_reactions import GOBLIN_TEMPLATE
+from tests.pipeline.rpg.test_weapon_attacks import _creature
 
 _HIDDEN = (fixture.HIDDEN_PIT, fixture.LURKER, fixture.SECRET_DOOR)
 
@@ -308,6 +318,205 @@ def test_a_coarse_hop_lands_in_the_area(session_factory: Any) -> None:
         assert placed.zone_id == fixture.MILL_FLOOR
         hero = latest.snapshot.token(fixture.HERO)
         assert hero is not None and hero.square is None
+    finally:
+        r.orch.close()
+
+
+def _hopped_in(session_factory: Any, refiner: Any) -> _Rig:
+    """The hero stepped through the open mill door into the sketched mill."""
+    truth = apply_all(
+        fixture.build(),
+        [
+            SetFeatureState(
+                base_revision=0, feature_id=fixture.MILL_DOOR, state="open"
+            ),
+            SetZone(
+                base_revision=0,
+                zone=Zone(zone_id=fixture.MILL_FLOOR, label="floor", area_id="mill"),
+            ),
+        ],
+        current_revision=0,
+        seed=fixture.SEED,
+    )
+    r = _rig(session_factory, truth, refiner=refiner)
+    result = r.turn("I head into the mill by way of E3.")
+    assert result.disposition is PipelineDisposition.DELIVERED
+    hero = r.revisions()[-1].snapshot.token(fixture.HERO)
+    assert hero is not None and hero.square is None
+    return r
+
+
+def test_a_move_from_the_sketch_draws_it_first(session_factory: Any) -> None:
+    calls: list[int] = []
+
+    def later(
+        truth: Snapshot, update: RefineArea, seed: int
+    ) -> tuple[Snapshot | None, RefineArea | None, tuple[str, ...]]:
+        calls.append(1)
+        return (
+            _refused(truth, update, seed)
+            if len(calls) == 1
+            else refine(truth, update, seed)
+        )
+
+    r = _hopped_in(session_factory, later)
+    try:
+        hopped = r.revisions()[-1].revision
+        # The mill is dark: the hero sees only the squares around it.
+        result = r.turn("I walk to K8.")
+        assert result.disposition is PipelineDisposition.DELIVERED
+        revisions = r.revisions()
+        # The mill is drawn ahead of the move, then the hero walks on.
+        drawn, moved = revisions[-2], revisions[-1]
+        assert drawn.revision == hopped + 1
+        mill = drawn.snapshot.area("mill")
+        assert mill is not None and mill.level == "gridded"
+        placed = drawn.snapshot.token(fixture.HERO)
+        assert placed is not None and placed.square is not None
+        assert mill.contains(placed.square)
+        hero = moved.snapshot.token(fixture.HERO)
+        assert hero is not None and hero.square is not None
+        assert coords.label(hero.square) == "K8"
+        assert _facts(r)["status"] == "completed"
+    finally:
+        r.orch.close()
+
+
+def test_a_move_from_a_sketch_that_won_t_draw_is_held(session_factory: Any) -> None:
+    r = _hopped_in(session_factory, _refused)
+    try:
+        before = r.revisions()
+        result = r.turn("I walk back to the yard.")
+        assert result.disposition is PipelineDisposition.DELIVERED
+        assert r.revisions() == before
+        notes = [c for name, c in r.seen.planner if name == "spatial_scene"]
+        assert any(UNDRAWN_HERE in c for c in notes), notes
+    finally:
+        r.orch.close()
+
+
+def _beside_the_door(
+    session_factory: Any,
+    adjudication: type[_Reacting] = _Reacting,
+    sequences: Any = None,
+) -> tuple[_Rig, _Reacting]:
+    """The hero stands at the open mill door with the goblin beside it, in
+    an encounter, the mill still a sketch that won't draw."""
+    goblin = _creature(GOBLIN_TEMPLATE, hp=10)
+    truth = apply_all(
+        fixture.build(fixture.FixtureRefs(goblin_ref=f"creature:{goblin.subject_id}")),
+        [
+            SetFeatureState(
+                base_revision=0, feature_id=fixture.MILL_DOOR, state="open"
+            ),
+            SetZone(
+                base_revision=0,
+                zone=Zone(zone_id=fixture.MILL_FLOOR, label="floor", area_id="mill"),
+            ),
+            MoveToken(
+                base_revision=0,
+                token_id=fixture.HERO,
+                route=tuple(
+                    coords.parse(q) for q in ("B5", "C5", "D5", "E5", "F5", "G5", "H5")
+                ),
+            ),
+            MoveToken(
+                base_revision=0,
+                token_id=fixture.GOBLIN,
+                route=tuple(coords.parse(q) for q in ("G8", "G7", "G6")),
+            ),
+        ],
+        current_revision=0,
+        seed=fixture.SEED,
+    )
+    reacting = adjudication(session_factory, goblin, taken=True, hits=False)
+    holder: dict[str, Any] = {}
+
+    def load(_story: Any, ref: Any) -> Any:
+        return goblin if ref.kind == "creature" else holder["rig"].sheet
+
+    r = _make_rig(
+        session_factory,
+        truth,
+        refiner=_refused,
+        coordination_reader=_reader(session_factory),
+        adjudication=reacting,
+        subject_loader=load,
+        sequences=sequences,
+    )
+    holder["rig"] = r
+    reacting.story_id = r.story_id
+    hero = SubjectReference(kind="character", subject_id=r.sheet.sheet_id)
+    goblin_ref = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    with session_factory() as s:
+        read = coordination.read(s, r.story_id)
+        doc, start = coordination.start_encounter(
+            read.document,
+            (
+                InitiativeEntry(subject=hero, total=15),
+                InitiativeEntry(subject=goblin_ref, total=9),
+            ),
+            encounter_id=uuid4(),
+        )
+        doc, begin = coordination.apply_edge(doc, "begin", hero, begun_this_turn=False)
+        coordination.commit(s, read, doc, (start, begin), turn_id=uuid4(), now="t")
+        s.commit()
+    return r, reacting
+
+
+def test_a_step_through_the_way_from_beside_it_can_provoke(
+    session_factory: Any,
+) -> None:
+    """The step through the way leaves the goblin's reach, though no square
+    of the yard is walked first."""
+    r, reacting = _beside_the_door(session_factory)
+    try:
+        result = r.turn("I head into the mill.")
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        assert reacting.triggers is not None
+        [trigger] = reacting.triggers
+        assert coords.label(trigger.square) == "H5"
+        assert _facts(r)["status"] == "completed"
+    finally:
+        r.orch.close()
+
+
+@pytest.mark.parametrize("keep_going", [True, False])
+def test_a_paused_step_through_the_way_keeps_its_hop(
+    session_factory: Any, keep_going: bool
+) -> None:
+    """The goblin's attack pauses the hero at the door; keeping going still
+    steps through it into the mill, and stopping leaves the hero at it."""
+    sequences = _Sequences()
+    r, reacting = _beside_the_door(session_factory, _Pausing, sequences)
+    try:
+        result = r.turn("I head into the mill.")
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        started = sequences.started
+        assert started is not None and started.continuation is not None
+        rest = started.continuation
+        assert rest.hop is not None and rest.hop["zone"] == fixture.MILL_FLOOR
+        assert MoveContinuation.load(rest.dump()).hop == rest.hop
+        assert reacting.triggers is not None
+        [trigger] = reacting.triggers
+        stopped_by = None if keep_going else trigger.trigger_id
+        _deliver(r, sequences, stopped_by)
+        hero = r.revisions()[-1].snapshot.token(fixture.HERO)
+        assert hero is not None
+        if keep_going:
+            assert hero.square is None
+            [placed] = [
+                p
+                for p in r.revisions()[-1].snapshot.coarse.placements
+                if p.token_id == fixture.HERO
+            ]
+            assert placed.zone_id == fixture.MILL_FLOOR
+        else:
+            assert coords.label(hero.square) == "H5"
     finally:
         r.orch.close()
 

@@ -170,7 +170,7 @@ from afterworlds.pipeline.rolling_summary import (
     RollingSummaryPassResult,
     RollingSummaryPassService,
 )
-from afterworlds.pipeline.rpg.movement import MoveOutcome
+from afterworlds.pipeline.rpg.movement import MoveIntent, MoveOutcome
 from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
 from afterworlds.pipeline.rpg.setup_writer import RpgSetupWriterService
 from afterworlds.pipeline.rpg.spatial_turn import (
@@ -180,6 +180,7 @@ from afterworlds.pipeline.rpg.spatial_turn import (
     SceneTurn,
     SpatialTurnService,
     happened,
+    hop_from,
     outcome_text,
     price_character,
 )
@@ -4101,29 +4102,51 @@ class OrchestratorService:
         mover can't reach from there (``_Rest.paused``)."""
         from dataclasses import replace
 
+        from afterworlds.mapper.coords import parse as _parse_square
+
         continuation = delivery.continuation
         if continuation is None:
             return None
         due = delivery.due
         squares, stop = continuation.remaining(delivery.stopped_by)
-        if len(squares) < 2 or (stop == 0 and due is None):
+        # A move on into a sketched area (issue #211) still steps through the
+        # way when the Sojourner keeps going from its last square.
+        hop = hop_from(continuation.hop) if stop is None and due is None else None
+        if (len(squares) < 2 and hop is None) or (stop == 0 and due is None):
             if due is not None:
                 raise RuntimeError("the paused move has no route past its pause")
             return _Rest((), None, frozenset(), None)
         if self._spatial is None:
             raise RuntimeError("no spatial service is wired")
-        scene = self._spatial.prepare(
-            story_id,
-            "",
-            DrawnRoute(
-                squares=squares,
-                dash=continuation.dash,
-                disengage=continuation.disengage,
-            ),
-        )
+        if len(squares) < 2:
+            scene = self._spatial.prepare(story_id, "")
+            if scene is not None and scene.mover is not None:
+                token = scene.truth.token(scene.mover.profile.token_id)
+                if token is None or token.square != _parse_square(squares[0]):
+                    raise RuntimeError("the paused mover is no longer at its pause")
+                scene = replace(
+                    scene,
+                    intent=MoveIntent(
+                        route=(token.square,),
+                        dash=continuation.dash,
+                        disengage=continuation.disengage,
+                    ),
+                )
+        else:
+            scene = self._spatial.prepare(
+                story_id,
+                "",
+                DrawnRoute(
+                    squares=squares,
+                    dash=continuation.dash,
+                    disengage=continuation.disengage,
+                ),
+            )
         if scene is None or scene.mover is None or scene.intent is None:
             raise RuntimeError("the paused move's map or mover is gone")
         base_mover = scene.mover
+        if hop is not None:
+            scene = replace(scene, intent=replace(scene.intent, coarse_hop=hop))
         prepared = delivery.prepared
         paused_step = continuation.step_of(continuation.paused_by)
         if paused_step is None:

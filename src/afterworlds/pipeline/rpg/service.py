@@ -84,6 +84,7 @@ from afterworlds.pipeline.provider._models import (
 )
 from afterworlds.pipeline.rpg import (
     bystanders,
+    committed,
     creature_attacks,
     creature_effects,
     economy,
@@ -516,12 +517,17 @@ def _trampled(
     proposals: list[RollProposal],
     moves: dict[int, CreatureMovePlan],
     delivered: int,
+    subjects: dict[tuple[str, str], TurnSubject],
+    *,
+    mapped: bool,
 ) -> None:
     """A committed move's own effect (issue #211 M2c3), checked before any
     die: a move that entered creatures' spaces is followed at once by its
     effect on exactly those creatures, in the order it entered them, and
-    such an effect follows only its own move on the map. With no map, the
-    GameMaster names the creatures of an ordinary save effect (OD-15c-1)."""
+    such an effect follows only its own move on the map. On the map the
+    effect never stands alone: the move decides whose spaces it entered.
+    With no map, the GameMaster names the creatures of an ordinary save
+    effect (OD-15c-1)."""
     for index, proposal in enumerate(proposals):
         if index < delivered:
             continue
@@ -557,7 +563,22 @@ def _trampled(
                 )
             continue
         sel = proposal.creature_save_effect
-        if sel is None or not sel.follows_move:
+        if sel is None:
+            continue
+        if not sel.follows_move:
+            source = subjects.get((sel.source.kind, str(sel.source.subject_id)))
+            if (
+                mapped
+                and isinstance(source, TurnCreature)
+                and committed.is_committed(source, sel.entry)
+            ):
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r}: on the map, {sel.entry} is "
+                    "played as its creature_move with that entry, followed at "
+                    "once by this effect (follows_move) on the creatures the "
+                    "move entered",
+                )
             continue
         prior = moves.get(index - 1)
         before = proposals[index - 1].creature_move if index > 0 else None
@@ -1800,7 +1821,9 @@ class RpgAdjudicationPassService:
             )
             proposals = [charged.get(i, p) for i, p in enumerate(proposals)]
         _offered(proposals, moves, sheet, delivered, decisions)
-        _trampled(proposals, moves, delivered)
+        _trampled(
+            proposals, moves, delivered, subjects, mapped=creature_moves is not None
+        )
         ahead = proposals[delivered:]
         self._limited_uses(ahead, subjects)
         _ammunition_supply(ahead, sheet)
