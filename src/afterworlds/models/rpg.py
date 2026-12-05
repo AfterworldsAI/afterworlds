@@ -685,6 +685,11 @@ class ResolvedAdjudicationRecord(BaseModel):
     #: The door a taken readied response shut (issue #211 M2c), staged on the
     #: map with the Turn the response resolves in.
     door_closed: str | None = None
+    #: The active combatant whose attack this is, when it had travelled a
+    #: route this turn (issue #211 M2c3): the attack ends it, so a later
+    #: charge reads only the route after it. Replayed and committed with
+    #: the Turn as an ``attacked`` event.
+    route_spent: SubjectRef | None = None
 
 
 # ---------------------------------------------------------------------------

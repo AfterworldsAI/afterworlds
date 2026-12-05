@@ -123,6 +123,7 @@ if TYPE_CHECKING:
     from afterworlds.pipeline.rpg.dice import DiceService
     from afterworlds.pipeline.rpg.sequence import ActionResolutionService, Delivery
     from afterworlds.pipeline.rpg.service import (
+        ChargeReader,
         ReadyChecker,
         RpgAdjudicationPassService,
     )
@@ -1418,6 +1419,7 @@ class OrchestratorService:
                 _planner: CreatureMovePlanner | None = None
                 _gm_map: str | None = None
                 _ready_check: ReadyChecker | None = None
+                _charge_read: ChargeReader | None = None
                 if _scene is not None:
                     assert self._spatial is not None  # noqa: S101 — set with _scene
                     _base = (
@@ -1428,6 +1430,7 @@ class OrchestratorService:
                     _planner = self._spatial.creature_planner(_base)
                     _gm_map = self._spatial.gamemaster_map(_base)
                     _ready_check = self._spatial.ready_checker(_base)
+                    _charge_read = self._spatial.charge_reader(_base)
                 try:
                     adj_result, adj_ms = _timed(
                         lambda: _adj_svc.adjudicate(
@@ -1446,6 +1449,7 @@ class OrchestratorService:
                             creature_moves=_planner,
                             gamemaster_map=_gm_map,
                             ready_check=_ready_check,
+                            charge_read=_charge_read,
                         )
                     )
                     latency["rpg_adjudication"] = adj_ms
@@ -3841,6 +3845,7 @@ class OrchestratorService:
         )
         if not offer.reaction.move_goes_on or len(moved.ahead) < 2:
             return stays
+        from afterworlds.mapper.coords import label
         from afterworlds.models.rpg import CreatureMoveSelection
         from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
         from afterworlds.services.dnd5e_state import coordination
@@ -3885,7 +3890,12 @@ class OrchestratorService:
         return _CreatureRest(
             plan,
             text,
-            EncounterMove(mover, plan.outcome.movement_spent_ft, spent),
+            EncounterMove(
+                mover,
+                plan.outcome.movement_spent_ft,
+                spent,
+                tuple(label(sq) for sq in plan.outcome.travelled),
+            ),
             door,
         )
 
@@ -5224,6 +5234,15 @@ class OrchestratorService:
                     document,
                     SubjectReference(kind=mover.kind, subject_id=mover.subject_id),
                     record.creature_move.movement_spent_ft,
+                    record.creature_move.travelled,
+                )
+                edges.append(step)
+            if record.route_spent is not None:
+                # Issue #211 M2c3: an attack ends the route its attacker
+                # travelled; a later charge reads only what comes after.
+                by = record.route_spent
+                document, step = coordination.attacked(
+                    document, SubjectReference(kind=by.kind, subject_id=by.subject_id)
                 )
                 edges.append(step)
             if record.encounter_event is not None:
@@ -5818,6 +5837,9 @@ class EncounterMove:
     subject: SubjectReference
     feet: int
     spent_at_pricing: int | None
+    #: The squares it travelled on the map, from where it set out (issue
+    #: #211 M2c3); none for a move whose squares the encounter doesn't keep.
+    squares: tuple[str, ...] = ()
 
 
 def _encounter_move(
@@ -6024,7 +6046,7 @@ def _moved_on(
         return document, None
     if coordination.spent_ft(document, moved.subject) != moved.spent_at_pricing:
         raise RuntimeError("the movement spent this turn moved after pricing")
-    return coordination.record_move(document, moved.subject, moved.feet)
+    return coordination.record_move(document, moved.subject, moved.feet, moved.squares)
 
 
 def _timed[T](fn: Callable[[], T]) -> tuple[T, int]:

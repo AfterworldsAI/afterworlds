@@ -1051,6 +1051,17 @@ separate:
    immediately before the hit" (`animals.rhinoceros` › `actions`); after a swerve the Gore is still a
    legal attack, without the bonus. A running jump's run-up is likewise the squares actually
    travelled.
+
+   *Implementation note (#211 M2c3a), readings surfaced for the Owner:* the encounter keeps the
+   squares the active combatant travelled this turn, from where it set out, and an attack by it ends
+   that route (an explicit `attacked` event, so the route replays from the log). "Moved N+ feet
+   straight toward it immediately before the hit" is read as the route's last stretch whose every
+   step goes the same way and brings the attacker nearer the target (grid distance between the
+   nearest squares of the two tokens); a turn or a step that doesn't close in ends it. So only the
+   first attack after a charge can have the extra effect. The data types the charge on the extra
+   damage only; the Prone condition is gated on the same charge because the printed sentence gives
+   both one condition. With no map, the GameMaster still states the charge (OD-15c-1); with one, a
+   statement the map contradicts is refused.
 3. **What changed, and when?** Changes apply in order: a door closed earlier in Initiative is closed
    from the first step; a readied response applies at its trigger.
 

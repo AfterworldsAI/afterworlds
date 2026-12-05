@@ -44,6 +44,7 @@ from afterworlds.mapper.models import (
     SpatialUpdate,
     Square,
     Token,
+    token_squares,
 )
 from afterworlds.mapper.updates import apply_all
 from afterworlds.mapper.views import player_snapshot, player_view, text_view
@@ -59,6 +60,7 @@ from afterworlds.models.rpg import (
     SubjectRef,
 )
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.charges import straight_toward_ft
 from afterworlds.pipeline.rpg.creature_moves import (
     CharacterPause,
     CreatureMovePlan,
@@ -1444,6 +1446,49 @@ class SpatialTurnService:
                     )
 
         return check
+
+    def charge_reader(self, base: SceneTurn) -> Callable[
+        [
+            SubjectReference,
+            SubjectReference,
+            tuple[str, ...],
+            tuple[CreatureMovePlan, ...],
+        ],
+        int,
+    ]:
+        """Reads how far an attacker charged its target (issue #211 M2c3,
+        ADR-015b 15b-46): the feet of the last straight stretch toward the
+        target's token of the route it travelled (see :mod:`.charges`), on
+        the map the Turn's creature moves so far leave (*base*'s with none),
+        as the planner plans each move. Dice-free; refuses a target with no
+        token placed."""
+
+        def read(
+            attacker: SubjectReference,
+            target: SubjectReference,
+            travelled: tuple[str, ...],
+            before: tuple[CreatureMovePlan, ...],
+        ) -> int:
+            truth = (before[-1].after if before else base).truth
+            aim = truth.token_by_ref(f"{target.kind}:{target.subject_id}")
+            if aim is None or aim.square is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.MISSING_STATE,
+                    f"{target.kind} {target.subject_id} has no token placed on the "
+                    "map, so whether the attacker charged it can't be read",
+                )
+            mover = truth.token_by_ref(f"{attacker.kind}:{attacker.subject_id}")
+            footprint = mover.footprint if mover is not None else 1
+            try:
+                route = tuple(coords.parse(label) for label in travelled)
+            except ValueError as exc:
+                raise AdjudicationRefusal(
+                    RefusalKind.MISSING_STATE,
+                    f"the travelled route is unreadable: {exc}",
+                ) from exc
+            return straight_toward_ft(route, footprint, tuple(token_squares(aim)))
+
+        return read
 
     @staticmethod
     def _paused_at(

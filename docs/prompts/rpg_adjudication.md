@@ -1,7 +1,7 @@
-# RPG Adjudication Pass Prompt Contract v13
+# RPG Adjudication Pass Prompt Contract v14
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: December 2026*
@@ -268,7 +268,10 @@ One proposal per required roll:
   turn. For an entry the scene lists under `charge_feet`, set
   `moved_straight_toward_target`: whether the attacker moved at least that
   many feet straight toward the target immediately before this attack (null
-  for any other entry). For an entry listed under `follow_up_attacks`, you may
+  for any other entry). When a GameMaster map is given, leave it null: the
+  engine reads the charge from the route the creature actually walked this
+  turn (a swerve or an attack since ends it), and a value the map
+  contradicts is refused. For an entry listed under `follow_up_attacks`, you may
   propose the attack it names as the very next `creature_attack`, by the same
   creature against the same target, with `follows_up: true`; it is made only
   if the first attack hits. Null otherwise.

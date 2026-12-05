@@ -313,7 +313,7 @@ class RpgTurnEdgeORM(Base):
         sa.UniqueConstraint("story_id", "sequence", name="uq_rpg_turn_edges_sequence"),
         sa.CheckConstraint(
             "kind IN ('begin', 'end', 'use', 'start_encounter', 'end_encounter',"
-            " 'leave', 'move', 'reaction', 'ready')",
+            " 'leave', 'move', 'reaction', 'ready', 'attacked')",
             name="ck_rpg_turn_edges_kind",
         ),
         sa.CheckConstraint(
