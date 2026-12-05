@@ -9,8 +9,7 @@ The GameMaster proposes the move with ``entry`` and, right after it, the
 entry's save effect with ``follows_move`` on exactly the creatures the move
 entered. The move spends the entry's Bonus Action and its Recharge, not the
 centaur's turn movement. The real adjudication pass and the real planner run
-on the mill yard; the Rules Package types no creature Speed until the
-creature Speed update lands, so the centaur walks on a stand-in 50-ft Speed.
+on the mill yard, and the centaur moves on its own recorded 50-ft Speed.
 """
 
 from __future__ import annotations
@@ -22,10 +21,6 @@ from uuid import uuid4
 
 import pytest
 
-from afterworlds.ingestion.mechanical.representation import (
-    CreatureSpeedFact,
-    MovementMode,
-)
 from afterworlds.mapper import coords, fixture
 from afterworlds.mapper.models import Feature, Token
 from afterworlds.models.dnd5e_state import (
@@ -37,7 +32,7 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import RollVisibility
 from afterworlds.pipeline.orchestrator import PipelineDisposition
-from afterworlds.pipeline.rpg import committed, creature_moves
+from afterworlds.pipeline.rpg import committed
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state import store as state_store
@@ -52,12 +47,6 @@ from tests.rpg_characters import srd_character
 
 CENTAUR = "monsters.centaur.centaur_trooper"
 ENTRY = "Trampling Charge"
-
-_REAL_FACTS = creature_moves._template_facts  # noqa: SLF001
-
-
-def _with_speed(creature: TurnCreature) -> list[object]:
-    return [*_REAL_FACTS(creature), CreatureSpeedFact(MovementMode.WALK, 50)]
 
 
 class _Kept(_Pass):
@@ -186,7 +175,6 @@ def _setup(
 
 @pytest.fixture()
 def charge(session_factory: Any, monkeypatch: pytest.MonkeyPatch, request: Any) -> Any:
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_speed)
     hero_at = getattr(request, "param", "D5")
     rig, adjudication, centaur = _setup(session_factory, monkeypatch, hero_at)
     yield rig, adjudication, centaur
@@ -376,7 +364,6 @@ def test_it_cannot_charge_through_a_large_creature(
 ) -> None:
     """Only "Medium or smaller" creatures are passed through: a Large one
     (a two-square token) still bars the way."""
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_speed)
     ogre = Token(
         token_id="ogre",
         glyph="O",
@@ -406,7 +393,6 @@ def test_it_cannot_charge_through_a_large_creature(
 def gate(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     """The centaur on F5 and Kael on B5, who readied shutting the gate
     between B5 and C5 for when the centaur enters D5."""
-    monkeypatch.setattr(creature_moves, "_template_facts", _with_speed)
     sequences = readied._Sequences()
     rig, adjudication, centaur = _setup(
         session_factory,
