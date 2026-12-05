@@ -35,17 +35,28 @@ Each row's **generated** half:
 * identity (`record` or `record/component`), kind, parent, child components;
 * source anchor: the earliest of the row's accepted spans, as `file:line` and
   heading path in the pinned source, recomputed with CRD Issue 5c's own leaf
-  identities (all 9,961 span leaves resolve);
+  identities (all 9,961 span leaves resolve); and `sources`, every location
+  of the row's spans in source order, so a multi-span row (1,128 draw on more
+  than one file) keeps its complete membership. Generation fails unless every
+  one of the artifact's 10,495 spans belongs to a row;
 * handling, judgment (irreducibility) code, fact families and option keys;
 * an evidence digest over the component, its options and facts, and its
   source span identities;
-* joins: the manifest operations whose governing components include it
-  (`governed_by`, held operations marked), and for each creature profile the
-  printed attack/save-effect entries the roster admits and those it does not,
-  and whether the Initiative roster admits it.
+* joins: `certificate_inputs`, the manifest operations whose certificate
+  fingerprint includes the component (held operations marked, and the
+  contest marked as requiring the S1 supplement's override set). This is a
+  fingerprint dependency, **not execution evidence**, and credits nothing.
+  S1's authored `play.d20_tests/contest` is not in the base binding, so the
+  header lists it under `certificate_inputs_outside_binding`. Each printed
+  creature attack/save-effect entry sits on the one component whose typed
+  fact names it (`roster_admitted` / `roster_off`; generation fails on an
+  entry with no owner or several), and each profile record says whether the
+  Initiative roster admits it.
 
 Each row's **reviewed** half: `disposition`, `owner`, `milestone`, `proof`,
-`note`. Regeneration keeps it by identity. A new row starts `open`, owner
+`transition`, `note`. Regeneration keeps it by identity, and keeps a row the
+successor no longer generates until it is retired with a reason (so the
+check still reports the removal). A new row starts `open`, owner
 `crd-15d`, with a provisional milestone (priority findings, creature
 Initiative and sheet legality M1; martial classes, origins, everyday rules M2;
 other classes and spells of levels 0–3 M3; the rest M4). Milestones are
@@ -70,41 +81,95 @@ profiles (227 off-roster); 220 of 336 profiles Initiative-admitted.
 | Disposition | Meaning | Closed at release? | Needs |
 | --- | --- | --- | --- |
 | `open` | not yet playable | no | owner, milestone |
-| `guarded_refusal` | precise tested refusal before any wrong result or mutation | no | proof |
-| `playable` | every legal use demonstrated | yes | proof |
-| `proposed_nonmechanical` / `proposed_gm_judged` | awaiting Owner approval | no | — |
-| `nonmechanical` / `gm_judged` | Owner-approved exception | yes | approval for the exact digest |
+| `guarded_refusal` | precise tested refusal before any wrong result or mutation | no | passing proof |
+| `playable` | every legal use demonstrated | yes | passing proof covering every option |
+| `proposed_nonmechanical` / `proposed_gm_judged` | awaiting Owner approval or route proof | no | — |
+| `nonmechanical` | Owner-approved exception | yes | approval for the exact digest |
+| `gm_judged` | Owner-approved wholly GM-judged clause | yes | approval for the exact digest and passing proof of a reachable in-play decision |
 
-`proof` names pytest node IDs (each must be a test defined in `tests/`), the
-projection and adapter version it ran on, and the evidence digest it proved.
-CI runs every test, so a linked failing proof fails CI.
+A `proof` names exact pytest node IDs (class and parameter included) and the
+binding it ran on: package, release, projection, override set, adapter and
+manifest version, plus the evidence digest it proved. The override set must
+apply to the row: the base (empty) set, or S1's
+(`ffcb9a48-901a-5fe7-9e80-9054b05a9097`) for a rule the contest reads; a
+rule only the contest reads needs S1.
+
+**Who judges what.** The check proves that linked evidence exists, passes and
+is bound to the current release; it cannot judge whether the evidence is
+semantically sufficient for the rule. Sufficiency of ordinary proof is
+reviewed by Codex under #231, and one PR or family proof may back several
+rows. No per-row sign-off is recorded. Explicit Owner acceptance remains for
+classified exceptions (`approvals.json`), milestones, semantic candidates
+(reviewed successors) and final closure.
+
+The check runs every linked test (`run_evidence`: pytest over the linked
+files under the checkout's own `src`, recording each exact node's outcome;
+the node list travels in a file and the file arguments in bounded batches,
+so v1-scale evidence stays within Windows' command-line and environment
+limits) and reports each as `passed`, `skipped` (including xfail), `failed`
+(any phase, or its file failed to collect) or `absent` (no such collected
+test). Only `passed` credits a claim. The inventory's own tests are never
+evidence.
+
+**Pending claims.** A proof linked to a row that does not (yet) claim it,
+and an Owner approval whose row is still `proposed_…` because its route
+proof cannot be provided yet, are kept and reported as pending. They are
+never credited: the row stays open and fails the release check, and no one
+has to delete the claim to keep CI green.
+
+**Transitions.** The check compares the inventory with the prior accepted
+inventory (the PR's base commit; an absent file means every row is new and
+compares against `open`). An identity removed relative to it needs a
+reasoned retirement; the base's retirements cannot be dropped or changed;
+and a disposition differing from it needs `transition: {from, to, reason}`
+matching the change.
 
 ### CI contract
 
 `tests/pipeline/rpg/test_srd_inventory.py::test_the_checked_in_inventory_passes_the_development_check`
-regenerates membership and fails on:
+regenerates membership and runs every linked proof, and the CI job step
+`SRD inventory — transitions against the accepted base` runs
+`python scripts/srd_inventory.py check --baseline <PR base sha>`. They fail on:
 
-* a header field (oracle digest, projection, schema, adapter, manifest,
-  exclusions, counts) differing from what the committed successor generates;
+* a header field (oracle digest, projection, override set, supplements,
+  schema, adapter, manifest, exclusions, counts, source accounting)
+  differing from what the committed successor generates;
 * a missing identity (unmapped), a duplicate, or a checked-in identity the
   successor lacks without a reasoned entry in `header.retired`;
 * any stale generated field;
-* a `playable` or `guarded_refusal` row without linked proof, with a proof
-  naming no test, or bound to another projection or adapter;
+* a `playable`, `guarded_refusal` or `gm_judged` row without linked proof,
+  with linked evidence absent, skipped or failed, with an inventory test as
+  evidence, bound to another binding or an inapplicable override set; a
+  `playable` proof not covering every option;
 * a proof whose recorded digest differs from the current evidence digest
   (reported separately as **invalidated**);
 * a `nonmechanical`/`gm_judged` row without an approval for its exact digest
-  in `approvals.json`, or an approval whose row no longer carries it.
+  in `approvals.json`, or an approval whose row carries neither it nor its
+  `proposed_` form;
+* a closed record row with any component not closed;
+* a removal, erased retirement or unrecorded disposition change relative to
+  the baseline.
 
-`python scripts/srd_inventory.py check --release` additionally fails on any
-row not closed; `report` lists open rows by milestone and owner. Each failure
-has a negative control in the same test module, including regeneration from a
-mutated artifact (a renamed clause shows as an unexplained removal and an
-unmapped identity; an unanchored clause refuses generation).
+`check --release` additionally fails on any row not closed. `report` prints
+open-row counts by milestone, disposition and owner, then every open row as
+`OPEN <milestone> <owner> <disposition> <id>`, plus pending claims. Each
+failure has a negative control driven through `check()` in the same test
+module, including regeneration from a mutated artifact (a renamed clause
+shows as an unexplained removal and an unmapped identity, and regenerating
+keeps it failing until retired; an unanchored clause, an ownerless creature
+entry or an unaccounted source unit refuses generation) and the
+exact-outcome runner on passing, skipped, xfail, failing, uncollectable and
+mistyped (class, parameter, helper) node IDs.
 
 A successor (C11 and on) is reconciled by regenerating: added identities
 appear open, changed ones invalidate their proofs, removed ones fail until
 retired with a reason.
+
+**Not modelled yet (cannot close a row today).** Splitting a component into
+clause rows, per-level/variant applicability, and the AC1 contributor
+comparison are later slices. Until then a row closes only as a whole: every
+named option must be proven, and a record cannot close over an open
+component.
 
 ## Milestone 1 status
 
