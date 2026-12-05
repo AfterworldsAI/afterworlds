@@ -132,13 +132,16 @@ class RouteCandidate:
 class RouteChoice:
     """A move left open by the coarse facts: the Sojourner chooses (15b-47).
 
-    ``revision`` and ``view_hash`` pin the map it was asked on, so an answer
-    after the map moved on is refused rather than resolved on another map."""
+    ``map_id`` and ``revision`` pin the map it was asked on: revisions count
+    within one map, so both are needed for an answer after the map moved on,
+    or after another scene became the active one, to be refused rather than
+    resolved on another map."""
 
     area: str
     area_label: str
     candidates: tuple[RouteCandidate, ...]
     revision: int
+    map_id: str = ""
     dash: bool = False
     disengage: bool = False
 
@@ -149,6 +152,7 @@ class RouteChoice:
         return {
             "area": self.area,
             "area_label": self.area_label,
+            "map_id": self.map_id,
             "revision": self.revision,
             "dash": self.dash,
             "disengage": self.disengage,
@@ -165,6 +169,7 @@ class RouteChoice:
             area=str(data["area"]),
             area_label=str(data["area_label"]),
             revision=int(str(data["revision"])),
+            map_id=str(data.get("map_id", "")),
             dash=bool(data.get("dash", False)),
             disengage=bool(data.get("disengage", False)),
             candidates=tuple(RouteCandidate.from_json(c) for c in raw),
@@ -273,6 +278,7 @@ def coarse_ways(
     disengage: bool,
     source: str,
     revision: int,
+    map_id: str,
     reaches: Mapping[str, tuple[int, ...]] | None = None,
     named: tuple[str, ...] = (),
 ) -> Settled:
@@ -338,6 +344,7 @@ def coarse_ways(
             area_label=area.label,
             candidates=tuple(c for c, _ in candidates),
             revision=revision,
+            map_id=map_id,
             dash=dash,
             disengage=disengage,
         )

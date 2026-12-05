@@ -289,9 +289,48 @@ def test_an_answer_on_a_map_that_moved_on_is_refused(
         area_label=scene.route_choice.area_label,
         candidates=scene.route_choice.candidates,
         revision=scene.route_choice.revision + 1,
+        map_id=scene.route_choice.map_id,
     )
     with pytest.raises(RouteRefused):
         r.spatial.prepare_chosen(r.story_id, stale, "path_a")
+
+
+def test_an_answer_after_another_scene_became_active_is_refused(
+    refused_two_ways: _Rig,
+) -> None:
+    """Codex round 17: revisions count within one map, so a choice asked on
+    one scene is refused once another scene is the active one, even at the
+    same revision number."""
+    r = refused_two_ways
+    scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+    assert scene is not None and scene.route_choice is not None
+    assert scene.route_choice.map_id == str(scene.record.map_id)
+    with r.session_factory() as s:
+        other = store.begin_scene(
+            s,
+            story_id=r.story_id,
+            place_key="elsewhere",
+            label="elsewhere",
+            snapshot=scene.revision.snapshot,
+            seed=1,
+            now=datetime.now(UTC),
+        )
+        s.commit()
+    assert other.map_id != scene.record.map_id
+    assert other.revision == scene.route_choice.revision
+    with pytest.raises(RouteRefused):
+        r.spatial.prepare_chosen(r.story_id, scene.route_choice, "path_a")
+
+
+def test_a_stored_choice_without_its_map_is_refused(refused_two_ways: _Rig) -> None:
+    r = refused_two_ways
+    scene = r.spatial.prepare(r.story_id, "I head into the mill.")
+    assert scene is not None and scene.route_choice is not None
+    stored = scene.route_choice.as_json()
+    assert RouteChoice.from_json(stored) == scene.route_choice
+    del stored["map_id"]
+    with pytest.raises(RouteRefused):
+        r.spatial.prepare_chosen(r.story_id, RouteChoice.from_json(stored), "path_a")
 
 
 def test_the_candidates_start_on_the_mover(refused_two_ways: _Rig) -> None:
@@ -1254,6 +1293,7 @@ def test_ways_are_compared_on_whether_the_mover_fits_through(
                 disengage=True,
                 source="words",
                 revision=scene.revision.revision,
+                map_id=str(scene.record.map_id),
             )
             assert (ways.choice is not None) is asked
         finally:
@@ -1379,6 +1419,7 @@ def test_ways_are_compared_on_the_movement_left_for_the_step_through(
                 disengage=True,
                 source="words",
                 revision=scene.revision.revision,
+                map_id=str(scene.record.map_id),
             )
 
         assert ways(0).choice is None

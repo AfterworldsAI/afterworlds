@@ -589,6 +589,7 @@ class SpatialTurnService:
             disengage=words.disengage,
             source="words",
             revision=base,
+            map_id=str(record.map_id),
             reaches=self._reaches(record.story_id, player),
             named=words.ways,
         )
@@ -615,7 +616,9 @@ class SpatialTurnService:
         if scene is None:
             raise RouteRefused(STALE)
         record, revision = scene
-        if revision.revision != choice.revision:
+        # Revisions count within one map: the choice holds for the map it
+        # was asked on, at the revision it was asked at, and no other.
+        if choice.map_id != str(record.map_id) or revision.revision != choice.revision:
             raise RouteRefused(STALE)
         candidate = choice.candidate(option_id)
         if candidate is None:
