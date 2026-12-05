@@ -70,11 +70,13 @@ from afterworlds.pipeline.rpg.capability import (
     Operation,
     RefusalKind,
     certify,
+    certify_template,
 )
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
 from afterworlds.pipeline.rpg.grants import (
     ability_score,
+    chosen_option,
     skill_proficiency,
     tool_proficiency,
 )
@@ -145,6 +147,29 @@ INITIATIVE_CONTRIBUTORS: frozenset[str] = frozenset(
 )
 
 
+#: Level 1 roles whose bonus to some Intelligence checks is prose-bound in the
+#: accepted successor (``classes.md`` Divine Order's Thaumaturge, Primal
+#: Order's Magician: + Wisdom modifier, minimum +1). Each entry: the feature,
+#: the role granting the bonus, the alternative role that excludes it, and
+#: the skills it applies to. Until the bonus is typed and executed, a check it
+#: can apply to is refused (CRD Issue 15d priority finding), not rolled
+#: without it.
+ORDER_CHECK_BONUSES: tuple[tuple[str, str, str, frozenset[Skill]], ...] = (
+    (
+        "classes.cleric.divine_order",
+        "thaumaturge",
+        "protector",
+        frozenset({Skill.ARCANA, Skill.RELIGION}),
+    ),
+    (
+        "classes.druid.primal_order",
+        "magician",
+        "warden",
+        frozenset({Skill.ARCANA, Skill.NATURE}),
+    ),
+)
+
+
 @dataclass(frozen=True)
 class PreparedCheck:
     """A fully validated check: every input fixed, no die rolled yet.
@@ -165,6 +190,9 @@ class PreparedCheck:
     disadvantage_sources: tuple[str, ...]
     certificate: Certificate
     breakdown: dict[str, int] = field(default_factory=dict)
+    #: Digests of subject-specific records the result rests on, beyond the
+    #: operation's fingerprint (see ``_refuse_order_bonus``).
+    authorities: dict[str, str] = field(default_factory=dict)
 
     @property
     def expression(self) -> str:
@@ -198,8 +226,11 @@ class RolledCheck:
 
     def provenance_json(self) -> str:
         p = self.prepared
+        # Only checks that rest on such records carry the key.
+        authorities = {"authorities": p.authorities} if p.authorities else {}
         return json.dumps(
             {
+                **authorities,
                 "visible_total": p.modifier,
                 "breakdown": p.breakdown,
                 "operation": p.operation.value,
@@ -594,6 +625,34 @@ def _refuse_contributors(
             )
 
 
+def _refuse_order_bonus(
+    state: Dnd5eCharacterState, index: AuthorityIndex, skill: Skill | None
+) -> dict[str, str]:
+    """Refuse a check an unexecuted Thaumaturge or Magician bonus can change.
+
+    The role is one choice of two; state records it only through the other
+    role's weapon and armor grants, so the bonus is ruled out only when those
+    grants validly prove the alternative role. The roll then rests on the
+    feature's accepted authority: an override of it refuses, and the digest of
+    each feature relied on is returned for the certificate.
+    """
+    held = _features(state, index, frozenset())
+    relied: dict[str, str] = {}
+    for feature, role, alternative, skills in ORDER_CHECK_BONUSES:
+        if skill not in skills or feature not in held:
+            continue
+        relied[f"feature:{feature}"] = certify_template(index, feature)
+        if chosen_option(index, state, feature, alternative):
+            continue
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{feature}/{role} can add the Wisdom modifier to this "
+            f"{skill.value} check and is not executable here (the character "
+            f"records no {alternative} choice that would exclude it)",
+        )
+    return relied
+
+
 def _advantage(
     character: TurnCharacter,
     index: AuthorityIndex,
@@ -775,6 +834,7 @@ def _prepared(
         INITIATIVE_CONTRIBUTORS if operation is Operation.INITIATIVE else frozenset()
     )
     _refuse_contributors(character, state, index, ability, extra)
+    authorities = _refuse_order_bonus(state, index, skill)
     advantage, disadvantage = _advantage(
         character, index, ability, skill, spec.contexts
     )
@@ -819,6 +879,7 @@ def _prepared(
         disadvantage_sources=disadvantage,
         certificate=certificate,
         breakdown=breakdown,
+        authorities=authorities,
     )
 
 
