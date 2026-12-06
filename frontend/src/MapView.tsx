@@ -29,6 +29,7 @@ import {
   parseLabel,
   samePath,
   sameSquare,
+  sketch,
   traceRoute,
 } from "./mapModel";
 import type { MapSnapshot, Square } from "./mapModel";
@@ -107,6 +108,35 @@ function Paper({ snap, mapId }: { snap: MapSnapshot; mapId: string }) {
         bowing: natural ? 2 : 0.5,
       };
     };
+    // An area the story has only described: a pencilled outline of the
+    // ground it is held to, with its name (issue #211 M4).
+    for (const a of snap.areas) {
+      if (a.level !== "coarse") continue;
+      const [c0, r0, w, h] = a.bounds;
+      out.push(
+        <rect
+          key={`sketch-${a.area_id}`}
+          x={x(c0)}
+          y={y(r0)}
+          width={w * CELL}
+          height={h * CELL}
+          fill="none"
+          stroke="#8a8a8a"
+          strokeWidth={1}
+          strokeDasharray="5 4"
+        />,
+        <text
+          key={`sketch-label-${a.area_id}`}
+          x={x(c0) + 6}
+          y={y(r0) + 16}
+          fontSize={13}
+          fontFamily="Georgia, serif"
+          fill="#5a5a5a"
+        >
+          {a.label}
+        </text>,
+      );
+    }
     snap.terrain.forEach((line, r) => {
       [...line].forEach((ch, c) => {
         if (ch === "#") {
@@ -311,6 +341,7 @@ export default function MapView({
 
   const snap = asSnapshot(view.snapshot);
   const allowance = view.allowance ?? null;
+  const sketched = sketch(snap);
   const start = moverSquare(snap, allowance);
   const end = route.length > 1 ? (route[route.length - 1] ?? null) : null;
   // The allowance prices one route to each square. Cost and Dash depend on
@@ -538,6 +569,25 @@ export default function MapView({
               )),
             )}
           </svg>
+          {sketched.length > 0 && (
+            <div className="map-sketch" aria-label="What the story has told of">
+              {sketched.map((a) => (
+                <div key={a.areaId} data-sketch={a.areaId}>
+                  <p className="map-sketch-area">
+                    {a.label}
+                    {a.lines.length === 0 ? ": nothing more told of yet" : ""}
+                  </p>
+                  {a.lines.length > 0 && (
+                    <ul>
+                      {a.lines.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           {allowance && (
             <div className="map-move">
               <p>

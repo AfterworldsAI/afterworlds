@@ -236,6 +236,10 @@ _ADJUDICATING_INTENT_TYPES: frozenset[IntentType] = frozenset(
 
 _PROMPT_DIR: Path = PROMPT_DIR
 
+#: Modes whose Extractor reports places for the scene map (issue #211: RPG
+#: from M3, Branching from M4). Writing Mode keeps no map.
+_MAPPED_MODES: frozenset[StoryMode] = frozenset({StoryMode.RPG, StoryMode.BRANCHING})
+
 
 def load_ooc_handler_prompt() -> str:
     """Load the v1 OOC handler instruction from docs/prompts/ooc_handler.md."""
@@ -1148,6 +1152,24 @@ class OrchestratorService:
                 turn_start,
                 "a drawn route needs an RPG story with the mapper wired",
             )
+        elif story_mode is StoryMode.BRANCHING and self._narration is not None:
+            # Issue #211 M4: Branching keeps the same record and gives every
+            # pass the same scene; what happens there is the story's
+            # judgment, recorded from the narration, with no dice or rules.
+            try:
+                with self._session_factory() as _scene_session:
+                    branching_scene = self._narration.scene_text(
+                        _scene_session, story_id
+                    )
+            except Exception as exc:  # noqa: BLE001
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"spatial consult failed: {exc}",
+                )
+            if branching_scene is not None:
+                ctx.pass_forward_ledger.add("spatial_scene", branching_scene)
 
         return _stamp_classifier_usage(
             self._run_narrative(
@@ -3156,7 +3178,7 @@ class OrchestratorService:
                 session,
                 _scoped_post_writer,
                 skip_story_bible_routing=_skip_story_bible_routing,
-                spatial=story_mode is StoryMode.RPG and self._narration is not None,
+                spatial=story_mode in _MAPPED_MODES and self._narration is not None,
             )
             latency["extractor"] = ext_ms
             latency["contradiction"] = contr_ms

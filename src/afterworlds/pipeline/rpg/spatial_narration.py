@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from afterworlds.mapper import store
 from afterworlds.mapper.models import Revision, blank_snapshot
 from afterworlds.mapper.narration import PartyMember, place_seed, slug, translate
+from afterworlds.mapper.views import player_snapshot, text_view
 from afterworlds.models.spatial_narration import EnterPlace, SpatialReport
 
 #: The story's character as a party token, or ``None`` when it has none.
@@ -51,6 +52,17 @@ class NarrationRecorder:
     ) -> None:
         self._party_reader = party_reader
         self._clock = clock or (lambda: datetime.now(UTC))
+
+    @staticmethod
+    def scene_text(session: Session, story_id: UUID) -> str | None:
+        """The player-visible scene the story is in, as the per-Turn consult
+        gives it to every pass, or ``None`` before the story has a place.
+        A plain read: no model call, nothing staged."""
+        scene = store.active_scene(session, story_id)
+        if scene is None:
+            return None
+        record, revision = scene
+        return text_view(player_snapshot(revision.snapshot), label=record.label)
 
     def record(
         self,

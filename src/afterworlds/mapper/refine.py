@@ -73,7 +73,9 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
     if c0 < 0 or r0 < 0 or c0 + w > snap.width or r0 + h > snap.height:
         raise RefinementFailed("the map would exceed its bounds")
     setting = u.setting or area.setting
-    if u.seed_placements:
+    if u.seed_placements or any(
+        not p.squares and p.area_id == area.area_id for p in snap.pits
+    ):
         # Things the story named here but nothing laid out (a door in a
         # wall, a ledge, a rope at the ledge) get seeded squares first, so
         # every later step treats them as fixed (issue #211 M3).
@@ -96,6 +98,12 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
             if not area.contains(s):
                 raise RefinementFailed(f"pit {pit.pit_id} doesn't fit {area.label}")
             rows[s[1]][s[0]] = "_"
+    # Pits the story named here and seeding just dug stay open whatever
+    # terrain the update states (issue #211 M4).
+    for pit in snap.pits:
+        for s in pit.squares:
+            if area.contains(s):
+                rows[s[1]][s[0]] = "_"
     # Raised levels too: a refinement changes only its own area.
     for level in u.levels:
         if any(not area.contains(s) for s in level.squares):
@@ -464,8 +472,16 @@ def _check_coarse(
 
 
 def _stated_solid(area: Area, u: RefineArea) -> set[Square]:
-    """The squares *u*'s own terrain makes solid."""
+    """The squares *u* itself claims: its solid terrain, and the squares of
+    the pits, levels and things it places, so nothing the story named is
+    seeded on top of them (issue #211 M4)."""
     solid: set[Square] = set()
+    for pit in u.pits:
+        solid.update(pit.squares)
+    for lv in u.levels:
+        solid.update(lv.squares)
+    for f in u.features:
+        solid.update(f.squares)
     if u.terrain is not None:
         c0, r0, _, _ = area.bounds
         for dr, line in enumerate(u.terrain):
@@ -509,11 +525,12 @@ def _seeded_features(
     snap: Snapshot, area: Area, solid: set[Square], seed: int
 ) -> Snapshot:
     """*snap* with squares for each coarse level held to *area*, a line for
-    each coarse door in one of its walls, and a square for each other coarse
-    feature inside it, in that order, so a thing beside a ledge or a door
-    finds it placed. Each choice is the first, in seeded order, that keeps
-    the thing's coarse facts and avoids *solid*; a thing with no such place
-    is left coarse and the refinement then fails naming it."""
+    each coarse door in one of its walls, the squares of each pit held to it,
+    and a square for each other coarse feature inside it, in that order, so a
+    thing beside a ledge, a door or a pit finds it placed. Each choice is the
+    first, in seeded order, that keeps the thing's coarse facts and avoids
+    *solid*; a thing with no such place is left coarse and the refinement
+    then fails naming it."""
     rng = tcod.random.Random(tcod.random.MERSENNE_TWISTER, seed ^ 0xFEA7)
     rels = snap.coarse.relations
     besides = [(r.subject, r.object) for r in rels if r.relation == "beside"]
@@ -571,7 +588,14 @@ def _seeded_features(
         snap = snap.model_copy(update={"features": tuple(features)})
     snap = snap.model_copy(update={"features": tuple(features)})
 
-    # 3. Everything else inside the area: a free floor square, beside
+    # 3. Pits the story named here (issue #211 M4): dug inside the room,
+    # clear of its walls and its ledges, before the things that may stand
+    # beside them.
+    snap = _dug_pits(snap, area, taken | solid, rng)
+    for p in snap.pits:
+        taken |= set(p.squares)
+
+    # 4. Everything else inside the area: a free floor square, beside
     # whatever it must be beside that has its place by now.
     inside = {
         r.subject for r in rels if r.relation == "inside" and r.object == area.area_id
@@ -603,6 +627,65 @@ def _seeded_features(
     return snap.model_copy(update={"features": tuple(features)})
 
 
+def _pit_shape(width_ft: int, *, indoors: bool) -> list[Square]:
+    """The squares, from (0, 0), of a pit *width_ft* across: a square
+    indoors, a rough circle outdoors (Owner rule, Nov 24)."""
+    n = max(1, width_ft // 5)
+    block = [(c, r) for r in range(n) for c in range(n)]
+    if indoors or n < 3:
+        return block
+    mid = (n - 1) / 2
+    return [(c, r) for c, r in block if (c - mid) ** 2 + (r - mid) ** 2 <= (n / 2) ** 2]
+
+
+def _dug_pits(
+    snap: Snapshot, area: Area, avoid: set[Square], rng: tcod.random.Random
+) -> Snapshot:
+    pits = list(snap.pits)
+    rows = [list(r) for r in snap.terrain]
+    c0, r0, w, h = area.bounds
+    # Never dug under committed geography: a ledge, a thing or a creature
+    # already on the grid keeps its squares (a pit told of after the room
+    # was drawn, issue #211 M4).
+    avoid = set(avoid)
+    for lv in snap.levels:
+        avoid |= set(lv.squares)
+    for f in snap.features:
+        avoid |= set(f.squares)
+    for t in snap.tokens:
+        if t.square is not None:
+            avoid |= set(token_squares(t))
+    for i, pit in enumerate(pits):
+        if pit.squares or pit.area_id != area.area_id:
+            continue
+        shape = _pit_shape(pit.width_ft, indoors=area.indoors)
+        span = max(max(c for c, _ in shape), max(r for _, r in shape)) + 1
+        # A square's ring of floor around it, so a door or the way across
+        # the room is never dug away.
+        corners = [
+            (c, r)
+            for r in range(r0 + 1, r0 + h - span)
+            for c in range(c0 + 1, c0 + w - span)
+        ]
+        order = sorted(corners, key=lambda q: (rng.randint(0, 1 << 30), q))
+        for c, r in order:
+            squares = [(c + dc, r + dr) for dc, dr in shape]
+            if any(sq in avoid or rows[sq[1]][sq[0]] == "#" for sq in squares):
+                continue
+            pits[i] = pit.model_copy(update={"squares": tuple(squares)})
+            avoid |= set(squares)
+            for sc, sr in squares:
+                rows[sr][sc] = "_"
+            break
+        else:
+            raise RefinementFailed(
+                f"{pit.label or pit.pit_id} has no room in {area.label}"
+            )
+    return snap.model_copy(
+        update={"pits": tuple(pits), "terrain": tuple("".join(r) for r in rows)}
+    )
+
+
 def _placed(snap: Snapshot, thing: str) -> bool:
     f = snap.feature(thing)
     if f is not None:
@@ -610,6 +693,9 @@ def _placed(snap: Snapshot, thing: str) -> bool:
     lv = next((x for x in snap.levels if x.level_id == thing), None)
     if lv is not None:
         return bool(lv.squares)
+    pit = next((p for p in snap.pits if p.pit_id == thing), None)
+    if pit is not None:
+        return bool(pit.squares)
     t = snap.token(thing)
     return t is not None and t.square is not None
 
@@ -687,6 +773,12 @@ def _beside(snap: Snapshot, square: Square, thing: str) -> bool:
         return any(
             max(abs(square[0] - s[0]), abs(square[1] - s[1])) <= 1
             for s in token_squares(t)
+        )
+    pit = next((p for p in snap.pits if p.pit_id == thing), None)
+    if pit is not None:
+        # Beside a pit: at its rim (issue #211 M4).
+        return any(
+            max(abs(square[0] - s[0]), abs(square[1] - s[1])) <= 1 for s in pit.squares
         )
     return False
 

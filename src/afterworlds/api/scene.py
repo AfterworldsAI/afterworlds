@@ -55,12 +55,17 @@ def precheck_route(
         ) from exc
 
 
+#: Story modes whose scenes have a map to show (issue #211 M4: Branching
+#: stories keep the same map; only RPG stories take drawn routes).
+_MAPPED_MODES = frozenset({StoryMode.RPG, StoryMode.BRANCHING})
+
+
 def scene_view(orchestrator: OrchestratorService, story: Story) -> SceneViewResponse:
     """The player view of the story's active scene (read-only), or 404."""
     spatial = orchestrator.spatial_turn_service
     view = (
         spatial.view(story.story_id)
-        if spatial is not None and story.mode is StoryMode.RPG
+        if spatial is not None and story.mode in _MAPPED_MODES
         else None
     )
     if view is None:
