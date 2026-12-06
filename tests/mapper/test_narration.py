@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import TypeAdapter
+import pytest
+from pydantic import TypeAdapter, ValidationError
 
 from afterworlds.mapper.geometry import lit_areas
 from afterworlds.mapper.models import (
+    AddArea,
     RefineArea,
     Snapshot,
     blank_snapshot,
@@ -912,3 +914,83 @@ def test_a_neighbour_named_later_is_kept_where_the_rooms_already_meet() -> None:
         [{"kind": "room", "name": "Store", "beside": "Hall", "side": "south"}], bare
     )
     assert wrong.updates == []
+
+
+def test_a_drawn_door_told_of_again_opens_into_the_room_beyond() -> None:
+    told = _keep(
+        [
+            {"kind": "enter", "place": "keep", "room": "Hall"},
+            {"kind": "room", "name": "Hall", "width_ft": 150, "length_ft": 30},
+            {"kind": "door", "name": "oak door", "room": "Hall", "wall": "north"},
+        ]
+    ).snapshot
+    drawn, _, reasons = refine_attempts(
+        told,
+        RefineArea(base_revision=0, area="hall", seed_placements=True),
+        seed=3,  # draws the door near the Hall's east end, far off centre
+    )
+    assert drawn is not None, reasons
+    door = drawn.feature("oak-door")
+    hall_drawn = drawn.area("hall")
+    assert door is not None and door.edge is not None and hall_drawn is not None
+    c0, _, w, _ = hall_drawn.bounds
+    assert (
+        abs(door.edge.col - (c0 + w // 2)) > 5
+    )  # a room centred on the Hall would miss it
+    later = _keep(
+        [
+            {
+                "kind": "door",
+                "name": "oak door",
+                "room": "Hall",
+                "leads_to": "Store",
+            },
+        ],
+        drawn,
+    )
+    assert later.refused == []
+    snap = later.snapshot
+    hall, store = snap.area("hall"), snap.area("store")
+    assert hall is not None and store is not None
+    a, b = door.edge.sides()
+    assert hall.contains(b) and store.contains(a)  # the line opens into both
+    joined = [
+        (r.subject, r.object, r.via)
+        for r in snap.coarse.relations
+        if r.relation == "joined_by"
+    ]
+    assert joined == [("hall", "store", "oak-door")]
+
+
+def test_a_drawn_door_whose_line_misses_the_room_beyond_joins_nothing() -> None:
+    told = _keep(
+        [
+            {"kind": "enter", "place": "keep", "room": "Hall"},
+            {"kind": "room", "name": "Hall", "width_ft": 150, "length_ft": 30},
+            {"kind": "door", "name": "oak door", "room": "Hall", "wall": "north"},
+        ]
+    ).snapshot
+    drawn, _, reasons = refine_attempts(
+        told,
+        RefineArea(base_revision=0, area="hall", seed_placements=True),
+        seed=3,  # the door near the Hall's east end
+    )
+    assert drawn is not None, reasons
+    # The Store is told of first, beside the Hall's middle, clear of the door.
+    store_told = _keep(
+        [{"kind": "room", "name": "Store", "beside": "Hall", "side": "north"}],
+        drawn,
+    ).snapshot
+    store, door = store_told.area("store"), store_told.feature("oak-door")
+    assert store is not None and door is not None and door.edge is not None
+    assert not store.contains(door.edge.sides()[0])
+    later = _keep(
+        [{"kind": "door", "name": "oak door", "room": "Hall", "leads_to": "Store"}],
+        store_told,
+    )
+    assert not [r for r in later.snapshot.coarse.relations if r.relation == "joined_by"]
+
+
+def test_a_room_laid_across_a_line_needs_a_neighbour() -> None:
+    with pytest.raises(ValidationError):
+        AddArea(base_revision=0, area_id="store", label="Store", across=4)

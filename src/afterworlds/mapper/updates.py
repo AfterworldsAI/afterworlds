@@ -197,11 +197,16 @@ def _allot(snap: Snapshot, u: AddArea) -> tuple[int, int, int, int]:
         raise UpdateRefused(f"no area {u.beside}")
     c0, r0, w, h = other.bounds
     # Centred on the side they share, so the two overlap along it.
+    # Or centred on ``across``, so a door already drawn there opens into it.
     if u.side in ("north", "south"):
         col = c0 + (w - u.width) // 2
+        if u.across is not None:
+            col = u.across - u.width // 2
         row = r0 - u.height if u.side == "north" else r0 + h
     else:
         row = r0 + (h - u.height) // 2
+        if u.across is not None:
+            row = u.across - u.height // 2
         col = c0 - u.width if u.side == "west" else c0 + w
     return (col, row, u.width, u.height)
 

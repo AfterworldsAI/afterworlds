@@ -351,11 +351,17 @@ class AddArea(_Update):
     height: int = Field(ge=2, le=40)
     beside: str | None = None
     side: Side | None = None
+    #: Along the shared side, the column (north or south) or row (east or
+    #: west) the new area must span, as for a door already drawn there;
+    #: centred on ``beside`` when not given.
+    across: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _side_with_beside(self) -> AddArea:
         if (self.beside is None) != (self.side is None):
             raise ValueError("beside and side come together")
+        if self.across is not None and self.beside is None:
+            raise ValueError("across needs beside")
         return self
 
 

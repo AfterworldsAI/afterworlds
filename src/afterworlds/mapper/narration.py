@@ -16,6 +16,7 @@ and never fails the Turn.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import re
 import unicodedata
@@ -434,7 +435,7 @@ class _Work:
         finally:
             self._placing.discard(key)
 
-    def _add_room(self, r: RoomReport) -> None:
+    def _add_room(self, r: RoomReport, *, across: int | None = None) -> None:
         width, height = ROOM_SIZES[r.size or "medium"]
         if r.width_ft is not None:
             width = max(2, min(40, r.width_ft // 5))
@@ -467,6 +468,7 @@ class _Work:
                 height=height,
                 beside=beside.area_id if beside is not None and side else None,
                 side=side,
+                across=across if beside is not None and side else None,
             ),
             SetZone(
                 base_revision=self.revision,
@@ -589,11 +591,28 @@ class _Work:
         room = self.snap.area(wall.object)
         if room is None:
             return
-        other = self.area_of(r.leads_to) or self.ensure_room(
-            r.leads_to, beside=room.label, side=wall.side
-        )
+        door = self.snap.feature(door_id)
+        edge = door.edge if door is not None else None
+        other = self.area_of(r.leads_to)
+        if other is None:
+            # Against the door's wall; across its line where it is drawn.
+            across = None
+            if edge is not None:
+                across = edge.col if edge.orient == "h" else edge.row
+            report = RoomReport(name=r.leads_to, beside=room.label, side=wall.side)
+            # Where that has no room, recorded as any room told of.
+            with contextlib.suppress(_Dropped):
+                self._add_room(report, across=across)
+            other = self.ensure_room(r.leads_to, beside=room.label, side=wall.side)
         if other.area_id == room.area_id or _facing(room, other) != wall.side:
             return  # the far room lies elsewhere: the door keeps just its wall
+        if edge is not None:
+            a, b = edge.sides()
+            if not (
+                (room.contains(a) and other.contains(b))
+                or (room.contains(b) and other.contains(a))
+            ):
+                return  # its line doesn't open into the far room
         self._take(
             [
                 Relate(
