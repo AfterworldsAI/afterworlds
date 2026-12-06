@@ -131,6 +131,33 @@ def test_terrain_the_layout_states_keeps_the_dug_pit_open() -> None:
     assert all(refined.char(sq) == "_" for sq in well.squares)
 
 
+def test_a_creature_or_a_thing_near_a_pit_stands_at_its_rim() -> None:
+    raw = [
+        {"kind": "room", "name": "hall", "width_ft": 40, "length_ft": 40},
+        {"kind": "pit", "name": "well", "room": "hall"},
+        {"kind": "creature", "name": "goblin", "room": "hall", "near": "well"},
+        {"kind": "thing", "name": "bucket", "room": "hall", "beside": "well"},
+    ]
+    out = _translate(raw)
+    assert out.refused == []
+    rels = {(r.subject, r.relation, r.object) for r in out.snapshot.coarse.relations}
+    assert ("bucket", "beside", "well") in rels
+    snap = _refined(out.snapshot, "hall", 0)
+    well = set(snap.pits[0].squares)
+
+    def at_rim(sq: tuple[int, int]) -> bool:
+        return sq not in well and any(
+            max(abs(sq[0] - c), abs(sq[1] - r)) <= 1 for c, r in well
+        )
+
+    goblin = snap.token("goblin")
+    assert goblin is not None and goblin.square is not None
+    assert at_rim(goblin.square)
+    bucket = snap.feature("bucket")
+    assert bucket is not None and len(bucket.squares) == 1
+    assert at_rim(bucket.squares[0])
+
+
 def test_a_room_too_small_for_its_pit_stays_coarse() -> None:
     raw = [
         {"kind": "room", "name": "closet", "width_ft": 10, "length_ft": 10},
