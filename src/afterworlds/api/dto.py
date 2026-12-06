@@ -131,6 +131,9 @@ class SceneAllowanceDTO(BaseModel):
     costs: dict[str, int]
     warnings: dict[str, str]
     routes: dict[str, list[str]]
+    #: A Branching story's allowance: nothing is priced or spent, the story
+    #: judges how far a move gets, and costs are drawn distances only.
+    judged: bool = False
     schema_version: Literal[1] = 1
 
 

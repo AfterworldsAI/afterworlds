@@ -2155,6 +2155,7 @@ def test_spatial_tool_spec_lists_every_report_flat() -> None:
         "creature",
         "state",
         "gone",
+        "stop",
     ]
     for item in items:
         assert "kind" in item["required"] and item["additionalProperties"] is False

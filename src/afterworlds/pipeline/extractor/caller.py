@@ -237,6 +237,7 @@ def spatial_tool_spec() -> dict[str, Any]:
         PitReport,
         RoomReport,
         StateReport,
+        StopReport,
         ThingReport,
     )
 
@@ -251,6 +252,7 @@ def spatial_tool_spec() -> dict[str, Any]:
         CreatureReport,
         StateReport,
         GoneReport,
+        StopReport,
     ):
         schema = model.model_json_schema()
         assert "$defs" not in schema  # noqa: S101 — kept flat on purpose

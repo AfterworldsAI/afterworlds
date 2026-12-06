@@ -182,9 +182,13 @@ class Allowance:
     #: Cost and Dash depend on the way taken, so the browser fills a far tap
     #: from this and never rebuilds a route from costs.
     routes: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: A Branching story's allowance (issue #211, ADR-015 Decision 14): no
+    #: movement is priced or spent, the story judges how far a move gets,
+    #: and ``costs`` are drawn distances only.
+    judged: bool = False
 
     def as_json(self) -> dict[str, object]:
-        return {
+        body: dict[str, object] = {
             "token_id": self.token_id,
             "speed_ft": self.speed_ft,
             "dash_ft": self.dash_ft,
@@ -192,6 +196,10 @@ class Allowance:
             "warnings": dict(sorted(self.warnings.items())),
             "routes": {k: list(v) for k, v in sorted(self.routes.items())},
         }
+        if self.judged:
+            # Only when set, so every RPG view (and its hash) is unchanged.
+            body["judged"] = True
+        return body
 
 
 def player_view(

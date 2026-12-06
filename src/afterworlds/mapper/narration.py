@@ -163,8 +163,10 @@ def translate(
                 work.creature(report)
             elif isinstance(report, StateReport):
                 work.state(report)
-            else:
+            elif isinstance(report, GoneReport):
                 work.gone(report)
+            # A ``stop`` ends the Sojourner's drawn move (Branching Mode); it
+            # names no new fact about the place, so it has nothing to record.
         except _Dropped as exc:
             work.out.refused.append(exc.reason)
     return work.out
@@ -178,7 +180,12 @@ def _in_order(reports: Sequence[SpatialReport]) -> list[SpatialReport]:
     ranked = [
         r
         for _, r in sorted(
-            enumerate(reports), key=lambda pair: (_ORDER.index(type(pair[1])), pair[0])
+            (
+                (i, r)
+                for i, r in enumerate(reports)
+                if type(r) in _ORDER  # a drawn move's stop is not translated
+            ),
+            key=lambda pair: (_ORDER.index(type(pair[1])), pair[0]),
         )
     ]
     placed = [r for r in ranked if isinstance(r, ThingReport | CreatureReport)]

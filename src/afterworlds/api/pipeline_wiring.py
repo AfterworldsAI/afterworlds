@@ -135,6 +135,7 @@ from afterworlds.persistence.orm.dnd5e_state import (
 from afterworlds.pipeline.branching.ooc_config_extractor import (
     BranchingOocConfigExtractorService,
 )
+from afterworlds.pipeline.branching.scene_map import BranchingSceneService
 from afterworlds.pipeline.branching.selection import BranchSelectionValidationService
 from afterworlds.pipeline.branching.service import BranchingWriterService
 from afterworlds.pipeline.branching.visible_state import BranchingVisibleStateService
@@ -835,6 +836,8 @@ def build_pipeline(
         retrieval_query_builder=retrieval_query_builder,
         spatial_turn_service=_make_spatial_turn_service(session_factory),
         narration_recorder=_make_narration_recorder(session_factory),
+        # Issue #211 (ADR-015 Decision 14): drawn moves in Branching stories.
+        branching_scene_service=BranchingSceneService(session_factory),
     )
     return orchestrator, rpg_sequences
 
