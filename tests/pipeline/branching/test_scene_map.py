@@ -386,6 +386,21 @@ def test_the_move_backs_off_a_square_someone_else_now_holds() -> None:
     assert settled.update is not None and settled.update.route[-1] == (4, 1)
 
 
+def test_a_hidden_pit_stops_the_move_before_it() -> None:
+    """The Sojourner could draw over it (it looks like ground), but the
+    mapper never walks them over a pit; they stop on the square before."""
+    snap = _gap_room()
+    hidden = snap.model_copy(
+        update={
+            "pits": (Pit(pit_id="trap", squares=((3, 1),), depth_ft=10, hidden=True),)
+        }
+    )
+    assert player_snapshot(hidden).pits == ()
+    settled = settle(hidden, _move("A2", "B2", "C2", "D2", "E2"), [], revision=0)
+    assert settled.update is not None
+    assert settled.update.route == _sq("A2", "B2", "C2")
+
+
 def test_a_stop_report_is_not_a_fact_about_the_place() -> None:
     snap = _room()
     out = translate(snap, [StopReport(beside="table")], revision=0, seed=1)
