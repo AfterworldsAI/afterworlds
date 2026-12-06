@@ -75,18 +75,23 @@ class NarrationRecorder:
             labels[active[0].place_key] = active[0].label
         groups: dict[str, list[SpatialReport]] = {}
         entered: str | None = None
+        # Where the party ends the Turn first, whatever order the reports
+        # came in: a report with no place is about that place.
+        for report in reports:
+            if not isinstance(report, EnterPlace):
+                continue
+            if hold_place and slug(report.place) != here:
+                out.refused.append(
+                    f"{report.place}: play waits on a roll, so the party"
+                    " stays where it is"
+                )
+                continue
+            here = slug(report.place)
+            entered = here
+            labels.setdefault(here, report.place)
+            groups.setdefault(here, []).append(report)
         for report in reports:
             if isinstance(report, EnterPlace):
-                if hold_place and slug(report.place) != here:
-                    out.refused.append(
-                        f"{report.place}: play waits on a roll, so the party"
-                        " stays where it is"
-                    )
-                    continue
-                here = slug(report.place)
-                entered = here
-                labels.setdefault(here, report.place)
-                groups.setdefault(here, []).append(report)
                 continue
             key = slug(report.place) if report.place else here
             if key is None:

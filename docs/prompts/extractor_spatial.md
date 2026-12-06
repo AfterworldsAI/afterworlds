@@ -23,7 +23,8 @@ give: leave a field out and Sojourn fills the unstated rest itself.
 | `gone` | A thing or creature is no longer there (taken, destroyed, left). |
 
 Every report except `enter` may name the `place` it is about. Leave `place` empty
-for where the party is. Name another place only when the prose tells of a change
+for where the party is at the end of this beat (after any `enter`, whatever order
+the reports are listed in). Name another place only when the prose tells of a change
 there while the party is away.
 
 Rules:

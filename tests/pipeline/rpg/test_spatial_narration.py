@@ -237,3 +237,23 @@ def test_begin_scene_archived_keeps_the_active_scene(session: Session) -> None:
     )
     assert again.map_id == elsewhere.map_id and again.seed == 2
     assert _active(session, story_id)[0].place_key == "here"
+
+
+def test_reports_before_the_enter_belong_to_the_place_entered(session: Session) -> None:
+    story_id = _story(session)
+    done = _recorder().record(
+        session,
+        story_id,
+        _r(
+            # The enter comes last; the room and torch are still the Mill's.
+            {"kind": "room", "name": "Hall"},
+            {"kind": "thing", "name": "torch", "room": "Hall", "what": "light_source"},
+            {"kind": "enter", "place": "Mill", "room": "Hall"},
+        ),
+        turn_id=None,
+    )
+    assert done.refused == [] and done.active_place == "mill"
+    record, revision = _active(session, story_id)
+    assert record.place_key == "mill"
+    assert revision.snapshot.area("hall") is not None
+    assert revision.snapshot.feature("torch") is not None

@@ -730,3 +730,35 @@ def test_a_room_too_full_for_its_things_stays_coarse() -> None:
     assert any("has no room in Cell" in r for r in reasons)
     cell = crowded.area("cell")
     assert cell is not None and cell.level == "coarse"
+
+
+def test_a_room_beside_one_told_of_later_in_the_turn_keeps_its_side() -> None:
+    raw = [
+        {"kind": "enter", "place": "keep", "room": "Hall"},
+        {"kind": "room", "name": "Study", "beside": "Hall", "side": "north"},
+        {"kind": "room", "name": "Hall"},
+    ]
+    told = _keep(raw)
+    assert told.refused == []
+    study, hall = told.snapshot.area("study"), told.snapshot.area("hall")
+    assert study is not None and hall is not None
+    # Study's south edge meets Hall's north edge, as when told in order.
+    in_order = _keep([raw[0], raw[2], raw[1]]).snapshot
+    assert (study.bounds, hall.bounds) == (
+        in_order.area("study").bounds,  # type: ignore[union-attr]
+        in_order.area("hall").bounds,  # type: ignore[union-attr]
+    )
+    assert study.bounds[1] + study.bounds[3] == hall.bounds[1]
+
+
+def test_two_rooms_beside_each_other_in_one_turn_are_both_recorded() -> None:
+    told = _keep(
+        [
+            {"kind": "enter", "place": "keep", "room": "Hall"},
+            {"kind": "room", "name": "Study", "beside": "Hall", "side": "north"},
+            {"kind": "room", "name": "Hall", "beside": "Study", "side": "south"},
+        ]
+    )
+    assert told.refused == []
+    assert told.snapshot.area("study") is not None
+    assert told.snapshot.area("hall") is not None

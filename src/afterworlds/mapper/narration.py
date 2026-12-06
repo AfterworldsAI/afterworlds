@@ -354,7 +354,23 @@ class _Work:
         if self.area_of(r.name) is not None:
             return  # already recorded: a room is never reshaped
         key = slug(r.name)
-        if r.beside or key not in self.joins or key in self._placing:
+        if r.beside:
+            # Beside a room this Turn also reports: that room first, so the
+            # side the story gave is kept.
+            pending = self.rooms.get(slug(r.beside))
+            if (
+                pending is not None
+                and slug(r.beside) not in self._placing
+                and self.area_of(r.beside) is None
+            ):
+                self._placing.add(key)
+                try:
+                    self.room(pending)
+                finally:
+                    self._placing.discard(key)
+            self._add_room(r)
+            return
+        if key not in self.joins or key in self._placing:
             self._add_room(r)
             return
         # A door this Turn joins it to another room: lay it out against that
