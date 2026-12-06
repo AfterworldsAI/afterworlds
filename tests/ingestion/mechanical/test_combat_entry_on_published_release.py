@@ -11,6 +11,7 @@ start of a round.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -18,9 +19,11 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
+from afterworlds.mapper import fixture, store
+from afterworlds.mapper.updates import UpdateRefused
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import DiceHandling
-from afterworlds.models.rpg import NewCombatant, SubjectRef
+from afterworlds.models.rpg import NewCombatant, SubjectRef, TokenBinding
 from afterworlds.pipeline.rpg import encounters
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.turn import load_turn_character
@@ -53,6 +56,7 @@ __all__ = ["client", "g1_store", "gm"]  # fixtures used by pytest
 GM = list[list[dict[str, Any]]]
 GOBLIN = "monsters.goblins.goblin_warrior"
 WOLF = "animals.wolf"
+NOW_AT = datetime(2026, 12, 5, tzinfo=UTC)
 
 
 # ---------------------------------------------------------------------------
@@ -409,6 +413,7 @@ class SimpleRecord:
     def __init__(self, subject_id: UUID) -> None:
         from afterworlds.models.rpg import EncounterEvent, InitiativePlace
 
+        self.tokens_bound: tuple[TokenBinding, ...] = ()
         self.encounter_event = EncounterEvent(
             kind="join",
             order=(
@@ -621,3 +626,377 @@ def test_a_wounded_individual_returns_as_itself(
     ((creature_id, _, _, document),) = _creatures(client, story)
     assert (creature_id, document["hit_points"]["current"]) == (wolf, wounded)
     assert _replays(client, story)
+
+
+# ---------------------------------------------------------------------------
+# A combatant the story already placed on the map (mapper #211 M3)
+# ---------------------------------------------------------------------------
+
+
+def _mapped(
+    client: TestClient,
+    story: str,
+    hero: str,
+    place: str = fixture.PLACE_KEY,
+    **tokens: dict[str, Any],
+) -> UUID:
+    """A place of the story in the real scene store, made the active scene:
+    the mill yard with the hero's token, and the goblin and the hidden lurker
+    as the narration leaves them, ``story:`` and the token's own id with no
+    instance behind either. *tokens* edits a token by id."""
+    snapshot = fixture.build(
+        fixture.FixtureRefs(
+            hero_ref=f"character:{hero}",
+            goblin_ref="story:goblin",
+            lurker_ref="story:lurker",
+        )
+    )
+    snapshot = snapshot.model_copy(
+        update={
+            "tokens": tuple(
+                t.model_copy(update=tokens.get(t.token_id, {})) for t in snapshot.tokens
+            )
+        }
+    )
+    with client.app.state.session_factory() as s:
+        record = store.begin_scene(
+            s,
+            story_id=UUID(story),
+            place_key=place,
+            label=place,
+            snapshot=snapshot,
+            seed=fixture.SEED,
+            now=NOW_AT,
+        )
+        s.commit()
+        return record.map_id
+
+
+def _map(client: TestClient, map_id: UUID) -> Any:
+    """The place's latest revision, read from the store."""
+    with client.app.state.session_factory() as s:
+        return store.revisions(s, map_id)[-1]
+
+
+def _token(client: TestClient, map_id: UUID, token_id: str) -> Any:
+    token = _map(client, map_id).snapshot.token(token_id)
+    assert token is not None
+    return token
+
+
+def _bound(subject: dict[str, str], token: str) -> dict[str, Any]:
+    return {"subject": subject, "token": token}
+
+
+def _start_mapped(
+    gm: GM,
+    hero: str,
+    new: dict[str, Any],
+    token: str,
+    operation: str = "start_encounter",
+) -> None:
+    refs = [_ref(hero, "character"), new["subject"]]
+    entry = _entry(operation, refs, refs, (new,))
+    entry["encounter"]["tokens"] = [_bound(new["subject"], token)]
+    gm.append([entry])
+
+
+def test_a_mapped_creature_enters_as_its_own_token_and_moves_as_itself(
+    client: TestClient, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The narration put a goblin on the map (``story:goblin``). Entering
+    combat it becomes a creature of the story, and that same token, where it
+    stands, is now that creature: it walks on the map under its new id, and
+    is still itself after the party leaves the place and returns."""
+    story = _rpg_story(client)
+    hero = _sheet(client, story)
+    yard = _mapped(client, story, hero)
+    before = _token(client, yard, "goblin")
+    _d20(monkeypatch, 1, 20)  # the hero, then the goblin
+
+    goblin = _new("Grik")
+    _start_mapped(gm, hero, goblin, "goblin")
+    body = _turn(client, story, "I draw steel as the goblin snarls.")
+    assert body["disposition"] == "delivered", body["pipeline_error_summary"]
+    assert "token goblin is story:goblin" in _request_text("rpg_adjudication")
+
+    ((creature_id, name, _, _),) = _creatures(client, story)
+    assert name == "Grik"
+    bound = _token(client, yard, "goblin")
+    # The token is the creature; nothing else about it changed.
+    assert bound == before.model_copy(update={"ref": f"creature:{creature_id}"})
+    assert _token(client, yard, "lurker").ref == "story:lurker"
+    revision = _map(client, yard)
+    assert [u.op for u in revision.updates] == ["rebind_token"]
+    assert revision.turn_id is not None
+    started = _provenance(client, story, "start_encounter")
+    assert started["bound"] == [
+        {"subject": _ref(creature_id), "token": "goblin", "map_id": str(yard)}
+    ]
+
+    # Its own turn: it walks two squares west as the creature it now is.
+    gm.append(
+        [
+            _edge_roll("begin_turn", creature_id),
+            {
+                "check_label": "The goblin moves",
+                "subsystem_tag": "movement",
+                "visibility": "shown",
+                "operation": "creature_move",
+                "creature_move": {
+                    "mover": _ref(creature_id),
+                    "route": ["E8"],
+                    "dash": False,
+                    "disengage": False,
+                    "aware_of": [],
+                },
+            },
+        ]
+    )
+    body = _turn(client, story, "I hold my ground.")
+    assert body["disposition"] == "delivered", body["pipeline_error_summary"]
+    assert f"token goblin is creature:{creature_id}" in _request_text(
+        "rpg_adjudication"
+    )
+    moved = _token(client, yard, "goblin")
+    assert (moved.ref, moved.square) == (f"creature:{creature_id}", (4, 7))
+
+    # The party leaves and returns: the place is found as left.
+    _mapped(client, story, hero, "the road")
+    with client.app.state.session_factory() as s:
+        store.resume_scene(s, story_id=UUID(story), place_key=fixture.PLACE_KEY)
+        s.commit()
+        active = store.active_scene(s, UUID(story))
+    assert active is not None and active[0].map_id == yard
+    assert active[1].snapshot.token("goblin") == moved
+    assert len(_creatures(client, story)) == 1
+
+
+def test_a_token_already_bound_is_never_bound_or_made_again(
+    client: TestClient, gm: GM
+) -> None:
+    story = _rpg_story(client)
+    hero = _sheet(client, story)
+    yard = _mapped(client, story, hero)
+    _start_mapped(gm, hero, _new("Grik"), "goblin")
+    assert _turn(client, story, "It attacks.")["disposition"] == "delivered"
+    ((creature_id, *_),) = _creatures(client, story)
+    revisions = _map(client, yard).revision
+
+    # A later arrival claimed for the same token: refused before any die.
+    _start_mapped(gm, hero, _new("Grik again"), "goblin", "join_encounter")
+    body = _turn(client, story, "Another one?")
+    assert body["disposition"] == "pipeline_error", body
+    assert f"already stands for creature:{creature_id}" in (
+        body["pipeline_error_summary"]
+    )
+    assert len(_creatures(client, story)) == 1
+    assert _map(client, yard).revision == revisions
+    # And at the store, whatever path redelivers it: the swap fails.
+    record = SimpleRecord(uuid4())
+    record.tokens_bound = (
+        TokenBinding(subject=_subject(), token="goblin", map_id=yard),
+    )
+    with (
+        client.app.state.session_factory() as s,
+        pytest.raises(UpdateRefused, match="no longer stands for story:goblin"),
+    ):
+        encounters.bind(s, UUID(story), [record], now=NOW_AT, turn_id=uuid4())
+    # Nor may another story's Turn bind a token of this map.
+    record.tokens_bound = (
+        TokenBinding(subject=_subject(), token="lurker", map_id=yard),
+    )
+    with (
+        client.app.state.session_factory() as s,
+        pytest.raises(UpdateRefused, match="not this story's"),
+    ):
+        encounters.bind(s, uuid4(), [record], now=NOW_AT, turn_id=uuid4())
+    assert _token(client, yard, "lurker").ref == "story:lurker"
+
+
+def test_same_named_tokens_and_places_bind_only_the_token_named(
+    client: TestClient, gm: GM
+) -> None:
+    """Two tokens the story both calls "goblin", and a token with the same
+    id in another place: the binding goes by the token id on the map the
+    GameMaster was shown, so each individual is its own creature."""
+    story = _rpg_story(client)
+    hero = _sheet(client, story)
+    same = {"label": "goblin", "hidden": False}
+    yard = _mapped(client, story, hero, goblin=same, lurker=same)
+    road = _mapped(client, story, hero, "the road")  # now the active scene
+
+    _start_mapped(gm, hero, _new("Road goblin"), "goblin")
+    assert _turn(client, story, "It attacks.")["disposition"] == "delivered"
+    ((on_road, *_),) = _creatures(client, story)
+    assert _token(client, road, "goblin").ref == f"creature:{on_road}"
+    assert _map(client, yard).revision == 0  # the yard's goblin is not it
+
+    gm.append(
+        [
+            {
+                "check_label": "Combat ends",
+                "subsystem_tag": "combat",
+                "visibility": "shown",
+                "operation": "end_encounter",
+            }
+        ]
+    )
+    assert _turn(client, story, "It flees.")["disposition"] == "delivered"
+    with client.app.state.session_factory() as s:
+        store.resume_scene(s, story_id=UUID(story), place_key=fixture.PLACE_KEY)
+        s.commit()
+    _start_mapped(gm, hero, _new("Yard lurker"), "lurker")
+    body = _turn(client, story, "Back in the yard, one leaps out.")
+    assert body["disposition"] == "delivered", body["pipeline_error_summary"]
+    ids = {name: creature for creature, name, _, _ in _creatures(client, story)}
+    assert len(ids) == 2 and ids["Road goblin"] == on_road
+    assert _token(client, yard, "lurker").ref == f"creature:{ids['Yard lurker']}"
+    assert _token(client, yard, "goblin").ref == "story:goblin"  # same label
+    assert _token(client, road, "goblin").ref == f"creature:{on_road}"
+
+
+def test_a_binding_the_map_cannot_take_admits_no_one_and_a_retry_binds_once(
+    client: TestClient, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    story = _rpg_story(client)
+    hero = _sheet(client, story)
+    yard = _mapped(client, story, hero)
+    goblin = _new("Grik")
+
+    # No such token: refused before any die.
+    _start_mapped(gm, hero, goblin, "ogre")
+    body = _turn(client, story, "It attacks.")
+    assert body["disposition"] == "pipeline_error", body
+    assert "the map has no token ogre" in body["pipeline_error_summary"]
+
+    # The map fails the binding at delivery: the instance and the order the
+    # same transaction made go with it.
+    real = store.stage_revision
+
+    def moved_on(*args: Any, **kwargs: Any) -> Any:
+        raise UpdateRefused("the map moved on")
+
+    monkeypatch.setattr(store, "stage_revision", moved_on)
+    _start_mapped(gm, hero, goblin, "goblin")
+    body = _turn(client, story, "It attacks.")
+    assert body["disposition"] == "pipeline_error", body
+    assert "map token binding failed" in body["pipeline_error_summary"]
+    assert _creatures(client, story) == []
+    assert _coordination(client, story).encounter is None
+    assert _edge_kinds(client, story) == [] and _turns(client) == 0
+    assert _map(client, yard).revision == 0
+
+    monkeypatch.setattr(store, "stage_revision", real)
+    _start_mapped(gm, hero, goblin, "goblin")
+    assert _turn(client, story, "It attacks.")["disposition"] == "delivered"
+    ((creature_id, *_),) = _creatures(client, story)
+    assert _token(client, yard, "goblin").ref == f"creature:{creature_id}"
+    assert _map(client, yard).revision == 1
+
+
+def test_a_hidden_mapped_arrival_stays_off_the_public_map(
+    client: TestClient, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lurker the party has not seen joins the fight under way. The
+    hero and the Wolf fight with no token bound for either (the Wolf has
+    none: no map is asked of it). The lurker's token becomes its creature
+    and stays hidden: the scene the browser gets never had it and still
+    doesn't."""
+    story = _rpg_story(client)
+    yard = _mapped(client, story, _sheet(client, story))
+    _d20(monkeypatch, 10, 10)
+    hero, _ = _fight(client, gm, story)
+    assert _map(client, yard).revision == 0
+
+    def public() -> str:
+        resp = client.get(f"/api/stories/{story}/scene")
+        assert resp.status_code == 200, resp.text
+        return resp.text
+
+    assert "lurker" not in public()
+    standing = _order(client, story)
+    lurker = _new("Skulk the Unseen")
+    everyone = [
+        *(_ref(s, "character" if s == hero else "creature") for s, _ in standing),
+        lurker["subject"],
+    ]
+    _d20(monkeypatch, 18, 2)
+    entry = _entry(
+        "join_encounter",
+        [lurker["subject"]],
+        everyone,
+        (lurker,),
+        surprised=(lurker["subject"],),
+        visibility="hidden",
+    )
+    entry["encounter"]["tokens"] = [_bound(lurker["subject"], "lurker")]
+    gm.append([entry])
+    body = _turn(client, story, "I press the attack.")
+    assert body["disposition"] == "delivered", body["pipeline_error_summary"]
+    skulk = next(c for c, name, _, _ in _creatures(client, story) if "Skulk" in name)
+    token = _token(client, yard, "lurker")
+    assert (token.ref, token.hidden, token.square) == (
+        f"creature:{skulk}",
+        True,
+        (0, 9),
+    )
+    shown = public() + json.dumps(body)
+    assert "lurker" not in shown and skulk not in shown and "Skulk" not in shown
+
+
+def test_a_stored_creature_takes_the_token_the_story_gave_it(
+    client: TestClient, gm: GM
+) -> None:
+    """A Wolf the engine already has, and a token the narration placed for
+    it: the token is bound to that Wolf, no second instance is made, and the
+    Wolf cannot then take a second token."""
+    story = _rpg_story(client)
+    hero = _sheet(client, story)
+    yard = _mapped(client, story, hero)
+    wolf, _ = _wolf_and_club(client, story)
+    refs = [_ref(hero, "character"), _ref(wolf)]
+    entry = _entry("start_encounter", refs, refs)
+    entry["encounter"]["tokens"] = [_bound(_ref(wolf), "goblin")]
+    gm.append([entry])
+    body = _turn(client, story, "The wolf attacks.")
+    assert body["disposition"] == "delivered", body["pipeline_error_summary"]
+    assert _token(client, yard, "goblin").ref == f"creature:{wolf}"
+    assert [c for c, *_ in _creatures(client, story)] == [wolf]
+
+    for token, subject, why in (
+        ("lurker", _ref(wolf), "already has a token on this map"),
+        ("lurker", _ref(str(uuid4())), "among the combatants"),
+    ):
+        entry = _entry("join_encounter", refs, refs)
+        entry["encounter"]["tokens"] = [_bound(subject, token)]
+        gm.append([entry])
+        body = _turn(client, story, "Again.")
+        assert body["disposition"] == "pipeline_error", body
+        assert why in body["pipeline_error_summary"]
+    assert _token(client, yard, "lurker").ref == "story:lurker"
+
+
+def test_a_paused_entry_binds_its_token_only_when_the_turn_is_delivered(
+    client: TestClient, gm: GM
+) -> None:
+    """The Sojourner rolls their own Initiative, so the Turn pauses: the
+    token is still the story's until the resumed Turn is delivered, and is
+    then bound on the map it was checked against."""
+    story = _rpg_story(client, dice=DiceHandling.PLAYER_ROLLS)
+    hero = _sheet(client, story)
+    yard = _mapped(client, story, hero)
+    _start_mapped(gm, hero, _new("Grik"), "goblin")
+    body = _turn(client, story, "I charge the goblin.")
+    assert body["disposition"] == "delivered", body["pipeline_error_summary"]
+    view = _pending(client, story)
+    advanced = _advanced(_roll(client, story, view["pending_roll"], 15))
+    assert _creatures(client, story) == []
+    assert _token(client, yard, "goblin").ref == "story:goblin"
+
+    resumed = _resume(client, story, advanced["sequence_id"])
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["disposition"] == "delivered", resumed.text
+    ((creature_id, *_),) = _creatures(client, story)
+    assert _token(client, yard, "goblin").ref == f"creature:{creature_id}"
+    assert _map(client, yard).revision == 1

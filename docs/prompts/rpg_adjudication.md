@@ -1,7 +1,7 @@
 # RPG Adjudication Pass Prompt Contract v15
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v18 (CRD Issue 15d combat entry: a combatant with no mechanical instance enters as a `newcomer` naming its stat block, and `join_encounter` brings arrivals into a fight at the start of a round); v17 (#211: when the Sojourner rolls their own dice, your creature's turn pauses for their die after its last move, so a Trampling Charge can enter their character's space); v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v19 (CRD Issue 15d combat entry: a combatant the story already placed on the map is named with its token in `encounter.tokens`, so that token becomes them); v18 (CRD Issue 15d combat entry: a combatant with no mechanical instance enters as a `newcomer` naming its stat block, and `join_encounter` brings arrivals into a fight at the start of a round); v17 (#211: when the Sojourner rolls their own dice, your creature's turn pauses for their die after its last move, so a Trampling Charge can enter their character's space); v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: December 2026*
@@ -142,6 +142,20 @@ One proposal per required roll:
     guess: propose no encounter operation this response and let the
     narration ask the Sojourner, as for any other missing fact. Nothing else
     in the same response may name a newcomer; act on them from the next one.
+  - **Combatants already on the map.** The GameMaster map may list a token
+    as `story:` and its own token id (`token goblin is story:goblin`): the
+    story put someone there and the engine does not know them yet. When
+    that individual is a combatant of `start_encounter` or `join_encounter`,
+    add `{subject, token}` to `encounter.tokens`: `subject` is the combatant
+    (their newcomer placeholder, or the listed `subject_id` of a creature
+    the scene already has and the map shows no token for), and `token` is
+    that token's id exactly as the map lists it. The token then stands for
+    them where it is, seen or unseen as it was, and later map lines name it
+    by their `subject_id`. Go by the token id, never the name: two goblins
+    are two tokens. A token the map lists as `creature:` or `character:` is
+    already someone; name that subject as a combatant and give it no entry
+    here. A combatant with no token on the map needs none. With no
+    GameMaster map in the response, leave `tokens` out.
   - `end_encounter` — combat is over. No turn may be active.
   - `leave_encounter` — a combatant leaves the fight (fled, gone, or out of
     it for good): name it in `subject`. Its turn may not be the active one.
@@ -380,8 +394,9 @@ One proposal per required roll:
   `ready:` and that creature's token id. Null otherwise.
 - `encounter` — for `start_encounter` and `join_encounter` only:
   `combatants`, `surprised` and `tie_order`, each a list of
-  `{kind, subject_id}`, and `newcomers`, a list of
-  `{subject, name, template, treat_as_character}`. Null otherwise.
+  `{kind, subject_id}`, `newcomers`, a list of
+  `{subject, name, template, treat_as_character}`, and `tokens`, a list of
+  `{subject, token}`. Null otherwise.
 - `attestation` — for `stable_recovery` and `knockout_recovery` only: the
   `instance_id` named in the creature's state and, for `stable_recovery`,
   `elapsed_hours` (1–4; 4 means four or more), the total since it began. You

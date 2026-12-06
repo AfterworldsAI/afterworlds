@@ -36,6 +36,7 @@ from afterworlds.models.rpg import (
     NewCombatant,
     RollProposal,
     SubjectRef,
+    TokenBinding,
 )
 from afterworlds.pipeline.rpg import encounters, scene
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
@@ -515,6 +516,129 @@ def test_placeholders_become_code_minted_ids_and_never_shadow_an_instance() -> N
     assert encounters.mint([proposal], uuid4(), lambda _ref: False) != [minted]
     with pytest.raises(AdjudicationRefusal, match="already has a mechanical"):
         encounters.mint([proposal], _TURN_ID, lambda _ref: True)
+
+
+def test_only_subject_references_are_renamed_across_the_whole_turn() -> None:
+    """The placeholder is replaced where it names the newcomer, in every
+    operation of the Turn, and nowhere else: text that quotes it, an item
+    with the same id and a character with the same id are left as they are."""
+    new = _newcomer()
+    placeholder = new.subject.subject_id
+    new = new.model_copy(update={"name": f"Grik {placeholder}"})
+    hero = SubjectRef.model_validate(_ref(_ACTOR))
+    start = _start([_ACTOR]).model_copy(
+        update={
+            "check_label": f"Initiative for {placeholder}",
+            "encounter": EncounterSelection(
+                combatants=(hero, new.subject),
+                tie_order=(hero, new.subject),
+                newcomers=(new,),
+            ),
+        }
+    )
+    namesake = SubjectRef(kind="character", subject_id=placeholder)
+    attack = RollProposal.model_validate(
+        {
+            "check_label": "Club",
+            "subsystem_tag": "attack",
+            "visibility": RollVisibility.SHOWN.value,
+            "operation": "weapon_attack",
+            "subject": namesake.model_dump(mode="json"),
+            "weapon_attack": {
+                "weapon_item_id": str(placeholder),
+                "target": new.subject.model_dump(mode="json"),
+                "range": "within_reach",
+                "cover": "none",
+                "attacker_light": "bright",
+                "target_light": "bright",
+                "hands": {
+                    "held": [{"item_id": str(placeholder), "hands": 1}],
+                    "free_hands": 1,
+                },
+            },
+        }
+    )
+    untouched = _plain("end_turn", _ACTOR)
+    # An operation before the entry names the newcomer too: one id for all.
+    first, entry, last = encounters.mint(
+        [attack, start, untouched], _TURN_ID, lambda _ref: False
+    )
+    minted = SubjectRef(kind="creature", subject_id=uuid5(_TURN_ID, str(placeholder)))
+    assert entry.encounter is not None and first.weapon_attack is not None
+    assert entry.encounter.combatants == (hero, minted)
+    assert entry.encounter.tie_order == (hero, minted)
+    assert entry.encounter.newcomers[0].subject == minted
+    assert entry.encounter.newcomers[0].name == f"Grik {placeholder}"
+    assert entry.check_label == f"Initiative for {placeholder}"
+    assert first.weapon_attack.target == minted
+    assert first.weapon_attack.weapon_item_id == placeholder
+    assert first.weapon_attack.hands.held[0].item_id == placeholder
+    assert first.subject == namesake
+    assert last is untouched
+    assert RollProposal.model_validate(entry.model_dump()) == entry
+
+
+def _mapped(new: NewCombatant, *tokens: tuple[SubjectRef, str]) -> RollProposal:
+    hero = SubjectRef.model_validate(_ref(_ACTOR))
+    return _start([_ACTOR]).model_copy(
+        update={
+            "encounter": EncounterSelection(
+                combatants=(hero, new.subject),
+                tie_order=(hero, new.subject),
+                newcomers=(new,),
+                tokens=tuple(
+                    # A map id the model wrote is never trusted.
+                    TokenBinding(subject=s, token=t, map_id=uuid4())
+                    for s, t in tokens
+                ),
+            )
+        }
+    )
+
+
+def test_a_token_binding_is_checked_and_tied_to_the_map_shown() -> None:
+    new = _newcomer()
+    stored = SubjectRef(kind="creature", subject_id=uuid4())
+    shown = encounters.MapTokens(
+        uuid4(),
+        {
+            "goblin": "story:goblin",
+            "goblin-2": "story:goblin-2",
+            "wolf": f"creature:{stored.subject_id}",
+            "odd": "story:someone-else",
+        },
+    )
+
+    def mint(*tokens: tuple[SubjectRef, str], on: Any = shown) -> RollProposal:
+        (out,) = encounters.mint(
+            [_mapped(new, *tokens)], _TURN_ID, lambda _r: False, on
+        )
+        return out
+
+    bound = mint((new.subject, "goblin-2")).encounter
+    assert bound is not None
+    assert bound.tokens == (
+        TokenBinding(
+            subject=bound.newcomers[0].subject, token="goblin-2", map_id=shown.map_id
+        ),
+    )
+    for tokens, why in (
+        (((new.subject, "ogre"),), "the map has no token ogre"),
+        (((new.subject, "wolf"),), "already stands for creature:"),
+        (((new.subject, "odd"),), "already stands for story:someone-else"),
+        (((new.subject, "goblin"), (new.subject, "goblin-2")), "named twice"),
+        (((stored, "goblin"),), "among the combatants"),
+        (
+            ((SubjectRef.model_validate(_ref(_ACTOR)), "goblin"),),
+            "among the combatants",
+        ),
+    ):
+        with pytest.raises(AdjudicationRefusal, match=why):
+            mint(*tokens)
+    with pytest.raises(AdjudicationRefusal, match="no map is read this Turn"):
+        mint((new.subject, "goblin"), on=None)
+    # Without a binding no map is asked for.
+    assert mint(on=None).encounter is not None
 
 
 def test_an_arrival_is_ranked_among_standing_totals_alert_or_unaware() -> None:

@@ -1097,6 +1097,7 @@ class D20RulesSystemAdapter:
                 source=source,
                 gm_cheating_at_roll=gm_cheating,
                 encounter_event=rolled.event,
+                tokens_bound=prepared.selection.tokens,
             )
         if proposal.operation == Operation.LEAVE_ENCOUNTER.value:
             event = encounters.leave_event(proposal)

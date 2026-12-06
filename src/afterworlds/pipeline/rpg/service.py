@@ -1418,6 +1418,7 @@ class RpgAdjudicationPassService:
         gamemaster_map: str | None = None,
         ready_check: ReadyChecker | None = None,
         charge_read: ChargeReader | None = None,
+        map_tokens: encounters.MapTokens | None = None,
     ) -> AdjudicationPassResult:
         """Execute one adjudication pass and return a typed result.
 
@@ -1444,7 +1445,10 @@ class RpgAdjudicationPassService:
         before any die, and *gamemaster_map* is the map as it truly is, shown
         to the GameMaster alone (issue #211 M2b3c1). Without a planner a
         creature move is refused. The result's ``creature_moves`` holds the
-        plans, in order, for the caller to stage.
+        plans, in order, for the caller to stage. *map_tokens* is that map's
+        tokens, against which a combatant the story already placed is
+        checked (CRD Issue 15d); the caller binds them with
+        ``encounters.bind``.
 
         *sequences* says whether the caller can persist a sequence (its
         action-resolution service is wired). Without one the pass behaves as
@@ -1558,6 +1562,7 @@ class RpgAdjudicationPassService:
             proposals,
             originating_turn_id,
             lambda ref: self._exists(story_id, ref),
+            map_tokens,
         )
         prepared = self.prepare_turn(
             story_id,

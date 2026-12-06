@@ -555,6 +555,18 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                                 "additionalProperties": False,
                                             },
                                         },
+                                        "tokens": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "subject": _SUBJECT_SCHEMA,
+                                                    "token": {"type": "string"},
+                                                },
+                                                "required": ["subject", "token"],
+                                                "additionalProperties": False,
+                                            },
+                                        },
                                     },
                                     "required": ["combatants"],
                                     "additionalProperties": False,
@@ -579,7 +591,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " a fresh placeholder UUID as its creature"
                                 " subject_id (used in the other lists too),"
                                 " its name and its stat block from the scene's"
-                                " stat_blocks. Null otherwise."
+                                " stat_blocks. tokens: each combatant the"
+                                " GameMaster map shows as a token that is"
+                                " story:<token id>, with that token id."
+                                " Null otherwise."
                             ),
                         },
                         "attestation": {

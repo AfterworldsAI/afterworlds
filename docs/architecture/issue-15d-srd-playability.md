@@ -245,6 +245,28 @@ moved). Local branch `crd-15d/combat-entry`; nothing is merged or activated.
   transaction**, with the `start_encounter`/`join` event (`encounters.admit`).
   The audit row's provenance lists each admission. Hit Points are the printed
   number.
+* A combatant the story already placed on the map (mapper #211 M3: a token
+  whose ref is `story:` and its own place-local token id, e.g.
+  `story:goblin`) is named with that token id in `encounter.tokens`, for a
+  newcomer or for a stored creature that has no token there. Code ties the
+  binding to the map the GameMaster was shown (`map_id` is code-owned) and
+  refuses before any die a token that is absent or already stands for
+  someone, a token or subject named twice, a subject that is not a creature
+  combatant of the story, and a creature that already has a token on that
+  map. Labels are never matched. At delivery, after the Turn's own map
+  updates and in the same transaction as the instance and the order,
+  `encounters.bind` stages one `rebind_token` update (a compare-and-swap of
+  the token's ref from `story:<token>` to `creature:<id>`; square, coarse
+  placement, side and `hidden` untouched) on that map, which must be the
+  story's. A binding the map cannot take fails the Turn and everything rolls
+  back, so a retry binds once. The audit row's provenance lists each binding
+  (`bound`) and the map revision records the update with its Turn. A
+  combatant with no token needs no map.
+* The newcomer's placeholder is replaced by walking the validated proposals
+  and rewriting only creature subject references, across every operation of
+  the Turn; labels, item ids and other fields are never touched, and another
+  operation that names the newcomer gets the "enters combat in this Turn"
+  refusal.
 * `join_encounter` (edge kind `join`, migration `0053`): at the start of a
   round, with no turn active and the top of the order next. Arrivals roll
   Initiative, with Disadvantage when listed as unaware (`surprised`);

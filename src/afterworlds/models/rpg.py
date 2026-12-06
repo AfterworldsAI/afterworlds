@@ -282,6 +282,22 @@ class NewCombatant(BaseModel):
     treat_as_character: bool = False
 
 
+class TokenBinding(BaseModel):
+    """A combatant who already stands on the scene's map as a token the story
+    placed (CRD Issue 15d): the map lists that token as ``story:<token>``,
+    with no mechanical instance behind it. ``subject`` is the combatant it is
+    (a newcomer's placeholder, or a creature the scene lists that has no
+    token), and ``token`` the token's id on that map. ``map_id`` is
+    code-owned: the map the GameMaster was shown, set before anything is
+    read; whatever a model put there is overwritten."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    token: str = Field(min_length=1)
+    map_id: UUID | None = None
+
+
 class EncounterSelection(BaseModel):
     """What the GameMaster names when combat starts (issue #211 M2, ADR-015b
     15b-48): every combatant; those surprised by the start (``glossary.
@@ -293,7 +309,8 @@ class EncounterSelection(BaseModel):
 
     For a ``join_encounter`` (CRD Issue 15d) ``combatants`` are those joining
     the fight under way, and ``tie_order`` names everyone in it afterwards.
-    ``newcomers`` are the combatants with no mechanical instance yet."""
+    ``newcomers`` are the combatants with no mechanical instance yet, and
+    ``tokens`` those the story already placed on the map."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -301,6 +318,7 @@ class EncounterSelection(BaseModel):
     surprised: tuple[SubjectRef, ...] = ()
     tie_order: tuple[SubjectRef, ...] = ()
     newcomers: tuple[NewCombatant, ...] = ()
+    tokens: tuple[TokenBinding, ...] = ()
 
 
 class CreatureMoveSelection(BaseModel):
@@ -735,6 +753,9 @@ class ResolvedAdjudicationRecord(BaseModel):
     contest_resolution: ContestResolution | None = None
     #: The encounter event this record applies, if any (issue #211 M2).
     encounter_event: EncounterEvent | None = None
+    #: The story-placed map tokens this record's combatants are (CRD Issue
+    #: 15d), bound on the map with the Turn the entry is delivered in.
+    tokens_bound: tuple[TokenBinding, ...] = ()
     #: The Reaction decision this record is, if any (issue #211 M2b).
     reaction: ReactionRef | None = None
     #: The GameMaster creature's move this record is, if any (issue #211

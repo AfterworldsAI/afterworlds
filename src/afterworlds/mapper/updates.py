@@ -26,6 +26,7 @@ from afterworlds.mapper.models import (
     MoveToken,
     PlaceCoarse,
     PlaceToken,
+    RebindToken,
     RefineArea,
     Relate,
     RemoveFeature,
@@ -383,6 +384,17 @@ def _mark_explored(snap: Snapshot, u: MarkExplored) -> Snapshot:
     return snap.model_copy(update={"explored": tuple("".join(r) for r in rows)})
 
 
+def _rebind_token(snap: Snapshot, u: RebindToken) -> Snapshot:
+    token = snap.token(u.token_id)
+    if token is None:
+        raise UpdateRefused(f"no token {u.token_id}")
+    if token.ref != u.was:
+        raise UpdateRefused(f"{u.token_id} no longer stands for {u.was}")
+    if snap.token_by_ref(u.ref) is not None:
+        raise UpdateRefused(f"{u.ref} already has a token")
+    return _replace_token(snap, token.model_copy(update={"ref": u.ref}))
+
+
 _HANDLERS: dict[type, Callable[[Snapshot, Any], Snapshot]] = {
     SetZone: _set_zone,
     Relate: _relate,
@@ -397,4 +409,5 @@ _HANDLERS: dict[type, Callable[[Snapshot, Any], Snapshot]] = {
     SetHidden: _set_hidden,
     SetLight: _set_light,
     MarkExplored: _mark_explored,
+    RebindToken: _rebind_token,
 }

@@ -57,10 +57,12 @@ A narrative mention needs none of this: only a combatant is checked.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from uuid import UUID, uuid4, uuid5
 
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from afterworlds.ingestion.mechanical.representation import (
@@ -76,6 +78,9 @@ from afterworlds.ingestion.mechanical.representation import (
     RollActor,
     RollContext,
 )
+from afterworlds.mapper import store as map_store
+from afterworlds.mapper.models import RebindToken
+from afterworlds.mapper.updates import UpdateRefused
 from afterworlds.models.dnd5e_state import (
     CreatureState,
     DeathState,
@@ -94,7 +99,9 @@ from afterworlds.models.rpg import (
     ResolvedAdjudicationRecord,
     RollProposal,
     SubjectRef,
+    TokenBinding,
 )
+from afterworlds.persistence.orm.spatial import SpatialMapORM
 from afterworlds.pipeline.rpg import checks, initiative_roster
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -131,10 +138,12 @@ from afterworlds.services.dnd5e_state.validation import (
 )
 
 __all__ = [
+    "MapTokens",
     "PreparedStart",
     "RolledStart",
     "admit",
     "apply",
+    "bind",
     "leave_event",
     "mint",
     "newcomer",
@@ -144,6 +153,9 @@ __all__ = [
 ]
 
 _JOIN = Operation.JOIN_ENCOUNTER.value
+#: The ref of a token the story placed on the map, with no instance behind it
+#: (issue #211 M3): ``story:`` and the token's own id on that map.
+_STORY = "story:"
 
 _SURPRISE = ("glossary.surprise", "surprised")
 
@@ -229,6 +241,10 @@ class RolledStart:
                 # The instances this operation's delivery creates, so each
                 # creation is reconstructable from the audit row.
                 "admitted": list(self.prepared.admitted),
+                # And the map tokens it binds to its combatants.
+                "bound": [
+                    b.model_dump(mode="json") for b in self.prepared.selection.tokens
+                ],
                 "rolls": [
                     {
                         "members": [m.model_dump(mode="json") for m in group.members],
@@ -606,26 +622,124 @@ def roll_start(
 # --- combat entry (CRD Issue 15d) ---------------------------------------------
 
 
+@dataclass(frozen=True)
+class MapTokens:
+    """The tokens of the map the GameMaster was shown this Turn (the story's
+    active scene, as it truly is): the map's id and each token's ref."""
+
+    map_id: UUID
+    refs: Mapping[str, str]
+
+
+def _renamed(value: object, ids: Mapping[UUID, UUID]) -> object:
+    """*value* with every creature :class:`SubjectRef` in it that names a
+    placeholder of *ids* naming the minted id instead. Typed: only subject
+    references are read, so a label, an item id or a character that happens
+    to carry the same UUID is left alone."""
+    if isinstance(value, SubjectRef):
+        minted = ids.get(value.subject_id) if value.kind == "creature" else None
+        return (
+            value if minted is None else SubjectRef(kind="creature", subject_id=minted)
+        )
+    if isinstance(value, tuple):
+        items = tuple(_renamed(v, ids) for v in value)
+        return (
+            items
+            if any(a is not b for a, b in zip(items, value, strict=True))
+            else value
+        )
+    if isinstance(value, BaseModel):
+        changed = {}
+        for name in type(value).model_fields:
+            old = getattr(value, name)
+            new = _renamed(old, ids)
+            if new is not old:
+                changed[name] = new
+        return value.model_copy(update=changed) if changed else value
+    return value
+
+
+def _placed(
+    selection: EncounterSelection,
+    tokens: MapTokens | None,
+    exists: Callable[[SubjectRef], bool],
+) -> EncounterSelection:
+    """*selection* with each of its token bindings checked against the map
+    the GameMaster was shown and tied to that map, or a typed refusal. A
+    token is named by its id, never matched by its label: two goblins the
+    story calls the same are two tokens."""
+    if tokens is None:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            "no map is read this Turn, so no combatant can be a token on it; "
+            "leave encounter.tokens out",
+        )
+    bound = tuple(b.subject for b in selection.tokens)
+    _distinct(bound, "encounter.tokens")
+    if len({b.token for b in selection.tokens}) != len(bound):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION, "a token is named twice in encounter.tokens"
+        )
+    combatants = {_key(r) for r in selection.combatants}
+    entering = {_key(n.subject) for n in selection.newcomers}
+    for binding in selection.tokens:
+        subject, token = binding.subject, binding.token
+        if subject.kind != "creature" or _key(subject) not in combatants:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"token {token} is bound to a creature among the combatants",
+            )
+        ref = tokens.refs.get(token)
+        if ref is None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION, f"the map has no token {token}"
+            )
+        if ref != f"{_STORY}{token}":
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"token {token} already stands for {ref}: name that combatant "
+                "and leave the token out of encounter.tokens",
+            )
+        if f"creature:{subject.subject_id}" in tokens.refs.values():
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"creature {subject.subject_id} already has a token on this map",
+            )
+        if _key(subject) not in entering and not exists(subject):
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"creature {subject.subject_id} is neither a newcomer nor a "
+                "creature of this story",
+            )
+    return selection.model_copy(
+        update={
+            "tokens": tuple(
+                b.model_copy(update={"map_id": tokens.map_id}) for b in selection.tokens
+            )
+        }
+    )
+
+
 def mint(
     proposals: list[RollProposal],
     turn_id: UUID,
     exists: Callable[[SubjectRef], bool],
+    tokens: MapTokens | None = None,
 ) -> list[RollProposal]:
-    """*proposals* with each newcomer's placeholder replaced, everywhere its
-    operation names it, by the individual's permanent id. Code mints the id
-    (from the Turn and the placeholder), so a model-chosen value never
-    becomes an identity, and the same Turn always mints the same one.
-    *exists* says whether a placeholder already names a subject of the
-    story: such an individual has an instance and is reused, never made
-    again."""
-    out = []
+    """*proposals* with each newcomer's placeholder replaced, in every
+    subject reference of the Turn that names it, by the individual's
+    permanent id. Code mints the id (from the Turn and the placeholder), so
+    a model-chosen value never becomes an identity, and the same Turn always
+    mints the same one. *exists* says whether a reference already names a
+    subject of the story: such an individual has an instance and is reused,
+    never made again.
+
+    Each combatant the selection says is a story-placed token (*tokens*: the
+    map shown this Turn) is checked and tied to that map here too, so a
+    persisted sequence prepares the same Turn again."""
+    ids: dict[UUID, UUID] = {}
     for proposal in proposals:
-        selection = proposal.encounter
-        if selection is None or not selection.newcomers:
-            out.append(proposal)
-            continue
-        text = proposal.model_dump_json()
-        for new in selection.newcomers:
+        for new in proposal.encounter.newcomers if proposal.encounter else ():
             placeholder = new.subject
             if placeholder.kind != "creature":
                 raise _refuse(RefusalKind.INVALID_SELECTION, "a newcomer is a creature")
@@ -635,9 +749,16 @@ def mint(
                     f"creature {placeholder.subject_id} already has a mechanical "
                     "instance: name it as a combatant, not as a newcomer",
                 )
-            minted = uuid5(turn_id, str(placeholder.subject_id))
-            text = text.replace(str(placeholder.subject_id), str(minted))
-        out.append(RollProposal.model_validate_json(text))
+            ids[placeholder.subject_id] = uuid5(turn_id, str(placeholder.subject_id))
+    out = []
+    for proposal in proposals:
+        renamed = _renamed(proposal, ids)
+        assert isinstance(renamed, RollProposal)
+        if renamed.encounter is not None and renamed.encounter.tokens:
+            renamed = renamed.model_copy(
+                update={"encounter": _placed(renamed.encounter, tokens, exists)}
+            )
+        out.append(renamed)
     return out
 
 
@@ -754,6 +875,53 @@ def admit(
                 f"{stored.creature_id}'s stat block was read; its entry cannot "
                 "commit"
             )
+
+
+def bind(
+    session: Session,
+    story_id: UUID,
+    records: Iterable[ResolvedAdjudicationRecord],
+    *,
+    now: datetime,
+    turn_id: UUID,
+    node_id: UUID | None = None,
+) -> None:
+    """Make, in the delivered Turn's transaction and after its own map
+    updates, each story-placed token the delivered *records* bind stand for
+    its combatant: the token's ref becomes the creature's, and its place,
+    side and hidden flag stay as they are. A compare-and-swap on the map the
+    binding was checked against: raises ``UpdateRefused`` when that map is
+    not this story's, the token is gone or already stands for someone, or
+    the creature already has a token there, so the whole Turn rolls back
+    and the instance :func:`admit` created goes with it."""
+    by_map: dict[UUID, list[TokenBinding]] = {}
+    for record in records:
+        for binding in record.tokens_bound:
+            if binding.map_id is None:
+                raise UpdateRefused(f"token {binding.token} was bound to no map")
+            by_map.setdefault(binding.map_id, []).append(binding)
+    for map_id, bindings in by_map.items():
+        row = session.get(SpatialMapORM, str(map_id))
+        if row is None or row.story_id != str(story_id):
+            raise UpdateRefused(f"map {map_id} is not this story's")
+        base = row.revision
+        map_store.stage_revision(
+            session,
+            map_id=map_id,
+            updates=[
+                RebindToken(
+                    base_revision=base,
+                    token_id=b.token,
+                    was=f"{_STORY}{b.token}",
+                    ref=f"creature:{b.subject.subject_id}",
+                )
+                for b in bindings
+            ],
+            base_revision=base,
+            now=now,
+            turn_id=turn_id,
+            node_id=node_id,
+        )
 
 
 def leave_event(proposal: RollProposal) -> EncounterEvent:
