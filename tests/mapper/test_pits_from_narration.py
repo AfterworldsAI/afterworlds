@@ -158,6 +158,36 @@ def test_a_creature_or_a_thing_near_a_pit_stands_at_its_rim() -> None:
     assert at_rim(bucket.squares[0])
 
 
+def test_a_pit_told_of_later_is_never_dug_under_a_ledge_or_a_thing() -> None:
+    raw = [
+        {"kind": "room", "name": "hall", "width_ft": 40, "length_ft": 40},
+        {"kind": "ledge", "name": "balcony", "room": "hall", "wall": "north"},
+        {"kind": "thing", "name": "chest", "room": "hall"},
+    ]
+    raw[1]["height_ft"] = 10
+    drawn = _refined(_translate(raw).snapshot, "hall", 0)
+    balcony = drawn.levels[0]
+    assert balcony.squares
+    chest = drawn.feature("chest")
+    assert chest is not None and chest.squares
+    kept = set(balcony.squares) | set(chest.squares)
+    for i in range(8):
+        report = {"kind": "pit", "name": f"pit{i}", "room": "hall", "width_ft": 15}
+        out = _translate([report], drawn, revision=1)
+        assert out.refused == []
+        pit = next(p for p in out.snapshot.pits if p.pit_id == f"pit{i}")
+        assert len(pit.squares) == 9 and not kept & set(pit.squares)
+    # Nor may a pit update open one there.
+    on = next(iter(balcony.squares))
+    with pytest.raises(UpdateRefused, match="can't open under"):
+        apply(
+            drawn,
+            AddPit(base_revision=1, pit=Pit(pit_id="p", depth_ft=10, squares=(on,))),
+            current_revision=1,
+            seed=SEED,
+        )
+
+
 def test_a_room_too_small_for_its_pit_stays_coarse() -> None:
     raw = [
         {"kind": "room", "name": "closet", "width_ft": 10, "length_ft": 10},

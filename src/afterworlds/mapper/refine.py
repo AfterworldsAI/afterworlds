@@ -636,6 +636,17 @@ def _dug_pits(
     pits = list(snap.pits)
     rows = [list(r) for r in snap.terrain]
     c0, r0, w, h = area.bounds
+    # Never dug under committed geography: a ledge, a thing or a creature
+    # already on the grid keeps its squares (a pit told of after the room
+    # was drawn, issue #211 M4).
+    avoid = set(avoid)
+    for lv in snap.levels:
+        avoid |= set(lv.squares)
+    for f in snap.features:
+        avoid |= set(f.squares)
+    for t in snap.tokens:
+        if t.square is not None:
+            avoid |= set(token_squares(t))
     for i, pit in enumerate(pits):
         if pit.squares or pit.area_id != area.area_id:
             continue

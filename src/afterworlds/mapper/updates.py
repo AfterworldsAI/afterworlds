@@ -282,6 +282,10 @@ def _add_pit(snap: Snapshot, u: AddPit) -> Snapshot:
             raise UpdateRefused(f"{name} can't open at {coords.label(sq)}")
         if any(t.square is not None and sq in token_squares(t) for t in snap.tokens):
             raise UpdateRefused(f"something stands at {coords.label(sq)}")
+        if any(sq in lv.squares for lv in snap.levels) or any(
+            sq in f.squares for f in snap.features
+        ):
+            raise UpdateRefused(f"{name} can't open under {coords.label(sq)}")
         rows[sq[1]][sq[0]] = "_"
     return snap.model_copy(
         update={
