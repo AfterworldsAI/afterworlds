@@ -392,6 +392,11 @@ def _check_room(snap: Snapshot, token: Token) -> None:
                 raise RefinementFailed(
                     f"{token.label or token.token_id} has no room at {coords.label(s)}"
                 )
+        # A thing no one can step into (a pillar, a boulder) holds its square.
+        if any(f.blocks_step and s in f.squares for f in snap.features):
+            raise RefinementFailed(
+                f"{token.label or token.token_id} has no room at {coords.label(s)}"
+            )
 
 
 def _check_coarse(
@@ -469,6 +474,9 @@ def settle(snap: Snapshot, area_id: str, seed: int) -> Snapshot:
     }
     for t in snap.tokens:
         solid.update(token_squares(t))
+    for f in snap.features:
+        if f.blocks_step:
+            solid.update(f.squares)
     coarse = {lv.level_id for lv in snap.levels if not lv.squares}
     settled = _seeded_features(snap, area, solid, seed)
     for lv in settled.levels:

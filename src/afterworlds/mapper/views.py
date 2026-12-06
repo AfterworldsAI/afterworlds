@@ -122,9 +122,16 @@ def player_snapshot(
 
     tokens = tuple(t for t in truth.tokens if shown(t))
     token_ids = {t.token_id for t in tokens}
+    levels = tuple(
+        lv
+        for lv in truth.levels
+        # A coarse level is the story's own description (issue #211 M3).
+        if not lv.squares or any(s in known for s in lv.squares)
+    )
     visible_ids = (
         {f.feature_id for f in features}
         | {p.pit_id for p in pits}
+        | {lv.level_id for lv in levels}
         | token_ids
         | {a.area_id for a in truth.areas}
         | {z.zone_id for z in truth.coarse.zones}
@@ -150,12 +157,7 @@ def player_snapshot(
             "vwalls": tuple("".join(r) for r in vwalls),
             "features": tuple(features),
             "pits": tuple(pits),
-            "levels": tuple(
-                lv
-                for lv in truth.levels
-                # A coarse level is the story's own description (issue #211 M3).
-                if not lv.squares or any(s in known for s in lv.squares)
-            ),
+            "levels": levels,
             "tokens": tokens,
             "coarse": coarse,
         }

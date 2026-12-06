@@ -6,7 +6,13 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from afterworlds.mapper.models import RefineArea, Snapshot, blank_snapshot
+from afterworlds.mapper.geometry import lit_areas
+from afterworlds.mapper.models import (
+    RefineArea,
+    Snapshot,
+    blank_snapshot,
+    token_squares,
+)
 from afterworlds.mapper.narration import (
     PartyMember,
     Translation,
@@ -335,3 +341,109 @@ def test_settle_refuses_a_room_without_squares() -> None:
         except RefinementFailed:
             continue
         raise AssertionError(f"settle accepted {area_id}")
+
+
+def _rooms_and_door(*, wall: str | None, storeroom_first: bool) -> Snapshot:
+    hall = {"kind": "room", "name": "Hall", "description": "long and bare"}
+    store_room = {"kind": "room", "name": "Storeroom", "size": "small"}
+    door: dict[str, Any] = {
+        "kind": "door",
+        "name": "oak door",
+        "room": "Hall",
+        "leads_to": "Storeroom",
+    }
+    if wall is not None:
+        door["wall"] = wall
+    rooms = [store_room, hall] if storeroom_first else [hall, store_room]
+    out = translate(
+        blank_snapshot(1, 1), _reports([*rooms, door]), revision=0, seed=SEED
+    )
+    assert out.refused == []
+    return out.snapshot
+
+
+def test_rooms_a_door_joins_lie_against_its_wall() -> None:
+    for wall in ("north", "east", "south", "west", None):
+        for storeroom_first in (False, True):
+            snap = _rooms_and_door(wall=wall, storeroom_first=storeroom_first)
+            rels = {
+                (r.subject, r.relation, r.object, r.via) for r in snap.coarse.relations
+            }
+            assert ("hall", "joined_by", "storeroom", "oak-door") in rels, (
+                wall,
+                storeroom_first,
+            )
+            hall = snap.area("hall")
+            store_room = snap.area("storeroom")
+            assert hall is not None and store_room is not None
+            # Each room keeps what the story said of it.
+            assert hall.description == "long and bare"
+            assert store_room.bounds[2:] == (6, 6)
+            if wall is not None:
+                in_wall = next(
+                    r
+                    for r in snap.coarse.relations
+                    if r.subject == "oak-door" and r.relation == "in_wall"
+                )
+                assert in_wall.side == wall
+
+
+def test_a_narrated_light_source_lights_its_room() -> None:
+    out = translate(
+        blank_snapshot(1, 1),
+        _reports(
+            [
+                {"kind": "room", "name": "crypt"},
+                {
+                    "kind": "thing",
+                    "name": "lantern",
+                    "room": "crypt",
+                    "what": "light_source",
+                },
+                {"kind": "thing", "name": "coffin", "room": "crypt"},
+            ]
+        ),
+        revision=0,
+        seed=SEED,
+    )
+    lantern, coffin = out.snapshot.feature("lantern"), out.snapshot.feature("coffin")
+    assert lantern is not None and lantern.emits_light
+    assert coffin is not None and not coffin.emits_light
+    refined, _, reasons = refine_attempts(
+        out.snapshot,
+        RefineArea(base_revision=0, area="crypt", seed_placements=True),
+        seed=SEED,
+    )
+    assert refined is not None, reasons
+    assert "crypt" in lit_areas(refined)
+
+
+def test_the_view_keeps_a_thing_beside_a_named_ledge() -> None:
+    player = player_snapshot(_mill().snapshot)
+    rels = {(r.subject, r.relation, r.object) for r in player.coarse.relations}
+    assert ("rope", "beside", "loft-ledge") in rels
+
+
+def test_no_one_is_placed_inside_a_pillar() -> None:
+    reports = _reports(
+        [
+            {"kind": "enter", "place": "Cavern", "room": "Cavern"},
+            {"kind": "room", "name": "Cavern", "width_ft": 10, "length_ft": 10},
+            {"kind": "thing", "name": "pillar", "room": "Cavern", "what": "pillar"},
+        ]
+    )
+    for seed in range(12):
+        out = translate(
+            blank_snapshot(1, 1), reports, revision=0, seed=seed, party=KAEL
+        )
+        refined, _, reasons = refine_attempts(
+            out.snapshot,
+            RefineArea(base_revision=0, area="cavern", seed_placements=True),
+            seed=seed,
+        )
+        assert refined is not None, reasons
+        pillar = refined.feature("pillar")
+        kael = refined.token("kael")
+        assert pillar is not None and pillar.squares
+        assert kael is not None and kael.square is not None
+        assert not set(pillar.squares) & set(token_squares(kael)), seed

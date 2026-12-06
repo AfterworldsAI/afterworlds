@@ -65,6 +65,12 @@ ROOM_SIZES: dict[str, tuple[int, int]] = {
     "large": (14, 12),
 }
 _SIDES: tuple[WallSide, ...] = ("north", "east", "south", "west")
+_OPPOSITE: dict[WallSide, WallSide] = {
+    "north": "south",
+    "south": "north",
+    "east": "west",
+    "west": "east",
+}
 #: Things a creature can't walk through, and what each screens from sight.
 _SOLID_THINGS = {"boulder": "partial", "pillar": "full", "statue": "partial"}
 #: Reports apply in this order, so a door can name a room reported after it
@@ -128,6 +134,7 @@ def translate(
     *revision*, map seed *seed*). An ``enter`` report places *party* in the
     room it names when the party has no token here yet."""
     work = _Work(Translation(snapshot=snap), revision, seed)
+    work.plan_rooms(reports)
     ordered = sorted(
         enumerate(reports),
         key=lambda pair: (_ORDER.index(type(pair[1])), pair[0]),
@@ -166,6 +173,28 @@ class _Work:
         self.out = out
         self.revision = revision
         self.seed = seed
+        #: This Turn's room reports, by the id their name becomes.
+        self.rooms: dict[str, RoomReport] = {}
+        #: For each room, the rooms a door this Turn joins it to: the other
+        #: room's name, the side of it this room lies on (``None`` when the
+        #: story named no wall) and the door's name.
+        self.joins: dict[str, list[tuple[str, WallSide | None, str]]] = {}
+        self._placing: set[str] = set()
+
+    def plan_rooms(self, reports: Sequence[SpatialReport]) -> None:
+        """Note this Turn's rooms and the doors joining them, so two rooms
+        the story joined by a door are laid out against that door's wall
+        even when neither report says where the room lies."""
+        for r in reports:
+            if isinstance(r, RoomReport):
+                self.rooms.setdefault(slug(r.name), r)
+            elif isinstance(r, DoorReport) and r.leads_to:
+                here, there = slug(r.room), slug(r.leads_to)
+                if here == there:
+                    continue
+                self.joins.setdefault(there, []).append((r.room, r.wall, r.name))
+                back = _OPPOSITE[r.wall] if r.wall is not None else None
+                self.joins.setdefault(here, []).append((r.leads_to, back, r.name))
 
     @property
     def snap(self) -> Snapshot:
@@ -294,6 +323,38 @@ class _Work:
     def room(self, r: RoomReport) -> None:
         if self.area_of(r.name) is not None:
             return  # already recorded: a room is never reshaped
+        key = slug(r.name)
+        if r.beside or key not in self.joins or key in self._placing:
+            self._add_room(r)
+            return
+        # A door this Turn joins it to another room: lay it out against that
+        # door's wall, the other room first if it is reported too.
+        self._placing.add(key)
+        try:
+            for other_name, side, door_name in self.joins[key]:
+                if slug(other_name) in self._placing:
+                    continue
+                pending = self.rooms.get(slug(other_name))
+                if self.area_of(other_name) is None and pending is not None:
+                    self.room(pending)
+                if self.area_of(other_name) is None:
+                    continue
+                hinted = r.model_copy(
+                    update={
+                        "beside": other_name,
+                        "side": side or self.seeded_side(slug(door_name)),
+                    }
+                )
+                try:
+                    self._add_room(hinted)
+                    return
+                except _Dropped:
+                    continue  # no room on that side: laid out apart instead
+            self._add_room(r)
+        finally:
+            self._placing.discard(key)
+
+    def _add_room(self, r: RoomReport) -> None:
         width, height = ROOM_SIZES[r.size or "medium"]
         if r.width_ft is not None:
             width = max(2, min(40, r.width_ft // 5))
@@ -402,6 +463,7 @@ class _Work:
             label=r.name,
             blocks_step=sight is not None,
             blocks_sight=sight or "none",  # type: ignore[arg-type]
+            emits_light=r.what == "light_source",
         )
         relations = [Relation(subject=thing_id, relation="inside", object=room.area_id)]
         near = self.near_in(room, r.beside) if r.beside else None
