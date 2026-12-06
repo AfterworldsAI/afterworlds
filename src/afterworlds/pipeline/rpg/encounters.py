@@ -7,10 +7,15 @@ those surprised, and a tie order; code does the rest on the dice rails:
 * **Each combatant's Initiative** is the typed Initiative roll
   (``play.combat`` › ``initiative_roll``, a Dexterity check). A character's
   is the unchanged 15c Initiative procedure (:func:`.checks.initiative_check`).
-  A creature's is a Dexterity check from its typed ability row, admitted only
-  for templates whose printed Initiative is that modifier
-  (:mod:`.initiative_roster`); anything typed that could change it (a trait
-  affecting its checks, an active effect, a magic item, Exhaustion) refuses.
+  A creature's is that roll with the Initiative modifier its stat block
+  prints (``monsters.parts_of_a_stat_block`` › ``initiative``: "Use the
+  modifier when you roll"; C11's ``CreatureInitiativeFact``), as printed and
+  never rebuilt from Dexterity. The printed score is the source's alternative
+  to rolling and is not used. Anything typed that could change the roll (a
+  trait affecting its checks, an active effect, a magic item, a condition)
+  still refuses or applies as before. A stat block that prints no Initiative
+  entry (the four a spell creates) is never rolled in: its creating effect
+  places its turn.
 * **Surprise** (``glossary.surprise`` › ``surprised``): a combatant the
   GameMaster names surprised has Disadvantage on its roll.
 * **Identical creatures** (one template, both surprised or neither) share one
@@ -52,6 +57,13 @@ it joins a fight under way (``join_encounter``):
   not give it.
 
 A narrative mention needs none of this: only a combatant is checked.
+
+**An unseen combatant.** Whether the party has seen a combatant is the
+map's to say (its token's ``hidden`` flag), never the proposal's
+``visibility``. :func:`mint` records each such combatant on the selection
+(``unseen``); its Initiative die is rolled hidden and never shared with a
+seen creature, and an operation in which nobody is seen is hidden whole. A
+start or join that also brings someone the party sees stays public.
 """
 
 from __future__ import annotations
@@ -71,8 +83,8 @@ from afterworlds.ingestion.mechanical.representation import (
     AdvantageState,
     CreatedCreatureTurn,
     CreatedCreatureTurnFact,
-    CreatureAbilityScoreFact,
     CreatureDefenseFact,
+    CreatureInitiativeFact,
     CreatureRollModifierFact,
     RecordKind,
     RollActor,
@@ -90,7 +102,7 @@ from afterworlds.models.dnd5e_state import (
     TurnCoordination,
     ZeroHitPointTreatment,
 )
-from afterworlds.models.enums import RollPurpose
+from afterworlds.models.enums import RollPurpose, RollVisibility
 from afterworlds.models.rpg import (
     EncounterEvent,
     EncounterSelection,
@@ -102,7 +114,7 @@ from afterworlds.models.rpg import (
     TokenBinding,
 )
 from afterworlds.persistence.orm.spatial import SpatialMapORM
-from afterworlds.pipeline.rpg import checks, initiative_roster
+from afterworlds.pipeline.rpg import checks
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -182,6 +194,8 @@ class InitiativeGroup:
     disadvantage_sources: tuple[str, ...]
     surprised: bool
     templates: dict[str, str] = field(default_factory=dict)
+    #: The map hides this roller from the party: its die is rolled hidden.
+    hidden: bool = False
 
     @property
     def expression(self) -> str:
@@ -256,6 +270,7 @@ class RolledStart:
                         "advantage_sources": list(group.advantage_sources),
                         "disadvantage_sources": list(group.disadvantage_sources),
                         "surprised": group.surprised,
+                        "unseen": group.hidden,
                         "total": total,
                         "templates": group.templates,
                     }
@@ -334,9 +349,8 @@ def _creature(
     creature: TurnCreature,
     surprised: bool,
 ) -> InitiativeGroup:
-    """A creature's Initiative: a Dexterity check from its typed ability row,
-    only for a template on the roster, with nothing typed that could change
-    it."""
+    """A creature's Initiative: the Initiative roll with the modifier its
+    stat block prints, with nothing typed that could change it."""
     index = creature.index
     assert index is not None
     template = template_of(creature)
@@ -359,7 +373,6 @@ def _creature(
                 f"({placed[0].value}); that placement is not executable here, "
                 "and it does not roll Initiative as an ordinary combatant",
             )
-    initiative_roster.require(template)
     digest = certify_template(index, template)
     unexecuted = other_effects(creature)
     if unexecuted:
@@ -388,19 +401,22 @@ def _creature(
                 f"{template}/{fact.entry} can change its Initiative and is not "
                 "executable here",
             )
-    rows = [
-        f
-        for f in facts
-        if isinstance(f, CreatureAbilityScoreFact)
-        and f.ability is AbilityScore.DEXTERITY
-    ]
-    if len(rows) != 1:
+    printed = [f for f in facts if isinstance(f, CreatureInitiativeFact)]
+    if len(printed) != 1:
         raise _refuse(
             RefusalKind.MISSING_AUTHORITY,
-            f"{template} prints no single dexterity ability row",
+            f"{template} states no single Initiative entry",
         )
-    row = rows[0]
-    modifier = row.modifier if row.modifier is not None else (row.score - 10) // 2
+    modifier = printed[0].modifier
+    if modifier is None:
+        # The source prints no entry for a creature a spell creates: that
+        # spell says when it acts. No roll is invented for it.
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{template} prints no Initiative entry: the effect that creates "
+            "it places its turn, which is not executable here, and it does "
+            "not roll Initiative as an ordinary combatant",
+        )
     advantage, disadvantage = checks._advantage(  # noqa: SLF001
         creature,  # type: ignore[arg-type]
         index,
@@ -415,7 +431,7 @@ def _creature(
         roller=_key(refs[0]),
         label="Initiative",
         modifier=modifier,
-        breakdown={"dexterity_modifier": modifier},
+        breakdown={"initiative_modifier": modifier},
         advantage_sources=advantage,
         disadvantage_sources=disadvantage,
         surprised=surprised,
@@ -431,6 +447,9 @@ def _identical(group: InitiativeGroup, other: InitiativeGroup) -> bool:
         and group.advantage_sources == other.advantage_sources
         and group.disadvantage_sources == other.disadvantage_sources
         and group.surprised == other.surprised
+        # A shared roll would show the party a die for a creature it has not
+        # seen, or hide one it is entitled to.
+        and group.hidden == other.hidden
     )
 
 
@@ -509,6 +528,7 @@ def prepare_start(
     operation = Operation.JOIN_ENCOUNTER if joining else Operation.START_ENCOUNTER
     certificate = certify(operation, index)
     surprised = {_key(r) for r in selection.surprised}
+    unseen = {_key(r) for r in selection.unseen}
     groups: list[InitiativeGroup] = []
     for ref in combatants:
         subject = _subject(ref, actor, subjects)
@@ -519,7 +539,10 @@ def prepare_start(
             groups.append(_character(ref, subject, certificate, _key(ref) in surprised))
             continue
         assert isinstance(subject, TurnCreature)
-        alone = _creature((ref,), subject, _key(ref) in surprised)
+        alone = replace(
+            _creature((ref,), subject, _key(ref) in surprised),
+            hidden=_key(ref) in unseen,
+        )
         # Identical creatures share one roll: the same template under the same
         # release, surprised alike, with every input of the roll the same.
         same = next(
@@ -579,6 +602,7 @@ def _described(group: InitiativeGroup, certificate: Certificate) -> RollRequest:
         ),
         source_refs=("play.combat/initiative_roll",)
         + (("glossary.surprise/surprised",) if group.surprised else ()),
+        hidden=group.hidden,
     )
 
 
@@ -625,10 +649,12 @@ def roll_start(
 @dataclass(frozen=True)
 class MapTokens:
     """The tokens of the map the GameMaster was shown this Turn (the story's
-    active scene, as it truly is): the map's id and each token's ref."""
+    active scene, as it truly is): the map's id, each token's ref, and the
+    tokens it hides from the party (``hidden``, and not one of the party)."""
 
     map_id: UUID
     refs: Mapping[str, str]
+    hidden: frozenset[str] = frozenset()
 
 
 def _renamed(value: object, ids: Mapping[UUID, UUID]) -> object:
@@ -720,6 +746,22 @@ def _placed(
     )
 
 
+def _unseen(
+    selection: EncounterSelection, tokens: MapTokens | None
+) -> tuple[SubjectRef, ...]:
+    """The combatants the map hides from the party: each one bound this Turn
+    to a hidden token, or already standing on one."""
+    if tokens is None:
+        return ()
+    standing = {tokens.refs[t] for t in tokens.hidden}
+    bound = {_key(b.subject) for b in selection.tokens if b.token in tokens.hidden}
+    return tuple(
+        r
+        for r in selection.combatants
+        if _key(r) in bound or f"{r.kind}:{r.subject_id}" in standing
+    )
+
+
 def mint(
     proposals: list[RollProposal],
     turn_id: UUID,
@@ -736,7 +778,10 @@ def mint(
 
     Each combatant the selection says is a story-placed token (*tokens*: the
     map shown this Turn) is checked and tied to that map here too, so a
-    persisted sequence prepares the same Turn again."""
+    persisted sequence prepares the same Turn again. So is who the map hides
+    from the party: the selection's ``unseen`` is set from *tokens* alone,
+    and an entry in which nobody is seen is made hidden whatever visibility
+    was proposed."""
     ids: dict[UUID, UUID] = {}
     for proposal in proposals:
         for new in proposal.encounter.newcomers if proposal.encounter else ():
@@ -754,10 +799,17 @@ def mint(
     for proposal in proposals:
         renamed = _renamed(proposal, ids)
         assert isinstance(renamed, RollProposal)
-        if renamed.encounter is not None and renamed.encounter.tokens:
-            renamed = renamed.model_copy(
-                update={"encounter": _placed(renamed.encounter, tokens, exists)}
-            )
+        selection = renamed.encounter
+        if selection is not None:
+            if selection.tokens:
+                selection = _placed(selection, tokens, exists)
+            unseen = _unseen(selection, tokens)
+            update: dict[str, object] = {
+                "encounter": selection.model_copy(update={"unseen": unseen})
+            }
+            if len(unseen) == len(selection.combatants):
+                update["visibility"] = RollVisibility.HIDDEN
+            renamed = renamed.model_copy(update=update)
         out.append(renamed)
     return out
 

@@ -310,7 +310,10 @@ class EncounterSelection(BaseModel):
     For a ``join_encounter`` (CRD Issue 15d) ``combatants`` are those joining
     the fight under way, and ``tie_order`` names everyone in it afterwards.
     ``newcomers`` are the combatants with no mechanical instance yet, and
-    ``tokens`` those the story already placed on the map."""
+    ``tokens`` those the story already placed on the map. ``unseen`` is
+    code-owned: the combatants whose token the map hides from the party, set
+    from the map before anything is read; whatever a model put there is
+    overwritten."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -319,6 +322,7 @@ class EncounterSelection(BaseModel):
     tie_order: tuple[SubjectRef, ...] = ()
     newcomers: tuple[NewCombatant, ...] = ()
     tokens: tuple[TokenBinding, ...] = ()
+    unseen: tuple[SubjectRef, ...] = ()
 
 
 class CreatureMoveSelection(BaseModel):

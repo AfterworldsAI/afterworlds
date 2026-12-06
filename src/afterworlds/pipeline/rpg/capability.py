@@ -195,6 +195,8 @@ _ENCOUNTER_PROCEDURE: tuple[tuple[str, str], ...] = (
     # Combat entry (CRD Issue 15d): a newcomer's Hit Points are the number
     # its stat block prints.
     ("monsters.parts_of_a_stat_block", "hit_points"),
+    # And a creature rolls with the Initiative modifier its stat block prints.
+    ("monsters.parts_of_a_stat_block", "initiative"),
 )
 #: Ending one, or a combatant leaving its order.
 _ENCOUNTER_END_PROCEDURE: tuple[tuple[str, str], ...] = (
@@ -644,11 +646,13 @@ MANIFEST: dict[Operation, Capability] = {
             "the players' to settle); those surprised; the GameMaster's tie "
             "order over every combatant. A combatant with no mechanical "
             "instance names its stat block, read under the story's binding "
-            "(printed Hit Points; CRD Issue 15d). A creature's Initiative is a "
-            "Dexterity check from its typed ability row, admitted only for "
-            "templates whose printed Initiative is that modifier "
-            "(initiative_roster.py); identical creatures share one roll. No "
-            "turn active, no encounter tracked"
+            "(printed Hit Points; CRD Issue 15d). A creature's Initiative is the "
+            "Initiative roll with the modifier its stat block prints (C11's "
+            "creature_initiative fact, never rebuilt from Dexterity; the "
+            "printed score is not used); a stat block that prints none is "
+            "refused. Identical creatures share one roll, unless the map "
+            "hides one of them from the party. No turn active, no encounter "
+            "tracked"
         ),
         effects=(
             "every Initiative rolled on the dice rails (surprise: Disadvantage), "
@@ -657,7 +661,7 @@ MANIFEST: dict[Operation, Capability] = {
             "newcomer's instance created with it through the 2b state service; "
             "a turn then begins only for the next combatant, in a later Turn"
         ),
-        fingerprint="c9becf6aab7df057d3ddca559bceb3386d4b586002db5569b4481ea7b32b358a",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="1d5a47f90820e3abf7057012bec0190f5bd1f765f54f232674ff60d29c9fa864",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.JOIN_ENCOUNTER: Capability(
         Operation.JOIN_ENCOUNTER,
@@ -669,7 +673,8 @@ MANIFEST: dict[Operation, Capability] = {
             "block; those unaware of the fight; the GameMaster's tie order "
             "over everyone in the fight afterwards, those already in it in "
             "their Initiative order. A creature its creating effect places "
-            "otherwise than by its own roll is refused"
+            "otherwise than by its own roll is refused, and so is a stat block "
+            "that prints no Initiative entry"
         ),
         effects=(
             "each arrival's Initiative rolled on the dice rails (unaware: "
@@ -677,7 +682,7 @@ MANIFEST: dict[Operation, Capability] = {
             "(an appended event); each newcomer's instance created with it; "
             "the round runs from the top of the new order"
         ),
-        fingerprint="c9becf6aab7df057d3ddca559bceb3386d4b586002db5569b4481ea7b32b358a",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="1d5a47f90820e3abf7057012bec0190f5bd1f765f54f232674ff60d29c9fa864",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_ENCOUNTER: Capability(
         Operation.END_ENCOUNTER,

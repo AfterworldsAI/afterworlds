@@ -20,6 +20,13 @@ import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
 from afterworlds.mapper import fixture, store
+from afterworlds.mapper.models import (
+    CoarsePlacement,
+    PlaceCoarse,
+    Relate,
+    Relation,
+    Token,
+)
 from afterworlds.mapper.updates import UpdateRefused
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import DiceHandling
@@ -1000,3 +1007,76 @@ def test_a_paused_entry_binds_its_token_only_when_the_turn_is_delivered(
     ((creature_id, *_),) = _creatures(client, story)
     assert _token(client, yard, "goblin").ref == f"creature:{creature_id}"
     assert _map(client, yard).revision == 1
+
+
+def test_a_coarsely_placed_creature_keeps_its_coarse_place_when_bound(
+    client: TestClient, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shape the narration writes: a creature placed at the story's
+    precision, with no square, a coarse placement and a relation naming it.
+    Bound, it is the same token in the same coarse place. It has no square
+    to walk from until its area is drawn, which is the mapper's to do."""
+    story = _rpg_story(client)
+    hero = _sheet(client, story)
+    yard = _mapped(client, story, hero)
+    story_token = Token(
+        token_id="snarl", glyph="S", ref="story:snarl", side="hostile", label="Snarl"
+    )
+    with client.app.state.session_factory() as s:
+        store.stage_revision(
+            s,
+            map_id=yard,
+            updates=[
+                PlaceCoarse(
+                    base_revision=0,
+                    token=story_token,
+                    placement=CoarsePlacement(
+                        token_id="snarl", zone_id="yard-west", text="by the gate"
+                    ),
+                ),
+                Relate(
+                    base_revision=0,
+                    relation=Relation(
+                        subject="snarl", relation="near", object=fixture.HERO
+                    ),
+                ),
+            ],
+            base_revision=0,
+            now=NOW_AT,
+        )
+        s.commit()
+    before = _map(client, yard).snapshot
+    _d20(monkeypatch, 1, 20)
+
+    _start_mapped(gm, hero, _new("Snarl"), "snarl")
+    body = _turn(client, story, "Snarl bares its teeth.")
+    assert body["disposition"] == "delivered", body["pipeline_error_summary"]
+    ((creature_id, *_),) = _creatures(client, story)
+    after = _map(client, yard).snapshot
+    assert after.token("snarl") == story_token.model_copy(
+        update={"ref": f"creature:{creature_id}"}
+    )
+    assert after.coarse == before.coarse
+    assert after.model_copy(update={"tokens": before.tokens}) == before
+
+    gm.append(
+        [
+            _edge_roll("begin_turn", creature_id),
+            {
+                "check_label": "Snarl moves",
+                "subsystem_tag": "movement",
+                "visibility": "shown",
+                "operation": "creature_move",
+                "creature_move": {
+                    "mover": _ref(creature_id),
+                    "route": ["E8"],
+                    "dash": False,
+                    "disengage": False,
+                    "aware_of": [],
+                },
+            },
+        ]
+    )
+    body = _turn(client, story, "I wait.")
+    assert body["disposition"] == "pipeline_error", body
+    assert "has no token placed on the map" in body["pipeline_error_summary"]

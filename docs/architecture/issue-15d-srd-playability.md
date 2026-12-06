@@ -50,8 +50,10 @@ Each row's **generated** half:
   header lists it under `certificate_inputs_outside_binding`. Each printed
   creature attack/save-effect entry sits on the one component whose typed
   fact names it (`roster_admitted` / `roster_off`; generation fails on an
-  entry with no owner or several), and each profile record says whether the
-  Initiative roster admits it.
+  entry with no owner or several), and each profile record carries its
+  `initiative` reading as combat entry executes it: `admitted` (rolls its
+  printed modifier), `guarded` (printed, refused by a retained guard) or
+  `unprinted` (its creating effect places its turn).
 
 Each row's **reviewed** half: `disposition`, `owner`, `milestone`, `proof`,
 `transition`, `note`. Regeneration keeps it by identity, and keeps a row the
@@ -74,7 +76,8 @@ visible without inflating the executable denominator.
 Reconciliation with the issue's independent counts (tested):
 1,847 / 3,956; 240 judgment components over 134 records; 23 manifest
 operations, one held; 390 of 616 creature entries admitted over 278 of 336
-profiles (227 off-roster); 220 of 336 profiles Initiative-admitted.
+profiles (227 off-roster); 327 of 336 profiles Initiative-admitted (5
+guarded, 4 unprinted).
 
 ### Dispositions
 
@@ -209,7 +212,8 @@ Still open in milestone 1:
   triggers, with a controlled negative test);
 * sheet legality at creation and advancement (AC2);
 * subclass gain-level and activation validation;
-* reviewed Initiative authority for all 336 profiles (116 refused today);
+* Initiative for the 5 guarded and 4 unprinted profiles (the other 327 roll
+  their printed modifier; see "Combat entry");
 * the first Owner batch of proposed non-mechanical and wholly GM-judged rows.
   None is proposed yet. Every row is an accepted component whose spans C11
   classifies as substantive or supporting authority (headings and legal text
@@ -227,8 +231,9 @@ Governing: [combat-entry decision](https://github.com/AfterworldsAI/afterworlds/
 and [arrival timing](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7453181843).
 Adapter `15b-d20-10`, manifest `15b-manifest-10` (new operation
 `join_encounter`; `start_encounter` and it certify
-`monsters.parts_of_a_stat_block/hit_points` as well, so their fingerprint
-moved). Local branch `crd-15d/combat-entry`; nothing is merged or activated.
+`monsters.parts_of_a_stat_block/hit_points` and `/initiative` as well, so
+their fingerprint moved). Local branch `crd-15d/combat-entry`; nothing is
+merged or activated.
 
 **What ordinary play does now.**
 
@@ -277,7 +282,8 @@ moved). Local branch `crd-15d/combat-entry`; nothing is merged or activated.
 * Awareness and visibility are separate inputs: `surprised` is awareness; the
   operation's `visibility` (`hidden`) keeps an unseen arrival's record,
   name and stat block in backend audit only. The Initiative order is on no
-  player surface.
+  player surface. For a combatant on the map, whether the party has seen it
+  is the map's to say and not the proposal's: see "Review correction".
 * Specific timing: a creature whose recorded `summon.source` carries a
   `CreatedCreatureTurnFact` other than `own_roll` is refused at both entry
   points before any die; it is never rolled in as an ordinary combatant.
@@ -306,9 +312,8 @@ double creation and a paused entry.
 
 * Mapper #211 owns placement. The new creature's id is the identity a token's
   `ref` (`creature:<id>`) consumes; nothing here places or re-points a token.
-* 116 of 336 profiles still refuse at Initiative (`initiative_roster.py`).
-  C11's `CreatureInitiativeFact` is the reviewed authority to read instead;
-  that is the existing milestone 1 Initiative row, not changed here.
+* 9 of 336 profiles still refuse at Initiative: 5 on a retained guard and
+  4 that print no Initiative entry (see "Review correction").
 * Created-creature placements other than `own_roll` (`after_creator`,
   `on_creator_turn`, `shares_creator_count`, and Split's
   `inherits_creator_count`) are guarded refusals: their creating effects
@@ -318,6 +323,73 @@ double creation and a paused entry.
 * A story individual with no instance has no recorded link to a Story Bible
   cast entry: 2b's creature state has no such field, and the scene's name and
   id are how the GameMaster re-identifies it. See "Surfaced for the Owner".
+
+### Review correction (6 December 2026)
+
+**Printed Initiative.** The Owner requires an ordinary creature or NPC to
+enter at Initiative and on joining at the start of a round. `encounters.
+_creature`, which both entry points share, no longer consults
+`initiative_roster.py` or rebuilds the modifier from Dexterity. It reads the
+profile's one C11 `CreatureInitiativeFact` and rolls a d20 plus the printed
+`modifier` (`monsters.parts_of_a_stat_block/initiative`: "Use the modifier
+when you roll", now a governing component of `start_encounter` and
+`join_encounter`, so their shared fingerprint moved to `1d5a47f9…`). The
+printed `score` is the source's alternative to rolling and is never used.
+
+| Reading | Profiles | What happens |
+| --- | --- | --- |
+| `admitted` | 327 | d20 + printed modifier. 110 of them differ from the Dexterity modifier (Archmage +7 against +2). Unusual printed readings are used as recorded: Gray Ooze −2 (13) rolls −2, Invisible Stalker +7 (22) rolls +7 with one d20. |
+| `guarded` | 5 | Drider, Kobold Warrior, Specter, Wight, Wraith: Sunlight Sensitivity is a typed Disadvantage on the creature's own ability checks that code cannot place (it does not read sunlight), so the existing trait guard still refuses before any die. Four of the five were refused the same way while on the roster. |
+| `unprinted` | 4 | Animated Object, Otherworldly Steed, Giant Insect, Draconic Spirit print no Initiative entry (C11 records the null pair as a positive statement). Each is created by a spell that prints its turn placement (`CreatedCreatureTurnFact`). None is rolled in: with its origin recorded the creating effect's placement refuses first, as before; without one, the missing entry refuses; and a narrated one refuses earlier on Hit Points its stat block does not print as a number. |
+
+The other guards are unchanged and independent of the printed number: an
+override of the template, an active effect, an equipped or attuned magic
+item, a trait on the creature's checks or Initiative, and the Advantage and
+Disadvantage of recorded conditions and surprise. The roll's breakdown key
+is `initiative_modifier` (it was `dexterity_modifier`), which is also the
+label of the die's modifier line.
+
+`initiative_roster.py` is kept, byte for byte, as evidence only: the accepted
+C11 derivation under `review-15d-m1/` imports it and records its file digest,
+and its test still proves that the 220 rostered profiles' printed modifier
+equals their Dexterity modifier, so their totals did not change. Its
+docstring therefore still describes issue #211 M2; no code path calls
+`require`.
+
+**An unseen arrival.** `_resolve_encounter` took the record's visibility from
+the proposal, so a `shown` join of a combatant on a hidden token was recorded
+`shown` and its Initiative die was a public step. Whether the party has seen
+a mapped combatant is now code-held: the orchestrator passes the map's hidden
+non-party tokens with `MapTokens`, and `encounters.mint` writes the
+selection's code-owned `unseen` (a combatant bound this Turn to a hidden
+token, or a stored creature already standing on one; whatever a model put
+there is overwritten, and the tool schema does not offer it). An unseen
+combatant's die is requested hidden and is never shared with a seen
+creature's; an operation in which nobody is seen is made hidden whole. A
+start or join that also brings someone the party sees stays public, the
+Sojourner's own die stays theirs, and the Writer's label ("Combat begins",
+"Joins combat") names no one. The map already kept the token off the player
+view and the Writer never received the GameMaster's free-text label; those
+protections were in place and are unchanged.
+
+**Evidence.** `tests/pipeline/rpg/test_printed_initiative.py` (all 336
+profiles through the shared path, checked against the inventory; the four
+unprinted both ways; non-Dexterity and unusual readings at start and join),
+`tests/ingestion/mechanical/test_combat_entry_correction_on_published_release.py`
+(through `POST /api/stories/{id}/turns`: Archmage at Initiative, Archmage and
+Gray Ooze joining, Giant Insect refused at both doors, a `shown` join of a
+hidden token recorded hidden, and a mixed start in a player-rolled story).
+
+**Boundaries.**
+
+* A sequence paused under earlier code with a creature's Initiative die
+  already accepted would not resume: the die's modifier label changed with
+  the breakdown key. Nothing is deployed, so no such sequence exists.
+* Only entry is corrected. A later operation naming a combatant the map
+  still hides (`begin_turn`, an attack) takes the proposal's visibility as
+  before; the same defect family, not changed here.
+* Nothing typed carries a standing Advantage on Initiative for the Invisible
+  Stalker; none is invented.
 
 ## Surfaced for the Owner
 
@@ -347,8 +419,17 @@ double creation and a paused entry.
   removed and every disposition is kept. The two guarded-refusal proofs were
   re-run (31 linked tests pass) and re-bound; their digests did not move. The
   new facts are recorded authority only: every new row stays `open`, and no
-  operation reads them yet. The 220 Initiative-admitted profiles' printed
+  operation reads them yet (combat entry now reads the Initiative entries;
+  see "Review correction"). The 220 then-admitted profiles' printed
   Initiative equals their Dexterity modifier in C11.
+* **Sunlight Sensitivity at Initiative (decision needed to admit the last
+  five ordinary profiles).** Drider, Kobold Warrior, Specter, Wight and Wraith
+  print an Initiative modifier and are still refused, because their typed
+  Disadvantage "while in sunlight" could apply to the roll and code does not
+  read sunlight. Alternatives: (a) keep the refusal until light is a typed
+  input; (b) let the GameMaster state whether the creature is in sunlight on
+  the entry operation, and apply the Disadvantage from that. Not decided in
+  code.
 * **Combat entry: identity across the story (decision needed only if wanted).**
   An individual's persistent identity is its creature instance. If the Owner
   wants a narrated individual tied to its Story Bible cast entry so that code,

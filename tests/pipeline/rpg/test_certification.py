@@ -177,7 +177,7 @@ def _superseded_c9_index() -> Any:
 
 def test_every_executable_operation_certifies_on_the_selected_c11_successor() -> None:
     index = real_index()
-    assert len(EXECUTABLE) == 21
+    assert len(EXECUTABLE) == 22  # CRD Issue 15d adds join_encounter
     assert (
         index.binding.package_uuid,
         index.binding.release_version,

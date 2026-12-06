@@ -245,12 +245,18 @@ def test_an_encounter_of_creatures_alone_needs_no_character() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_a_creature_whose_printed_initiative_is_not_its_dexterity_refuses() -> None:
+def test_a_stat_block_that_prints_no_initiative_entry_refuses() -> None:
+    """The Aboleth's printed +7 is not its Dexterity (-1) and rolls as
+    printed (``test_printed_initiative.py``); a spell's creature prints no
+    Initiative at all, and no roll is invented for it."""
     wizard, aboleth = _attacker(), _creature(ABOLETH)
+    record = _resolve(wizard, _start([aboleth]), _dice(10), aboleth)
+    assert _order(record) == [(str(aboleth.subject_id), 17)]
+    insect = _creature("spells.giant_insect.giant_insect")
     detail = _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, wizard, _start([wizard, aboleth]), aboleth
+        RefusalKind.UNSUPPORTED_CAPABILITY, wizard, _start([wizard, insect]), insect
     )
-    assert "Initiative" in detail
+    assert "prints no Initiative entry" in detail
 
 
 def test_a_second_character_refuses() -> None:

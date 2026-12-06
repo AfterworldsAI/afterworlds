@@ -1442,6 +1442,11 @@ class OrchestratorService:
                     _map_tokens = encounters.MapTokens(
                         _base.record.map_id,
                         {t.token_id: t.ref for t in _base.truth.tokens},
+                        frozenset(
+                            t.token_id
+                            for t in _base.truth.tokens
+                            if t.hidden and t.side != "party"
+                        ),
                     )
                 _route = _scene.route_choice if _scene is not None else None
 

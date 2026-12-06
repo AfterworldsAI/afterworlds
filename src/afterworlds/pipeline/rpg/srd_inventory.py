@@ -7,7 +7,7 @@ capability manifest inward: a rule with no operation yet still has a row.
 A row has two halves. The *generated* half (identity, kind, parent, every
 source location of its spans, handling, judgment code, fact families, option
 keys, an evidence digest, and the joins to the manifest's certificate inputs,
-the creature roster and the Initiative roster) is rebuilt from the accepted
+the creature roster and each profile's Initiative reading) is rebuilt from the accepted
 artifact and the pinned source on every check and must equal the checked-in
 copy. The *reviewed* half (disposition, owner, milestone, proof, transition,
 note) is preserved across regeneration by identity.
@@ -399,7 +399,7 @@ def generate_membership(
     checked against what it changes, not against itself.
     """
     from afterworlds.ingestion.source import community_compare as cc
-    from afterworlds.pipeline.rpg import initiative_roster, roster
+    from afterworlds.pipeline.rpg import checks, roster
     from afterworlds.pipeline.rpg.capability import (
         ADAPTER_VERSION,
         CERTIFIED_RELEASE,
@@ -470,6 +470,12 @@ def generate_membership(
 
     rows: dict[str, dict[str, Any]] = {}
     spell_levels: dict[str, int] = {}
+    # A profile's Initiative as encounters._creature reads it: the printed
+    # modifier rolls; a trait on the profile's own checks is a guarded refusal;
+    # a stat block that prints no entry is placed by its creating effect.
+    contexts = {c.value for c in checks.initiative_contexts()}
+    entries: dict[str, int | None] = {}
+    guarded: set[str] = set()
     children: dict[str, list[str]] = defaultdict(list)
     kinds = {r["semantic_key"]: r["kind"] for r in rep["records"]}
     for c in rep["components"]:
@@ -482,6 +488,13 @@ def generate_membership(
         for f in facts:
             if f["family"] == "spell_descriptor":
                 spell_levels[record] = int(f["level"])
+            if f["family"] == "creature_initiative":
+                entries[record] = f["modifier"]
+            if f["family"] == "creature_roll_modifier" and any(
+                e["roll"]["actor"] == "subject" and e["roll"]["context"] in contexts
+                for e in f["effects"]
+            ):
+                guarded.add(record)
         own = spans.get((record, comp), set())
         if not own:
             raise ValueError(f"{ident} has no source span")
@@ -532,7 +545,9 @@ def generate_membership(
         }
         if r["kind"] == "creature":
             row["initiative"] = (
-                "admitted" if key in initiative_roster.DEXTERITY_ONLY else "refused"
+                "unprinted"
+                if entries[key] is None
+                else "guarded" if key in guarded else "admitted"
             )
         rows[key] = row
     for ident in PRIORITY_FINDINGS:
