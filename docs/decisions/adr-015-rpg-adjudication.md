@@ -377,10 +377,10 @@ mode-conditional, making a decision record appropriate.
 
 ---
 
-## Decision 12 (Proposed, awaiting Owner acceptance): Places recorded from ordinary narration
+## Decision 12: Places recorded from ordinary narration
 
-> **Status: Proposed (2026-12-06), for the mapper's M3 (#211, acceptance 16).** Decisions 1 to 11
-> are unchanged. Nothing here is accepted until the Owner says so.
+> **Status: Accepted by the Owner (2026-12-06), for the mapper's M3 (#211, acceptance 16), on
+> PR #234.** Proposed the same day. Decisions 1 to 11 are unchanged.
 
 **Context:** #211's M3 asks that an ordinary story keep a map without anyone drawing it: geography the
 narration describes is recorded coarse, refined to squares only when an action needs them, shown
@@ -451,7 +451,7 @@ Mode is not asked yet, though the Owner has said Branching can have every RPG fe
 - `known_unknowns.md` updated: mode-specific OOC partially resolved for RPG;
   pending-roll rewind/cancel added as new deferred item; frontend stack entry
   already resolved
-- (Proposed, Decision 12) `ExtractorProposalSet.spatial`, `models/spatial_narration.py`,
+- (Decision 12) `ExtractorProposalSet.spatial`, `models/spatial_narration.py`,
   `docs/prompts/extractor_spatial.md`, `mapper/narration.py` and
   `pipeline/rpg/spatial_narration.py` added; `store.begin_scene` can open a place's record without
   making it active, and `store.place_record` reads one place's record
