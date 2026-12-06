@@ -422,6 +422,9 @@ class MoveToken(_Update):
     op: Literal["move_token"] = "move_token"
     token_id: str
     route: tuple[Square, ...] = Field(min_length=1)
+    #: Tokens the end square may share, as Sojourn judged: a dead creature's
+    #: body holds no space (issue #211). The mapper only checks the rest.
+    sharing: tuple[str, ...] = ()
 
 
 class SetFeatureState(_Update):

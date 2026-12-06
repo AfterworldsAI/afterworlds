@@ -544,6 +544,8 @@ def _seeded_features(
             continue
         pick = edges[rng.randint(0, len(edges) - 1)]
         features[i] = f.model_copy(update={"edge": pick})
+        # The next door in this wall sees this one's line as taken.
+        snap = snap.model_copy(update={"features": tuple(features)})
     snap = snap.model_copy(update={"features": tuple(features)})
 
     # 3. Everything else inside the area: a free floor square, beside

@@ -447,3 +447,90 @@ def test_no_one_is_placed_inside_a_pillar() -> None:
         assert pillar is not None and pillar.squares
         assert kael is not None and kael.square is not None
         assert not set(pillar.squares) & set(token_squares(kael)), seed
+
+
+def test_a_departed_thing_leaves_no_fact_behind() -> None:
+    hall = translate(
+        blank_snapshot(1, 1),
+        _reports(
+            [
+                {"kind": "enter", "place": "keep", "room": "Hall"},
+                {"kind": "room", "name": "Hall"},
+                {"kind": "thing", "name": "torch", "room": "Hall"},
+                {"kind": "creature", "name": "guard", "room": "Hall", "near": "torch"},
+            ]
+        ),
+        revision=0,
+        seed=SEED,
+        party=KAEL,
+    ).snapshot
+    rels = {(r.subject, r.relation, r.object) for r in hall.coarse.relations}
+    assert ("guard", "beside", "torch") in rels
+    # Someone takes the torch.
+    after = translate(
+        hall, _reports([{"kind": "gone", "thing": "torch"}]), revision=0, seed=SEED
+    ).snapshot
+    assert after.feature("torch") is None
+    assert all(
+        "torch" not in (r.subject, r.object, r.via) for r in after.coarse.relations
+    )
+    assert all(p.at != "torch" for p in after.coarse.placements)
+    # The hall can still be drawn, with the guard in it.
+    refined, _, reasons = refine_attempts(
+        after,
+        RefineArea(base_revision=0, area="hall", seed_placements=True),
+        seed=SEED,
+    )
+    assert refined is not None, reasons
+    guard = refined.token("guard")
+    assert guard is not None and guard.square is not None
+
+
+def test_two_doors_can_join_the_same_rooms() -> None:
+    out = translate(
+        blank_snapshot(1, 1),
+        _reports(
+            [
+                {"kind": "enter", "place": "keep", "room": "Hall"},
+                {"kind": "room", "name": "Hall", "size": "large"},
+                {
+                    "kind": "door",
+                    "name": "east door",
+                    "room": "Hall",
+                    "wall": "north",
+                    "leads_to": "Store",
+                },
+                {
+                    "kind": "door",
+                    "name": "west door",
+                    "room": "Hall",
+                    "wall": "north",
+                    "leads_to": "Store",
+                    "state": "locked",
+                },
+            ]
+        ),
+        revision=0,
+        seed=SEED,
+        party=KAEL,
+    )
+    assert out.refused == []
+    snap = out.snapshot
+    vias = {
+        r.via
+        for r in snap.coarse.relations
+        if r.relation == "joined_by" and {r.subject, r.object} == {"hall", "store"}
+    }
+    assert vias == {"east-door", "west-door"}
+    west = snap.feature("west-door")
+    assert west is not None and west.state == "locked"
+    refined, _, reasons = refine_attempts(
+        snap,
+        RefineArea(base_revision=0, area="hall", seed_placements=True),
+        seed=SEED,
+    )
+    assert refined is not None, reasons
+    east_line, west_line = refined.feature("east-door"), refined.feature("west-door")
+    assert east_line is not None and west_line is not None
+    assert east_line.edge is not None and west_line.edge is not None
+    assert east_line.edge != west_line.edge

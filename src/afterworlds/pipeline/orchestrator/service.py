@@ -6249,7 +6249,13 @@ def _priced_mover(
     profile, rules = priced
     return replace(
         base,
-        profile=replace(profile, token_id=base.profile.token_id, spent_ft=spent_ft),
+        profile=replace(
+            profile,
+            token_id=base.profile.token_id,
+            spent_ft=spent_ft,
+            incapacitated=base.profile.incapacitated,
+            dead=base.profile.dead,
+        ),
         rules=rules,
     )
 

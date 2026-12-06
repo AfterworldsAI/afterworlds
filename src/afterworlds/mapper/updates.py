@@ -24,6 +24,7 @@ from afterworlds.mapper.models import (
     AddFeature,
     AddLevel,
     Area,
+    CoarseLayer,
     CoarsePlacement,
     Level,
     MarkExplored,
@@ -115,9 +116,17 @@ def _require_on_map(snap: Snapshot, squares: Iterable[Square]) -> None:
 
 
 def footprint_free(
-    snap: Snapshot, token: Token, square: Square, *, ignore: str | None = None
+    snap: Snapshot,
+    token: Token,
+    square: Square,
+    *,
+    ignore: str | None = None,
+    sharing: Iterable[str] = (),
 ) -> str | None:
-    """``None`` when *token* fits at *square*, else a reason."""
+    """``None`` when *token* fits at *square*, else a reason. Tokens in
+    *sharing* may share the square (the rules layer judged them no creature
+    holding it, as a dead one's body)."""
+    shared = set(sharing)
     probe = token.model_copy(update={"square": square})
     for s in token_squares(probe):
         if not snap.on_map(s):
@@ -126,7 +135,7 @@ def footprint_free(
         if snap.char(s) in "# ":
             return f"{coords.label(s)} is solid"
         for other in snap.tokens:
-            if other.token_id in (token.token_id, ignore):
+            if other.token_id in (token.token_id, ignore) or other.token_id in shared:
                 continue
             if s in token_squares(other):
                 return (
@@ -287,8 +296,32 @@ def _relate(snap: Snapshot, u: Relate) -> Snapshot:
 
 
 def _is_way(snap: Snapshot, via: str | None) -> bool:
+    """A way between two areas: anything in a wall, or a door the story
+    named before its wall was drawn (issue #211 M3)."""
     feature = snap.feature(via) if via is not None else None
-    return feature is not None and feature.edge is not None
+    return feature is not None and (
+        feature.edge is not None or feature.kind in DOOR_KINDS
+    )
+
+
+def _without_thing(coarse: CoarseLayer, thing_id: str) -> CoarseLayer:
+    """*coarse* with no fact left that names *thing_id*, which has gone: a
+    relation to it can no longer hold, and a placement at it keeps only its
+    zone."""
+    return coarse.model_copy(
+        update={
+            "relations": tuple(
+                r
+                for r in coarse.relations
+                if thing_id not in (r.subject, r.object, r.via)
+            ),
+            "placements": tuple(
+                p.model_copy(update={"at": None}) if p.at == thing_id else p
+                for p in coarse.placements
+                if p.token_id != thing_id
+            ),
+        }
+    )
 
 
 def _place_coarse(snap: Snapshot, u: PlaceCoarse) -> Snapshot:
@@ -324,17 +357,10 @@ def _place_token(snap: Snapshot, u: PlaceToken) -> Snapshot:
 def _remove_token(snap: Snapshot, u: RemoveToken) -> Snapshot:
     if snap.token(u.token_id) is None:
         raise UpdateRefused(f"no token {u.token_id}")
-    coarse = snap.coarse.model_copy(
-        update={
-            "placements": tuple(
-                p for p in snap.coarse.placements if p.token_id != u.token_id
-            )
-        }
-    )
     return snap.model_copy(
         update={
             "tokens": tuple(t for t in snap.tokens if t.token_id != u.token_id),
-            "coarse": coarse,
+            "coarse": _without_thing(snap.coarse, u.token_id),
         }
     )
 
@@ -355,7 +381,7 @@ def _move_token(snap: Snapshot, u: MoveToken) -> Snapshot:
             continue
         if edge_fact(snap, edge_between(a, b)).blocks:
             raise UpdateRefused(f"a wall is in the way at {coords.label(b)}")
-    reason = footprint_free(snap, token, u.route[-1])
+    reason = footprint_free(snap, token, u.route[-1], sharing=u.sharing)
     if reason is not None:
         raise UpdateRefused(reason)
     coarse = snap.coarse.model_copy(
@@ -406,7 +432,8 @@ def _remove_feature(snap: Snapshot, u: RemoveFeature) -> Snapshot:
         raise UpdateRefused(f"no feature {u.feature_id}")
     return snap.model_copy(
         update={
-            "features": tuple(f for f in snap.features if f.feature_id != u.feature_id)
+            "features": tuple(f for f in snap.features if f.feature_id != u.feature_id),
+            "coarse": _without_thing(snap.coarse, u.feature_id),
         }
     )
 
