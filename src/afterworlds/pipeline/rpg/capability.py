@@ -62,7 +62,11 @@ __all__ = [
 #: refuse unless validated grants prove the alternative role; those that roll
 #: certify the order feature per subject. Runtime behaviour changed under an
 #: unchanged manifest and fingerprints, so only the adapter version moves.
-MANIFEST_VERSION = "15b-manifest-8"
+#: CRD Issue 15d M1 C11 (#231): Find Familiar's effect, a ``creature_attack``
+#: governing component, gains its created-creature turn fact, so that one
+#: fingerprint moves with the authority; no governing set or adapter code
+#: changed, so only the manifest version moves.
+MANIFEST_VERSION = "15b-manifest-9"
 ADAPTER_VERSION = "15b-d20-9"
 
 
@@ -349,22 +353,21 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
     (_DAMAGE, "stable"),
 )
 
-#: The release this adapter version was certified against: the accepted #211
-#: C10 successor (oracle SHA-256 ``ebaf532c…59d3``, schema 23), by the
-#: projection identity it derives; a store must publish it before it binds.
-#: Recertified from C9 (projection ``3703faf5-…``), itself from C8
+#: The release this adapter version was certified against: the accepted CRD
+#: Issue 15d M1 C11 successor (schema 24), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C10
+#: (projection ``7670c4b3-…``), itself from C9 (``3703faf5-…``), C8
 #: (``e4f8f4fb-…``), C7 (``8446ab6b-…``) and the native C5 successor
-#: (``44f212d5-…``), by reviewing every governing component. C10 added only
-#: the 336 creature profiles' Speeds, as C9 added only their Skills entries;
-#: no shared governing set contains a creature profile (creature templates
-#: are certified per subject by :func:`certify_template`), so no fingerprint
-#: moved and the versions stay; a certificate's projection distinguishes C9
-#: from C10
-#: (``.claude/review-notes/issue-211-creature-speed/recording/recert/``).
+#: (``44f212d5-…``), by reviewing every governing component. C11 adds the 336
+#: creature profiles' Initiative entries (certified per subject by
+#: :func:`certify_template`, in no shared governing set), 58 subclass feature
+#: gain levels (in no governing set) and 19 created-creature turn placements,
+#: one of them on Find Familiar's effect, which ``creature_attack`` reads: that
+#: one fingerprint moved (``review-15d-m1/recording-c11/recert/``).
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("7670c4b3-6ec0-51a7-b4c4-481858459af5"),
+    UUID("b6f63629-5934-50cb-b5fd-169681743dba"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -571,7 +574,7 @@ MANIFEST: dict[Operation, Capability] = {
             "changes, forced movement, legendary actions, a type or species not "
             "established (creature_types.py)"
         ),
-        fingerprint="259d71a33f6ed10a16a7bfede3a03c394bb53af0d860771a48cf0733abf1e5b6",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="241458c76fceb6bf6bb482e65e196d7b8c0f49cee293b5a7d42bc0f91321a0a0",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SAVE_EFFECT: Capability(
         Operation.CREATURE_SAVE_EFFECT,

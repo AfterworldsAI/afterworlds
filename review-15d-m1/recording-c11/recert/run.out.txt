@@ -1,0 +1,7 @@
+governing-components.json 4522d473ce022a0532b8541d718f45d19d3c2a790b0ae11c3803bf1ad39f0417
+executable operations: 22
+governing sets moved from C10: ['creature_attack']
+  creature_attack [['spells.find_familiar', 'effect']]
+components changed from C10: 413
+creature templates: 336 digest moved: 336
+pins differing from evidence: none

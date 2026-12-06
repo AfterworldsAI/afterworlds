@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,9 @@ from afterworlds.ingestion.mechanical.oracle import (
 )
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
+    CreatedCreatureTurn,
+    CreatedCreatureTurnFact,
+    CreatureInitiativeFact,
     CreatureSkillBonus,
     CreatureSkillsFact,
     CreatureSpeedFact,
@@ -30,6 +34,9 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from tests.ingestion.mechanical.conftest import PACKAGE_UUID, RELEASE_VERSION
 from tests.ingestion.mechanical.test_proposal_boundary import _proposal
+
+#: The recorded CRD Issue 15d M1 C11 successor (2026-12-06 UTC).
+C11_SHA256 = "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af"  # noqa: E501  # pragma: allowlist secret
 
 
 def _accepted(tmp_path: Path, name: str, reviewer: str) -> Path:
@@ -79,10 +86,11 @@ def test_superseding_the_only_claimant_resolves_nothing(
     assert _resolve_committed_inputs(PACKAGE_UUID, RELEASE_VERSION, tmp_path) is None
 
 
-def test_only_the_predecessor_g1_c5_c7_c8_and_c9_are_superseded_by_digest() -> None:
+def test_only_the_predecessor_g1_c5_c7_c8_c9_and_c10_are_superseded_by_digest() -> None:
     """The original artifact, its CRD Issue 2b G1 successor, the CRD Issue 15c
-    native C5, C7 and C8 successors and the CRD Issue 15b C9 successor, each
-    kept byte for byte; the #211 C10 successor is the one claimant."""
+    native C5, C7 and C8 successors, the CRD Issue 15b C9 successor and the
+    #211 C10 successor, each kept byte for byte; the CRD Issue 15d M1 C11
+    successor is the one claimant."""
     directory = oracle.COMMITTED_ORACLE_DIR
     prior = directory / "srd-5-2-1-corpus-8781d4e0-a3b.json"
     g1 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-g1.json"
@@ -90,6 +98,7 @@ def test_only_the_predecessor_g1_c5_c7_c8_and_c9_are_superseded_by_digest() -> N
     c7 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-15c-c7.json"
     c8 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-15c-c8.json"
     c9 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json"
+    c10 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c10.json"
     assert {
         _digest(prior),
         _digest(g1),
@@ -97,6 +106,7 @@ def test_only_the_predecessor_g1_c5_c7_c8_and_c9_are_superseded_by_digest() -> N
         _digest(c7),
         _digest(c8),
         _digest(c9),
+        _digest(c10),
     } == oracle.SUPERSEDED_ORACLE_SHA256
     assert _digest(g1) == (
         "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258"  # noqa: E501  # pragma: allowlist secret
@@ -113,9 +123,10 @@ def test_only_the_predecessor_g1_c5_c7_c8_and_c9_are_superseded_by_digest() -> N
     assert _digest(c9) == (
         "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b"  # noqa: E501  # pragma: allowlist secret
     )
-    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c10.json") == (
+    assert _digest(c10) == (
         "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3"  # noqa: E501  # pragma: allowlist secret
     )
+    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c11.json") == (C11_SHA256)
 
 
 #: The eleven proposals the Owner accepted with the exact native C5 packet
@@ -195,10 +206,24 @@ _ACCEPTED_C10_PROPOSALS = {
 }
 
 
-def test_the_committed_release_resolves_to_the_recorded_c10_successor() -> None:
-    """The C10 successor: C5's eleven accepted proposals, two replaced by C7's,
-    five (one of them C7's) by C8's, four of C8's by C9's and those four by
-    C10's, at the accepted oracle identity and schema 23."""
+#: The five proposals the Owner accepted with the native C11 packet
+#: (``review-15d-m1/recording-c11/owner-acceptance-2026-12-05.md``).
+_ACCEPTED_C11_PROPOSALS = {
+    "animals": "57442df9041428a59e44dfd72c19edde37a6a657b8dd8709cd2ddc82446068e2",  # noqa: E501  # pragma: allowlist secret
+    "classes": "ad670f974e94dd70432c995972113606a43e6a988587231791a7a8efe6d4cf16",  # noqa: E501  # pragma: allowlist secret
+    "magic-items": "cde88861804a72672f21f084678150e39b93f0dd53a777a8be1ef2ae1b04aaac",  # noqa: E501  # pragma: allowlist secret
+    "monsters": "4ad18d1527ebc1607ae9e623ad3b29f78b2e2298ae9f88eccf3abfe0ca976765",  # noqa: E501  # pragma: allowlist secret
+    "spell-descriptions": (
+        "e02aa0f1d7332afc4fd64e65f9d562cdc70e71d7b22cc72435cf13a0b49b8b47"  # noqa: E501  # pragma: allowlist secret
+    ),
+}
+
+
+def test_the_committed_release_resolves_to_the_recorded_c11_successor() -> None:
+    """The C11 successor: C5's eleven accepted proposals, two replaced by C7's,
+    five (one of them C7's) by C8's, four of C8's by C9's, those four by
+    C10's, and those four and the 15c classes proposal by C11's, at the
+    accepted oracle identity and schema 24."""
     inputs = oracle.committed_inputs_for(
         "1299484e-c72d-509b-bd8d-d0169ee1f8d2", "5.2.1-corpus.8781d4e0-a3b"
     )
@@ -210,16 +235,62 @@ def test_the_committed_release_resolves_to_the_recorded_c10_successor() -> None:
         **_ACCEPTED_C8_PROPOSALS,
         **_ACCEPTED_C9_PROPOSALS,
         **_ACCEPTED_C10_PROPOSALS,
+        **_ACCEPTED_C11_PROPOSALS,
     }
     assert {k: identities[k] for k in expected} == expected
     assert oracle.oracle_identity(inputs.oracle) == (
-        "ae38e83c8718ee88cd4c2644d1b00f7e9b723cfa84d8e32c04b35fac39b2c0f6"  # noqa: E501  # pragma: allowlist secret
+        "9aac2675ce4adbd20a80fdf67aa1aa0c1347a76be5168544ab99f7464d666740"  # noqa: E501  # pragma: allowlist secret
     )
-    assert inputs.oracle.schema_version == "5d-representation-schema-23"
-    assert [lf.lift_id for lf in inputs.lifts][-2:] == [
+    assert inputs.oracle.schema_version == "5d-representation-schema-24"
+    assert [lf.lift_id for lf in inputs.lifts][-3:] == [
         "5d-lift-schema-21-to-22",
         "5d-lift-schema-22-to-23",
+        "5d-lift-schema-23-to-24",
     ]
+    facts = [
+        (c.record_key, f)
+        for c in inputs.oracle.representation.components
+        for f in (*c.facts, *(f for o in c.options for f in o.facts))
+    ]
+    # One printed Initiative entry per creature profile, as printed; four
+    # stat blocks print none.
+    initiative = {k: f for k, f in facts if isinstance(f, CreatureInitiativeFact)}
+    assert (
+        len(initiative)
+        == len([f for f in facts if isinstance(f[1], CreatureInitiativeFact)])
+        == 336
+    )
+    assert initiative["monsters.mages.archmage"] == CreatureInitiativeFact(
+        modifier=7, score=17
+    )
+    assert initiative["monsters.gray_ooze.gray_ooze"] == CreatureInitiativeFact(
+        modifier=-2, score=13
+    )
+    assert initiative["spells.find_steed.otherworldly_steed"] == (
+        CreatureInitiativeFact(modifier=None, score=None)
+    )
+    assert sum(f.modifier is None for f in initiative.values()) == 4
+    # Nineteen created-creature turn placements, each on its creating effect.
+    turns = {k: f for k, f in facts if isinstance(f, CreatedCreatureTurnFact)}
+    assert len(turns) == 19
+    assert Counter(f.turn for f in turns.values()) == {
+        CreatedCreatureTurn.AFTER_CREATOR: 14,
+        CreatedCreatureTurn.ON_CREATOR_TURN: 1,
+        CreatedCreatureTurn.SHARES_CREATOR_COUNT: 1,
+        CreatedCreatureTurn.INHERITS_CREATOR_COUNT: 2,
+        CreatedCreatureTurn.OWN_ROLL: 1,
+    }
+    assert turns["spells.simulacrum"].turn is CreatedCreatureTurn.ON_CREATOR_TURN
+    assert turns["spells.find_steed"] == CreatedCreatureTurnFact(
+        turn=CreatedCreatureTurn.SHARES_CREATOR_COUNT,
+        controlled_while_ridden=True,
+        independent_after_incapacitated_creator=True,
+    )
+    for split in (
+        "monsters.black_pudding.black_pudding",
+        "monsters.ochre_jelly.ochre_jelly",
+    ):
+        assert turns[split].turn is CreatedCreatureTurn.INHERITS_CREATOR_COUNT
     # Each of the 336 creature profiles carries its printed Speeds: 606 in all.
     speeds = {
         (c.record_key, c.semantic_key): tuple(

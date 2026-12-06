@@ -1,0 +1,87 @@
+{
+ "mode": "verify",
+ "recorded_at": "2026-12-06T00:02:37Z",
+ "successor": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c11.json",
+ "successor_sha256": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+ "successor_bytes": 45533323,
+ "prior_successor_sha256_after": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+ "reviewed_preview_sha256": "78ff3c6ef9fae804d67d2cfe96e5dfd03e8d7d56654b18103ee865a83c894676",
+ "accepted_commit": "e7594a3aa5fa8bc5023642bded74cf1d1854e25a",
+ "accepted_packet_report_sha256": "d29803ae46c87e169bfe5b7f665efc598b6c2552a366a974a2041db0630db4fb",
+ "accepted_builder_sha256": "534e808e6b9b203d8b498af074c774a46f9da24e5d9149cd6d7fe0a349b5f740",
+ "proposal_identities": {
+  "classes": "ad670f974e94dd70432c995972113606a43e6a988587231791a7a8efe6d4cf16",
+  "spell-descriptions": "e02aa0f1d7332afc4fd64e65f9d562cdc70e71d7b22cc72435cf13a0b49b8b47",
+  "magic-items": "cde88861804a72672f21f084678150e39b93f0dd53a777a8be1ef2ae1b04aaac",
+  "monsters": "4ad18d1527ebc1607ae9e623ad3b29f78b2e2298ae9f88eccf3abfe0ca976765",
+  "animals": "57442df9041428a59e44dfd72c19edde37a6a657b8dd8709cd2ddc82446068e2"
+ },
+ "schema": [
+  "5d-representation-schema-24",
+  "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"
+ ],
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24"
+ ],
+ "oracle_identity": "9aac2675ce4adbd20a80fdf67aa1aa0c1347a76be5168544ab99f7464d666740",
+ "projection": "b6f63629-5934-50cb-b5fd-169681743dba",
+ "payload_hash": "278ea0c421717ec639c638f8ec2f5a40aa8cf9b3f07b4fb79904e7bfb76f8b44",
+ "g1_sha256_after": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+ "predecessor_sha256_after": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
+ "comparison_with_reviewed_preview": {
+  "outside_acceptance_differences": [],
+  "acceptance_equal_after_blanking_evidence": true,
+  "other_acceptance_collections_equal": [
+   "lifts",
+   "reference_resolution_records",
+   "schema_anchors"
+  ],
+  "non_evidence_differences": [],
+  "untouched_rows_in_same_order": {
+   "batches": true,
+   "records": true,
+   "review_unit_records": true
+  },
+  "evidence_changed": {
+   "batches.rule": 5,
+   "records.reviewer": 8392,
+   "records.accepted_at": 8392,
+   "review_unit_records.reviewer": 1157,
+   "review_unit_records.accepted_at": 1157
+  },
+  "evidence_changed_outside_touched": []
+ },
+ "untouched_rows_equal_c10_successor": {
+  "untouched_batches": 19,
+  "batches": true,
+  "records": true,
+  "review_unit_records": true,
+  "schema_anchors": true
+ },
+ "native": {
+  "validate_candidate_findings": [],
+  "validate_candidate_finding_count": 0,
+  "verify_reconstruction": [],
+  "reconstructed_payload_identical": true,
+  "reidentified_projection": "b6f63629-5934-50cb-b5fd-169681743dba",
+  "projection": "b6f63629-5934-50cb-b5fd-169681743dba",
+  "payload_hash": "278ea0c421717ec639c638f8ec2f5a40aa8cf9b3f07b4fb79904e7bfb76f8b44",
+  "gate_passed": true,
+  "gate_failures": []
+ },
+ "carried_from_packet": [
+  "malformed_variants_refused",
+  "successor_refused_against_preview",
+  "preview_refused_against_successor",
+  "preservation",
+  "sequencing"
+ ]
+}
