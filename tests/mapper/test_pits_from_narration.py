@@ -13,6 +13,7 @@ from afterworlds.mapper.models import (
     RefineArea,
     Snapshot,
     blank_snapshot,
+    token_squares,
 )
 from afterworlds.mapper.narration import PartyMember, translate
 from afterworlds.mapper.refine import _pit_shape, refine_attempts
@@ -173,3 +174,23 @@ def test_the_pit_update_checks_its_place() -> None:
                 current_revision=1,
                 seed=SEED,
             )
+    # A square already open as a pit takes no second one.
+    free = next(
+        sq
+        for sq in room.squares()
+        if drawn.char(sq) == "." and sq not in token_squares(kael)
+    )
+    dug = apply(
+        drawn,
+        AddPit(base_revision=1, pit=Pit(pit_id="p", depth_ft=10, squares=(free,))),
+        current_revision=1,
+        seed=SEED,
+    )
+    assert dug.char(free) == "_"
+    with pytest.raises(UpdateRefused, match="can't open"):
+        apply(
+            dug,
+            AddPit(base_revision=1, pit=Pit(pit_id="q", depth_ft=5, squares=(free,))),
+            current_revision=1,
+            seed=SEED,
+        )
