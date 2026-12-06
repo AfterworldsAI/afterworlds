@@ -21,7 +21,41 @@ from sqlalchemy.orm import Session
 from afterworlds.mapper.models import MapRecord, Revision, Snapshot, SpatialUpdate
 from afterworlds.mapper.refine import GENERATOR_VERSION
 from afterworlds.mapper.updates import UpdateRefused, apply_all, content_hash
-from afterworlds.persistence.orm.spatial import SpatialMapORM, SpatialMapRevisionORM
+from afterworlds.persistence.orm.spatial import (
+    SpatialMapORM,
+    SpatialMapRevisionORM,
+    SpatialSceneEntryORM,
+)
+
+#: The Turn nodes a read can see: a branch's path from the story's root to
+#: its own node (issue #211, per-branch history). ``None`` reads the record
+#: as one line, as RPG stories and any unforked story do. A revision with no
+#: node (a place's first, blank revision) is seen on every branch.
+Path = frozenset[str] | None
+
+
+def _head(session: Session, row: SpatialMapORM, path: Path) -> int:
+    """The latest revision of *row* that *path* can see. Every revision is
+    staged on the head of its own branch, so what a path sees is one chain,
+    and its highest revision is the branch's head."""
+    if path is None:
+        return row.revision
+    found = session.scalar(
+        sa.select(sa.func.max(SpatialMapRevisionORM.revision)).where(
+            SpatialMapRevisionORM.map_id == row.map_id,
+            sa.or_(
+                SpatialMapRevisionORM.node_id.is_(None),
+                SpatialMapRevisionORM.node_id.in_(sorted(path)),
+            ),
+        )
+    )
+    return int(found) if found is not None else 0
+
+
+def _at(session: Session, row: SpatialMapORM, path: Path) -> Revision:
+    rev = session.get(SpatialMapRevisionORM, (row.map_id, _head(session, row, path)))
+    assert rev is not None  # noqa: S101 — revision 0 is always seen
+    return _revision(rev)
 
 
 def _record(row: SpatialMapORM) -> MapRecord:
@@ -145,10 +179,10 @@ def resume_scene(
 
 
 def place_record(
-    session: Session, *, story_id: UUID, place_key: str
+    session: Session, *, story_id: UUID, place_key: str, path: Path = None
 ) -> tuple[MapRecord, Revision] | None:
     """A place's record, active or not, at its latest revision (staged ones
-    included), without changing which scene is active."""
+    included) on *path*, without changing which scene is active."""
     row = session.scalars(
         sa.select(SpatialMapORM).where(
             SpatialMapORM.story_id == str(story_id),
@@ -157,9 +191,7 @@ def place_record(
     ).first()
     if row is None:
         return None
-    rev = session.get(SpatialMapRevisionORM, (row.map_id, row.revision))
-    assert rev is not None
-    return _record(row), _revision(rev)
+    return _record(row), _at(session, row, path)
 
 
 def archive_map(session: Session, map_id: UUID) -> None:
@@ -181,9 +213,57 @@ def _archive_others(session: Session, story_id: UUID, *, keep: str | None) -> No
     session.flush()
 
 
-def active_scene(session: Session, story_id: UUID) -> tuple[MapRecord, Revision] | None:
+def enter_scene(
+    session: Session,
+    *,
+    story_id: UUID,
+    map_id: UUID,
+    now: datetime,
+    node_id: UUID | None,
+    turn_id: UUID | None = None,
+) -> None:
+    """Note that a Turn at *node_id* made *map_id* the active scene, so a
+    branch reading :func:`active_scene` with its path finds it."""
+    session.add(
+        SpatialSceneEntryORM(
+            story_id=str(story_id),
+            map_id=str(map_id),
+            node_id=_uuid(node_id),
+            turn_id=_uuid(turn_id),
+            created_at=now.isoformat(),
+        )
+    )
+    session.flush()
+
+
+def active_scene(
+    session: Session, story_id: UUID, path: Path = None
+) -> tuple[MapRecord, Revision] | None:
     """The per-Turn consult: the story's active record and its latest
-    revision, one indexed read each. No generation, no model call."""
+    revision, one indexed read each. No generation, no model call. With a
+    *path*, the active scene is the branch's own: its latest scene entry
+    on that path, at the branch's head revision; a story with no entries
+    yet (recorded before per-branch history) reads the active record."""
+    if path is not None:
+        entries = sa.select(SpatialSceneEntryORM).where(
+            SpatialSceneEntryORM.story_id == str(story_id)
+        )
+        entry = session.scalars(
+            entries.where(
+                sa.or_(
+                    SpatialSceneEntryORM.node_id.is_(None),
+                    SpatialSceneEntryORM.node_id.in_(sorted(path)),
+                )
+            )
+            .order_by(SpatialSceneEntryORM.seq.desc())
+            .limit(1)
+        ).first()
+        if entry is not None:
+            found = session.get(SpatialMapORM, entry.map_id)
+            assert found is not None  # noqa: S101 — entries cascade with maps
+            return _record(found), _at(session, found, path)
+        if session.scalars(entries.limit(1)).first() is not None:
+            return None
     row = session.scalars(
         sa.select(SpatialMapORM).where(
             SpatialMapORM.story_id == str(story_id),
@@ -192,9 +272,7 @@ def active_scene(session: Session, story_id: UUID) -> tuple[MapRecord, Revision]
     ).first()
     if row is None:
         return None
-    rev = session.get(SpatialMapRevisionORM, (row.map_id, row.revision))
-    assert rev is not None
-    return _record(row), _revision(rev)
+    return _record(row), _at(session, row, path)
 
 
 def revisions(session: Session, map_id: UUID) -> list[Revision]:
@@ -230,24 +308,28 @@ def stage_revision(
     turn_id: UUID | None = None,
     node_id: UUID | None = None,
     sequence_id: UUID | None = None,
+    path: Path = None,
 ) -> Revision:
-    """Apply *updates* to the latest revision and stage the result as the
-    next one, or :class:`UpdateRefused` (nothing is staged)."""
+    """Apply *updates* to the latest revision (on *path*, the branch's head)
+    and stage the result as the next one, or :class:`UpdateRefused`
+    (nothing is staged). Revision numbers stay unique per place across
+    branches; ``parent_revision`` says which one a revision grew from."""
     row = session.get(SpatialMapORM, str(map_id))
     if row is None:
         raise UpdateRefused(f"no map {map_id}")
-    if row.revision != base_revision:
+    head = _head(session, row, path)
+    if head != base_revision:
         from afterworlds.mapper.updates import MAP_MOVED_ON
 
         raise UpdateRefused(MAP_MOVED_ON)
-    current = session.get(SpatialMapRevisionORM, (row.map_id, row.revision))
+    current = session.get(SpatialMapRevisionORM, (row.map_id, head))
     assert current is not None
     snapshot = Snapshot.model_validate(current.snapshot)
-    after = apply_all(snapshot, updates, current_revision=row.revision, seed=row.seed)
+    after = apply_all(snapshot, updates, current_revision=head, seed=row.seed)
     new = SpatialMapRevisionORM(
         map_id=row.map_id,
         revision=row.revision + 1,
-        parent_revision=row.revision,
+        parent_revision=head,
         turn_id=_uuid(turn_id),
         node_id=_uuid(node_id),
         sequence_id=_uuid(sequence_id),

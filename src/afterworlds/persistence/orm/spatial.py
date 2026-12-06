@@ -68,3 +68,33 @@ class SpatialMapRevisionORM(Base):
     snapshot: Mapped[dict[str, object]] = mapped_column(sa.JSON, nullable=False)
     content_hash: Mapped[str] = mapped_column(sa.String(64), nullable=False)
     created_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+
+
+class SpatialSceneEntryORM(Base):
+    """Which place a Turn made the story's active scene, at which Turn node
+    (issue #211, per-branch history). A branch's active scene is its latest
+    entry on the branch's path, so a story that goes back to a fork finds
+    the party where it stood on that branch. Append-only."""
+
+    __tablename__ = "spatial_scene_entries"
+
+    seq: Mapped[int] = mapped_column(sa.Integer, primary_key=True, autoincrement=True)
+    story_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("stories.story_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    map_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("spatial_maps.map_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    node_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
+    turn_id: Mapped[str | None] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("turns.turn_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    created_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+
+    __table_args__ = (sa.Index("ix_spatial_scene_entries_story", "story_id", "seq"),)
