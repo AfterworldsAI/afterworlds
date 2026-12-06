@@ -1,4 +1,4 @@
-governing-components.json 4522d473ce022a0532b8541d718f45d19d3c2a790b0ae11c3803bf1ad39f0417
+governing-components.json d03216bcda7ebff3d2338519c2a18389ef4a9ea2abb88847c496558972a50502
 executable operations: 22
 governing sets moved from C10: ['creature_attack']
   creature_attack [['spells.find_familiar', 'effect']]

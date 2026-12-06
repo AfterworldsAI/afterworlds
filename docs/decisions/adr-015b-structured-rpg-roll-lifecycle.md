@@ -884,8 +884,8 @@ only those:
 4. somewhere for encounter state to live: whose combatant turn it is, movement and Reactions spent,
    Readied actions.
 
-**Rules authority.** The SRD 5.2.1 Rules Package (`srd-5-2-1-corpus-8781d4e0-a3b-c10.json` since
-3 December 2026; `…-15b-c9.json` when this Group was accepted; release `5.2.1-corpus.8781d4e0-a3b`). Prose quotations are from
+**Rules authority.** The SRD 5.2.1 Rules Package (`srd-5-2-1-corpus-8781d4e0-a3b-c11.json` since
+5 December 2026, #231; `…-c10.json` from 3 December 2026; `…-15b-c9.json` when this Group was accepted; release `5.2.1-corpus.8781d4e0-a3b`). Prose quotations are from
 `docs/sources/community/dnd-5e-srd-markdown/`. The records this Group executes:
 
 | Rule | Record › component | Handling |

@@ -4,8 +4,8 @@ For every executable operation, writes the exact sorted list of
 (record key, component key, component schema id) its shared procedure is
 governed by under the production-selected C11 successor and the fingerprint
 those entries hash to, and diffs each against the superseded C10 successor
-(loaded explicitly and lifted natively to schema 24), component by
-component. Creature templates are certified per subject (``certify_template``)
+(loaded explicitly and read as committed at schema 23; it is not lifted),
+component by component. Creature templates are certified per subject (``certify_template``)
 and are in no shared fingerprint; their digest changes are counted
 separately. ``contest`` is governed by the Owner-adopted S1 component, which
 is not in the corpus: for it alone both indexes carry the accepted S1
@@ -87,7 +87,7 @@ def main() -> None:
             "projection_uuid": str(new.binding.mechanical_projection_uuid),
             "override_set_uuid": str(new.binding.override_set_uuid),
         },
-        "superseded_c10_projection_under_schema_24": str(
+        "superseded_c10_projection_as_committed_schema_23": str(
             old.binding.mechanical_projection_uuid
         ),
         "s1_override_set_uuid": str(new_s1.binding.override_set_uuid),

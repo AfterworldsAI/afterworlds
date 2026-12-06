@@ -9566,5 +9566,5 @@
  ],
  "pins_differing_from_evidence": [],
  "s1_override_set_uuid": "ffcb9a48-901a-5fe7-9e80-9054b05a9097",
- "superseded_c10_projection_under_schema_24": "7670c4b3-6ec0-51a7-b4c4-481858459af5"
+ "superseded_c10_projection_as_committed_schema_23": "7670c4b3-6ec0-51a7-b4c4-481858459af5"
 }
