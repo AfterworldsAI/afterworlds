@@ -675,3 +675,58 @@ def test_a_door_told_of_again_elsewhere_stays_in_its_wall() -> None:
     hall = _keep(raw).snapshot
     again = _keep([{"kind": "thing", "name": "oak door", "room": "Store"}], hall)
     assert again.updates == [] and again.snapshot == hall
+
+
+def test_a_thing_beside_a_creature_told_of_in_the_same_turn_is_kept_beside_it() -> None:
+    hall = _keep(
+        [
+            *HALL_AND_STORE[:2],
+            # Told rope first, guard second: the pair is still recorded.
+            {"kind": "thing", "name": "rope", "room": "Hall", "beside": "guard"},
+            {"kind": "creature", "name": "guard", "room": "Hall"},
+            {"kind": "thing", "name": "lamp", "room": "Hall", "beside": "chest"},
+            {"kind": "thing", "name": "chest", "room": "Hall", "what": "chest"},
+        ]
+    )
+    assert hall.refused == []
+    rels = {(r.subject, r.relation, r.object) for r in hall.snapshot.coarse.relations}
+    assert {("rope", "beside", "guard"), ("lamp", "beside", "chest")} <= rels
+    refined, _, reasons = refine_attempts(
+        hall.snapshot,
+        RefineArea(base_revision=0, area="hall", seed_placements=True),
+        seed=0,
+    )
+    assert refined is not None, reasons
+    rope, guard = refined.feature("rope"), refined.token("guard")
+    assert rope is not None and guard is not None and guard.square is not None
+    assert any(
+        max(abs(sq[0] - guard.square[0]), abs(sq[1] - guard.square[1])) == 1
+        for sq in rope.squares
+    )
+
+
+def test_a_room_too_full_for_its_things_stays_coarse() -> None:
+    crowded = _keep(
+        [
+            *HALL_AND_STORE[:2],
+            {"kind": "room", "name": "Cell", "size": "small", "beside": "Hall"},
+            *(
+                {
+                    "kind": "thing",
+                    "name": f"pillar {n}",
+                    "room": "Cell",
+                    "what": "pillar",
+                }
+                for n in range(40)
+            ),
+        ]
+    ).snapshot
+    refined, _, reasons = refine_attempts(
+        crowded,
+        RefineArea(base_revision=0, area="cell", seed_placements=True),
+        seed=SEED,
+    )
+    assert refined is None
+    assert any("has no room in Cell" in r for r in reasons)
+    cell = crowded.area("cell")
+    assert cell is not None and cell.level == "coarse"

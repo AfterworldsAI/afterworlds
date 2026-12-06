@@ -561,7 +561,10 @@ def _seeded_features(
             continue
         edges = _door_lines(snap, area, wall, joined_areas - {area.area_id})
         if not edges:
-            continue
+            # Left coarse it would never be drawn: this attempt fails.
+            raise RefinementFailed(
+                f"{f.label or f.feature_id} has no place in a wall of {area.label}"
+            )
         pick = edges[rng.randint(0, len(edges) - 1)]
         features[i] = f.model_copy(update={"edge": pick})
         # The next door in this wall sees this one's line as taken.
@@ -590,6 +593,13 @@ def _seeded_features(
             features[i] = f.model_copy(update={"squares": (sq,)})
             taken.add(sq)
             break
+        else:
+            # The area would be drawn without it, and a drawn area is never
+            # drawn again: this attempt fails, and the map stays coarse if
+            # every attempt does.
+            raise RefinementFailed(
+                f"{f.label or f.feature_id} has no room in {area.label}"
+            )
     return snap.model_copy(update={"features": tuple(features)})
 
 

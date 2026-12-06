@@ -136,11 +136,7 @@ def translate(
     room it names when the party has no token here yet."""
     work = _Work(Translation(snapshot=snap), revision, seed)
     work.plan_rooms(reports)
-    ordered = sorted(
-        enumerate(reports),
-        key=lambda pair: (_ORDER.index(type(pair[1])), pair[0]),
-    )
-    for _, report in ordered:
+    for report in _in_order(reports):
         try:
             if isinstance(report, EnterPlace):
                 work.enter(report, party, reports)
@@ -161,6 +157,39 @@ def translate(
         except _Dropped as exc:
             work.out.refused.append(exc.reason)
     return work.out
+
+
+def _in_order(reports: Sequence[SpatialReport]) -> list[SpatialReport]:
+    """*reports* in :data:`_ORDER`, keeping the story's order within a kind,
+    except that a thing or creature told of beside another one reported in
+    the same Turn comes after it, so the pair is recorded together. Where two
+    name each other, one is recorded beside the other, which says the same."""
+    ranked = [
+        r
+        for _, r in sorted(
+            enumerate(reports), key=lambda pair: (_ORDER.index(type(pair[1])), pair[0])
+        )
+    ]
+    placed = [r for r in ranked if isinstance(r, ThingReport | CreatureReport)]
+    named = {slug(r.name): r for r in placed}
+    order: list[SpatialReport] = []
+    seen: set[int] = set()
+
+    def visit(r: ThingReport | CreatureReport, path: set[int]) -> None:
+        if id(r) in seen or id(r) in path:
+            return
+        ref = r.beside if isinstance(r, ThingReport) else r.near
+        first = named.get(slug(ref)) if ref else None
+        if first is not None and first is not r:
+            visit(first, path | {id(r)})
+        seen.add(id(r))
+        order.append(r)
+
+    for r in placed:
+        visit(r, set())
+    before = [r for r in ranked if _ORDER.index(type(r)) < _ORDER.index(ThingReport)]
+    after = [r for r in ranked if _ORDER.index(type(r)) > _ORDER.index(CreatureReport)]
+    return [*before, *order, *after]
 
 
 class _Dropped(Exception):  # noqa: N818 — a signal, not an error
