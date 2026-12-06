@@ -355,8 +355,38 @@ class _Work:
         self.place(token, room, near="", what=f"{party.label or 'the party'}")
 
     def room(self, r: RoomReport) -> None:
-        if self.area_of(r.name) is not None:
-            return  # already recorded: a room is never reshaped
+        known = self.area_of(r.name)
+        if known is not None:
+            # Already recorded: a room is never reshaped, but a neighbour the
+            # story names now is kept where the two already meet.
+            other = self.area_of(r.beside) if r.beside else None
+            # The side of the neighbour this room lies on, as when laid out.
+            side = _facing(other, known) if other is not None else None
+            if (
+                other is not None
+                and side is not None
+                and (r.side is None or r.side == side)
+                and not any(
+                    rel.relation == "adjacent"
+                    and {rel.subject, rel.object} == {known.area_id, other.area_id}
+                    for rel in self.snap.coarse.relations
+                )
+            ):
+                self._take(
+                    [
+                        Relate(
+                            base_revision=self.revision,
+                            relation=Relation(
+                                subject=known.area_id,
+                                relation="adjacent",
+                                object=other.area_id,
+                                side=side,
+                            ),
+                        )
+                    ],
+                    r.name,
+                )
+            return
         key = slug(r.name)
         if r.beside:
             # Beside a room this Turn also reports: that room first, so the
@@ -411,6 +441,18 @@ class _Work:
         if r.length_ft is not None:
             height = max(2, min(40, r.length_ft // 5))
         beside = self.area_of(r.beside) if r.beside else None
+        if beside is not None and r.side is None:
+            # Beside it, on a side the story didn't give: the seeded side
+            # first, then the others, so the neighbour is kept.
+            first = _SIDES.index(self.seeded_side(slug(r.name)))
+            for turn in range(len(_SIDES)):
+                side_now = _SIDES[(first + turn) % len(_SIDES)]
+                try:
+                    self._add_room(r.model_copy(update={"side": side_now}))
+                    return
+                except _Dropped:
+                    continue
+            beside = None  # no side has room: laid out apart instead
         side = r.side if beside is not None else None
         area_id = self.fresh_id(r.name)
         updates: list[SpatialUpdate] = [
@@ -464,8 +506,11 @@ class _Work:
     def door(self, r: DoorReport) -> None:
         existing = self.find(r.name)
         if existing is not None:
-            if r.state is not None and self.snap.feature(existing) is not None:
-                self.state(StateReport(thing=r.name, state=r.state))
+            if self.snap.feature(existing) is not None:
+                if r.leads_to:
+                    self.door_leads(existing, r)
+                if r.state is not None:
+                    self.state(StateReport(thing=r.name, state=r.state))
             return
         room = self.ensure_room(r.room)
         door_id = self.fresh_id(r.name)
@@ -522,6 +567,47 @@ class _Work:
         if near is not None:
             relations.append(Relation(subject=thing_id, relation="beside", object=near))
         self.add_feature(feature, room, relations, r.name)
+
+    def door_leads(self, door_id: str, r: DoorReport) -> None:
+        """A door told of before, now with the room beyond it: the far room
+        is recorded against the door's wall, where it is still free, and
+        the two rooms are joined through the door. The door stays where it
+        is."""
+        rels = self.snap.coarse.relations
+        if any(rel.relation == "joined_by" and rel.via == door_id for rel in rels):
+            return  # already leads somewhere: a door is never moved
+        wall = next(
+            (
+                rel
+                for rel in rels
+                if rel.relation == "in_wall" and rel.subject == door_id and rel.side
+            ),
+            None,
+        )
+        if wall is None:
+            return
+        room = self.snap.area(wall.object)
+        if room is None:
+            return
+        other = self.area_of(r.leads_to) or self.ensure_room(
+            r.leads_to, beside=room.label, side=wall.side
+        )
+        if other.area_id == room.area_id or _facing(room, other) != wall.side:
+            return  # the far room lies elsewhere: the door keeps just its wall
+        self._take(
+            [
+                Relate(
+                    base_revision=self.revision,
+                    relation=Relation(
+                        subject=room.area_id,
+                        relation="joined_by",
+                        object=other.area_id,
+                        via=door_id,
+                    ),
+                )
+            ],
+            r.name,
+        )
 
     def thing_moved(self, thing_id: str, r: ThingReport) -> None:
         """A thing the story already placed, told of again: where the story

@@ -16,6 +16,7 @@ from afterworlds.mapper.models import (
 from afterworlds.mapper.narration import (
     PartyMember,
     Translation,
+    _facing,
     place_seed,
     slug,
     translate,
@@ -300,9 +301,20 @@ def test_sizes_sides_and_unknown_rooms() -> None:
     assert not mouth.indoors and mouth.setting == "natural"
     assert gallery is not None and gallery.bounds[2:] == (6, 6)
     assert gallery.bounds[1] == mouth.bounds[1] + mouth.bounds[3]
-    # A side the story didn't give: placed apart, so no joining is claimed.
+    # A side the story didn't give: a seeded side, still beside the mouth.
     rels = {(r.subject, r.relation, r.object) for r in snap.coarse.relations}
-    assert ("gallery", "joined_by", "vault") not in rels
+    assert ("vault", "adjacent", "cave-mouth") in rels
+    # The grate joins Gallery and Vault only where they meet at its wall.
+    wall = next(
+        r.side
+        for r in snap.coarse.relations
+        if r.subject == "grate" and r.relation == "in_wall"
+    )
+    vault = snap.area("vault")
+    assert vault is not None
+    assert (("gallery", "joined_by", "vault") in rels) == (
+        _facing(gallery, vault) == wall
+    )
     grate = snap.feature("grate")
     assert grate is not None
     assert any(
@@ -786,3 +798,117 @@ def test_names_in_any_script_stay_distinct() -> None:
     assert snap.area(slug("大広間")) is not None
     assert snap.area(slug("倉庫")) is not None
     assert snap.feature(slug("松明")) is not None
+
+
+def test_a_room_beside_another_on_no_stated_side_is_still_beside_it() -> None:
+    told = _keep(
+        [
+            {"kind": "enter", "place": "keep", "room": "Hall"},
+            {"kind": "room", "name": "Hall"},
+            {"kind": "room", "name": "Study", "beside": "Hall"},
+        ]
+    )
+    assert told.refused == []
+    adjacent = [r for r in told.snapshot.coarse.relations if r.relation == "adjacent"]
+    assert [(r.subject, r.object) for r in adjacent] == [("study", "hall")]
+    side = adjacent[0].side
+    # The same story gives the same side.
+    again = _keep(
+        [
+            {"kind": "enter", "place": "keep", "room": "Hall"},
+            {"kind": "room", "name": "Hall"},
+            {"kind": "room", "name": "Study", "beside": "Hall"},
+        ]
+    )
+    assert [
+        r.side for r in again.snapshot.coarse.relations if r.relation == "adjacent"
+    ] == [side]
+
+
+def test_a_door_told_of_again_with_the_room_beyond_joins_the_rooms() -> None:
+    first = _keep(
+        [
+            {"kind": "enter", "place": "keep", "room": "Hall"},
+            {"kind": "room", "name": "Hall"},
+            {"kind": "door", "name": "oak door", "room": "Hall", "wall": "north"},
+        ]
+    ).snapshot
+    assert not [r for r in first.coarse.relations if r.relation == "joined_by"]
+    later = _keep(
+        [
+            {
+                "kind": "door",
+                "name": "oak door",
+                "room": "Hall",
+                "leads_to": "Store",
+                "state": "open",
+            },
+        ],
+        first,
+    )
+    assert later.refused == []
+    snap = later.snapshot
+    joined = [
+        (r.subject, r.object, r.via)
+        for r in snap.coarse.relations
+        if r.relation == "joined_by"
+    ]
+    assert joined == [("hall", "store", "oak-door")]
+    door = snap.feature("oak-door")
+    assert door is not None and door.state == "open"
+    wall = [
+        r.side
+        for r in snap.coarse.relations
+        if r.relation == "in_wall" and r.subject == "oak-door"
+    ]
+    assert wall == ["north"]
+    # Told once more, nothing new is recorded.
+    again = _keep(
+        [{"kind": "door", "name": "oak door", "room": "Hall", "leads_to": "Store"}],
+        snap,
+    )
+    assert again.updates == []
+
+
+def test_a_neighbour_named_later_is_kept_where_the_rooms_already_meet() -> None:
+    laid = _keep(
+        [
+            {"kind": "enter", "place": "keep", "room": "Hall"},
+            {"kind": "room", "name": "Hall"},
+            {
+                "kind": "door",
+                "name": "arch",
+                "room": "Hall",
+                "wall": "north",
+                "leads_to": "Store",
+            },
+        ]
+    ).snapshot
+    # Two rooms that meet with no neighbour fact yet recorded between them.
+    bare = laid.model_copy(
+        update={
+            "coarse": laid.coarse.model_copy(
+                update={
+                    "relations": tuple(
+                        r for r in laid.coarse.relations if r.relation != "adjacent"
+                    )
+                }
+            )
+        }
+    )
+    store_area = bare.area("store")
+    told = _keep(
+        [{"kind": "room", "name": "Store", "beside": "Hall", "side": "north"}], bare
+    )
+    assert told.refused == []
+    rels = {
+        (r.subject, r.relation, r.object, r.side)
+        for r in told.snapshot.coarse.relations
+    }
+    assert ("store", "adjacent", "hall", "north") in rels
+    assert told.snapshot.area("store") == store_area  # never reshaped
+    # A side that contradicts the layout adds nothing.
+    wrong = _keep(
+        [{"kind": "room", "name": "Store", "beside": "Hall", "side": "south"}], bare
+    )
+    assert wrong.updates == []
