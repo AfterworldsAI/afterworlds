@@ -9,13 +9,13 @@ Every figure and check below is against:
 
 | Item | Value |
 | --- | --- |
-| Base code revision | `a3bcf86252cc1ae9b18bced87a1648472031d6a1` (main after #229) |
+| Base code revision | `113c2ff` (main after #230), with the C11 recording (`review-15d-m1/recording-c11/`) |
 | Package / release | `1299484e-c72d-509b-bd8d-d0169ee1f8d2` / `5.2.1-corpus.8781d4e0-a3b` |
-| Accepted successor | C10, `srd-5-2-1-corpus-8781d4e0-a3b-c10.json`, SHA-256 `ebaf532c…59d3` |
-| Representation schema | `5d-representation-schema-23` |
-| Projection | `7670c4b3-6ec0-51a7-b4c4-481858459af5` |
+| Accepted successor | C11, `srd-5-2-1-corpus-8781d4e0-a3b-c11.json`, SHA-256 `787e3068…28af` (C10 `ebaf532c…59d3` superseded by digest) |
+| Representation schema | `5d-representation-schema-24` |
+| Projection | `b6f63629-5934-50cb-b5fd-169681743dba` |
 | Override set | empty (the base binding every certificate pins) |
-| Adapter / manifest | `15b-d20-9` / `15b-manifest-8` |
+| Adapter / manifest | `15b-d20-9` / `15b-manifest-9` |
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
 The inventory header records the same values and the check fails when any of
@@ -73,7 +73,7 @@ visible without inflating the executable denominator.
 
 Reconciliation with the issue's independent counts (tested):
 1,847 / 3,956; 240 judgment components over 134 records; 23 manifest
-operations, one held; 389 of 616 creature entries admitted over 278 of 336
+operations, one held; 390 of 616 creature entries admitted over 278 of 336
 profiles (227 off-roster); 220 of 336 profiles Initiative-admitted.
 
 ### Dispositions
@@ -181,7 +181,7 @@ findings are M1 rows, each with its finding as a note.
 (`classes.cleric.divine_order/thaumaturge`) and Magician
 (`classes.druid.primal_order/magician`). Their bonus (Wisdom modifier, minimum
 +1, on Intelligence (Arcana or Religion) / (Arcana or Nature) checks,
-`classes.md:2176`, `:3450`) is prose-bound in C10, and the check path rolled
+`classes.md:2176`, `:3450`) is prose-bound in C10 and C11, and the check path rolled
 those checks without it. `checks.ORDER_CHECK_BONUSES` now refuses such a
 check before any die unless the alternative role (Protector, Warden) is
 proven, since 2b records the role choice only through that role's weapon and
@@ -211,7 +211,7 @@ Still open in milestone 1:
 * subclass gain-level and activation validation;
 * reviewed Initiative authority for all 336 profiles (116 refused today);
 * the first Owner batch of proposed non-mechanical and wholly GM-judged rows.
-  None is proposed yet. Every row is an accepted component whose spans C10
+  None is proposed yet. Every row is an accepted component whose spans C11
   classifies as substantive or supporting authority (headings and legal text
   are already the accepted exclusions above), so a proposal needs a
   clause-by-clause reading, not a derivation from `handling` or judgment
@@ -240,3 +240,14 @@ be added as the families that need them start closing rows.
   recertification kept its versions because no fingerprint moved *and* no
   runtime behaviour changed; here behaviour changes. The version is
   provenance only; no resume or stored-record path compares it.
+* **C11 recording (5 December 2026).** The Owner accepted C11 for recording;
+  it is recorded and selected (`review-15d-m1/recording-c11/`). Only
+  `creature_attack`'s fingerprint moved (Find Familiar's effect gained its
+  turn fact), so the manifest moves to `15b-manifest-9`; adapter code is
+  unchanged. The inventory was regenerated from main `113c2ff`: 413 component
+  rows gain facts and digests (73 change handling), no identity is added or
+  removed and every disposition is kept. The two guarded-refusal proofs were
+  re-run (31 linked tests pass) and re-bound; their digests did not move. The
+  new facts are recorded authority only: every new row stays `open`, and no
+  operation reads them yet. The 220 Initiative-admitted profiles' printed
+  Initiative equals their Dexterity modifier in C11.

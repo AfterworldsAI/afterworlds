@@ -59,6 +59,20 @@
 > - **Unchanged:** Group 17, S1 and the Action-cost policy. S1 is still not recorded and is applied
 >   only in memory. PR #129's explicit resume gate is still not released. No merge, publication,
 >   activation or shared-runtime change is authorized.
+>
+> **Acceptance status, 5 December 2026 (CRD Issue 15d M1, #231, C11).** The Owner: *"Accept C11 at
+> e7594a3 for recording. Have Claude Code CLI record it with schema 24 and recertify the affected
+> behavior."* Receipt: `review-15d-m1/recording-c11/owner-acceptance-2026-12-05.md`.
+> - **Recorded:** the C11 successor `srd-5-2-1-corpus-8781d4e0-a3b-c11.json` (`787e3068…`, oracle
+>   identity `9aac2675…`, projection `b6f63629-5934-50cb-b5fd-169681743dba`), natively on the
+>   unchanged C10 successor, now superseded by digest. Schema 24 lands with it. Only acceptance
+>   evidence differs from the reviewed preview (`78ff3c6e…`), which stays a simulation.
+> - **Recertified:** all 22 executable operations, on C11. Only `creature_attack`'s governing set
+>   changed, through `spells.find_familiar/effect`; its fingerprint is re-pinned and the manifest
+>   version moves to `15b-manifest-9`. Adapter code is unchanged (`15b-d20-9`). All 336 creature
+>   template digests move, so a creature certificate made on C10 is stale on C11.
+> - **Unchanged:** Group 17, S1 (`ffcb9a48-…`, applied only in memory) and the Action-cost policy. No
+>   merge, publication, activation or shared-runtime change is authorized.
 
 > **Status note (2026-10-15, Phase 2 backend candidate on `codex/issue-15b-backend-integration`;
 > awaiting review and Owner acceptance, no new authority):** Phase 2 implements this ADR against

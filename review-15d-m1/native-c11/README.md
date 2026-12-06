@@ -1,5 +1,7 @@
 # CRD Issue 15d M1 (#231): C11 creature Initiative, subclass gain levels and created-creature turns, native SIMULATED preview (review packet)
 
+The Owner accepted the exact preview at `e7594a3` for recording on December 5, 2026. This page preserves the preview-stage evidence. The recorded successor and its recertification are documented in the [C11 recording receipt](../recording-c11/README.md).
+
 ## In plain words
 
 This is a trial run for the Owner to review. Nothing here is accepted, recorded, published or switched on.
