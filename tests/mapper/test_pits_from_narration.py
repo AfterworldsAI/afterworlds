@@ -188,6 +188,30 @@ def test_a_pit_told_of_later_is_never_dug_under_a_ledge_or_a_thing() -> None:
         )
 
 
+def test_a_narrated_pit_is_never_dug_on_squares_the_layout_states() -> None:
+    raw = [
+        {"kind": "room", "name": "hall", "width_ft": 40, "length_ft": 40},
+        {"kind": "pit", "name": "well", "room": "hall"},
+    ]
+    snap = _translate(raw).snapshot
+    hall = snap.area("hall")
+    assert hall is not None
+    c0, r0, w, h = hall.bounds
+    inner = [
+        (c, r) for r in range(r0 + 1, r0 + h - 1) for c in range(c0 + 1, c0 + w - 1)
+    ]
+    for sq in inner:
+        shaft = Pit(pit_id="shaft", depth_ft=50, squares=(sq,))
+        refined, _, reasons = refine_attempts(
+            snap, RefineArea(base_revision=0, area="hall", pits=(shaft,)), seed=SEED
+        )
+        assert refined is not None, reasons
+        well = next(p for p in refined.pits if p.pit_id == "well")
+        assert sq not in well.squares
+        hole = refined.pit_at(sq)
+        assert hole is not None and hole.depth_ft == 50
+
+
 def test_a_room_too_small_for_its_pit_stays_coarse() -> None:
     raw = [
         {"kind": "room", "name": "closet", "width_ft": 10, "length_ft": 10},

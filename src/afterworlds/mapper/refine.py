@@ -472,8 +472,16 @@ def _check_coarse(
 
 
 def _stated_solid(area: Area, u: RefineArea) -> set[Square]:
-    """The squares *u*'s own terrain makes solid."""
+    """The squares *u* itself claims: its solid terrain, and the squares of
+    the pits, levels and things it places, so nothing the story named is
+    seeded on top of them (issue #211 M4)."""
     solid: set[Square] = set()
+    for pit in u.pits:
+        solid.update(pit.squares)
+    for lv in u.levels:
+        solid.update(lv.squares)
+    for f in u.features:
+        solid.update(f.squares)
     if u.terrain is not None:
         c0, r0, _, _ = area.bounds
         for dr, line in enumerate(u.terrain):
