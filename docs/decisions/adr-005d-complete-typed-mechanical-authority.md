@@ -1248,6 +1248,19 @@ declares either.
 > - **C9** is kept byte for byte and skipped by digest. The record is
 >   `.claude/review-notes/issue-211-creature-speed/recording/`.
 > - **Design history:** `.claude/review-notes/issue-211-creature-speed/candidate-c10/`.
+>
+> **Schema 24 and the C11 recording (CRD Issue 15d M1, #231).** Schema 24 adds
+> `creature_initiative` (a profile's printed Initiative, or a positive statement that none is printed)
+> and `created_creature_turn` (on a creating effect's component; Owner Decision 2026-12-05 D1 A, D2 a
+> and the Splits ruling); `5d-lift-schema-23-to-24` proves every previously accepted payload
+> byte-identical under 24. The Owner accepted the native packet at `e7594a3`
+> (`review-15d-m1/recording-c11/owner-acceptance-2026-12-05.md`). It was recorded natively as
+> `srd-5-2-1-corpus-8781d4e0-a3b-c11.json` (SHA-256 `787e3068…28af`, 2026-12-06 UTC), oracle identity
+> `9aac2675…6740`, projection `b6f63629-5934-50cb-b5fd-169681743dba`, adding 336 Initiative facts, 58
+> subclass `progression_entry` facts and 19 turn placements. Only the five batches' acceptance
+> evidence differs from the preserved simulated preview; the other nineteen batches' rows equal C10's.
+> C10 is kept byte for byte and skipped by digest. Decision 4 still holds: admitting the facts makes
+> nothing executable.
 
 ### Decision 5 — Exact completeness, not aggregate thresholds
 

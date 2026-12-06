@@ -54,9 +54,13 @@ from tests.services.dnd5e_state.builders import (
 )
 
 WOLF = "animals.wolf"
-#: The accepted #211 C10 successor's projection (recorded 2026-12-04 UTC), and
-#: the C9 and C8 successors superseded by digest before it.
+#: The accepted CRD Issue 15d M1 C11 successor's projection (recorded
+#: 2026-12-06 UTC), and the C10, C9 and C8 successors superseded by digest
+#: before it.
+C11_PROJECTION = "b6f63629-5934-50cb-b5fd-169681743dba"
 C10_PROJECTION = "7670c4b3-6ec0-51a7-b4c4-481858459af5"
+C10_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c10.json"
+C10_ORACLE_IDENTITY = "ae38e83c8718ee88cd4c2644d1b00f7e9b723cfa84d8e32c04b35fac39b2c0f6"  # noqa: E501  # pragma: allowlist secret
 C9_PROJECTION = "3703faf5-8b51-5c3f-b28c-b378b005f7bf"
 C9_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json"
 C9_ORACLE_IDENTITY = "924321dff5ab1821de3a4cdf464e3db1aa28859238458ddd6a58663ddf15ab0c"  # noqa: E501  # pragma: allowlist secret
@@ -117,13 +121,44 @@ def _superseded_c8_index() -> Any:
 
 #: The 14 CRD Issue 15c operations, #211 M2's three encounter operations,
 #: M2b's decline_reaction and creature_move, and M2c's ready and close_door,
-#: certified on C10 itself. The CRD Issue 15b contest
+#: certified on C11 itself. The CRD Issue 15b contest
 #: is certified only with the S1 supplement (tested below).
 EXECUTABLE = [
     op
     for op, cap in MANIFEST.items()
     if cap.status is CapabilityStatus.EXECUTABLE and op is not Operation.CONTEST
 ]
+
+
+#: C11 typed Find Familiar's turn placement on ``spells.find_familiar/effect``,
+#: which the creature attack reads for the familiar's creature type; it typed
+#: no other governing component, so on every earlier successor only that one
+#: fingerprint differs from the pin.
+MOVED_BY_C11 = frozenset({Operation.CREATURE_ATTACK})
+
+
+def _refused_as_superseded(index: Any, operation: Operation) -> None:
+    """Only the certified release (and C11's one moved fingerprint) differs;
+    the certificate is refused before any dice."""
+    moved = governing_fingerprint(index, operation) != MANIFEST[operation].fingerprint
+    assert moved is (operation in MOVED_BY_C11)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        certify(operation, index)
+    assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
+
+
+@cache
+def _superseded_c10_inputs() -> Any:
+    """The superseded C10 successor, loaded from its committed file."""
+    inputs = load_accepted_inputs(COMMITTED_ORACLE_DIR / C10_FILE)
+    assert oracle_identity(inputs.oracle) == C10_ORACLE_IDENTITY
+    return inputs
+
+
+@cache
+def _superseded_c10_index() -> Any:
+    """C10 bound under the projection it derives (not a hand-made identity)."""
+    return index_for(_superseded_c10_inputs())
 
 
 @cache
@@ -140,7 +175,7 @@ def _superseded_c9_index() -> Any:
     return index_for(_superseded_c9_inputs())
 
 
-def test_every_executable_operation_certifies_on_the_selected_c10_successor() -> None:
+def test_every_executable_operation_certifies_on_the_selected_c11_successor() -> None:
     index = real_index()
     assert len(EXECUTABLE) == 21
     assert (
@@ -148,10 +183,10 @@ def test_every_executable_operation_certifies_on_the_selected_c10_successor() ->
         index.binding.release_version,
         index.binding.mechanical_projection_uuid,
     ) == CERTIFIED_RELEASE
-    assert CERTIFIED_RELEASE[2] == UUID(C10_PROJECTION)
+    assert CERTIFIED_RELEASE[2] == UUID(C11_PROJECTION)
     for operation in EXECUTABLE:
         certificate = certify(operation, index)
-        assert certificate.projection_uuid == UUID(C10_PROJECTION)
+        assert certificate.projection_uuid == UUID(C11_PROJECTION)
         assert certificate.fingerprint == MANIFEST[operation].fingerprint
 
 
@@ -159,21 +194,34 @@ def test_every_executable_operation_certifies_on_the_selected_c10_successor() ->
 def test_the_superseded_c8_successor_is_refused(operation: Operation) -> None:
     index = _superseded_c8_index()
     assert index.binding.mechanical_projection_uuid == UUID(C8_PROJECTION)
-    # C9 typed no governing component: only the certified release differs.
-    assert governing_fingerprint(index, operation) == (MANIFEST[operation].fingerprint)
-    with pytest.raises(AdjudicationRefusal) as caught:
-        certify(operation, index)
-    assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
+    # C9 and C10 typed no governing component.
+    _refused_as_superseded(index, operation)
 
 
 @pytest.mark.parametrize("operation", EXECUTABLE, ids=lambda op: op.value)
 def test_the_superseded_c9_successor_is_refused(operation: Operation) -> None:
     index = _superseded_c9_index()
     assert index.binding.mechanical_projection_uuid == UUID(C9_PROJECTION)
-    # C10 typed no governing component: only the certified release differs.
-    assert governing_fingerprint(index, operation) == (MANIFEST[operation].fingerprint)
+    # C10 typed no governing component.
+    _refused_as_superseded(index, operation)
+
+
+@pytest.mark.parametrize("operation", EXECUTABLE, ids=lambda op: op.value)
+def test_the_superseded_c10_successor_is_refused(operation: Operation) -> None:
+    index = _superseded_c10_index()
+    assert index.binding.mechanical_projection_uuid == UUID(C10_PROJECTION)
+    _refused_as_superseded(index, operation)
+
+
+def test_the_contest_is_refused_on_the_superseded_c10_successor_with_s1() -> None:
+    """With the accepted S1 supplement applied, C10 has the contest's governing
+    component at the pinned fingerprint and is still not the certified release."""
+    index = index_for(_superseded_c10_inputs(), (s1_entry(),))
+    assert governing_fingerprint(index, Operation.CONTEST) == (
+        MANIFEST[Operation.CONTEST].fingerprint
+    )
     with pytest.raises(AdjudicationRefusal) as caught:
-        certify(operation, index)
+        certify(Operation.CONTEST, index)
     assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
 
 
@@ -189,18 +237,19 @@ def test_the_contest_is_refused_on_the_superseded_c9_successor_with_s1() -> None
     assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
 
 
-def test_a_superseded_template_certificate_is_stale_on_c10() -> None:
-    """A creature profile gained its Skills entry in C9 and its Speeds in C10,
-    so the template digest a C8 or C9 certificate recorded differs; a record
-    neither touched keeps its digest."""
-    old, new = _superseded_c9_index(), real_index()
-    assert certify_template(old, WOLF) != certify_template(new, WOLF)
+def test_a_superseded_template_certificate_is_stale_on_c11() -> None:
+    """A creature profile gained its Skills entry in C9, its Speeds in C10 and
+    its Initiative entry in C11, so the template digest a C8, C9 or C10
+    certificate recorded differs; a record none touched keeps its digest."""
+    new = real_index()
     untouched = "monsters.parts_of_a_stat_block"
-    assert certify_template(old, untouched) == certify_template(new, untouched)
-    old = _superseded_c8_index()
-    assert certify_template(old, WOLF) != certify_template(new, WOLF)
-    untouched = "monsters.parts_of_a_stat_block"
-    assert certify_template(old, untouched) == certify_template(new, untouched)
+    for old in (
+        _superseded_c10_index(),
+        _superseded_c9_index(),
+        _superseded_c8_index(),
+    ):
+        assert certify_template(old, WOLF) != certify_template(new, WOLF)
+        assert certify_template(old, untouched) == certify_template(new, untouched)
 
 
 def test_an_unchanged_template_is_certified_across_bindings() -> None:
@@ -238,7 +287,7 @@ def test_the_contest_certifies_only_with_the_s1_supplement() -> None:
     certificate = certify(Operation.CONTEST, index)
     assert certificate.fingerprint == MANIFEST[Operation.CONTEST].fingerprint
     assert certificate.override_set_uuid == index.binding.override_set_uuid
-    assert certificate.projection_uuid == UUID(C10_PROJECTION)
+    assert certificate.projection_uuid == UUID(C11_PROJECTION)
     # S1 changes no other operation's governing set.
     for operation in EXECUTABLE:
         assert certify(operation, index).fingerprint == MANIFEST[operation].fingerprint

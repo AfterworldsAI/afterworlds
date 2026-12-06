@@ -13,7 +13,24 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c10.json`** (SHA-256 `ebaf532c…59d3`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c11.json`** (SHA-256 `787e3068…28af`)
+— the CRD Issue 15d M1 C11 successor for the same official-order release at
+representation schema 24 (`59b5eee2…f4f5`, registered lift
+`5d-lift-schema-23-to-24`), oracle identity `9aac2675…6740`, projection
+`b6f63629-5934-50cb-b5fd-169681743dba`. On 5 December 2026 the Owner accepted
+C11 for recording (the native packet at `e7594a3`).
+`review-15d-m1/recording-c11/record_successor.py` recorded it natively on the
+C10 successor: the five touched batches (animals, classes, magic-items,
+monsters, spell-descriptions) were excised and their exact accepted C11
+proposals accepted in their place, adding 336 `creature_initiative` facts (one
+per creature profile), 58 subclass `progression_entry` facts and 19
+`created_creature_turn` facts. Only those batches' reviewer, time and rule
+differ from the reviewed preview (`78ff3c6e…`, a simulation, preserved); the
+other nineteen batches' rows equal C10's. Record:
+`review-15d-m1/recording-c11/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c10.json`** (SHA-256
+`ebaf532c…59d3`). What follows describes it as it was accepted
 — the #211 C10 successor for the same official-order release at representation
 schema 23 (`22c9ba0a…5461`, registered lift `5d-lift-schema-22-to-23`), oracle
 identity `ae38e83c…c0f6`, projection `7670c4b3-6ec0-51a7-b4c4-481858459af5`. On

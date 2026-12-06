@@ -1,0 +1,41 @@
+{
+ "accepted_level_statements_checked": [
+  "classes.bard.college_of_lore.bonus_proficiencies minimum_class_level 3"
+ ],
+ "breaks": {
+  "bumped modifier": 1,
+  "dropped profile": 2,
+  "duplicated subclass fact": 1,
+  "gray ooze score 'corrected' to 8": 1,
+  "invented Initiative for a summon": 2,
+  "level-14 feature typed at 3": 1
+ },
+ "checks": [],
+ "excluded_option_records_ok": true,
+ "explanation_mismatches": [],
+ "explanation_recomputed": {
+  "dexterity": 222,
+  "dexterity_plus_pb": 73,
+  "dexterity_plus_twice_pb": 36,
+  "prints_none": 4,
+  "unexplained_additional": 1
+ },
+ "inputs": {
+  "c11.json": "96fc4d7f200282337c7802e066255637d296aafac7780b53e870fa80a819d92f",
+  "correspondence.json": "66469d22d3a026f2f38641da6d1a525adcd49ff4e4225116b745e0fde9a948a7",
+  "markdown_triples": 332,
+  "official_pdf": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+  "pdf_triples": 332
+ },
+ "result": "PASS",
+ "route_breaks": {
+  "Black Pudding Split 1936 dropped": 1,
+  "Find Steed 'otherwise' branch dropped": 1,
+  "Ochre Jelly Split 12494 dropped": 1,
+  "Pact of the Chain flipped to explicit": 2,
+  "Simulacrum back to silent at 5007": 2,
+  "True Polymorph 5674 dropped": 1,
+  "on_creator_turn typed as after_creator": 1
+ },
+ "route_checks": []
+}

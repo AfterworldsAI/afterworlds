@@ -404,7 +404,7 @@ def test_the_certificate_binds_the_exact_release_and_versions() -> None:
     cert = json.loads(record.modifiers_json)["certificate"]
     binding = real_index().binding
     assert cert == {
-        "manifest_version": "15b-manifest-8",
+        "manifest_version": "15b-manifest-9",
         "adapter_version": "15b-d20-9",
         "operation": "fixed_dc_check",
         "package_uuid": str(binding.package_uuid),

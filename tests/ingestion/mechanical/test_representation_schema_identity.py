@@ -616,7 +616,12 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: its four conditions on when a speed applies, of the Owner-accepted #211 C10
 #: successor (2026-12-03). Schema 22 (``SCHEMA_22_HASH``) stays its historical
 #: anchor in ``schema_lift``.
-EXPECTED_SCHEMA_HASH = "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 24 the same way: the creature_initiative and
+#: created_creature_turn families and the CreatedCreatureTurn vocabulary of
+#: raw candidate C11 (CRD Issue 15d, preview only). Schema 23
+#: (``SCHEMA_23_HASH``) stays its historical anchor in ``schema_lift``.
+EXPECTED_SCHEMA_HASH = "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:
