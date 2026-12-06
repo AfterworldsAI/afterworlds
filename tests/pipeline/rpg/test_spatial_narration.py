@@ -257,3 +257,15 @@ def test_reports_before_the_enter_belong_to_the_place_entered(session: Session) 
     assert record.place_key == "mill"
     assert revision.snapshot.area("hall") is not None
     assert revision.snapshot.feature("torch") is not None
+
+
+def test_places_named_in_another_script_keep_their_own_maps(session: Session) -> None:
+    story_id = _story(session)
+    rec = _recorder()
+    rec.record(session, story_id, _r({"kind": "enter", "place": "城"}), turn_id=None)
+    done = rec.record(
+        session, story_id, _r({"kind": "enter", "place": "洞窟"}), turn_id=None
+    )
+    assert done.active_place == "洞窟"
+    assert store.place_record(session, story_id=story_id, place_key="城") is not None
+    assert store.place_record(session, story_id=story_id, place_key="洞窟") is not None

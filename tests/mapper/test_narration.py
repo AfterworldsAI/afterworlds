@@ -762,3 +762,27 @@ def test_two_rooms_beside_each_other_in_one_turn_are_both_recorded() -> None:
     assert told.refused == []
     assert told.snapshot.area("study") is not None
     assert told.snapshot.area("hall") is not None
+
+
+def test_names_in_any_script_stay_distinct() -> None:
+    assert slug("The Great Hall") == "great-hall"
+    assert slug("Château d'If") == "château-d-if"
+    assert len({slug("大広間"), slug("倉庫"), slug("松明")}) == 3
+    told = _keep(
+        [
+            {"kind": "enter", "place": "城", "room": "大広間"},
+            {"kind": "room", "name": "大広間"},
+            {"kind": "room", "name": "倉庫", "beside": "大広間", "side": "north"},
+            {
+                "kind": "thing",
+                "name": "松明",
+                "room": "大広間",
+                "what": "light_source",
+            },
+        ]
+    )
+    assert told.refused == []
+    snap = told.snapshot
+    assert snap.area(slug("大広間")) is not None
+    assert snap.area(slug("倉庫")) is not None
+    assert snap.feature(slug("松明")) is not None

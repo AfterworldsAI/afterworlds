@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -91,7 +92,10 @@ _ORDER = (
 def slug(name: str) -> str:
     """The id a name becomes: lower case, words joined by hyphens, without a
     leading article. ``"The Old Mill"`` is ``"old-mill"``."""
-    words = re.sub(r"[^a-z0-9]+", " ", name.casefold()).split()
+    # Letters and digits of any script: two names in Japanese or Greek stay
+    # two things, not one called "place".
+    folded = unicodedata.normalize("NFKC", name).casefold()
+    words = re.sub(r"[\W_]+", " ", folded).split()
     if len(words) > 1 and words[0] in ("the", "a", "an"):
         words = words[1:]
     return "-".join(words) or "place"
