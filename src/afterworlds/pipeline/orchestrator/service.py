@@ -173,6 +173,7 @@ from afterworlds.pipeline.rolling_summary import (
 from afterworlds.pipeline.rpg.movement import MoveIntent, MoveOutcome
 from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
 from afterworlds.pipeline.rpg.setup_writer import RpgSetupWriterService
+from afterworlds.pipeline.rpg.spatial_narration import NarrationRecorder
 from afterworlds.pipeline.rpg.spatial_turn import (
     DrawnRoute,
     Mover,
@@ -454,6 +455,7 @@ class OrchestratorService:
         #: Issue #211 (mapper M1): the per-Turn scene consult, movement
         #: resolution and staging of the spatial record's next revision.
         spatial_turn_service: SpatialTurnService | None = None,
+        narration_recorder: NarrationRecorder | None = None,
     ) -> None:
         self._intent_classifier = intent_classifier
         self._context_builder = context_builder
@@ -492,6 +494,9 @@ class OrchestratorService:
         # ADR-015c: the RPG setup Writer envelope (same WRITER pass).
         self._rpg_setup_writer = rpg_setup_writer_service or RpgSetupWriterService()
         self._spatial = spatial_turn_service
+        # Issue #211 M3: places the narration establishes, recorded with the
+        # Turn (RPG Mode).
+        self._narration = narration_recorder
         self._provided_executor = executor
         # Owned executor is created once and reused for the lifetime of
         # this instance — see the Executor-lifecycle contract above.
@@ -1768,13 +1773,27 @@ class OrchestratorService:
             # map as the moves before it leave it, stage after the
             # Sojourner's own; their spend commits with the Turn's edges.
             plans = adj_result.creature_moves if adj_result is not None else ()
-            if (
-                _scene is None
-                or persisted.disposition is not PipelineDisposition.DELIVERED
+            if persisted.disposition is not PipelineDisposition.DELIVERED:
+                return persisted
+            if _scene is None or (
+                movement is None and not plans and not _scene.staged_first
             ):
-                return persisted
-            if movement is None and not plans and not _scene.staged_first:
-                return persisted
+                return self._record_narration(
+                    session,
+                    story_id,
+                    persisted,
+                    turn_id=writer_turn_id,
+                    node_id=node_id,
+                    paused=adj_result is not None and adj_result.sequence is not None,
+                    error=lambda reason: self._pipeline_error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        reason,
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                    ),
+                )
             assert self._spatial is not None  # noqa: S101 — set with _scene
             try:
                 # Issue #211 acceptance 15: an area refined for this Turn's
@@ -1846,7 +1865,22 @@ class OrchestratorService:
                     input_safety_result=input_safety,
                     planner_result=planner_result,
                 )
-            return persisted
+            return self._record_narration(
+                session,
+                story_id,
+                persisted,
+                turn_id=writer_turn_id,
+                node_id=node_id,
+                paused=adj_result is not None and adj_result.sequence is not None,
+                error=lambda reason: self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    reason,
+                    input_safety_result=input_safety,
+                    planner_result=planner_result,
+                ),
+            )
 
         result = self._run_with_transaction(
             _persist,
@@ -3122,6 +3156,7 @@ class OrchestratorService:
                 session,
                 _scoped_post_writer,
                 skip_story_bible_routing=_skip_story_bible_routing,
+                spatial=story_mode is StoryMode.RPG and self._narration is not None,
             )
             latency["extractor"] = ext_ms
             latency["contradiction"] = contr_ms
@@ -3790,6 +3825,24 @@ class OrchestratorService:
             )
             if persisted.disposition is not PipelineDisposition.DELIVERED:
                 return persisted
+
+            def _narrate() -> OrchestrationResult:
+                return self._record_narration(
+                    session,
+                    story_id,
+                    persisted,
+                    turn_id=writer_turn_id,
+                    node_id=node_id,
+                    paused=delivery.due is not None,
+                    error=lambda reason: self._pipeline_error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        reason,
+                        planner_skipped=True,
+                    ),
+                )
+
             if creature_rest is not None and (
                 creature_rest.plan is not None or creature_rest.door is not None
             ):
@@ -3822,9 +3875,9 @@ class OrchestratorService:
                         f"spatial record update failed: {exc}",
                         planner_skipped=True,
                     )
-                return persisted
+                return _narrate()
             if movement is None or scene is None:
-                return persisted
+                return _narrate()
             assert self._spatial is not None  # noqa: S101 — set with scene
             try:
                 for leg_scene, leg in legs:
@@ -3844,7 +3897,7 @@ class OrchestratorService:
                     f"spatial record update failed: {exc}",
                     planner_skipped=True,
                 )
-            return persisted
+            return _narrate()
 
         result = self._run_with_transaction(
             _persist,
@@ -5149,6 +5202,7 @@ class OrchestratorService:
         provider: ProviderAdapter,
         *,
         skip_story_bible_routing: bool = False,
+        spatial: bool = False,
     ) -> tuple[ExtractorResult, ContradictionResult, int, int]:
         """Run Extractor synchronously and Contradiction on a worker thread.
 
@@ -5229,6 +5283,9 @@ class OrchestratorService:
                     provider=provider,
                     session=session,
                     skip_story_bible_routing=_skip_routing,
+                    # Issue #211 M3: asked only with the scene map on, so
+                    # every other Extractor call is unchanged.
+                    **({"spatial": True} if spatial else {}),
                 )
             )
         except ProviderRefusalError:
@@ -5527,6 +5584,48 @@ class OrchestratorService:
             turn_id=turn_id,
             now=datetime.now(tz=UTC).isoformat(),
         )
+
+    def _record_narration(
+        self,
+        session: Session,
+        story_id: UUID,
+        persisted: OrchestrationResult,
+        *,
+        turn_id: UUID,
+        node_id: UUID | None,
+        paused: bool,
+        error: Callable[[str], OrchestrationResult],
+    ) -> OrchestrationResult:
+        """Record what a delivered Turn's narration established about places
+        (issue #211 M3), in the Turn's transaction, after its moves. While
+        play waits on a roll or reaction this Turn announced, the party
+        stays where it is: a report that would take it to another place is
+        dropped (Owner, 2026-12-05). A report the map can't take is dropped;
+        only a store failure fails the Turn."""
+        extracted = persisted.extractor_result
+        if self._narration is None or extracted is None:
+            return persisted
+        reports = extracted.proposal_set.spatial
+        if not reports:
+            return persisted
+        try:
+            recorded = self._narration.record(
+                session,
+                story_id,
+                reports,
+                turn_id=turn_id,
+                node_id=node_id,
+                hold_place=paused,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return error(f"spatial record update failed: {exc}")
+        if recorded.refused:
+            logger.info(
+                "spatial narration reports dropped for story %s: %s",
+                story_id,
+                "; ".join(recorded.refused),
+            )
+        return persisted
 
     @staticmethod
     def _commit_move(
@@ -6150,7 +6249,13 @@ def _priced_mover(
     profile, rules = priced
     return replace(
         base,
-        profile=replace(profile, token_id=base.profile.token_id, spent_ft=spent_ft),
+        profile=replace(
+            profile,
+            token_id=base.profile.token_id,
+            spent_ft=spent_ft,
+            incapacitated=base.profile.incapacitated,
+            dead=base.profile.dead,
+        ),
         rules=rules,
     )
 

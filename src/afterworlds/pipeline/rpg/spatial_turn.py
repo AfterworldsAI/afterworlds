@@ -31,7 +31,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -149,6 +149,7 @@ from afterworlds.pipeline.rpg.route_choice import (
 from afterworlds.pipeline.rpg.route_choice import refine as _refine_twice
 from afterworlds.pipeline.rpg.steps import MoveContinuation
 from afterworlds.services.dnd5e_state.coordination import EdgeRefused, spent_ft
+from afterworlds.services.dnd5e_state.errors import StateServiceError
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
     TurnCreature,
@@ -305,11 +306,19 @@ class SpatialTurnService:
         self._subject_loader = subject_loader
 
     def _priced(
-        self, story_id: UUID, mover: Mover | None
+        self, story_id: UUID, truth: Snapshot
     ) -> tuple[Mover | None, int | None, bool]:
-        """*mover* priced against what it has left in its encounter turn:
-        ``(mover, spent, its_turn)``. Outside an encounter (or with no reader
-        wired) nothing is spent and every move is its own."""
+        """The Sojourner's mover on *truth*, knowing which other creatures
+        are down or dead, priced against what it has left in its encounter
+        turn: ``(mover, spent, its_turn)``. Outside an encounter (or with no
+        reader wired) nothing is spent and every move is its own."""
+        mover = self._mover_resolver(story_id, truth)
+        if mover is not None:
+            down, dead = self._bodies(story_id, truth, mover.profile.token_id)
+            mover = replace(
+                mover,
+                profile=replace(mover.profile, incapacitated=down, dead=dead),
+            )
         if mover is None or self._coordination_reader is None:
             return mover, None, True
         kind, subject_id = mover.roller
@@ -323,6 +332,35 @@ class SpatialTurnService:
             return mover, None, True
         profile = replace(mover.profile, spent_ft=spent)
         return replace(mover, profile=profile), spent, True
+
+    def _bodies(
+        self, story_id: UUID, truth: Snapshot, mover_token: str
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        """``(incapacitated, dead)``: the tokens, other than *mover_token*,
+        of the characters and creatures on *truth* that are down or dead, as
+        :func:`body_state` reads them. A subject that can't be read is left
+        out, and so holds its space as any creature does; with no reader
+        wired, none is read."""
+        if self._subject_loader is None:
+            return frozenset(), frozenset()
+        down: set[str] = set()
+        dead: set[str] = set()
+        for t in truth.tokens:
+            kind, _, raw = t.ref.partition(":")
+            if t.token_id == mover_token or kind not in ("character", "creature"):
+                continue
+            try:
+                subject = self._subject_loader(
+                    story_id, SubjectRef(kind=kind, subject_id=UUID(raw))  # type: ignore[arg-type]
+                )
+            except (AdjudicationRefusal, StateServiceError, LookupError, ValueError):
+                continue
+            state = body_state(subject)
+            if state == "dead":
+                dead.add(t.token_id)
+            elif state == "incapacitated":
+                down.add(t.token_id)
+        return frozenset(down), frozenset(dead)
 
     # -- reads ---------------------------------------------------------------
 
@@ -340,9 +378,7 @@ class SpatialTurnService:
             return None
         record, revision = scene
         player = player_snapshot(revision.snapshot)
-        mover, _, its_turn = self._priced(
-            story_id, self._mover_resolver(story_id, revision.snapshot)
-        )
+        mover, _, its_turn = self._priced(story_id, revision.snapshot)
         if not its_turn and mover is not None:
             # Another combatant acts: nothing is reachable for this one.
             mover = replace(mover, profile=replace(mover.profile, held=NOT_YOUR_TURN))
@@ -384,9 +420,7 @@ class SpatialTurnService:
         record, revision = scene
         truth = revision.snapshot
         player = player_snapshot(truth)
-        mover, spent, its_turn = self._priced(
-            story_id, self._mover_resolver(story_id, truth)
-        )
+        mover, spent, its_turn = self._priced(story_id, truth)
         text = text_view(player, label=record.label)
         if mover is None:
             if drawn is not None:
@@ -625,9 +659,7 @@ class SpatialTurnService:
             raise RouteRefused("that route was not one offered")
         truth = revision.snapshot
         player = player_snapshot(truth)
-        mover, spent, its_turn = self._priced(
-            story_id, self._mover_resolver(story_id, truth)
-        )
+        mover, spent, its_turn = self._priced(story_id, truth)
         if mover is None:
             raise RouteRefused(NOT_YOURS)
         if not its_turn:
@@ -655,9 +687,7 @@ class SpatialTurnService:
             raise RouteRefused(STALE)
         record, revision = scene
         player = player_snapshot(revision.snapshot)
-        mover, _, its_turn = self._priced(
-            story_id, self._mover_resolver(story_id, revision.snapshot)
-        )
+        mover, _, its_turn = self._priced(story_id, revision.snapshot)
         if mover is None:
             raise RouteRefused(NOT_YOURS)
         if not its_turn:
@@ -1580,7 +1610,14 @@ class SpatialTurnService:
                     "the Sojourner, not as the GameMaster's creature",
                 )
             profile, rules = price_creature(creature)
-            profile = replace(profile, token_id=token.token_id, spent_ft=spent_ft)
+            down, dead = self._bodies(story_id, truth, token.token_id)
+            profile = replace(
+                profile,
+                token_id=token.token_id,
+                spent_ft=spent_ft,
+                incapacitated=down,
+                dead=dead,
+            )
             terms = (
                 None
                 if selection.entry is None
@@ -2252,7 +2289,11 @@ def _holds(scene: SceneTurn, square: Square) -> bool:
     scene, with no other creature there (an ally's space is only passed)."""
     assert scene.mover is not None  # noqa: S101 — a move's scene
     token = scene.truth.token(scene.mover.profile.token_id)
-    return token is None or footprint_free(scene.truth, token, square) is None
+    return (
+        token is None
+        or footprint_free(scene.truth, token, square, sharing=scene.mover.profile.dead)
+        is None
+    )
 
 
 FALL_DEFERRED = "deferred:fall"
@@ -2418,6 +2459,38 @@ def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome 
     return outcome
 
 
+def body_state(subject: TurnSubject) -> Literal["dead", "incapacitated"] | None:
+    """What *subject*'s space is to another creature's move: ``"dead"``
+    when it has died (three failed death saves, or a monster at 0 Hit Points
+    that dies), a body the mover may pass and end on, Difficult Terrain;
+    ``"incapacitated"`` when it has the Incapacitated condition, recorded or
+    implied (Unconscious implies it), or is at 0 Hit Points, a creature the
+    mover may pass but not end on (``play.combat › moving_around``). ``None``
+    otherwise, or when its conditions can't be read."""
+    from afterworlds.ingestion.mechanical.representation import ConditionKind
+    from afterworlds.pipeline.rpg.conditions import effective
+
+    state = subject.stored.state
+    death, hp = state.death_state, state.hit_points
+    if death is not None and death.dead:
+        return "dead"
+    if hp is not None and hp.current <= 0:
+        if isinstance(subject, TurnCreature):
+            treatment = subject.stored.state.zero_hit_point_treatment
+            if treatment is not None and not treatment.as_character:
+                return "dead"  # a monster dies at 0 Hit Points
+        return "incapacitated"  # Unconscious, or not yet known to be dead
+    if subject.index is None:
+        return None
+    try:
+        found = effective(subject, subject.index)
+    except AdjudicationRefusal:
+        return None
+    if any(e.condition is ConditionKind.INCAPACITATED for e in found):
+        return "incapacitated"
+    return None
+
+
 #: Reviewed effects that never change Speed (the Sap and Vex masteries).
 _NOT_SPEED = frozenset({"equipment.weapons.sap", "equipment.weapons.vex"})
 
@@ -2481,6 +2554,7 @@ __all__ = [
     "RouteRefused",
     "SceneTurn",
     "SpatialTurnService",
+    "body_state",
     "happened",
     "mover_from_token_ref",
     "outcome_text",
