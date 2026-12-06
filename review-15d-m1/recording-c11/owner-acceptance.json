@@ -1,0 +1,64 @@
+{
+  "owner": "Ravenlok (Owner)",
+  "exact_user_message": "Accept C11 at e7594a3 for recording. Have Claude Code CLI record it with schema 24 and recertify the affected behavior.",
+  "accepted_on": "2026-12-05",
+  "receipt": "review-15d-m1/recording-c11/owner-acceptance-2026-12-05.md",
+  "receipt_source": "Recorded by Claude Code from the Owner's words as relayed in the task that assigned this recording",
+  "receipt_sha256": "4681122f0daca4e63fb87472b57b2c75e086fbe855dfb7f1e46884c4649dfb6f",
+  "accepted_branch": "crd-15d/m1-c11-preview",
+  "accepted_commit": "e7594a3aa5fa8bc5023642bded74cf1d1854e25a",
+  "accepted_packet": "review-15d-m1/native-c11/",
+  "accepted_packet_report_sha256": "d29803ae46c87e169bfe5b7f665efc598b6c2552a366a974a2041db0630db4fb",
+  "accepted_builder_sha256": "534e808e6b9b203d8b498af074c774a46f9da24e5d9149cd6d7fe0a349b5f740",
+  "owner_decision": "review-15d-m1/native-c11/OWNER-DECISION-2026-12-05.md",
+  "c11_sha256": "96fc4d7f200282337c7802e066255637d296aafac7780b53e870fa80a819d92f",
+  "reviewed_preview_sha256": "78ff3c6ef9fae804d67d2cfe96e5dfd03e8d7d56654b18103ee865a83c894676",
+  "proposals": {
+    "animals": {
+      "proposal_identity": "57442df9041428a59e44dfd72c19edde37a6a657b8dd8709cd2ddc82446068e2",
+      "rendered_sha256": "26416b00fabeab51db1d6efbff20cb316beff81846c53a48e756dfc4b3b8b20c"
+    },
+    "classes": {
+      "proposal_identity": "ad670f974e94dd70432c995972113606a43e6a988587231791a7a8efe6d4cf16",
+      "rendered_sha256": "771948ad990807671777c9690d9dcb93b494018e5812cf44b6114507028b6637"
+    },
+    "magic-items": {
+      "proposal_identity": "cde88861804a72672f21f084678150e39b93f0dd53a777a8be1ef2ae1b04aaac",
+      "rendered_sha256": "bcb89f27efaf5b1e3e1f80dba544b01c07389e8d4bad603bf78d07ca49a89dd1"
+    },
+    "monsters": {
+      "proposal_identity": "4ad18d1527ebc1607ae9e623ad3b29f78b2e2298ae9f88eccf3abfe0ca976765",
+      "rendered_sha256": "0074a60a67a841bb971f757d80794fe1b331121da7332372fdd6519c81e2dffe"
+    },
+    "spell-descriptions": {
+      "proposal_identity": "e02aa0f1d7332afc4fd64e65f9d562cdc70e71d7b22cc72435cf13a0b49b8b47",
+      "rendered_sha256": "397040778ee010d43892f7a4524a0f82149d7202788251290b6bffd34971b7cb"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-24",
+    "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"
+  ],
+  "lift": "5d-lift-schema-23-to-24",
+  "oracle_identity": "9aac2675ce4adbd20a80fdf67aa1aa0c1347a76be5168544ab99f7464d666740",
+  "projection": "b6f63629-5934-50cb-b5fd-169681743dba",
+  "projection_payload_hash": "278ea0c421717ec639c638f8ec2f5a40aa8cf9b3f07b4fb79904e7bfb76f8b44",
+  "post_acceptance_rerun": null,
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c10.json",
+  "prior_oracle_sha256": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c11.json",
+  "permits": [
+    "recording the C11 successor on the unchanged C10 successor",
+    "landing schema 24 with it",
+    "recertifying the affected behaviour"
+  ],
+  "does_not_permit": [
+    "merging",
+    "publication",
+    "activation",
+    "shared-runtime changes",
+    "recording S1",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview on the five touched batches, so the recorded file has its own digest, reported separately. S1 is not recorded. Not publication or activation; no merge or shared-runtime change. Gameplay credit stays subject to #231's proof and playtest requirements."
+}

@@ -234,6 +234,12 @@ SUPERSEDED_RELEASE_VERSIONS = frozenset(
 #: the Owner-accepted #211 C10 successor (creature Speeds, schema 23)
 #: ``srd-5-2-1-corpus-8781d4e0-a3b-c10.json`` (recorded 2026-12-04 UTC; see
 #: ``.claude/review-notes/issue-211-creature-speed/recording/``).
+#:
+#: ``ebaf532c…``: ``srd-5-2-1-corpus-8781d4e0-a3b-c10.json``, superseded by
+#: the Owner-accepted CRD Issue 15d M1 C11 successor (creature Initiative,
+#: subclass gain levels and created-creature turns, schema 24)
+#: ``srd-5-2-1-corpus-8781d4e0-a3b-c11.json`` (recorded 2026-12-06 UTC; see
+#: ``review-15d-m1/recording-c11/``).
 SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
     {
         "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
@@ -242,6 +248,7 @@ SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
         "2853f30a832ca581c9d4169b82d0c360f3d6a2d78f0ad8980de9997eef51f373",  # noqa: E501  # pragma: allowlist secret
         "ead7fa9d4fde484098f71221ca5ef82dfb2c82229d8fca80ab5feeb4e4d62d0d",  # noqa: E501  # pragma: allowlist secret
         "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",  # noqa: E501  # pragma: allowlist secret
+        "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",  # noqa: E501  # pragma: allowlist secret
     }
 )
 

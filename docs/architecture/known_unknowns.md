@@ -412,6 +412,14 @@ Contract 3 family groups after that batch:
   or killed stays the GameMaster's call; C10 records only what the stat block prints. Receipt and
   evidence: `.claude/review-notes/issue-211-creature-speed/recording/`.
 
+  *Status line, 5 December 2026 (Owner acceptance of C11, #231):* C11 is recorded
+  (`srd-5-2-1-corpus-8781d4e0-a3b-c11.json`, schema 24) on the unchanged C10, which is now superseded
+  by digest. It adds the 336 printed creature Initiative entries, 58 subclass feature gain levels and
+  19 created-creature turn placements (Owner Decision 2026-12-05). Only `creature_attack`'s
+  fingerprint moved (Find Familiar's effect); the manifest version moves to `15b-manifest-9`. Contests
+  are unchanged: S1 is still not recorded. Recording makes no fact playable: the new facts are not
+  yet read by any operation. Receipt and evidence: `review-15d-m1/recording-c11/`.
+
 Known residue from that batch, recorded rather than typed on single instances: an imposed sensory state
 (Blinded's *"You can't see"* and Deafened's parallel — every other blinding effect in the corpus instead
 says *"has the Blinded condition"*), Exhaustion's cumulative level accrual, death threshold, and

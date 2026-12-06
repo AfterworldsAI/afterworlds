@@ -1,0 +1,317 @@
+{
+ "adapter_exclusions": [
+  "opposed forms other than the generic contest (recorded totals, passive comparisons)",
+  "legendary actions and other usage kinds (legendary uses, form-only, required entries)",
+  "general spell and feature execution",
+  "general healing, rests and resurrection",
+  "a combatant joining an encounter already under way, and Initiative ties among characters",
+  "ammunition recovery after a fight (the source rule is kept, not executed)",
+  "Reactions other than Opportunity Attacks and the Sojourner's Ready on a GameMaster creature's move (a GameMaster creature's Ready, readied spells, movement and other responses, spell and feature Reactions), and acting after an interrupted move in the same Turn",
+  "a GameMaster creature's move that would draw an Opportunity Attack, and a creature move in a Turn that pauses for the Sojourner"
+ ],
+ "adapter_version": "15b-d20-9",
+ "builder_sha256": "534e808e6b9b203d8b498af074c774a46f9da24e5d9149cd6d7fe0a349b5f740",
+ "checker_sha256": "34205a5da170e94052532a8a8a062117a39e8f56c2ad7b5ab006117eb7cb2612",
+ "decision_record": {
+  "branches_only_on_find_steed_shares_count": true,
+  "by_turn": {
+   "after_creator": 14,
+   "inherits_creator_count": 2,
+   "on_creator_turn": 1,
+   "own_roll": 1,
+   "shares_creator_count": 1
+  },
+  "created_creature_turn": 19,
+  "none_on_a_creature_profile": true,
+  "runtime_consumers_of_created_creature_turn": [],
+  "simulacrum_on_creator_turn": true,
+  "splits_inherit_original_count": true,
+  "true_polymorph_after_creator": true,
+  "turn_facts_sha256": "4aec6b07efd31a6ddf9c8343b6737b4cfdedbad67f63c395af3654936ce67d98"
+ },
+ "governing_sets_moved": [
+  "creature_attack"
+ ],
+ "head": "139b46b0cc21f0eb46272080aa456c1a1e579f2d",
+ "inventory": {
+  "baseline_header_drift": [],
+  "baseline_reproduces_committed_inventory": true,
+  "baseline_stale_rows": [],
+  "certificate_inputs_changed": {},
+  "digest_changed": {
+   "components": 413,
+   "count": 413,
+   "ids_sha256": "e3d759516318cfb9f66d1c1b91007343ecf3ebdddea8422dd5576f0b9aa49a76",
+   "records": 0
+  },
+  "dispositions": {
+   "guarded_refusal": 2,
+   "open": 5801
+  },
+  "fact_families_added": {
+   "created_creature_turn": 19,
+   "creature_initiative": 336,
+   "progression_entry": 58
+  },
+  "handling_changed": {
+   "count": 73,
+   "ids_sha256": "908cfe5e6060c132a176ac509f4ab0e5458612d51b71013a10e0f06c15a91c8b"
+  },
+  "ids_added": [],
+  "ids_removed": [],
+  "inventory_sha256": "0ea202fd88545ba38ca3b064cbfc2735dc69b814855bec91db7e28025260bc4f",
+  "non_open_rows": {
+   "classes.cleric.divine_order/thaumaturge": {
+    "bound_adapter": "15b-d20-9",
+    "bound_projection": "7670c4b3-6ec0-51a7-b4c4-481858459af5",
+    "certificate_inputs_unchanged": true,
+    "digest_unchanged": true,
+    "disposition": "guarded_refusal"
+   },
+   "classes.druid.primal_order/magician": {
+    "bound_adapter": "15b-d20-9",
+    "bound_projection": "7670c4b3-6ec0-51a7-b4c4-481858459af5",
+    "certificate_inputs_unchanged": true,
+    "digest_unchanged": true,
+    "disposition": "guarded_refusal"
+   }
+  },
+  "records_components": {
+   "c10": [
+    1847,
+    3956
+   ],
+   "preview": [
+    1847,
+    3956
+   ]
+  },
+  "representation_schema": {
+   "c10": "5d-representation-schema-23",
+   "preview": "5d-representation-schema-24"
+  },
+  "rows": {
+   "c10": 5803,
+   "preview": 5803
+  },
+  "source_units": {
+   "c10": 10464,
+   "excluded_by_accepted_review": 450,
+   "preview_equals_c10": true,
+   "spanned": 9961,
+   "supporting_only": 53
+  }
+ },
+ "issue": "CRD Issue 15d M1 (#231), after PR #232",
+ "label": "SIMULATION - post-merge integration receipt; records, selects and accepts nothing; no playability credit",
+ "manifest_version": "15b-manifest-8",
+ "merge_in_head": "0b3c5308e1aa5e689b00f4501b787e7ab91f96af",
+ "operations": {
+  "begin_turn": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "close_door": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "contest": {
+   "c10": "missing_authority",
+   "c10_s1": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true,
+   "preview_s1": "incompatible_certification"
+  },
+  "creature_attack": {
+   "c10": "certified",
+   "changed": [
+    [
+     "spells.find_familiar",
+     "effect"
+    ]
+   ],
+   "governing_set_unchanged": false,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": false
+  },
+  "creature_move": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "creature_save_effect": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "creature_species": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "death_saving_throw": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "decline_reaction": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "difficulty_check": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "end_encounter": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "end_turn": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "fixed_dc_check": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "initiative": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "knockout_recovery": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "leave_encounter": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "ready": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "stabilize": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "stable_recovery": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "start_encounter": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "tool_check": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  },
+  "weapon_attack": {
+   "c10": "certified",
+   "changed": [],
+   "governing_set_unchanged": true,
+   "preview": "incompatible_certification",
+   "preview_fingerprint_equals_manifest": true
+  }
+ },
+ "order_check_bonus_surface": {
+  "classes.cleric.divine_order/thaumaturge": {
+   "alternative": "protector",
+   "certify_template_c10": "6b6cf97b9245d08c759bc4065319316c49a40ee3f73b082689f9f95f44166e96",
+   "certify_template_unchanged": true,
+   "chosen_option_grant_facts": 1,
+   "chosen_option_grants_unchanged": true,
+   "component_schema_ids_unchanged": true
+  },
+  "classes.druid.primal_order/magician": {
+   "alternative": "warden",
+   "certify_template_c10": "9557af8f91e59dc18333fb3d7a2005b399f39375a7c2971a1d89565ef4364db9",
+   "certify_template_unchanged": true,
+   "chosen_option_grant_facts": 1,
+   "chosen_option_grants_unchanged": true,
+   "component_schema_ids_unchanged": true
+  }
+ },
+ "pre_merge_report_sha256": "ca699e953878b98dd09c51fc6e4140cf645fdf03b1e7bbb2d925c3873972110d",
+ "preview_sha256": "78ff3c6ef9fae804d67d2cfe96e5dfd03e8d7d56654b18103ee865a83c894676",
+ "sequencing_equals_pre_merge_report": true,
+ "source_pins_rehashed": {
+  ".claude/review-notes/issue-15b-c9-native/scripts/common.py": true,
+  ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": true,
+  ".claude/review-notes/issue-211-creature-speed/candidate-c10/correspondence.json": true,
+  "docs/sources/community/dnd-5e-srd-markdown/animals.md": true,
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": true,
+  "docs/sources/community/dnd-5e-srd-markdown/magic-items.md": true,
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": true,
+  "docs/sources/community/dnd-5e-srd-markdown/monsters.md": true,
+  "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md": true,
+  "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md": true,
+  "docs/sources/community/dnd-5e-srd-markdown/spells.md": true,
+  "review-15d-m1/candidate-c11/c11.json": true,
+  "review-15d-m1/candidate-c11/correspondence.json": true,
+  "review-15d-m1/candidate-c11/inventory.json": true,
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c10.json": true,
+  "src/afterworlds/pipeline/rpg/initiative_roster.py": true
+ },
+ "uncommitted_schema_patch_sha256": {
+  "src/afterworlds/ingestion/mechanical/projection.py": "91f62bd8e4f281550bd221e10467741aceed484283a159d6dde5a3232c260488",
+  "src/afterworlds/ingestion/mechanical/representation.py": "fee58551f43ff4a996b7e3bdfbeb9e1a78092196ba57d6ca791a8e5d8cea4e47",
+  "src/afterworlds/ingestion/mechanical/schema_lift.py": "120ed16c50792d8f07eb2eb525ad177066ee5713a527aae0896c283bc9bad543",
+  "src/afterworlds/ingestion/mechanical/validation.py": "a57f3f14671279cc51a1ffc1d13c3bab407be7d6a595fecf7574efb7b4e83fec"
+ }
+}

@@ -1,0 +1,56 @@
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c10.json
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-g1.json
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b.json
+pin True review-15d-m1/candidate-c11/c11.json
+pin True review-15d-m1/recording-c11/owner-acceptance-2026-12-05.md
+pin True review-15d-m1/native-c11/reports/c11-packet.json
+pin True review-15d-m1/native-c11/build_c11_preview.py
+pin True review-15d-m1/native-c11/preview/srd-5-2-1-corpus-8781d4e0-a3b-c11-PREVIEW.json
+pin True review-15d-m1/native-c11/preview/animals-C11-PROPOSAL.json
+pin True review-15d-m1/native-c11/preview/classes-C11-PROPOSAL.json
+pin True review-15d-m1/native-c11/preview/magic-items-C11-PROPOSAL.json
+pin True review-15d-m1/native-c11/preview/monsters-C11-PROPOSAL.json
+pin True review-15d-m1/native-c11/preview/spell-descriptions-C11-PROPOSAL.json
+mode verify recording time 2026-12-06T00:02:37Z
+{
+ "outside_acceptance_differences": [],
+ "acceptance_equal_after_blanking_evidence": true,
+ "other_acceptance_collections_equal": [
+  "lifts",
+  "reference_resolution_records",
+  "schema_anchors"
+ ],
+ "non_evidence_differences": [],
+ "untouched_rows_in_same_order": {
+  "batches": true,
+  "records": true,
+  "review_unit_records": true
+ },
+ "evidence_changed": {
+  "batches.rule": 5,
+  "records.reviewer": 8392,
+  "records.accepted_at": 8392,
+  "review_unit_records.reviewer": 1157,
+  "review_unit_records.accepted_at": 1157
+ },
+ "evidence_changed_outside_touched": []
+}
+{
+ "untouched_batches": 19,
+ "batches": true,
+ "records": true,
+ "review_unit_records": true,
+ "schema_anchors": true
+}
+{
+ "validate_candidate_findings": [],
+ "validate_candidate_finding_count": 0,
+ "verify_reconstruction": [],
+ "reconstructed_payload_identical": true,
+ "reidentified_projection": "b6f63629-5934-50cb-b5fd-169681743dba",
+ "projection": "b6f63629-5934-50cb-b5fd-169681743dba",
+ "payload_hash": "278ea0c421717ec639c638f8ec2f5a40aa8cf9b3f07b4fb79904e7bfb76f8b44",
+ "gate_passed": true,
+ "gate_failures": []
+}
+successor sha256 787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af
