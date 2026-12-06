@@ -37,6 +37,22 @@ _SUBJECT_SCHEMA: dict[str, Any] = {
 _SUBJECT_LIST: dict[str, Any] = {
     "oneOf": [{"type": "array", "items": _SUBJECT_SCHEMA}, {"type": "null"}]
 }
+#: One sunlight determination (CRD Issue 15d): combatants sharing a position,
+#: their exposure, and the conditions relied on.
+_SUNLIGHT_CALL_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "subjects": {"type": "array", "items": _SUBJECT_SCHEMA},
+        "exposure": {
+            "type": "string",
+            "enum": ["sunlight", "none", "ambiguous", "established"],
+        },
+        "basis": {"type": "string", "maxLength": 400},
+        "same_as": {"oneOf": [_SUBJECT_SCHEMA, {"type": "null"}]},
+    },
+    "required": ["subjects", "exposure", "basis"],
+    "additionalProperties": False,
+}
 _LIGHT = ["bright", "dim", "darkness", "magical_darkness", "heavily_obscured"]
 _CREATURE_ATTACK_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -569,40 +585,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                         },
                                         "sunlight": {
                                             "type": "array",
-                                            "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "subjects": {
-                                                        "type": "array",
-                                                        "items": _SUBJECT_SCHEMA,
-                                                    },
-                                                    "exposure": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                            "sunlight",
-                                                            "none",
-                                                            "ambiguous",
-                                                            "established",
-                                                        ],
-                                                    },
-                                                    "basis": {
-                                                        "type": "string",
-                                                        "maxLength": 400,
-                                                    },
-                                                    "same_as": {
-                                                        "oneOf": [
-                                                            _SUBJECT_SCHEMA,
-                                                            {"type": "null"},
-                                                        ]
-                                                    },
-                                                },
-                                                "required": [
-                                                    "subjects",
-                                                    "exposure",
-                                                    "basis",
-                                                ],
-                                                "additionalProperties": False,
-                                            },
+                                            "items": _SUNLIGHT_CALL_SCHEMA,
                                         },
                                     },
                                     "required": ["combatants"],
@@ -750,7 +733,42 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
 }
 
 
+DETERMINE_SUNLIGHT_TOOL_NAME = "determine_sunlight"
+#: The GameMaster's one clarification when its proposal entered a combatant
+#: whose stat block turns on sunlight without saying whether it is in sunlight
+#: (CRD Issue 15d, Owner ruling of 2026-12-06). Asked at most once per Turn.
+DETERMINE_SUNLIGHT_TOOL_SPEC: dict[str, Any] = {
+    "name": DETERMINE_SUNLIGHT_TOOL_NAME,
+    "description": (
+        "State whether each listed combatant is in sunlight where and when it"
+        " enters the fight, from the conditions the story has already"
+        " established. Call this tool exactly once."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "sunlight": {
+                "type": "array",
+                "items": _SUNLIGHT_CALL_SCHEMA,
+                "description": (
+                    "One call per shared position: subjects (only combatants"
+                    " listed in the request), exposure (sunlight, none,"
+                    " ambiguous only when the conditions leave it entirely"
+                    " open, or established with same_as naming a combatant"
+                    " whose finding the scene's encounter lists and whose"
+                    " circumstances these share) and basis, the conditions"
+                    " you relied on."
+                ),
+            }
+        },
+        "required": ["sunlight"],
+        "additionalProperties": False,
+    },
+}
+
 __all__ = [
     "PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME",
     "PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC",
+    "DETERMINE_SUNLIGHT_TOOL_NAME",
+    "DETERMINE_SUNLIGHT_TOOL_SPEC",
 ]

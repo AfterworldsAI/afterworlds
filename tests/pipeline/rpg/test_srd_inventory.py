@@ -156,9 +156,9 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af"
+        "sha256:9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8"
     )
-    assert header["projection_uuid"] == "b6f63629-5934-50cb-b5fd-169681743dba"
+    assert header["projection_uuid"] == "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6"
     assert header["representation_schema"] == "5d-representation-schema-24"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
@@ -225,8 +225,7 @@ def test_each_creature_entry_is_traceable_to_its_owning_component() -> None:
     readings = Counter(r["initiative"] for r in profiles)
     assert readings == {
         "admitted": 324,
-        "sunlight": 5,
-        "sunlight_guarded": 3,
+        "sunlight": 8,
         "unprinted": 4,
     }
     snake = rows["animals.constrictor_snake/actions"]

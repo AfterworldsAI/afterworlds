@@ -1,0 +1,52 @@
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c11.json
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-g1.json
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b.json
+pin True review-15d-m1/candidate-c12/c12.json
+pin True review-15d-m1/recording-c12/owner-acceptance-2026-12-06.md
+pin True review-15d-m1/native-c12/reports/c12-preview.json
+pin True review-15d-m1/native-c12/build_c12_preview.py
+pin True review-15d-m1/native-c12/preview/srd-5-2-1-corpus-8781d4e0-a3b-c12-PREVIEW.json
+pin True review-15d-m1/native-c12/preview/monsters-C12-PROPOSAL.json
+mode verify recording time 2026-12-06T22:29:09Z
+{
+ "outside_acceptance_differences": [],
+ "acceptance_equal_after_blanking_evidence": true,
+ "other_acceptance_collections_equal": [
+  "lifts",
+  "reference_resolution_records",
+  "schema_anchors"
+ ],
+ "non_evidence_differences": [],
+ "untouched_rows_in_same_order": {
+  "batches": true,
+  "records": true,
+  "review_unit_records": true
+ },
+ "evidence_changed": {
+  "batches.rule": 1,
+  "records.accepted_at": 3139,
+  "records.reviewer": 3139,
+  "review_unit_records.accepted_at": 414,
+  "review_unit_records.reviewer": 414
+ },
+ "evidence_changed_outside_touched": []
+}
+{
+ "untouched_batches": 23,
+ "batches": true,
+ "records": true,
+ "review_unit_records": true,
+ "schema_anchors": true
+}
+{
+ "validate_candidate_findings": [],
+ "validate_candidate_finding_count": 0,
+ "verify_reconstruction": [],
+ "reconstructed_payload_identical": true,
+ "reidentified_projection": "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6",
+ "projection": "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6",
+ "payload_hash": "6180b7716b9809e7df471d3e4cde1a47e63dcb313dd0d84fdd5aff9f2174601d",
+ "gate_passed": true,
+ "gate_failures": []
+}
+successor sha256 9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8

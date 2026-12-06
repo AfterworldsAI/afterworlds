@@ -399,7 +399,7 @@ def generate_membership(
     checked against what it changes, not against itself.
     """
     from afterworlds.ingestion.source import community_compare as cc
-    from afterworlds.pipeline.rpg import checks, encounters, roster
+    from afterworlds.pipeline.rpg import checks, roster
     from afterworlds.pipeline.rpg.capability import (
         ADAPTER_VERSION,
         CERTIFIED_RELEASE,
@@ -472,8 +472,7 @@ def generate_membership(
     spell_levels: dict[str, int] = {}
     # A profile's Initiative as combat entry reads it: the printed modifier
     # rolls (``admitted``); a typed Disadvantage "while in sunlight" applies
-    # from the GameMaster's determination (``sunlight``); a sunlight penalty
-    # still prose-bound rolls only out of sunlight (``sunlight_guarded``); any
+    # from the GameMaster's determination (``sunlight``); any
     # other trait on the profile's own checks is a guarded refusal; a stat
     # block that prints no entry is placed by its creating effect.
     contexts = {c.value for c in checks.initiative_contexts()}
@@ -557,15 +556,7 @@ def generate_membership(
                 else (
                     "guarded"
                     if key in guarded
-                    else (
-                        "sunlight"
-                        if key in sunlit
-                        else (
-                            "sunlight_guarded"
-                            if key in encounters.SUNLIGHT_PROSE_BOUND
-                            else "admitted"
-                        )
-                    )
+                    else ("sunlight" if key in sunlit else "admitted")
                 )
             )
         rows[key] = row

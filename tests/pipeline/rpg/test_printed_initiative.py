@@ -54,16 +54,17 @@ UNPRINTED = {
 }
 #: Printed, and rolled once the GameMaster has determined whether the creature
 #: is in sunlight (``test_sunlight_at_entry.py``): the five whose Sunlight
-#: Sensitivity is a typed Disadvantage, and the three whose sunlight penalty
-#: is still prose and so roll only out of sunlight.
+#: Sensitivity C11 typed, and the three the recorded C12 typed.
 SUNLIGHT = {
     "monsters.drider.drider",
     "monsters.kobold.kobold_warrior",
+    "monsters.shadow.shadow",
     "monsters.specter.specter",
+    "monsters.vampires.vampire",
+    "monsters.vampires.vampire_spawn",
     "monsters.wight.wight",
     "monsters.wraith.wraith",
 }
-SUNLIGHT_GUARDED = set(encounters.SUNLIGHT_PROSE_BOUND)
 
 
 def _printed(template: str) -> CreatureInitiativeFact:
@@ -216,7 +217,6 @@ def test_every_stat_block_is_accounted_for_and_the_inventory_agrees() -> None:
     found: dict[str, set[str]] = {
         "admitted": set(),
         "sunlight": set(),
-        "sunlight_guarded": set(),
         "unprinted": set(),
     }
     for key in sorted(index.records):
@@ -233,19 +233,10 @@ def test_every_stat_block_is_accounted_for_and_the_inventory_agrees() -> None:
             continue
         assert group.modifier == _printed(key).modifier, key
         assert group.expression == "1d20", key
-        assert encounters.sunlight_bearing(index, key) == bool(
-            group.in_sunlight or group.sunlight_untyped
-        )
-        found[
-            (
-                "sunlight"
-                if group.in_sunlight
-                else "sunlight_guarded" if group.sunlight_untyped else "admitted"
-            )
-        ].add(key)
+        assert encounters.sunlight_bearing(index, key) == bool(group.in_sunlight)
+        found["sunlight" if group.in_sunlight else "admitted"].add(key)
     assert found["unprinted"] == set(UNPRINTED)
     assert found["sunlight"] == SUNLIGHT
-    assert found["sunlight_guarded"] == SUNLIGHT_GUARDED
     assert len(found["admitted"]) == 324
 
     rows = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))["rows"]

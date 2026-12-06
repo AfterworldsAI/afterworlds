@@ -67,7 +67,10 @@ position). Code applies the consequence the stat block types, by the ordinary
 Advantage/Disadvantage rules (it does not stack with surprise). When the
 conditions leave it entirely open the call says ``ambiguous`` and code flips
 one fair coin for it, a hidden die drawn before any Initiative die, so play
-continues without asking the Sojourner. The finding (its basis, and whether
+continues without asking the Sojourner. A call the proposal leaves out is
+obtained by the adjudication pass before the entry is checked: the GameMaster
+is asked once more, and whoever is still open gets that same coin
+(:func:`undetermined`, :func:`determined`). The finding (its basis, and whether
 the coin decided it) is logged with the start or join event and kept on the
 encounter; a later arrival in the same circumstances names it
 (``established``) and it is reused, coin included, and a fresh call is a
@@ -88,7 +91,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID, uuid4, uuid5
 
@@ -99,7 +102,6 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     AdvantageFact,
     AdvantageState,
-    ContributorStated,
     CreatedCreatureTurn,
     CreatedCreatureTurnFact,
     CreatureDefenseFact,
@@ -131,6 +133,7 @@ from afterworlds.models.rpg import (
     ResolvedAdjudicationRecord,
     RollProposal,
     SubjectRef,
+    SunlightCall,
     SunlightFound,
     TokenBinding,
 )
@@ -144,7 +147,7 @@ from afterworlds.pipeline.rpg.capability import (
     certify,
     certify_template,
 )
-from afterworlds.pipeline.rpg.defense import facts_of
+from afterworlds.pipeline.rpg.defense import facts_of, sunlight_disadvantage
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
 from afterworlds.pipeline.rpg.mastery import other_effects
@@ -184,6 +187,9 @@ __all__ = [
     "provisional",
     "roll_start",
     "sunlight_bearing",
+    "undetermined",
+    "determined",
+    "UNDETERMINED_BASIS",
 ]
 
 _JOIN = Operation.JOIN_ENCOUNTER.value
@@ -192,23 +198,6 @@ _JOIN = Operation.JOIN_ENCOUNTER.value
 _STORY = "story:"
 
 _SURPRISE = ("glossary.surprise", "surprised")
-
-#: Stat blocks whose sunlight Disadvantage on their own rolls is prose-bound
-#: in the accepted successor (``monsters-A-Z.md``: the Shadow's Sunlight
-#: Weakness, "Disadvantage on D20 Tests"; the Vampire Spawn's and Vampire's
-#: Sunlight, "Disadvantage on attack rolls and ability checks"). Until a
-#: successor types it, such a creature rolls Initiative only when it is
-#: determined not to be in sunlight and is refused otherwise, before any die
-#: (CRD Issue 15d: a tested refusal, never a roll without the penalty). Once
-#: the binding holds the typed fact it is applied like any other and the
-#: entry here is not read.
-SUNLIGHT_PROSE_BOUND: frozenset[str] = frozenset(
-    {
-        "monsters.shadow.shadow",
-        "monsters.vampires.vampire_spawn",
-        "monsters.vampires.vampire",
-    }
-)
 
 
 def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
@@ -237,8 +226,6 @@ class InitiativeGroup:
     hidden: bool = False
     #: The typed Disadvantage its stat block gives this roll in sunlight.
     in_sunlight: tuple[str, ...] = ()
-    #: Its stat block's sunlight penalty is prose-bound: nothing applies it.
-    sunlight_untyped: bool = False
     #: The selection's sunlight call that still settles this roll (a coin,
     #: or a recorded finding), by index; none once the exposure is fixed.
     pending: int | None = None
@@ -500,7 +487,6 @@ def _creature(
         surprised=surprised,
         templates={f"creature:{creature.subject_id}": digest},
         in_sunlight=in_sunlight,
-        sunlight_untyped=not in_sunlight and template in SUNLIGHT_PROSE_BOUND,
     )
 
 
@@ -520,39 +506,18 @@ def _in_sunlight(index: AuthorityIndex, template: str) -> tuple[str, ...]:
     condition is the stated "while in sunlight" and whose effect on the roll
     is plain Disadvantage. Anything else that could change the roll is left
     to the guard."""
-    found = []
-    for fact in facts_of(index, template):
-        if not isinstance(fact, CreatureRollModifierFact):
-            continue
-        effects, when = _on_initiative(fact), fact.applies_when
-        if (
-            effects
-            and when is not None
-            and when.stated is ContributorStated.SUBJECT_IN_SUNLIGHT
-            and all(
-                getattr(when, f.name) is None
-                for f in fields(when)
-                if f.name != "stated"
-            )
-            and fact.skill is None
-            and fact.purpose is None
-            and all(
-                e.state is AdvantageState.DISADVANTAGE
-                and e.roll.ability is None
-                and e.roll.skill is None
-                and e.use_limit is None
-                and not e.requires_proficiencies
-                for e in effects
-            )
-        ):
-            found.append(f"{template}/{fact.entry}")
-    return tuple(found)
+    contexts = checks.initiative_contexts()
+    return tuple(
+        f"{template}/{fact.entry}"  # type: ignore[attr-defined]
+        for fact in facts_of(index, template)
+        if sunlight_disadvantage(fact, contexts)
+    )
 
 
 def sunlight_bearing(index: AuthorityIndex, template: str) -> bool:
     """Whether a creature of *template* rolls Initiative differently in
     sunlight, so that entering a fight needs its exposure determined."""
-    return template in SUNLIGHT_PROSE_BOUND or bool(_in_sunlight(index, template))
+    return bool(_in_sunlight(index, template))
 
 
 def _exposed(
@@ -563,9 +528,8 @@ def _exposed(
 ) -> tuple[InitiativeGroup, int | None]:
     """*group* under the GameMaster's sunlight call for *ref*, and that
     call's index; ``(group, None)`` for a roll sunlight does not bear on.
-    Refuses (typed) a missing call, and a prose-bound penalty that could
-    apply."""
-    if not (group.in_sunlight or group.sunlight_untyped):
+    Refuses (typed) a missing call."""
+    if not group.in_sunlight:
         return group, None
     at = calls.get(_key(ref))
     if at is None:
@@ -576,13 +540,6 @@ def _exposed(
             "it enters",
         )
     exposure = selection.sunlight[at].exposure
-    if group.sunlight_untyped and exposure in ("sunlight", "ambiguous"):
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"creature {ref.subject_id}'s sunlight penalty is not typed in this "
-            "story's Rules Package, so its Initiative is executable only when it "
-            "is determined not to be in sunlight",
-        )
     if exposure == "sunlight":
         return (
             replace(
@@ -801,18 +758,6 @@ def _settle(
             settled[at] = (prior.in_sunlight, prior.decided, prior.basis)
         elif call.exposure != "ambiguous":
             settled[at] = (call.exposure == "sunlight", "gamemaster", call.basis)
-    for group in prepared.groups:
-        if (
-            group.sunlight_untyped
-            and group.pending is not None
-            and settled[group.pending][0]
-        ):
-            raise _refuse(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"creature {group.members[0].subject_id}'s sunlight penalty is not "
-                "typed in this story's Rules Package, so its Initiative is "
-                "executable only when it is determined not to be in sunlight",
-            )
     coins: list[dict[str, object]] = []
     for at in needed:
         if calls[at].exposure != "ambiguous":
@@ -863,6 +808,73 @@ def _settle(
         for ref, at in prepared.sunlight
     )
     return groups, found, tuple(coins)
+
+
+#: The basis logged with a coin code flipped because no usable determination
+#: was obtained. Like every basis, it reaches no player or Writer surface.
+UNDETERMINED_BASIS = (
+    "no sunlight determination was obtained for this combatant, so the engine "
+    "settles it with a fair coin"
+)
+
+
+def undetermined(
+    selection: EncounterSelection,
+    bearing: Callable[[SubjectRef], bool],
+    recorded: Iterable[SubjectReference] = (),
+) -> tuple[EncounterSelection, tuple[SubjectRef, ...]]:
+    """*selection* less each ``established`` call that names no finding among
+    *recorded*, and its combatants whose roll turns on sunlight (*bearing*)
+    that are then left without a call, in combatant order. Pure: the caller
+    obtains their determination (:func:`determined`)."""
+    known = set(recorded)
+    kept = tuple(
+        call
+        for call in selection.sunlight
+        if call.same_as is None or _reference(call.same_as) in known
+    )
+    called = {_key(ref) for call in kept for ref in call.subjects}
+    missing = tuple(
+        ref for ref in selection.combatants if _key(ref) not in called and bearing(ref)
+    )
+    if not missing:
+        # Nothing to recover: an unusable call on a combatant sunlight does
+        # not bear on is left for the ordinary checks.
+        return selection, ()
+    return selection.model_copy(update={"sunlight": kept}), missing
+
+
+def determined(
+    selection: EncounterSelection,
+    missing: tuple[SubjectRef, ...],
+    answered: Iterable[SunlightCall],
+    recorded: Iterable[SubjectReference] = (),
+) -> EncounterSelection:
+    """*selection* with a sunlight call covering each of *missing* (Owner
+    ruling of 2026-12-06: an omitted determination is obtained, never left to
+    stop play). Each of *answered*, the GameMaster's clarification, is taken
+    when it names only combatants still missing, each once, and, if
+    ``established``, a finding among *recorded*. Whoever is still missing
+    gets an ``ambiguous`` call of its own, which the entry settles with one
+    fair hidden coin like any other. Pure: no die here, so a persisted
+    sequence carries the calls and a resumed Turn asks and flips nothing."""
+    left = {_key(ref): ref for ref in missing}
+    known = set(recorded)
+    calls = list(selection.sunlight)
+    for call in answered:
+        keys = [_key(ref) for ref in call.subjects]
+        if len(set(keys)) != len(keys) or not set(keys) <= left.keys():
+            continue
+        if call.same_as is not None and _reference(call.same_as) not in known:
+            continue
+        calls.append(call)
+        for key in keys:
+            del left[key]
+    calls += [
+        SunlightCall(subjects=(ref,), exposure="ambiguous", basis=UNDETERMINED_BASIS)
+        for ref in left.values()
+    ]
+    return selection.model_copy(update={"sunlight": tuple(calls)})
 
 
 def _described(group: InitiativeGroup, certificate: Certificate) -> RollRequest:

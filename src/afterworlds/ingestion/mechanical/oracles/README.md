@@ -13,7 +13,22 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c11.json`** (SHA-256 `787e3068…28af`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c12.json`** (SHA-256 `9feca735…44c8`)
+— the CRD Issue 15d C12 successor for the same official-order release at
+representation schema 24 (`59b5eee2…f4f5`, unchanged; no lift), oracle identity
+`11a613a5…f444`, projection `1093cf94-6d8c-5cf5-8573-ef7025bd6fa6`. On
+6 December 2026 the Owner accepted C12 for recording (the native packet at
+`ea6e5e7`). `review-15d-m1/recording-c12/record_successor.py` recorded it
+natively on the C11 successor: the `monsters` batch was excised and its exact
+accepted C12 proposal accepted in its place, adding three
+`creature_roll_modifier` facts (the Shadow's Sunlight Weakness, and the Vampire
+Spawn's and Vampire's Sunlight: Disadvantage while in sunlight). Only that
+batch's reviewer, time and rule differ from the reviewed preview (`fb7b9a54…`,
+a simulation, preserved); the other twenty-three batches' rows equal C11's.
+Record: `review-15d-m1/recording-c12/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c11.json`** (SHA-256
+`787e3068…28af`). What follows describes it as it was accepted
 — the CRD Issue 15d M1 C11 successor for the same official-order release at
 representation schema 24 (`59b5eee2…f4f5`, registered lift
 `5d-lift-schema-23-to-24`), oracle identity `9aac2675…6740`, projection

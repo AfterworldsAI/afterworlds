@@ -360,8 +360,14 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d M1 C11 successor (schema 24), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C10
+#: Issue 15d C12 successor (schema 24), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C11
+#: (projection ``b6f63629-…``): C12 adds only the Shadow's, Vampire Spawn's
+#: and Vampire's "while in sunlight" Disadvantage on their ``traits``
+#: components, which are certified per subject by :func:`certify_template`
+#: and are in no shared governing set, so no fingerprint moved and the
+#: versions stay (``review-15d-m1/recording-c12/recert/``). C11 was itself
+#: recertified from C10
 #: (projection ``7670c4b3-…``), itself from C9 (``3703faf5-…``), C8
 #: (``e4f8f4fb-…``), C7 (``8446ab6b-…``) and the native C5 successor
 #: (``44f212d5-…``), by reviewing every governing component. C11 adds the 336
@@ -373,7 +379,7 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("b6f63629-5934-50cb-b5fd-169681743dba"),
+    UUID("1093cf94-6d8c-5cf5-8573-ef7025bd6fa6"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:

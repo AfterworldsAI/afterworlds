@@ -421,7 +421,7 @@ def _creature_trait(
     not concern this ability), or a refusal: its save effects must be the
     holder's own Advantage/Disadvantage, with no use limit or proficiency
     requirement, under a circumstance code derives (none, a condition it
-    lacks, Bloodied)."""
+    lacks, Bloodied, or "while in sunlight" from its recorded finding)."""
     from afterworlds.ingestion.mechanical.representation import (
         AdvantageFact,
         EntrySubject,
@@ -429,6 +429,7 @@ def _creature_trait(
     )
     from afterworlds.pipeline.rpg.conditions import effective
     from afterworlds.pipeline.rpg.damage import bloodied
+    from afterworlds.pipeline.rpg.defense import in_sunlight, only_in_sunlight
 
     saves = [e for e in fact.effects if e.roll.context in _SAVE_CONTEXTS]
     if fact.subject is not EntrySubject.SELF or any(
@@ -447,6 +448,10 @@ def _creature_trait(
     when = fact.applies_when
     if when is None:
         return True
+    if only_in_sunlight(when):
+        # CRD Issue 15d: settled by the finding of the creature's entry into
+        # the tracked fight (the GameMaster's determination, or its coin).
+        return in_sunlight(creature, where)
     if (
         when.stated is not None
         or when.ally_not is not None

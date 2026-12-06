@@ -1,0 +1,25 @@
+behaviour-matrix.json 6fd73a17a3a1ade15b8fa02d91007b6665e3dfb1402b7ab012f5493b02dea308
+monsters.shadow.shadow changed: ['contest_checks', 'initiative', 'saving_throws']
+   contest_checks
+     c11: {"charisma": {"in_sunlight": {"disadvantage_sources": [], "modifier": -1}, "no_finding": {"disadvantage_sources": [], "modifier": -1}, "not_in_sunlight": {"disadvantage_sources": [], "modifier": -1}}, "constitution": {"in_sunlight": {"disadvantage_sources": [], "modifier": 1}, "no_finding": {"disadvantage_sources": [], "modifier": 1}, "not_in_sunlight": {"disadvantage_sources": [], "modifier": 1}}
+     c12: {"charisma": {"in_sunlight": {"disadvantage_sources": ["monsters.shadow.shadow/Sunlight Weakness"], "modifier": -1}, "no_finding": {"detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)", "refused": "missi
+   initiative
+     c11: {"disadvantage_in_sunlight": [], "modifier": 2, "needs_a_sunlight_call": false}
+     c12: {"disadvantage_in_sunlight": ["monsters.shadow.shadow/Sunlight Weakness"], "modifier": 2, "needs_a_sunlight_call": true}
+   saving_throws
+     c11: {"in_sunlight": {"disadvantage_sources": [], "expression": "1d20"}, "no_finding": {"disadvantage_sources": [], "expression": "1d20"}, "not_in_sunlight": {"disadvantage_sources": [], "expression": "1d20"}}
+     c12: {"in_sunlight": {"disadvantage_sources": ["monsters.shadow.shadow/Sunlight Weakness"], "expression": "2d20kl1"}, "no_finding": {"detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)", "refused": "missing_s
+monsters.vampires.vampire_spawn changed: ['contest_checks', 'initiative']
+   contest_checks
+     c11: {"charisma": {"in_sunlight": {"disadvantage_sources": [], "modifier": 1}, "no_finding": {"disadvantage_sources": [], "modifier": 1}, "not_in_sunlight": {"disadvantage_sources": [], "modifier": 1}}, "constitution": {"in_sunlight": {"disadvantage_sources": [], "modifier": 3}, "no_finding": {"disadvantage_sources": [], "modifier": 3}, "not_in_sunlight": {"disadvantage_sources": [], "modifier": 3}}, "
+     c12: {"charisma": {"in_sunlight": {"disadvantage_sources": ["monsters.vampires.vampire_spawn/Sunlight"], "modifier": 1}, "no_finding": {"detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)", "refused": "missin
+   initiative
+     c11: {"disadvantage_in_sunlight": [], "modifier": 3, "needs_a_sunlight_call": false}
+     c12: {"disadvantage_in_sunlight": ["monsters.vampires.vampire_spawn/Sunlight"], "modifier": 3, "needs_a_sunlight_call": true}
+monsters.vampires.vampire changed: ['contest_checks', 'initiative']
+   contest_checks
+     c11: {"charisma": {"in_sunlight": {"disadvantage_sources": [], "modifier": 4}, "no_finding": {"disadvantage_sources": [], "modifier": 4}, "not_in_sunlight": {"disadvantage_sources": [], "modifier": 4}}, "constitution": {"in_sunlight": {"disadvantage_sources": [], "modifier": 4}, "no_finding": {"disadvantage_sources": [], "modifier": 4}, "not_in_sunlight": {"disadvantage_sources": [], "modifier": 4}}, "
+     c12: {"charisma": {"in_sunlight": {"disadvantage_sources": ["monsters.vampires.vampire/Sunlight"], "modifier": 4}, "no_finding": {"detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)", "refused": "missing_state"}, "
+   initiative
+     c11: {"disadvantage_in_sunlight": [], "modifier": 14, "needs_a_sunlight_call": false}
+     c12: {"disadvantage_in_sunlight": ["monsters.vampires.vampire/Sunlight"], "modifier": 14, "needs_a_sunlight_call": true}

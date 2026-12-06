@@ -8,21 +8,19 @@ by the ordinary Advantage/Disadvantage rules, flips one fair, hidden coin
 when the determination is ``ambiguous``, and logs the finding so the same
 circumstances are adjudicated the same way.
 
-Five of the eight carry the typed fact in the accepted successor (C11). The
-Shadow, Vampire Spawn and Vampire do not: on C11 they roll only out of
-sunlight, and with the three facts of raw candidate C12 they roll like the
-other five, on the same code.
+All eight carry the typed fact in the selected release: five since C11, and
+the Shadow, Vampire Spawn and Vampire since the recorded C12 successor, which
+these tests read (``real_index``). A call the proposal leaves out is covered
+in ``test_sunlight_determination.py``.
 """
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-from afterworlds.ingestion.mechanical.representation import fact_from_payload
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import RollPurpose
 from afterworlds.models.rpg import DiceResult, RollProposal, SunlightCall
@@ -46,24 +44,23 @@ from tests.pipeline.rpg.test_encounters import (
 from tests.pipeline.rpg.test_weapon_attacks import _attacker, _creature
 
 KOBOLD = "monsters.kobold.kobold_warrior"
-#: Typed in the accepted successor: Sunlight Sensitivity, Disadvantage on the
-#: creature's ability checks and attack rolls.
-TYPED = {
+#: Typed since C11: Sunlight Sensitivity, Disadvantage on the creature's
+#: ability checks and attack rolls.
+SENSITIVE = {
     "monsters.drider.drider": "Sunlight Sensitivity",
     KOBOLD: "Sunlight Sensitivity",
     "monsters.specter.specter": "Sunlight Sensitivity",
     "monsters.wight.wight": "Sunlight Sensitivity",
     "monsters.wraith.wraith": "Sunlight Sensitivity",
 }
-#: Prose-bound there, typed by raw candidate C12: the Shadow on D20 Tests,
-#: the vampires on attack rolls and ability checks.
+#: Typed by the recorded C12: the Shadow on D20 Tests, the vampires on attack
+#: rolls and ability checks.
 UNTYPED = {
     "monsters.shadow.shadow": "Sunlight Weakness",
     "monsters.vampires.vampire_spawn": "Sunlight",
     "monsters.vampires.vampire": "Sunlight",
 }
-EIGHT = {**TYPED, **UNTYPED}
-C12 = Path(__file__).parents[3] / "review-15d-m1/candidate-c12/c12.json"
+TYPED = EIGHT = {**SENSITIVE, **UNTYPED}
 BASIS = "the ruined chapel's roof is gone and it is noon"
 
 
@@ -115,27 +112,8 @@ def _provenance(record: Any) -> dict[str, Any]:
     return dict(json.loads(record.modifiers_json))
 
 
-@pytest.fixture
-def c12(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Combat entry reading the three facts of raw candidate C12 as if the
-    binding held them: the candidate's own payloads, on their profiles."""
-    added: dict[str, list[Any]] = {}
-    for row in json.loads(C12.read_text(encoding="utf-8"))["facts"]:
-        added.setdefault(row["record_key"], []).append(fact_from_payload(row["fact"]))
-    assert set(added) == set(UNTYPED)
-    real = encounters.facts_of
-
-    def facts_of(index: Any, record: str, component: str | None = None) -> Any:
-        found = (
-            real(index, record) if component is None else real(index, record, component)
-        )
-        return (*found, *added.get(record, ())) if component is None else found
-
-    monkeypatch.setattr(encounters, "facts_of", facts_of)
-
-
 # ---------------------------------------------------------------------------
-# The five typed sensitivities
+# The eight typed stat blocks
 # ---------------------------------------------------------------------------
 
 
@@ -539,93 +517,6 @@ def test_the_coin_is_hidden_and_never_the_sojourners_and_the_basis_is_on_no_die(
     assert initiative.source_refs == ("play.combat/initiative_roll",)
     for _, request in dice.requests:
         assert BASIS not in repr(request)
-
-
-# ---------------------------------------------------------------------------
-# The Shadow, the Vampire Spawn and the Vampire
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("template", sorted(UNTYPED))
-@pytest.mark.parametrize("operation", ["start_encounter", "join_encounter"])
-def test_on_the_accepted_successor_the_untyped_three_roll_only_out_of_sunlight(
-    template: str, operation: str
-) -> None:
-    """Their penalty is prose in C11, so nothing typed can apply it. Out of
-    sunlight none applies and the printed Initiative rolls; in sunlight, or
-    when a coin could put it there, the entry refuses before any die."""
-    wizard, creature = _attacker(), _creature(template)
-    proposal, document = _enter(
-        operation, creature, wizard, _call([creature], "none", "deep in the crypt")
-    )
-    dice = _dice(9)
-    record = _run(proposal, wizard, dice, document, creature)
-    assert dice.calls == ["1d20"]
-    (finding,) = _provenance(record)["sunlight"]
-    assert (finding["in_sunlight"], finding["decided"]) == (False, "gamemaster")
-
-    for exposure in ("sunlight", "ambiguous"):
-        proposal, document = _enter(
-            operation, creature, wizard, _call([creature], exposure)
-        )
-        dice = _dice()
-        with pytest.raises(AdjudicationRefusal) as caught:
-            _run(proposal, wizard, dice, document, creature)
-        assert dice.calls == []  # no coin, no die
-        assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
-        assert "sunlight penalty is not typed" in caught.value.detail
-
-
-def test_an_untyped_creature_cannot_borrow_a_lit_finding() -> None:
-    """``established`` naming a finding that says sunlight refuses too,
-    before any die."""
-    wizard, kobold, document, _ = _fight_with_coin()
-    shadow = _creature("monsters.shadow.shadow")
-    joining = _arrive(
-        document,
-        shadow,
-        _call([shadow], "established", "beside the kobold", same_as=kobold),
-    )
-    dice = _dice()
-    with pytest.raises(AdjudicationRefusal, match="sunlight penalty is not typed"):
-        _run(joining, wizard, dice, document, shadow)
-    assert dice.calls == []
-
-
-@pytest.mark.usefixtures("c12")
-@pytest.mark.parametrize("template", sorted(UNTYPED))
-@pytest.mark.parametrize("operation", ["start_encounter", "join_encounter"])
-@pytest.mark.parametrize(
-    ("exposure", "faces", "drawn", "lit"),
-    [
-        ("sunlight", (9,), ["2d20kl1"], True),
-        ("none", (9,), ["1d20"], False),
-        ("ambiguous", (1, 9), ["1d2", "2d20kl1"], True),
-        ("ambiguous", (2, 9), ["1d2", "1d20"], False),
-    ],
-)
-def test_with_the_c12_facts_the_three_roll_like_the_typed_five(
-    template: str,
-    operation: str,
-    exposure: str,
-    faces: tuple[int, ...],
-    drawn: list[str],
-    lit: bool,
-) -> None:
-    """The same code, reading candidate C12's own facts: the Shadow's
-    Disadvantage on D20 Tests and the vampires' on ability checks both reach
-    the Initiative roll. Nothing about the three is in the adapter."""
-    wizard, creature = _attacker(), _creature(template)
-    proposal, document = _enter(
-        operation, creature, wizard, _call([creature], exposure)
-    )
-    dice = _dice(*faces)
-    record = _run(proposal, wizard, dice, document, creature)
-    assert dice.calls == drawn
-    (roll,) = _provenance(record)["rolls"]
-    assert roll["disadvantage_sources"] == (
-        [f"{template}/{UNTYPED[template]}"] if lit else []
-    )
 
 
 # ---------------------------------------------------------------------------

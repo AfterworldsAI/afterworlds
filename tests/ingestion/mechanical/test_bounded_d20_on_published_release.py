@@ -115,6 +115,10 @@ def g1_store(
 
 #: Every provider request of the current test, in order.
 REQUESTS: list[ProviderCallRequest] = []
+# The GameMaster's scripted ``determine_sunlight`` answers, one per
+# clarification call (a callable is given the request); with none left it
+# answers nothing usable.
+CLARIFIED: list[Any] = []
 
 
 def _request_text(pass_id: str) -> str:
@@ -132,12 +136,19 @@ def gm(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, Any]]]:
     script: list[list[dict[str, Any]]] = []
     real_call = FakeProviderAdapter.call
     REQUESTS.clear()
+    CLARIFIED.clear()
 
     def call(self: FakeProviderAdapter, request: ProviderCallRequest) -> Any:
         REQUESTS.append(request)
         if request.pass_id.value != "rpg_adjudication":
             return real_call(self, request)
-        rolls = script.pop(0) if script else []
+        tool = "produce_adjudication_proposals"
+        if request.forced_tool_name == "determine_sunlight":
+            tool = "determine_sunlight"
+            answer = CLARIFIED.pop(0) if CLARIFIED else None
+            tool_input = {"sunlight": answer(request) if callable(answer) else answer}
+        else:
+            tool_input = {"rolls": script.pop(0) if script else []}
         return ProviderCallResult(
             pass_id=request.pass_id,
             provider_name="afterworlds-fake",
@@ -145,8 +156,8 @@ def gm(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, Any]]]:
             model_tier=real_call(self, request).model_tier,
             content_parts=[
                 ProviderToolCallPart(
-                    tool_name="produce_adjudication_proposals",
-                    tool_input={"rolls": rolls},
+                    tool_name=tool,
+                    tool_input=tool_input,
                 )
             ],
             latency_ms=1,

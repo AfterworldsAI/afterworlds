@@ -1,0 +1,3 @@
+linked tests 31 not passed {}
+rebound classes.cleric.divine_order/thaumaturge {'projection_uuid': 'b6f63629-5934-50cb-b5fd-169681743dba', 'adapter_version': '15b-d20-10', 'manifest_version': '15b-manifest-10'} -> {'projection_uuid': '1093cf94-6d8c-5cf5-8573-ef7025bd6fa6', 'adapter_version': '15b-d20-10', 'manifest_version': '15b-manifest-10'}
+rebound classes.druid.primal_order/magician {'projection_uuid': 'b6f63629-5934-50cb-b5fd-169681743dba', 'adapter_version': '15b-d20-10', 'manifest_version': '15b-manifest-10'} -> {'projection_uuid': '1093cf94-6d8c-5cf5-8573-ef7025bd6fa6', 'adapter_version': '15b-d20-10', 'manifest_version': '15b-manifest-10'}

@@ -1,0 +1,737 @@
+{
+ "monsters.shadow.shadow": {
+  "c11": {
+   "attacked": {
+    "advantage": [],
+    "disadvantage": []
+   },
+   "contest_checks": {
+    "charisma": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": -1
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": -1
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": -1
+     }
+    },
+    "constitution": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 1
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 1
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 1
+     }
+    },
+    "dexterity": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 2
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 2
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 2
+     }
+    },
+    "intelligence": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": -2
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": -2
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": -2
+     }
+    },
+    "strength": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": -2
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": -2
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": -2
+     }
+    },
+    "wisdom": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     }
+    }
+   },
+   "initiative": {
+    "disadvantage_in_sunlight": [],
+    "modifier": 2,
+    "needs_a_sunlight_call": false
+   },
+   "own_attack_entries_on_roster": [],
+   "saving_throws": {
+    "in_sunlight": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    },
+    "no_finding": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    },
+    "not_in_sunlight": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    }
+   }
+  },
+  "c12": {
+   "attacked": {
+    "advantage": [],
+    "disadvantage": []
+   },
+   "contest_checks": {
+    "charisma": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.shadow.shadow/Sunlight Weakness"
+      ],
+      "modifier": -1
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": -1
+     }
+    },
+    "constitution": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.shadow.shadow/Sunlight Weakness"
+      ],
+      "modifier": 1
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 1
+     }
+    },
+    "dexterity": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.shadow.shadow/Sunlight Weakness"
+      ],
+      "modifier": 2
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 2
+     }
+    },
+    "intelligence": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.shadow.shadow/Sunlight Weakness"
+      ],
+      "modifier": -2
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": -2
+     }
+    },
+    "strength": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.shadow.shadow/Sunlight Weakness"
+      ],
+      "modifier": -2
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": -2
+     }
+    },
+    "wisdom": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.shadow.shadow/Sunlight Weakness"
+      ],
+      "modifier": 0
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     }
+    }
+   },
+   "initiative": {
+    "disadvantage_in_sunlight": [
+     "monsters.shadow.shadow/Sunlight Weakness"
+    ],
+    "modifier": 2,
+    "needs_a_sunlight_call": true
+   },
+   "own_attack_entries_on_roster": [],
+   "saving_throws": {
+    "in_sunlight": {
+     "disadvantage_sources": [
+      "monsters.shadow.shadow/Sunlight Weakness"
+     ],
+     "expression": "2d20kl1"
+    },
+    "no_finding": {
+     "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+     "refused": "missing_state"
+    },
+    "not_in_sunlight": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    }
+   }
+  },
+  "changed": [
+   "contest_checks",
+   "initiative",
+   "saving_throws"
+  ]
+ },
+ "monsters.vampires.vampire": {
+  "c11": {
+   "attacked": {
+    "advantage": [],
+    "disadvantage": []
+   },
+   "contest_checks": {
+    "charisma": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     }
+    },
+    "constitution": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     }
+    },
+    "dexterity": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     }
+    },
+    "intelligence": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     }
+    },
+    "strength": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     }
+    },
+    "wisdom": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 2
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 2
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 2
+     }
+    }
+   },
+   "initiative": {
+    "disadvantage_in_sunlight": [],
+    "modifier": 14,
+    "needs_a_sunlight_call": false
+   },
+   "own_attack_entries_on_roster": [],
+   "saving_throws": {
+    "in_sunlight": {
+     "detail": "[unsupported_capability] monsters.vampires.vampire/Legendary Resistance (a save override) can change this save and is not executable here",
+     "refused": "unsupported_capability"
+    },
+    "no_finding": {
+     "detail": "[unsupported_capability] monsters.vampires.vampire/Legendary Resistance (a save override) can change this save and is not executable here",
+     "refused": "unsupported_capability"
+    },
+    "not_in_sunlight": {
+     "detail": "[unsupported_capability] monsters.vampires.vampire/Legendary Resistance (a save override) can change this save and is not executable here",
+     "refused": "unsupported_capability"
+    }
+   }
+  },
+  "c12": {
+   "attacked": {
+    "advantage": [],
+    "disadvantage": []
+   },
+   "contest_checks": {
+    "charisma": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire/Sunlight"
+      ],
+      "modifier": 4
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     }
+    },
+    "constitution": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire/Sunlight"
+      ],
+      "modifier": 4
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     }
+    },
+    "dexterity": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire/Sunlight"
+      ],
+      "modifier": 4
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     }
+    },
+    "intelligence": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire/Sunlight"
+      ],
+      "modifier": 3
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     }
+    },
+    "strength": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire/Sunlight"
+      ],
+      "modifier": 4
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 4
+     }
+    },
+    "wisdom": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire/Sunlight"
+      ],
+      "modifier": 2
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 2
+     }
+    }
+   },
+   "initiative": {
+    "disadvantage_in_sunlight": [
+     "monsters.vampires.vampire/Sunlight"
+    ],
+    "modifier": 14,
+    "needs_a_sunlight_call": true
+   },
+   "own_attack_entries_on_roster": [],
+   "saving_throws": {
+    "in_sunlight": {
+     "detail": "[unsupported_capability] monsters.vampires.vampire/Legendary Resistance (a save override) can change this save and is not executable here",
+     "refused": "unsupported_capability"
+    },
+    "no_finding": {
+     "detail": "[unsupported_capability] monsters.vampires.vampire/Legendary Resistance (a save override) can change this save and is not executable here",
+     "refused": "unsupported_capability"
+    },
+    "not_in_sunlight": {
+     "detail": "[unsupported_capability] monsters.vampires.vampire/Legendary Resistance (a save override) can change this save and is not executable here",
+     "refused": "unsupported_capability"
+    }
+   }
+  },
+  "changed": [
+   "contest_checks",
+   "initiative"
+  ]
+ },
+ "monsters.vampires.vampire_spawn": {
+  "c11": {
+   "attacked": {
+    "advantage": [],
+    "disadvantage": []
+   },
+   "contest_checks": {
+    "charisma": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 1
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 1
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 1
+     }
+    },
+    "constitution": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     }
+    },
+    "dexterity": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     }
+    },
+    "intelligence": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     }
+    },
+    "strength": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     }
+    },
+    "wisdom": {
+     "in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     },
+     "no_finding": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     }
+    }
+   },
+   "initiative": {
+    "disadvantage_in_sunlight": [],
+    "modifier": 3,
+    "needs_a_sunlight_call": false
+   },
+   "own_attack_entries_on_roster": [],
+   "saving_throws": {
+    "in_sunlight": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    },
+    "no_finding": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    },
+    "not_in_sunlight": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    }
+   }
+  },
+  "c12": {
+   "attacked": {
+    "advantage": [],
+    "disadvantage": []
+   },
+   "contest_checks": {
+    "charisma": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire_spawn/Sunlight"
+      ],
+      "modifier": 1
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 1
+     }
+    },
+    "constitution": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire_spawn/Sunlight"
+      ],
+      "modifier": 3
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     }
+    },
+    "dexterity": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire_spawn/Sunlight"
+      ],
+      "modifier": 3
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     }
+    },
+    "intelligence": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire_spawn/Sunlight"
+      ],
+      "modifier": 0
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     }
+    },
+    "strength": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire_spawn/Sunlight"
+      ],
+      "modifier": 3
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 3
+     }
+    },
+    "wisdom": {
+     "in_sunlight": {
+      "disadvantage_sources": [
+       "monsters.vampires.vampire_spawn/Sunlight"
+      ],
+      "modifier": 0
+     },
+     "no_finding": {
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "refused": "missing_state"
+     },
+     "not_in_sunlight": {
+      "disadvantage_sources": [],
+      "modifier": 0
+     }
+    }
+   },
+   "initiative": {
+    "disadvantage_in_sunlight": [
+     "monsters.vampires.vampire_spawn/Sunlight"
+    ],
+    "modifier": 3,
+    "needs_a_sunlight_call": true
+   },
+   "own_attack_entries_on_roster": [],
+   "saving_throws": {
+    "in_sunlight": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    },
+    "no_finding": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    },
+    "not_in_sunlight": {
+     "disadvantage_sources": [],
+     "expression": "1d20"
+    }
+   }
+  },
+  "changed": [
+   "contest_checks",
+   "initiative"
+  ]
+ }
+}
