@@ -225,15 +225,16 @@ EXTRACT_TOOL_SPEC: dict[str, Any] = {
 
 def spatial_tool_spec() -> dict[str, Any]:
     """:data:`EXTRACT_TOOL_SPEC` with a ``spatial`` array for what the prose
-    establishes about places (issue #211 M3), for RPG Mode with the scene
-    map on. Each report's schema is inlined, with no references, so every
-    provider reads it alike."""
+    establishes about places (issue #211 M3), for RPG and Branching Modes
+    with the scene map on (M4). Each report's schema is inlined, with no
+    references, so every provider reads it alike."""
     from afterworlds.models.spatial_narration import (  # noqa: PLC0415
         CreatureReport,
         DoorReport,
         EnterPlace,
         GoneReport,
         LedgeReport,
+        PitReport,
         RoomReport,
         StateReport,
         ThingReport,
@@ -246,6 +247,7 @@ def spatial_tool_spec() -> dict[str, Any]:
         DoorReport,
         ThingReport,
         LedgeReport,
+        PitReport,
         CreatureReport,
         StateReport,
         GoneReport,

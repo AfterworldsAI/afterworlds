@@ -581,21 +581,24 @@ export default function StoryView({
             </button>
           </p>
         )}
-        {story.mode === "rpg" && story.status !== "setup" && (
-          // Issue #211: the map is display only. A drawn route goes with the
-          // Turn; the words in the draft, if any, go with it.
-          <MapView
-            storyId={storyId}
-            refreshKey={setupRefresh}
-            disabled={inFlight}
-            onSendMove={(path) => submitTurn(draft.trim() || "I move.", path)}
-            routeChoice={
-              pending?.pending_decision?.options.flatMap((o) =>
-                o.route ? [o.route] : [],
-              ) ?? []
-            }
-          />
-        )}
+        {(story.mode === "rpg" || story.mode === "branching") &&
+          story.status !== "setup" && (
+            // Issue #211: the map is display only. A drawn route goes with the
+            // Turn; the words in the draft, if any, go with it. A Branching
+            // story (M4) keeps the same map with nothing to draw: the server
+            // sends no reachable squares without a character sheet.
+            <MapView
+              storyId={storyId}
+              refreshKey={setupRefresh}
+              disabled={inFlight}
+              onSendMove={(path) => submitTurn(draft.trim() || "I move.", path)}
+              routeChoice={
+                pending?.pending_decision?.options.flatMap((o) =>
+                  o.route ? [o.route] : [],
+                ) ?? []
+              }
+            />
+          )}
         <form
           onSubmit={(e) => {
             e.preventDefault();

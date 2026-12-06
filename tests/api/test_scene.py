@@ -198,3 +198,18 @@ def test_a_branching_story_takes_no_route(client: Any) -> None:
     )
     assert resp.status_code == 422
     assert stub.calls == []
+
+
+def test_a_branching_story_shows_its_map_with_nothing_to_draw(client: Any) -> None:
+    """Issue #211 M4: a Branching story keeps the same map, view only. With
+    no character sheet there is no mover, so no reachable squares."""
+    resp = client.post("/api/stories", json={"title": "B", "mode": "branching"})
+    story = str(resp.json()["story_id"])
+    assert client.get(f"/api/stories/{story}/scene").status_code == 404
+    _seed_scene(client, story)
+    before = _revision_count(client)
+    body = client.get(f"/api/stories/{story}/scene").json()
+    assert body["label"] == fixture.LABEL
+    assert body["allowance"] is None
+    assert fixture.HIDDEN_PIT not in str(body["snapshot"])
+    assert _revision_count(client) == before

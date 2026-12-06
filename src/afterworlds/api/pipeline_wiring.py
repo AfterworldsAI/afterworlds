@@ -340,14 +340,18 @@ def _make_narration_recorder(
     """Issue #211 M3: places the narration establishes, recorded with the
     Turn. The party token for a place entered for the first time names the
     story's character (``character:<sheet id>``), as the per-Turn consult
-    finds it."""
+    finds it; in a Branching story (M4), the Sojourner (``party:<story>``)."""
 
     def party_for(story_id: UUID) -> PartyMember | None:
         session = session_factory()
         try:
             state = get_rpg_session_state_by_story(session, story_id)
             if state is None:
-                return None
+                # A Branching story has no character sheet (M4): the party
+                # is the Sojourner's own presence in the story.
+                if get_branching_session_state_by_story(session, story_id) is None:
+                    return None
+                return PartyMember(ref=f"party:{story_id}", label="You")
             stored = get_character(session, state.character_sheet_id)
             if stored is None:
                 return None

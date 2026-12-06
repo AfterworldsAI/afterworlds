@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PlayerRoute, SceneView } from "./api/client";
 import scene from "./fixtures/millYardScene.json";
+import cave from "./fixtures/sunkenCaveScene.json";
 import MapView from "./MapView";
 
 const view = scene as unknown as SceneView;
@@ -104,6 +105,32 @@ describe("MapView (issue #211)", () => {
     );
     expect(await screen.findByRole("img")).toBeInTheDocument();
     expect(mocks.getScene).toHaveBeenCalledTimes(2);
+  });
+
+  it("a Branching story's sketched rooms show in words, with nothing to draw", async () => {
+    // The scene a real Branching story leaves (issue #211 M4): its rooms are
+    // only described, so the paper shows their outlines and the words say
+    // what the story told of each.
+    mocks.getScene.mockResolvedValue(cave as unknown as SceneView);
+    localStorage.setItem("afterworlds:map-auto-open", "true");
+    const { container } = render(
+      <MapView
+        storyId="s"
+        refreshKey={0}
+        disabled={false}
+        onSendMove={vi.fn()}
+      />,
+    );
+    await screen.findByRole("img");
+    const told = screen.getByLabelText("What the story has told of");
+    expect(told).toHaveTextContent("cave floor");
+    expect(told).toHaveTextContent("You are here");
+    expect(told).toHaveTextContent("sinkhole: a pit 10 ft across, 20 ft deep");
+    expect(told).toHaveTextContent("rope, beside high ledge");
+    expect(
+      container.querySelector('[data-sketch="cave-mouth"]'),
+    ).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Send move" })).toBeNull();
   });
 
   it("shades reachable squares and hides nothing it wasn't sent", async () => {

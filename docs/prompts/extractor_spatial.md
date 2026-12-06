@@ -1,6 +1,6 @@
-# Extractor — Places on the Scene Map (RPG Mode, issue #211 M3)
+# Extractor — Places on the Scene Map (RPG and Branching Modes, issue #211 M3 and M4)
 
-Version: 1 (2026-12-06)
+Version: 2 (2026-12-06): Branching Mode stories use it too; adds `pit`.
 
 This addendum applies only when the `propose_canon_updates` tool has a `spatial`
 array. Report there what the Writer's prose establishes about places, so Sojourn
@@ -18,6 +18,7 @@ give: leave a field out and Sojourn fills the unstated rest itself.
 | `door` | A door, gate or doorway in a room's wall. `wall` when stated; `leads_to` the room beyond, when stated; `state` (open, closed, locked, broken) when stated. |
 | `thing` | Furniture or an object with a place: a table, a pillar, a rope. `beside` what it stands next to, when stated. |
 | `ledge` | A raised part of a room (ledge, dais, stage, balcony, platform) with its height in feet as stated. `wall` when stated. |
+| `pit` | A pit, shaft or hole in a room's floor. `width_ft` and `depth_ft` only when stated. |
 | `creature` | A creature the prose puts in a room, with `near` and whether it is hostile. Its position only. |
 | `state` | A door is opened, shut, locked or broken this beat. |
 | `gone` | A thing or creature is no longer there (taken, destroyed, left). |
