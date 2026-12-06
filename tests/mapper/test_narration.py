@@ -534,3 +534,144 @@ def test_two_doors_can_join_the_same_rooms() -> None:
     assert east_line is not None and west_line is not None
     assert east_line.edge is not None and west_line.edge is not None
     assert east_line.edge != west_line.edge
+
+
+def _keep(raw: list[dict[str, Any]], snap: Snapshot | None = None) -> Translation:
+    return translate(
+        snap or blank_snapshot(1, 1),
+        _reports(raw),
+        revision=0,
+        seed=SEED,
+        party=KAEL,
+    )
+
+
+HALL_AND_STORE: list[dict[str, Any]] = [
+    {"kind": "enter", "place": "keep", "room": "Hall"},
+    {"kind": "room", "name": "Hall"},
+    {"kind": "room", "name": "Store", "beside": "Hall", "side": "north"},
+    {"kind": "creature", "name": "guard", "room": "Hall"},
+]
+
+
+def test_a_thing_beside_a_creature_stays_beside_it_when_drawn() -> None:
+    # The guard first; a later Turn ties a rope beside it.
+    hall = _keep(
+        [{"kind": "thing", "name": "rope", "room": "Hall", "beside": "guard"}],
+        _keep(HALL_AND_STORE).snapshot,
+    ).snapshot
+    rels = {(r.subject, r.relation, r.object) for r in hall.coarse.relations}
+    assert ("rope", "beside", "guard") in rels
+    for seed in range(8):
+        refined, _, reasons = refine_attempts(
+            hall,
+            RefineArea(base_revision=0, area="hall", seed_placements=True),
+            seed=seed,
+        )
+        assert refined is not None, reasons
+        guard, rope = refined.token("guard"), refined.feature("rope")
+        assert guard is not None and guard.square is not None
+        assert rope is not None and rope.squares
+        assert any(
+            max(abs(guard.square[0] - c), abs(guard.square[1] - r)) <= 1
+            for c, r in rope.squares
+        ), seed
+
+
+def test_a_creature_told_of_again_somewhere_else_moves_there() -> None:
+    hall = _keep(HALL_AND_STORE).snapshot
+    zones = {z.zone_id: z.area_id for z in hall.coarse.zones}
+    [at] = [p for p in hall.coarse.placements if p.token_id == "guard"]
+    assert zones[at.zone_id] == "hall"
+    moved = _keep([{"kind": "creature", "name": "guard", "room": "Store"}], hall)
+    assert moved.refused == []
+    after = moved.snapshot
+    zones = {z.zone_id: z.area_id for z in after.coarse.zones}
+    [at] = [p for p in after.coarse.placements if p.token_id == "guard"]
+    assert zones[at.zone_id] == "store"
+    # Told again where it already is: nothing changes.
+    again = _keep([{"kind": "creature", "name": "guard", "room": "Store"}], after)
+    assert again.updates == [] and again.snapshot == after
+
+
+def test_a_creature_told_of_again_after_the_room_is_drawn_moves_on_the_grid() -> None:
+    raw = [*HALL_AND_STORE, {"kind": "thing", "name": "chest", "room": "Hall"}]
+    hall = _keep(raw).snapshot
+    refined, _, reasons = refine_attempts(
+        hall, RefineArea(base_revision=0, area="hall", seed_placements=True), seed=SEED
+    )
+    assert refined is not None, reasons
+    moved = _keep(
+        [{"kind": "creature", "name": "guard", "room": "Hall", "near": "chest"}],
+        refined,
+    )
+    assert moved.refused == []
+    guard, chest = moved.snapshot.token("guard"), moved.snapshot.feature("chest")
+    assert guard is not None and guard.square is not None and chest is not None
+    assert any(
+        max(abs(guard.square[0] - c), abs(guard.square[1] - r)) <= 1
+        for c, r in chest.squares
+    )
+
+
+def test_narration_never_moves_the_party() -> None:
+    hall = _keep(HALL_AND_STORE).snapshot
+    out = _keep([{"kind": "creature", "name": "Kael", "room": "Store"}], hall)
+    assert out.updates == [] and len(out.refused) == 1
+    assert "by the rules" in out.refused[0]
+
+
+def test_a_thing_told_of_again_somewhere_else_moves_there() -> None:
+    hall = _keep(
+        [{"kind": "thing", "name": "chest", "room": "Hall", "what": "chest"}],
+        _keep(HALL_AND_STORE).snapshot,
+    ).snapshot
+
+    def inside(snap: Any) -> set[str]:
+        return {
+            r.object
+            for r in snap.coarse.relations
+            if r.relation == "inside" and r.subject == "chest"
+        }
+
+    assert inside(hall) == {"hall"}
+    moved = _keep(
+        [{"kind": "thing", "name": "chest", "room": "Store", "what": "chest"}], hall
+    )
+    assert moved.refused == []
+    assert inside(moved.snapshot) == {"store"}
+    again = _keep(
+        [{"kind": "thing", "name": "chest", "room": "Store", "what": "chest"}],
+        moved.snapshot,
+    )
+    assert again.updates == [] and again.snapshot == moved.snapshot
+
+
+def test_a_thing_told_of_again_after_the_room_is_drawn_moves_on_the_grid() -> None:
+    raw = [*HALL_AND_STORE, {"kind": "thing", "name": "chest", "room": "Hall"}]
+    hall = _keep(raw).snapshot
+    refined, _, reasons = refine_attempts(
+        hall, RefineArea(base_revision=0, area="hall", seed_placements=True), seed=SEED
+    )
+    assert refined is not None, reasons
+    moved = _keep(
+        [{"kind": "thing", "name": "chest", "room": "Hall", "beside": "guard"}],
+        refined,
+    )
+    assert moved.refused == []
+    chest, guard = moved.snapshot.feature("chest"), moved.snapshot.token("guard")
+    assert chest is not None and chest.squares and guard is not None
+    assert any(
+        max(abs(sq[0] - guard.square[0]), abs(sq[1] - guard.square[1])) == 1  # type: ignore[index]
+        for sq in chest.squares
+    )
+
+
+def test_a_door_told_of_again_elsewhere_stays_in_its_wall() -> None:
+    raw = [
+        *HALL_AND_STORE,
+        {"kind": "door", "name": "oak door", "room": "Hall", "leads_to": "Store"},
+    ]
+    hall = _keep(raw).snapshot
+    again = _keep([{"kind": "thing", "name": "oak door", "room": "Store"}], hall)
+    assert again.updates == [] and again.snapshot == hall

@@ -22,6 +22,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 from afterworlds.mapper.models import (
+    DOOR_KINDS,
     AddArea,
     AddFeature,
     AddLevel,
@@ -42,7 +43,7 @@ from afterworlds.mapper.models import (
     Token,
     Zone,
 )
-from afterworlds.mapper.refine import RefinementFailed, area_seed, settle
+from afterworlds.mapper.refine import RefinementFailed, _beside, area_seed, settle
 from afterworlds.mapper.updates import UpdateRefused, apply_all
 from afterworlds.mapper.views import STORY_REF
 from afterworlds.models.spatial_narration import (
@@ -452,7 +453,9 @@ class _Work:
         self.add_feature(feature, room, relations, r.name)
 
     def thing(self, r: ThingReport) -> None:
-        if self.find(r.name) is not None:
+        found = self.find(r.name)
+        if found is not None:
+            self.thing_moved(found, r)
             return
         room = self.ensure_room(r.room)
         thing_id = self.fresh_id(r.name)
@@ -471,8 +474,67 @@ class _Work:
             relations.append(Relation(subject=thing_id, relation="beside", object=near))
         self.add_feature(feature, room, relations, r.name)
 
+    def thing_moved(self, thing_id: str, r: ThingReport) -> None:
+        """A thing the story already placed, told of again: where the story
+        now puts it, when that differs from where the map has it. A door or
+        anything set in a wall stays where it is."""
+        f = self.snap.feature(thing_id)
+        if f is None or f.edge is not None or f.kind in DOOR_KINDS:
+            return  # the name is a room's, a door's or a creature's
+        if self.thing_is_at(f, r):
+            return
+        room = self.ensure_room(r.room)
+        relations = [Relation(subject=thing_id, relation="inside", object=room.area_id)]
+        near = self.near_in(room, r.beside) if r.beside else None
+        if near is not None and near != thing_id:
+            relations.append(Relation(subject=thing_id, relation="beside", object=near))
+        before, done = self.out.snapshot, len(self.out.updates)
+        try:
+            self._take(
+                [RemoveFeature(base_revision=self.revision, feature_id=thing_id)],
+                r.name,
+            )
+            self.add_feature(
+                f.model_copy(update={"squares": ()}), room, relations, r.name
+            )
+        except _Dropped:
+            # Kept where it was: the move and its removal go together.
+            self.out.snapshot = before
+            del self.out.updates[done:]
+            raise
+
+    def thing_is_at(self, f: Feature, r: ThingReport) -> bool:
+        """Whether the map already has *f* where *r* puts it: in its room,
+        and beside what the report names, if anything."""
+        room = self.area_of(r.room)
+        if room is None:
+            return False
+        near = self.near_in(room, r.beside) if r.beside else None
+        if f.squares:
+            if not all(room.contains(sq) for sq in f.squares):
+                return False
+            return near is None or any(_beside(self.snap, sq, near) for sq in f.squares)
+        rels = self.snap.coarse.relations
+        inside = any(
+            rel.relation == "inside"
+            and rel.subject == f.feature_id
+            and rel.object == room.area_id
+            for rel in rels
+        )
+        return inside and (
+            near is None
+            or any(
+                rel.relation == "beside"
+                and rel.subject == f.feature_id
+                and rel.object == near
+                for rel in rels
+            )
+        )
+
     def creature(self, r: CreatureReport) -> None:
-        if self.find(r.name) is not None:
+        found = self.find(r.name)
+        if found is not None:
+            self.moved(found, r)
             return
         room = self.ensure_room(r.room)
         token_id = self.fresh_id(r.name)
@@ -484,6 +546,67 @@ class _Work:
             label=r.name,
         )
         self.place(token, room, near=r.near, what=r.name)
+
+    def moved(self, token_id: str, r: CreatureReport) -> None:
+        """A creature the story already placed, told of again: where the
+        story now puts it, when that differs from where the map has it. Only
+        a creature the story itself placed moves this way; the party's and
+        the game's own creatures move by the rules."""
+        token = self.snap.token(token_id)
+        if token is None:
+            return  # the name is a room's or a thing's: not this creature
+        if not token.ref.startswith(STORY_REF):
+            if self.is_at(token, r):
+                return
+            raise _Dropped(f"{r.name}: moves by the rules, not by narration")
+        if self.is_at(token, r):
+            return
+        room = self.ensure_room(r.room)
+        before, done = self.out.snapshot, len(self.out.updates)
+        try:
+            self._take(
+                [RemoveToken(base_revision=self.revision, token_id=token_id)], r.name
+            )
+            self.place(
+                token.model_copy(update={"square": None}),
+                room,
+                near=r.near,
+                what=r.name,
+            )
+        except _Dropped:
+            # Kept where it was: the move and its removal go together.
+            self.out.snapshot = before
+            del self.out.updates[done:]
+            raise
+
+    def is_at(self, token: Token, r: CreatureReport) -> bool:
+        """Whether the map already has *token* where *r* puts it: in its
+        room, and beside what it is near when the report names something."""
+        room = self.area_of(r.room)
+        if room is None:
+            return False
+        near = self.near_in(room, r.near) if r.near else None
+        if token.square is not None:
+            if not room.contains(token.square):
+                return False
+            return near is None or _beside(self.snap, token.square, near)
+        coarse = self.snap.coarse
+        zones = {z.zone_id: z.area_id for z in coarse.zones}
+        placement = next(
+            (p for p in coarse.placements if p.token_id == token.token_id), None
+        )
+        if placement is None or zones.get(placement.zone_id) != room.area_id:
+            return False
+        return (
+            near is None
+            or placement.at == near
+            or any(
+                rel.relation == "beside"
+                and rel.subject == token.token_id
+                and rel.object == near
+                for rel in coarse.relations
+            )
+        )
 
     def state(self, r: StateReport) -> None:
         thing = self.find(r.thing)

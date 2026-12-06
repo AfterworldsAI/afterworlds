@@ -326,6 +326,13 @@ def _seeded_placements(
             for a, b in besides
             if b == p.token_id and a in out and staged.token(a) is not None
         ]
+        # A thing or ledge seeded beside it first, while it had no square,
+        # holds it the other way (a rope beside the guard).
+        near += [
+            a
+            for a, b in besides
+            if b == p.token_id and staged.token(a) is None and _placed(staged, a)
+        ]
         squares = area.squares()
         order = sorted(squares, key=lambda s: (rng.randint(0, 1 << 30), s))
         for sq in order:
@@ -440,6 +447,19 @@ def _check_coarse(
             if placed_here and not _beside(after, t.square, rel.object):  # type: ignore[union-attr,arg-type]
                 raise RefinementFailed(
                     f"{rel.subject} would no longer be beside {rel.object}"
+                )
+            # A thing beside a creature placed here: some square of the thing
+            # is beside it (beside holds both ways).
+            f = after.feature(rel.subject)
+            if (
+                f is not None
+                and f.squares
+                and rel.object in placed
+                and not any(_beside(after, sq, rel.object) for sq in f.squares)
+            ):
+                raise RefinementFailed(
+                    f"{f.label or f.feature_id} would no longer be beside"
+                    f" {rel.object}"
                 )
 
 
