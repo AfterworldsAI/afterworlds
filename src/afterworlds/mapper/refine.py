@@ -73,7 +73,9 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
     if c0 < 0 or r0 < 0 or c0 + w > snap.width or r0 + h > snap.height:
         raise RefinementFailed("the map would exceed its bounds")
     setting = u.setting or area.setting
-    if u.seed_placements:
+    if u.seed_placements or any(
+        not p.squares and p.area_id == area.area_id for p in snap.pits
+    ):
         # Things the story named here but nothing laid out (a door in a
         # wall, a ledge, a rope at the ledge) get seeded squares first, so
         # every later step treats them as fixed (issue #211 M3).
@@ -600,7 +602,61 @@ def _seeded_features(
             raise RefinementFailed(
                 f"{f.label or f.feature_id} has no room in {area.label}"
             )
-    return snap.model_copy(update={"features": tuple(features)})
+    snap = snap.model_copy(update={"features": tuple(features)})
+    for f in features:
+        taken |= set(f.squares)
+
+    # 4. Pits the story named here (issue #211 M4): dug inside the room,
+    # clear of its walls, off anything already placed.
+    return _dug_pits(snap, area, taken | solid, rng)
+
+
+def _pit_shape(width_ft: int, *, indoors: bool) -> list[Square]:
+    """The squares, from (0, 0), of a pit *width_ft* across: a square
+    indoors, a rough circle outdoors (Owner rule, Nov 24)."""
+    n = max(1, width_ft // 5)
+    block = [(c, r) for r in range(n) for c in range(n)]
+    if indoors or n < 3:
+        return block
+    mid = (n - 1) / 2
+    return [(c, r) for c, r in block if (c - mid) ** 2 + (r - mid) ** 2 <= (n / 2) ** 2]
+
+
+def _dug_pits(
+    snap: Snapshot, area: Area, avoid: set[Square], rng: tcod.random.Random
+) -> Snapshot:
+    pits = list(snap.pits)
+    rows = [list(r) for r in snap.terrain]
+    c0, r0, w, h = area.bounds
+    for i, pit in enumerate(pits):
+        if pit.squares or pit.area_id != area.area_id:
+            continue
+        shape = _pit_shape(pit.width_ft, indoors=area.indoors)
+        span = max(max(c for c, _ in shape), max(r for _, r in shape)) + 1
+        # A square's ring of floor around it, so a door or the way across
+        # the room is never dug away.
+        corners = [
+            (c, r)
+            for r in range(r0 + 1, r0 + h - span)
+            for c in range(c0 + 1, c0 + w - span)
+        ]
+        order = sorted(corners, key=lambda q: (rng.randint(0, 1 << 30), q))
+        for c, r in order:
+            squares = [(c + dc, r + dr) for dc, dr in shape]
+            if any(sq in avoid or rows[sq[1]][sq[0]] == "#" for sq in squares):
+                continue
+            pits[i] = pit.model_copy(update={"squares": tuple(squares)})
+            avoid |= set(squares)
+            for sc, sr in squares:
+                rows[sr][sc] = "_"
+            break
+        else:
+            raise RefinementFailed(
+                f"{pit.label or pit.pit_id} has no room in {area.label}"
+            )
+    return snap.model_copy(
+        update={"pits": tuple(pits), "terrain": tuple("".join(r) for r in rows)}
+    )
 
 
 def _placed(snap: Snapshot, thing: str) -> bool:

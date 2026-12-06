@@ -422,7 +422,58 @@ entry the Planner and Writer already share.
 
 **Known limits, deliberately left:** on return, the party's token stays on the square where it was
 left; a departure the story doesn't name a destination for leaves the last place active; Branching
-Mode is not asked yet, though the Owner has said Branching can have every RPG feature.
+Mode is not asked yet, though the Owner has said Branching can have every RPG feature (see
+Decision 13).
+
+---
+
+## Decision 13: Branching Mode keeps the same map
+
+> **Status: Proposed (2026-12-06), for the mapper's M4 (#211, acceptance 17).** Awaits the Owner.
+> Decisions 1 to 12 are unchanged; Decision 12's rules hold for Branching except as stated here.
+
+**Context:** #211's M4 asks that a Branching story keep the same map as an RPG story. The Owner has
+said Branching Mode can have every feature RPG Mode has (creatures, combat, pits, ledges, light);
+only adjudication differs: the story's judgment, based on what makes the story interesting and the
+character's established abilities, never dice. Decision 12 recorded places from narration in RPG
+Mode only, and the scene view, the per-Turn scene read and the party token were RPG-only.
+
+**Decision:** Branching uses the same record, the same reports and the same view; the mapper still
+only records.
+
+- **Same reports.** On a Branching Turn with the recorder wired, the Extractor gets the same
+  `spatial` array and the same places addendum (now version 2, titled for both modes), and the
+  reports are recorded exactly as Decision 12 says, in the Turn's transaction.
+- **Same scene for every pass.** Before the narrative passes, the active place's player-visible text
+  view is added to the pass-forward ledger as `spatial_scene`, as RPG's consult does. It is a plain
+  read: no model call, no move pricing, no dice, nothing staged. What happens in the scene is the
+  Planner's and Writer's judgment; the map records what the narration then says.
+- **The party is the Sojourner.** A Branching story has no character sheet, so the party token is
+  `party:<story id>`, labelled "You". Narration never moves it within a room (Decision 12).
+- **View only.** The scene view serves Branching stories. With no character sheet there is no mover,
+  so the view offers no reachable squares and the Sojourner draws nothing; a drawn route is still
+  refused for anything but an RPG story.
+- **Pits from narration (both modes).** A new `pit` report names a pit in a room. Its size is the
+  story's, or 10 ft across and 10 ft deep when unstated (Owner, 2026-11-24). It is
+  recorded coarse; when its room is laid out, it is dug inside the room, clear of the walls by a
+  square, square-shaped indoors and a rough circle outdoors. A room too small for it stays coarse.
+  A pit named after its room was drawn is dug on seeded free floor. A told-of pit is never hidden:
+  the party knows of it.
+
+**Planner output contract:** unchanged (acceptance 18). The Planner reads the scene; it sends the
+mapper nothing new.
+
+**Stable prefix:** unchanged; the scene text is a pass-forward entry, after the prefix.
+
+**Open for the Owner (not decided here):**
+
+1. *Per-branch history.* A place's revisions are linear, each recorded against the Turn's node. Today
+   a Branching story has one node and no way to go back and choose again (ADR-016 Decision 6 defers
+   branch traversal), so "a door open on one branch and closed on another" cannot arise in play yet.
+   Either the record grows branches now, ready for traversal, or it waits for traversal.
+2. *Spotting hidden pits.* A pit the story tells of is known. A pit hidden on a map supplied in
+   advance needs a design for who knows hidden things in Branching and how the story's judgment that
+   the Sojourner spotted one reaches the record.
 
 ---
 
@@ -455,3 +506,5 @@ Mode is not asked yet, though the Owner has said Branching can have every RPG fe
   `docs/prompts/extractor_spatial.md`, `mapper/narration.py` and
   `pipeline/rpg/spatial_narration.py` added; `store.begin_scene` can open a place's record without
   making it active, and `store.place_record` reads one place's record
+- (Decision 13) `PitReport` and the mapper's `AddPit` update added; a `Pit` may be coarse (no squares,
+  held to an area); `NarrationRecorder.scene_text` added; the places addendum is version 2

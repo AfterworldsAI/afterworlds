@@ -1282,3 +1282,24 @@ describe("StoryView route choice (issue #211, ADR-015b 15b-47)", () => {
     );
   });
 });
+
+describe("StoryView map in a Branching story (issue #211 M4)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.getStory.mockResolvedValue({ ...baseStory, mode: "branching" });
+    mocks.getLatestTranscript.mockResolvedValue([]);
+    mocks.getVisibleState.mockResolvedValue(branchingVisibleState());
+    mocks.getSetupState.mockResolvedValue(null);
+    mocks.getPendingInteraction.mockResolvedValue(null);
+    mocks.getScene.mockResolvedValue({ ...scene, allowance: null } as never);
+  });
+
+  it("shows the same map, with nothing to draw a move on", async () => {
+    render(<StoryView storyId={baseStory.story_id} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show map" }));
+    expect(screen.getByRole("img", { name: /map of/i })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /send move/i }),
+    ).not.toBeInTheDocument();
+  });
+});

@@ -2151,6 +2151,7 @@ def test_spatial_tool_spec_lists_every_report_flat() -> None:
         "door",
         "thing",
         "ledge",
+        "pit",
         "creature",
         "state",
         "gone",

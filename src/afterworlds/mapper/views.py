@@ -79,7 +79,9 @@ def player_snapshot(
             for c, r in p.squares:
                 if (c, r) in known:
                     terrain[r][c] = p.disguise
-        elif any(s in known for s in p.squares):
+        elif any(s in known for s in p.squares) or not p.squares:
+            # A pit with no squares yet is one the story told of (issue
+            # #211 M4): known at the story's precision.
             pits.append(p)
 
     def touches_known(a: Square, b: Square) -> bool:
@@ -258,8 +260,15 @@ def text_view(player: Snapshot, *, label: str) -> str:
                 f"{name}: {lv.kind} {lv.height_ft} ft up, in {lv.area_id}{wall}"
             )
     for p in player.pits:
-        at = ", ".join(coords.label(s) for s in p.squares)
-        lines.append(f"pit {p.pit_id} at {at}, {p.depth_ft} ft deep")
+        if p.squares:
+            at = ", ".join(coords.label(s) for s in p.squares)
+            lines.append(f"pit {p.pit_id} at {at}, {p.depth_ft} ft deep")
+        else:
+            # Named by the story, not yet dug (issue #211 M4).
+            lines.append(
+                f"pit {p.pit_id} ({p.label or p.pit_id}) in {p.area_id},"
+                f" {p.width_ft} ft across, {p.depth_ft} ft deep"
+            )
     party = [t for t in player.tokens if t.side == PARTY and t.square is not None]
     for viewer in party:
         assert viewer.square is not None

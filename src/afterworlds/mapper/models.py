@@ -111,14 +111,29 @@ class Feature(_Frozen):
 
 
 class Pit(_Frozen):
+    """A pit. One the story has named but nothing has laid out yet has no
+    squares: it is coarse, held to ``area_id``, and refining that area digs
+    it ``width_ft`` across (issue #211 M4)."""
+
     pit_id: str = Field(min_length=1)
-    squares: tuple[Square, ...] = Field(min_length=1)
+    squares: tuple[Square, ...] = ()
     #: Required (Owner decision, Nov 25).
     depth_ft: int = Field(gt=0)
     hidden: bool = False
     #: What a hidden pit's squares look like from above.
     disguise: Literal[".", ","] = "."
     trap_id: str | None = None
+    label: str = ""
+    area_id: str | None = None
+    #: Across, for a pit not yet laid out: 10 ft by default, as the Owner
+    #: set for a pit of unstated size (Nov 24).
+    width_ft: int = Field(default=10, ge=5, le=60)
+
+    @model_validator(mode="after")
+    def _placed_somewhere(self) -> Pit:
+        if not self.squares and self.area_id is None:
+            raise ValueError("a pit without squares names the area it is in")
+        return self
 
 
 Side = Literal["north", "south", "east", "west"]
@@ -370,6 +385,11 @@ class AddLevel(_Update):
     level: Level
 
 
+class AddPit(_Update):
+    op: Literal["add_pit"] = "add_pit"
+    pit: Pit
+
+
 class SetZone(_Update):
     op: Literal["set_zone"] = "set_zone"
     zone: Zone
@@ -478,6 +498,7 @@ class MarkExplored(_Update):
 SpatialUpdate = Annotated[
     AddArea
     | AddLevel
+    | AddPit
     | SetZone
     | Relate
     | PlaceCoarse

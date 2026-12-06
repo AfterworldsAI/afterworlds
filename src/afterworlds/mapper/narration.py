@@ -28,10 +28,12 @@ from afterworlds.mapper.models import (
     AddArea,
     AddFeature,
     AddLevel,
+    AddPit,
     Area,
     CoarsePlacement,
     Feature,
     Level,
+    Pit,
     PlaceCoarse,
     PlaceToken,
     Relate,
@@ -54,6 +56,7 @@ from afterworlds.models.spatial_narration import (
     EnterPlace,
     GoneReport,
     LedgeReport,
+    PitReport,
     RoomReport,
     SpatialReport,
     StateReport,
@@ -82,6 +85,7 @@ _ORDER = (
     RoomReport,
     EnterPlace,
     LedgeReport,
+    PitReport,
     DoorReport,
     ThingReport,
     CreatureReport,
@@ -149,6 +153,8 @@ def translate(
                 work.room(report)
             elif isinstance(report, LedgeReport):
                 work.ledge(report)
+            elif isinstance(report, PitReport):
+                work.pit(report)
             elif isinstance(report, DoorReport):
                 work.door(report)
             elif isinstance(report, ThingReport):
@@ -262,6 +268,7 @@ class _Work:
             *((a.area_id, a.label) for a in snap.areas),
             *((f.feature_id, f.label) for f in snap.features),
             *((lv.level_id, lv.label) for lv in snap.levels),
+            *((p.pit_id, p.label) for p in snap.pits),
             *((t.token_id, t.label) for t in snap.tokens),
         ]
         for thing_id, label in labelled:
@@ -504,6 +511,26 @@ class _Work:
         if room.level == "gridded":
             level = self.settled_level(level, room)
         self._take([AddLevel(base_revision=self.revision, level=level)], r.name)
+
+    def pit(self, r: PitReport) -> None:
+        if self.find(r.name) is not None:
+            return
+        room = self.ensure_room(r.room)
+        pit = Pit(
+            pit_id=self.fresh_id(r.name),
+            depth_ft=r.depth_ft,
+            label=r.name,
+            area_id=room.area_id,
+            width_ft=r.width_ft,
+        )
+        if room.level == "gridded":
+            probe = self.snap.model_copy(update={"pits": (*self.snap.pits, pit)})
+            pit = next(
+                p
+                for p in self.settled(probe, room, pit.pit_id).pits
+                if p.pit_id == pit.pit_id
+            )
+        self._take([AddPit(base_revision=self.revision, pit=pit)], r.name)
 
     def door(self, r: DoorReport) -> None:
         existing = self.find(r.name)
