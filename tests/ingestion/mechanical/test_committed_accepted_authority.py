@@ -49,6 +49,7 @@ from tests.ingestion.mechanical.test_oracle_succession import (
     _ACCEPTED_C8_PROPOSALS,
     _ACCEPTED_C9_PROPOSALS,
     _ACCEPTED_C10_PROPOSALS,
+    _ACCEPTED_C11_PROPOSALS,
 )
 
 #: The retired original release, refused rather than resolved.
@@ -67,6 +68,10 @@ G1_PROPOSAL_IDENTITY = (
     "8a8a737b0d1e47410de86bbeca44b66522b46511e078727d20760678943b5345"
 )
 G1_RECEIPT = NOTES / "issue-2b-g1-recording" / "owner-acceptance.json"
+#: The Owner's recorded CRD Issue 15d M1 C11 acceptance receipt.
+C11_RECEIPT = (
+    NOTES.parents[1] / "review-15d-m1" / "recording-c11" / "owner-acceptance.json"
+)
 CONDITIONS_PILOT_PROPOSAL = proposal_path("conditions-pilot")
 ACTIONS_PILOT_PROPOSAL = proposal_path("actions-pilot")
 REFERENCE_CLOSURE_PROPOSAL = proposal_path("reference-closure")
@@ -224,8 +229,19 @@ def test_no_refused_candidate_is_selectable() -> None:
         # The same-release #211 C10 successor: the four proposals the Owner
         # accepted (2026-12-03) with the native C10 creature Speed packet.
         *_ACCEPTED_C10_PROPOSALS.values(),
+        # The same-release CRD Issue 15d M1 C11 successor: the five proposals
+        # the Owner accepted (2026-12-05) with the native C11 packet at
+        # ``e7594a3``.
+        *_ACCEPTED_C11_PROPOSALS.values(),
     }
     assert proposal_identity(load_proposal(G1_PROPOSAL)) == G1_PROPOSAL_IDENTITY
     # The identity is the one the Owner's recorded receipt accepted.
     receipt = json.loads(G1_RECEIPT.read_text("utf-8"))
     assert receipt["accepted_proposal_identity"] == G1_PROPOSAL_IDENTITY
+    # The C11 identities are the ones the Owner's recorded C11 receipt accepted.
+    c11_receipt = json.loads(C11_RECEIPT.read_text("utf-8"))
+    assert c11_receipt["accepted_commit"].startswith("e7594a3")
+    assert {
+        batch: entry["proposal_identity"]
+        for batch, entry in c11_receipt["proposals"].items()
+    } == _ACCEPTED_C11_PROPOSALS

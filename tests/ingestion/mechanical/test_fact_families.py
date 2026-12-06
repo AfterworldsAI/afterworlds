@@ -728,6 +728,27 @@ EXEMPLARS.setdefault(
     ),
 )
 
+#: Schema 24 (CRD Issue 15d M1 C11): the first accepted fact of each family in
+#: the recorded C11 successor. Kobold Warrior, monsters-A-Z.md:10288:
+#: "**Initiative** +2 (12)". Treant, Animate Trees, monsters-A-Z.md:17176: "The
+#: tree takes its turn immediately after the treant on the same Initiative
+#: count, and it obeys the treant."
+EXEMPLARS.setdefault(
+    FactFamily.CREATURE_INITIATIVE,
+    fact_from_payload({"family": "creature_initiative", "modifier": 2, "score": 12}),
+)
+EXEMPLARS.setdefault(
+    FactFamily.CREATED_CREATURE_TURN,
+    fact_from_payload(
+        {
+            "family": "created_creature_turn",
+            "turn": "after_creator",
+            "controlled_while_ridden": False,
+            "independent_after_incapacitated_creator": False,
+        }
+    ),
+)
+
 FAMILY_IDS = [f.value for f in EXEMPLARS]
 
 
