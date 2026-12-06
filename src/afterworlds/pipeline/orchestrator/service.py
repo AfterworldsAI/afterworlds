@@ -2786,6 +2786,8 @@ class OrchestratorService:
                 self._rpg_turn_hold.recheck(session, rpg_sheet)
                 # CRD Issue 15c: every other subject the turn read, too.
                 for subject in adj_result.subjects:
+                    if subject.stored.revision == 0:
+                        continue  # a newcomer, created below (CRD Issue 15d)
                     self._rpg_turn_hold.recheck(session, subject)
                 # And the story its discovery scans' absences rest on.
                 if adj_result.discovery is not None:
@@ -2963,6 +2965,19 @@ class OrchestratorService:
                         branching_pass_result=branching_pass_result,
                     )
             try:
+                # CRD Issue 15d: a newcomer's instance is created with the
+                # event that puts it in the Initiative order, or not at all.
+                from datetime import UTC, datetime
+
+                from afterworlds.pipeline.rpg import encounters
+
+                encounters.admit(
+                    session,
+                    story_id,
+                    adj_result.proposals,
+                    adj_result.subjects,
+                    now=datetime.now(tz=UTC).isoformat(),
+                )
                 self._commit_turn_edges(
                     session,
                     adj_result,

@@ -22,6 +22,7 @@ from afterworlds.ingestion.mechanical.representation import (
     AmmunitionSupplyFact,
     CreatureAttackFact,
     CreatureSaveEffectFact,
+    RecordKind,
 )
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.pipeline.rpg import bystanders, creature_clauses, creature_effects
@@ -225,6 +226,17 @@ def render(
             else None
         ),
         "encounter": _encounter(coordination),
+        # CRD Issue 15d: the stat blocks a combatant with no instance yet
+        # (a start_encounter or join_encounter newcomer) may name.
+        "stat_blocks": (
+            sorted(
+                key
+                for key in actor.index.records
+                if actor.index.kind(key) is RecordKind.CREATURE
+            )
+            if actor.index is not None
+            else []
+        ),
     }
     return (
         "Mechanical scene (GameMaster only; name ids only from here):\n"

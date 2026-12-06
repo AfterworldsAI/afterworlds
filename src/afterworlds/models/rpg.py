@@ -263,6 +263,25 @@ class ContestSelection(BaseModel):
     counterpart_perceived: bool = True
 
 
+class NewCombatant(BaseModel):
+    """A combatant the story or map knows and the engine does not yet (CRD
+    Issue 15d, Owner decision of 2026-12-06): an individual entering combat
+    with no mechanical instance. The GameMaster names the stat block it uses
+    (``template``, an accepted creature record of the story's Rules Package),
+    what it is called, and whether this individual is treated like a
+    character at 0 Hit Points (the source's per-monster exception).
+    ``subject`` is the placeholder the same selection's lists name it by;
+    code replaces it with the individual's permanent id before anything is
+    read. Identities only: code reads every number from the stat block."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    name: str = Field(min_length=1, max_length=120)
+    template: str = Field(min_length=1)
+    treat_as_character: bool = False
+
+
 class EncounterSelection(BaseModel):
     """What the GameMaster names when combat starts (issue #211 M2, ADR-015b
     15b-48): every combatant; those surprised by the start (``glossary.
@@ -270,13 +289,18 @@ class EncounterSelection(BaseModel):
     combatant in the order the GameMaster puts them when their Initiative
     ties (``play.combat`` › ties: the GameMaster decides among tied monsters
     and between a monster and a character). Identities only: code rolls every
-    Initiative and orders them."""
+    Initiative and orders them.
+
+    For a ``join_encounter`` (CRD Issue 15d) ``combatants`` are those joining
+    the fight under way, and ``tie_order`` names everyone in it afterwards.
+    ``newcomers`` are the combatants with no mechanical instance yet."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     combatants: tuple[SubjectRef, ...] = Field(min_length=1)
     surprised: tuple[SubjectRef, ...] = ()
     tie_order: tuple[SubjectRef, ...] = ()
+    newcomers: tuple[NewCombatant, ...] = ()
 
 
 class CreatureMoveSelection(BaseModel):
@@ -546,12 +570,14 @@ class InitiativePlace(BaseModel):
 
 class EncounterEvent(BaseModel):
     """An encounter event a record applies (issue #211 M2, ADR-015b 15b-48):
-    combat starting in a recorded order, ending, or a combatant leaving the
-    order. Replayed and committed with the record's Turn, like edges."""
+    combat starting in a recorded order, ending, a combatant leaving the
+    order, or combatants joining it (CRD Issue 15d; ``order`` is then the
+    whole order afterwards). Replayed and committed with the record's Turn,
+    like edges."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    kind: Literal["start", "end", "leave"]
+    kind: Literal["start", "end", "leave", "join"]
     encounter_id: UUID | None = None
     order: tuple[InitiativePlace, ...] = ()
     subject: SubjectRef | None = None
@@ -560,8 +586,8 @@ class EncounterEvent(BaseModel):
     def _shape(self) -> Self:
         if (self.kind == "start") != (self.encounter_id is not None):
             raise ValueError("only a start carries the new encounter's id")
-        if (self.kind == "start") != bool(self.order):
-            raise ValueError("only a start carries the Initiative order")
+        if (self.kind in ("start", "join")) != bool(self.order):
+            raise ValueError("only a start or a join carries the Initiative order")
         if (self.kind == "leave") != (self.subject is not None):
             raise ValueError("only a leave names a combatant")
         return self

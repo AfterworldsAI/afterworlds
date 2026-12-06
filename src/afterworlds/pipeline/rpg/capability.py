@@ -66,8 +66,8 @@ __all__ = [
 #: governing component, gains its created-creature turn fact, so that one
 #: fingerprint moves with the authority; no governing set or adapter code
 #: changed, so only the manifest version moves.
-MANIFEST_VERSION = "15b-manifest-9"
-ADAPTER_VERSION = "15b-d20-9"
+MANIFEST_VERSION = "15b-manifest-10"
+ADAPTER_VERSION = "15b-d20-10"
 
 
 class RefusalKind(StrEnum):
@@ -115,6 +115,7 @@ class Operation(StrEnum):
     START_ENCOUNTER = "start_encounter"
     END_ENCOUNTER = "end_encounter"
     LEAVE_ENCOUNTER = "leave_encounter"
+    JOIN_ENCOUNTER = "join_encounter"
     DECLINE_REACTION = "decline_reaction"
     CREATURE_MOVE = "creature_move"
     READY = "ready"
@@ -191,6 +192,9 @@ _ENCOUNTER_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.combat", "initiative_order"),
     ("glossary.initiative", "turn_order"),
     ("play.combat", "rounds_and_turns"),
+    # Combat entry (CRD Issue 15d): a newcomer's Hit Points are the number
+    # its stat block prints.
+    ("monsters.parts_of_a_stat_block", "hit_points"),
 )
 #: Ending one, or a combatant leaving its order.
 _ENCOUNTER_END_PROCEDURE: tuple[tuple[str, str], ...] = (
@@ -638,7 +642,9 @@ MANIFEST: dict[Operation, Capability] = {
             "every combatant (the acting character and continuing creatures of "
             "the story; at most one character, since ties among characters are "
             "the players' to settle); those surprised; the GameMaster's tie "
-            "order over every combatant. A creature's Initiative is a "
+            "order over every combatant. A combatant with no mechanical "
+            "instance names its stat block, read under the story's binding "
+            "(printed Hit Points; CRD Issue 15d). A creature's Initiative is a "
             "Dexterity check from its typed ability row, admitted only for "
             "templates whose printed Initiative is that modifier "
             "(initiative_roster.py); identical creatures share one roll. No "
@@ -647,10 +653,31 @@ MANIFEST: dict[Operation, Capability] = {
         effects=(
             "every Initiative rolled on the dice rails (surprise: Disadvantage), "
             "ordered highest first with ties in the GameMaster's tie order, and "
-            "recorded as the encounter's order (an appended event); a turn then "
-            "begins only for the next combatant, in a later Turn"
+            "recorded as the encounter's order (an appended event); each "
+            "newcomer's instance created with it through the 2b state service; "
+            "a turn then begins only for the next combatant, in a later Turn"
         ),
-        fingerprint="cddc362cdda9f8d8552ae7fb3e475acca67a02b321c4d984c8786108a7462e23",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="c9becf6aab7df057d3ddca559bceb3386d4b586002db5569b4481ea7b32b358a",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.JOIN_ENCOUNTER: Capability(
+        Operation.JOIN_ENCOUNTER,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "a tracked encounter at the start of a round (no turn active, the "
+            "top of the order next); the creatures joining it, each a "
+            "continuing creature of the story or a newcomer naming its stat "
+            "block; those unaware of the fight; the GameMaster's tie order "
+            "over everyone in the fight afterwards, those already in it in "
+            "their Initiative order. A creature its creating effect places "
+            "otherwise than by its own roll is refused"
+        ),
+        effects=(
+            "each arrival's Initiative rolled on the dice rails (unaware: "
+            "Disadvantage) and ranked among the recorded totals, which stand "
+            "(an appended event); each newcomer's instance created with it; "
+            "the round runs from the top of the new order"
+        ),
+        fingerprint="c9becf6aab7df057d3ddca559bceb3386d4b586002db5569b4481ea7b32b358a",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_ENCOUNTER: Capability(
         Operation.END_ENCOUNTER,
@@ -752,10 +779,12 @@ EXCLUSIONS: tuple[str, ...] = (
     "general spell and feature execution",
     "general healing, rests and resurrection",
     # Issue #211 M2 (ADR-015b 15b-48) records the Initiative order, whose
-    # turn is next and movement spent; joining a fight already under way and
-    # ties among characters are not executed yet.
-    "a combatant joining an encounter already under way, and Initiative ties "
-    "among characters",
+    # turn is next and movement spent. CRD Issue 15d executes an ordinary
+    # arrival joining at the start of a round (join_encounter).
+    "Initiative ties among characters, a character joining an encounter "
+    "under way, an arrival entering mid-round, and the turn an effect "
+    "prints for a creature it creates other than rolling its own Initiative "
+    "(Split, summoned and conjured creatures); rolled stat-block Hit Points",
     "ammunition recovery after a fight (the source rule is kept, not executed)",
     # Issue #211 M2b executes a GameMaster creature's Opportunity Attack on
     # the Sojourner's ordinary move; the rest of ADR-015b Group 18 follows.
@@ -849,6 +878,7 @@ def _governing(
         Operation.STABLE_RECOVERY: _RECOVERY_PROCEDURE,
         Operation.KNOCKOUT_RECOVERY: _RECOVERY_PROCEDURE,
         Operation.START_ENCOUNTER: _ENCOUNTER_PROCEDURE,
+        Operation.JOIN_ENCOUNTER: _ENCOUNTER_PROCEDURE,
         Operation.END_ENCOUNTER: _ENCOUNTER_END_PROCEDURE,
         Operation.LEAVE_ENCOUNTER: _ENCOUNTER_END_PROCEDURE,
         Operation.DECLINE_REACTION: _REACTION_PROCEDURE,

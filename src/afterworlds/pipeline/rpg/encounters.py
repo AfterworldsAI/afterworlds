@@ -26,34 +26,72 @@ those surprised, and a tie order; code does the rest on the dice rails:
 Every check is made before any die. ``end_encounter`` and
 ``leave_encounter`` roll nothing; their legality against the tracked state is
 the coordination's (:mod:`afterworlds.services.dnd5e_state.coordination`).
+
+**Combat entry** (CRD Issue 15d, Owner decisions of 2026-12-06). Every
+combatant is checked when Initiative is established, and every arrival when
+it joins a fight under way (``join_encounter``):
+
+* an individual with a mechanical instance is reused as it is, wounds and
+  conditions included;
+* one the story or map knows and the engine does not (a ``newcomer``) names
+  its stat block; code reads the block under the story's exact binding and
+  the instance is created through the 2b state service **in the delivered
+  Turn's transaction**, with the event that puts it in the order, so a
+  refused, blocked or repeated Turn leaves neither an instance nor a place
+  (:func:`newcomer`, :func:`admit`). Its Hit Points are the printed number
+  (``monsters.parts_of_a_stat_block`` › ``hit_points``: "Either use the
+  number ... or roll the die expression"; rolling them is not executed);
+* an ordinary arrival joins at the start of a round, before anyone acts in
+  it. It rolls Initiative, with Disadvantage when it is unaware of the fight
+  (the typed surprise Disadvantage, extended to arrivals by the Owner's
+  ruling), and acts on its count in that round. Combatants already in the
+  order keep their totals and their places;
+* a creature an effect created takes the turn placement that effect prints
+  (``CreatedCreatureTurnFact``). Only "rolls its own Initiative" is executed
+  here; any other placement refuses rather than roll a turn the source does
+  not give it.
+
+A narrative mention needs none of this: only a combatant is checked.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
+
+from sqlalchemy.orm import Session
 
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     AdvantageFact,
     AdvantageState,
+    CreatedCreatureTurn,
+    CreatedCreatureTurnFact,
     CreatureAbilityScoreFact,
+    CreatureDefenseFact,
     CreatureRollModifierFact,
     RecordKind,
     RollActor,
     RollContext,
 )
 from afterworlds.models.dnd5e_state import (
+    CreatureState,
+    DeathState,
+    HitPoints,
     InitiativeEntry,
     SubjectReference,
     TurnCoordination,
+    ZeroHitPointTreatment,
 )
 from afterworlds.models.enums import RollPurpose
 from afterworlds.models.rpg import (
     EncounterEvent,
     EncounterSelection,
     InitiativePlace,
+    NewCombatant,
+    ResolvedAdjudicationRecord,
     RollProposal,
     SubjectRef,
 )
@@ -70,28 +108,42 @@ from afterworlds.pipeline.rpg.defense import facts_of
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
 from afterworlds.pipeline.rpg.mastery import other_effects
+from afterworlds.services.dnd5e_state import service as state_service
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.coordination import (
     AppliedEdge,
+    EdgeRefused,
     end_encounter,
+    join,
     leave,
     start_encounter,
 )
+from afterworlds.services.dnd5e_state.errors import StaleRevisionError
+from afterworlds.services.dnd5e_state.store import StoredCreature
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
     TurnCreature,
     TurnSubject,
 )
+from afterworlds.services.dnd5e_state.validation import (
+    creature_readiness,
+    validate_creature,
+)
 
 __all__ = [
     "PreparedStart",
     "RolledStart",
+    "admit",
     "apply",
     "leave_event",
+    "mint",
+    "newcomer",
     "prepare_start",
     "provisional",
     "roll_start",
 ]
+
+_JOIN = Operation.JOIN_ENCOUNTER.value
 
 _SURPRISE = ("glossary.surprise", "surprised")
 
@@ -131,11 +183,19 @@ class InitiativeGroup:
 
 @dataclass(frozen=True)
 class PreparedStart:
+    """A checked ``start_encounter`` or ``join_encounter``."""
+
     selection: EncounterSelection
     groups: tuple[InitiativeGroup, ...]
     #: Every combatant, in the GameMaster's tie order.
     precedence: tuple[SubjectRef, ...]
     certificate: Certificate
+    #: Each newcomer whose instance this operation's delivery creates.
+    admitted: tuple[dict[str, object], ...] = ()
+
+    @property
+    def joining(self) -> bool:
+        return self.certificate.operation is Operation.JOIN_ENCOUNTER
 
 
 @dataclass(frozen=True)
@@ -152,6 +212,8 @@ class RolledStart:
 
     @property
     def event(self) -> EncounterEvent:
+        if self.prepared.joining:
+            return EncounterEvent(kind="join", order=self.order)
         return EncounterEvent(
             kind="start",
             encounter_id=self.encounter_id,
@@ -161,9 +223,12 @@ class RolledStart:
     def provenance_json(self) -> str:
         return json.dumps(
             {
-                "operation": Operation.START_ENCOUNTER.value,
+                "operation": self.prepared.certificate.operation.value,
                 "encounter_id": str(self.encounter_id),
                 "certificate": self.prepared.certificate.as_json(),
+                # The instances this operation's delivery creates, so each
+                # creation is reconstructable from the audit row.
+                "admitted": list(self.prepared.admitted),
                 "rolls": [
                     {
                         "members": [m.model_dump(mode="json") for m in group.members],
@@ -259,6 +324,25 @@ def _creature(
     index = creature.index
     assert index is not None
     template = template_of(creature)
+    summon = creature.stored.state.summon
+    if summon is not None:
+        # Specific beats general: the creating effect prints when its
+        # creature acts, and only "rolls its own Initiative" is a roll.
+        source = summon.source
+        placed = [
+            f.turn
+            for f in facts_of(index, source.record_key, source.component_key)
+            if isinstance(f, CreatedCreatureTurnFact)
+            and f.turn is not CreatedCreatureTurn.OWN_ROLL
+        ]
+        if placed:
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"creature {creature.subject_id} was created by "
+                f"{source.record_key}, which places its turn "
+                f"({placed[0].value}); that placement is not executable here, "
+                "and it does not roll Initiative as an ordinary combatant",
+            )
     initiative_roster.require(template)
     digest = certify_template(index, template)
     unexecuted = other_effects(creature)
@@ -346,29 +430,49 @@ def prepare_start(
     actor: TurnCharacter,
     subjects: dict[tuple[str, str], TurnSubject],
 ) -> PreparedStart:
-    """Validate a ``start_encounter`` and fix every Initiative input, or
-    refuse (typed). Pure: no die."""
+    """Validate a ``start_encounter`` or ``join_encounter`` and fix every
+    Initiative input, or refuse (typed). Pure: no die. For a join the
+    combatants are those joining, a surprised one is an arrival unaware of
+    the fight, and the tie order (everyone in the fight afterwards) is
+    checked against the tracked order by :func:`provisional`."""
     selection = proposal.encounter
+    joining = proposal.operation == _JOIN
     if selection is None:
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
-            "start_encounter names its combatants, surprise and tie order",
+            f"{proposal.operation} names its combatants, surprise and tie order",
         )
     combatants = selection.combatants
     _distinct(combatants, "the combatants")
     _distinct(selection.surprised, "those surprised")
     _distinct(selection.tie_order, "the tie order")
+    _distinct(tuple(n.subject for n in selection.newcomers), "the newcomers")
     named = {_key(r) for r in combatants}
     if not {_key(r) for r in selection.surprised} <= named:
         raise _refuse(
             RefusalKind.INVALID_SELECTION, "only a combatant can be surprised"
         )
-    if len(combatants) > 1 and {_key(r) for r in selection.tie_order} != named:
+    if not {_key(n.subject) for n in selection.newcomers} <= named:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "a newcomer is one of the combatants: an individual who is not in "
+            "the fight needs no mechanical instance",
+        )
+    if (
+        not joining
+        and len(combatants) > 1
+        and {_key(r) for r in selection.tie_order} != named
+    ):
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
             "the tie order names every combatant, once",
         )
     characters = [r for r in combatants if r.kind == "character"]
+    if joining and characters:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "a character joining an encounter under way is not executed yet",
+        )
     if len(characters) > 1:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -386,14 +490,15 @@ def prepare_start(
             RefusalKind.MISSING_AUTHORITY,
             "the character's exact binding authority was not resolved",
         )
-    certificate = certify(Operation.START_ENCOUNTER, index)
+    operation = Operation.JOIN_ENCOUNTER if joining else Operation.START_ENCOUNTER
+    certificate = certify(operation, index)
     surprised = {_key(r) for r in selection.surprised}
     groups: list[InitiativeGroup] = []
     for ref in combatants:
         subject = _subject(ref, actor, subjects)
         assert subject.index is not None
         # Each combatant is certified under its own binding.
-        certify(Operation.START_ENCOUNTER, subject.index)
+        certify(operation, subject.index)
         if isinstance(subject, TurnCharacter):
             groups.append(_character(ref, subject, certificate, _key(ref) in surprised))
             continue
@@ -418,12 +523,32 @@ def prepare_start(
                 members=(*merged.members, ref),
                 templates={**merged.templates, **alone.templates},
             )
-    precedence = selection.tie_order if len(combatants) > 1 else combatants
+    single = len(combatants) == 1 and not joining
+    admitted = []
+    for new in selection.newcomers:
+        made = subjects.get(_key(new.subject))
+        if not isinstance(made, TurnCreature) or made.stored.revision != 0:
+            raise _refuse(
+                RefusalKind.MISSING_STATE,
+                f"newcomer {new.subject.subject_id} was not prepared for entry",
+            )
+        hp = made.stored.state.hit_points
+        assert hp is not None
+        admitted.append(
+            {
+                "subject_id": str(made.subject_id),
+                "name": made.stored.display_name,
+                "template": new.template,
+                "hit_points": hp.maximum,
+                "treat_as_character": new.treat_as_character,
+            }
+        )
     return PreparedStart(
         selection=selection,
         groups=tuple(groups),
-        precedence=precedence,
+        precedence=combatants if single else selection.tie_order,
         certificate=certificate,
+        admitted=tuple(admitted),
     )
 
 
@@ -441,11 +566,25 @@ def _described(group: InitiativeGroup, certificate: Certificate) -> RollRequest:
     )
 
 
-def roll_start(prepared: PreparedStart, dice: DiceService) -> RolledStart:
+def roll_start(
+    prepared: PreparedStart,
+    dice: DiceService,
+    document: TurnCoordination | None = None,
+) -> RolledStart:
     """Roll every group's Initiative and record the order: highest total
-    first, ties in the GameMaster's tie order."""
+    first, ties in the GameMaster's tie order. A join ranks its arrivals
+    among the combatants of *document*'s encounter, whose totals stand."""
     rolls: list[tuple[InitiativeGroup, tuple[int, ...], int, int]] = []
     totals: dict[tuple[str, str], int] = {}
+    encounter_id = uuid4()
+    if prepared.joining:
+        standing = document.encounter if document is not None else None
+        if standing is None:
+            raise _refuse(RefusalKind.MISSING_STATE, "no encounter is being tracked")
+        encounter_id = standing.encounter_id
+        totals = {
+            (e.subject.kind, str(e.subject.subject_id)): e.total for e in standing.order
+        }
     for group in prepared.groups:
         result = request(
             dice, group.expression, _described(group, prepared.certificate)
@@ -460,8 +599,161 @@ def roll_start(prepared: PreparedStart, dice: DiceService) -> RolledStart:
     )
     order = tuple(InitiativePlace(subject=r, total=totals[_key(r)]) for r in ordered)
     return RolledStart(
-        prepared=prepared, encounter_id=uuid4(), rolls=tuple(rolls), order=order
+        prepared=prepared, encounter_id=encounter_id, rolls=tuple(rolls), order=order
     )
+
+
+# --- combat entry (CRD Issue 15d) ---------------------------------------------
+
+
+def mint(
+    proposals: list[RollProposal],
+    turn_id: UUID,
+    exists: Callable[[SubjectRef], bool],
+) -> list[RollProposal]:
+    """*proposals* with each newcomer's placeholder replaced, everywhere its
+    operation names it, by the individual's permanent id. Code mints the id
+    (from the Turn and the placeholder), so a model-chosen value never
+    becomes an identity, and the same Turn always mints the same one.
+    *exists* says whether a placeholder already names a subject of the
+    story: such an individual has an instance and is reused, never made
+    again."""
+    out = []
+    for proposal in proposals:
+        selection = proposal.encounter
+        if selection is None or not selection.newcomers:
+            out.append(proposal)
+            continue
+        text = proposal.model_dump_json()
+        for new in selection.newcomers:
+            placeholder = new.subject
+            if placeholder.kind != "creature":
+                raise _refuse(RefusalKind.INVALID_SELECTION, "a newcomer is a creature")
+            if exists(placeholder):
+                raise _refuse(
+                    RefusalKind.INVALID_SELECTION,
+                    f"creature {placeholder.subject_id} already has a mechanical "
+                    "instance: name it as a combatant, not as a newcomer",
+                )
+            minted = uuid5(turn_id, str(placeholder.subject_id))
+            text = text.replace(str(placeholder.subject_id), str(minted))
+        out.append(RollProposal.model_validate_json(text))
+    return out
+
+
+def newcomers(proposals: Iterable[RollProposal]) -> dict[tuple[str, str], NewCombatant]:
+    """Every newcomer the proposals' encounter operations name, by subject."""
+    found: dict[tuple[str, str], NewCombatant] = {}
+    for proposal in proposals:
+        for new in proposal.encounter.newcomers if proposal.encounter else ():
+            if _key(new.subject) in found:
+                raise _refuse(
+                    RefusalKind.INVALID_SELECTION,
+                    f"newcomer {new.subject.subject_id} enters combat twice",
+                )
+            found[_key(new.subject)] = new
+    return found
+
+
+def newcomer(story_id: UUID, new: NewCombatant, actor: TurnCharacter) -> TurnCreature:
+    """The instance *new* will be, read from its stat block under the story's
+    exact binding and not stored yet (revision 0): its template's printed
+    Hit Points, unharmed, with nothing else recorded. Refuses (typed) a stat
+    block the binding does not hold or one that states no Hit Points."""
+    index = actor.index
+    if index is None:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            "the character's exact binding authority was not resolved",
+        )
+    if index.kind(new.template) is not RecordKind.CREATURE:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"{new.template!r} is no stat block of this story's Rules Package; "
+            "name one the scene lists under stat_blocks",
+        )
+    certify_template(index, new.template)
+    printed = [
+        f for f in facts_of(index, new.template) if isinstance(f, CreatureDefenseFact)
+    ]
+    if len(printed) != 1:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            f"{new.template} prints no single Armor Class and Hit Points line",
+        )
+    hit_points = printed[0].hit_points
+    state = CreatureState(
+        template_record_key=new.template,
+        hit_points=HitPoints(current=hit_points, maximum=hit_points, temporary=0),
+        conditions=(),
+        active_effects=(),
+        hazards=(),
+        death_state=DeathState(successes=0, failures=0, stable=False, dead=False),
+        zero_hit_point_treatment=ZeroHitPointTreatment(
+            subject="monster",
+            gamemaster_exception=(
+                "treat_as_character" if new.treat_as_character else None
+            ),
+        ),
+    )
+    failures = validate_creature(index, state) + creature_readiness(state)
+    if failures:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"{new.template} gives no usable instance: {failures[0].detail}",
+        )
+    stored = StoredCreature(
+        creature_id=new.subject.subject_id,
+        story_id=story_id,
+        display_name=new.name,
+        revision=0,
+        binding=index.binding,
+        state=state,
+    )
+    return TurnCreature(stored, (), (), index)
+
+
+def admit(
+    session: Session,
+    story_id: UUID,
+    records: Iterable[ResolvedAdjudicationRecord],
+    subjects: Iterable[object],
+    *,
+    now: str,
+) -> None:
+    """Create, in the delivered Turn's transaction, the instance of every
+    newcomer that the delivered *records* put in the Initiative order,
+    through the 2b state service under the id the Turn named. A newcomer
+    whose operation is not delivered yet (a paused Turn) is left unmade.
+    Raises when the instance exists or the story's binding moved since the
+    stat block was read, so the whole Turn rolls back."""
+    entering = {
+        place.subject.subject_id
+        for record in records
+        if record.encounter_event is not None
+        for place in record.encounter_event.order
+    }
+    for subject in subjects:
+        if not isinstance(subject, TurnCreature) or subject.stored.revision != 0:
+            continue
+        if subject.subject_id not in entering:
+            continue
+        stored = subject.stored
+        created = state_service.create_creature(
+            session,
+            story_id,
+            stored.display_name,
+            stored.binding.package_uuid,
+            stored.state,
+            now=now,
+            creature_id=stored.creature_id,
+        )
+        if created.binding != stored.binding:
+            raise StaleRevisionError(
+                f"the story's Rules Package binding moved after creature "
+                f"{stored.creature_id}'s stat block was read; its entry cannot "
+                "commit"
+            )
 
 
 def leave_event(proposal: RollProposal) -> EncounterEvent:
@@ -490,6 +782,14 @@ def apply(
         )
     if event.kind == "end":
         return end_encounter(document)
+    if event.kind == "join":
+        return join(
+            document,
+            tuple(
+                InitiativeEntry(subject=_reference(p.subject), total=p.total)
+                for p in event.order
+            ),
+        )
     assert event.subject is not None
     return leave(document, _reference(event.subject))
 
@@ -499,10 +799,46 @@ def _reference(ref: SubjectRef) -> SubjectReference:
 
 
 def provisional(
-    document: TurnCoordination, selection: EncounterSelection
+    document: TurnCoordination, selection: EncounterSelection, *, joining: bool = False
 ) -> TurnCoordination:
     """*document* with a start checked before any die: no encounter tracked
-    and no turn active. The order is the dice's, so it is unknown here."""
+    and no turn active. The order is the dice's, so it is unknown here.
+
+    With *joining*, a join checked the same way (:class:`EdgeRefused`
+    otherwise): a round is starting, nobody joining is in the order, and the
+    tie order names everyone in the fight afterwards once, those already in
+    it in their Initiative order, so whatever the dice give keeps them in
+    place."""
+    if joining:
+        encounter = document.encounter
+        if encounter is None:
+            raise EdgeRefused("no encounter is being tracked")
+        standing = [e.subject for e in encounter.order]
+        arriving = [_reference(r) for r in selection.combatants]
+        already = [r for r in arriving if r in standing]
+        if already:
+            raise EdgeRefused(
+                f"{already[0].kind} {already[0].subject_id} is already in the "
+                "Initiative order"
+            )
+        ranked = [_reference(r) for r in selection.tie_order]
+        if (
+            len(ranked) != len(standing) + len(arriving)
+            or set(ranked) != {*standing, *arriving}
+            or [r for r in ranked if r in standing] != standing
+        ):
+            raise EdgeRefused(
+                "a join's tie order names everyone in the fight afterwards, "
+                "once, with those already in it in their Initiative order"
+            )
+        floor = encounter.order[-1].total
+        return join(
+            document,
+            (
+                *encounter.order,
+                *(InitiativeEntry(subject=r, total=floor) for r in arriving),
+            ),
+        )[0]
     document, _ = start_encounter(
         document,
         tuple(

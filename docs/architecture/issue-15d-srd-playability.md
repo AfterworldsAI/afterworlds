@@ -15,7 +15,7 @@ Every figure and check below is against:
 | Representation schema | `5d-representation-schema-24` |
 | Projection | `b6f63629-5934-50cb-b5fd-169681743dba` |
 | Override set | empty (the base binding every certificate pins) |
-| Adapter / manifest | `15b-d20-9` / `15b-manifest-9` |
+| Adapter / manifest | `15b-d20-10` / `15b-manifest-10` |
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
 The inventory header records the same values and the check fails when any of
@@ -221,6 +221,82 @@ Rows do not yet carry several fields the issue names: proof code revision,
 product entry point, level/variant, dependencies and clause splits. They will
 be added as the families that need them start closing rows.
 
+## Combat entry (Owner decisions of 6 December 2026)
+
+Governing: [combat-entry decision](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7450731573)
+and [arrival timing](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7453181843).
+Adapter `15b-d20-10`, manifest `15b-manifest-10` (new operation
+`join_encounter`; `start_encounter` and it certify
+`monsters.parts_of_a_stat_block/hit_points` as well, so their fingerprint
+moved). Local branch `crd-15d/combat-entry`; nothing is merged or activated.
+
+**What ordinary play does now.**
+
+* A narrative mention creates nothing. Only a combatant named by
+  `start_encounter` or `join_encounter` is checked.
+* A combatant with an instance is reused as stored: same id, current Hit
+  Points, conditions, binding.
+* A combatant without one is a `newcomer`: the GameMaster names its stat
+  block (the scene lists the binding's creature records under `stat_blocks`),
+  a display name and, optionally, the source's treat-as-a-character
+  exception. Code mints the id (`uuid5` of the Turn and the placeholder),
+  reads the block under the story's exact binding, and creates the instance
+  through `dnd5e_state.service.create_creature` **in the delivered Turn's
+  transaction**, with the `start_encounter`/`join` event (`encounters.admit`).
+  The audit row's provenance lists each admission. Hit Points are the printed
+  number.
+* `join_encounter` (edge kind `join`, migration `0053`): at the start of a
+  round, with no turn active and the top of the order next. Arrivals roll
+  Initiative, with Disadvantage when listed as unaware (`surprised`);
+  standing combatants keep totals and relative order; the round then runs
+  from the top of the new order, so an arrival can act first. The
+  GameMaster's `tie_order` names everyone afterwards, standing combatants in
+  their current order.
+* Awareness and visibility are separate inputs: `surprised` is awareness; the
+  operation's `visibility` (`hidden`) keeps an unseen arrival's record,
+  name and stat block in backend audit only. The Initiative order is on no
+  player surface.
+* Specific timing: a creature whose recorded `summon.source` carries a
+  `CreatedCreatureTurnFact` other than `own_roll` is refused at both entry
+  points before any die; it is never rolled in as an ordinary combatant.
+
+**Retry safety.** Nothing is written before delivery. A refused or blocked
+Turn, or a Turn paused for the Sojourner's own Initiative die, leaves no
+instance and no order; the resumed Turn creates both. A redelivery fails on
+the instance's primary key or the coordination compare-and-swap and rolls
+back. Other operations of the entry Turn cannot name a newcomer, and a Turn
+whose move is interrupted for a Reaction admits none (its checkpoints
+re-read every subject from the store).
+
+**2b surface change.** `create_creature` (service and store) accepts an
+optional caller-fixed `creature_id`. Nothing else in 2b changed; combat entry
+is now a production caller of the creation service.
+
+**Evidence** (`tests/ingestion/mechanical/test_combat_entry_on_published_release.py`,
+through `POST /api/stories/{id}/turns` on the published C11 release): entry
+at Initiative and acting on the stat block; a join at a round boundary that
+acts first, and its mid-round refusal; an unaware, unseen arrival; a wounded
+individual returning by join and in a later fight; two individuals on one
+stat block; an uninvolved bystander; failed entry, repeated proposal,
+double creation and a paused entry.
+
+**Still open (rows stay open).**
+
+* Mapper #211 owns placement. The new creature's id is the identity a token's
+  `ref` (`creature:<id>`) consumes; nothing here places or re-points a token.
+* 116 of 336 profiles still refuse at Initiative (`initiative_roster.py`).
+  C11's `CreatureInitiativeFact` is the reviewed authority to read instead;
+  that is the existing milestone 1 Initiative row, not changed here.
+* Created-creature placements other than `own_roll` (`after_creator`,
+  `on_creator_turn`, `shares_creator_count`, and Split's
+  `inherits_creator_count`) are guarded refusals: their creating effects
+  (Split, summoning spells and items) are not executable operations yet.
+* Rolled stat-block Hit Points (the source's alternative to the number), a
+  character joining a fight under way, and Initiative ties among characters.
+* A story individual with no instance has no recorded link to a Story Bible
+  cast entry: 2b's creature state has no such field, and the scene's name and
+  id are how the GameMaster re-identifies it. See "Surfaced for the Owner".
+
 ## Surfaced for the Owner
 
 * **Parameterized adjustments (Known Unknown).** `known_unknowns.md` keeps
@@ -251,3 +327,15 @@ be added as the families that need them start closing rows.
   new facts are recorded authority only: every new row stays `open`, and no
   operation reads them yet. The 220 Initiative-admitted profiles' printed
   Initiative equals their Dexterity modifier in C11.
+* **Combat entry: identity across the story (decision needed only if wanted).**
+  An individual's persistent identity is its creature instance. If the Owner
+  wants a narrated individual tied to its Story Bible cast entry so that code,
+  not the GameMaster, prevents a second instance of the same cast member, the
+  alternatives are (a) a `cast_member` reference on creature state (a 2b
+  schema change) or (b) leave re-identification to the GameMaster from the
+  scene, as delivered. Evidence: `SubjectReference` already admits
+  `cast_member`; `CreatureState` has no field holding one.
+* **Combat entry: the scene's stat-block list.** Every adjudication request
+  now carries the binding's 336 creature record keys so a newcomer can be
+  named. It is outside the cached stable prefix. Listing them only on demand
+  needs a second GameMaster call, which the single-pass design does not have.

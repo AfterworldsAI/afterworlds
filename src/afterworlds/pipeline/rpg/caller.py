@@ -535,6 +535,26 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                         },
                                         "surprised": _SUBJECT_LIST,
                                         "tie_order": _SUBJECT_LIST,
+                                        "newcomers": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "subject": _SUBJECT_SCHEMA,
+                                                    "name": {"type": "string"},
+                                                    "template": {"type": "string"},
+                                                    "treat_as_character": {
+                                                        "type": "boolean"
+                                                    },
+                                                },
+                                                "required": [
+                                                    "subject",
+                                                    "name",
+                                                    "template",
+                                                ],
+                                                "additionalProperties": False,
+                                            },
+                                        },
                                     },
                                     "required": ["combatants"],
                                     "additionalProperties": False,
@@ -549,7 +569,17 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " any Initiative tie. The engine rolls each"
                                 " Initiative and records the order; the next"
                                 " turn begins in a later Turn, for the first"
-                                " combatant in it. Null otherwise."
+                                " combatant in it. For join_encounter:"
+                                " combatants are the creatures arriving at the"
+                                " start of a round, surprised those unaware of"
+                                " the fight, and tie_order everyone in the"
+                                " fight afterwards, those already in it in"
+                                " their Initiative order. newcomers: each"
+                                " combatant the scene does not list yet, with"
+                                " a fresh placeholder UUID as its creature"
+                                " subject_id (used in the other lists too),"
+                                " its name and its stat block from the scene's"
+                                " stat_blocks. Null otherwise."
                             ),
                         },
                         "attestation": {

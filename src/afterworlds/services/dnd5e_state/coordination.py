@@ -20,6 +20,9 @@ Outside an encounter nothing decides whose turn is next. Inside one (ADR-015b
   against what is left (:func:`record_move`);
 * ``leave`` takes a combatant out of the order (dead, fled, out of the
   fight), keeping the same combatant next (:func:`leave`);
+* ``join`` puts arrivals into the order of a fight already under way, at the
+  start of a round before anyone acts in it (CRD Issue 15d, Owner decision
+  of 2026-12-06), keeping everyone already in it in place (:func:`join`);
 * ``reaction`` spends a combatant's Reaction until the start of its next
   turn, whose ``begin`` gives it back (:func:`take_reaction`), and ends any
   Ready it holds;
@@ -65,6 +68,7 @@ __all__ = [
     "apply_edge",
     "commit",
     "end_encounter",
+    "join",
     "leave",
     "logged",
     "read",
@@ -97,9 +101,9 @@ class StoredCoordination:
 class AppliedEdge:
     """One applied turn event: a ``begin``/``end`` edge, a once-per-turn
     ``use`` of ``key``, or an encounter event (``start_encounter``,
-    ``end_encounter``, ``leave``, ``move``, ``reaction``, ``ready``,
+    ``end_encounter``, ``join``, ``leave``, ``move``, ``reaction``, ``ready``,
     ``attacked``). ``subject`` is
-    ``None`` only for the encounter's start and end; ``instance`` is the
+    ``None`` only for the encounter's start, end and a join; ``instance`` is the
     active turn's, or 0 when none is active; ``payload`` carries what replay
     needs beyond that (the order, the feet moved and squares travelled)."""
 
@@ -215,6 +219,42 @@ def end_encounter(document: TurnCoordination) -> tuple[TurnCoordination, Applied
     payload = {"encounter_id": str(document.encounter.encounter_id)}
     return document.model_copy(update={"encounter": None}), AppliedEdge(
         "end_encounter", None, 0, payload=payload
+    )
+
+
+def join(
+    document: TurnCoordination, order: tuple[InitiativeEntry, ...]
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* with its encounter's order replaced by *order*, which adds
+    combatants to it, or :class:`EdgeRefused`. Pure.
+
+    CRD Issue 15d, Owner decision of 2026-12-06: an arrival enters at the
+    start of a round, before its first combatant acts, so no turn is active
+    and the top of the order is next; everyone already in the order keeps
+    their total and their place relative to each other; and the round then
+    runs from the top of the new order, so an arrival acts on its count in
+    that round, first included."""
+    encounter = document.encounter
+    if encounter is None:
+        raise EdgeRefused("no encounter is being tracked")
+    if document.active is not None or encounter.upcoming != 0:
+        raise EdgeRefused(
+            "a combatant joins at the start of a round, before anyone acts in "
+            "it: the round under way finishes first"
+        )
+    before = encounter.order
+    if len(order) <= len(before) or tuple(e for e in order if e in before) != before:
+        raise EdgeRefused(
+            "a join adds combatants and keeps everyone already in the "
+            "Initiative order in place"
+        )
+    try:
+        after = Encounter.model_validate({**encounter.model_dump(), "order": order})
+    except ValueError as exc:
+        raise EdgeRefused(f"not an Initiative order: {exc}") from exc
+    payload = {"order": [e.model_dump(mode="json") for e in order]}
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "join", None, _instance(document), payload=payload
     )
 
 
@@ -468,6 +508,15 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
             continue
         if event.kind == "end_encounter":
             document, _ = end_encounter(document)
+            continue
+        if event.kind == "join":
+            assert event.payload is not None
+            document, _ = join(
+                document,
+                tuple(
+                    InitiativeEntry.model_validate(e) for e in event.payload["order"]
+                ),
+            )
             continue
         assert event.subject is not None
         if event.kind == "leave":

@@ -185,11 +185,14 @@ def create_creature(
     binding: RulesPackageBinding,
     *,
     now: str,
+    creature_id: UUID | None = None,
 ) -> StoredCreature:
-    creature_id = str(uuid4())
+    # A caller-fixed id (combat entry, CRD Issue 15d) makes the write
+    # idempotent by primary key: a second create of that individual fails.
+    creature_key = str(creature_id or uuid4())
     session.add(
         Dnd5eCreatureORM(
-            creature_id=creature_id,
+            creature_id=creature_key,
             story_id=str(story_id),
             display_name=display_name,
             created_at=now,
@@ -202,7 +205,7 @@ def create_creature(
     _history(
         session,
         kind="creature",
-        subject_id=creature_id,
+        subject_id=creature_key,
         story_id=str(story_id),
         event="bound",
         binding=binding,
@@ -211,7 +214,7 @@ def create_creature(
         now=now,
     )
     session.flush()
-    stored = get_creature(session, UUID(creature_id))
+    stored = get_creature(session, UUID(creature_key))
     assert stored is not None
     return stored
 

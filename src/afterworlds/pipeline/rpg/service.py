@@ -166,7 +166,14 @@ class UnknownPromptError(ValueError):
 _EDGE_OPERATIONS = ("begin_turn", "end_turn")
 #: Encounter operations (issue #211 M2), checked against the coordination's
 #: encounter state like edges.
-_ENCOUNTER_OPERATIONS = ("start_encounter", "end_encounter", "leave_encounter")
+_ENCOUNTER_OPERATIONS = (
+    "start_encounter",
+    "end_encounter",
+    "leave_encounter",
+    "join_encounter",
+)
+#: Those whose Initiative order is the dice's (CRD Issue 15d adds the join).
+_ORDERING = ("start_encounter", "join_encounter")
 #: A GameMaster creature's move (issue #211 M2b3c1) spends its turn's
 #: movement, checked against the coordination like an edge.
 _MOVE = Operation.CREATURE_MOVE.value
@@ -275,15 +282,15 @@ def _ledger(
     seen = list(proposals)
     for index, proposal in enumerate(proposals):
         if index < delivered:
-            started = started or proposal.operation == "start_encounter"
+            started = started or proposal.operation in _ORDERING
             begun = begun or proposal.operation == "begin_turn"
             continue
         if started and proposal.operation in _COORDINATED:
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
-                "combat started this Turn and its Initiative order is not known "
-                "until its dice are rolled: the next turn edge or encounter "
-                "event comes in a later Turn",
+                "combat started or was joined this Turn and its Initiative "
+                "order is not known until its dice are rolled: the next turn "
+                "edge or encounter event comes in a later Turn",
             )
         if proposal.operation in _ENCOUNTER_OPERATIONS:
             try:
@@ -292,7 +299,7 @@ def _ledger(
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION, str(exc)
                 ) from exc
-            started = proposal.operation == "start_encounter"
+            started = proposal.operation in _ORDERING
             continue
         sel = proposal.weapon_attack
         if sel is not None and sel.cleave:
@@ -1025,10 +1032,14 @@ def _encounter_checked(
 ) -> TurnCoordination:
     """*document* after an encounter operation checked before any die, or
     :class:`EdgeRefused`."""
-    if proposal.operation == "start_encounter":
+    if proposal.operation in _ORDERING:
         if proposal.encounter is None:
-            raise EdgeRefused("start_encounter names its combatants")
-        return encounters.provisional(document, proposal.encounter)
+            raise EdgeRefused(f"{proposal.operation} names its combatants")
+        return encounters.provisional(
+            document,
+            proposal.encounter,
+            joining=proposal.operation == "join_encounter",
+        )
     if proposal.operation == "end_encounter":
         return encounters.apply(document, EncounterEvent(kind="end"))[0]
     return encounters.apply(document, encounters.leave_event(proposal))[0]
@@ -1531,6 +1542,23 @@ class RpgAdjudicationPassService:
         )
         mover = SubjectReference(kind="character", subject_id=sheet.subject_id)
         proposals = reactions.decisions(proposals, triggers, mover)
+        if triggers and any(
+            p.encounter is not None and p.encounter.newcomers for p in proposals
+        ):
+            # An interrupted move can deliver in checkpoints (15b-50), which
+            # re-read every subject from the store.
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                "this Turn's move is interrupted for a Reaction, so a newcomer "
+                "enters combat in a later Turn",
+            )
+        # CRD Issue 15d: each newcomer's permanent id, fixed before anything
+        # is read, so a persisted sequence prepares the same Turn again.
+        proposals = encounters.mint(
+            proposals,
+            originating_turn_id,
+            lambda ref: self._exists(story_id, ref),
+        )
         prepared = self.prepare_turn(
             story_id,
             sheet,
@@ -2430,6 +2458,9 @@ class RpgAdjudicationPassService:
         """Every subject the proposals name besides the acting character, each
         read once with its own binding and revision (CRD Issue 15c)."""
         refs: dict[tuple[str, str], SubjectRef] = {}
+        # CRD Issue 15d: a newcomer has no instance to read until its entry
+        # is delivered, so it is read from its stat block instead.
+        entering = encounters.newcomers(proposals)
         for proposal in proposals:
             named = [proposal.subject]
             if proposal.creature_move is not None:
@@ -2459,17 +2490,32 @@ class RpgAdjudicationPassService:
                 # story, read before the action is spent (issue #211 M2c).
                 named += [proposal.ready.by, proposal.ready.holder]
             for ref in named:
-                if ref is not None:
-                    refs[(ref.kind, str(ref.subject_id))] = ref
+                if ref is None:
+                    continue
+                named_key = (ref.kind, str(ref.subject_id))
+                if named_key in entering and proposal.operation not in _ORDERING:
+                    # Nothing else can rest on an instance that exists only
+                    # once this Turn is delivered.
+                    raise AdjudicationRefusal(
+                        RefusalKind.INVALID_SELECTION,
+                        f"{proposal.check_label!r} names creature "
+                        f"{ref.subject_id}, which enters combat in this Turn; "
+                        "it needs a later Turn",
+                    )
+                refs[named_key] = ref
         refs.pop(("character", str(sheet.sheet_id)), None)
+        made: dict[tuple[str, str], TurnSubject] = {}
+        for entry_key, new in entering.items():
+            refs.pop(entry_key, None)
+            made[entry_key] = encounters.newcomer(story_id, new, sheet)
         if not refs:
-            return {}
+            return made
         if self._subject_loader is None:
             raise AdjudicationRefusal(
                 RefusalKind.MISSING_STATE,
                 "no subject reader is wired, so a target cannot be read",
             )
-        subjects: dict[tuple[str, str], TurnSubject] = {}
+        subjects: dict[tuple[str, str], TurnSubject] = dict(made)
         for key, ref in refs.items():
             try:
                 subjects[key] = self._subject_loader(story_id, ref)
@@ -2482,6 +2528,16 @@ class RpgAdjudicationPassService:
                     f"story: {exc}",
                 ) from exc
         return subjects
+
+    def _exists(self, story_id: UUID, ref: SubjectRef) -> bool:
+        """Whether *ref* already names a subject of the story."""
+        if self._subject_loader is None:
+            return False
+        try:
+            self._subject_loader(story_id, ref)
+        except Exception:  # noqa: BLE001
+            return False
+        return True
 
     @staticmethod
     def _multiattacks(

@@ -188,13 +188,21 @@ def create_creature(
     state: CreatureState,
     *,
     now: str,
+    creature_id: UUID | None = None,
 ) -> StoredCreature:
-    """A new continuing-creature instance under the current exact binding."""
+    """A new continuing-creature instance under the current exact binding;
+    *creature_id* fixes its identity when the caller already named it."""
     binding = current_binding(session, package_uuid, now=now)
     _checked(validate_creature(authority_index(session, binding, now=now), state))
     _checked(_references(session, story_id, state))
     return store.create_creature(
-        session, story_id, display_name, state, binding, now=now
+        session,
+        story_id,
+        display_name,
+        state,
+        binding,
+        now=now,
+        creature_id=creature_id,
     )
 
 

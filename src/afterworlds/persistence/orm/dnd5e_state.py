@@ -298,8 +298,8 @@ class RpgTurnCoordinationORM(Base):
 class RpgTurnEdgeORM(Base):
     """Append-only: every actor-turn edge (``begin``/``end``), once-per-turn
     ``use`` and encounter event (``start_encounter``, ``end_encounter``,
-    ``leave``, ``move``, ``reaction``, ``ready``; ADR-015b 15b-43, 15b-48) a
-    delivered Turn applied, in order.
+    ``leave``, ``move``, ``reaction``, ``ready``; ADR-015b 15b-43, 15b-48;
+    ``join``, CRD Issue 15d) a delivered Turn applied, in order.
 
     ``sequence`` is per story; ``coordination_revision`` is the revision the
     event was applied to; ``use_key`` names a use's source; ``payload`` holds
@@ -313,19 +313,19 @@ class RpgTurnEdgeORM(Base):
         sa.UniqueConstraint("story_id", "sequence", name="uq_rpg_turn_edges_sequence"),
         sa.CheckConstraint(
             "kind IN ('begin', 'end', 'use', 'start_encounter', 'end_encounter',"
-            " 'leave', 'move', 'reaction', 'ready', 'attacked')",
+            " 'leave', 'move', 'reaction', 'ready', 'attacked', 'join')",
             name="ck_rpg_turn_edges_kind",
         ),
         sa.CheckConstraint(
             "(kind = 'use') = (use_key IS NOT NULL)", name="ck_rpg_turn_edges_use_key"
         ),
         sa.CheckConstraint(
-            "(kind IN ('start_encounter', 'end_encounter'))"
+            "(kind IN ('start_encounter', 'end_encounter', 'join'))"
             " = (subject_kind IS NULL AND subject_id IS NULL)",
             name="ck_rpg_turn_edges_subject",
         ),
         sa.CheckConstraint(
-            "(kind IN ('start_encounter', 'end_encounter', 'move', 'ready'))"
+            "(kind IN ('start_encounter', 'end_encounter', 'move', 'ready', 'join'))"
             " = (payload IS NOT NULL)",
             name="ck_rpg_turn_edges_payload",
         ),

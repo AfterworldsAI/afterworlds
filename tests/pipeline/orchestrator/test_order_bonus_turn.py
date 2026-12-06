@@ -109,7 +109,7 @@ def test_a_legal_role_rolls_the_order_skill_on_a_delivered_turn(
     provenance = json.loads(record.modifiers_json)
     assert provenance["skill"] == skill
     assert not any("wisdom" in k for k in provenance["breakdown"])
-    assert provenance["certificate"]["adapter_version"] == "15b-d20-9"
+    assert provenance["certificate"]["adapter_version"] == "15b-d20-10"
     assert provenance["authorities"] == {
         f"feature:{feature}": certify_template(real_index(), feature)
     }
