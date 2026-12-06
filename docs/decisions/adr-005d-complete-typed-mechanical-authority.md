@@ -1261,6 +1261,15 @@ declares either.
 > evidence differs from the preserved simulated preview; the other nineteen batches' rows equal C10's.
 > C10 is kept byte for byte and skipped by digest. Decision 4 still holds: admitting the facts makes
 > nothing executable.
+>
+> **The C12 recording (CRD Issue 15d, #231).** No schema change. The Owner accepted the native packet
+> at `ea6e5e7` (`review-15d-m1/recording-c12/owner-acceptance-2026-12-06.md`). It was recorded
+> natively as `srd-5-2-1-corpus-8781d4e0-a3b-c12.json` (SHA-256 `9feca735…44c8`, 2026-12-06 UTC),
+> oracle identity `11a613a5…f444`, projection `1093cf94-6d8c-5cf5-8573-ef7025bd6fa6`, adding three
+> `creature_roll_modifier` facts (the Shadow's, Vampire Spawn's and Vampire's Disadvantage while in
+> sunlight). Only the `monsters` batch's acceptance evidence differs from the preserved simulated
+> preview; the other twenty-three batches' rows equal C11's. C11 is kept byte for byte and skipped by
+> digest.
 
 ### Decision 5 — Exact completeness, not aggregate thresholds
 

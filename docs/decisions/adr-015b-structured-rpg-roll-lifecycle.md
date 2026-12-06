@@ -73,6 +73,26 @@
 >   template digests move, so a creature certificate made on C10 is stale on C11.
 > - **Unchanged:** Group 17, S1 (`ffcb9a48-…`, applied only in memory) and the Action-cost policy. No
 >   merge, publication, activation or shared-runtime change is authorized.
+>
+> **Acceptance status, 6 December 2026 (CRD Issue 15d, #231, C12).** The Owner: *"Accept C12 at
+> ea6e5e7 for recording under schema 24. Have Claude Code CLI record it, recertify the affected
+> behavior, and fix the missing sunlight determination."* Receipt:
+> `review-15d-m1/recording-c12/owner-acceptance-2026-12-06.md`.
+> - **Recorded:** the C12 successor `srd-5-2-1-corpus-8781d4e0-a3b-c12.json` (`9feca735…`, oracle
+>   identity `11a613a5…`, projection `1093cf94-6d8c-5cf5-8573-ef7025bd6fa6`), natively on the
+>   unchanged C11 successor, now superseded by digest. Schema 24 is unchanged. Only acceptance
+>   evidence differs from the reviewed preview (`fb7b9a54…`), which stays a simulation.
+> - **Recertified:** all 23 executable operations, on C12. No governing set or fingerprint moved;
+>   manifest `15b-manifest-10` and adapter `15b-d20-10` (both introduced on this unpublished branch)
+>   stay. `CERTIFIED_RELEASE` moves to C12's projection. Three creature template digests move
+>   (Shadow, Vampire Spawn, Vampire), so their certificates made on C11 are stale.
+> - **Behaviour:** the three stat blocks' typed sunlight Disadvantage now governs Initiative, and,
+>   from the encounter's recorded finding, their contest checks and the Shadow's saving throws; with
+>   no finding those rolls refuse (`missing_state`) where C11 rolled. A combat-entry proposal that
+>   omits a sunlight call is completed by one GameMaster clarification and then the hidden
+>   `DETERMINATION` coin (`issue-15d-srd-playability.md`, Sunlight at combat entry).
+> - **Unchanged:** Group 17, S1 (`ffcb9a48-…`, applied only in memory) and the Action-cost policy. No
+>   merge, publication, activation or shared-runtime change is authorized.
 
 > **Status note (2026-10-15, Phase 2 backend candidate on `codex/issue-15b-backend-integration`;
 > awaiting review and Owner acceptance, no new authority):** Phase 2 implements this ADR against

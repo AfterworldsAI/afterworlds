@@ -53,9 +53,7 @@ Each row's **generated** half:
   entry with no owner or several), and each profile record carries its
   `initiative` reading as combat entry executes it: `admitted` (rolls its
   printed modifier), `sunlight` (the same, with a typed Disadvantage applied
-  from the GameMaster's sunlight determination), `sunlight_guarded` (its
-  sunlight penalty is still prose, so it rolls only out of sunlight),
-  `guarded` (printed, refused by a retained guard) or `unprinted` (its
+  from the GameMaster's sunlight determination), `guarded` (printed, refused by a retained guard) or `unprinted` (its
   creating effect places its turn).
 
 Each row's **reviewed** half: `disposition`, `owner`, `milestone`, `proof`,
@@ -79,8 +77,8 @@ visible without inflating the executable denominator.
 Reconciliation with the issue's independent counts (tested):
 1,847 / 3,956; 240 judgment components over 134 records; 23 manifest
 operations, one held; 390 of 616 creature entries admitted over 278 of 336
-profiles (227 off-roster); 324 of 336 profiles Initiative-admitted, 5
-`sunlight`, 3 `sunlight_guarded`, 4 unprinted.
+profiles (227 off-roster); 324 of 336 profiles Initiative-admitted, 8
+`sunlight`, 4 unprinted.
 
 ### Dispositions
 
@@ -400,7 +398,8 @@ hidden token recorded hidden, and a mixed start in a player-rolled story).
 
 Governing: [eight-profile finding](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7455343503)
 and [Owner ruling](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7456565786).
-Local, on `crd-15d/combat-entry`; nothing is merged, recorded or activated.
+Local, on `crd-15d/combat-entry`. C12 is recorded and selected locally
+(`review-15d-m1/recording-c12/`); nothing is merged, published or activated.
 
 **Who does what.** The GameMaster determines whether a combatant is in
 sunlight where and when it enters, from the conditions already established
@@ -408,7 +407,7 @@ sunlight where and when it enters, from the conditions already established
 block's typed consequence by the ordinary Advantage/Disadvantage rules. The
 Sojourner is never asked.
 
-* `encounter.sunlight` (prompt contract v20, tool schema) carries one call
+* `encounter.sunlight` (prompt contract v21, tool schema) carries one call
   per shared position: `subjects`, `exposure` (`sunlight`, `none`,
   `ambiguous`, `established` with `same_as`) and `basis`. The scene lists the
   eight stat blocks that need a call (`sunlight_stat_blocks`) and the
@@ -420,8 +419,22 @@ Sojourner is never asked.
   `monsters.kobold.kobold_warrior/Sunlight Sensitivity`) joins the roll's
   Disadvantage sources. With surprise it is still two dice, lowest kept, and
   both sources are recorded. Every other trait on the roll still refuses.
-* A combatant that needs a call and has none is refused before any die
-  (`invalid_selection`), naming it. Unresolved exposure is never rolled past.
+* **A proposal that leaves the call out** (or calls `established` with no
+  recorded finding to reuse) is completed before the entry is prepared
+  (`RpgAdjudicationPassService._sunlight_determined`). The GameMaster is
+  asked once, on the request it has just read (same stable prefix, scene and
+  recorded findings) plus a `[Sunlight clarification]` block naming those
+  combatants, through the forced `determine_sunlight` tool. A well-formed
+  answer for a still-missing combatant is taken (`sunlight`, `none`, or
+  `established` naming a recorded finding). Whoever it still leaves out, or
+  calls `ambiguous`, gets a code-authored `ambiguous` call of its own and so
+  the coin below. One extra provider call at most, never a loop; the
+  Sojourner is not asked. Its tokens and latency are added to the pass's
+  usage. A provider failure or refusal on that call is the pass's typed
+  failure, as on the proposal call, not a coin. The completed calls are part
+  of the proposal the sequence stores, so a resume asks nothing and flips
+  nothing. The pure layer still refuses a call-less entry
+  (`invalid_selection`) as a backstop for callers that bypass the service.
 * **Ambiguous.** Code flips one fair coin per call (`1d2`, 1 is sunlight) on
   the dice rails, before any Initiative die: `RollPurpose.DETERMINATION`,
   always hidden, the creature's and never the Sojourner's. Combatants in one
@@ -452,38 +465,61 @@ Sojourner is never asked.
 | Profiles | Authority | At entry |
 | --- | --- | --- |
 | Drider, Kobold Warrior, Specter, Wight, Wraith | typed in C11 (Sunlight Sensitivity) | roll the printed modifier, with Disadvantage in sunlight (`sunlight`) |
-| Shadow, Vampire Spawn, Vampire | prose in C11 | roll only when determined not in sunlight; in sunlight or ambiguous, refused before any die (`sunlight_guarded`, `encounters.SUNLIGHT_PROSE_BOUND`) |
+| Shadow, Vampire Spawn, Vampire | typed in C12 (Sunlight Weakness; Sunlight) | the same (`sunlight`) |
 
-The three need an accepted successor before code can apply their penalty.
-Raw candidate C12 (`review-15d-m1/candidate-c12/`: three
-`creature_roll_modifier` facts, no schema change, one handling move) is
-prepared with its decision evidence. With its facts the same code applies
-the Shadow's Disadvantage on D20 Tests and the vampires' on ability checks;
-the tests run exactly that. Its native SIMULATED preview is the packet at
-`review-15d-m1/native-c12/`, built in a separate session. Nothing is accepted
-or recorded.
+**C12 (accepted 6 December 2026).** The Owner accepted the native preview at
+`ea6e5e7` for recording under schema 24. It is recorded, verified by a
+write-once rerun and selected: `review-15d-m1/recording-c12/` (file
+`9feca735…44c8`, projection `1093cf94-…`; C11 kept and superseded by digest).
+The interim list `SUNLIGHT_PROSE_BOUND` and the `sunlight_guarded` reading
+are removed.
+
+**Later rolls read the finding.** `prepare_turn` copies the tracked
+encounter's finding onto the creature (`TurnCreature.in_sunlight`). A typed
+Disadvantage whose only condition is `subject_in_sunlight` is then applied by
+`saves.py` (the Shadow's saving throws: D20 Tests) and `contests.py` (ability
+checks of all eight) when the finding says sunlight, and not applied when it
+says none. With no finding (the creature is in no tracked fight) the roll is
+refused before any die (`missing_state`), naming the missing finding. On C11
+those rolls ignored sunlight and rolled; that is the only regression-shaped
+change, measured in `review-15d-m1/recording-c12/recert/behaviour-matrix.json`
+and surfaced below.
 
 **Identities.** Adapter `15b-d20-10` and manifest `15b-manifest-10` are
-unchanged: this unpublished branch introduced them, and no governing set
-moved. Inventory regenerated (eight profile rows change reading; no
-disposition moves). ADR-015b gains the `DETERMINATION` purpose note.
+unchanged: this unpublished branch introduced them, and no governing set or
+fingerprint moved on C12 (23 operations). `CERTIFIED_RELEASE` moves to C12's
+projection; the three templates' digests move, so their C11 creature
+certificates are stale. Inventory regenerated (three `traits` rows gain their
+fact and digest, three profile rows read `sunlight`; no row added or retired,
+no disposition moves). ADR-015b gains the `DETERMINATION` purpose note.
 
 **Evidence.** `tests/pipeline/rpg/test_sunlight_at_entry.py` (all eight
 profiles at both entry points: sunlight, none, coin heads and tails,
 undetermined; surprise; shared and separate coins; reuse, reassessment and
-replay; the coin's request; the three on C11 and with C12's facts),
+replay; the coin's request), `tests/pipeline/rpg/test_sunlight_determination.py`
+(what counts as missing, which answers are taken, the leftover coin, usage,
+refusal; saves and contests from the finding on the recorded C12, and
+`prepare_turn` handing a tracked fight's finding to a contest),
 `tests/ingestion/mechanical/test_sunlight_at_entry_on_published_release.py`
-(through `POST /api/stories/{id}/turns`: a coin flipped before a pause is not
-flipped again on resume, a later join reuses it, nothing reaches a player or
-Writer surface, refused entries roll and create nothing).
+(through `POST /api/stories/{id}/turns`: ordinary start and join in one
+GameMaster call; an omitted call recovered by a decisive answer at start and
+by an existing finding at join; five kinds of unusable answer settled by one
+hidden coin with one clarification, a pause, and a resume that asks and
+throws nothing; findings in the event log and replay; nothing on a player or
+Writer surface; a Shadow's Initiative in and out of sunlight on the recorded
+C12). The contest that reads the finding is proved through `adjudicate` with
+S1 in memory, not through the HTTP API, whose published binding has no S1.
 
 **Boundaries.**
 
 * Findings live on the encounter and end with it. A later fight is a fresh
   determination; the earlier finding remains in the event log and audit.
-* Only the Initiative roll is covered. These creatures' attack rolls and
-  other checks in sunlight still refuse on the `stated` predicate
-  (`attacks.py`, `saves.py`), unchanged.
+* Initiative, contests and saving throws are covered. These creatures' own
+  attack rolls still refuse on the `stated` predicate (`attacks.py`),
+  unchanged; none of the eight has a roster-admitted attack entry.
+* A finding is made at entry and is not reassessed when conditions change
+  mid-fight (a *Daylight* cast, a creature dragged outdoors); only a fresh
+  entry call replaces it.
 * The GameMaster is not shown the map's `indoors` flag or the world state's
   `time_of_day` in the mechanical scene; it reads location and time from the
   story context it already has.
@@ -523,10 +559,8 @@ Writer surface, refused entries roll and create nothing).
   Initiative equals their Dexterity modifier in C11.
 * **Sunlight at Initiative (decided 6 December 2026; three follow-ups).**
   The Owner's ruling is implemented: see "Sunlight at combat entry". Open:
-  1. **C12.** Accept the three facts for the Shadow, Vampire Spawn and
-     Vampire (`review-15d-m1/candidate-c12/DECISION-EVIDENCE.md`, D1 to D4),
-     then authorize the native preview and recording. Until then those three
-     are refused when in sunlight or when exposure is ambiguous.
+  1. **C12.** Resolved: accepted and recorded on 6 December 2026
+     (`review-15d-m1/recording-c12/`).
   2. **Same circumstances.** Code reuses a finding when the GameMaster names
      it (`established`). It cannot itself tell that two entries share a
      position and time: the scene has no typed sunlight, time or shelter
@@ -542,17 +576,26 @@ Writer surface, refused entries roll and create nothing).
      Initiative dice behave the same way. Keeping it would mean writing a
      determination before delivery, against the atomic-delivery rule (AC6).
      Alternatives: (a) as delivered; (b) persist the coin ahead of delivery.
-  5. **A missing determination.** When the GameMaster names a
-     sunlight-bearing combatant with no call, the entry is refused and the
-     Turn ends in a visible error, like any other refused operation; it is
-     not treated as ambiguous. Alternatives: (a) as delivered, since the
-     ruling gives the coin only to evidence that is entirely ambiguous;
-     (b) treat a missing call as ambiguous and flip.
-  6. **The interim list.** `encounters.SUNLIGHT_PROSE_BOUND` names the three
-     C11 stat blocks whose sunlight penalty is prose, as
-     `checks.ORDER_CHECK_BONUSES` names prose-bound bonuses. For them an
-     ambiguous exposure stops the entry until C12 is accepted. With the typed
-     facts present the list is not read; remove it when C12 is recorded.
+  5. **A missing determination.** Resolved by the Owner's instruction of
+     6 December 2026: obtained automatically (one clarification, then the
+     hidden coin). Two consequences to confirm:
+     (a) *A second GameMaster call.* The adjudication pass was single-call;
+     an omission now costs one more call on the same request, billed with the
+     pass. The alternative with no extra call is to flip at once on any
+     omission, which gives the coin to scenes that were not ambiguous.
+     (b) *Provider failure on that call* fails the pass (typed, visible), as
+     the proposal call does. The alternative is to fall back to the coin.
+  6. **The interim list.** Resolved: removed with C12 recorded.
+  7. **Saves and contests outside a tracked fight.** With the facts typed,
+     the Shadow's saving throws and the eight's contest checks need a
+     finding. In a tracked fight they have one. Outside one they are refused
+     (`missing_state`) where C11 rolled without regard to sunlight.
+     Alternatives: (a) as delivered (no silent wrong roll; the GameMaster
+     starts the encounter first); (b) let those proposals carry their own
+     sunlight call and coin, which widens two more operation schemas.
+  8. **Conditions that change mid-fight.** The entry finding is reused for
+     the fight's later rolls. Alternatives: (a) as delivered; (b) a
+     reassessment operation the GameMaster can propose mid-fight.
 * **Combat entry: identity across the story (decision needed only if wanted).**
   An individual's persistent identity is its creature instance. If the Owner
   wants a narrated individual tied to its Story Bible cast entry so that code,

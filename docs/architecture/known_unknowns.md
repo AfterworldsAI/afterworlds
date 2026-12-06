@@ -420,6 +420,12 @@ Contract 3 family groups after that batch:
   are unchanged: S1 is still not recorded. Recording makes no fact playable: the new facts are not
   yet read by any operation. Receipt and evidence: `review-15d-m1/recording-c11/`.
 
+  *Status line, 6 December 2026 (Owner acceptance of C12, #231):* C12 is recorded
+  (`srd-5-2-1-corpus-8781d4e0-a3b-c12.json`, schema 24 unchanged) on the unchanged C11, which is now
+  superseded by digest. It adds three sunlight Disadvantage facts (Shadow, Vampire Spawn, Vampire).
+  No fingerprint moved. Contests are unchanged: S1 is still not recorded. Receipt and evidence:
+  `review-15d-m1/recording-c12/`.
+
 Known residue from that batch, recorded rather than typed on single instances: an imposed sensory state
 (Blinded's *"You can't see"* and Deafened's parallel — every other blinding effect in the corpus instead
 says *"has the Blinded condition"*), Exhaustion's cumulative level accrual, death threshold, and
