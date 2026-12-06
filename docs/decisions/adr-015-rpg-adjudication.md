@@ -483,6 +483,63 @@ mapper nothing new.
    a drawn route in Branching goes to the story as a stated intent, its outcome settled by judgment
    (with some stand-in for how far the Sojourner can go), or Branching stays view-only.
 
+**Owner's answers (2026-12-06), taken up in Decision 14:** keep the map history per branch now, so
+it is ready when going back to a fork comes after v1; Branching has every RPG feature, so drawing
+moves comes to Branching, judged by the story; spotting hidden pits waits until something in a
+Branching story can hide a pit.
+
+---
+
+## Decision 14: Drawn moves and per-branch maps in Branching Mode
+
+> **Status: Proposed (2026-12-06), for the mapper (#211, acceptance 17b), with Decision 13.**
+> Awaits the Owner. Decisions 1 to 13 are unchanged except as stated here.
+
+**Context:** The Owner said yes to per-branch map history and confirmed that Branching has no way
+to go back to a fork before v1 (ADR-016 Decision 6); that feature comes after v1, so the map should
+be ready for it. The Owner's rule that Branching has every RPG feature, judged rather than rolled,
+answers Decision 13's third question: the Sojourner draws moves in Branching too.
+
+**Decision:**
+
+- **Per-branch history.** A branch is the nodes from the story's root to the Turn's node. A place's
+  latest revision on a branch is the newest one recorded at a node on that branch (or at no node);
+  every read and every new revision in a Branching Turn is on its branch, so a door opened on one
+  branch stays shut on another. Revision numbers stay one count per place. A new
+  `spatial_scene_entries` table records which place a branch entered, at which node, so each branch
+  keeps its own scene; a story with no entries reads the active place as before. Nothing in v1
+  writes a branch tree yet, so every Branching story reads as one line today. Going back to a fork
+  is not built here (ADR-016 Decision 6 still defers it).
+- **Drawing a move is input; the story judges it.** In Branching the view offers every known square
+  a route can reach from "You", with no Speed, no dash and no prices (`judged: true`); the
+  Sojourner's screen says "The story judges how far you get." Before the Turn, Sojourn checks only
+  what the drawing can know, as RPG's pre-check does: a stale view, a route that doesn't start at
+  "You", a step that isn't a step, a wall or a solid thing, a known pit (refused unless the route
+  starts in it: "say how you cross it"), and an occupied last square. Doors may be drawn through in
+  any state; whether a shut or locked door stops the Sojourner is the story's call.
+- **Every pass reads the intended move.** The route and what it crosses (doors and their states,
+  things and creatures beside it) go into the pass-forward ledger with the scene, as "Intended
+  move (drawn)". No roll, no model call, nothing staged before the narration.
+- **The move goes as far as the prose lets it.** A new Extractor report, `stop`, says the prose kept
+  the Sojourner from finishing the move: beside a named thing, ledge, pit or creature, or, with
+  nothing named, where they started. It is reported only in Branching, only when there is a drawn
+  move (the places addendum is now version 3). After the narration the mapper moves "You" to the
+  route's end, or to the first square beside what the stop names, then never past a step the map
+  blocks (a shut door, a wall, a solid thing, any pit), then back to a free square. A move of no
+  squares is recorded as no move. The squares passed are marked explored. The mapper still only
+  records.
+- **The Sojourner's room is laid out.** This changes Decision 13's "rooms stay sketched": when the
+  story puts "You" in a sketched room, the room is laid out after that Turn, as RPG lays it out, so
+  the next Turn has squares to draw on. Other rooms stay sketched. Light limits what is explored, as
+  in RPG: in the dark only the squares beside "You" are known.
+- **Not changed:** a Branching story with no map service wired, or no map, refuses a drawn route as
+  before; RPG's priced moves are untouched; the Planner output contract and the stable prefix are
+  unchanged.
+
+**Still open:** spotting hidden pits (Decision 13's second question) waits until something in a
+Branching story can hide a pit. A hidden pit already stops a judged move in the mapper's
+settling, so a pit the Sojourner didn't know of never lets them walk over it.
+
 ---
 
 ## Consequences
