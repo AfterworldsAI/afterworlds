@@ -35,6 +35,7 @@ from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.sequence import Delivery
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
 from afterworlds.services.dnd5e_state import coordination
+from afterworlds.services.dnd5e_state.errors import SubjectNotFoundError
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
 from tests.pipeline.orchestrator import test_spatial_turn as spatial_rig
 from tests.pipeline.orchestrator.test_creature_move_turn import _ledger, _move
@@ -78,7 +79,9 @@ class _Pass:
 
     def _subject(self, _story: UUID, ref: SubjectRef) -> Any:
         if ref.kind == "creature":
-            assert ref.subject_id == self.goblin.subject_id
+            if ref.subject_id != self.goblin.subject_id:
+                # As the store answers for a creature not in the story.
+                raise SubjectNotFoundError(f"creature {ref.subject_id}")
             return self.goblin
         return self._held(self.sheet)
 

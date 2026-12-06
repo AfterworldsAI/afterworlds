@@ -7,6 +7,7 @@ to always call the extraction tool, eliminating prose-parsing ambiguity.
 
 from __future__ import annotations
 
+import copy
 import time
 from typing import Any, Protocol
 
@@ -220,6 +221,56 @@ EXTRACT_TOOL_SPEC: dict[str, Any] = {
         "required": ["proposals"],
     },
 }
+
+
+def spatial_tool_spec() -> dict[str, Any]:
+    """:data:`EXTRACT_TOOL_SPEC` with a ``spatial`` array for what the prose
+    establishes about places (issue #211 M3), for RPG Mode with the scene
+    map on. Each report's schema is inlined, with no references, so every
+    provider reads it alike."""
+    from afterworlds.models.spatial_narration import (  # noqa: PLC0415
+        CreatureReport,
+        DoorReport,
+        EnterPlace,
+        GoneReport,
+        LedgeReport,
+        RoomReport,
+        StateReport,
+        ThingReport,
+    )
+
+    items: list[dict[str, Any]] = []
+    for model in (
+        EnterPlace,
+        RoomReport,
+        DoorReport,
+        ThingReport,
+        LedgeReport,
+        CreatureReport,
+        StateReport,
+        GoneReport,
+    ):
+        schema = model.model_json_schema()
+        assert "$defs" not in schema  # noqa: S101 — kept flat on purpose
+        schema.pop("title", None)
+        schema["description"] = (model.__doc__ or "").strip().split("\n\n")[0]
+        schema["required"] = sorted({"kind", *schema.get("required", [])})
+        schema["additionalProperties"] = False
+        items.append(schema)
+    spec = copy.deepcopy(EXTRACT_TOOL_SPEC)
+    spec["input_schema"]["properties"]["spatial"] = {
+        "type": "array",
+        "description": (
+            "What the prose established about places this beat (see the"
+            " places addendum). Empty when nothing."
+        ),
+        "items": {"anyOf": items},
+    }
+    spec["input_schema"]["required"] = sorted(
+        {*spec["input_schema"].get("required", []), "spatial"}
+    )
+    return spec
+
 
 # ---------------------------------------------------------------------------
 # Payload type alias

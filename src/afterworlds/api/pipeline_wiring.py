@@ -108,6 +108,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from afterworlds.api.access_path import NoServerCredentials
 from afterworlds.api.fake_pipeline import FakeProviderResolver
+from afterworlds.mapper.narration import PartyMember
 from afterworlds.models.context import AssembledContext
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import StoryMode
@@ -165,6 +166,7 @@ from afterworlds.pipeline.rpg.movement import (
 from afterworlds.pipeline.rpg.scene import render as render_scene
 from afterworlds.pipeline.rpg.sequence import ActionResolutionService
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+from afterworlds.pipeline.rpg.spatial_narration import NarrationRecorder
 from afterworlds.pipeline.rpg.spatial_turn import (
     SpatialTurnService,
     mover_from_token_ref,
@@ -330,6 +332,33 @@ def _make_spatial_turn_service(
         # Issue #211 M2b: the combatants an Opportunity Attack check reads.
         subject_loader=_make_rpg_subject_loader(session_factory),
     )
+
+
+def _make_narration_recorder(
+    session_factory: sessionmaker[Session],
+) -> NarrationRecorder:
+    """Issue #211 M3: places the narration establishes, recorded with the
+    Turn. The party token for a place entered for the first time names the
+    story's character (``character:<sheet id>``), as the per-Turn consult
+    finds it."""
+
+    def party_for(story_id: UUID) -> PartyMember | None:
+        session = session_factory()
+        try:
+            state = get_rpg_session_state_by_story(session, story_id)
+            if state is None:
+                return None
+            stored = get_character(session, state.character_sheet_id)
+            if stored is None:
+                return None
+            return PartyMember(
+                ref=f"character:{stored.sheet_id}", label=stored.character_name
+            )
+        finally:
+            session.rollback()
+            session.close()
+
+    return NarrationRecorder(party_for)
 
 
 def _utc_now() -> str:
@@ -801,6 +830,7 @@ def build_pipeline(
         retrieval_write_service=retrieval_write_service,
         retrieval_query_builder=retrieval_query_builder,
         spatial_turn_service=_make_spatial_turn_service(session_factory),
+        narration_recorder=_make_narration_recorder(session_factory),
     )
     return orchestrator, rpg_sequences
 

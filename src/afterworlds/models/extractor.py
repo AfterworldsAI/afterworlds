@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from afterworlds.models.enums import EventKind, EventSignificance, TargetDomain
+from afterworlds.models.spatial_narration import SpatialReport
 
 
 class LockedFactProposal(BaseModel):
@@ -61,6 +62,9 @@ ExtractorProposal = Annotated[
 
 class ExtractorProposalSet(BaseModel):
     proposals: list[ExtractorProposal]
+    #: What the prose established about places (issue #211 M3). Asked for
+    #: only in RPG Mode with the scene map on; empty otherwise.
+    spatial: list[SpatialReport] = Field(default_factory=list)
 
 
 class ExtractorRoutingSummary(BaseModel):

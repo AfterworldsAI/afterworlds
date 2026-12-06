@@ -49,6 +49,11 @@ def party_sight(truth: Snapshot) -> frozenset[Square]:
     return frozenset(seen)
 
 
+#: The ref of a token the narration put on the map (issue #211 M3); its game
+#: creature, if any, is made elsewhere.
+STORY_REF = "story:"
+
+
 def player_snapshot(
     truth: Snapshot, *, sees: Iterable[Square] | None = None
 ) -> Snapshot:
@@ -100,19 +105,33 @@ def player_snapshot(
                 features.append(f)
         elif any(s in known for s in f.squares):
             features.append(f)
+        elif not f.squares:
+            # Named by the story and not yet drawn (issue #211 M3): the party
+            # heard of it, so it is known at the story's precision.
+            features.append(f)
 
     def shown(t: Token) -> bool:
         if t.hidden:
             return False
         if t.side == PARTY:
             return True
+        if t.square is None and t.ref.startswith(STORY_REF):
+            # A creature the narration placed, at the narration's precision.
+            return True
         return any(s in seen for s in token_squares(t))
 
     tokens = tuple(t for t in truth.tokens if shown(t))
     token_ids = {t.token_id for t in tokens}
+    levels = tuple(
+        lv
+        for lv in truth.levels
+        # A coarse level is the story's own description (issue #211 M3).
+        if not lv.squares or any(s in known for s in lv.squares)
+    )
     visible_ids = (
         {f.feature_id for f in features}
         | {p.pit_id for p in pits}
+        | {lv.level_id for lv in levels}
         | token_ids
         | {a.area_id for a in truth.areas}
         | {z.zone_id for z in truth.coarse.zones}
@@ -138,9 +157,7 @@ def player_snapshot(
             "vwalls": tuple("".join(r) for r in vwalls),
             "features": tuple(features),
             "pits": tuple(pits),
-            "levels": tuple(
-                lv for lv in truth.levels if any(s in known for s in lv.squares)
-            ),
+            "levels": levels,
             "tokens": tokens,
             "coarse": coarse,
         }
@@ -227,6 +244,19 @@ def text_view(player: Snapshot, *, label: str) -> str:
         elif f.squares:
             at = ", ".join(coords.label(s) for s in f.squares)
             lines.append(f"{f.label or f.feature_id} at {at}")
+        elif is_door(f):
+            # Named by the story, not yet drawn (issue #211 M3).
+            lines.append(f"{f.label or f.feature_id}: {f.state or 'closed'}")
+    for lv in player.levels:
+        name = lv.label or lv.level_id
+        if lv.squares:
+            at = ", ".join(coords.label(s) for s in lv.squares)
+            lines.append(f"{name}: {lv.kind} {lv.height_ft} ft up, at {at}")
+        else:
+            wall = f" along the {lv.along} wall" if lv.along else ""
+            lines.append(
+                f"{name}: {lv.kind} {lv.height_ft} ft up, in {lv.area_id}{wall}"
+            )
     for p in player.pits:
         at = ", ".join(coords.label(s) for s in p.squares)
         lines.append(f"pit {p.pit_id} at {at}, {p.depth_ft} ft deep")

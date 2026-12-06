@@ -340,6 +340,16 @@ class MoverProfile:
     #: smaller"), as the largest footprint, in squares, it may pass through
     #: whichever side the token is on; 0 for none (:mod:`.committed`).
     through_footprint: int = 0
+    #: Other creatures' tokens, by token id, that are Incapacitated (recorded
+    #: or implied, as Unconscious implies it) or at 0 Hit Points: the mover
+    #: passes through their space, Difficult Terrain unless an ally, but
+    #: can't end there (``play.combat › moving_around``). Filled by the Turn,
+    #: which reads every creature's state; the map holds neither fact.
+    incapacitated: frozenset[str] = frozenset()
+    #: Tokens of the dead: a body is no creature, so the mover passes it and
+    #: may end on it, and its space is Difficult Terrain (the Owner's call;
+    #: the SRD says nothing of bodies' space).
+    dead: frozenset[str] = frozenset()
 
     @property
     def strength_mod(self) -> int:
@@ -777,7 +787,9 @@ def walk(
         and the record refuses it."""
         assert mover is not None  # noqa: S101 — checked above
         kept = list(steps)
-        while kept and footprint_free(truth, mover, kept[-1].square) is not None:
+        while kept and footprint_free(
+            truth, mover, kept[-1].square, sharing=profile.dead
+        ):
             kept.pop()
         return Walk(
             steps=tuple(kept),
@@ -800,7 +812,7 @@ def walk(
 
     def fits_at(square: Square) -> bool:
         assert mover is not None  # noqa: S101 — checked above
-        return footprint_free(truth, mover, square) is None
+        return footprint_free(truth, mover, square, sharing=profile.dead) is None
 
     def hidden_pit_at(square: Square) -> Pit | None:
         pit = truth.pit_at(square)
@@ -826,7 +838,10 @@ def walk(
         # entry's terms let the mover through is entered, not run into.
         if truth is not known:
             unseen = [
-                t for t in unseen_at(b) if t.footprint > profile.through_footprint
+                t
+                for t in unseen_at(b)
+                if t.footprint > profile.through_footprint
+                and not _passed_freely(profile, t)
             ]
             if unseen:
                 return stop_for(unseen[0])
@@ -1037,10 +1052,12 @@ def walk(
         if not goes_on and not _can_end(known, profile, end):
             steps.pop()
             return refuse(OCCUPIED_END, end)
-        if not goes_on and truth is not known and unseen_at(end):
+        held = [t for t in unseen_at(end) if not _a_body(profile, t)]
+        if not goes_on and truth is not known and held:
             # Passing through an unseen creature is the entry's to allow;
             # ending in its space is not: the move ends where it last fitted.
-            return stop_for(unseen_at(end)[0])
+            # A body holds no space, so the move may end on it.
+            return stop_for(held[0])
     run_up = -(-rules.jump_run_up_ft // rules.square_ft)
     return Walk(
         steps=tuple(steps),
@@ -1060,7 +1077,18 @@ def _can_end(snap: Snapshot, profile: MoverProfile, square: Square) -> bool:
     )
     if any(not snap.on_map(sq) or snap.char(sq) in "# " for sq in here):
         return False
-    return not _others_at(snap, profile, square)
+    return not [t for t in _others_at(snap, profile, square) if not _a_body(profile, t)]
+
+
+def _a_body(profile: MoverProfile, token: Token) -> bool:
+    """Whether *token* is a dead creature's body to *profile*'s mover."""
+    return token.token_id in profile.dead
+
+
+def _passed_freely(profile: MoverProfile, token: Token) -> bool:
+    """Whether the mover may pass *token* whatever their sizes or sides: a
+    body, or an Incapacitated creature (``play.combat › moving_around``)."""
+    return token.token_id in profile.dead or token.token_id in profile.incapacitated
 
 
 #: The size a token's footprint fixes: one square holds a Tiny, Small or
@@ -1085,13 +1113,15 @@ def _others_at(snap: Snapshot, profile: MoverProfile, square: Square) -> list[To
 
 def _passable(snap: Snapshot, profile: MoverProfile, square: Square) -> bool:
     """Whether the mover may pass through every creature its footprint
-    overlaps at *square* (``play.combat › moving_around``): an ally, or a
-    creature two sizes larger or smaller. Incapacitated and Tiny creatures
-    pass too, but the map holds neither fact, so those are refused rather
-    than guessed."""
+    overlaps at *square* (``play.combat › moving_around``): an ally, an
+    Incapacitated creature, a dead one's body, or a creature two sizes larger
+    or smaller. A Tiny creature passes too, but no size below Medium is read
+    here, so it is refused rather than guessed."""
     mover = snap.token(profile.token_id)
     for t in _others_at(snap, profile, square):
         if mover is not None and t.side == mover.side:
+            continue
+        if _passed_freely(profile, t):
             continue
         if t.footprint <= profile.through_footprint:
             continue  # the entry's terms let it through (issue #211 M2c3)
@@ -1122,7 +1152,7 @@ def _enter_cost(
     mover = snap.token(profile.token_id)
     for t in _others_at(snap, profile, square):
         ally = mover is not None and t.side == mover.side
-        if not ally:
+        if not ally or _a_body(profile, t):
             difficult = True
     squeezing = False
     fits = _fits_on(snap, came_from, square)
@@ -1714,7 +1744,9 @@ def resolve(
         # thing's stop does: passing an ally is fine, ending on one is not.
         mover = truth.token(profile.token_id)
         assert mover is not None  # noqa: S101 — planned found the mover
-        while kept and footprint_free(truth, mover, w.steps[kept - 1].square):
+        while kept and footprint_free(
+            truth, mover, w.steps[kept - 1].square, sharing=profile.dead
+        ):
             kept -= 1
         w = replace(
             w,
@@ -1754,7 +1786,14 @@ def resolve(
     if len(travelled) > 1:
         updates.append(
             MoveToken(
-                base_revision=revision, token_id=profile.token_id, route=travelled
+                base_revision=revision,
+                token_id=profile.token_id,
+                route=travelled,
+                sharing=tuple(
+                    t.token_id
+                    for t in _others_at(truth, profile, travelled[-1])
+                    if _a_body(profile, t)
+                ),
             )
         )
     citations = [CITATIONS["entering_a_square"]]

@@ -1,0 +1,34 @@
+# Extractor — Places on the Scene Map (RPG Mode, issue #211 M3)
+
+Version: 1 (2026-12-06)
+
+This addendum applies only when the `propose_canon_updates` tool has a `spatial`
+array. Report there what the Writer's prose establishes about places, so Sojourn
+can keep the scene map. The current map, when there is one, is in the
+`[Scene map: ...]` block above. Report only what the prose states this beat.
+
+Name things the way the prose does ("the Old Mill", "the storeroom", "a frayed
+rope"). Never invent squares, coordinates, sizes or directions the prose doesn't
+give: leave a field out and Sojourn fills the unstated rest itself.
+
+| kind | when |
+|---|---|
+| `enter` | The party arrives at a place (a building, a cave, a clearing), or returns to one. `place` is its name; `room` is the room or space they stand in, when stated. |
+| `room` | A room or open space is described. `size` (small, medium, large) or `width_ft`/`length_ft` only when stated; `outdoors` and `natural` (rough cave or rock, not worked stone) when stated; `beside` and `side` when the prose says where it lies relative to another room. |
+| `door` | A door, gate or doorway in a room's wall. `wall` when stated; `leads_to` the room beyond, when stated; `state` (open, closed, locked, broken) when stated. |
+| `thing` | Furniture or an object with a place: a table, a pillar, a rope. `beside` what it stands next to, when stated. |
+| `ledge` | A raised part of a room (ledge, dais, stage, balcony, platform) with its height in feet as stated. `wall` when stated. |
+| `creature` | A creature the prose puts in a room, with `near` and whether it is hostile. Its position only. |
+| `state` | A door is opened, shut, locked or broken this beat. |
+| `gone` | A thing or creature is no longer there (taken, destroyed, left). |
+
+Every report except `enter` may name the `place` it is about. Leave `place` empty
+for where the party is at the end of this beat (after any `enter`, whatever order
+the reports are listed in). Name another place only when the prose tells of a change
+there while the party is away.
+
+Rules:
+
+1. Do not report the party's own movement within a room; Sojourn resolves moves.
+2. Do not repeat what the scene map already shows unless it changed this beat.
+3. Use an empty `spatial` array when the prose establishes nothing about places.

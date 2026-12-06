@@ -20,8 +20,13 @@ from afterworlds.mapper.models import (
     DOOR_STATES,
     TERRAIN_CHARS,
     TRAP_STATES,
+    AddArea,
     AddFeature,
+    AddLevel,
+    Area,
+    CoarseLayer,
     CoarsePlacement,
+    Level,
     MarkExplored,
     MoveToken,
     PlaceCoarse,
@@ -112,9 +117,17 @@ def _require_on_map(snap: Snapshot, squares: Iterable[Square]) -> None:
 
 
 def footprint_free(
-    snap: Snapshot, token: Token, square: Square, *, ignore: str | None = None
+    snap: Snapshot,
+    token: Token,
+    square: Square,
+    *,
+    ignore: str | None = None,
+    sharing: Iterable[str] = (),
 ) -> str | None:
-    """``None`` when *token* fits at *square*, else a reason."""
+    """``None`` when *token* fits at *square*, else a reason. Tokens in
+    *sharing* may share the square (the rules layer judged them no creature
+    holding it, as a dead one's body)."""
+    shared = set(sharing)
     probe = token.model_copy(update={"square": square})
     for s in token_squares(probe):
         if not snap.on_map(s):
@@ -123,7 +136,7 @@ def footprint_free(
         if snap.char(s) in "# ":
             return f"{coords.label(s)} is solid"
         for other in snap.tokens:
-            if other.token_id in (token.token_id, ignore):
+            if other.token_id in (token.token_id, ignore) or other.token_id in shared:
                 continue
             if s in token_squares(other):
                 return (
@@ -143,6 +156,109 @@ def _replace_token(snap: Snapshot, token: Token) -> Snapshot:
 
 
 # -- handlers --------------------------------------------------------------
+
+#: Squares kept clear north and west of a story's first area, so rooms the
+#: story later joins on those sides fit without moving anything committed.
+ROOM_MARGIN = 20
+
+
+def _grow(snap: Snapshot, width: int, height: int) -> Snapshot:
+    """*snap* padded east and south to at least *width* by *height*; every
+    square keeps its coordinates."""
+    w, h = max(snap.width, width), max(snap.height, height)
+    if (w, h) == (snap.width, snap.height):
+        return snap
+
+    def pad(rows: tuple[str, ...], cols: int, nrows: int, fill: str) -> tuple[str, ...]:
+        out = [r.ljust(cols, fill) for r in rows]
+        out += [fill * cols for _ in range(nrows - len(out))]
+        return tuple(out)
+
+    return snap.model_copy(
+        update={
+            "width": w,
+            "height": h,
+            "terrain": pad(snap.terrain, w, h, " "),
+            "hwalls": pad(snap.hwalls, w, h + 1, " "),
+            "vwalls": pad(snap.vwalls, w + 1, h, " "),
+            "explored": pad(snap.explored, w, h, "0"),
+        }
+    )
+
+
+def _allot(snap: Snapshot, u: AddArea) -> tuple[int, int, int, int]:
+    if u.beside is None:
+        if not snap.areas:
+            return (ROOM_MARGIN, ROOM_MARGIN, u.width, u.height)
+        # Clear of everything, two squares east of the easternmost area.
+        east = max(a.bounds[0] + a.bounds[2] for a in snap.areas)
+        return (east + 2, ROOM_MARGIN, u.width, u.height)
+    other = snap.area(u.beside)
+    if other is None:
+        raise UpdateRefused(f"no area {u.beside}")
+    c0, r0, w, h = other.bounds
+    # Centred on the side they share, so the two overlap along it.
+    # Or centred on ``across``, so a door already drawn there opens into it.
+    if u.side in ("north", "south"):
+        col = c0 + (w - u.width) // 2
+        if u.across is not None:
+            col = u.across - u.width // 2
+        row = r0 - u.height if u.side == "north" else r0 + h
+    else:
+        row = r0 + (h - u.height) // 2
+        if u.across is not None:
+            row = u.across - u.height // 2
+        col = c0 - u.width if u.side == "west" else c0 + w
+    return (col, row, u.width, u.height)
+
+
+def _overlaps(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
+    return not (
+        a[0] + a[2] <= b[0]
+        or b[0] + b[2] <= a[0]
+        or a[1] + a[3] <= b[1]
+        or b[1] + b[3] <= a[1]
+    )
+
+
+def _add_area(snap: Snapshot, u: AddArea) -> Snapshot:
+    if u.area_id in _ids(snap):
+        raise UpdateRefused(f"{u.area_id} already exists")
+    bounds = _allot(snap, u)
+    if bounds[0] < 0 or bounds[1] < 0:
+        raise UpdateRefused(f"there is no room on the map {u.side} of {u.beside}")
+    for other in snap.areas:
+        if _overlaps(bounds, other.bounds):
+            raise UpdateRefused(f"{u.label} would overlap {other.label}")
+    grown = _grow(snap, bounds[0] + bounds[2] + 1, bounds[1] + bounds[3] + 1)
+    area = Area(
+        area_id=u.area_id,
+        label=u.label,
+        level="coarse",
+        setting=u.setting,
+        indoors=u.indoors,
+        bounds=bounds,
+        description=u.description,
+    )
+    return grown.model_copy(update={"areas": (*grown.areas, area)})
+
+
+def _add_level(snap: Snapshot, u: AddLevel) -> Snapshot:
+    level: Level = u.level
+    if level.level_id in _ids(snap):
+        raise UpdateRefused(f"{level.level_id} already exists")
+    if level.area_id is not None:
+        area = snap.area(level.area_id)
+        if area is None:
+            raise UpdateRefused(f"no area {level.area_id}")
+        if level.squares and any(not area.contains(s) for s in level.squares):
+            raise UpdateRefused(
+                f"{level.label or level.level_id} isn't in {area.label}"
+            )
+        if not level.squares and area.level != "coarse":
+            raise UpdateRefused(f"{area.label} already has squares")
+    _require_on_map(snap, level.squares)
+    return snap.model_copy(update={"levels": (*snap.levels, level)})
 
 
 def _set_zone(snap: Snapshot, u: SetZone) -> Snapshot:
@@ -186,8 +302,32 @@ def _relate(snap: Snapshot, u: Relate) -> Snapshot:
 
 
 def _is_way(snap: Snapshot, via: str | None) -> bool:
+    """A way between two areas: anything in a wall, or a door the story
+    named before its wall was drawn (issue #211 M3)."""
     feature = snap.feature(via) if via is not None else None
-    return feature is not None and feature.edge is not None
+    return feature is not None and (
+        feature.edge is not None or feature.kind in DOOR_KINDS
+    )
+
+
+def _without_thing(coarse: CoarseLayer, thing_id: str) -> CoarseLayer:
+    """*coarse* with no fact left that names *thing_id*, which has gone: a
+    relation to it can no longer hold, and a placement at it keeps only its
+    zone."""
+    return coarse.model_copy(
+        update={
+            "relations": tuple(
+                r
+                for r in coarse.relations
+                if thing_id not in (r.subject, r.object, r.via)
+            ),
+            "placements": tuple(
+                p.model_copy(update={"at": None}) if p.at == thing_id else p
+                for p in coarse.placements
+                if p.token_id != thing_id
+            ),
+        }
+    )
 
 
 def _place_coarse(snap: Snapshot, u: PlaceCoarse) -> Snapshot:
@@ -223,17 +363,10 @@ def _place_token(snap: Snapshot, u: PlaceToken) -> Snapshot:
 def _remove_token(snap: Snapshot, u: RemoveToken) -> Snapshot:
     if snap.token(u.token_id) is None:
         raise UpdateRefused(f"no token {u.token_id}")
-    coarse = snap.coarse.model_copy(
-        update={
-            "placements": tuple(
-                p for p in snap.coarse.placements if p.token_id != u.token_id
-            )
-        }
-    )
     return snap.model_copy(
         update={
             "tokens": tuple(t for t in snap.tokens if t.token_id != u.token_id),
-            "coarse": coarse,
+            "coarse": _without_thing(snap.coarse, u.token_id),
         }
     )
 
@@ -254,7 +387,7 @@ def _move_token(snap: Snapshot, u: MoveToken) -> Snapshot:
             continue
         if edge_fact(snap, edge_between(a, b)).blocks:
             raise UpdateRefused(f"a wall is in the way at {coords.label(b)}")
-    reason = footprint_free(snap, token, u.route[-1])
+    reason = footprint_free(snap, token, u.route[-1], sharing=u.sharing)
     if reason is not None:
         raise UpdateRefused(reason)
     coarse = snap.coarse.model_copy(
@@ -305,7 +438,8 @@ def _remove_feature(snap: Snapshot, u: RemoveFeature) -> Snapshot:
         raise UpdateRefused(f"no feature {u.feature_id}")
     return snap.model_copy(
         update={
-            "features": tuple(f for f in snap.features if f.feature_id != u.feature_id)
+            "features": tuple(f for f in snap.features if f.feature_id != u.feature_id),
+            "coarse": _without_thing(snap.coarse, u.feature_id),
         }
     )
 
@@ -396,6 +530,8 @@ def _rebind_token(snap: Snapshot, u: RebindToken) -> Snapshot:
 
 
 _HANDLERS: dict[type, Callable[[Snapshot, Any], Snapshot]] = {
+    AddArea: _add_area,
+    AddLevel: _add_level,
     SetZone: _set_zone,
     Relate: _relate,
     PlaceCoarse: _place_coarse,
