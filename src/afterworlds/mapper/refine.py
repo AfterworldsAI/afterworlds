@@ -98,6 +98,12 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
             if not area.contains(s):
                 raise RefinementFailed(f"pit {pit.pit_id} doesn't fit {area.label}")
             rows[s[1]][s[0]] = "_"
+    # Pits the story named here and seeding just dug stay open whatever
+    # terrain the update states (issue #211 M4).
+    for pit in snap.pits:
+        for s in pit.squares:
+            if area.contains(s):
+                rows[s[1]][s[0]] = "_"
     # Raised levels too: a refinement changes only its own area.
     for level in u.levels:
         if any(not area.contains(s) for s in level.squares):

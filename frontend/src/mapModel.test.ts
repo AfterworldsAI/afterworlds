@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { SceneView } from "./api/client";
 import scene from "./fixtures/millYardScene.json";
+import cave from "./fixtures/sunkenCaveScene.json";
 import {
   asSnapshot,
   extendRoute,
   label,
   moverSquare,
   parseLabel,
+  sketch,
   stepAllowed,
   traceRoute,
 } from "./mapModel";
@@ -80,5 +82,38 @@ describe("mapModel (issue #211)", () => {
     // The mill door's line between H5 and I5.
     expect(stepAllowed(snap, [7, 4], [8, 4])).toBe(true);
     expect(stepAllowed(snap, [1, 4], [3, 4])).toBe(false);
+  });
+
+  it("puts in words what the story told of a place with no squares yet", () => {
+    // A real Branching scene (issue #211 M4): two rooms the narration named,
+    // never drawn, so nothing on the graph paper but their outlines.
+    const coarse = asSnapshot((cave as unknown as SceneView).snapshot);
+    expect(coarse.terrain.join("").trim()).toBe("");
+    expect(sketch(coarse)).toEqual([
+      {
+        areaId: "cave-floor",
+        label: "cave floor",
+        lines: [
+          "You are here",
+          "high ledge: ledge, 15 ft up along the east wall",
+          "sinkhole: a pit 10 ft across, 20 ft deep",
+          "rope, beside high ledge",
+          "On to cave mouth",
+        ],
+      },
+      {
+        areaId: "cave-mouth",
+        label: "cave mouth",
+        lines: ["On to cave floor"],
+      },
+    ]);
+    // On a partly drawn map, only the room still sketched is put in words.
+    expect(sketch(snap)).toEqual([
+      {
+        areaId: "mill",
+        label: "the mill",
+        lines: ["On to the yard through mill door, closed"],
+      },
+    ]);
   });
 });

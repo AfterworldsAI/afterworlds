@@ -452,7 +452,10 @@ only records.
   `party:<story id>`, labelled "You". Narration never moves it within a room (Decision 12).
 - **View only, for now.** The scene view serves Branching stories. With no character sheet there is
   no mover, so the view offers no reachable squares and a drawn route is still refused for anything
-  but an RPG story. This is a stopping point, not a settled design: see open question 3.
+  but an RPG story. This is a stopping point, not a settled design: see open question 3. Rooms are
+  laid out only when a drawn move needs them, so a Branching story's rooms stay sketched; the map
+  pencils in each sketched room's ground and lists, in words, what the story has told of it (who is
+  there, its ledges, pits and things, and the ways on). This reads only the player view.
 - **Pits from narration (both modes).** A new `pit` report names a pit in a room. Its size is the
   story's, or 10 ft across and 10 ft deep when unstated (Owner, 2026-11-24). It is
   recorded coarse; when its room is laid out, it is dug inside the room, clear of the walls by a

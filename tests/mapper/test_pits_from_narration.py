@@ -112,6 +112,25 @@ def test_a_pit_told_of_after_the_room_is_drawn_is_dug_on_the_grid() -> None:
     )
 
 
+def test_terrain_the_layout_states_keeps_the_dug_pit_open() -> None:
+    raw = [
+        {"kind": "room", "name": "hall", "width_ft": 40, "length_ft": 40},
+        {"kind": "pit", "name": "well", "room": "hall"},
+    ]
+    snap = _translate(raw).snapshot
+    hall = snap.area("hall")
+    assert hall is not None
+    _, _, w, h = hall.bounds
+    floor = tuple("." * w for _ in range(h))
+    refined, _, reasons = refine_attempts(
+        snap, RefineArea(base_revision=0, area="hall", terrain=floor), seed=SEED
+    )
+    assert refined is not None, reasons
+    well = refined.pits[0]
+    assert len(well.squares) == 4
+    assert all(refined.char(sq) == "_" for sq in well.squares)
+
+
 def test_a_room_too_small_for_its_pit_stays_coarse() -> None:
     raw = [
         {"kind": "room", "name": "closet", "width_ft": 10, "length_ft": 10},
