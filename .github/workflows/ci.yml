@@ -14,6 +14,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    # A change to documentation nothing reads (decision records, architecture
+    # notes, root Markdown) needs no suite: scripts/ci_changes.py says which.
+    # The other jobs still report, as skipped or passed, so a docs-only pull
+    # request isn't left waiting on checks that never start. Any doubt (any
+    # other file, a document the code or tests name, an unreadable diff) runs
+    # everything.
+    name: Changes — documentation only?
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.decide.outputs.docs_only }}
+    steps:
+      # The pull request's merge commit, with its parent on the base branch,
+      # so the diff is exactly what merging would change.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Decide
+        id: decide
+        run: python3 scripts/ci_changes.py HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+
   tests:
     # The backend suite outgrew one hosted job's six-hour limit, so it runs as
     # shards of the files pytest collects (scripts/ci_test_shards.py). Each
@@ -21,6 +43,8 @@ jobs:
     # the gate job below requires the shards' tests to be exactly the full
     # collection, then combines their coverage and enforces the threshold once.
     name: Tests — pytest shard ${{ matrix.shard }}
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -71,34 +95,52 @@ jobs:
 
   ci:
     name: Lint, Type-check, Test, Audit
-    needs: tests
+    needs: [changes, tests]
     # Run even when a shard fails, so this check fails rather than being skipped.
     if: always()
     runs-on: ubuntu-latest
+    env:
+      # False only when the changes job said docs-only; every step below the
+      # first runs when this is true.
+      FULL: ${{ needs.changes.outputs.docs_only != 'true' }}
 
     steps:
+      - name: Changes — decided
+        run: |
+          test "${{ needs.changes.result }}" = success
+          if [ "$FULL" != true ]; then
+            echo "Documentation only: lint, types, tests and audit not needed."
+          fi
+
       - uses: actions/checkout@v4
+        if: env.FULL == 'true'
 
       - name: Set up Python 3.12
+        if: env.FULL == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install dependencies
+        if: env.FULL == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
       - name: Formatting — Black
+        if: env.FULL == 'true'
         run: black --check src/ tests/
 
       - name: Linting — Ruff
+        if: env.FULL == 'true'
         run: ruff check src/ tests/
 
       - name: Type checking — mypy (strict)
+        if: env.FULL == 'true'
         run: mypy src/
 
       - name: SRD inventory — transitions against the accepted base (CRD Issue 15d)
+        if: env.FULL == 'true'
         # The pull request's base commit holds the prior accepted inventory; a
         # removed identity, erased retirement or changed disposition without a
         # recorded reason fails here, and every linked proof test is run.
@@ -107,14 +149,17 @@ jobs:
           python scripts/srd_inventory.py check --baseline ${{ github.event.pull_request.base.sha }}
 
       - name: Tests — every shard passed
+        if: env.FULL == 'true'
         run: test "${{ needs.tests.result }}" = success
 
       - uses: actions/download-artifact@v4
+        if: env.FULL == 'true'
         with:
           pattern: coverage-shard-*
           merge-multiple: true
 
       - name: Collection — the shards ran every collected test exactly once
+        if: env.FULL == 'true'
         shell: bash
         run: |
           test "$(ls nodes-shard-*.txt | wc -l)" -eq 8
@@ -125,12 +170,14 @@ jobs:
           diff nodes-all.txt nodes-shards.txt
 
       - name: Coverage — all shards combined, configured threshold
+        if: env.FULL == 'true'
         run: |
           test "$(ls coverage-shard-*.data | wc -l)" -eq 8
           coverage combine coverage-shard-*.data
           coverage report -m --fail-under=80
 
       - name: Dependency audit — pip-audit
+        if: env.FULL == 'true'
         # CVE-2026-45829 / PYSEC-2026-311 / GHSA-f4j7-r4q5-qw2c: pre-auth code-injection
         # in chromadb's HTTP server component — an unauthenticated attacker can run
         # arbitrary code via a malicious model repository with trust_remote_code=True
@@ -201,6 +248,8 @@ jobs:
 
   frontend:
     name: Frontend — Typecheck, Lint, Format, Test, Audit, Build
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -253,6 +302,8 @@ jobs:
 
   e2e:
     name: E2E — minimal spine (Playwright, faked provider passes)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
 
     steps:
