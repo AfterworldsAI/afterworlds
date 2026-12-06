@@ -399,7 +399,7 @@ def generate_membership(
     checked against what it changes, not against itself.
     """
     from afterworlds.ingestion.source import community_compare as cc
-    from afterworlds.pipeline.rpg import checks, roster
+    from afterworlds.pipeline.rpg import checks, encounters, roster
     from afterworlds.pipeline.rpg.capability import (
         ADAPTER_VERSION,
         CERTIFIED_RELEASE,
@@ -470,12 +470,16 @@ def generate_membership(
 
     rows: dict[str, dict[str, Any]] = {}
     spell_levels: dict[str, int] = {}
-    # A profile's Initiative as encounters._creature reads it: the printed
-    # modifier rolls; a trait on the profile's own checks is a guarded refusal;
-    # a stat block that prints no entry is placed by its creating effect.
+    # A profile's Initiative as combat entry reads it: the printed modifier
+    # rolls (``admitted``); a typed Disadvantage "while in sunlight" applies
+    # from the GameMaster's determination (``sunlight``); a sunlight penalty
+    # still prose-bound rolls only out of sunlight (``sunlight_guarded``); any
+    # other trait on the profile's own checks is a guarded refusal; a stat
+    # block that prints no entry is placed by its creating effect.
     contexts = {c.value for c in checks.initiative_contexts()}
     entries: dict[str, int | None] = {}
     guarded: set[str] = set()
+    sunlit: set[str] = set()
     children: dict[str, list[str]] = defaultdict(list)
     kinds = {r["semantic_key"]: r["kind"] for r in rep["records"]}
     for c in rep["components"]:
@@ -494,7 +498,10 @@ def generate_membership(
                 e["roll"]["actor"] == "subject" and e["roll"]["context"] in contexts
                 for e in f["effects"]
             ):
-                guarded.add(record)
+                when = f["applies_when"] or {}
+                (
+                    sunlit if when.get("stated") == "subject_in_sunlight" else guarded
+                ).add(record)
         own = spans.get((record, comp), set())
         if not own:
             raise ValueError(f"{ident} has no source span")
@@ -547,7 +554,19 @@ def generate_membership(
             row["initiative"] = (
                 "unprinted"
                 if entries[key] is None
-                else "guarded" if key in guarded else "admitted"
+                else (
+                    "guarded"
+                    if key in guarded
+                    else (
+                        "sunlight"
+                        if key in sunlit
+                        else (
+                            "sunlight_guarded"
+                            if key in encounters.SUNLIGHT_PROSE_BOUND
+                            else "admitted"
+                        )
+                    )
+                )
             )
         rows[key] = row
     for ident in PRIORITY_FINDINGS:

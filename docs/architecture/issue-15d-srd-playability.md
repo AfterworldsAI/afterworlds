@@ -52,8 +52,11 @@ Each row's **generated** half:
   fact names it (`roster_admitted` / `roster_off`; generation fails on an
   entry with no owner or several), and each profile record carries its
   `initiative` reading as combat entry executes it: `admitted` (rolls its
-  printed modifier), `guarded` (printed, refused by a retained guard) or
-  `unprinted` (its creating effect places its turn).
+  printed modifier), `sunlight` (the same, with a typed Disadvantage applied
+  from the GameMaster's sunlight determination), `sunlight_guarded` (its
+  sunlight penalty is still prose, so it rolls only out of sunlight),
+  `guarded` (printed, refused by a retained guard) or `unprinted` (its
+  creating effect places its turn).
 
 Each row's **reviewed** half: `disposition`, `owner`, `milestone`, `proof`,
 `transition`, `note`. Regeneration keeps it by identity, and keeps a row the
@@ -76,8 +79,8 @@ visible without inflating the executable denominator.
 Reconciliation with the issue's independent counts (tested):
 1,847 / 3,956; 240 judgment components over 134 records; 23 manifest
 operations, one held; 390 of 616 creature entries admitted over 278 of 336
-profiles (227 off-roster); 327 of 336 profiles Initiative-admitted (5
-guarded, 4 unprinted).
+profiles (227 off-roster); 324 of 336 profiles Initiative-admitted, 5
+`sunlight`, 3 `sunlight_guarded`, 4 unprinted.
 
 ### Dispositions
 
@@ -212,8 +215,9 @@ Still open in milestone 1:
   triggers, with a controlled negative test);
 * sheet legality at creation and advancement (AC2);
 * subclass gain-level and activation validation;
-* Initiative for the 5 guarded and 4 unprinted profiles (the other 327 roll
-  their printed modifier; see "Combat entry");
+* Initiative for the 4 unprinted profiles, and for the Shadow, Vampire Spawn
+  and Vampire in sunlight (the other 329 roll their printed modifier; see
+  "Combat entry" and "Sunlight at combat entry");
 * the first Owner batch of proposed non-mechanical and wholly GM-judged rows.
   None is proposed yet. Every row is an accepted component whose spans C11
   classifies as substantive or supporting authority (headings and legal text
@@ -312,8 +316,9 @@ double creation and a paused entry.
 
 * Mapper #211 owns placement. The new creature's id is the identity a token's
   `ref` (`creature:<id>`) consumes; nothing here places or re-points a token.
-* 9 of 336 profiles still refuse at Initiative: 5 on a retained guard and
-  4 that print no Initiative entry (see "Review correction").
+* 4 of 336 profiles still refuse at Initiative because they print no
+  Initiative entry (see "Review correction"), and 3 more refuse when in
+  sunlight (see "Sunlight at combat entry").
 * Created-creature placements other than `own_roll` (`after_creator`,
   `on_creator_turn`, `shares_creator_count`, and Split's
   `inherits_creator_count`) are guarded refusals: their creating effects
@@ -339,7 +344,7 @@ printed `score` is the source's alternative to rolling and is never used.
 | Reading | Profiles | What happens |
 | --- | --- | --- |
 | `admitted` | 327 | d20 + printed modifier. 110 of them differ from the Dexterity modifier (Archmage +7 against +2). Unusual printed readings are used as recorded: Gray Ooze −2 (13) rolls −2, Invisible Stalker +7 (22) rolls +7 with one d20. |
-| `guarded` | 5 | Drider, Kobold Warrior, Specter, Wight, Wraith: Sunlight Sensitivity is a typed Disadvantage on the creature's own ability checks that code cannot place (it does not read sunlight), so the existing trait guard still refuses before any die. Four of the five were refused the same way while on the roster. |
+| `guarded` | 5 | Drider, Kobold Warrior, Specter, Wight, Wraith: Sunlight Sensitivity is a typed Disadvantage on the creature's own ability checks that code cannot place (it does not read sunlight), so the existing trait guard still refuses before any die. Four of the five were refused the same way while on the roster. **Superseded by the Owner's sunlight ruling: see "Sunlight at combat entry".** |
 | `unprinted` | 4 | Animated Object, Otherworldly Steed, Giant Insect, Draconic Spirit print no Initiative entry (C11 records the null pair as a positive statement). Each is created by a spell that prints its turn placement (`CreatedCreatureTurnFact`). None is rolled in: with its origin recorded the creating effect's placement refuses first, as before; without one, the missing entry refuses; and a narrated one refuses earlier on Hit Points its stat block does not print as a number. |
 
 The other guards are unchanged and independent of the printed number: an
@@ -391,6 +396,96 @@ hidden token recorded hidden, and a mixed start in a player-rolled story).
 * Nothing typed carries a standing Advantage on Initiative for the Invisible
   Stalker; none is invented.
 
+### Sunlight at combat entry (Owner ruling of 6 December 2026)
+
+Governing: [eight-profile finding](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7455343503)
+and [Owner ruling](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7456565786).
+Local, on `crd-15d/combat-entry`; nothing is merged, recorded or activated.
+
+**Who does what.** The GameMaster determines whether a combatant is in
+sunlight where and when it enters, from the conditions already established
+(location, shelter, time, active spell effects). Code applies the stat
+block's typed consequence by the ordinary Advantage/Disadvantage rules. The
+Sojourner is never asked.
+
+* `encounter.sunlight` (prompt contract v20, tool schema) carries one call
+  per shared position: `subjects`, `exposure` (`sunlight`, `none`,
+  `ambiguous`, `established` with `same_as`) and `basis`. The scene lists the
+  eight stat blocks that need a call (`sunlight_stat_blocks`) and the
+  encounter's recorded findings.
+* `encounters._creature`, shared by `start_encounter` and `join_encounter`,
+  no longer refuses a trait whose only condition is the typed
+  `subject_in_sunlight` and whose effect on the roll is plain Disadvantage.
+  In sunlight its entry (for example
+  `monsters.kobold.kobold_warrior/Sunlight Sensitivity`) joins the roll's
+  Disadvantage sources. With surprise it is still two dice, lowest kept, and
+  both sources are recorded. Every other trait on the roll still refuses.
+* A combatant that needs a call and has none is refused before any die
+  (`invalid_selection`), naming it. Unresolved exposure is never rolled past.
+* **Ambiguous.** Code flips one fair coin per call (`1d2`, 1 is sunlight) on
+  the dice rails, before any Initiative die: `RollPurpose.DETERMINATION`,
+  always hidden, the creature's and never the Sojourner's. Combatants in one
+  call share the coin and, if identical, still share one Initiative roll.
+* **Preserved.** Each finding (`in_sunlight`, `decided` by `gamemaster` or
+  `coin`, `basis`) is on the record's event, in the `start_encounter` / `join`
+  edge payload (so `coordination.replay` rebuilds it), on
+  `Encounter.sunlight` (latest per combatant) and in the audit provenance
+  with each coin. A Turn retried, resumed after the Sojourner's own die, or
+  replayed serves the accepted coin again (the sequence's die ledger).
+* **Same circumstances, changed conditions.** A later arrival that shares a
+  recorded finding's position and time is called `established` with
+  `same_as`; code copies that finding, coin included, and flips nothing. A
+  fresh call is a reassessment and replaces the combatant's finding. Whether
+  circumstances are the same is the GameMaster's reading; code has no
+  position-and-time key of its own (see "Surfaced for the Owner").
+* **Hidden information.** The basis and the coin are on no player or Writer
+  surface. An unseen combatant's roll stays hidden as before. A seen
+  creature's Disadvantage shows as it does for surprise (two dice).
+* Generic light is not sunlight: nothing here reads a torch, a lit area or
+  the map's `indoors` flag.
+
+**The eight profiles.**
+
+| Profiles | Authority | At entry |
+| --- | --- | --- |
+| Drider, Kobold Warrior, Specter, Wight, Wraith | typed in C11 (Sunlight Sensitivity) | roll the printed modifier, with Disadvantage in sunlight (`sunlight`) |
+| Shadow, Vampire Spawn, Vampire | prose in C11 | roll only when determined not in sunlight; in sunlight or ambiguous, refused before any die (`sunlight_guarded`, `encounters.SUNLIGHT_PROSE_BOUND`) |
+
+The three need an accepted successor before code can apply their penalty.
+Raw candidate C12 (`review-15d-m1/candidate-c12/`: three
+`creature_roll_modifier` facts, no schema change, one handling move) is
+prepared with its decision evidence. With its facts the same code applies
+the Shadow's Disadvantage on D20 Tests and the vampires' on ability checks;
+the tests run exactly that. It is not accepted, previewed natively or
+recorded.
+
+**Identities.** Adapter `15b-d20-10` and manifest `15b-manifest-10` are
+unchanged: this unpublished branch introduced them, and no governing set
+moved. Inventory regenerated (eight profile rows change reading; no
+disposition moves). ADR-015b gains the `DETERMINATION` purpose note.
+
+**Evidence.** `tests/pipeline/rpg/test_sunlight_at_entry.py` (all eight
+profiles at both entry points: sunlight, none, coin heads and tails,
+undetermined; surprise; shared and separate coins; reuse, reassessment and
+replay; the coin's request; the three on C11 and with C12's facts),
+`tests/ingestion/mechanical/test_sunlight_at_entry_on_published_release.py`
+(through `POST /api/stories/{id}/turns`: a coin flipped before a pause is not
+flipped again on resume, a later join reuses it, nothing reaches a player or
+Writer surface, refused entries roll and create nothing).
+
+**Boundaries.**
+
+* Findings live on the encounter and end with it. A later fight is a fresh
+  determination; the earlier finding remains in the event log and audit.
+* Only the Initiative roll is covered. These creatures' attack rolls and
+  other checks in sunlight still refuse on the `stated` predicate
+  (`attacks.py`, `saves.py`), unchanged.
+* The GameMaster is not shown the map's `indoors` flag or the world state's
+  `time_of_day` in the mechanical scene; it reads location and time from the
+  story context it already has.
+* The vampires' 20 Radiant damage at the start of a turn in sunlight is not
+  executed and stays prose in C12.
+
 ## Surfaced for the Owner
 
 * **Parameterized adjustments (Known Unknown).** `known_unknowns.md` keeps
@@ -422,14 +517,21 @@ hidden token recorded hidden, and a mixed start in a player-rolled story).
   operation reads them yet (combat entry now reads the Initiative entries;
   see "Review correction"). The 220 then-admitted profiles' printed
   Initiative equals their Dexterity modifier in C11.
-* **Sunlight Sensitivity at Initiative (decision needed to admit the last
-  five ordinary profiles).** Drider, Kobold Warrior, Specter, Wight and Wraith
-  print an Initiative modifier and are still refused, because their typed
-  Disadvantage "while in sunlight" could apply to the roll and code does not
-  read sunlight. Alternatives: (a) keep the refusal until light is a typed
-  input; (b) let the GameMaster state whether the creature is in sunlight on
-  the entry operation, and apply the Disadvantage from that. Not decided in
-  code.
+* **Sunlight at Initiative (decided 6 December 2026; three follow-ups).**
+  The Owner's ruling is implemented: see "Sunlight at combat entry". Open:
+  1. **C12.** Accept the three facts for the Shadow, Vampire Spawn and
+     Vampire (`review-15d-m1/candidate-c12/DECISION-EVIDENCE.md`, D1 to D4),
+     then authorize the native preview and recording. Until then those three
+     are refused when in sunlight or when exposure is ambiguous.
+  2. **Same circumstances.** Code reuses a finding when the GameMaster names
+     it (`established`). It cannot itself tell that two entries share a
+     position and time: the scene has no typed sunlight, time or shelter
+     state. Alternatives: (a) keep the GameMaster's reading, as delivered;
+     (b) add a typed scene fact (for example per map area and time of day)
+     that code compares, which is new #211 / world-state scope.
+  3. **`RollPurpose.DETERMINATION`.** The coin needed a roll purpose. One was
+     added to the ADR-015b vocabulary with an amendment note, as `RECHARGE`
+     was. Confirm, or name the existing purpose it should use.
 * **Combat entry: identity across the story (decision needed only if wanted).**
   An individual's persistent identity is its creature instance. If the Owner
   wants a narrated individual tied to its Story Bible cast entry so that code,

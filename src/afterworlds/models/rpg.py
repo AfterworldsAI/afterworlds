@@ -298,6 +298,34 @@ class TokenBinding(BaseModel):
     map_id: UUID | None = None
 
 
+class SunlightCall(BaseModel):
+    """The GameMaster's determination of whether combatants are in sunlight
+    as they enter a fight (CRD Issue 15d, Owner ruling of 2026-12-06):
+    ``subjects`` are the combatants who share one position and time, and
+    ``exposure`` what the established conditions there say (location,
+    shelter, time of day, active spell effects): ``sunlight``, ``none``,
+    ``ambiguous`` when they leave it entirely open (code then flips one fair
+    coin for the call), or ``established`` when the circumstances are those
+    of a finding the encounter already records for ``same_as``, which is
+    reused, coin included. ``basis`` states the conditions relied on; it is
+    kept with the finding and never reaches a player surface."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subjects: tuple[SubjectRef, ...] = Field(min_length=1)
+    exposure: Literal["sunlight", "none", "ambiguous", "established"]
+    basis: str = Field(min_length=1, max_length=400)
+    same_as: SubjectRef | None = None
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        if (self.exposure == "established") != (self.same_as is not None):
+            raise ValueError(
+                "same_as names the recorded finding an established exposure reuses"
+            )
+        return self
+
+
 class EncounterSelection(BaseModel):
     """What the GameMaster names when combat starts (issue #211 M2, ADR-015b
     15b-48): every combatant; those surprised by the start (``glossary.
@@ -310,7 +338,9 @@ class EncounterSelection(BaseModel):
     For a ``join_encounter`` (CRD Issue 15d) ``combatants`` are those joining
     the fight under way, and ``tie_order`` names everyone in it afterwards.
     ``newcomers`` are the combatants with no mechanical instance yet, and
-    ``tokens`` those the story already placed on the map. ``unseen`` is
+    ``tokens`` those the story already placed on the map. ``sunlight`` says
+    whether each combatant whose stat block turns on it is in sunlight
+    (:class:`SunlightCall`). ``unseen`` is
     code-owned: the combatants whose token the map hides from the party, set
     from the map before anything is read; whatever a model put there is
     overwritten."""
@@ -322,6 +352,7 @@ class EncounterSelection(BaseModel):
     tie_order: tuple[SubjectRef, ...] = ()
     newcomers: tuple[NewCombatant, ...] = ()
     tokens: tuple[TokenBinding, ...] = ()
+    sunlight: tuple[SunlightCall, ...] = ()
     unseen: tuple[SubjectRef, ...] = ()
 
 
@@ -590,6 +621,18 @@ class InitiativePlace(BaseModel):
     total: int
 
 
+class SunlightFound(BaseModel):
+    """One combatant's sunlight finding as an entry settled it: the
+    GameMaster's determination, or the coin's when that was ambiguous."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    in_sunlight: bool
+    decided: Literal["gamemaster", "coin"]
+    basis: str
+
+
 class EncounterEvent(BaseModel):
     """An encounter event a record applies (issue #211 M2, ADR-015b 15b-48):
     combat starting in a recorded order, ending, a combatant leaving the
@@ -603,9 +646,13 @@ class EncounterEvent(BaseModel):
     encounter_id: UUID | None = None
     order: tuple[InitiativePlace, ...] = ()
     subject: SubjectRef | None = None
+    #: The sunlight findings a start or a join settled (CRD Issue 15d).
+    sunlight: tuple[SunlightFound, ...] = ()
 
     @model_validator(mode="after")
     def _shape(self) -> Self:
+        if self.sunlight and self.kind not in ("start", "join"):
+            raise ValueError("only a start or a join settles sunlight")
         if (self.kind == "start") != (self.encounter_id is not None):
             raise ValueError("only a start carries the new encounter's id")
         if (self.kind in ("start", "join")) != bool(self.order):

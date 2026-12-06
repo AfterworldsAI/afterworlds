@@ -58,6 +58,22 @@ it joins a fight under way (``join_encounter``):
 
 A narrative mention needs none of this: only a combatant is checked.
 
+**Sunlight** (Owner ruling of 2026-12-06). Some stat blocks give their
+creature Disadvantage on its own rolls "while in sunlight", and Initiative is
+such a roll. Whether a combatant is in sunlight is the GameMaster's to
+determine, for its actual position and time, from the conditions already
+established (``encounter.sunlight``, a :class:`SunlightCall` per shared
+position). Code applies the consequence the stat block types, by the ordinary
+Advantage/Disadvantage rules (it does not stack with surprise). When the
+conditions leave it entirely open the call says ``ambiguous`` and code flips
+one fair coin for it, a hidden die drawn before any Initiative die, so play
+continues without asking the Sojourner. The finding (its basis, and whether
+the coin decided it) is logged with the start or join event and kept on the
+encounter; a later arrival in the same circumstances names it
+(``established``) and it is reused, coin included, and a fresh call is a
+reassessment. A retried, resumed or replayed Turn replays the same die.
+Generic light is not sunlight: nothing here reads a torch or a lit area.
+
 **An unseen combatant.** Whether the party has seen a combatant is the
 map's to say (its token's ``hidden`` flag), never the proposal's
 ``visibility``. :func:`mint` records each such combatant on the selection
@@ -70,7 +86,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import datetime
 from uuid import UUID, uuid4, uuid5
 
@@ -81,6 +97,7 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     AdvantageFact,
     AdvantageState,
+    ContributorStated,
     CreatedCreatureTurn,
     CreatedCreatureTurnFact,
     CreatureDefenseFact,
@@ -99,6 +116,7 @@ from afterworlds.models.dnd5e_state import (
     HitPoints,
     InitiativeEntry,
     SubjectReference,
+    SunlightFinding,
     TurnCoordination,
     ZeroHitPointTreatment,
 )
@@ -111,6 +129,7 @@ from afterworlds.models.rpg import (
     ResolvedAdjudicationRecord,
     RollProposal,
     SubjectRef,
+    SunlightFound,
     TokenBinding,
 )
 from afterworlds.persistence.orm.spatial import SpatialMapORM
@@ -162,6 +181,7 @@ __all__ = [
     "prepare_start",
     "provisional",
     "roll_start",
+    "sunlight_bearing",
 ]
 
 _JOIN = Operation.JOIN_ENCOUNTER.value
@@ -170,6 +190,23 @@ _JOIN = Operation.JOIN_ENCOUNTER.value
 _STORY = "story:"
 
 _SURPRISE = ("glossary.surprise", "surprised")
+
+#: Stat blocks whose sunlight Disadvantage on their own rolls is prose-bound
+#: in the accepted successor (``monsters-A-Z.md``: the Shadow's Sunlight
+#: Weakness, "Disadvantage on D20 Tests"; the Vampire Spawn's and Vampire's
+#: Sunlight, "Disadvantage on attack rolls and ability checks"). Until a
+#: successor types it, such a creature rolls Initiative only when it is
+#: determined not to be in sunlight and is refused otherwise, before any die
+#: (CRD Issue 15d: a tested refusal, never a roll without the penalty). Once
+#: the binding holds the typed fact it is applied like any other and the
+#: entry here is not read.
+SUNLIGHT_PROSE_BOUND: frozenset[str] = frozenset(
+    {
+        "monsters.shadow.shadow",
+        "monsters.vampires.vampire_spawn",
+        "monsters.vampires.vampire",
+    }
+)
 
 
 def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
@@ -196,6 +233,13 @@ class InitiativeGroup:
     templates: dict[str, str] = field(default_factory=dict)
     #: The map hides this roller from the party: its die is rolled hidden.
     hidden: bool = False
+    #: The typed Disadvantage its stat block gives this roll in sunlight.
+    in_sunlight: tuple[str, ...] = ()
+    #: Its stat block's sunlight penalty is prose-bound: nothing applies it.
+    sunlight_untyped: bool = False
+    #: The selection's sunlight call that still settles this roll (a coin,
+    #: or a recorded finding), by index; none once the exposure is fixed.
+    pending: int | None = None
 
     @property
     def expression(self) -> str:
@@ -218,6 +262,9 @@ class PreparedStart:
     certificate: Certificate
     #: Each newcomer whose instance this operation's delivery creates.
     admitted: tuple[dict[str, object], ...] = ()
+    #: Each combatant whose roll turns on sunlight, with the index of the
+    #: selection's sunlight call that covers it.
+    sunlight: tuple[tuple[SubjectRef, int], ...] = ()
 
     @property
     def joining(self) -> bool:
@@ -231,19 +278,27 @@ class RolledStart:
     #: ``(group, raw_rolls, chosen, total)`` in group order.
     rolls: tuple[tuple[InitiativeGroup, tuple[int, ...], int, int], ...]
     order: tuple[InitiativePlace, ...]
+    #: Each sunlight finding this entry settled, and each coin it flipped.
+    sunlight: tuple[SunlightFound, ...] = ()
+    coins: tuple[dict[str, object], ...] = ()
 
     @property
     def raw_rolls(self) -> tuple[int, ...]:
         return tuple(r for _, raw, _, _ in self.rolls for r in raw)
 
     @property
+    def expression(self) -> str:
+        return "; ".join(group.expression for group, _, _, _ in self.rolls)
+
+    @property
     def event(self) -> EncounterEvent:
         if self.prepared.joining:
-            return EncounterEvent(kind="join", order=self.order)
+            return EncounterEvent(kind="join", order=self.order, sunlight=self.sunlight)
         return EncounterEvent(
             kind="start",
             encounter_id=self.encounter_id,
             order=self.order,
+            sunlight=self.sunlight,
         )
 
     def provenance_json(self) -> str:
@@ -259,6 +314,10 @@ class RolledStart:
                 "bound": [
                     b.model_dump(mode="json") for b in self.prepared.selection.tokens
                 ],
+                # Each sunlight finding with its basis, and each coin flipped
+                # (1 is in sunlight), so the determination is reconstructable.
+                "sunlight": [f.model_dump(mode="json") for f in self.sunlight],
+                "coins": list(self.coins),
                 "rolls": [
                     {
                         "members": [m.model_dump(mode="json") for m in group.members],
@@ -391,10 +450,12 @@ def _creature(
             )
     contexts = checks.initiative_contexts()
     facts = facts_of(index, template)
+    in_sunlight = _in_sunlight(index, template)
     for fact in facts:
-        if isinstance(fact, CreatureRollModifierFact) and any(
-            e.roll.actor is RollActor.SUBJECT and e.roll.context in contexts
-            for e in fact.effects
+        if (
+            isinstance(fact, CreatureRollModifierFact)
+            and _on_initiative(fact)
+            and f"{template}/{fact.entry}" not in in_sunlight
         ):
             raise _refuse(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -436,7 +497,101 @@ def _creature(
         disadvantage_sources=disadvantage,
         surprised=surprised,
         templates={f"creature:{creature.subject_id}": digest},
+        in_sunlight=in_sunlight,
+        sunlight_untyped=not in_sunlight and template in SUNLIGHT_PROSE_BOUND,
     )
+
+
+def _on_initiative(fact: CreatureRollModifierFact) -> list[AdvantageFact]:
+    """*fact*'s effects on its own creature's Initiative roll."""
+    contexts = checks.initiative_contexts()
+    return [
+        e
+        for e in fact.effects
+        if e.roll.actor is RollActor.SUBJECT and e.roll.context in contexts
+    ]
+
+
+def _in_sunlight(index: AuthorityIndex, template: str) -> tuple[str, ...]:
+    """The typed Disadvantage *template* gives its creature's Initiative
+    roll while it is in sunlight, each by its entry: a trait whose only
+    condition is the stated "while in sunlight" and whose effect on the roll
+    is plain Disadvantage. Anything else that could change the roll is left
+    to the guard."""
+    found = []
+    for fact in facts_of(index, template):
+        if not isinstance(fact, CreatureRollModifierFact):
+            continue
+        effects, when = _on_initiative(fact), fact.applies_when
+        if (
+            effects
+            and when is not None
+            and when.stated is ContributorStated.SUBJECT_IN_SUNLIGHT
+            and all(
+                getattr(when, f.name) is None
+                for f in fields(when)
+                if f.name != "stated"
+            )
+            and fact.skill is None
+            and fact.purpose is None
+            and all(
+                e.state is AdvantageState.DISADVANTAGE
+                and e.roll.ability is None
+                and e.roll.skill is None
+                and e.use_limit is None
+                and not e.requires_proficiencies
+                for e in effects
+            )
+        ):
+            found.append(f"{template}/{fact.entry}")
+    return tuple(found)
+
+
+def sunlight_bearing(index: AuthorityIndex, template: str) -> bool:
+    """Whether a creature of *template* rolls Initiative differently in
+    sunlight, so that entering a fight needs its exposure determined."""
+    return template in SUNLIGHT_PROSE_BOUND or bool(_in_sunlight(index, template))
+
+
+def _exposed(
+    group: InitiativeGroup,
+    ref: SubjectRef,
+    selection: EncounterSelection,
+    calls: Mapping[tuple[str, str], int],
+) -> tuple[InitiativeGroup, int | None]:
+    """*group* under the GameMaster's sunlight call for *ref*, and that
+    call's index; ``(group, None)`` for a roll sunlight does not bear on.
+    Refuses (typed) a missing call, and a prose-bound penalty that could
+    apply."""
+    if not (group.in_sunlight or group.sunlight_untyped):
+        return group, None
+    at = calls.get(_key(ref))
+    if at is None:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"creature {ref.subject_id} rolls Initiative differently in sunlight: "
+            "encounter.sunlight states whether it is in sunlight where and when "
+            "it enters",
+        )
+    exposure = selection.sunlight[at].exposure
+    if group.sunlight_untyped and exposure in ("sunlight", "ambiguous"):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"creature {ref.subject_id}'s sunlight penalty is not typed in this "
+            "story's Rules Package, so its Initiative is executable only when it "
+            "is determined not to be in sunlight",
+        )
+    if exposure == "sunlight":
+        return (
+            replace(
+                group,
+                disadvantage_sources=(*group.disadvantage_sources, *group.in_sunlight),
+            ),
+            at,
+        )
+    if exposure == "none":
+        return group, at
+    return replace(group, pending=at), at
 
 
 def _identical(group: InitiativeGroup, other: InitiativeGroup) -> bool:
@@ -450,6 +605,8 @@ def _identical(group: InitiativeGroup, other: InitiativeGroup) -> bool:
         # A shared roll would show the party a die for a creature it has not
         # seen, or hide one it is entitled to.
         and group.hidden == other.hidden
+        # One coin, or one recorded finding, settles everyone its call names.
+        and group.pending == other.pending
     )
 
 
@@ -529,6 +686,16 @@ def prepare_start(
     certificate = certify(operation, index)
     surprised = {_key(r) for r in selection.surprised}
     unseen = {_key(r) for r in selection.unseen}
+    calls: dict[tuple[str, str], int] = {}
+    for at, call in enumerate(selection.sunlight):
+        for ref in call.subjects:
+            if _key(ref) not in named or _key(ref) in calls:
+                raise _refuse(
+                    RefusalKind.INVALID_SELECTION,
+                    "encounter.sunlight names a combatant, in one call",
+                )
+            calls[_key(ref)] = at
+    exposures: list[tuple[SubjectRef, int]] = []
     groups: list[InitiativeGroup] = []
     for ref in combatants:
         subject = _subject(ref, actor, subjects)
@@ -539,10 +706,17 @@ def prepare_start(
             groups.append(_character(ref, subject, certificate, _key(ref) in surprised))
             continue
         assert isinstance(subject, TurnCreature)
-        alone = replace(
-            _creature((ref,), subject, _key(ref) in surprised),
-            hidden=_key(ref) in unseen,
+        alone, called = _exposed(
+            replace(
+                _creature((ref,), subject, _key(ref) in surprised),
+                hidden=_key(ref) in unseen,
+            ),
+            ref,
+            selection,
+            calls,
         )
+        if called is not None:
+            exposures.append((ref, called))
         # Identical creatures share one roll: the same template under the same
         # release, surprised alike, with every input of the roll the same.
         same = next(
@@ -588,7 +762,105 @@ def prepare_start(
         precedence=combatants if single else selection.tie_order,
         certificate=certificate,
         admitted=tuple(admitted),
+        sunlight=tuple(exposures),
     )
+
+
+def _settle(
+    prepared: PreparedStart, known: tuple[SunlightFinding, ...], dice: DiceService
+) -> tuple[
+    tuple[InitiativeGroup, ...],
+    tuple[SunlightFound, ...],
+    tuple[dict[str, object], ...],
+]:
+    """Every sunlight exposure of *prepared* settled: its groups with the
+    Disadvantage that applies, each combatant's finding, and each coin
+    flipped. A recorded finding (*known*: the encounter's) is reused as it
+    stands, coin included; an ambiguous call gets one fair coin, hidden,
+    1 for sunlight. Every refusal comes before the first coin."""
+    calls = prepared.selection.sunlight
+    recorded: dict[tuple[str, str], SunlightFinding] = {
+        (f.subject.kind, str(f.subject.subject_id)): f for f in known
+    }
+    needed = sorted({at for _, at in prepared.sunlight})
+    settled: dict[int, tuple[bool, str, str]] = {}
+    for at in needed:
+        call = calls[at]
+        if call.exposure == "established":
+            assert call.same_as is not None
+            prior = recorded.get(_key(call.same_as))
+            if prior is None:
+                raise _refuse(
+                    RefusalKind.INVALID_SELECTION,
+                    f"the encounter records no sunlight finding for "
+                    f"{call.same_as.kind} {call.same_as.subject_id}: determine "
+                    "the exposure from the conditions established",
+                )
+            settled[at] = (prior.in_sunlight, prior.decided, prior.basis)
+        elif call.exposure != "ambiguous":
+            settled[at] = (call.exposure == "sunlight", "gamemaster", call.basis)
+    for group in prepared.groups:
+        if (
+            group.sunlight_untyped
+            and group.pending is not None
+            and settled[group.pending][0]
+        ):
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"creature {group.members[0].subject_id}'s sunlight penalty is not "
+                "typed in this story's Rules Package, so its Initiative is "
+                "executable only when it is determined not to be in sunlight",
+            )
+    coins: list[dict[str, object]] = []
+    for at in needed:
+        if calls[at].exposure != "ambiguous":
+            continue
+        roller = next(ref for ref, called in prepared.sunlight if called == at)
+        flipped = request(
+            dice,
+            "1d2",
+            RollRequest(
+                purpose=RollPurpose.DETERMINATION,
+                roller=_key(roller),
+                label="Sunlight",
+                hidden=True,
+            ),
+        )
+        settled[at] = (flipped.chosen == 1, "coin", calls[at].basis)
+        coins.append(
+            {
+                "call": at,
+                "raw_rolls": list(flipped.raw_rolls),
+                "in_sunlight": flipped.chosen == 1,
+            }
+        )
+    groups = tuple(
+        (
+            group
+            if group.pending is None
+            else replace(
+                group,
+                pending=None,
+                disadvantage_sources=(
+                    *group.disadvantage_sources,
+                    *(group.in_sunlight if settled[group.pending][0] else ()),
+                ),
+            )
+        )
+        for group in prepared.groups
+    )
+    found = tuple(
+        SunlightFound.model_validate(
+            {
+                "subject": ref,
+                "in_sunlight": settled[at][0],
+                "decided": settled[at][1],
+                "basis": settled[at][2],
+            }
+        )
+        for ref, at in prepared.sunlight
+    )
+    return groups, found, tuple(coins)
 
 
 def _described(group: InitiativeGroup, certificate: Certificate) -> RollRequest:
@@ -617,15 +889,18 @@ def roll_start(
     rolls: list[tuple[InitiativeGroup, tuple[int, ...], int, int]] = []
     totals: dict[tuple[str, str], int] = {}
     encounter_id = uuid4()
+    known: tuple[SunlightFinding, ...] = ()
     if prepared.joining:
         standing = document.encounter if document is not None else None
         if standing is None:
             raise _refuse(RefusalKind.MISSING_STATE, "no encounter is being tracked")
         encounter_id = standing.encounter_id
+        known = standing.sunlight
         totals = {
             (e.subject.kind, str(e.subject.subject_id)): e.total for e in standing.order
         }
-    for group in prepared.groups:
+    groups, found, coins = _settle(prepared, known, dice)
+    for group in groups:
         result = request(
             dice, group.expression, _described(group, prepared.certificate)
         )
@@ -639,7 +914,12 @@ def roll_start(
     )
     order = tuple(InitiativePlace(subject=r, total=totals[_key(r)]) for r in ordered)
     return RolledStart(
-        prepared=prepared, encounter_id=encounter_id, rolls=tuple(rolls), order=order
+        prepared=prepared,
+        encounter_id=encounter_id,
+        rolls=tuple(rolls),
+        order=order,
+        sunlight=found,
+        coins=coins,
     )
 
 
@@ -999,6 +1279,7 @@ def apply(
                 for p in event.order
             ),
             encounter_id=event.encounter_id,
+            sunlight=_findings(event),
         )
     if event.kind == "end":
         return end_encounter(document)
@@ -1009,9 +1290,22 @@ def apply(
                 InitiativeEntry(subject=_reference(p.subject), total=p.total)
                 for p in event.order
             ),
+            _findings(event),
         )
     assert event.subject is not None
     return leave(document, _reference(event.subject))
+
+
+def _findings(event: EncounterEvent) -> tuple[SunlightFinding, ...]:
+    return tuple(
+        SunlightFinding(
+            subject=_reference(f.subject),
+            in_sunlight=f.in_sunlight,
+            decided=f.decided,
+            basis=f.basis,
+        )
+        for f in event.sunlight
+    )
 
 
 def _reference(ref: SubjectRef) -> SubjectReference:
@@ -1028,7 +1322,20 @@ def provisional(
     otherwise): a round is starting, nobody joining is in the order, and the
     tie order names everyone in the fight afterwards once, those already in
     it in their Initiative order, so whatever the dice give keeps them in
-    place."""
+    place.
+
+    Either way an ``established`` sunlight call must name a combatant whose
+    finding the tracked encounter records; a start has none to name."""
+    recorded = {
+        f.subject for f in (document.encounter.sunlight if document.encounter else ())
+    }
+    for call in selection.sunlight:
+        if call.same_as is not None and _reference(call.same_as) not in recorded:
+            raise EdgeRefused(
+                f"the encounter records no sunlight finding for {call.same_as.kind} "
+                f"{call.same_as.subject_id}: determine the exposure from the "
+                "conditions established"
+            )
     if joining:
         encounter = document.encounter
         if encounter is None:

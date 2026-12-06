@@ -52,16 +52,18 @@ UNPRINTED = {
     "spells.giant_insect.giant_insect": "spells.giant_insect",
     "spells.summon_dragon.draconic_spirit": "spells.summon_dragon",
 }
-#: Printed, but refused by a guard kept from before: Sunlight Sensitivity can
-#: put Disadvantage on the roll, and whether the creature is in sunlight is
-#: not something code reads.
-GUARDED = {
+#: Printed, and rolled once the GameMaster has determined whether the creature
+#: is in sunlight (``test_sunlight_at_entry.py``): the five whose Sunlight
+#: Sensitivity is a typed Disadvantage, and the three whose sunlight penalty
+#: is still prose and so roll only out of sunlight.
+SUNLIGHT = {
     "monsters.drider.drider",
     "monsters.kobold.kobold_warrior",
     "monsters.specter.specter",
     "monsters.wight.wight",
     "monsters.wraith.wraith",
 }
+SUNLIGHT_GUARDED = set(encounters.SUNLIGHT_PROSE_BOUND)
 
 
 def _printed(template: str) -> CreatureInitiativeFact:
@@ -206,14 +208,16 @@ def test_its_creating_effect_places_it_and_that_refusal_comes_first(
 
 
 def test_every_stat_block_is_accounted_for_and_the_inventory_agrees() -> None:
-    """All 336 profiles through the code path both entry points share: 327
-    roll exactly their printed modifier, the four unprinted ones and the five
-    guarded ones refuse, and the checked-in inventory says the same."""
+    """All 336 profiles through the code path both entry points share: 332
+    roll exactly their printed modifier (eight of them once their sunlight
+    exposure is determined), the four unprinted ones refuse and nothing else
+    does, and the checked-in inventory says the same."""
     index = real_index()
     found: dict[str, set[str]] = {
         "admitted": set(),
+        "sunlight": set(),
+        "sunlight_guarded": set(),
         "unprinted": set(),
-        "guarded": set(),
     }
     for key in sorted(index.records):
         if index.kind(key) is not RecordKind.CREATURE:
@@ -224,16 +228,25 @@ def test_every_stat_block_is_accounted_for_and_the_inventory_agrees() -> None:
             group = encounters._creature((ref,), creature, False)  # noqa: SLF001
         except AdjudicationRefusal as refusal:
             assert refusal.kind is RefusalKind.UNSUPPORTED_CAPABILITY, key
-            unprinted = "prints no Initiative entry" in refusal.detail
-            assert unprinted or "Sunlight Sensitivity" in refusal.detail, refusal
-            found["unprinted" if unprinted else "guarded"].add(key)
+            assert "prints no Initiative entry" in refusal.detail, refusal
+            found["unprinted"].add(key)
             continue
         assert group.modifier == _printed(key).modifier, key
         assert group.expression == "1d20", key
-        found["admitted"].add(key)
+        assert encounters.sunlight_bearing(index, key) == bool(
+            group.in_sunlight or group.sunlight_untyped
+        )
+        found[
+            (
+                "sunlight"
+                if group.in_sunlight
+                else "sunlight_guarded" if group.sunlight_untyped else "admitted"
+            )
+        ].add(key)
     assert found["unprinted"] == set(UNPRINTED)
-    assert found["guarded"] == GUARDED
-    assert len(found["admitted"]) == 327
+    assert found["sunlight"] == SUNLIGHT
+    assert found["sunlight_guarded"] == SUNLIGHT_GUARDED
+    assert len(found["admitted"]) == 324
 
     rows = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))["rows"]
     recorded = {

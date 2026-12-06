@@ -15,6 +15,7 @@ import json
 import runpy
 import subprocess
 import sys
+from collections import Counter
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -221,7 +222,13 @@ def test_each_creature_entry_is_traceable_to_its_owning_component() -> None:
     off = sum(len(r["roster_off"]) for r in owners)
     assert (admitted, admitted + off) == (390, 616)
     assert len({r["record"] for r in owners if r["roster_admitted"]}) == 278
-    assert sum(r["initiative"] == "admitted" for r in profiles) == 327
+    readings = Counter(r["initiative"] for r in profiles)
+    assert readings == {
+        "admitted": 324,
+        "sunlight": 5,
+        "sunlight_guarded": 3,
+        "unprinted": 4,
+    }
     snake = rows["animals.constrictor_snake/actions"]
     assert (snake["roster_admitted"], snake["roster_off"]) == (["Bite"], ["Constrict"])
 

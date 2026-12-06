@@ -94,6 +94,11 @@
 >   record as a typed integrity failure before writing, so a contest is never audited as one row.
 > - **`RollPurpose.RECHARGE`** joins the purpose vocabulary. A creature's Recharge die is a supported
 >   15c mechanic, and 15b-7 requires every supported mechanic to be representable.
+> - **`RollPurpose.DETERMINATION`** joins the purpose vocabulary (CRD Issue 15d, Owner ruling of
+>   6 December 2026 on sunlight at combat entry). It is the fair coin code flips for a circumstance
+>   the GameMaster found entirely ambiguous: always a hidden backend die, never the Sojourner's, with
+>   no modifier, DC or adjustment option. Added with the combat-entry change and surfaced for Owner
+>   confirmation in `issue-15d-srd-playability.md`.
 > - **Accepting transaction (Groups 6 and 15).**
 >   - The turn is prepared again dice-free, through the adjudication service's own readers, before
 >     the write transaction. Those readers may record binding retention in their own sessions.

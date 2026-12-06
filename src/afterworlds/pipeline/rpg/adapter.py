@@ -1088,7 +1088,7 @@ class D20RulesSystemAdapter:
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
                 visibility=proposal.visibility,
-                expression="; ".join(g.expression for g in prepared.groups),
+                expression=rolled.expression,
                 raw_rolls=rolled.raw_rolls,
                 modifiers_json=rolled.provenance_json(),
                 total=0,

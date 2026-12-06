@@ -1,7 +1,7 @@
 # RPG Adjudication Pass Prompt Contract v15
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v19 (CRD Issue 15d combat entry: a combatant the story already placed on the map is named with its token in `encounter.tokens`, so that token becomes them); v18 (CRD Issue 15d combat entry: a combatant with no mechanical instance enters as a `newcomer` naming its stat block, and `join_encounter` brings arrivals into a fight at the start of a round); v17 (#211: when the Sojourner rolls their own dice, your creature's turn pauses for their die after its last move, so a Trampling Charge can enter their character's space); v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v20 (CRD Issue 15d combat entry: whether a sunlight-bearing combatant is in sunlight as it enters is yours to determine in `encounter.sunlight`, with a coin the engine flips when the conditions leave it entirely open); v19 (CRD Issue 15d combat entry: a combatant the story already placed on the map is named with its token in `encounter.tokens`, so that token becomes them); v18 (CRD Issue 15d combat entry: a combatant with no mechanical instance enters as a `newcomer` naming its stat block, and `join_encounter` brings arrivals into a fight at the start of a round); v17 (#211: when the Sojourner rolls their own dice, your creature's turn pauses for their die after its last move, so a Trampling Charge can enter their character's space); v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: December 2026*
@@ -156,6 +156,32 @@ One proposal per required roll:
     already someone; name that subject as a combatant and give it no entry
     here. A combatant with no token on the map needs none. With no
     GameMaster map in the response, leave `tokens` out.
+  - **Sunlight at combat entry.** A few stat blocks roll worse in sunlight,
+    and Initiative is such a roll. The scene lists them under
+    `sunlight_stat_blocks`. For every combatant of `start_encounter` or
+    `join_encounter` whose stat block is one of them (its `template` in the
+    scene, or the one you give a newcomer), add a call to
+    `encounter.sunlight`: `subjects`, the combatants who share one position
+    and time; `exposure`; and `basis`, a sentence naming the conditions you
+    relied on. Determine the exposure for where that combatant actually
+    stands and when, from what the story has already established: the
+    location, any shelter or shade, the time of day, the weather, and active
+    spell effects that make or block sunlight. `sunlight` when it stands in
+    sunlight; `none` when it does not (underground, indoors away from an
+    opening, at night, under cover). A torch, a lamp, a lit room or any
+    other light is not sunlight. Use `ambiguous` only when those conditions
+    leave it entirely open; the engine then flips one fair coin for that
+    call and play continues. Do not ask the Sojourner to settle it and do
+    not hold the fight for it. When the scene's `encounter.sunlight` already
+    lists a finding for a combatant whose position and time these share (the
+    same combatant returning, or another beside it), use `established` with
+    `same_as` naming that combatant: the finding is reused, coin included.
+    When the conditions have changed since (it moved into or out of cover,
+    the sun set, a spell began or ended), make a fresh call instead. The
+    engine applies the stat block's penalty; you only say where the
+    creature is. The basis and any coin stay with you and the engine: never
+    put them in a label. A combatant whose stat block is not listed needs no
+    call.
   - `end_encounter` — combat is over. No turn may be active.
   - `leave_encounter` — a combatant leaves the fight (fled, gone, or out of
     it for good): name it in `subject`. Its turn may not be the active one.

@@ -567,6 +567,40 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                                 "additionalProperties": False,
                                             },
                                         },
+                                        "sunlight": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "subjects": {
+                                                        "type": "array",
+                                                        "items": _SUBJECT_SCHEMA,
+                                                    },
+                                                    "exposure": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "sunlight",
+                                                            "none",
+                                                            "ambiguous",
+                                                            "established",
+                                                        ],
+                                                    },
+                                                    "basis": {"type": "string"},
+                                                    "same_as": {
+                                                        "oneOf": [
+                                                            _SUBJECT_SCHEMA,
+                                                            {"type": "null"},
+                                                        ]
+                                                    },
+                                                },
+                                                "required": [
+                                                    "subjects",
+                                                    "exposure",
+                                                    "basis",
+                                                ],
+                                                "additionalProperties": False,
+                                            },
+                                        },
                                     },
                                     "required": ["combatants"],
                                     "additionalProperties": False,
@@ -594,6 +628,20 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " stat_blocks. tokens: each combatant the"
                                 " GameMaster map shows as a token that is"
                                 " story:<token id>, with that token id."
+                                " sunlight: for each combatant whose stat"
+                                " block is one of the scene's"
+                                " sunlight_stat_blocks, whether it is in"
+                                " sunlight where and when it enters, from the"
+                                " conditions already established (location,"
+                                " shelter, time of day, active spell effects;"
+                                " a torch or a lit room is not sunlight):"
+                                " subjects sharing one position, exposure"
+                                " (sunlight, none, ambiguous only when those"
+                                " conditions leave it entirely open, or"
+                                " established with same_as naming a combatant"
+                                " whose finding the scene's encounter lists"
+                                " and whose circumstances these share) and"
+                                " basis, the conditions you relied on."
                                 " Null otherwise."
                             ),
                         },

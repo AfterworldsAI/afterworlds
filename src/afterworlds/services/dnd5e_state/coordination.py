@@ -51,6 +51,7 @@ from afterworlds.models.dnd5e_state import (
     ReactionSpent,
     ReadiedAction,
     SubjectReference,
+    SunlightFinding,
     TurnBoundEnd,
     TurnCoordination,
     TurnUse,
@@ -176,14 +177,38 @@ def _instance(document: TurnCoordination) -> int:
     return document.active.instance if document.active is not None else 0
 
 
+def _found(
+    before: tuple[SunlightFinding, ...], found: tuple[SunlightFinding, ...]
+) -> tuple[SunlightFinding, ...]:
+    """*before* with each of *found* recorded, the latest per combatant."""
+    settled = {f.subject for f in found}
+    return (*(f for f in before if f.subject not in settled), *found)
+
+
+def _with_sunlight(
+    payload: dict[str, Any], found: tuple[SunlightFinding, ...]
+) -> dict[str, Any]:
+    # Absent when nothing was settled, so an entry no sunlight bears on logs
+    # the payload it always did.
+    if found:
+        payload["sunlight"] = [f.model_dump(mode="json") for f in found]
+    return payload
+
+
+def _logged_sunlight(payload: dict[str, Any]) -> tuple[SunlightFinding, ...]:
+    return tuple(SunlightFinding.model_validate(f) for f in payload.get("sunlight", ()))
+
+
 def start_encounter(
     document: TurnCoordination,
     order: tuple[InitiativeEntry, ...],
     *,
     encounter_id: UUID,
+    sunlight: tuple[SunlightFinding, ...] = (),
 ) -> tuple[TurnCoordination, AppliedEdge]:
     """*document* with combat started in the recorded *order* (highest total
-    first, ties settled), or :class:`EdgeRefused`. Pure."""
+    first, ties settled) and the *sunlight* findings its entry settled, or
+    :class:`EdgeRefused`. Pure."""
     if document.encounter is not None:
         raise EdgeRefused("an encounter is already being tracked; end it first")
     if document.active is not None:
@@ -193,13 +218,18 @@ def start_encounter(
             "before combat starts"
         )
     try:
-        encounter = Encounter(encounter_id=encounter_id, order=order)
+        encounter = Encounter(
+            encounter_id=encounter_id, order=order, sunlight=_found((), sunlight)
+        )
     except ValueError as exc:
         raise EdgeRefused(f"not an Initiative order: {exc}") from exc
-    payload = {
-        "encounter_id": str(encounter_id),
-        "order": [e.model_dump(mode="json") for e in order],
-    }
+    payload = _with_sunlight(
+        {
+            "encounter_id": str(encounter_id),
+            "order": [e.model_dump(mode="json") for e in order],
+        },
+        sunlight,
+    )
     return document.model_copy(update={"encounter": encounter}), AppliedEdge(
         "start_encounter", None, 0, payload=payload
     )
@@ -223,7 +253,9 @@ def end_encounter(document: TurnCoordination) -> tuple[TurnCoordination, Applied
 
 
 def join(
-    document: TurnCoordination, order: tuple[InitiativeEntry, ...]
+    document: TurnCoordination,
+    order: tuple[InitiativeEntry, ...],
+    sunlight: tuple[SunlightFinding, ...] = (),
 ) -> tuple[TurnCoordination, AppliedEdge]:
     """*document* with its encounter's order replaced by *order*, which adds
     combatants to it, or :class:`EdgeRefused`. Pure.
@@ -249,10 +281,18 @@ def join(
             "Initiative order in place"
         )
     try:
-        after = Encounter.model_validate({**encounter.model_dump(), "order": order})
+        after = Encounter.model_validate(
+            {
+                **encounter.model_dump(),
+                "order": order,
+                "sunlight": _found(encounter.sunlight, sunlight),
+            }
+        )
     except ValueError as exc:
         raise EdgeRefused(f"not an Initiative order: {exc}") from exc
-    payload = {"order": [e.model_dump(mode="json") for e in order]}
+    payload = _with_sunlight(
+        {"order": [e.model_dump(mode="json") for e in order]}, sunlight
+    )
     return document.model_copy(update={"encounter": after}), AppliedEdge(
         "join", None, _instance(document), payload=payload
     )
@@ -504,6 +544,7 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
                     InitiativeEntry.model_validate(e) for e in event.payload["order"]
                 ),
                 encounter_id=UUID(event.payload["encounter_id"]),
+                sunlight=_logged_sunlight(event.payload),
             )
             continue
         if event.kind == "end_encounter":
@@ -516,6 +557,7 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
                 tuple(
                     InitiativeEntry.model_validate(e) for e in event.payload["order"]
                 ),
+                _logged_sunlight(event.payload),
             )
             continue
         assert event.subject is not None
