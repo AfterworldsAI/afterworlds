@@ -430,8 +430,11 @@ Sojourner is never asked.
   `coin`, `basis`) is on the record's event, in the `start_encounter` / `join`
   edge payload (so `coordination.replay` rebuilds it), on
   `Encounter.sunlight` (latest per combatant) and in the audit provenance
-  with each coin. A Turn retried, resumed after the Sojourner's own die, or
-  replayed serves the accepted coin again (the sequence's die ledger).
+  with each coin. A Turn resumed after the Sojourner's own die serves the
+  accepted coin again (the sequence's die ledger), and a delivered Turn's
+  finding is replayed from the event log. A Turn that never delivered wrote
+  nothing, coin included, exactly like its Initiative dice (see "Retry
+  safety"): if it is adjudicated again, the determination is made again.
 * **Same circumstances, changed conditions.** A later arrival that shares a
   recorded finding's position and time is called `established` with
   `same_as`; code copies that finding, coin included, and flips nothing. A
@@ -532,6 +535,23 @@ Writer surface, refused entries roll and create nothing).
   3. **`RollPurpose.DETERMINATION`.** The coin needed a roll purpose. One was
      added to the ADR-015b vocabulary with an amendment note, as `RECHARGE`
      was. Confirm, or name the existing purpose it should use.
+  4. **A coin on an undelivered Turn.** Resume and replay reuse the coin. A
+     Turn that fails or is blocked before delivery persists nothing, so a
+     second adjudication flips again. Nobody saw the first coin and the
+     Initiative dice behave the same way. Keeping it would mean writing a
+     determination before delivery, against the atomic-delivery rule (AC6).
+     Alternatives: (a) as delivered; (b) persist the coin ahead of delivery.
+  5. **A missing determination.** When the GameMaster names a
+     sunlight-bearing combatant with no call, the entry is refused and the
+     Turn ends in a visible error, like any other refused operation; it is
+     not treated as ambiguous. Alternatives: (a) as delivered, since the
+     ruling gives the coin only to evidence that is entirely ambiguous;
+     (b) treat a missing call as ambiguous and flip.
+  6. **The interim list.** `encounters.SUNLIGHT_PROSE_BOUND` names the three
+     C11 stat blocks whose sunlight penalty is prose, as
+     `checks.ORDER_CHECK_BONUSES` names prose-bound bonuses. For them an
+     ambiguous exposure stops the entry until C12 is accepted. With the typed
+     facts present the list is not read; remove it when C12 is recorded.
 * **Combat entry: identity across the story (decision needed only if wanted).**
   An individual's persistent identity is its creature instance. If the Owner
   wants a narrated individual tied to its Story Bible cast entry so that code,

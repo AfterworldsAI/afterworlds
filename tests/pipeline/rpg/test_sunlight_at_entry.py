@@ -25,11 +25,13 @@ import pytest
 from afterworlds.ingestion.mechanical.representation import fact_from_payload
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import RollPurpose
-from afterworlds.models.rpg import DiceResult, RollProposal
+from afterworlds.models.rpg import DiceResult, RollProposal, SunlightCall
 from afterworlds.pipeline.rpg import encounters, scene
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+from afterworlds.pipeline.rpg.caller import PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.dice import RollRequest
+from afterworlds.pipeline.rpg.service import load_adjudication_prompt
 from afterworlds.services.dnd5e_state import coordination
 from tests.pipeline.rpg.test_encounters import (
     _dice,
@@ -629,6 +631,40 @@ def test_with_the_c12_facts_the_three_roll_like_the_typed_five(
 # ---------------------------------------------------------------------------
 # What the GameMaster is shown
 # ---------------------------------------------------------------------------
+
+
+def _schema_of(node: Any, name: str) -> Any:
+    """The schema of the first property called *name* anywhere in *node*."""
+    if isinstance(node, dict):
+        if name in node.get("properties", {}):
+            return node["properties"][name]
+        node = list(node.values())
+    if isinstance(node, list):
+        for child in node:
+            found = _schema_of(child, name)
+            if found is not None:
+                return found
+    return None
+
+
+def test_the_prompt_and_the_tool_schema_carry_the_sunlight_call() -> None:
+    """The GameMaster pass reads its contract from the prompt file at run
+    time and its proposal shape from the tool schema: both state the call,
+    and the schema accepts exactly what the model validates."""
+    prompt = load_adjudication_prompt()
+    assert "**Sunlight at combat entry.**" in prompt
+    assert "is not sunlight" in prompt and "`sunlight_stat_blocks`" in prompt
+    encounter = _schema_of(PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC, "encounter")
+    offered = encounter["oneOf"][0]["properties"]["sunlight"]
+    item = offered["items"]
+    assert set(item["properties"]) == set(SunlightCall.model_fields)
+    assert item["properties"]["exposure"]["enum"] == [
+        "sunlight",
+        "none",
+        "ambiguous",
+        "established",
+    ]
+    assert item["properties"]["basis"]["maxLength"] == 400
 
 
 def test_the_scene_lists_the_eight_stat_blocks_that_need_a_call() -> None:

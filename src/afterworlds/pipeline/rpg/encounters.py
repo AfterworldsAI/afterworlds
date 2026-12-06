@@ -71,7 +71,9 @@ continues without asking the Sojourner. The finding (its basis, and whether
 the coin decided it) is logged with the start or join event and kept on the
 encounter; a later arrival in the same circumstances names it
 (``established``) and it is reused, coin included, and a fresh call is a
-reassessment. A retried, resumed or replayed Turn replays the same die.
+reassessment. A Turn resumed after the Sojourner's own die replays the
+accepted coin, and a delivered finding is rebuilt from the event log; a Turn
+that never delivered wrote nothing, its coin included, like its other dice.
 Generic light is not sunlight: nothing here reads a torch or a lit area.
 
 **An unseen combatant.** Whether the party has seen a combatant is the

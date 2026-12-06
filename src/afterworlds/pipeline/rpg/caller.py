@@ -585,7 +585,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                                             "established",
                                                         ],
                                                     },
-                                                    "basis": {"type": "string"},
+                                                    "basis": {
+                                                        "type": "string",
+                                                        "maxLength": 400,
+                                                    },
                                                     "same_as": {
                                                         "oneOf": [
                                                             _SUBJECT_SCHEMA,

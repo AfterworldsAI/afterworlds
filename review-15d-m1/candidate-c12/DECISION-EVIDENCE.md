@@ -8,6 +8,8 @@ Nothing here is decided. Each item names the question, the evidence and a recomm
 
 **Recommendation.** Yes: accept the three facts in `c12.json` as designed, then authorize the native preview and recording. The family and shape are the accepted ones; there is no schema change.
 
+**A consequence to weigh.** Typing the Shadow's rule on D20 Tests also reaches its saving throws and attack rolls, and `saves.py` and `attacks.py` refuse any trait with a stated condition (they do not take a sunlight determination yet). So with C12 recorded, a Shadow's saving throw, which today rolls with no sunlight penalty wherever it stands, would be refused until those paths read the determination. The vampires' facts name ability checks and attack rolls only, so their saves are unaffected. None of the three profiles' attack entries is on the executable roster today, so no attack that works now would stop. Recommendation: accept this trade (a refusal in place of a roll that is wrong in sunlight) and extend the determination to saves and attacks as the next slice; the alternative is to hold C12 until that slice is ready.
+
 **Until then.** On C11 the three roll Initiative only when the GameMaster determines they are not in sunlight. In sunlight, or when the conditions are ambiguous, the entry is refused before any die and nothing is written. This is a guarded refusal: the rows stay open.
 
 ## D2. Shadow: one `d20_test` effect, or three?

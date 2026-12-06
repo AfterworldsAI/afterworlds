@@ -197,6 +197,8 @@ def test_a_coin_flipped_before_a_pause_is_not_flipped_again_and_is_reused(
     assert rolled == ["2d20kl1"]
     told = _gm_scene(before)
     assert '"sunlight_stat_blocks"' in told and BASIS in told
+    # The contract it was sent is the one that explains the call.
+    assert "**Sunlight at combat entry.**" in told
     encounter = _coordination(client, story).encounter
     assert encounter is not None and len(encounter.sunlight) == 2
     reused = encounter.sunlight[1]
