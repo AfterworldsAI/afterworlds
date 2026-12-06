@@ -459,8 +459,9 @@ Raw candidate C12 (`review-15d-m1/candidate-c12/`: three
 `creature_roll_modifier` facts, no schema change, one handling move) is
 prepared with its decision evidence. With its facts the same code applies
 the Shadow's Disadvantage on D20 Tests and the vampires' on ability checks;
-the tests run exactly that. It is not accepted, previewed natively or
-recorded.
+the tests run exactly that. Its native SIMULATED preview is the packet at
+`review-15d-m1/native-c12/`, built in a separate session. Nothing is accepted
+or recorded.
 
 **Identities.** Adapter `15b-d20-10` and manifest `15b-manifest-10` are
 unchanged: this unpublished branch introduced them, and no governing set

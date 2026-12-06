@@ -1,6 +1,6 @@
 # C12: sunlight Disadvantage for the Shadow, Vampire Spawn and Vampire (CRD Issue 15d)
 
-**Status: raw candidate for Owner decision and independent review. Nothing is accepted, recorded, installed or switched on.** The selector still picks C11. No oracle, pin, schema or selector file is changed by this directory. The native SIMULATED preview is separate work (see "Not done").
+**Status: raw candidate for Owner decision and independent review. Nothing is accepted, recorded, installed or switched on.** The selector still picks C11. No oracle, pin, schema or selector file is changed by this directory. The native SIMULATED preview is a separate packet (see "Not done").
 
 ## In plain words
 
@@ -43,7 +43,7 @@ The two vampire facts state exactly what the five accepted Sunlight Sensitivity 
 
 ## Not done
 
-- **Native SIMULATED preview.** Not part of this candidate. The C11 method re-accepts the touched batch (`monsters`) on a private copy from the prior successor's rendered proposal, which is a private input outside the repository. A builder for it is being prepared separately under `review-15d-m1/native-c12/` and pins this directory's `c12.json`. Acceptance and recording are the Owner's.
+- **Native SIMULATED preview.** Not part of this directory. It was built in a separate session from this `c12.json` (digest `7ee35702…69b8`) and is the review packet at `review-15d-m1/native-c12/`. Acceptance and recording are the Owner's.
 - Attack rolls and saving throws by these eight creatures in sunlight. `attacks.py` and `saves.py` still refuse a `stated` predicate; that is unchanged and outside combat entry.
 
 See `DECISION-EVIDENCE.md` for what the Owner is asked to decide.
