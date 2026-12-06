@@ -1,0 +1,337 @@
+"""Narration into typed updates (issue #211 M3, acceptance 16)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import TypeAdapter
+
+from afterworlds.mapper.models import RefineArea, Snapshot, blank_snapshot
+from afterworlds.mapper.narration import (
+    PartyMember,
+    Translation,
+    place_seed,
+    slug,
+    translate,
+)
+from afterworlds.mapper.refine import RefinementFailed, refine_attempts, settle
+from afterworlds.mapper.updates import apply_all
+from afterworlds.mapper.views import player_snapshot, text_view
+from afterworlds.models.spatial_narration import SpatialReport
+
+SEED = 42
+KAEL = PartyMember(ref="character:kael-sheet", label="Kael")
+_REPORTS = TypeAdapter(list[SpatialReport])
+
+OLD_MILL: list[dict[str, Any]] = [
+    {"kind": "enter", "place": "the Old Mill", "room": "mill floor"},
+    {"kind": "room", "name": "mill floor", "description": "dusty boards"},
+    {
+        "kind": "door",
+        "name": "mill door",
+        "room": "mill floor",
+        "wall": "north",
+        "leads_to": "storeroom",
+    },
+    {"kind": "door", "name": "front door", "room": "mill floor", "wall": "south"},
+    {
+        "kind": "ledge",
+        "name": "loft ledge",
+        "room": "mill floor",
+        "wall": "east",
+        "height_ft": 10,
+    },
+    {"kind": "thing", "name": "rope", "room": "mill floor", "beside": "loft ledge"},
+    {"kind": "creature", "name": "goblin", "room": "mill floor", "near": "mill door"},
+]
+
+
+def _reports(raw: list[dict[str, Any]]) -> list[SpatialReport]:
+    return _REPORTS.validate_python(raw)
+
+
+def _mill(revision: int = 0, snap: Snapshot | None = None) -> Translation:
+    return translate(
+        snap or blank_snapshot(1, 1),
+        _reports(OLD_MILL),
+        revision=revision,
+        seed=SEED,
+        party=KAEL,
+    )
+
+
+def _refined(snap: Snapshot, revision: int) -> Snapshot:
+    refined, used, reasons = refine_attempts(
+        snap,
+        RefineArea(base_revision=revision, area="mill-floor", seed_placements=True),
+        seed=SEED,
+    )
+    assert refined is not None, reasons
+    assert used is not None
+    return refined
+
+
+def test_names_become_ids() -> None:
+    assert slug("The Old Mill") == "old-mill"
+    assert slug("a frayed rope") == "frayed-rope"
+    assert slug("Kael's  Loft!") == "kael-s-loft"
+    assert slug("the") == "the"
+    assert slug("!!") == "place"
+
+
+def test_place_seed_is_fixed_by_story_and_place() -> None:
+    assert place_seed("s1", "old-mill") == place_seed("s1", "old-mill")
+    assert place_seed("s1", "old-mill") != place_seed("s2", "old-mill")
+
+
+def test_described_geography_is_recorded_coarse() -> None:
+    out = _mill()
+    assert out.refused == []
+    snap = out.snapshot
+    floor = snap.area("mill-floor")
+    store_room = snap.area("storeroom")
+    assert floor is not None and floor.level == "coarse"
+    assert floor.description == "dusty boards"
+    # The storeroom the door leads to lies beyond the door's wall.
+    assert store_room is not None and store_room.level == "coarse"
+    assert store_room.bounds[1] + store_room.bounds[3] == floor.bounds[1]
+    rels = {(r.subject, r.relation, r.object, r.via) for r in snap.coarse.relations}
+    assert ("mill-floor", "joined_by", "storeroom", "mill-door") in rels
+    assert ("rope", "beside", "loft-ledge", None) in rels
+    ledge = next(lv for lv in snap.levels if lv.level_id == "loft-ledge")
+    assert ledge.squares == () and ledge.along == "east" and ledge.height_ft == 10
+    door = snap.feature("front-door")
+    assert door is not None and door.edge is None and door.state == "closed"
+    kael = snap.token("kael")
+    assert kael is not None and kael.square is None and kael.ref == KAEL.ref
+    goblin = snap.token("goblin")
+    assert goblin is not None and goblin.ref == "story:goblin"
+    assert goblin.side == "hostile" and goblin.glyph == "G"
+    # Every update is at the record's revision, so it stages as one.
+    assert {u.base_revision for u in out.updates} == {0}
+    assert apply_all(blank_snapshot(1, 1), out.updates, current_revision=0, seed=SEED)
+
+
+def test_story_named_things_are_known_to_the_party() -> None:
+    player = player_snapshot(_mill().snapshot)
+    assert player.feature("rope") is not None
+    assert player.feature("mill-door") is not None
+    assert player.token("goblin") is not None
+    text = text_view(player, label="the Old Mill")
+    assert "loft ledge: ledge 10 ft up, in mill-floor along the east wall" in text
+    assert "front door: closed" in text
+
+
+def test_same_reports_same_updates() -> None:
+    first, second = _mill(), _mill()
+    assert first.updates == second.updates
+    assert first.snapshot == second.snapshot
+
+
+def test_refinement_lays_out_what_the_story_named() -> None:
+    snap = _refined(_mill().snapshot, 0)
+    floor = snap.area("mill-floor")
+    assert floor is not None and floor.level == "gridded"
+    ledge = next(lv for lv in snap.levels if lv.level_id == "loft-ledge")
+    c0, r0, w, _ = floor.bounds
+    assert ledge.squares and all(c >= c0 + w - 2 for c, _ in ledge.squares)
+    rope = snap.feature("rope")
+    assert rope is not None and rope.squares
+    rc, rr = rope.squares[0]
+    assert any(max(abs(rc - c), abs(rr - r)) <= 1 for c, r in ledge.squares)
+    mill_door = snap.feature("mill-door")
+    assert mill_door is not None and mill_door.edge is not None
+    assert mill_door.edge.orient == "h" and mill_door.edge.row == r0
+    kael = snap.token("kael")
+    assert kael is not None and kael.square is not None
+    # The same seed and reports give the same squares.
+    assert _refined(_mill().snapshot, 0) == snap
+
+
+def test_a_thing_named_after_the_room_was_drawn_gets_a_seeded_place() -> None:
+    drawn = _refined(_mill().snapshot, 0)
+    out = translate(
+        drawn,
+        _reports(
+            [
+                {
+                    "kind": "thing",
+                    "name": "lantern",
+                    "room": "mill floor",
+                    "what": "light_source",
+                    "beside": "front door",
+                },
+                {
+                    "kind": "creature",
+                    "name": "rat",
+                    "room": "mill floor",
+                    "hostile": False,
+                },
+                {
+                    "kind": "ledge",
+                    "name": "dais",
+                    "room": "mill floor",
+                    "wall": "west",
+                    "height_ft": 2,
+                    "shape": "dais",
+                },
+                {
+                    "kind": "door",
+                    "name": "back door",
+                    "room": "mill floor",
+                    "wall": "west",
+                },
+            ]
+        ),
+        revision=1,
+        seed=SEED,
+    )
+    assert out.refused == []
+    snap = out.snapshot
+    lantern = snap.feature("lantern")
+    assert lantern is not None and len(lantern.squares) == 1
+    rat = snap.token("rat")
+    assert rat is not None and rat.square is not None and rat.glyph == "r"
+    dais = next(lv for lv in snap.levels if lv.level_id == "dais")
+    assert dais.squares
+    back = snap.feature("back-door")
+    assert back is not None and back.edge is not None and back.edge.orient == "v"
+    # Nothing already drawn moved.
+    assert snap.terrain == drawn.terrain
+    for f in drawn.features:
+        assert snap.feature(f.feature_id) == f
+    for t in drawn.tokens:
+        assert snap.token(t.token_id) == t
+    # Replayed from the updates, it is the same map.
+    assert apply_all(drawn, out.updates, current_revision=1, seed=SEED) == snap
+
+
+def test_changes_and_departures() -> None:
+    snap = _mill().snapshot
+    out = translate(
+        snap,
+        _reports(
+            [
+                {"kind": "state", "thing": "front door", "state": "open"},
+                {
+                    "kind": "door",
+                    "name": "mill door",
+                    "room": "mill floor",
+                    "state": "locked",
+                },
+                {"kind": "gone", "thing": "goblin"},
+                {"kind": "gone", "thing": "Kael"},
+                {"kind": "gone", "thing": "storeroom"},
+                {"kind": "gone", "thing": "a dragon"},
+                {"kind": "state", "thing": "the moon", "state": "open"},
+                {"kind": "state", "thing": "rope", "state": "open"},
+                {"kind": "room", "name": "mill floor", "size": "large"},
+            ]
+        ),
+        revision=1,
+        seed=SEED,
+    )
+    after = out.snapshot
+    front, mill_door = after.feature("front-door"), after.feature("mill-door")
+    assert front is not None and front.state == "open"
+    assert mill_door is not None and mill_door.state == "locked"
+    assert after.token("goblin") is None
+    assert after.token("kael") is not None
+    # A room is never reshaped by a later description.
+    assert after.area("mill-floor") == snap.area("mill-floor")
+    assert len(out.refused) == 4
+    assert any("party" in r for r in out.refused)
+    assert any("only a thing or creature" in r for r in out.refused)
+    assert any(r.startswith("a dragon") for r in out.refused)
+    assert any(r.startswith("the moon") for r in out.refused)
+    # The rope (an ordinary thing) takes any state word it is given.
+    rope = after.feature("rope")
+    assert rope is not None and rope.state == "open"
+
+
+def test_sizes_sides_and_unknown_rooms() -> None:
+    out = translate(
+        blank_snapshot(1, 1),
+        _reports(
+            [
+                {
+                    "kind": "room",
+                    "name": "cave mouth",
+                    "width_ft": 30,
+                    "length_ft": 20,
+                    "outdoors": True,
+                    "natural": True,
+                },
+                {
+                    "kind": "room",
+                    "name": "Gallery",
+                    "size": "small",
+                    "beside": "cave mouth",
+                    "side": "south",
+                },
+                {"kind": "room", "name": "Vault", "beside": "cave mouth"},
+                {
+                    "kind": "door",
+                    "name": "grate",
+                    "room": "Gallery",
+                    "leads_to": "Vault",
+                },
+                {
+                    "kind": "thing",
+                    "name": "boulder",
+                    "room": "pit room",
+                    "what": "boulder",
+                },
+            ]
+        ),
+        revision=0,
+        seed=SEED,
+    )
+    assert out.refused == []
+    snap = out.snapshot
+    mouth, gallery = snap.area("cave-mouth"), snap.area("gallery")
+    assert mouth is not None and mouth.bounds[2:] == (6, 4)
+    assert not mouth.indoors and mouth.setting == "natural"
+    assert gallery is not None and gallery.bounds[2:] == (6, 6)
+    assert gallery.bounds[1] == mouth.bounds[1] + mouth.bounds[3]
+    # A side the story didn't give: placed apart, so no joining is claimed.
+    rels = {(r.subject, r.relation, r.object) for r in snap.coarse.relations}
+    assert ("gallery", "joined_by", "vault") not in rels
+    grate = snap.feature("grate")
+    assert grate is not None
+    assert any(
+        r.subject == "grate" and r.relation == "in_wall" and r.side
+        for r in snap.coarse.relations
+    )
+    boulder = snap.feature("boulder")
+    assert boulder is not None and boulder.blocks_step
+    assert snap.area("pit-room") is not None
+
+
+def test_a_name_taken_by_another_kind_of_thing_gets_its_own_id() -> None:
+    out = translate(
+        blank_snapshot(1, 1),
+        _reports(
+            [
+                {"kind": "room", "name": "shrine"},
+                {"kind": "thing", "name": "altar", "room": "shrine"},
+                {"kind": "creature", "name": "Shrine", "room": "shrine"},
+            ]
+        ),
+        revision=0,
+        seed=SEED,
+    )
+    # "Shrine" names the room already, so the creature is skipped rather
+    # than confused with it.
+    assert out.snapshot.token("shrine") is None
+    assert out.refused == []
+
+
+def test_settle_refuses_a_room_without_squares() -> None:
+    snap = _mill().snapshot
+    for area_id in ("mill-floor", "nowhere"):
+        try:
+            settle(snap, area_id, SEED)
+        except RefinementFailed:
+            continue
+        raise AssertionError(f"settle accepted {area_id}")

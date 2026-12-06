@@ -377,6 +377,55 @@ mode-conditional, making a decision record appropriate.
 
 ---
 
+## Decision 12 (Proposed, awaiting Owner acceptance): Places recorded from ordinary narration
+
+> **Status: Proposed (2026-12-06), for the mapper's M3 (#211, acceptance 16).** Decisions 1 to 11
+> are unchanged. Nothing here is accepted until the Owner says so.
+
+**Context:** #211's M3 asks that an ordinary story keep a map without anyone drawing it: geography the
+narration describes is recorded coarse, refined to squares only when an action needs them, shown
+exactly as established when the view opens, and found as the story left it when the party returns.
+No pass so far reads places out of the Writer's prose, and no ADR says which pass may.
+
+**Decision:** The Extractor reports places; the mapper records them; nothing else changes.
+
+- **Who reads the prose.** In RPG Mode, with the scene map wired, the Extractor's forced tool gains a
+  `spatial` array of typed place reports (enter a place, a room, a door, a thing, a ledge, a creature,
+  a state change, something gone), and the Extractor's system blocks gain the places addendum
+  (`docs/prompts/extractor_spatial.md`). Every other Extractor call is byte-for-byte as before: the
+  plain tool, no addendum, and any `spatial` the model returns anyway is discarded.
+- **Not canon.** Place reports never go through Story Bible routing or staging. They are handed back
+  on the proposal set and recorded by `NarrationRecorder` as typed spatial updates on the story's
+  spatial records, in the Turn's delivery-gated transaction, after the Turn's own moves. The Story
+  Bible stays narrative canon and the Rules Package mechanical canon; the spatial record is neither.
+  The mapper only records: no model call, no rules, no adjudication.
+- **Coarse first.** A report is recorded at the story's precision, with no squares. A room gets
+  squares only when a move needs them (the existing on-demand refinement, twice at most), with seeded
+  fill for whatever the story left unsaid. A thing named after its room was drawn is settled on a
+  seeded free square; nothing already drawn moves. The same seed and Turns give the same squares.
+- **One record per place.** Each place the story names (by its name, ignoring case and a leading
+  article) has its own record and seed. Entering a place makes its record the story's active scene;
+  the others are kept, archived, exactly as left. A change the story tells of in another place
+  (a door broken while the party is away) goes to that place's record.
+- **No new place while play waits.** While a roll or reaction this Turn announced is pending, a report
+  that would take the party to another place is dropped (Owner, 2026-12-05: "Everything is halted
+  until the save or reaction is completed").
+- **Never fails the story.** A report the map can't take (a name it doesn't know, a state for
+  something that has none) is dropped and logged. Only a store failure fails the Turn.
+- **Creatures are positions only.** A creature the narration places is a token marked as from the
+  story (`story:` reference) with no stat block. Turning it into a game creature that can fight
+  belongs to CRD Issue 15d's rules work, not the mapper.
+
+**Stable prefix:** unchanged and still built once per Turn. The addendum is a system block of the
+Extractor's own, placed after its own prompt; the scene text the Extractor sees is the pass-forward
+entry the Planner and Writer already share.
+
+**Known limits, deliberately left:** on return, the party's token stays on the square where it was
+left; a departure the story doesn't name a destination for leaves the last place active; Branching
+Mode is not asked yet, though the Owner has said Branching can have every RPG feature.
+
+---
+
 ## Consequences
 
 - `PipelinePassId.RPG_ADJUDICATION` is added to `entitlement/enums.py`
@@ -402,3 +451,7 @@ mode-conditional, making a decision record appropriate.
 - `known_unknowns.md` updated: mode-specific OOC partially resolved for RPG;
   pending-roll rewind/cancel added as new deferred item; frontend stack entry
   already resolved
+- (Proposed, Decision 12) `ExtractorProposalSet.spatial`, `models/spatial_narration.py`,
+  `docs/prompts/extractor_spatial.md`, `mapper/narration.py` and
+  `pipeline/rpg/spatial_narration.py` added; `store.begin_scene` can open a place's record without
+  making it active, and `store.place_record` reads one place's record

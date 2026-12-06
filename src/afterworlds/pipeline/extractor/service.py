@@ -40,6 +40,7 @@ from afterworlds.pipeline._stable_prefix_renderer import (
 from afterworlds.pipeline.extractor.caller import (
     EXTRACT_TOOL_NAME,
     EXTRACT_TOOL_SPEC,
+    spatial_tool_spec,
 )
 from afterworlds.pipeline.extractor.config import (
     EXTRACTOR_MAX_TOKENS,
@@ -77,6 +78,18 @@ def load_extractor_prompt() -> str:
         ) from exc
 
 
+def load_extractor_spatial_prompt() -> str:
+    """The places addendum (issue #211 M3), from
+    docs/prompts/extractor_spatial.md."""
+    prompt_path = _PROMPT_DIR / "extractor_spatial.md"
+    try:
+        return prompt_path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise UnknownPromptError(
+            f"Extractor places addendum not found at {prompt_path}"
+        ) from exc
+
+
 # ---------------------------------------------------------------------------
 # Module-level tool definition (built once)
 # ---------------------------------------------------------------------------
@@ -85,6 +98,12 @@ _EXTRACTOR_TOOL_DEF = ProviderToolDefinition(
     name=EXTRACT_TOOL_NAME,
     description=EXTRACT_TOOL_SPEC["description"],
     input_schema=EXTRACT_TOOL_SPEC["input_schema"],
+)
+_SPATIAL_TOOL_SPEC = spatial_tool_spec()
+_EXTRACTOR_SPATIAL_TOOL_DEF = ProviderToolDefinition(
+    name=EXTRACT_TOOL_NAME,
+    description=_SPATIAL_TOOL_SPEC["description"],
+    input_schema=_SPATIAL_TOOL_SPEC["input_schema"],
 )
 
 
@@ -123,6 +142,7 @@ class ExtractorService:
         self._sbs = story_bible_service
         self._config = config or ExtractorConfig.from_env()
         self._system_prompt: str = load_extractor_prompt()
+        self._spatial_prompt: str = load_extractor_spatial_prompt()
 
     def extract(
         self,
@@ -134,6 +154,7 @@ class ExtractorService:
         provider: ProviderAdapter,
         session: Session | None = None,
         skip_story_bible_routing: bool = False,
+        spatial: bool = False,
     ) -> ExtractorResult:
         """Execute one Extractor pass and return a typed result.
 
@@ -156,6 +177,12 @@ class ExtractorService:
                 ``route_extractor_proposals`` is not called — proposals are
                 discarded and an empty ``ExtractorRoutingSummary`` is returned.
                 Story Bible canon is never mutated for non-canon turns.
+            spatial: when True (RPG Mode with the scene map on, issue #211
+                M3), the tool also asks what the prose established about
+                places, with the places addendum in the system prompt. The
+                reports are returned on the proposal set for the caller to
+                record; nothing here writes them. When False any such
+                reports are discarded.
 
         Returns:
             ExtractorResult with the validated proposal set, routing summary,
@@ -178,7 +205,7 @@ class ExtractorService:
                 f"story_id {story_id}."
             )
 
-        request = self._render(built_context, writer_output)
+        request = self._render(built_context, writer_output, spatial=spatial)
 
         try:
             result = provider.call(request)
@@ -204,6 +231,9 @@ class ExtractorService:
             raise ExtractorPassError(
                 f"Extractor tool input failed schema validation: {exc}"
             ) from exc
+
+        if not spatial and proposal_set.spatial:
+            proposal_set = proposal_set.model_copy(update={"spatial": []})
 
         if skip_story_bible_routing:
             routed = ExtractorRoutingSummary(
@@ -243,6 +273,8 @@ class ExtractorService:
         self,
         built_context: AssembledContext,
         writer_output: str,
+        *,
+        spatial: bool = False,
     ) -> ProviderCallRequest:
         """Render the AssembledContext + writer_output into a ProviderCallRequest.
 
@@ -295,10 +327,13 @@ class ExtractorService:
             pass_id=PipelinePassId.EXTRACTOR,
             system_blocks=[
                 RenderedBlock(text=self._system_prompt),
+                *([RenderedBlock(text=self._spatial_prompt)] if spatial else []),
                 RenderedBlock(text=built_context.stable_prefix.system_prompt),
             ],
             rendered_blocks=rendered_blocks,
             max_output_tokens=EXTRACTOR_MAX_TOKENS,
-            tool_definitions=[_EXTRACTOR_TOOL_DEF],
+            tool_definitions=[
+                _EXTRACTOR_SPATIAL_TOOL_DEF if spatial else _EXTRACTOR_TOOL_DEF
+            ],
             forced_tool_name=EXTRACT_TOOL_NAME,
         )

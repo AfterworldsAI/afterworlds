@@ -1,0 +1,606 @@
+"""Narration into typed updates (issue #211 M3, acceptance 16).
+
+The Extractor reports places, rooms, doors, things, ledges and creatures by
+the names the story uses (``models/spatial_narration.py``). This module turns
+one place's reports into the mapper's typed updates against that place's
+latest revision, at the precision the story gave: a room the story only
+names is recorded coarse, with its doors, ledges and things held to it by
+relations, and gets squares only when an action needs them. A thing named in
+a room that already has squares gets a seeded place there, chosen as
+refinement chooses (``refine.settle``), and committed geography never moves.
+
+Everything here is deterministic: the same snapshot, seed and reports give
+the same updates. A report the map can't take is dropped with a plain reason
+and never fails the Turn.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+
+from afterworlds.mapper.models import (
+    AddArea,
+    AddFeature,
+    AddLevel,
+    Area,
+    CoarsePlacement,
+    Feature,
+    Level,
+    PlaceCoarse,
+    PlaceToken,
+    Relate,
+    Relation,
+    RemoveFeature,
+    RemoveToken,
+    SetFeatureState,
+    SetZone,
+    Snapshot,
+    SpatialUpdate,
+    Token,
+    Zone,
+)
+from afterworlds.mapper.refine import RefinementFailed, area_seed, settle
+from afterworlds.mapper.updates import UpdateRefused, apply_all
+from afterworlds.mapper.views import STORY_REF
+from afterworlds.models.spatial_narration import (
+    CreatureReport,
+    DoorReport,
+    EnterPlace,
+    GoneReport,
+    LedgeReport,
+    RoomReport,
+    SpatialReport,
+    StateReport,
+    ThingReport,
+    WallSide,
+)
+
+#: A room's squares when the story gives no size (5-foot squares).
+ROOM_SIZES: dict[str, tuple[int, int]] = {
+    "small": (6, 6),
+    "medium": (10, 8),
+    "large": (14, 12),
+}
+_SIDES: tuple[WallSide, ...] = ("north", "east", "south", "west")
+#: Things a creature can't walk through, and what each screens from sight.
+_SOLID_THINGS = {"boulder": "partial", "pillar": "full", "statue": "partial"}
+#: Reports apply in this order, so a door can name a room reported after it
+#: and the party arrives in the room as the story described it.
+_ORDER = (
+    RoomReport,
+    EnterPlace,
+    LedgeReport,
+    DoorReport,
+    ThingReport,
+    CreatureReport,
+    StateReport,
+    GoneReport,
+)
+
+
+def slug(name: str) -> str:
+    """The id a name becomes: lower case, words joined by hyphens, without a
+    leading article. ``"The Old Mill"`` is ``"old-mill"``."""
+    words = re.sub(r"[^a-z0-9]+", " ", name.casefold()).split()
+    if len(words) > 1 and words[0] in ("the", "a", "an"):
+        words = words[1:]
+    return "-".join(words) or "place"
+
+
+def place_seed(story_key: str, place_key: str) -> int:
+    """A place's map seed: fixed by the story and the place, so the same
+    story and Turns give the same squares."""
+    digest = hashlib.sha256(f"{story_key}:{place_key}".encode()).digest()
+    return int.from_bytes(digest[:4], "big")
+
+
+@dataclass(frozen=True)
+class PartyMember:
+    """The Sojourner's character as a map token: its ``ref`` names the
+    character (``character:<sheet id>``)."""
+
+    ref: str
+    label: str
+
+
+@dataclass
+class Translation:
+    """One place's updates, the snapshot they give, and the reports dropped
+    with their reasons."""
+
+    snapshot: Snapshot
+    updates: list[SpatialUpdate] = field(default_factory=list)
+    refused: list[str] = field(default_factory=list)
+
+
+def translate(
+    snap: Snapshot,
+    reports: Sequence[SpatialReport],
+    *,
+    revision: int,
+    seed: int,
+    party: PartyMember | None = None,
+) -> Translation:
+    """*reports* about one place as typed updates on *snap* (its revision
+    *revision*, map seed *seed*). An ``enter`` report places *party* in the
+    room it names when the party has no token here yet."""
+    work = _Work(Translation(snapshot=snap), revision, seed)
+    ordered = sorted(
+        enumerate(reports),
+        key=lambda pair: (_ORDER.index(type(pair[1])), pair[0]),
+    )
+    for _, report in ordered:
+        try:
+            if isinstance(report, EnterPlace):
+                work.enter(report, party, reports)
+            elif isinstance(report, RoomReport):
+                work.room(report)
+            elif isinstance(report, LedgeReport):
+                work.ledge(report)
+            elif isinstance(report, DoorReport):
+                work.door(report)
+            elif isinstance(report, ThingReport):
+                work.thing(report)
+            elif isinstance(report, CreatureReport):
+                work.creature(report)
+            elif isinstance(report, StateReport):
+                work.state(report)
+            else:
+                work.gone(report)
+        except _Dropped as exc:
+            work.out.refused.append(exc.reason)
+    return work.out
+
+
+class _Dropped(Exception):  # noqa: N818 — a signal, not an error
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class _Work:
+    def __init__(self, out: Translation, revision: int, seed: int) -> None:
+        self.out = out
+        self.revision = revision
+        self.seed = seed
+
+    @property
+    def snap(self) -> Snapshot:
+        return self.out.snapshot
+
+    # -- applying --------------------------------------------------------------
+
+    def _take(self, updates: Iterable[SpatialUpdate], what: str) -> None:
+        """Apply *updates* together or drop them all, naming *what*."""
+        batch = list(updates)
+        try:
+            after = apply_all(
+                self.snap, batch, current_revision=self.revision, seed=self.seed
+            )
+        except (UpdateRefused, RefinementFailed) as exc:
+            raise _Dropped(f"{what}: {exc}") from exc
+        self.out.snapshot = after
+        self.out.updates.extend(batch)
+
+    # -- names -------------------------------------------------------------------
+
+    def find(self, name: str) -> str | None:
+        """The id of the thing *name* means: its id or its label, ignoring
+        case and a leading article."""
+        if not name:
+            return None
+        key = slug(name)
+        snap = self.snap
+        labelled: list[tuple[str, str]] = [
+            *((a.area_id, a.label) for a in snap.areas),
+            *((f.feature_id, f.label) for f in snap.features),
+            *((lv.level_id, lv.label) for lv in snap.levels),
+            *((t.token_id, t.label) for t in snap.tokens),
+        ]
+        for thing_id, label in labelled:
+            if thing_id == key or (label and slug(label) == key):
+                return thing_id
+        return None
+
+    def near_in(self, room: Area, name: str) -> str | None:
+        """What a thing in *room* can stand beside when the story says it is
+        near *name*. Near another room means near the door into it, when
+        the story named one; otherwise only the words are kept, since no
+        square in *room* is beside a whole other room."""
+        found = self.find(name)
+        if found is None or self.snap.area(found) is None:
+            return found
+        for rel in self.snap.coarse.relations:
+            ends = {rel.subject, rel.object}
+            if (
+                rel.relation == "joined_by"
+                and rel.via
+                and ends == {room.area_id, found}
+            ):
+                return rel.via
+        return None
+
+    def area_of(self, name: str) -> Area | None:
+        thing = self.find(name)
+        return self.snap.area(thing) if thing is not None else None
+
+    def fresh_id(self, name: str) -> str:
+        base = slug(name)
+        taken = _ids(self.snap)
+        if base not in taken:
+            return base
+        n = 2
+        while f"{base}-{n}" in taken:
+            n += 1
+        return f"{base}-{n}"
+
+    def zone_of(self, area: Area) -> str:
+        zone = next(
+            (z.zone_id for z in self.snap.coarse.zones if z.area_id == area.area_id),
+            None,
+        )
+        return zone if zone is not None else f"{area.area_id}-floor"
+
+    def seeded_side(self, thing_id: str) -> WallSide:
+        """A wall for a thing the story put in no particular wall: seeded
+        fill of what nothing specified."""
+        return _SIDES[area_seed(self.seed, thing_id) % len(_SIDES)]
+
+    # -- reports -------------------------------------------------------------
+
+    def ensure_room(
+        self, name: str, *, beside: str = "", side: WallSide | None = None
+    ) -> Area:
+        """The room *name* means, recorded coarse at a medium size when the
+        story hasn't described it yet."""
+        found = self.area_of(name)
+        if found is not None:
+            return found
+        self.room(RoomReport(name=name, beside=beside, side=side))
+        found = self.area_of(name)
+        assert found is not None  # noqa: S101 — just recorded
+        return found
+
+    def enter(
+        self,
+        r: EnterPlace,
+        party: PartyMember | None,
+        reports: Sequence[SpatialReport],
+    ) -> None:
+        if party is not None and self.snap.token_by_ref(party.ref) is not None:
+            return  # back where it already is
+        first_room = next((x.name for x in reports if isinstance(x, RoomReport)), "")
+        named = r.room or first_room
+        if party is None:
+            # No character to place: the room the party stands in still
+            # exists in the story.
+            if named:
+                self.ensure_room(named)
+            return
+        room = self.ensure_room(named or r.place)
+        token_id = self.fresh_id(party.label or "party")
+        token = Token(
+            token_id=token_id,
+            glyph=_glyph(party.label or "@", upper=True),
+            ref=party.ref,
+            side="party",
+            label=party.label,
+        )
+        self.place(token, room, near="", what=f"{party.label or 'the party'}")
+
+    def room(self, r: RoomReport) -> None:
+        if self.area_of(r.name) is not None:
+            return  # already recorded: a room is never reshaped
+        width, height = ROOM_SIZES[r.size or "medium"]
+        if r.width_ft is not None:
+            width = max(2, min(40, r.width_ft // 5))
+        if r.length_ft is not None:
+            height = max(2, min(40, r.length_ft // 5))
+        beside = self.area_of(r.beside) if r.beside else None
+        side = r.side if beside is not None else None
+        area_id = self.fresh_id(r.name)
+        updates: list[SpatialUpdate] = [
+            AddArea(
+                base_revision=self.revision,
+                area_id=area_id,
+                label=r.name,
+                setting="natural" if r.natural else "worked",
+                indoors=not r.outdoors,
+                description=r.description,
+                width=width,
+                height=height,
+                beside=beside.area_id if beside is not None and side else None,
+                side=side,
+            ),
+            SetZone(
+                base_revision=self.revision,
+                zone=Zone(zone_id=f"{area_id}-floor", label=r.name, area_id=area_id),
+            ),
+        ]
+        if beside is not None and side is not None:
+            updates.append(
+                Relate(
+                    base_revision=self.revision,
+                    relation=Relation(
+                        subject=area_id,
+                        relation="adjacent",
+                        object=beside.area_id,
+                        side=side,
+                    ),
+                )
+            )
+        self._take(updates, r.name)
+
+    def ledge(self, r: LedgeReport) -> None:
+        if self.find(r.name) is not None:
+            return
+        room = self.ensure_room(r.room)
+        level = Level(
+            level_id=self.fresh_id(r.name),
+            height_ft=r.height_ft,
+            kind=r.shape,
+            label=r.name,
+            area_id=room.area_id,
+            along=r.wall,
+        )
+        if room.level == "gridded":
+            level = self.settled_level(level, room)
+        self._take([AddLevel(base_revision=self.revision, level=level)], r.name)
+
+    def door(self, r: DoorReport) -> None:
+        existing = self.find(r.name)
+        if existing is not None:
+            if r.state is not None and self.snap.feature(existing) is not None:
+                self.state(StateReport(thing=r.name, state=r.state))
+            return
+        room = self.ensure_room(r.room)
+        door_id = self.fresh_id(r.name)
+        other = self.area_of(r.leads_to) if r.leads_to else None
+        wall: WallSide | None = r.wall
+        if wall is None and other is not None:
+            wall = _facing(room, other)
+        if wall is None:
+            wall = self.seeded_side(door_id)
+        if r.leads_to and other is None:
+            other = self.ensure_room(r.leads_to, beside=r.room, side=wall)
+        feature = Feature(
+            feature_id=door_id,
+            kind="secret_door" if r.secret else "door",
+            label=r.name,
+            state=r.state or "closed",
+        )
+        relations = [
+            Relation(
+                subject=door_id, relation="in_wall", object=room.area_id, side=wall
+            )
+        ]
+        if other is not None and _facing(room, other) == wall:
+            # Joined only where the two rooms meet at that wall; a door to a
+            # room that lies elsewhere keeps just its wall.
+            relations.append(
+                Relation(
+                    subject=room.area_id,
+                    relation="joined_by",
+                    object=other.area_id,
+                    via=door_id,
+                )
+            )
+        self.add_feature(feature, room, relations, r.name)
+
+    def thing(self, r: ThingReport) -> None:
+        if self.find(r.name) is not None:
+            return
+        room = self.ensure_room(r.room)
+        thing_id = self.fresh_id(r.name)
+        sight = _SOLID_THINGS.get(r.what)
+        feature = Feature(
+            feature_id=thing_id,
+            kind=r.what,
+            label=r.name,
+            blocks_step=sight is not None,
+            blocks_sight=sight or "none",  # type: ignore[arg-type]
+        )
+        relations = [Relation(subject=thing_id, relation="inside", object=room.area_id)]
+        near = self.near_in(room, r.beside) if r.beside else None
+        if near is not None:
+            relations.append(Relation(subject=thing_id, relation="beside", object=near))
+        self.add_feature(feature, room, relations, r.name)
+
+    def creature(self, r: CreatureReport) -> None:
+        if self.find(r.name) is not None:
+            return
+        room = self.ensure_room(r.room)
+        token_id = self.fresh_id(r.name)
+        token = Token(
+            token_id=token_id,
+            glyph=_glyph(r.name, upper=r.hostile),
+            ref=f"{STORY_REF}{token_id}",
+            side="hostile" if r.hostile else "neutral",
+            label=r.name,
+        )
+        self.place(token, room, near=r.near, what=r.name)
+
+    def state(self, r: StateReport) -> None:
+        thing = self.find(r.thing)
+        if thing is None or self.snap.feature(thing) is None:
+            raise _Dropped(f"{r.thing}: no door or thing by that name here")
+        self._take(
+            [
+                SetFeatureState(
+                    base_revision=self.revision, feature_id=thing, state=r.state
+                )
+            ],
+            r.thing,
+        )
+
+    def gone(self, r: GoneReport) -> None:
+        thing = self.find(r.thing)
+        if thing is None:
+            raise _Dropped(f"{r.thing}: nothing by that name here")
+        token = self.snap.token(thing)
+        if token is not None:
+            if token.side == "party":
+                raise _Dropped(f"{r.thing}: the party's own token stays")
+            self._take(
+                [RemoveToken(base_revision=self.revision, token_id=thing)], r.thing
+            )
+            return
+        if self.snap.feature(thing) is None:
+            raise _Dropped(f"{r.thing}: only a thing or creature can go")
+        self._take(
+            [RemoveFeature(base_revision=self.revision, feature_id=thing)], r.thing
+        )
+
+    # -- placing -------------------------------------------------------------
+
+    def add_feature(
+        self, feature: Feature, room: Area, relations: list[Relation], what: str
+    ) -> None:
+        """Add *feature* with its *relations*: coarse in a coarse room; in a
+        room with squares, at the place refinement would give it."""
+        if room.level == "gridded":
+            probe = self.snap.model_copy(
+                update={
+                    "features": (*self.snap.features, feature),
+                    "coarse": self.snap.coarse.model_copy(
+                        update={"relations": (*self.snap.coarse.relations, *relations)}
+                    ),
+                }
+            )
+            placed = self.settled(probe, room, feature.feature_id).feature(
+                feature.feature_id
+            )
+            assert placed is not None  # noqa: S101 — kept by settle
+            if not placed.squares and placed.edge is None:
+                raise _Dropped(f"{what}: no room for it in {room.label}")
+            feature = placed
+        self._take(
+            [
+                AddFeature(base_revision=self.revision, feature=feature),
+                *(
+                    Relate(base_revision=self.revision, relation=rel)
+                    for rel in relations
+                ),
+            ],
+            what,
+        )
+
+    def place(self, token: Token, room: Area, *, near: str, what: str) -> None:
+        """Place *token* in *room*: coarsely while the room is coarse; on a
+        free square, beside *near* where it can, once the room has squares."""
+        near_id = self.near_in(room, near) if near else None
+        if room.level == "coarse":
+            updates: list[SpatialUpdate] = []
+            if not any(z.area_id == room.area_id for z in self.snap.coarse.zones):
+                updates.append(
+                    SetZone(
+                        base_revision=self.revision,
+                        zone=Zone(
+                            zone_id=self.zone_of(room),
+                            label=room.label,
+                            area_id=room.area_id,
+                        ),
+                    )
+                )
+            updates.append(
+                PlaceCoarse(
+                    base_revision=self.revision,
+                    token=token,
+                    placement=CoarsePlacement(
+                        token_id=token.token_id, zone_id=self.zone_of(room), text=near
+                    ),
+                )
+            )
+            if near_id is not None:
+                updates.append(
+                    Relate(
+                        base_revision=self.revision,
+                        relation=Relation(
+                            subject=token.token_id, relation="beside", object=near_id
+                        ),
+                    )
+                )
+            self._take(updates, what)
+            return
+        # A stand-in thing finds the square refinement would choose.
+        probe_id = f"{token.token_id}~"
+        stand_in = Feature(feature_id=probe_id, kind="other")
+        rels = [Relation(subject=probe_id, relation="inside", object=room.area_id)]
+        if near_id is not None:
+            rels.append(Relation(subject=probe_id, relation="beside", object=near_id))
+        probe = self.snap.model_copy(
+            update={
+                "features": (*self.snap.features, stand_in),
+                "coarse": self.snap.coarse.model_copy(
+                    update={"relations": (*self.snap.coarse.relations, *rels)}
+                ),
+            }
+        )
+        spot = self.settled(probe, room, token.token_id).feature(probe_id)
+        if spot is None or not spot.squares:
+            raise _Dropped(f"{what}: no free square in {room.label}")
+        placed = token.model_copy(update={"square": spot.squares[0]})
+        self._take([PlaceToken(base_revision=self.revision, token=placed)], what)
+
+    def settled(self, probe: Snapshot, room: Area, thing_id: str) -> Snapshot:
+        try:
+            return settle(
+                probe, room.area_id, area_seed(self.seed, f"{room.area_id}/{thing_id}")
+            )
+        except RefinementFailed as exc:
+            raise _Dropped(f"{thing_id}: {exc.reason}") from exc
+
+    def settled_level(self, level: Level, room: Area) -> Level:
+        probe = self.snap.model_copy(update={"levels": (*self.snap.levels, level)})
+        placed = next(
+            lv
+            for lv in self.settled(probe, room, level.level_id).levels
+            if lv.level_id == level.level_id
+        )
+        return placed
+
+
+def _ids(snap: Snapshot) -> set[str]:
+    return (
+        {f.feature_id for f in snap.features}
+        | {p.pit_id for p in snap.pits}
+        | {t.token_id for t in snap.tokens}
+        | {z.zone_id for z in snap.coarse.zones}
+        | {a.area_id for a in snap.areas}
+        | {lv.level_id for lv in snap.levels}
+    )
+
+
+def _glyph(name: str, *, upper: bool) -> str:
+    letter = next((ch for ch in name if ch.isalpha()), "x")
+    return letter.upper() if upper else letter.lower()
+
+
+def _facing(room: Area, other: Area) -> WallSide | None:
+    """The wall of *room* that *other* lies against, if they touch."""
+    c0, r0, w, h = room.bounds
+    oc, orow, ow, oh = other.bounds
+    overlaps_cols = oc < c0 + w and c0 < oc + ow
+    overlaps_rows = orow < r0 + h and r0 < orow + oh
+    if overlaps_cols and orow + oh == r0:
+        return "north"
+    if overlaps_cols and orow == r0 + h:
+        return "south"
+    if overlaps_rows and oc + ow == c0:
+        return "west"
+    if overlaps_rows and oc == c0 + w:
+        return "east"
+    return None
+
+
+__all__ = [
+    "ROOM_SIZES",
+    "PartyMember",
+    "Translation",
+    "place_seed",
+    "slug",
+    "translate",
+]

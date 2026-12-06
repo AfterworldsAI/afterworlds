@@ -36,7 +36,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 #: The largest map, either way up (data model: "At most 40 by 60 squares").
 MAX_SHORT_SIDE = 40
@@ -121,15 +121,30 @@ class Pit(_Frozen):
     trap_id: str | None = None
 
 
+Side = Literal["north", "south", "east", "west"]
+
+
 class Level(_Frozen):
-    """A raised area: its squares stand ``height_ft`` above the floor."""
+    """A raised area: its squares stand ``height_ft`` above the floor.
+
+    A level the story has named but nothing has laid out yet has no squares:
+    it is coarse, held to ``area_id`` (and to the wall named by ``along``),
+    and refining that area gives it squares (issue #211 M3)."""
 
     level_id: str = Field(min_length=1)
-    squares: tuple[Square, ...] = Field(min_length=1)
+    squares: tuple[Square, ...] = ()
     height_ft: int = Field(ge=0)
     kind: Literal["dais", "stage", "ledge", "balcony", "platform"] = "ledge"
     label: str = ""
     surface: str = ""
+    area_id: str | None = None
+    along: Side | None = None
+
+    @model_validator(mode="after")
+    def _placed_somewhere(self) -> Level:
+        if not self.squares and self.area_id is None:
+            raise ValueError("a level without squares names the area it is in")
+        return self
 
 
 class Token(_Frozen):
@@ -187,7 +202,7 @@ class Relation(_Frozen):
     #: ``joined_by``: the door; ``across``: what lies between.
     via: str | None = None
     #: ``in_wall``: ``north``/``south``/``east``/``west``.
-    side: Literal["north", "south", "east", "west"] | None = None
+    side: Side | None = None
     distance_text: str = ""
 
 
@@ -320,6 +335,35 @@ class _Update(_Frozen):
     base_revision: int = Field(ge=0)
 
 
+class AddArea(_Update):
+    """A coarse area the story established (issue #211 M3). The mapper allots
+    its place on the grid: flush against ``beside`` on that area's ``side``
+    when given (so a door between them has a wall line to sit on), else clear
+    of everything already there. Sizes are in squares."""
+
+    op: Literal["add_area"] = "add_area"
+    area_id: str = Field(min_length=1)
+    label: str = Field(min_length=1)
+    setting: Literal["worked", "natural"] = "worked"
+    indoors: bool = True
+    description: str = ""
+    width: int = Field(ge=2, le=40)
+    height: int = Field(ge=2, le=40)
+    beside: str | None = None
+    side: Side | None = None
+
+    @model_validator(mode="after")
+    def _side_with_beside(self) -> AddArea:
+        if (self.beside is None) != (self.side is None):
+            raise ValueError("beside and side come together")
+        return self
+
+
+class AddLevel(_Update):
+    op: Literal["add_level"] = "add_level"
+    level: Level
+
+
 class SetZone(_Update):
     op: Literal["set_zone"] = "set_zone"
     zone: Zone
@@ -423,7 +467,9 @@ class MarkExplored(_Update):
 
 
 SpatialUpdate = Annotated[
-    SetZone
+    AddArea
+    | AddLevel
+    | SetZone
     | Relate
     | PlaceCoarse
     | RefineArea

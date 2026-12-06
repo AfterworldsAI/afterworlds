@@ -20,8 +20,12 @@ from afterworlds.mapper.models import (
     DOOR_STATES,
     TERRAIN_CHARS,
     TRAP_STATES,
+    AddArea,
     AddFeature,
+    AddLevel,
+    Area,
     CoarsePlacement,
+    Level,
     MarkExplored,
     MoveToken,
     PlaceCoarse,
@@ -142,6 +146,104 @@ def _replace_token(snap: Snapshot, token: Token) -> Snapshot:
 
 
 # -- handlers --------------------------------------------------------------
+
+#: Squares kept clear north and west of a story's first area, so rooms the
+#: story later joins on those sides fit without moving anything committed.
+ROOM_MARGIN = 20
+
+
+def _grow(snap: Snapshot, width: int, height: int) -> Snapshot:
+    """*snap* padded east and south to at least *width* by *height*; every
+    square keeps its coordinates."""
+    w, h = max(snap.width, width), max(snap.height, height)
+    if (w, h) == (snap.width, snap.height):
+        return snap
+
+    def pad(rows: tuple[str, ...], cols: int, nrows: int, fill: str) -> tuple[str, ...]:
+        out = [r.ljust(cols, fill) for r in rows]
+        out += [fill * cols for _ in range(nrows - len(out))]
+        return tuple(out)
+
+    return snap.model_copy(
+        update={
+            "width": w,
+            "height": h,
+            "terrain": pad(snap.terrain, w, h, " "),
+            "hwalls": pad(snap.hwalls, w, h + 1, " "),
+            "vwalls": pad(snap.vwalls, w + 1, h, " "),
+            "explored": pad(snap.explored, w, h, "0"),
+        }
+    )
+
+
+def _allot(snap: Snapshot, u: AddArea) -> tuple[int, int, int, int]:
+    if u.beside is None:
+        if not snap.areas:
+            return (ROOM_MARGIN, ROOM_MARGIN, u.width, u.height)
+        # Clear of everything, two squares east of the easternmost area.
+        east = max(a.bounds[0] + a.bounds[2] for a in snap.areas)
+        return (east + 2, ROOM_MARGIN, u.width, u.height)
+    other = snap.area(u.beside)
+    if other is None:
+        raise UpdateRefused(f"no area {u.beside}")
+    c0, r0, w, h = other.bounds
+    # Centred on the side they share, so the two overlap along it.
+    if u.side in ("north", "south"):
+        col = c0 + (w - u.width) // 2
+        row = r0 - u.height if u.side == "north" else r0 + h
+    else:
+        row = r0 + (h - u.height) // 2
+        col = c0 - u.width if u.side == "west" else c0 + w
+    return (col, row, u.width, u.height)
+
+
+def _overlaps(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
+    return not (
+        a[0] + a[2] <= b[0]
+        or b[0] + b[2] <= a[0]
+        or a[1] + a[3] <= b[1]
+        or b[1] + b[3] <= a[1]
+    )
+
+
+def _add_area(snap: Snapshot, u: AddArea) -> Snapshot:
+    if u.area_id in _ids(snap):
+        raise UpdateRefused(f"{u.area_id} already exists")
+    bounds = _allot(snap, u)
+    if bounds[0] < 0 or bounds[1] < 0:
+        raise UpdateRefused(f"there is no room on the map {u.side} of {u.beside}")
+    for other in snap.areas:
+        if _overlaps(bounds, other.bounds):
+            raise UpdateRefused(f"{u.label} would overlap {other.label}")
+    grown = _grow(snap, bounds[0] + bounds[2] + 1, bounds[1] + bounds[3] + 1)
+    area = Area(
+        area_id=u.area_id,
+        label=u.label,
+        level="coarse",
+        setting=u.setting,
+        indoors=u.indoors,
+        bounds=bounds,
+        description=u.description,
+    )
+    return grown.model_copy(update={"areas": (*grown.areas, area)})
+
+
+def _add_level(snap: Snapshot, u: AddLevel) -> Snapshot:
+    level: Level = u.level
+    if level.level_id in _ids(snap):
+        raise UpdateRefused(f"{level.level_id} already exists")
+    if level.area_id is not None:
+        area = snap.area(level.area_id)
+        if area is None:
+            raise UpdateRefused(f"no area {level.area_id}")
+        if level.squares and any(not area.contains(s) for s in level.squares):
+            raise UpdateRefused(
+                f"{level.label or level.level_id} isn't in {area.label}"
+            )
+        if not level.squares and area.level != "coarse":
+            raise UpdateRefused(f"{area.label} already has squares")
+    _require_on_map(snap, level.squares)
+    return snap.model_copy(update={"levels": (*snap.levels, level)})
 
 
 def _set_zone(snap: Snapshot, u: SetZone) -> Snapshot:
@@ -384,6 +486,8 @@ def _mark_explored(snap: Snapshot, u: MarkExplored) -> Snapshot:
 
 
 _HANDLERS: dict[type, Callable[[Snapshot, Any], Snapshot]] = {
+    AddArea: _add_area,
+    AddLevel: _add_level,
     SetZone: _set_zone,
     Relate: _relate,
     PlaceCoarse: _place_coarse,

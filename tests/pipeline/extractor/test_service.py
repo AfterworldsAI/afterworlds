@@ -2080,3 +2080,83 @@ class TestRendererVolatileSuffix:
         assert volatile_idx is not None, "No volatile suffix block found"
         assert cache_idx < writer_idx, "Cache breakpoint must precede writer output"
         assert cache_idx < volatile_idx, "Cache breakpoint must precede volatile suffix"
+
+
+# ---------------------------------------------------------------------------
+# Places on the scene map (issue #211 M3)
+# ---------------------------------------------------------------------------
+
+_MILL = [
+    {"kind": "enter", "place": "the Old Mill", "room": "mill floor"},
+    {"kind": "door", "name": "front door", "room": "mill floor", "state": "open"},
+]
+
+
+class TestSpatialReports:
+    def _extract(  # type: ignore[no-untyped-def]
+        self, session, story_and_cast, *, spatial: bool
+    ) -> tuple[Any, _FakeProviderAdapter]:
+        story_id, cast_id = story_and_cast
+        adapter = _make_fake_adapter(
+            _fake_tool_result({"proposals": [], "spatial": _MILL})
+        )
+        service = ExtractorService(session, StoryBibleService(session), _make_config())
+        result = service.extract(
+            _make_assembled(story_id, cast_id),
+            "Kael pushes the mill's front door open.",
+            story_id,
+            _turn_id(),
+            provider=adapter,  # type: ignore[arg-type]
+            spatial=spatial,
+        )
+        return result, adapter
+
+    def test_reports_come_back_when_asked(  # type: ignore[no-untyped-def]
+        self, session, story_and_cast
+    ) -> None:
+        result, adapter = self._extract(session, story_and_cast, spatial=True)
+        kinds = [r.kind for r in result.proposal_set.spatial]
+        assert kinds == ["enter", "door"]
+        [request] = adapter.captured_requests
+        assert any("Places on the Scene Map" in b.text for b in request.system_blocks)
+        [tool] = request.tool_definitions
+        assert "spatial" in tool.input_schema["properties"]
+        assert "spatial" in tool.input_schema["required"]
+
+    def test_reports_are_dropped_when_not_asked(  # type: ignore[no-untyped-def]
+        self, session, story_and_cast
+    ) -> None:
+        result, adapter = self._extract(session, story_and_cast, spatial=False)
+        assert result.proposal_set.spatial == []
+        [request] = adapter.captured_requests
+        assert not any(
+            "Places on the Scene Map" in b.text for b in request.system_blocks
+        )
+        [tool] = request.tool_definitions
+        assert "spatial" not in tool.input_schema["properties"]
+
+
+def test_spatial_tool_spec_lists_every_report_flat() -> None:
+    from afterworlds.pipeline.extractor.caller import (  # noqa: PLC0415
+        EXTRACT_TOOL_SPEC,
+        spatial_tool_spec,
+    )
+
+    spec = spatial_tool_spec()
+    items = spec["input_schema"]["properties"]["spatial"]["items"]["anyOf"]
+    kinds = [item["properties"]["kind"]["const"] for item in items]
+    assert kinds == [
+        "enter",
+        "room",
+        "door",
+        "thing",
+        "ledge",
+        "creature",
+        "state",
+        "gone",
+    ]
+    for item in items:
+        assert "kind" in item["required"] and item["additionalProperties"] is False
+        assert item["description"] and "$ref" not in str(item)
+    # The plain spec is untouched.
+    assert "spatial" not in EXTRACT_TOOL_SPEC["input_schema"]["properties"]

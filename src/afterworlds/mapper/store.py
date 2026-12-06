@@ -71,14 +71,22 @@ def begin_scene(
     now: datetime,
     turn_id: UUID | None = None,
     style: dict[str, str] | None = None,
+    activate: bool = True,
 ) -> MapRecord:
     """Start the record for a place and make it the story's active scene.
     A place that already has a record is resumed instead (its geography is
-    never replaced)."""
-    existing = resume_scene(session, story_id=story_id, place_key=place_key)
-    if existing is not None:
-        return existing
-    _archive_others(session, story_id, keep=None)
+    never replaced). With *activate* false the new record starts archived:
+    a place the story tells of while the party is elsewhere (issue #211
+    M3)."""
+    if activate:
+        existing = resume_scene(session, story_id=story_id, place_key=place_key)
+        if existing is not None:
+            return existing
+        _archive_others(session, story_id, keep=None)
+    else:
+        found = place_record(session, story_id=story_id, place_key=place_key)
+        if found is not None:
+            return found[0]
     map_id = uuid4()
     session.add(
         SpatialMapORM(
@@ -86,7 +94,7 @@ def begin_scene(
             story_id=str(story_id),
             place_key=place_key,
             label=label,
-            status="active",
+            status="active" if activate else "archived",
             grid_type="square",
             seed=seed,
             generator_version=GENERATOR_VERSION,
@@ -134,6 +142,24 @@ def resume_scene(
         row.status = "active"
         session.flush()
     return _record(row)
+
+
+def place_record(
+    session: Session, *, story_id: UUID, place_key: str
+) -> tuple[MapRecord, Revision] | None:
+    """A place's record, active or not, at its latest revision (staged ones
+    included), without changing which scene is active."""
+    row = session.scalars(
+        sa.select(SpatialMapORM).where(
+            SpatialMapORM.story_id == str(story_id),
+            SpatialMapORM.place_key == place_key,
+        )
+    ).first()
+    if row is None:
+        return None
+    rev = session.get(SpatialMapRevisionORM, (row.map_id, row.revision))
+    assert rev is not None
+    return _record(row), _revision(rev)
 
 
 def archive_map(session: Session, map_id: UUID) -> None:

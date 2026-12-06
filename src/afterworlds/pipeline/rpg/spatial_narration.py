@@ -1,0 +1,153 @@
+"""Recording places from ordinary narration (issue #211 M3, acceptance 16).
+
+After the Extractor reports what the narration established about places
+(``models/spatial_narration.py``), this records it on the story's spatial
+records, in the Turn's delivery-gated transaction:
+
+- an ``enter`` report makes that place the story's active scene, starting a
+  record for a place seen for the first time and reopening the record of a
+  place the party comes back to, as it was left, with anything the story
+  established there while they were away;
+- every other report goes to the record of the place it names, or of where
+  the party is, as typed updates staged as one new revision;
+- a report the map can't take is dropped with its reason, and the Turn goes
+  on. No model call, no rules: the mapper only records.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from afterworlds.mapper import store
+from afterworlds.mapper.models import Revision, blank_snapshot
+from afterworlds.mapper.narration import PartyMember, place_seed, slug, translate
+from afterworlds.models.spatial_narration import EnterPlace, SpatialReport
+
+#: The story's character as a party token, or ``None`` when it has none.
+PartyReader = Callable[[UUID], PartyMember | None]
+
+
+@dataclass
+class NarrationRecord:
+    """What a Turn's reports did: the revisions staged, the place the party
+    is now in, and the reports dropped with their reasons."""
+
+    staged: list[Revision] = field(default_factory=list)
+    active_place: str | None = None
+    refused: list[str] = field(default_factory=list)
+
+
+class NarrationRecorder:
+    def __init__(
+        self,
+        party_reader: PartyReader,
+        *,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        self._party_reader = party_reader
+        self._clock = clock or (lambda: datetime.now(UTC))
+
+    def record(
+        self,
+        session: Session,
+        story_id: UUID,
+        reports: Sequence[SpatialReport],
+        *,
+        turn_id: UUID | None,
+        node_id: UUID | None = None,
+        hold_place: bool = False,
+    ) -> NarrationRecord:
+        """Stage *reports* in *session*. With *hold_place* (play waits on a
+        roll or reaction) the party can't go to another place: such an
+        ``enter`` is dropped. Raises only for a store failure."""
+        out = NarrationRecord()
+        if not reports:
+            return out
+        active = store.active_scene(session, story_id)
+        here: str | None = active[0].place_key if active is not None else None
+        labels: dict[str, str] = {}
+        if active is not None:
+            labels[active[0].place_key] = active[0].label
+        groups: dict[str, list[SpatialReport]] = {}
+        entered: str | None = None
+        for report in reports:
+            if isinstance(report, EnterPlace):
+                if hold_place and slug(report.place) != here:
+                    out.refused.append(
+                        f"{report.place}: play waits on a roll, so the party"
+                        " stays where it is"
+                    )
+                    continue
+                here = slug(report.place)
+                entered = here
+                labels.setdefault(here, report.place)
+                groups.setdefault(here, []).append(report)
+                continue
+            key = slug(report.place) if report.place else here
+            if key is None:
+                out.refused.append(
+                    f"{_name(report)}: the story hasn't placed the party anywhere yet"
+                )
+                continue
+            labels.setdefault(key, report.place or key)
+            groups.setdefault(key, []).append(report)
+
+        party = self._party_reader(story_id) if entered is not None else None
+        now = self._clock()
+        for key, batch in groups.items():
+            record = store.place_record(session, story_id=story_id, place_key=key)
+            if record is None:
+                store.begin_scene(
+                    session,
+                    story_id=story_id,
+                    place_key=key,
+                    label=labels[key],
+                    snapshot=blank_snapshot(1, 1),
+                    seed=place_seed(str(story_id), key),
+                    now=now,
+                    turn_id=turn_id,
+                    activate=key == entered,
+                )
+                record = store.place_record(session, story_id=story_id, place_key=key)
+                assert record is not None  # noqa: S101 — just begun
+            map_record, revision = record
+            translation = translate(
+                revision.snapshot,
+                batch,
+                revision=revision.revision,
+                seed=map_record.seed,
+                party=party if key == entered else None,
+            )
+            out.refused.extend(translation.refused)
+            if translation.updates:
+                out.staged.append(
+                    store.stage_revision(
+                        session,
+                        map_id=map_record.map_id,
+                        updates=translation.updates,
+                        base_revision=revision.revision,
+                        now=now,
+                        turn_id=turn_id,
+                        node_id=node_id,
+                    )
+                )
+        if entered is not None:
+            store.resume_scene(session, story_id=story_id, place_key=entered)
+        out.active_place = entered if entered is not None else here
+        return out
+
+
+def _name(report: SpatialReport) -> str:
+    for attr in ("name", "thing", "place"):
+        value = getattr(report, attr, "")
+        if value:
+            return str(value)
+    return report.kind
+
+
+__all__ = ["NarrationRecord", "NarrationRecorder", "PartyReader"]
