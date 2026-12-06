@@ -450,9 +450,9 @@ only records.
   Planner's and Writer's judgment; the map records what the narration then says.
 - **The party is the Sojourner.** A Branching story has no character sheet, so the party token is
   `party:<story id>`, labelled "You". Narration never moves it within a room (Decision 12).
-- **View only.** The scene view serves Branching stories. With no character sheet there is no mover,
-  so the view offers no reachable squares and the Sojourner draws nothing; a drawn route is still
-  refused for anything but an RPG story.
+- **View only, for now.** The scene view serves Branching stories. With no character sheet there is
+  no mover, so the view offers no reachable squares and a drawn route is still refused for anything
+  but an RPG story. This is a stopping point, not a settled design: see open question 3.
 - **Pits from narration (both modes).** A new `pit` report names a pit in a room. Its size is the
   story's, or 10 ft across and 10 ft deep when unstated (Owner, 2026-11-24). It is
   recorded coarse; when its room is laid out, it is dug inside the room, clear of the walls by a
@@ -474,6 +474,11 @@ mapper nothing new.
 2. *Spotting hidden pits.* A pit the story tells of is known. A pit hidden on a map supplied in
    advance needs a design for who knows hidden things in Branching and how the story's judgment that
    the Sojourner spotted one reaches the record.
+3. *Drawing moves in Branching.* Drawing a route is the Sojourner's input, not adjudication, so the
+   Owner's rule that Branching has every RPG feature suggests Branching should have it too. Pricing a
+   route today reads Speed and Strength from a character sheet, which a Branching story lacks. Either
+   a drawn route in Branching goes to the story as a stated intent, its outcome settled by judgment
+   (with some stand-in for how far the Sojourner can go), or Branching stays view-only.
 
 ---
 
