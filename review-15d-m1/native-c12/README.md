@@ -57,7 +57,7 @@ All of this is asserted by the builder and written to `reports/c12-preview.json`
 | Records, prose bindings, relationships, references, spans, reference resolutions | identical |
 | Schema and lift list | identical |
 | Acceptance rows of the other 23 batches | identical, in order |
-| Acceptance rows of `monsters` | re-issued under SIMULATED evidence (1 batch, 3,139 record and 414 review-unit rows; counts unchanged). Its anchor names the C12 proposal and moves to the end of the anchor order, as re-acceptance always does |
+| Acceptance rows of `monsters` | re-issued under SIMULATED evidence: 1 batch row (only `rule` and `proposal_identity` differ), 3,139 record rows and 414 review-unit rows (only `reviewer` and `accepted_at` differ). The builder asserts the counts; the field-level comparison was a separate read-only check of the preview bytes against C11. Its anchor names the C12 proposal and moves to the end of the anchor order, as re-acceptance always does |
 | Typed sunlight facts | the five C11 stat blocks before; those five and these three after |
 
 A source sweep for "While in sunlight … Disadvantage" finds eight clauses: the five C11 types and these three. A control shows the comparison detects a dropped fact.
@@ -84,7 +84,7 @@ A source sweep for "While in sunlight … Disadvantage" finds eight clauses: the
 - All 23 executable operations certify on C11 except `contest`, which refuses `missing_authority` by design (it needs the Owner-adopted S1 component; this check runs with no overrides). Every operation refuses on the preview with `incompatible_certification`.
 - The selector files (`oracle.py`, `capability.py`, `MANIFEST.in`, `pyproject.toml`) are bound by digest in the report and are identical at `e231e14` and at the branch head this packet is committed on.
 
-**Finding for a later recording.** No operation's governing set moves, and every governing fingerprint under the preview equals its manifest pin. Recording C12 would move `CERTIFIED_RELEASE` to the new projection and the three creatures' template digests (only those three records have changed components), but no fingerprint would need re-pinning.
+**Finding for a later recording (measured at `e231e14`).** No operation's governing set moves, and every governing fingerprint under the preview equals its manifest pin. Recording C12 would move `CERTIFIED_RELEASE` to the new projection and the three creatures' template digests (only those three records have changed components), but no fingerprint would need re-pinning. `capability.py` imports none of the modules changed after `e231e14`, but a recording must recompute this on its own head.
 
 ## How it was run
 
@@ -107,14 +107,14 @@ PYTHONIOENCODING=utf-8 PYTHONPATH=src python review-15d-m1/native-c12/build_c12_
 ## Checks
 
 - **black and ruff:** clean on the builder.
-- **detect-secrets:** no findings in the builder (digest lines carry `pragma: allowlist secret`). The JSON report holds SHA-256 digests, which are not secrets; `.secrets.baseline` was left untouched.
+- **detect-secrets 1.5.0:** no findings in the builder (digest lines carry `pragma: allowlist secret`) or this README. It flags 35 values in `reports/c12-preview.json`; all are SHA-256 digests, not secrets. `.secrets.baseline` belongs to other work and was left untouched, so those 35 need baseline entries before a push if the hook requires them.
 - **Not run:** mypy on the builder, the repository test suite, and Graphify. This packet changes no source or test file.
 
 ## Owner acceptance
 
 The decision is whether to accept this exact simulated C12 package for recording. Its file SHA-256 is `fb7b9a5462d3905e8050a852133e96f33b1c7bc62d2689c1e777fd72c528f39c` and its oracle identity is `11a613a5e846bcc18ec3f2259986db872123e71363731f1d5d1e949bcc92f444`.
 
-Accepting it also accepts the candidate's readings (`../candidate-c12/DECISION-EVIDENCE.md`): the Shadow's rule as one `d20_test` effect, the vampires' entry name "Sunlight" on `traits`, and the 20 Radiant start-of-turn damage left as prose.
+Accepting it also accepts the candidate's readings, as stated in the pinned `c12.json` (`readings_to_check` and `left_prose_bound`): the Shadow's rule as one `d20_test` effect, the vampires' entry name "Sunlight" on `traits`, and the 20 Radiant start-of-turn damage left as prose.
 
 ## Not done (held)
 
