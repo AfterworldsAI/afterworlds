@@ -274,7 +274,7 @@ merged or activated.
   the Turn; labels, item ids and other fields are never touched, and another
   operation that names the newcomer gets the "enters combat in this Turn"
   refusal.
-* `join_encounter` (edge kind `join`, migration `0053`): at the start of a
+* `join_encounter` (edge kind `join`, migration `0054`): at the start of a
   round, with no turn active and the top of the order next. Arrivals roll
   Initiative, with Disadvantage when listed as unaware (`surprised`);
   standing combatants keep totals and relative order; the round then runs
@@ -517,7 +517,7 @@ time, reassessed when they change. Corrected at the contract:
 * **Reassessed, and reused when unchanged.** A fresh call is a
   reassessment. In a tracked fight it replaces the encounter's finding for
   that creature (`coordination.reassess`, a `sunlight` actor-turn event with
-  the findings in its payload; migration 0054; `coordination.replay`
+  the findings in its payload; migration 0055; `coordination.replay`
   rebuilds it). `established` reuses the latest finding, coin included, so
   an unchanged exposure is not re-flipped; within a Turn it may name what an
   earlier operation of that Turn is certain to settle

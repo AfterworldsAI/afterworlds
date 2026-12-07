@@ -1,4 +1,4 @@
-"""Migration 0053 (CRD Issue 15d): a combatant joining an encounter in the
+"""Migration 0054 (CRD Issue 15d): a combatant joining an encounter in the
 actor-turn log. On temporary stores; never a shared store."""
 
 from __future__ import annotations
@@ -28,13 +28,13 @@ def _join(sequence: int, subject: str = "NULL, NULL", payload: str = "'{}'") -> 
     )
 
 
-def test_0053_admits_a_join_and_matches_the_orm(tmp_path: Path) -> None:
+def test_0054_admits_a_join_and_matches_the_orm(tmp_path: Path) -> None:
     db = tmp_path / "store.db"
-    command.upgrade(_cfg(db), "0052")
+    command.upgrade(_cfg(db), "0053")
     _execute(db, _STORY, _row(1, "move", '{"feet": 10}'))
     with pytest.raises(sa.exc.IntegrityError):
-        _execute(db, _join(2))  # 0052 knows no join
-    command.upgrade(_cfg(db), "0053")
+        _execute(db, _join(2))  # 0053 knows no join
+    command.upgrade(_cfg(db), "0054")
     assert _columns(db, "rpg_turn_edges") == sorted(
         c.name for c in Base.metadata.tables["rpg_turn_edges"].columns
     )
@@ -47,7 +47,7 @@ def test_0053_admits_a_join_and_matches_the_orm(tmp_path: Path) -> None:
             _execute(db, bad)
     # The older schema can't hold a join: the downgrade refuses.
     with pytest.raises(RuntimeError, match="joining an encounter"):
-        command.downgrade(_cfg(db), "0052")
+        command.downgrade(_cfg(db), "0053")
     _execute(db, "DELETE FROM rpg_turn_edges WHERE kind = 'join'")
-    command.downgrade(_cfg(db), "0052")
+    command.downgrade(_cfg(db), "0053")
     assert _execute(db, "SELECT kind FROM rpg_turn_edges") == [("move",)]

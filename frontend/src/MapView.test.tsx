@@ -207,6 +207,41 @@ describe("MapView (issue #211)", () => {
     expect(send).toBeEnabled();
   });
 
+  it("a Branching move is judged by the story, with no cost, Dash or Disengage", async () => {
+    // ADR-015 Decision 14: nothing is priced in Branching.
+    localStorage.setItem("afterworlds:map-auto-open", "true");
+    mocks.getScene.mockResolvedValue({
+      ...view,
+      allowance: { ...view.allowance!, speed_ft: 0, dash_ft: 0, judged: true },
+    });
+    const onSendMove = vi.fn().mockResolvedValue(true);
+    const { container } = render(
+      <MapView
+        storyId="s"
+        refreshKey={0}
+        disabled={false}
+        onSendMove={onSendMove}
+      />,
+    );
+    await screen.findByRole("img");
+    expect(
+      screen.getByText(/The story judges how far you get\./),
+    ).toBeInTheDocument();
+    tapSquare(container, "D5");
+    expect(
+      screen.getByText("Route to D5. The story judges how far you get."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Dash" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Disengage" })).toBeNull();
+    expect(screen.queryByText(/ ft\)/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+    await waitFor(() =>
+      expect(onSendMove).toHaveBeenCalledWith(
+        expect.objectContaining({ squares: ["B5", "C5", "D5"], dash: false }),
+      ),
+    );
+  });
+
   it("takes the Dash requirement from the server, not the walking Speed", async () => {
     // Codex round 7: Speed 10 with Swim Speed 60 swims 30 ft without Dash,
     // so a cost past speed_ft alone doesn't need it.

@@ -1,6 +1,8 @@
 # Extractor — Places on the Scene Map (RPG and Branching Modes, issue #211 M3 and M4)
 
-Version: 2 (2026-12-06): Branching Mode stories use it too; adds `pit`.
+Version: 3 (2026-12-06): adds `stop`, for a move the Sojourner drew in a
+Branching Mode story (ADR-015 Decision 14). Version 2 (2026-12-06): Branching
+Mode stories use it too; adds `pit`.
 
 This addendum applies only when the `propose_canon_updates` tool has a `spatial`
 array. Report there what the Writer's prose establishes about places, so Sojourn
@@ -22,6 +24,7 @@ give: leave a field out and Sojourn fills the unstated rest itself.
 | `creature` | A creature the prose puts in a room, with `near` and whether it is hostile. Its position only. |
 | `state` | A door is opened, shut, locked or broken this beat. |
 | `gone` | A thing or creature is no longer there (taken, destroyed, left). |
+| `stop` | Branching Mode only, when the context has an `Intended move (drawn)` line: the prose stops the Sojourner short of the end of that line. `beside` is the thing, ledge, pit or creature they stop beside, named as the map names it; leave it empty when they don't move at all. |
 
 Every report except `enter` may name the `place` it is about. Leave `place` empty
 for where the party is at the end of this beat (after any `enter`, whatever order
@@ -31,5 +34,8 @@ there while the party is away.
 Rules:
 
 1. Do not report the party's own movement within a room; Sojourn resolves moves.
+   The one exception is `stop`: report it only when the prose plainly keeps the
+   Sojourner from finishing a drawn move. When they reach the end of the line,
+   report nothing about the move.
 2. Do not repeat what the scene map already shows unless it changed this beat.
 3. Use an empty `spatial` array when the prose establishes nothing about places.
