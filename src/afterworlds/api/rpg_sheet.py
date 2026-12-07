@@ -1,0 +1,149 @@
+"""Seam between the RPG sheet routes and the sheet revision owner (CRD
+Issue 15d, AC2).
+
+Builds the player's view of their own character and translates the owner's
+typed refusals into the single API error envelope. A refusal rolls back, so
+nothing is written. Routes stay thin (Binding Decision 2).
+"""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from pydantic import ValidationError
+from sqlalchemy.orm import Session, sessionmaker
+
+from afterworlds.api.dto import (
+    RpgHitPointAskDTO,
+    RpgSheetProblemDTO,
+    RpgSheetRepairProposalDTO,
+    RpgSheetRepairRequest,
+    RpgSheetViewDTO,
+)
+from afterworlds.api.errors import ApiErrorCode, ApiErrorResponse
+from afterworlds.api.rpg_setup import now, require_rpg_story
+from afterworlds.models.dnd5e_state import HitPointGain
+from afterworlds.services import rpg_sheet
+from afterworlds.services.dnd5e_state.errors import (
+    AffectedEventsPendingError,
+    BindingRefusedError,
+    InvalidStateError,
+    StaleRevisionError,
+    StateServiceError,
+    SubjectNotFoundError,
+)
+
+
+def _refusal(exc: StateServiceError) -> ApiErrorResponse:
+    if isinstance(exc, SubjectNotFoundError):
+        return ApiErrorResponse(
+            409,
+            ApiErrorCode.SETUP_REQUIRED,
+            "This story has no accepted character sheet yet.",
+        )
+    if isinstance(exc, StaleRevisionError):
+        return ApiErrorResponse(
+            409,
+            ApiErrorCode.SHEET_REVISION_STALE,
+            "The sheet changed since you reviewed it. Nothing was saved.",
+        )
+    if isinstance(exc, AffectedEventsPendingError):
+        return ApiErrorResponse(409, ApiErrorCode.TURN_IN_FLIGHT, str(exc))
+    if isinstance(exc, BindingRefusedError):
+        return ApiErrorResponse(
+            409,
+            ApiErrorCode.SHEET_AUTHORITY_UNAVAILABLE,
+            "This character's Rules Package binding is not current, so the "
+            "sheet cannot be checked or changed under it.",
+            detail={"outcome": exc.outcome.value},
+        )
+    if isinstance(exc, InvalidStateError):
+        return ApiErrorResponse(
+            422,
+            ApiErrorCode.VALIDATION_FAILED,
+            "The sheet was not changed.",
+            detail={"problems": "; ".join(f.detail for f in exc.failures)},
+        )
+    raise exc
+
+
+def _view(
+    review: rpg_sheet.SheetReview, proposal: rpg_sheet.RepairProposal | None
+) -> RpgSheetViewDTO:
+    state = review.stored.state
+    hit_points = state.hit_points
+    return RpgSheetViewDTO(
+        sheet_revision=review.stored.revision,
+        level=len(state.level_history or ()),
+        experience_points=state.experience_points,
+        maximum_hp=None if hit_points is None else hit_points.maximum,
+        current_hp=None if hit_points is None else hit_points.current,
+        problems=[
+            RpgSheetProblemDTO(code=f.code.value, path=f.path, detail=f.detail)
+            for f in review.problems
+        ],
+        asks=[RpgHitPointAskDTO(**vars(a)) for a in review.asks],
+        proposal=(
+            None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))
+        ),
+        advancement_available=not review.advancement_blockers,
+        advancement_blockers=list(review.advancement_blockers),
+    )
+
+
+def read_sheet_view(
+    session_factory: sessionmaker[Session], story_id: UUID
+) -> RpgSheetViewDTO:
+    with session_factory() as session:
+        require_rpg_story(session, story_id)
+        try:
+            review = rpg_sheet.review(session, story_id, now=now())
+        except StateServiceError as exc:
+            session.rollback()
+            raise _refusal(exc) from exc
+        # Resolving a binding may retain its override-set version (ADR-005d
+        # Decision 9: the caller owns that commit).
+        session.commit()
+        return _view(review, review.proposal)
+
+
+def run_sheet_repair(
+    session_factory: sessionmaker[Session], story_id: UUID, body: RpgSheetRepairRequest
+) -> RpgSheetViewDTO:
+    """Preview or commit one repair in its own transaction."""
+    with session_factory() as session:
+        require_rpg_story(session, story_id)
+        try:
+            evidence = (
+                None
+                if body.hit_point_evidence is None
+                else tuple(
+                    HitPointGain(method=e.method, roll=e.roll)
+                    for e in body.hit_point_evidence
+                )
+            )
+        except ValidationError as exc:
+            raise ApiErrorResponse(
+                422,
+                ApiErrorCode.VALIDATION_FAILED,
+                "The sheet was not changed.",
+                detail={"problems": "; ".join(e["msg"] for e in exc.errors())},
+            ) from exc
+        try:
+            proposal = rpg_sheet.repair(
+                session,
+                story_id,
+                evidence,
+                expected_revision=body.expected_sheet_revision,
+                confirm=body.confirm,
+                now=now(),
+            )
+            review = rpg_sheet.review(session, story_id, now=now())
+        except StateServiceError as exc:
+            session.rollback()
+            raise _refusal(exc) from exc
+        except Exception:
+            session.rollback()
+            raise
+        session.commit()
+        return _view(review, proposal)

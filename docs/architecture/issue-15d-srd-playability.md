@@ -642,9 +642,40 @@ New characters proposed on a C13 binding are checked before acceptance. Characte
 
 The validator applies Dwarven Toughness from creation and Draconic Resilience from its Sorcerer acquisition level. It uses the Constitution modifier at the time each level was gained and applies later increases retroactively. If different possible acquisition histories imply different maxima, it requests evidence before accepting one.
 
-The revision service checks affected changes before writing, including changes to holdings that support a Constitution adjustment. It accepts missing historical evidence on repair and protects already recorded level and gain entries. Unrelated revisions can proceed. An ordinary product flow for advancement and repair remains open. Tests exercise the sheet validator and service through the recorded binding. The [recertification matrix](../../review-15d-m1/recording-c13/recert/behaviour-matrix.json) lists the before-and-after cases.
+The revision service checks affected changes before writing, including changes to holdings that support a Constitution adjustment. It accepts missing historical evidence on repair and protects already recorded level and gain entries. Unrelated revisions can proceed. Tests exercise the sheet validator and service through the recorded binding. The [recertification matrix](../../review-15d-m1/recording-c13/recert/behaviour-matrix.json) lists the before-and-after cases.
 
 Remaining AC2 evidence includes the ordinary product path for the twelve class core-trait components, initial and later HP gains, Constitution increases, multiclass HP, Dwarven Toughness and Draconic Resilience.
+
+### Player sheet repair, and why no level can be gained yet
+
+Local on `crd-15d/player-advancement` (base `1378b1dd`). Nothing is merged, published or activated. No inventory row changes disposition.
+
+**What the player can do.** In an RPG story in play, the sidebar's Sheet panel (`frontend/src/RpgSheetPanel.tsx`) reads `GET /api/stories/{id}/rpg/sheet` and shows the level, Experience Points, whether the stored Hit Point maximum is the one the build states, and why no level can be gained. When the maximum is illegal or not established it offers a repair through `POST /api/stories/{id}/rpg/sheet/repair`:
+
+* **Evidence only.** The request carries the reviewed sheet revision, `confirm`, and, for a sheet that records no Hit Point evidence, one entry per level: `level_1`, `fixed`, or `rolled` with the die result. Any other field is refused by the contract. `services/rpg_sheet.repair` rebuilds the state from the stored sheet inside the transaction, computes the maximum with `sheet_legality.stated_maximum` and changes `hit_point_gains` and `hit_points` only. `revise_character` (whole-state replacement, judged for Hit Points alone) is not reachable from any route.
+* **Review, then confirm.** `confirm: false` writes nothing and returns the change (maximum and current Hit Points, before and after). Confirming sends the same evidence at the same revision. Current Hit Points move only when the corrected maximum is below them (`rules-glossary.md` "Hit Points"); temporary Hit Points, a recorded reduction and every other field are untouched.
+* **Refused, unwritten:** a revision other than the one reviewed (`409 sheet_revision_stale`, so a repeated request cannot apply twice); an unresolved roll or in-flight turn of the story (`409 turn_in_flight`, the same events that hold a 2b adoption); a superseded binding (`409 sheet_authority_unavailable`); evidence for levels that already record it, an out-of-range die result, a wrong count, a maximum that cannot be established, or nothing to change (`422`). The panel shows the reason, drops its review and re-reads the sheet; it replays nothing.
+* **Recorded evidence stays final** (as merged). Supplying evidence is possible once, for a sheet that has none.
+
+**How a sheet comes to need it.** Setup on a binding that states the Hit Point rules (C13) refuses an unevidenced or illegal maximum, so a new character never does. A sheet accepted under an earlier binding is refused under it once the package moves on, and reaches the current binding only by 2b adoption, which leaves its state untouched. The test follows that path (`test_a_sheet_adopted_onto_a_binding_with_the_rule_is_repaired_there`). **Adoption has no route or UI** (`issue-2b-character-state.md`, "No production creation or request route"), so in the product as it stands a player cannot yet bring an older sheet to the repair.
+
+**Why no level can be gained.** The source has one rule: the GameMaster awards Experience Points, and a level is reached when the total equals or exceeds the Character Advancement table's number (`rules-glossary.md:788`, `character-creation.md:653`; multiclassing uses the same table, `:895`). The pinned SRD has no milestone or other level award. Neither half exists here:
+
+* `character_creation.level_advancement/character_advancement` (the table) is `prose_bound` with no facts in C13, so code cannot check a total without restating rule values outside the Rules Package (invariant 8, AC5), the problem C13 solved for Hit Points;
+* nothing writes `experience_points` after setup: the GameMaster has no award operation.
+
+A player never awards their own level. `rpg_sheet.advancement_blockers` states both reasons, the view carries them (`advancement_available: false`), the panel shows them, and the API has no advancement write (`test_the_product_has_no_advancement_write`). The Hit Point die for a level gained in play (who rolls it under `dice_handling`, and how a result is kept from being re-rolled) is therefore not built.
+
+**Evidence.** `tests/services/dnd5e_state/test_sheet_repair.py` (real database, the recorded C13 records behind the binding: evidence supplied, previewed and confirmed; every other field byte-equal; a lowered maximum and its current Hit Points; each refusal unwritten; the pending-sequence hold; a binding with no rule; the adoption path; the closed advancement; the API seam's views and error envelope), `tests/api/test_rpg_sheet_routes.py` (over HTTP: the contract refuses any field but evidence; a story with no accepted character; other stories; the route list), `tests/api/test_remote_isolation.py` (both routes in the foreign-story probes), `frontend/src/RpgSheetPanel.test.tsx`.
+
+**Unsupported legal cases (rows stay open).**
+
+* Gaining a level, by any class, at any level, including multiclassing: `character_creation.level_advancement/character_advancement`, `/choose_class`, `/class_features`, `/proficiency_bonus`, the later-level half of `/hit_points_and_hit_point_dice` and `/ability_modifiers`, and `character_creation.multiclassing/*`. Refused before any write.
+* A sheet whose level was raised to the gain minimum and whose Constitution later increased (`MISSING_STATE` on the level): no evidence field records when an increase was gained, so the repair refuses it.
+* A sheet with an illegal maximum on a binding that states no Hit Point rule (C12 and earlier): not judged, no repair offered.
+* Repair of anything but the Hit Point maximum and its evidence: Speed, Armor Class, resistances, proficiencies, Hit Point Dice, omitted or invented grants (AC2 fields not started, below).
+* Correction of recorded evidence (C13 decision D3), and adoption from the product.
+* Not exercised: the repair route end to end on a published release over HTTP (the seam is driven on a real database; the HTTP tests cover the contract and the empty case), and a browser test.
 
 * AC2 fields not started: Speed, Armor Class, resistances, proficiencies and
   other derived fields; the number of Hit Point Dice and multiclass pooling;
@@ -653,6 +684,41 @@ Remaining AC2 evidence includes the ordinary product path for the twelve class c
 
 ## Surfaced for the Owner
 
+* **Gaining a level (decisions needed; advancement is closed until then).**
+  Evidence is under "Player sheet repair, and why no level can be gained
+  yet". Under the current sources this is blocked, not ambiguous: the SRD
+  authorizes a level by Experience Points the GameMaster awards.
+  1. **The table.** Authorize a successor that types the Character
+     Advancement table (level, Experience Points, Proficiency Bonus), as C13
+     did for Hit Points. Recommended. Without it code cannot check
+     eligibility from the Rules Package.
+  2. **The award.** Who grants Experience Points in play, and how much.
+     (a) A GameMaster operation that awards an amount, recorded as an event
+     and applied through the sheet service; the stat blocks' printed XP
+     values can bound a combat award, and other awards are the GameMaster's
+     judgment. Recommended: it is the source's rule. (b) An Afterworlds
+     ruling that the GameMaster grants a level directly (milestone), which
+     the pinned SRD does not state. (c) The player declares the level. Not
+     recommended: it is a self-award.
+  3. **The Hit Point die of a level gained in play** (C13 D2, still open).
+     A browser-rolled die is lost on reload before it is submitted
+     (ADR-015b 15b-16 puts anti-cheat out of scope), so a low result could
+     be re-rolled. Recommended: the method (roll or fixed) is committed
+     first; under `ai_rolls` the server rolls in the same transaction as
+     the level; under `player_rolls` the die is a stored pending request
+     like any other player roll, with physical self-report as that mode
+     already allows.
+* **Self-reported evidence on repair (C13 D2, as merged).** A sheet with no
+  evidence may report any in-range die result for each past level, so its
+  player can record the highest legal maximum. The route exposes that
+  merged behaviour and adds no origin field. Alternatives: (a) as delivered;
+  (b) accept only the fixed value for a level the product did not roll;
+  (c) accept a reported roll only when the story's `dice_handling` is
+  `player_rolls`.
+* **Adoption from the product.** A sheet on a superseded binding cannot be
+  repaired or played until adopted, and 2b adoption has no route. Whether
+  the Sheet panel should offer "adopt the current rules" is new product
+  surface; not built here.
 * **Hit Point legality (decisions needed).** Evidence and options are in
   `review-15d-m1/candidate-c13/DECISION-EVIDENCE.md`:
   D1 authorize the native preview of C13 (until a successor is recorded,

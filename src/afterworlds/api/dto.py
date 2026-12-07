@@ -738,6 +738,92 @@ class RpgCompleteSetupRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# RPG sheet review and repair in play (CRD Issue 15d, AC2)
+# ---------------------------------------------------------------------------
+
+
+class RpgSheetProblemDTO(BaseModel):
+    """Why the stored Hit Point maximum is illegal or not established."""
+
+    model_config = {"extra": "forbid"}
+
+    code: str
+    path: str
+    detail: str
+    schema_version: Literal[1] = 1
+
+
+class RpgHitPointAskDTO(BaseModel):
+    """The evidence one level needs. ``die`` is null for the level that takes
+    the class's level 1 amount."""
+
+    model_config = {"extra": "forbid"}
+
+    level: int
+    class_record_key: str
+    die: str | None
+    fixed_allowed: bool
+    schema_version: Literal[1] = 1
+
+
+class RpgSheetRepairProposalDTO(BaseModel):
+    """What a repair changes. No other field of the sheet moves."""
+
+    model_config = {"extra": "forbid"}
+
+    maximum_from: int
+    maximum_to: int
+    current_from: int
+    current_to: int
+    schema_version: Literal[1] = 1
+
+
+class RpgSheetViewDTO(BaseModel):
+    """The player's own character as it may be revised, at its revision."""
+
+    model_config = {"extra": "forbid"}
+
+    sheet_revision: int
+    level: int
+    experience_points: int | None
+    maximum_hp: int | None
+    current_hp: int | None
+    #: Empty when the stored maximum is the one the build states.
+    problems: list[RpgSheetProblemDTO]
+    #: Evidence to supply; empty when the sheet records it already.
+    asks: list[RpgHitPointAskDTO]
+    #: On a read: the repair the recorded evidence determines, if any. On a
+    #: repair response: what that request does (or did, when confirmed).
+    proposal: RpgSheetRepairProposalDTO | None
+    advancement_available: bool
+    advancement_blockers: list[str]
+    schema_version: Literal[1] = 1
+
+
+class RpgHitPointEvidenceDTO(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    method: Literal["level_1", "rolled", "fixed"]
+    roll: StrictInt | None = None
+    schema_version: Literal[1] = 1
+
+
+class RpgSheetRepairRequest(BaseModel):
+    """Evidence for the levels that record none (one entry per level, in
+    order), against the reviewed revision. Nothing else is accepted: the
+    maximum is computed by the server. ``confirm`` false previews."""
+
+    model_config = {"extra": "forbid"}
+
+    expected_sheet_revision: StrictInt
+    hit_point_evidence: list[RpgHitPointEvidenceDTO] | None = Field(
+        default=None, max_length=20
+    )
+    confirm: StrictBool
+    schema_version: Literal[1] = 1
+
+
+# ---------------------------------------------------------------------------
 # Remote identity (prerequisite #205; ADR-021). Credentials are SecretStr:
 # never echoed, logged or returned.
 # ---------------------------------------------------------------------------

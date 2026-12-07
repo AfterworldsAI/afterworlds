@@ -130,6 +130,8 @@ const mocks = vi.hoisted(() => ({
   getSetupState: vi.fn(),
   submitTurn: vi.fn(),
   getScene: vi.fn(() => Promise.resolve(null)),
+  // The sheet panel has its own tests; here its read never settles.
+  getRpgSheet: vi.fn(() => new Promise<never>(() => undefined)),
   submitSetup: vi.fn(),
   listPersonas: vi.fn(),
   getPendingInteraction: vi.fn(),
@@ -157,6 +159,7 @@ vi.mock("./api/client", async () => {
       getSetupState: mocks.getSetupState,
       submitTurn: mocks.submitTurn,
       getScene: mocks.getScene,
+      getRpgSheet: mocks.getRpgSheet,
       submitSetup: mocks.submitSetup,
       listPersonas: mocks.listPersonas,
       getPendingInteraction: mocks.getPendingInteraction,

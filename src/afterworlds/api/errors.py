@@ -70,6 +70,10 @@ class ApiErrorCode(StrEnum):
     # player-safe reason; a stale one was drawn on a view that has changed.
     ROUTE_REFUSED = "route_refused"
     ROUTE_STALE = "route_stale"
+    # CRD Issue 15d sheet repair (``api/rpg_sheet.py``): the sheet changed
+    # since it was reviewed; its Rules Package binding is not current.
+    SHEET_REVISION_STALE = "sheet_revision_stale"
+    SHEET_AUTHORITY_UNAVAILABLE = "sheet_authority_unavailable"
 
 
 class ApiError(BaseModel):

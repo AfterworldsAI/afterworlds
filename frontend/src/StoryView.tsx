@@ -14,6 +14,7 @@ import DispositionBanner from "./DispositionBanner";
 import MapView from "./MapView";
 import RpgPendingInteraction from "./RpgPendingInteraction";
 import RpgSetupPanel from "./RpgSetupPanel";
+import RpgSheetPanel from "./RpgSheetPanel";
 import SetupForm from "./SetupForm";
 import Transcript from "./Transcript";
 import VisibleStatePanel from "./VisibleStatePanel";
@@ -627,6 +628,16 @@ export default function StoryView({
           visibleState={visibleState}
           onBranchOptionClick={(text) => submitTurn(text)}
         />
+        {story.mode === "rpg" &&
+          story.status !== "setup" &&
+          visibleState !== null && (
+            <RpgSheetPanel
+              storyId={storyId}
+              refreshKey={visibleState}
+              disabled={inFlight || pending !== null}
+              onSheetChanged={() => void refreshTranscriptAndVisibleState()}
+            />
+          )}
       </aside>
     </div>
   );
