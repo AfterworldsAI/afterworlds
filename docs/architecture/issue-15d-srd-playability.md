@@ -424,14 +424,17 @@ Sojourner is never asked.
   (`RpgAdjudicationPassService._sunlight_determined`). The GameMaster is
   asked once, on the request it has just read (same stable prefix, scene and
   recorded findings) plus a `[Sunlight clarification]` block naming those
-  combatants, through the forced `determine_sunlight` tool. A well-formed
-  answer for a still-missing combatant is taken (`sunlight`, `none`,
-  `ambiguous`, or `established` naming a recorded finding). One extra
+  combatants, each under the `request` number of its operation, through the
+  forced `determine_sunlight` tool. A well-formed answer for a still-missing
+  combatant of the operation whose `request` it carries is taken (`sunlight`,
+  `none`, `ambiguous`, or `established` naming a recorded finding). One extra
   provider call at most, never a loop; the Sojourner is not asked. Its
   tokens and latency are added to the pass's usage. **Only the GameMaster's
   own `ambiguous` reaches the coin below.** A provider failure or refusal on
   that call, a missing tool block, an answer that is not well-formed calls,
-  or one that still leaves an asked combatant without a usable call is the
+  one that does not match what its `request` asked (see "Sunlight at later
+  rolls"), or one that still leaves an asked combatant without a usable call
+  is the
   pass's typed failure (`AdjudicationPassError`, or the provider refusal),
   handled like a failure of the proposal call: nothing is rolled, flipped or
   written, and no ambiguity of the scene is inferred from a bad answer. The
@@ -599,6 +602,30 @@ whose published binding has no S1.
   (`missing_state`): no operation carries a determination for it.
 * Outside a tracked fight nothing holds a finding between Turns, so two
   rolls there that the GameMaster each calls `ambiguous` are two coins.
+* Whether `established` still holds is the GameMaster's reading in the live
+  context; code does not check it (#211 owns spatial state), so a mistaken
+  `established`, after a creature's move in the same Turn included, reuses
+  the earlier finding.
+* A clarification's answers name the roll as well as the creature (PR #237
+  review). Each operation asked about carries a code-owned `request` number
+  (its place in the Turn's proposals), every answer gives the `request` it
+  answers, and it settles that operation alone: a creature that rolls in two
+  operations is asked about twice and determined for each, whatever order
+  the answers come in. Creatures of one operation may share a call (one
+  position, one coin). `request` is routing only and is not stored on the
+  call. An answer with no `request`, for a `request` not asked, for a
+  creature not asked about under it, or a second one for a creature already
+  answered there fails the pass like any failed clarification, before any
+  die; one answer never settles two operations.
+* Proved through the normal entry points: a Topple's target, a save effect's
+  target and a contest. The hit-effect save of a creature's attack takes the
+  same `saves.prepare` and the same call and has no sunlight case of its
+  own; a save a committed move's own effect forces is prepared before the
+  operation's call is applied, so against a sunlight-bearing target it
+  refuses (`missing_state`) rather than roll.
+* A sequence stored before this change with an unresolved sunlight-bearing
+  roll carries no call and refuses on resume. None exists: C12 and these
+  rolls have not left this branch.
 * The GameMaster is not shown the map's `indoors` flag or the world state's
   `time_of_day` in the mechanical scene; it reads location and time from the
   story context it already has.
@@ -658,14 +685,14 @@ whose published binding has no S1.
   5. **A missing determination.** Resolved by the Owner's instruction of
      6 December 2026: obtained automatically (one clarification; the hidden
      coin only for an answer of `ambiguous`; a failed or malformed
-     clarification fails the pass). Two consequences to confirm:
+     clarification fails the pass). One consequence to confirm:
      (a) *A second GameMaster call.* The adjudication pass was single-call;
      an omission now costs one more call on the same request, billed with the
      pass. The alternative with no extra call is to flip at once on any
      omission, which gives the coin to scenes that were not ambiguous.
-     (b) *Provider failure on that call* fails the pass (typed, visible), as
-     the proposal call does. Review remediation extends this to a malformed
-     or incomplete answer, which no longer falls back to the coin.
+     (b) *A failure of that call.* Resolved in review remediation: a
+     provider failure, a malformed answer or an incomplete one fails the
+     pass like the proposal call; none falls back to the coin.
   6. **The interim list.** Resolved: removed with C12 recorded.
   7. **Saves and contests outside a tracked fight.** Resolved in review
      remediation: those operations carry their own sunlight call and coin
@@ -673,13 +700,6 @@ whose published binding has no S1.
   8. **Conditions that change mid-fight.** Resolved in review remediation:
      each later roll is determined for itself, and a fresh call replaces
      the finding.
-  9. **Whether `established` still holds (same boundary as item 2).** Code
-     accepts the GameMaster's statement that nothing relevant changed; it
-     cannot check it, and a mistaken `established` reuses a stale finding.
-     Alternatives: (a) as delivered; (b) drop `established` for later rolls
-     so every roll is determined afresh, at the cost that an unchanged,
-     genuinely ambiguous exposure is re-flipped on each roll; (c) a typed
-     scene fact code compares, which is #211 / world-state scope.
 * **Combat entry: identity across the story (decision needed only if wanted).**
   An individual's persistent identity is its creature instance. If the Owner
   wants a narrated individual tied to its Story Bible cast entry so that code,

@@ -771,18 +771,28 @@ DETERMINE_SUNLIGHT_TOOL_SPEC: dict[str, Any] = {
         "State whether each listed creature is in sunlight where and when it"
         " makes the roll named with it (entering the fight, a saving throw or"
         " a contest check), from the conditions the story has already"
-        " established. Call this tool exactly once."
+        " established. A creature listed under several requests rolls in"
+        " several operations: answer each request for itself. Call this tool"
+        " exactly once."
     ),
     "input_schema": {
         "type": "object",
         "properties": {
             "sunlight": {
                 "type": "array",
-                "items": _SUNLIGHT_CALL_SCHEMA,
+                "items": {
+                    **_SUNLIGHT_CALL_SCHEMA,
+                    "properties": {
+                        **_SUNLIGHT_CALL_SCHEMA["properties"],
+                        "request": {"type": "integer"},
+                    },
+                    "required": [*_SUNLIGHT_CALL_SCHEMA["required"], "request"],
+                },
                 "description": (
-                    "One call per shared position and operation: subjects"
-                    " (only creatures listed in the request, and only those"
-                    " listed under one operation), exposure (sunlight, none,"
+                    "One call per shared position within one request: request"
+                    " (the number given with the creatures it answers for),"
+                    " subjects (only creatures listed under that request, each"
+                    " in one call), exposure (sunlight, none,"
                     " ambiguous only when the conditions leave it entirely"
                     " open, or established with same_as naming a combatant"
                     " whose finding the scene's encounter lists and whose"

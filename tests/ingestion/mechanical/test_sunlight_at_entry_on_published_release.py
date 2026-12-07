@@ -254,7 +254,7 @@ def test_an_omitted_determination_is_obtained_from_the_gamemaster(
 
     def sunlit(request: Any) -> list[dict[str, Any]]:
         seen.append(request)
-        return [_call(_asked(request), "sunlight")]
+        return [_call(_asked(request), "sunlight") | {"request": 0}]
 
     CLARIFIED.append(sunlit)
     before = len(REQUESTS)
@@ -304,6 +304,7 @@ def test_an_omitted_determination_is_obtained_from_the_gamemaster(
                 "exposure": "established",
                 "basis": "beside Snik in the same yard",
                 "same_as": _ref(kobold),
+                "request": 0,
             }
         ]
     )
@@ -334,6 +335,7 @@ def test_an_omitted_determination_is_obtained_from_the_gamemaster(
                 "exposure": "established",
                 "basis": "as before",
                 "same_as": _asked(request)[0],
+                "request": 0,
             }
         ],
     ],
@@ -374,7 +376,9 @@ def test_an_answered_ambiguity_is_settled_by_one_hidden_coin_and_play_continues(
     snik = _new("Snik", KOBOLD)
     refs = [snik["subject"], _ref(hero, "character")]
     gm.append([_entry("start_encounter", refs, refs, (snik,))])  # no call
-    CLARIFIED.append(lambda request: [_call(_asked(request), "ambiguous")])
+    CLARIFIED.append(
+        lambda request: [_call(_asked(request), "ambiguous") | {"request": 0}]
+    )
     before = len(REQUESTS)
     body = _turn(client, story, "I step through the gate as a kobold yelps.")
     assert body["disposition"] == "delivered", body["pipeline_error_summary"]

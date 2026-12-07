@@ -344,13 +344,14 @@ def test_a_creature_sunlight_does_not_bear_on_needs_no_call() -> None:
 def test_an_omitted_call_is_obtained_by_one_clarification() -> None:
     fighter, shadow = _pair()
     document = _fight(fighter, shadow, _finding(shadow, True))
-    gm = _Gm([_topple(shadow)], _answer(_call(shadow, "none", SHADE)))
+    gm = _Gm([_topple(shadow)], _answer(_call(shadow, "none", SHADE) | {"request": 0}))
     dice = _Dice()
     result = _turn(fighter, shadow, document, gm, dice)
     (record,) = result.proposals
     # Asked once, about the Shadow's roll; not the stale finding, and no coin.
     ((asked,),) = gm.asked
     assert asked["subject"] == _ref(shadow) and asked["operation"] == "weapon_attack"
+    assert asked["request"] == 0
     assert _save(record)["disadvantage_sources"] == [] and "1d2" not in dice.calls
     assert record.sunlight[0].basis == SHADE
     # Its usage is settled with the pass.
@@ -359,7 +360,7 @@ def test_an_omitted_call_is_obtained_by_one_clarification() -> None:
 
 def test_a_valid_ambiguous_answer_is_one_hidden_coin() -> None:
     fighter, shadow = _pair()
-    gm = _Gm([_topple(shadow)], _answer(_call(shadow, "ambiguous")))
+    gm = _Gm([_topple(shadow)], _answer(_call(shadow, "ambiguous") | {"request": 0}))
     dice = _Dice(coin=1)
     result = _turn(fighter, shadow, _no_fight(fighter), gm, dice)
     assert dice.calls.count("1d2") == 1 and len(gm.requests) == 2
@@ -403,3 +404,372 @@ def test_a_refused_clarification_is_the_provider_refusal() -> None:
             _Gm([_topple(shadow)], refusal),
             _Dice(),
         )
+
+
+def _contests(
+    document: TurnCoordination, *answers: dict[str, Any], calls: Any = ((), ())
+) -> tuple[_Gm, _Dice, Any]:
+    """One Shadow contests the wizard twice in a Turn (each contest's own
+    *calls*, none by default), and the clarification answers *answers*."""
+    from tests.pipeline.rpg import test_contests as tc
+
+    wizard, shadow = tc._wizard(), tc._creature(SHADOW)  # noqa: SLF001
+    it = _ref(shadow)
+    filled = [
+        {**a, "subjects": [it], **({"same_as": it} if "same_as" in a else {})}
+        for a in answers
+    ]
+    contest = tc._contest(wizard, shadow)  # noqa: SLF001
+    proposals = [
+        contest.model_copy(
+            update={
+                "sunlight": RollProposal.model_validate(
+                    _BARE | {"sunlight": [{**c, "subjects": [it]} for c in given]}
+                ).sunlight
+            }
+        )
+        for given in calls
+    ]
+    if document.encounter is not None:
+        document, _ = coordination.start_encounter(
+            TurnCoordination(),
+            (
+                InitiativeEntry(subject=_reference(wizard), total=15),
+                InitiativeEntry(subject=_reference(shadow), total=9),
+            ),
+            encounter_id=uuid4(),
+            sunlight=(_finding(shadow, True),),
+        )
+    gm, dice = _Gm(proposals, _answer(*filled)), _Dice(coin=2)
+    service = RpgAdjudicationPassService(
+        adapter=tc.D20RulesSystemAdapter(),
+        subject_loader=lambda _story, _ref: shadow,
+        coordination_loader=lambda _story: StoredCoordination(_STORY_ID, 1, document),
+    )
+
+    def run() -> Any:
+        return service.adjudicate(
+            _make_assembled(),
+            _make_session(DiceHandling.AI_ROLLS),
+            wizard,
+            dice,  # type: ignore[arg-type]
+            provider=gm,  # type: ignore[arg-type]
+            story_id=_STORY_ID,
+            originating_turn_id=_TURN_ID,
+            sequences=True,
+        )
+
+    return gm, dice, run
+
+
+def _said(request: int, exposure: str, basis: str = NOON) -> dict[str, Any]:
+    """An answer for the Shadow's roll in operation *request*."""
+    answer = {"request": request, "exposure": exposure, "basis": basis}
+    return answer | ({"same_as": None} if exposure == "established" else {})
+
+
+#: A tracked fight (``_contests`` enters the pair, the Shadow in sunlight).
+_TRACKED = TurnCoordination.model_validate(
+    {
+        "encounter": coordination.start_encounter(
+            TurnCoordination(),
+            (
+                InitiativeEntry(
+                    subject=SubjectReference(kind="creature", subject_id=uuid4()),
+                    total=1,
+                ),
+            ),
+            encounter_id=uuid4(),
+        )[0].encounter
+    }
+)
+
+
+def test_each_of_a_creatures_rolls_takes_the_answer_given_for_that_roll() -> None:
+    """PR #237 review: one Shadow contests twice in a Turn with both calls
+    left out. One clarification asks about each roll under its own request,
+    and each answer settles the roll it names, whatever order they come in."""
+    lit, shaded = _said(0, "sunlight"), _said(1, "none", SHADE)
+    for answers in ((lit, shaded), (shaded, lit)):
+        gm, dice, run = _contests(TurnCoordination(), *answers)
+        result = run()
+        # It stood in the sun for the first check and in shade for the second.
+        assert dice.calls == ["1d20", "2d20kl1", "1d20", "1d20"]
+        assert [r.sunlight[0].basis for r in result.proposals] == [NOON, SHADE]
+        # One clarification: each roll asked under its own request.
+        (asked,) = gm.asked
+        assert [(a["request"], a["operation"]) for a in asked] == [
+            (0, "contest"),
+            (1, "contest"),
+        ]
+        assert len(gm.requests) == 2 and result.input_token_count == 200
+
+
+def test_an_ambiguous_roll_then_an_established_one_share_a_single_coin() -> None:
+    """In a tracked fight the second roll may name what the first settles:
+    one hidden coin, reused, and not the finding of the Shadow's entry."""
+    gm, dice, run = _contests(
+        _TRACKED, _said(0, "ambiguous", "dusk"), _said(1, "established")
+    )
+    result = run()
+    # The coin says shade (the entry finding said sunlight): no Disadvantage.
+    assert dice.calls == ["1d2", "1d20", "1d20", "1d20", "1d20"]
+    for record in result.proposals:
+        (found,) = record.sunlight
+        assert (found.in_sunlight, found.decided, found.basis) == (
+            False,
+            "coin",
+            "dusk",
+        )
+    # The coin and the bases reach no Writer view.
+    assert "dusk" not in "".join(v.model_dump_json() for v in result.writer_views)
+
+
+def test_a_call_the_proposal_made_is_kept_and_only_the_other_roll_is_asked() -> None:
+    gm, dice, run = _contests(
+        TurnCoordination(),
+        _said(1, "none", SHADE),
+        calls=([{"exposure": "sunlight", "basis": NOON}], ()),
+    )
+    result = run()
+    ((asked,),) = gm.asked
+    assert asked["request"] == 1
+    assert dice.calls == ["1d20", "2d20kl1", "1d20", "1d20"]
+    assert [r.sunlight[0].basis for r in result.proposals] == [NOON, SHADE]
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        # Which creature, but not which of its rolls.
+        ({"exposure": "sunlight", "basis": NOON}, _said(1, "none")),
+        ({"request": True, "exposure": "sunlight", "basis": NOON}, _said(1, "none")),
+        # A roll that was not asked about.
+        (_said(0, "sunlight"), _said(1, "none"), _said(2, "none")),
+        # Two answers for one roll: neither is chosen over the other.
+        (_said(0, "sunlight"), _said(0, "none"), _said(1, "none")),
+        # One answer does not settle both rolls.
+        (_said(0, "sunlight"),),
+        (_said(1, "sunlight"),),
+        # Outside a tracked fight the first roll records nothing to name.
+        (_said(0, "ambiguous"), _said(1, "established")),
+    ],
+    ids=[
+        "no-request",
+        "bool",
+        "foreign",
+        "twice",
+        "second-left",
+        "first-left",
+        "stale",
+    ],
+)
+def test_an_answer_that_does_not_match_its_request_fails_before_any_die(
+    answers: tuple[dict[str, Any], ...],
+) -> None:
+    gm, dice, run = _contests(TurnCoordination(), *answers)
+    with pytest.raises(AdjudicationPassError):
+        run()
+    assert len(gm.requests) == 2 and dice.calls == []
+
+
+def test_an_entry_and_a_later_roll_left_out_are_asked_as_two_requests() -> None:
+    """The sibling: ``start_encounter`` and the entrant's contest in one
+    Turn, neither with a call. The entry's coin is the check's finding."""
+    from tests.pipeline.rpg import test_contests as tc
+    from tests.pipeline.rpg.test_encounters import _start
+
+    wizard, shadow = tc._wizard(), tc._creature(SHADOW)  # noqa: SLF001
+    it = _ref(shadow)
+    gm = _Gm(
+        [_start([wizard, shadow]), tc._contest(wizard, shadow)],  # noqa: SLF001
+        _answer(
+            _call(shadow, "established", "as it entered", same_as=it, request=1),
+            _call(shadow, "ambiguous", request=0),
+        ),
+    )
+    dice = _Dice(coin=1)
+    result = RpgAdjudicationPassService(
+        adapter=tc.D20RulesSystemAdapter(),
+        subject_loader=lambda _story, _ref: shadow,
+        coordination_loader=lambda _story: StoredCoordination(
+            _STORY_ID, 1, TurnCoordination()
+        ),
+    ).adjudicate(
+        _make_assembled(),
+        _make_session(DiceHandling.AI_ROLLS),
+        wizard,
+        dice,  # type: ignore[arg-type]
+        provider=gm,  # type: ignore[arg-type]
+        story_id=_STORY_ID,
+        originating_turn_id=_TURN_ID,
+        sequences=True,
+    )
+    (asked,) = gm.asked
+    assert [(a["request"], a["operation"]) for a in asked] == [
+        (0, "start_encounter"),
+        (1, "contest"),
+    ]
+    assert dice.calls == ["1d2", "1d20", "2d20kl1", "1d20", "2d20kl1"]
+    (found,) = result.proposals[1].sunlight
+    assert (found.in_sunlight, found.decided) == (True, "coin")
+
+
+@pytest.mark.parametrize(
+    ("answers", "dice", "passes"),
+    [
+        # One call for both: one position, one coin.
+        ([((0, 1), "ambiguous")], ["1d2", "1d20", "2d20kl1"], True),
+        # A call each: lit and shaded do not share a roll.
+        ([((1,), "none"), ((0,), "sunlight")], ["1d20", "2d20kl1", "1d20"], True),
+        # One of the two left out, or answered twice.
+        ([((0,), "sunlight")], [], False),
+        ([((0, 1), "sunlight"), ((1,), "none")], [], False),
+    ],
+    ids=["shared", "apart", "left-out", "twice"],
+)
+def test_two_creatures_of_one_operation_are_answered_under_its_request(
+    answers: list[tuple[tuple[int, ...], str]], dice: list[str], passes: bool
+) -> None:
+    """The other sibling: two Shadows enter in one ``start_encounter``."""
+    from tests.pipeline.rpg import test_contests as tc
+    from tests.pipeline.rpg.test_encounters import _start
+
+    wizard = tc._wizard()  # noqa: SLF001
+    shadows = [tc._creature(SHADOW), tc._creature(SHADOW)]  # noqa: SLF001
+    by_id = {str(c.subject_id): c for c in shadows}
+    gm = _Gm(
+        [_start([wizard, *shadows])],
+        _answer(
+            *(
+                {
+                    "request": 0,
+                    "subjects": [_ref(shadows[i]) for i in who],
+                    "exposure": exposure,
+                    "basis": NOON,
+                }
+                for who, exposure in answers
+            )
+        ),
+    )
+    rolled = _Dice(coin=1)
+
+    def run() -> Any:
+        return RpgAdjudicationPassService(
+            adapter=tc.D20RulesSystemAdapter(),
+            subject_loader=lambda _story, ref: by_id[str(ref.subject_id)],
+            coordination_loader=lambda _story: StoredCoordination(
+                _STORY_ID, 1, TurnCoordination()
+            ),
+        ).adjudicate(
+            _make_assembled(),
+            _make_session(DiceHandling.AI_ROLLS),
+            wizard,
+            rolled,  # type: ignore[arg-type]
+            provider=gm,  # type: ignore[arg-type]
+            story_id=_STORY_ID,
+            originating_turn_id=_TURN_ID,
+            sequences=True,
+        )
+
+    if passes:
+        run()
+    else:
+        with pytest.raises(AdjudicationPassError):
+            run()
+    assert rolled.calls == dice
+    (asked,) = gm.asked
+    assert [a["request"] for a in asked] == [0, 0]
+
+
+@pytest.mark.parametrize(
+    ("later", "dice"),
+    [
+        # Nothing changed since it entered: the entry's coin is reused.
+        ("established", ["1d2", "1d20", "2d20kl1", "1d20", "2d20kl1"]),
+        # It ducked into shade as the fight began: determined afresh.
+        ("none", ["1d2", "1d20", "2d20kl1", "1d20", "1d20"]),
+    ],
+)
+def test_a_roll_in_the_turn_its_creature_enters_the_fight(
+    later: str, dice: list[str]
+) -> None:
+    """``start_encounter`` and the Shadow's contest in one Turn: the check
+    carries its own call, which may name the finding the entry settles."""
+    from tests.pipeline.rpg import test_contests as tc
+    from tests.pipeline.rpg.test_encounters import _start
+
+    wizard, shadow = tc._wizard(), tc._creature(SHADOW)  # noqa: SLF001
+    start = _start([wizard, shadow]).model_dump(mode="json", exclude_none=True)
+    start["encounter"]["sunlight"] = [_call(shadow, "ambiguous")]
+    call = _call(shadow, later, SHADE)
+    if later == "established":
+        call["same_as"] = _ref(shadow)
+    contest = tc._contest(wizard, shadow).model_copy(  # noqa: SLF001
+        update={
+            "sunlight": RollProposal.model_validate(
+                _BARE | {"sunlight": [call]}
+            ).sunlight
+        }
+    )
+    rolled = _Dice(coin=1)
+    result = RpgAdjudicationPassService(
+        adapter=tc.D20RulesSystemAdapter(),
+        subject_loader=lambda _story, _ref: shadow,
+        coordination_loader=lambda _story: StoredCoordination(
+            _STORY_ID, 1, TurnCoordination()
+        ),
+    ).adjudicate(
+        _make_assembled(),
+        _make_session(DiceHandling.AI_ROLLS),
+        wizard,
+        rolled,  # type: ignore[arg-type]
+        provider=_Gm([RollProposal.model_validate(start), contest]),  # type: ignore[arg-type]
+        story_id=_STORY_ID,
+        originating_turn_id=_TURN_ID,
+        sequences=True,
+    )
+    assert rolled.calls == dice
+    (found,) = result.proposals[1].sunlight
+    assert (found.in_sunlight, found.decided) == (
+        (True, "coin") if later == "established" else (False, "gamemaster")
+    )
+
+
+@pytest.mark.parametrize(
+    ("exposure", "die"), [("sunlight", "2d20kl1"), ("none", "1d20")]
+)
+def test_a_save_effects_target_is_determined_for_that_save(
+    exposure: str, die: str
+) -> None:
+    """The other save path (``creature_save_effect``): a dragon's breath on
+    a Shadow, outside any tracked fight."""
+    from tests.pipeline.rpg.test_creature_attacks import _medium_wizard
+    from tests.pipeline.rpg.test_creature_effects import _breath, _wyrmling
+    from tests.pipeline.rpg.test_turn_sequencing import actor_turn
+
+    dragon, shadow, wizard = _wyrmling(), _creature(SHADOW, hp=40), _medium_wizard()
+    breath = _breath(dragon, shadow).model_copy(
+        update={
+            "sunlight": RollProposal.model_validate(
+                _BARE | {"sunlight": [_call(shadow, exposure)]}
+            ).sunlight
+        }
+    )
+    dice = _Dice()
+    by_id = {str(c.subject_id): c for c in (dragon, shadow)}
+    RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        subject_loader=lambda _story, ref: by_id[str(ref.subject_id)],
+        coordination_loader=actor_turn(dragon),
+        aura_loader=lambda _story: [],
+    ).adjudicate(
+        _make_assembled(),
+        _make_session(DiceHandling.AI_ROLLS),
+        wizard,
+        dice,  # type: ignore[arg-type]
+        provider=_Gm([breath]),  # type: ignore[arg-type]
+        story_id=_STORY_ID,
+        originating_turn_id=_TURN_ID,
+    )
+    assert [c for c in dice.calls if "d20" in c] == [die]

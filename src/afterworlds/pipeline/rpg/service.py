@@ -1774,10 +1774,15 @@ class RpgAdjudicationPassService:
         the GameMaster is asked once, on the same context it just read (the
         scene and the encounter's recorded findings included), for those
         creatures alone. One extra provider call at most, never a loop, and
-        the Sojourner is never asked. An answer that says ``ambiguous`` is
-        settled by the roll's fair hidden coin; one that is absent,
-        malformed or still leaves a creature out is the pass's typed
-        failure, as for the proposal call, and never a coin. The completed
+        the Sojourner is never asked. Each operation asked about has its own
+        ``request`` number (its place in the Turn), and an answer settles
+        only the operation whose number it carries: a creature that rolls in
+        two operations is determined for each. An answer that says
+        ``ambiguous`` is settled by the roll's fair hidden coin; one that is
+        absent, malformed, for a request or a creature not asked, a second
+        for a creature already answered there, or that still leaves a
+        creature out is the pass's typed failure, as for the proposal call,
+        and never a coin. The completed
         calls are part of the proposals, so a sequence that pauses this Turn
         resumes on them: no second question and no new coin."""
         if not any(
@@ -1850,6 +1855,8 @@ class RpgAdjudicationPassService:
             return proposals, usage
         asked = [
             {
+                # Code-owned: the operation's place in the Turn.
+                "request": i,
                 "subject": ref.model_dump(mode="json"),
                 "roll": out[i].check_label,
                 "operation": out[i].operation,
@@ -1863,18 +1870,31 @@ class RpgAdjudicationPassService:
             for ref in left
         ]
         answered, usage = self._ask_sunlight(request, provider, asked, usage)
+        # A technical failure of the clarification is never an ambiguity of
+        # the scene: no coin stands in for any of the failures below.
+        if foreign := sorted({at for at, _ in answered} - missing.keys()):
+            raise AdjudicationPassError(
+                f"Sunlight clarification answered request {foreign[0]}, which "
+                "was not asked"
+            )
         for i, left in missing.items():
+            # In order: an earlier operation's completed calls are what a
+            # later one's ``established`` may name.
             calls, _, recorded = needing(i, out)
-            calls, still = encounters.determined(calls, left, answered, recorded)
+            mine = [call for at, call in answered if at == i]
+            done, still = encounters.determined(calls, left, mine, recorded)
             if still:
-                # A technical failure of the clarification, not an ambiguity
-                # of the scene: no coin stands in for it.
                 raise AdjudicationPassError(
-                    "Sunlight clarification left "
-                    f"{still[0].kind} {still[0].subject_id} without a usable "
-                    "determination"
+                    f"Sunlight clarification left {still[0].kind} "
+                    f"{still[0].subject_id} without a usable determination "
+                    f"for request {i}"
                 )
-            out[i] = carrying(out[i], calls)
+            if len(done) != len(calls) + len(mine):
+                raise AdjudicationPassError(
+                    f"Sunlight clarification answered request {i} for a "
+                    "creature not asked about there, or for one twice"
+                )
+            out[i] = carrying(out[i], done)
         return out, usage
 
     @staticmethod
@@ -1883,9 +1903,10 @@ class RpgAdjudicationPassService:
         provider: ProviderAdapter,
         asked: list[dict[str, Any]],
         usage: AdjudicationPassResult,
-    ) -> tuple[list[SunlightCall], AdjudicationPassResult]:
+    ) -> tuple[list[tuple[int, SunlightCall]], AdjudicationPassResult]:
         """The GameMaster's one clarification of *asked* creatures' sunlight
-        exposure: its calls, and *usage* with this call's tokens and latency
+        exposure: its calls, each with the ``request`` (the asked operation)
+        it answers, and *usage* with this call's tokens and latency
         added, so it is settled with the pass. A provider failure or refusal,
         a missing tool block and an ill-formed answer are each the pass's
         typed failure, as for the proposal call: a technical failure is
@@ -1898,9 +1919,11 @@ class RpgAdjudicationPassService:
                         text=(
                             "[Sunlight clarification] Your proposal has these "
                             "creatures enter the fight, save or contest (the "
-                            "roll is named with each), and their stat blocks roll "
-                            "worse in sunlight, but it did not say whether each is "
-                            "in sunlight where and when it makes that roll:\n"
+                            "roll is named with each, and request numbers the "
+                            "operation of yours it is made in), and their stat "
+                            "blocks roll worse in sunlight, but it did not say "
+                            "whether each is in sunlight where and when it makes "
+                            "that roll:\n"
                             f"{json.dumps(asked, sort_keys=True)}\n"
                             "Determine it now from the conditions already "
                             "established (location, shelter, time of day, weather, "
@@ -1908,7 +1931,12 @@ class RpgAdjudicationPassService:
                             "encounter.sunlight findings, which hold only while "
                             "nothing relevant has changed), as the Sunlight "
                             "rules say, naming each creature by the "
-                            "subject given here. Use ambiguous only when those "
+                            "subject given here and giving each call the request "
+                            "it answers. A creature listed under two requests "
+                            "rolls twice: answer each request for itself "
+                            "(established may name what an earlier request of "
+                            "this Turn settles in a tracked fight). Use "
+                            "ambiguous only when those "
                             "conditions leave it entirely open; the engine then "
                             "flips a fair coin. Do not ask the Sojourner."
                         )
@@ -1963,7 +1991,14 @@ class RpgAdjudicationPassService:
         try:
             if not isinstance(answer, list):
                 raise ValueError("sunlight is not a list")
-            return [SunlightCall.model_validate(raw) for raw in answer], usage
+            calls: list[tuple[int, SunlightCall]] = []
+            for raw in answer:
+                # bool is an int: not a request number.
+                if not isinstance(raw, dict) or type(raw.get("request")) is not int:
+                    raise ValueError("a call names no request")
+                rest = {k: v for k, v in raw.items() if k != "request"}
+                calls.append((raw["request"], SunlightCall.model_validate(rest)))
+            return calls, usage
         except ValueError as exc:
             raise AdjudicationPassError(
                 f"Sunlight clarification failed schema validation: {exc}"

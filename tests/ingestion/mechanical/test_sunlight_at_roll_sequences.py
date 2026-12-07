@@ -188,6 +188,14 @@ def test_a_shadow_that_moved_into_shade_checks_without_its_entry_finding(
     assert _findings(stack, story) == [(False, "gamemaster", SHADE)]
     (event,) = _logged(stack, story)
     assert event["sunlight"][0]["basis"] == SHADE
+    # The basis reaches the GameMaster's own pass only: no other pass (the
+    # Writer's included) is sent it.
+    assert not any(
+        SHADE in block.text
+        for request in REQUESTS
+        if request.pass_id.value != "rpg_adjudication"
+        for block in (*request.system_blocks, *request.rendered_blocks)
+    )
 
     # Nothing has changed since: the next check names the finding, and it is
     # the reassessed one that is reused.
@@ -212,7 +220,9 @@ def test_an_ambiguous_checks_coin_is_flipped_once_across_the_pause(
     rolled = _dice(monkeypatch, coin=2)  # shade, against the entry finding
     # The proposal leaves the call out; asked once, the GameMaster says the
     # conditions leave it open.
-    CLARIFIED.append(lambda _request: [_call(shadow, "ambiguous", "dusk")])
+    CLARIFIED.append(
+        lambda _request: [_call(shadow, "ambiguous", "dusk") | {"request": 0}]
+    )
     gm.append([_contest(story, shadow)])
     before = len(REQUESTS)
     announce = stack.turn(story, "I shove the shade back from the doorway.")
@@ -252,3 +262,75 @@ def test_a_failed_clarification_fails_the_turn_and_changes_nothing(
     assert rolled == [] and stack.sequences.current(story.story_id) is None
     assert _findings(stack, story) == [(True, "gamemaster", NOON)]
     assert _logged(stack, story) == []
+
+
+@pytest.mark.parametrize(
+    ("answers", "dice", "findings"),
+    [
+        # Open at the first check and unchanged at the second: one coin
+        # (shade, against the entry finding), reused.
+        (
+            [("ambiguous", "dusk", 0), ("established", "still there", 1)],
+            ["1d2", "1d20", "1d20"],
+            [(False, "coin", "dusk")],
+        ),
+        # In the sun for the first check, under the arch for the second,
+        # answered in the other order.
+        (
+            [("none", SHADE, 1), ("sunlight", NOON, 0)],
+            ["2d20kl1", "1d20"],
+            [(False, "gamemaster", SHADE)],
+        ),
+    ],
+    ids=["one-coin", "sun-then-shade"],
+)
+def test_two_checks_by_one_shadow_in_a_turn_are_each_answered_for_themselves(
+    stack: Stack,
+    gm: GM,
+    monkeypatch: pytest.MonkeyPatch,
+    answers: list[tuple[str, str, int]],
+    dice: list[str],
+    findings: list[tuple[bool, str, str]],
+) -> None:
+    """PR #237 review: both contests leave the call out. The one
+    clarification asks about each under its own request, and each answer
+    settles the check it names, across both pauses for the Sojourner's die."""
+    story, shadow = _fight(stack, monkeypatch)
+    rolled = _dice(monkeypatch, coin=2)
+    seen: list[Any] = []
+
+    def answer(request: Any) -> list[dict[str, Any]]:
+        seen.append(request.rendered_blocks[-1].text)
+        return [
+            _call(shadow, exposure, basis, request=at)
+            | ({"same_as": _ref(shadow)} if exposure == "established" else {})
+            for exposure, basis, at in answers
+        ]
+
+    CLARIFIED.append(answer)
+    gm.append([_contest(story, shadow), _contest(story, shadow)])
+    before = len(REQUESTS)
+    result = stack.turn(story, "I shove the shade back, and again.")
+    assert result.disposition is PipelineDisposition.DELIVERED, result
+    # The Sojourner's die for each check, then the one narration.
+    for _ in range(2):
+        view = stack.sequences.current(story.story_id)
+        assert view is not None and view.pending_roll is not None
+        stack.roll(view.pending_roll, 12)
+    result = _resume(stack, story, view.sequence_id)
+    assert result.disposition is PipelineDisposition.DELIVERED, result
+    assert stack.sequences.current(story.story_id) is None
+    # Asked once, each check under its own request; no resume asks again.
+    assert _gm_calls(before).count("determine_sunlight") == 1
+    (question,) = seen
+    assert '"request": 0' in question and '"request": 1' in question
+    assert rolled == dice
+    assert _findings(stack, story) == findings
+    # The bases stay with the GameMaster's own pass.
+    assert not any(
+        basis in block.text
+        for request in REQUESTS[before:]
+        if request.pass_id.value != "rpg_adjudication"
+        for _, basis, _ in answers
+        for block in (*request.system_blocks, *request.rendered_blocks)
+    )

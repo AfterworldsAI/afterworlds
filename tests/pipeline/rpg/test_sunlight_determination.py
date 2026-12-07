@@ -305,19 +305,22 @@ def _ask(provider: _Provider, asked: list[dict[str, Any]]) -> Any:
 
 def test_the_clarification_reuses_the_context_and_its_usage_joins_the_pass() -> None:
     kobold = _subject()
-    asked = [{"subject": kobold.model_dump(mode="json"), "name": "Snik"}]
+    asked = [{"request": 3, "subject": kobold.model_dump(mode="json"), "name": "Snik"}]
     provider = _Provider(
         ProviderToolCallPart(
             tool_name="determine_sunlight",
             tool_input={
                 "sunlight": [
-                    _call([], "none") | {"subjects": [kobold.model_dump(mode="json")]}
+                    _call([], "none")
+                    | {"subjects": [kobold.model_dump(mode="json")], "request": 3}
                 ]
             },
         )
     )
     calls, usage = _ask(provider, asked)
-    assert [(c.subjects, c.exposure) for c in calls] == [((kobold,), "none")]
+    # Each call comes back with the request it answers, which is no part of
+    # the call itself.
+    assert [(at, c.subjects, c.exposure) for at, c in calls] == [(3, (kobold,), "none")]
     (sent,) = provider.requests
     base = _request()
     # The same system contract and context, then the question; one forced tool.

@@ -184,12 +184,18 @@ One proposal per required roll:
     call. If your proposal leaves such a combatant without a call (or calls
     it `established` when the scene lists no finding for `same_as`), the
     fight is not held: you are asked once more, as a
-    `[Sunlight clarification]` naming those combatants, and you answer with
-    the `determine_sunlight` tool, `sunlight` calls of the same shape for
-    them alone. What that answer calls `ambiguous` the engine settles with
-    its coin. An answer that leaves one of them out, or is not well-formed
-    calls, settles nothing: the Turn fails like any failed adjudication, and
-    no coin stands in for it. You are not asked a third time.
+    `[Sunlight clarification]` naming those combatants, each with the
+    `request` number of the operation of yours it rolls in, and you answer
+    with the `determine_sunlight` tool, `sunlight` calls of the same shape
+    for them alone, each carrying the `request` it answers. A call covers
+    only combatants listed under its `request`; a creature listed under two
+    requests rolls in two operations and is answered once for each. What
+    that answer calls `ambiguous` the engine settles with its coin. An
+    answer that leaves one of them out, gives no `request` or one not
+    asked, names a creature not listed under its `request` or answers one
+    twice, or is not well-formed calls, settles nothing: the Turn fails
+    like any failed adjudication, and no coin stands in for it. You are not
+    asked a third time.
   - **Sunlight at later rolls.** The finding of a creature's entry is not
     read back for it. On any other operation in which a creature whose stat
     block is one of `sunlight_stat_blocks` makes a saving throw (the target
