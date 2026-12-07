@@ -42,7 +42,7 @@ The preview oracle and the rendered proposals live in the git-ignored `preview/`
 
 Each accepted proposal is pinned by rendered digest and its identity equals that batch's schema anchor in C12. Foundations is the committed old-release proposal, rebound to this release as the release-order recording did; as a control, excising and re-accepting it unchanged reproduced C12's oracle identity exactly. The three batches are excised and re-accepted in C12's anchor order under SIMULATED evidence.
 
-Each claimed span is found, not hardcoded: it is the one span bound to that component whose text holds the quoted rule (for a table row, the class cell followed by its amount cell). Each fact gets one contextual claim on that span; each (component, family, span) gets one expected rule.
+Each claimed span is found, not hardcoded: it is the one span bound to that component whose text holds the quoted rule clause (for a table row, the class cell followed by its amount cell). The clause is matched, not the whole source line, because the bound span for the Constitution-increase rule ends at the rule, before the line's worked example. Each fact gets one contextual claim on that span; each (component, family, span) gets one expected rule.
 
 ## Complete source matching
 
@@ -71,7 +71,7 @@ All of this is asserted by the builder and written to the report under `preserva
 | Acceptance rows of the other 21 batches | identical, in order |
 | Acceptance rows of the three batches | re-issued under SIMULATED evidence, same counts and order: batch rows differ only in `rule` and `proposal_identity`; record rows (152 / 172 / 1,028) and review-unit rows (11 / 33 / 36) only in `reviewer` and `accepted_at`; anchors name the C13 proposals at schema 25 and move to the end of the anchor order |
 
-A control shows the comparison detects a dropped fact.
+A control shows the comparison detects a dropped fact. "Only by its candidate facts" compares a component's facts as a set: the serialized file keeps facts in canonical order, not in the order they were added. (The first full build failed this one check because it assumed append order; the check was corrected and both runs reported here used the corrected builder.)
 
 ## What the recorded rules say
 
@@ -88,11 +88,11 @@ Computed from the preview's own bytes (`native.hit_point_cases`), not from the c
 | **Draconic Resilience** at Sorcerer levels 1–6 | 0, 0, +3, +4, +5, +6 |
 | Draconic Resilience, Sorcerer 3 / Fighter 2 / Sorcerer 4 | +4: only Sorcerer levels count |
 | Draconic Resilience, Sorcerer 2 / Fighter 3 | 0: the feature is not yet gained |
-| Constitution modifier +1 at level 3 | +3 (1 per level attained) |
+| Fighter at level 3 with modifier +2 instead of +1 | +3. This is two whole recomputations compared; the typed increase fact itself is only read back as "1 per level attained per Constitution modifier point" |
 
 **Acquired-grant timing.** The level at which Draconic Resilience starts is not in the new fact; it is the level 3 its own accepted `progression_entry` states on the same component. The preview keeps that fact and adds the increases beside it. A species trait has no such entry and is held from character level 1.
 
-**The delivered check, unchanged.** `sheet_legality.py` is not edited. The rules the preview states equal the rules its tests read from the raw candidate (`tests/pipeline/rpg/c13_rules.py`). Run on real character state, a level 2 Wizard with Constitution 3 (level 1: 6 − 4 = 2), it judges both floor cases the same: rolled 1 and fixed 4 are legal at maximum 3 and `inconsistent` at maximum 2.
+**The delivered check, unchanged.** `sheet_legality.py` is not edited. The rules the preview states equal the rules its tests read from the raw candidate (`tests/pipeline/rpg/c13_rules.py`). Run on real character state built on the selected C12 index, a level 2 Wizard with Constitution 3 (level 1: 6 − 4 = 2), it judges both floor cases the same: rolled 1 and fixed 4 are legal at maximum 3 and `inconsistent` at maximum 2.
 
 ## Native proofs
 
@@ -151,8 +151,10 @@ PYTHONIOENCODING=utf-8 PYTHONPATH=src python review-15d-m1/native-c13/build_c13_
 
 - **black, ruff:** clean on the changed source, tests and the builder. **mypy `src/`:** clean (354 files).
 - **Focused tests (diagnostics only, serial):** the new `test_hit_point_facts.py` and every touched schema test file: 1,649 passed; reference alternatives, character origins, schema-6 succession and `test_oracle.py`: 212 passed.
-- **Expected failures while schema 25 has no recorded successor.** Tests that publish the committed C12 artifact (schema 24) under the schema-25 build are refused by the gate with `SCHEMA_MISMATCH`, as happened for schema 24 before C11 was recorded (see `../native-c11/README.md`). They go green when C13 is recorded, not before.
-- **Not run:** the full repository suite and coverage gate, pip-audit, detect-secrets, Graphify (its script is not in this worktree).
+- **Expected failures while schema 25 has no recorded successor (measured on `34cd6af2`, diagnostics only).** `test_accepted_release_publication.py`: 13 failed, 14 passed, the same split as schema 24 before C11 was recorded (`../native-c11/README.md`). The gate refuses the committed C12 artifact (declared at schema 24) under the schema-25 build with `SCHEMA_MISMATCH`, publication is `INCOMPLETE`, and the runtime then answers `UNPUBLISHED`; the thirteenth failure is a refusal test that now also sees `SCHEMA_MISMATCH`. Only this file was measured; other tests that publish or resolve the certified release will fail the same way. They go green when C13 is recorded, not before.
+- **`tests/pipeline/rpg/test_sheet_legality.py`:** 25 passed in the same run.
+- **Scope.** `git diff --name-only 1dd44c11 HEAD` lists only this packet, four files under `src/afterworlds/ingestion/mechanical/` (`projection.py`, `representation.py`, `schema_lift.py`, `validation.py`) and schema tests. `sheet_legality.py`, `oracle.py`, `capability.py`, `MANIFEST.in`, `pyproject.toml`, `c13.json` and the committed oracle files are not in it.
+- **Not run:** the full repository suite and coverage gate, pip-audit, Graphify (its script is not in this worktree), and detect-secrets. The report holds many SHA-256 digests, which detect-secrets flags; `.secrets.baseline` was left untouched, so they need baseline entries before any push.
 
 ## Owner acceptance
 
