@@ -636,75 +636,16 @@ whose published binding has no S1.
 
 ## Sheet legality: Hit Point maximum (AC2, first slice)
 
-**No inventory row closes and the priority finding stays open.** C12 types
-nothing about a character's Hit Points: the class Hit Point Die, the level 1
-and fixed amounts by class, the gain rule, the Constitution rule, Dwarven
-Toughness and Draconic Resilience are prose. Code holds none of those numbers
-(invariant 8, AC5), so under C12 a legal maximum cannot be told from an
-invented one.
+The [C13 recording](../../review-15d-m1/recording-c13/README.md) applies the Owner's December 7 acceptance of the native preview at `822b6540`. The recorded package adds 43 HP facts on 18 components under schema 25. The source inventory keeps its rows open pending ordinary play evidence.
 
-Delivered:
+New characters proposed on a C13 binding are checked before acceptance. Character state stores the maximum and the evidence for how each level contributed to it. For the first level the evidence is `level_1`. Later levels use `fixed` or `rolled` with the raw die result. Each later gain has a minimum of 1 after Constitution. The checker reads class amounts and held increases from the binding and keeps current HP, temporary HP, and maximum reductions separate. C12 lacks the required rules.
 
-* **The check** (`pipeline/rpg/sheet_legality.py`). It reads rules only from
-  a `HitPointRules` value built from the binding; `hit_point_rules` returns
-  `None` for every accepted binding, because no accepted fact states them.
-  Three outcomes: legal; illegal (`inconsistent`, or `bound_exceeded` for a
-  die result outside the die); not established (`missing_authority` when the
-  binding does not state a rule, `missing_state` when the sheet lacks
-  evidence). The maximum is the level 1 amount, then for each later level the
-  recorded die result or the fixed amount, each plus the Constitution
-  modifier (through `grants.ability_score`, so score increases and their caps
-  count) with the stated minimum, then each increase the character holds. A
-  mismatch names the expected value and its parts. Current Hit Points, the
-  maximum reduction and temporary Hit Points are not inputs.
-* **Evidence** (`Dnd5eCharacterState.hit_point_gains`, optional). One entry
-  per `level_history` entry: `level_1`, `rolled` with the die result, or
-  `fixed`. A sheet stored without it loads and plays unchanged; it is asked
-  for the evidence, level by level, only when it is advanced or its maximum
-  is changed.
-* **Revision** (`services/rpg_sheet.py`): `hit_point_problems` (read-only
-  diagnosis) and `revise_character` (advancement and existing-sheet repair).
-  A revision that leaves the Hit Point inputs alone is not judged. Recorded
-  levels and recorded evidence cannot be rewritten; a sheet with none may
-  supply it once. A refusal raises before any write, so the last valid state
-  and its revision stay. A legal revision goes through 2b's `update_character`
-  with its optimistic revision check.
-* **Setup** (`rpg_setup.validate_candidate`). The check runs only when the
-  binding states the rules, so creation under C12 is exactly as before
-  (unvalidated). The setup prompt now asks the GameMaster to record the
-  evidence and never to roll or back-derive it.
-* **Candidate C13** (`review-15d-m1/candidate-c13/`): the smallest successor
-  that types these rules, 43 facts on 18 components in five new families
-  (schema 24 → 25). It is a raw candidate. The native SIMULATED preview is
-  **not built** (it needs the private release store outside this checkout and
-  a schema-25 build) and nothing is recorded.
+The validator applies Dwarven Toughness from creation and Draconic Resilience from its Sorcerer acquisition level. It uses the Constitution modifier at the time each level was gained and applies later increases retroactively. If different possible acquisition histories imply different maxima, it requests evidence before accepting one.
 
-Evidence: `tests/pipeline/rpg/test_sheet_legality.py` (pure) and
-`tests/services/dnd5e_state/test_sheet_revision.py` (stored sheets: commit and
-reload, refused and stale writes, repair, setup). The positive cases run the
-production check with the candidate's values, pinned to `c13.json`'s digest
-(`tests/pipeline/rpg/c13_rules.py`). They prove the check, not the release:
-they are not accepted authority and close nothing. The C12 cases prove the
-typed refusal and that nothing is written.
+The revision service checks affected changes before writing, including changes to holdings that support a Constitution adjustment. It accepts missing historical evidence on repair and protects already recorded level and gain entries. Unrelated revisions can proceed. An ordinary product flow for advancement and repair remains open. Tests exercise the sheet validator and service through the recorded binding. The [recertification matrix](../../review-15d-m1/recording-c13/recert/behaviour-matrix.json) lists the before-and-after cases.
 
-Boundaries:
+Remaining AC2 evidence includes the ordinary product path for the twelve class core-trait components, initial and later HP gains, Constitution increases, multiclass HP, Dwarven Toughness and Draconic Resilience.
 
-* No product entry point advances or repairs a sheet. `revise_character` has
-  no production caller; a level-up or repair flow (route, GameMaster
-  proposal, pending evidence request) is not built.
-* An increase held through a subclass feature (Draconic Resilience) is
-  refused as not established: it needs the feature's gain level.
-* A level held to the minimum together with a changed Constitution modifier
-  is refused as not established (the modifier when the level was gained is
-  not recorded).
-* Rows that stay open, awaiting C13:
-  `character_creation.create_your_character/hit_points`,
-  `character_creation.level_advancement/hit_points_and_hit_point_dice`,
-  `character_creation.level_advancement/ability_modifiers`,
-  `character_creation.multiclassing/hit_points`,
-  `character_origins.dwarf/dwarven_toughness`,
-  `classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience`
-  and the twelve `classes.*/core_traits`.
 * AC2 fields not started: Speed, Armor Class, resistances, proficiencies and
   other derived fields; the number of Hit Point Dice and multiclass pooling;
   omitted or invented grants other than a Hit Point increase; subclass

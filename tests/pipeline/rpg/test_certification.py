@@ -30,6 +30,7 @@ from afterworlds.pipeline.rpg.capability import (
     governing_fingerprint,
 )
 from afterworlds.services.dnd5e_state.turn import TurnCreature
+from tests.pipeline.rpg.c13_rules import c12_index, c12_inputs
 from tests.pipeline.rpg.test_bounded_checks import _with_component
 from tests.pipeline.rpg.test_creature_attacks import (
     _bite,
@@ -45,7 +46,6 @@ from tests.pipeline.rpg.test_weapon_attacks import (
     _proposal,
     _run,
 )
-from tests.pipeline.rpg.c13_rules import c12_index, c12_inputs
 from tests.services.dnd5e_state.builders import (
     CLASSES,
     committed_inputs_for,
