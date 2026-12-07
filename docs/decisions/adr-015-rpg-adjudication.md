@@ -530,8 +530,9 @@ answers Decision 13's third question: the Sojourner draws moves in Branching too
   records.
 - **The Sojourner's room is laid out.** This changes Decision 13's "rooms stay sketched": when the
   story puts "You" in a sketched room, the room is laid out after that Turn, as RPG lays it out, so
-  the next Turn has squares to draw on. Other rooms stay sketched. Light limits what is explored, as
-  in RPG: in the dark only the squares beside "You" are known.
+  the next Turn has squares to draw on. Other rooms stay sketched. Light limits what is explored:
+  in the dark, the squares beside "You" at each step of the settled move become known. (An RPG move
+  marks only what is seen from where it ends; that gap is noted for its own change, not made here.)
 - **Not changed:** a Branching story with no map service wired, or no map, refuses a drawn route as
   before; RPG's priced moves are untouched; the Planner output contract and the stable prefix are
   unchanged.

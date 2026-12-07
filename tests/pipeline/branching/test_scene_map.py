@@ -23,6 +23,7 @@ from afterworlds.mapper.models import (
     Area,
     Edge,
     Feature,
+    MoveToken,
     Pit,
     SetFeatureState,
     Snapshot,
@@ -55,6 +56,7 @@ from afterworlds.pipeline.branching.scene_map import (
     BranchingMove,
     BranchingSceneService,
     branch_path,
+    explored_along,
     judged_allowance,
     move_text,
     party_ref,
@@ -460,6 +462,36 @@ def test_no_route_is_offered_longer_than_a_route_can_be_sent() -> None:
     far = coords.label((MAX_ROUTE_SQUARES - 1, 0))
     assert len(allowance.routes[far]) == MAX_ROUTE_SQUARES
     assert coords.label((MAX_ROUTE_SQUARES, 0)) not in allowance.routes
+
+
+def test_a_move_through_the_dark_explores_beside_every_step() -> None:
+    """In a dark room the Sojourner sees only the squares beside them, so a
+    walk down the middle row explores the rows either side all the way."""
+    snap = blank_snapshot(7, 3).model_copy(
+        update={
+            "terrain": (".......",) * 3,
+            "explored": ("0000000", "1111111", "0000000"),
+            "areas": (
+                Area(
+                    area_id="cellar",
+                    label="cellar",
+                    level="gridded",
+                    setting="worked",
+                    indoors=True,
+                    bounds=(0, 0, 7, 3),
+                ),
+            ),
+            "tokens": _room().tokens,
+        }
+    )
+    walk = MoveToken(
+        base_revision=0,
+        token_id=YOU,
+        route=_sq("A2", "B2", "C2", "D2", "E2", "F2", "G2"),
+    )
+    seen = explored_along(snap, walk, 0)
+    assert seen is not None
+    assert set(_sq("A1", "C1", "G1", "A3", "D3", "G3")) <= set(seen.squares)
 
 
 def test_a_stop_report_is_not_a_fact_about_the_place() -> None:

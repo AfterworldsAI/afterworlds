@@ -398,6 +398,32 @@ def explored(truth: Snapshot, revision: int) -> MarkExplored | None:
     return MarkExplored(base_revision=revision, squares=tuple(seen))
 
 
+def explored_along(
+    truth: Snapshot, move: MoveToken, revision: int
+) -> MarkExplored | None:
+    """The squares the party saw from any square of *move*'s route that it
+    hadn't explored: in a dark room, the squares beside each step."""
+    seen: set[Square] = set()
+    for square in move.route:
+        at = truth.model_copy(
+            update={
+                "tokens": tuple(
+                    (
+                        t.model_copy(update={"square": square})
+                        if t.token_id == move.token_id
+                        else t
+                    )
+                    for t in truth.tokens
+                )
+            }
+        )
+        seen |= party_sight(at)
+    new = [s for s in sorted(seen) if not truth.is_explored(s)]
+    if not new:
+        return None
+    return MarkExplored(base_revision=revision, squares=tuple(new))
+
+
 # -- the service ------------------------------------------------------------
 
 
@@ -622,19 +648,7 @@ class BranchingSceneService:
     ) -> Revision:
         moved = next((u for u in updates if isinstance(u, MoveToken)), None)
         if moved is not None:
-            after = revision.snapshot.model_copy(
-                update={
-                    "tokens": tuple(
-                        (
-                            t.model_copy(update={"square": moved.route[-1]})
-                            if t.token_id == moved.token_id
-                            else t
-                        )
-                        for t in revision.snapshot.tokens
-                    )
-                }
-            )
-            seen = explored(after, revision.revision)
+            seen = explored_along(revision.snapshot, moved, revision.revision)
             if seen is not None:
                 updates = [*updates, seen]
         try:
@@ -663,6 +677,7 @@ __all__ = [
     "BranchingSceneService",
     "Settled",
     "branch_path",
+    "explored_along",
     "judged_allowance",
     "move_text",
     "party_ref",
