@@ -429,7 +429,8 @@ Decision 13).
 
 ## Decision 13: Branching Mode keeps the same map
 
-> **Status: Proposed (2026-12-06), for the mapper's M4 (#211, acceptance 17).** Awaits the Owner.
+> **Status: Accepted by the Owner (2026-12-06), with Decision 14, on PR #236.** Proposed the same
+> day for the mapper's M4 (#211, acceptance 17); its "rooms stay sketched" is changed by Decision 14.
 > Decisions 1 to 12 are unchanged; Decision 12's rules hold for Branching except as stated here.
 
 **Context:** #211's M4 asks that a Branching story keep the same map as an RPG story. The Owner has
@@ -492,8 +493,8 @@ Branching story can hide a pit.
 
 ## Decision 14: Drawn moves and per-branch maps in Branching Mode
 
-> **Status: Proposed (2026-12-06), for the mapper (#211, acceptance 17b), with Decision 13.**
-> Awaits the Owner. Decisions 1 to 13 are unchanged except as stated here.
+> **Status: Accepted by the Owner (2026-12-06), for the mapper (#211, acceptance 17b), with
+> Decision 13, on PR #236.** Proposed the same day. Decisions 1 to 13 are unchanged except as stated here.
 
 **Context:** The Owner said yes to per-branch map history and confirmed that Branching has no way
 to go back to a fork before v1 (ADR-016 Decision 6); that feature comes after v1, so the map should
