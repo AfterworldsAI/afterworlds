@@ -125,6 +125,8 @@ __all__ = [
     "SCHEMA_23_VERSION",
     "SCHEMA_24_HASH",
     "SCHEMA_24_VERSION",
+    "SCHEMA_25_HASH",
+    "SCHEMA_25_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -186,6 +188,8 @@ SCHEMA_23_VERSION = "5d-representation-schema-23"
 SCHEMA_23_HASH = "22c9ba0a9a01ecf8c329158eb1d0a1a31d83935e010a7fe1977e396fb5635461"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_24_VERSION = "5d-representation-schema-24"
 SCHEMA_24_HASH = "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_25_VERSION = "5d-representation-schema-25"
+SCHEMA_25_HASH = "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -928,6 +932,34 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "and provenance coordinate -- is byte-identical under both "
             "contracts, which verify_lift proves element by element rather "
             "than asserting. A schema-23 declaration carrying either new family "
+            "or vocabulary member is refused by the introduction manifest, "
+            "never flattened. The policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_24_VERSION, SCHEMA_24_HASH): SchemaLift(
+        lift_id="5d-lift-schema-24-to-25",
+        from_version=SCHEMA_24_VERSION,
+        from_hash=SCHEMA_24_HASH,
+        to_version=SCHEMA_25_VERSION,
+        to_hash=SCHEMA_25_HASH,
+        rationale=(
+            "Schema 25 admits five families for a character's Hit Point "
+            "maximum (CRD Issue 15d C13): hit_point_die, a class's Hit Point "
+            "Die; class_hit_points, one class's row of the Level 1 or the "
+            "Fixed Hit Points by Class table; level_hit_point_gain, what a "
+            "gained level adds, whose minimum applies after the modifier to "
+            "the rolled and the fixed value alike (Owner Decision "
+            "2026-12-07); hit_point_maximum_increase, a stated increase held "
+            "through its source or per ability-modifier point; and "
+            "multiclass_hit_points, the character level at which a class's "
+            "level 1 amount is gained; with the three vocabularies minted "
+            "with them. It adds no field to any accepted family, no value "
+            "shape on an accepted family and no component key. "
+            "Nothing accepted moves. No accepted component states a fact of "
+            "any new family, so every accepted payload -- and its fact key "
+            "and provenance coordinate -- is byte-identical under both "
+            "contracts, which verify_lift proves element by element rather "
+            "than asserting. A schema-24 declaration carrying any new family "
             "or vocabulary member is refused by the introduction manifest, "
             "never flattened. The policy contract does not move with it."
         ),

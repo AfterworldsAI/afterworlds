@@ -211,7 +211,9 @@ Still open in milestone 1:
 * the contributor comparison of AC1 (a source-reviewed inventory of effects
   that modify checks, saves, attacks, damage, falls and turn/zero-HP
   triggers, with a controlled negative test);
-* sheet legality at creation and advancement (AC2);
+* sheet legality at creation and advancement (AC2): the Hit Point maximum
+  check is built but not in force under C12 (see "Sheet legality: Hit Point
+  maximum"); every other field is untouched;
 * subclass gain-level and activation validation;
 * Initiative for the 4 unprinted profiles, and for the Shadow, Vampire Spawn
   and Vampire in sunlight (the other 329 roll their printed modifier; see
@@ -632,7 +634,35 @@ whose published binding has no S1.
 * The vampires' 20 Radiant damage at the start of a turn in sunlight is not
   executed and stays prose in C12.
 
+## Sheet legality: Hit Point maximum (AC2, first slice)
+
+The [C13 recording](../../review-15d-m1/recording-c13/README.md) applies the Owner's December 7 acceptance of the native preview at `822b6540`. The recorded package adds 43 HP facts on 18 components under schema 25. The source inventory keeps its rows open pending ordinary play evidence.
+
+New characters proposed on a C13 binding are checked before acceptance. Character state stores the maximum and the evidence for how each level contributed to it. For the first level the evidence is `level_1`. Later levels use `fixed` or `rolled` with the raw die result. Each later gain has a minimum of 1 after Constitution. The checker reads class amounts and held increases from the binding and keeps current HP, temporary HP, and maximum reductions separate. C12 lacks the required rules.
+
+The validator applies Dwarven Toughness from creation and Draconic Resilience from its Sorcerer acquisition level. It uses the Constitution modifier at the time each level was gained and applies later increases retroactively. If different possible acquisition histories imply different maxima, it requests evidence before accepting one.
+
+The revision service checks affected changes before writing, including changes to holdings that support a Constitution adjustment. It accepts missing historical evidence on repair and protects already recorded level and gain entries. Unrelated revisions can proceed. An ordinary product flow for advancement and repair remains open. Tests exercise the sheet validator and service through the recorded binding. The [recertification matrix](../../review-15d-m1/recording-c13/recert/behaviour-matrix.json) lists the before-and-after cases.
+
+Remaining AC2 evidence includes the ordinary product path for the twelve class core-trait components, initial and later HP gains, Constitution increases, multiclass HP, Dwarven Toughness and Draconic Resilience.
+
+* AC2 fields not started: Speed, Armor Class, resistances, proficiencies and
+  other derived fields; the number of Hit Point Dice and multiclass pooling;
+  omitted or invented grants other than a Hit Point increase; subclass
+  gain-level and activation.
+
 ## Surfaced for the Owner
+
+* **Hit Point legality (decisions needed).** Evidence and options are in
+  `review-15d-m1/candidate-c13/DECISION-EVIDENCE.md`:
+  D1 authorize the native preview of C13 (until a successor is recorded,
+  creation stays unvalidated and advancement refuses); D2 whether a die
+  result the Sojourner reports counts as a recorded roll (invariant 10);
+  D3 whether recorded evidence may ever be corrected; D4 which operations
+  wait for missing evidence (as delivered: advancement and repair only);
+  D5 whether the attunement increase belongs in the stored maximum; D6 two
+  source readings (the minimum with the fixed value; a minimum followed by a
+  modifier increase).
 
 * **Parameterized adjustments (Known Unknown).** `known_unknowns.md` keeps
   upcasting and variable resource recovery open, pending an Owner scope

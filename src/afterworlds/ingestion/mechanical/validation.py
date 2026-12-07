@@ -44,6 +44,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RECORD_OWNED_REFERENCE,
     AmmunitionKind,
     AmmunitionSupplyFact,
+    ClassHitPointsFact,
     ComponentDraft,
     CreatedCreatureTurnFact,
     CreatureInitiativeFact,
@@ -52,6 +53,10 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureSpeedFact,
     CreatureTypeFact,
     FactFamily,
+    HitPointDieFact,
+    HitPointMaximumIncreaseFact,
+    LevelHitPointGainFact,
+    MulticlassHitPointsFact,
     ProseBindingDraft,
     ProvenanceRole,
     ProvenanceTargetKind,
@@ -1285,6 +1290,83 @@ def _validate_created_creature_turns(draft: RepresentationDraft) -> list[str]:
     return findings
 
 
+#: The component a class's Hit Point Die is printed in (its Core Traits table).
+_CORE_TRAITS = "core_traits"
+
+
+def _validate_hit_point_rules(draft: RepresentationDraft) -> list[str]:
+    """The Hit Point maximum families, relationally.
+
+    Schema 25 (CRD Issue 15d C13). ``hit_point_die`` sits on a ``class``
+    record's ``core_traits``, at most once per class. ``class_hit_points``
+    names a ``class`` record of this draft, at most once per table and class.
+    ``hit_point_maximum_increase`` names a ``class`` record when it names
+    one. ``level_hit_point_gain`` and ``multiclass_hit_points`` are each
+    stated at most once in a release. Only structurally admitted facts are
+    read. That every class carries a die and both amounts is content, proven
+    per release, not required here.
+    """
+    kinds = {r.semantic_key: r.kind for r in draft.records}
+    findings: list[str] = []
+    dice: dict[str, int] = {}
+    rows: dict[tuple[str, str], int] = {}
+    singles: dict[type[Any], list[str]] = {
+        LevelHitPointGainFact: [],
+        MulticlassHitPointsFact: [],
+    }
+    for component in draft.components:
+        where = f"component {component.record_key}/{component.semantic_key}"
+        for fact in (
+            *component.facts,
+            *(f for o in component.options for f in o.facts),
+        ):
+            if fact_invariant_violations(fact):
+                continue  # its own refusal is the finding
+            if type(fact) is HitPointDieFact:
+                dice[component.record_key] = dice.get(component.record_key, 0) + 1
+                if (
+                    kinds.get(component.record_key) is not RecordKind.CLASS
+                    or component.semantic_key != _CORE_TRAITS
+                ):
+                    findings.append(
+                        f"{where}: hit_point_die sits only on a class record's "
+                        f"{_CORE_TRAITS}"
+                    )
+            elif type(fact) in singles:
+                singles[type(fact)].append(where)
+            named: str | None = None
+            if type(fact) is ClassHitPointsFact:
+                named = fact.class_key
+                rows[(fact.when.value, named)] = (
+                    rows.get((fact.when.value, named), 0) + 1
+                )
+            elif type(fact) is HitPointMaximumIncreaseFact:
+                named = fact.class_key
+            if named is not None and kinds.get(named) is not RecordKind.CLASS:
+                findings.append(
+                    f"{where}: {fact.FAMILY.value} names {named}, which is not a "
+                    "class record of this draft"
+                )
+    findings.extend(
+        f"record {key}: states {n} hit_point_die facts; a class has at most one"
+        for key, n in sorted(dice.items())
+        if n > 1
+    )
+    findings.extend(
+        f"class_hit_points: {n} facts state the {when} amount of {key}; a class "
+        "has at most one"
+        for (when, key), n in sorted(rows.items())
+        if n > 1
+    )
+    for cls, places in singles.items():
+        if len(places) > 1:
+            findings.append(
+                f"{cls.FAMILY.value}: stated {len(places)} times ({sorted(places)}); "
+                "a release states it at most once"
+            )
+    return findings
+
+
 def validate_representation(
     draft: RepresentationDraft,
     ledger: ClassificationLedger,
@@ -1319,4 +1401,5 @@ def validate_representation(
     findings.extend(_validate_creature_speeds(draft))
     findings.extend(_validate_creature_skills(draft, CreatureInitiativeFact))
     findings.extend(_validate_created_creature_turns(draft))
+    findings.extend(_validate_hit_point_rules(draft))
     return tuple(findings)

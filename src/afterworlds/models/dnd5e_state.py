@@ -89,6 +89,7 @@ __all__ = [
     "GrantSource",
     "Hazard",
     "HitPointDicePool",
+    "HitPointGain",
     "HitPoints",
     "LanguageGrant",
     "OptionChoice",
@@ -466,6 +467,26 @@ class HitPointDicePool(_Model):
     def expended_within_total(self) -> Self:
         if self.expended > self.total:
             raise ValueError(f"expended ({self.expended}) exceeds total ({self.total})")
+        return self
+
+
+class HitPointGain(_Model):
+    """How one character level's Hit Points were gained (CRD Issue 15d, AC2).
+
+    One entry per entry of ``level_history``, in the same order. ``rolled``
+    records the Hit Point Die's result alone, before any modifier. ``level_1``
+    and ``fixed`` record a choice; their amounts are the bound Rules Package's
+    and are never stored here. This is evidence for the stored
+    ``HitPoints.maximum``, not a second copy of it.
+    """
+
+    method: Literal["level_1", "rolled", "fixed"]
+    roll: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def a_roll_only_when_rolled(self) -> Self:
+        if (self.method == "rolled") != (self.roll is not None):
+            raise ValueError("a rolled gain records its die result; others none")
         return self
 
 
@@ -856,6 +877,9 @@ class Dnd5eCharacterState(_SharedState):
     damage_responses: tuple[DamageResponseGrant, ...] | None = None
     condition_immunities: tuple[ConditionKind, ...] | None = None
     hit_point_dice: tuple[HitPointDicePool, ...] | None = None
+    #: One entry per level of ``level_history``; ``None`` is *not recorded*
+    #: (a sheet accepted before this evidence was kept).
+    hit_point_gains: tuple[HitPointGain, ...] | None = None
     heroic_inspiration: bool | None = None
     spell_slot_pools: tuple[SpellSlotPool, ...] | None = None
     spell_access: tuple[SpellAccess, ...] | None = None
@@ -874,6 +898,12 @@ class Dnd5eCharacterState(_SharedState):
                 per_class[key] = per_class.get(key, 0) + 1
             if per_class != {c.class_record_key: c.level for c in classes}:
                 raise ValueError("level_history does not match the class levels")
+        if (
+            self.hit_point_gains is not None
+            and self.level_history is not None
+            and len(self.hit_point_gains) != len(self.level_history)
+        ):
+            raise ValueError("hit_point_gains records one gain per level gained")
         if sum(c.level for c in classes) > 20:
             raise ValueError("a character has at most 20 levels")
         if self.currency is not None and any(v < 0 for v in self.currency.values()):

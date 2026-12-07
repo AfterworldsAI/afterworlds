@@ -10,6 +10,7 @@ from afterworlds.models.dnd5e_state import (
     ArmorTrainingGrant,
     CreatureState,
     GrantSource,
+    HitPointGain,
     HitPoints,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
@@ -67,7 +68,9 @@ def test_a_complete_character_of_every_class_round_trips_every_family(
                     source=GrantSource(record_key="spells.bless"),
                     concentration=False,
                 ),
-            )
+            ),
+            "hit_point_gains": (HitPointGain(method="level_1"),)
+            + (HitPointGain(method="fixed"),) * 4,
         }
     )
     unset = [n for n in type(state).model_fields if getattr(state, n) is None]

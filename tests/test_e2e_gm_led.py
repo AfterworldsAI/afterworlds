@@ -3,7 +3,8 @@ it proposes only what the Sojourner stated, and clarifies everything else."""
 
 from __future__ import annotations
 
-from afterworlds.models.dnd5e_state import Dnd5eCharacterState
+from afterworlds.models.dnd5e_state import Dnd5eCharacterState, HitPointGain
+from afterworlds.pipeline.rpg.sheet_legality import hit_point_failures
 from afterworlds.services.dnd5e_state.validation import (
     character_readiness,
     validate_character,
@@ -51,7 +52,10 @@ def test_stated_choices_compose_a_valid_ready_character() -> None:
     assert validate_character(index, state) == ()
     assert character_readiness(index, state) == ()
     # Nothing beyond the stated choices and their rules consequences.
-    assert state == complete_character(index, "classes.wizard", 1)
+    assert state == complete_character(index, "classes.wizard", 1).model_copy(
+        update={"hit_point_gains": (HitPointGain(method="level_1"),)}
+    )
+    assert hit_point_failures(index, state) == ()
 
 
 def test_different_stated_values_are_what_is_proposed() -> None:

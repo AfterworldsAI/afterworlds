@@ -56,6 +56,19 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 NOW = "2026-10-16T00:00:00+00:00"
 
 
+def completed_sheet(index: Any) -> dict[str, Any]:
+    """The complete level 1 Wizard a pasted completed sheet is read as. The
+    recorded package states the Hit Point rules (C13), so setup judges the
+    maximum and the sheet carries the evidence for it."""
+    from afterworlds.models.dnd5e_state import HitPointGain
+    from tests.services.dnd5e_state.builders import complete_character
+
+    sheet = complete_character(index, "classes.wizard", 1)
+    return sheet.model_copy(
+        update={"hit_point_gains": (HitPointGain(method="level_1"),)}
+    ).model_dump(mode="json")
+
+
 def build_app(work: Path, provider: Any) -> Any:
     import sqlalchemy as sa
     from fastapi import FastAPI
@@ -73,7 +86,7 @@ def build_app(work: Path, provider: Any) -> Any:
     from afterworlds.entitlement.service import EntitlementService
     from afterworlds.persistence.orm.rolling_summary import RollingSummaryORM
     from scripts.scripted_provider import SYNTHETIC_HOSTED_KEY, Reply
-    from tests.services.dnd5e_state.builders import complete_character, real_index
+    from tests.services.dnd5e_state.builders import real_index
 
     real = real_index()  # built once here, not inside a timed request
     from scripts.e2e_gm_led import responder as gm_led_responder
@@ -194,7 +207,7 @@ def build_app(work: Path, provider: Any) -> Any:
         """A complete character in the existing schema: the scripted model's
         proposal for a setup turn (transport data). Code still validates and
         binds it through the product's Accept character operation."""
-        return complete_character(real, "classes.wizard", 1).model_dump(mode="json")
+        return completed_sheet(real)
 
     # Ahead of the frontend's StaticFiles mount at "/", which matches every
     # path it is offered.

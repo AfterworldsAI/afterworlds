@@ -13,7 +13,24 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c12.json`** (SHA-256 `9feca735…44c8`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c13.json`** (SHA-256 `61dd5661…b433`)
+— the CRD Issue 15d C13 successor for the same official-order release at
+representation schema 25 (`caf90084…c99e`, registered lift
+`5d-lift-schema-24-to-25`), oracle identity `f3bd8e5a…776c`, projection
+`9b87c94e-e818-5e4f-9e2a-04f0271c427f`. On 7 December 2026 the Owner accepted
+C13 for recording (the native packet at `822b6540`).
+`review-15d-m1/recording-c13/record_successor.py` recorded it natively on the
+C12 successor: the three touched batches (character-creation-foundations,
+character-origins-feats, classes) were excised and their exact accepted C13
+proposals accepted in their place, adding the 43 Hit Point maximum facts (12
+`hit_point_die`, 24 `class_hit_points`, 1 `level_hit_point_gain`, 5
+`hit_point_maximum_increase`, 1 `multiclass_hit_points`) on 18 components.
+Only those batches' reviewer, time and rule differ from the reviewed preview
+(`ceea2a2c…`, a simulation, preserved); the other twenty-one batches' rows
+equal C12's. Record: `review-15d-m1/recording-c13/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c12.json`** (SHA-256
+`9feca735…44c8`). What follows describes it as it was accepted
 — the CRD Issue 15d C12 successor for the same official-order release at
 representation schema 24 (`59b5eee2…f4f5`, unchanged; no lift), oracle identity
 `11a613a5…f444`, projection `1093cf94-6d8c-5cf5-8573-ef7025bd6fa6`. On

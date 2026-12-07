@@ -246,6 +246,12 @@ SUPERSEDED_RELEASE_VERSIONS = frozenset(
 #: Spawn's and Vampire's "while in sunlight" Disadvantage, schema 24, no lift)
 #: ``srd-5-2-1-corpus-8781d4e0-a3b-c12.json`` (recorded 2026-12-06 UTC; see
 #: ``review-15d-m1/recording-c12/``).
+#:
+#: ``9feca735…``: ``srd-5-2-1-corpus-8781d4e0-a3b-c12.json``, superseded by
+#: the Owner-accepted CRD Issue 15d C13 successor (the Hit Point maximum
+#: facts, schema 25, lift ``5d-lift-schema-24-to-25``)
+#: ``srd-5-2-1-corpus-8781d4e0-a3b-c13.json`` (recorded 2026-12-07 UTC; see
+#: ``review-15d-m1/recording-c13/``).
 SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
     {
         "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
@@ -256,6 +262,7 @@ SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
         "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",  # noqa: E501  # pragma: allowlist secret
         "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",  # noqa: E501  # pragma: allowlist secret
         "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",  # noqa: E501  # pragma: allowlist secret
+        "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8",  # noqa: E501  # pragma: allowlist secret
     }
 )
 

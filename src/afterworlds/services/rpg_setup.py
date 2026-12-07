@@ -46,6 +46,7 @@ from afterworlds.persistence.crud.session_state import (
 from afterworlds.persistence.orm.node import NodeORM
 from afterworlds.persistence.orm.rules_package import RulesPackageORM
 from afterworlds.persistence.orm.story import ArcORM, ChapterORM
+from afterworlds.pipeline.rpg import sheet_legality
 from afterworlds.pipeline.rpg.setup_writer import (
     CharacterProposalResult,
     ConfigurationSummaryResult,
@@ -195,6 +196,16 @@ def validate_candidate(
         return binding.model_dump(mode="json"), problems
     index = authority_index(session, binding, now=now)
     failures = validate_character(index, state) + character_readiness(index, state)
+    if sheet_legality.hit_point_rules(index) is not None:
+        # CRD Issue 15d AC2. A binding that states no Hit Point rule cannot
+        # judge the maximum: creation under it stays as it was, unvalidated.
+        failures += sheet_legality.hit_point_failures(index, state)
+    elif state.hit_point_gains is not None:
+        # Evidence is final once stored, so none is stored unjudged.
+        problems.append(
+            "hit_point_gains: this Rules Package states no Hit Point rule "
+            "to check the evidence against; leave it out"
+        )
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     return binding.model_dump(mode="json"), problems
 

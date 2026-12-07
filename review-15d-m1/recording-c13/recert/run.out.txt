@@ -1,0 +1,6 @@
+governing-components.json 9df9f7cd61265df5b5bad46294d6d6534529b2d0e19cbdfc434a19aa4a9945e0
+executable operations: 23
+governing sets moved from C12: none
+components changed from C12: 18
+record templates: 1847 digest moved: 17 of them creatures: 0
+pins differing from evidence: none

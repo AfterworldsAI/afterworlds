@@ -255,7 +255,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_22_VERSION,
     SCHEMA_23_HASH,
     SCHEMA_23_VERSION,
+    SCHEMA_24_HASH,
     SCHEMA_24_VERSION,
+    SCHEMA_25_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -1004,6 +1006,54 @@ SCHEMA_24_ONLY = [
 ]
 
 
+#: Schema 25 (CRD Issue 15d C13): the five Hit Point maximum families, with
+#: every member of the three vocabularies minted with them, as the candidate
+#: types them.
+SCHEMA_25_ONLY = [
+    pytest.param(fact_from_payload(p), id=f"schema-25-{i}")
+    for i, p in enumerate(
+        (
+            {"family": "hit_point_die", "die": "d10"},
+            *(
+                {
+                    "family": "class_hit_points",
+                    "when": when,
+                    "class_key": "classes.fighter",
+                    "base": base,
+                    "plus_modifier": "constitution",
+                }
+                for when, base in (("level_1", 10), ("level_gained_fixed", 6))
+            ),
+            {
+                "family": "level_hit_point_gain",
+                "roll": "class_hit_point_die",
+                "plus_modifier": "constitution",
+                "minimum_total": 1,
+                "or_fixed_value": True,
+            },
+            *(
+                {
+                    "family": "hit_point_maximum_increase",
+                    "amount": 1,
+                    "per": per,
+                    "class_key": None,
+                    "modifier": modifier,
+                }
+                for per, modifier in (
+                    ("once", None),
+                    ("level_gained", None),
+                    ("level_attained_per_modifier_point", "constitution"),
+                )
+            ),
+            {
+                "family": "multiclass_hit_points",
+                "level_1_hit_points_at_character_level": 1,
+            },
+        )
+    )
+]
+
+
 # ---------------------------------------------------------------------------
 # The contract, driven from the manifest rather than from a hand-written list
 # ---------------------------------------------------------------------------
@@ -1036,6 +1086,7 @@ def test_every_manifest_row_has_an_exemplar_here() -> None:
         *SCHEMA_21_ONLY,
         *SCHEMA_22_ONLY,
         *SCHEMA_24_ONLY,
+        *SCHEMA_25_ONLY,
     ):
         (obj,) = param.values
         exercised |= _groups_exercised_by(obj)
@@ -1381,6 +1432,18 @@ def test_schema_23_refuses_every_schema_24_only_family(obj: object) -> None:
 @pytest.mark.parametrize("obj", [*SCHEMA_24_ONLY, *SCHEMA_23_ONLY, *SCHEMA_22_ONLY])
 def test_schema_24_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
     assert post_schema_3_violations(obj, SCHEMA_24_VERSION) == []
+
+
+@pytest.mark.parametrize("obj", SCHEMA_25_ONLY)
+def test_schema_24_refuses_every_schema_25_only_family(obj: object) -> None:
+    """Schema 24 cannot state any rule for a character's Hit Point maximum
+    (CRD Issue 15d C13)."""
+    assert post_schema_3_violations(obj, SCHEMA_24_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_25_ONLY, *SCHEMA_24_ONLY, *SCHEMA_23_ONLY])
+def test_schema_25_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_25_VERSION) == []
 
 
 def test_schema_16_leaves_every_pre_existing_relationship_kind_readable() -> None:
@@ -1894,6 +1957,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_21_VERSION, SCHEMA_21_HASH),
         (SCHEMA_22_VERSION, SCHEMA_22_HASH),
         (SCHEMA_23_VERSION, SCHEMA_23_HASH),
+        # ... and schema 24 at schema 25.
+        (SCHEMA_24_VERSION, SCHEMA_24_HASH),
     }
 
 

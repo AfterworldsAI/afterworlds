@@ -360,9 +360,13 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C12 successor (schema 24), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C11
-#: (projection ``b6f63629-…``): C12 adds only the Shadow's, Vampire Spawn's
+#: Issue 15d C13 successor (schema 25), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C12
+#: (projection ``1093cf94-…``): C13 adds only the 43 Hit Point maximum facts
+#: on 18 character-creation, species and class components, none in a shared
+#: governing set, so no fingerprint moved and the versions stay
+#: (``review-15d-m1/recording-c13/recert/``). C12 was itself recertified from
+#: C11 (projection ``b6f63629-…``): C12 adds only the Shadow's, Vampire Spawn's
 #: and Vampire's "while in sunlight" Disadvantage on their ``traits``
 #: components, which are certified per subject by :func:`certify_template`
 #: and are in no shared governing set, so no fingerprint moved and the
@@ -379,7 +383,7 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("1093cf94-6d8c-5cf5-8573-ef7025bd6fa6"),
+    UUID("9b87c94e-e818-5e4f-9e2a-04f0271c427f"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:

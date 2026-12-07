@@ -17,7 +17,7 @@ from uuid import UUID
 import pytest
 import sqlalchemy as sa
 
-from afterworlds.models.dnd5e_state import Dnd5eCharacterState
+from afterworlds.models.dnd5e_state import Dnd5eCharacterState, HitPointGain
 from afterworlds.pipeline.provider._routing import CapabilityProfileAwareSafetyPolicy
 from afterworlds.services import rpg_setup
 from afterworlds.services.dnd5e_state import store as character_store
@@ -45,7 +45,12 @@ _CONFIG = {
 
 
 def _character() -> dict[str, Any]:
-    return complete_character(real_index(), "classes.wizard", 1).model_dump(mode="json")
+    # C13 states the Hit Point rules, so setup judges the maximum and needs
+    # the evidence for it.
+    sheet = complete_character(real_index(), "classes.wizard", 1)
+    return sheet.model_copy(
+        update={"hit_point_gains": (HitPointGain(method="level_1"),)}
+    ).model_dump(mode="json")
 
 
 def _view(s: Spine, story: str) -> dict[str, Any]:

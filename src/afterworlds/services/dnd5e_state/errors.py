@@ -27,6 +27,9 @@ class FailureCode(StrEnum):
     SCHEMA_CHANGED = "schema_changed"
     #: Recorded state contradicts itself across families.
     INCONSISTENT = "inconsistent"
+    #: The bound authority states no typed rule a legality check needs, so
+    #: the value is neither accepted nor rejected (CRD Issue 15d, AC2).
+    MISSING_AUTHORITY = "missing_authority"
 
 
 @dataclass(frozen=True)

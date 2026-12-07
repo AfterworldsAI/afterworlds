@@ -1,0 +1,230 @@
+{
+ "bindings": {
+  "c12": "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6",
+  "c13": "9b87c94e-e818-5e4f-9e2a-04f0271c427f"
+ },
+ "revision_of_fighter_1_maximum_11": {
+  "advance.fighter_1_to_2_fixed.invented_maximum_30": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "inconsistent hit_points.maximum (record 18)"
+   ]
+  },
+  "advance.fighter_1_to_2_fixed.maximum_18": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "repair.maximum_changed_to_99": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "inconsistent hit_points.maximum (record 11)"
+   ]
+  },
+  "unrelated.heroic_inspiration": {
+   "c12": [
+    "legal"
+   ],
+   "c13": [
+    "legal"
+   ]
+  }
+ },
+ "sheet": {
+  "draconic_resilience.sorcerer_1.maximum_7": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_2.maximum_12": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_2_fighter_3.maximum_33": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_3.maximum_20": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_3.omitted_maximum_17": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "inconsistent hit_points.maximum (record 20)"
+   ]
+  },
+  "draconic_resilience.sorcerer_3_fighter_2_sorcerer_4.maximum_40": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_4.maximum_26": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_5.maximum_32": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_6.maximum_38": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "dwarven_toughness.fighter_1.maximum_12": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "dwarven_toughness.fighter_1.omitted_maximum_11": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "inconsistent hit_points.maximum (record 12)"
+   ]
+  },
+  "dwarven_toughness.level_5_mixed.maximum_40": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "fighter_1.invented_maximum_99": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "inconsistent hit_points.maximum (record 11)"
+   ]
+  },
+  "fighter_1.maximum_11": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "fighter_1.no_evidence": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "missing_state hit_point_gains"
+   ]
+  },
+  "fighter_2.rolled_11_on_a_d10": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "bound_exceeded hit_point_gains[1]"
+   ]
+  },
+  "fighter_3.rolled_7_then_fixed.maximum_26": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "floor.fixed_4_modifier_-4.maximum_2": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "inconsistent hit_points.maximum (record 3)"
+   ]
+  },
+  "floor.fixed_4_modifier_-4.maximum_3": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "floor.rolled_1_modifier_-4.maximum_2": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "inconsistent hit_points.maximum (record 3)"
+   ]
+  },
+  "floor.rolled_1_modifier_-4.maximum_3": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "multiclass.fighter_1_wizard_1.maximum_16": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  },
+  "multiclass.wizard_1_fighter_1.maximum_14": {
+   "c12": [
+    "missing_authority hit_points.maximum"
+   ],
+   "c13": [
+    "legal"
+   ]
+  }
+ },
+ "states_hit_point_rules": {
+  "c12": false,
+  "c13": true
+ }
+}

@@ -1,0 +1,58 @@
+{
+  "owner": "Ravenlok (Owner)",
+  "exact_user_message": "Accept C13 at 822b6540 for recording under schema 25 and recertify the affected behavior.",
+  "accepted_on": "2026-12-07",
+  "receipt": "review-15d-m1/recording-c13/owner-acceptance-2026-12-07.md",
+  "receipt_source": "Recorded by Claude Code from the Owner's words as relayed in the task that assigned this recording",
+  "receipt_sha256": "ae8007fdc12812583dbb032984b82b59090a448688989544e26540bfa1b6bf75",
+  "accepted_branch": "crd-15d/c13-native",
+  "accepted_commit": "822b6540b9efc03d73c7c7bdf851bb7090041c6f",
+  "accepted_packet": "review-15d-m1/native-c13/",
+  "accepted_packet_report_sha256": "3ae3bc1e6d480c14285554aa425f99a9d8335a7b52312c3e92d083ff22679ee9",
+  "accepted_builder_sha256": "8ea7ec8ea5cfbc138d36360ac09e31b5fee719722255b5ad8fc8fc667e8843b8",
+  "c13_sha256": "d0b0bb4c92f4a20b3b2af350c2b729b75dd95cdefec666cdde5fda2479710221",
+  "reviewed_preview_sha256": "ceea2a2cddaad69fd4a2ecc1db249694885d65b24714a2f2cc3b8e699f9acd7e",
+  "proposals": {
+    "character-creation-foundations": {
+      "proposal_identity": "5caebb52676ff969450c785a9e4120375a9eddc3189e1465d35a15022ef1a5ae",
+      "rendered_sha256": "e4ef239cb59ff303fdc9ad748ed6f3ead7130e19755f58b4f00a116362f331ae"
+    },
+    "character-origins-feats": {
+      "proposal_identity": "236f1cb75e2a44f8075718586425cf60bc380903d0ffc5b8f8feabc5aba14150",
+      "rendered_sha256": "2aa58b5ddc5d85c0640b08d823165ef2383bd8bb73ceb3685994f16228a578b1"
+    },
+    "classes": {
+      "proposal_identity": "8755d637d7cd3faae5c6e09d642b4b3e22f0e70c07c73fc4026b500a3ea3225b",
+      "rendered_sha256": "99c619833937c0d871bead3668ee2c6646785945147099477e3bcc0b702baff8"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-25",
+    "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e"
+  ],
+  "lift": "5d-lift-schema-24-to-25",
+  "owner_decision": "review-15d-m1/native-c13/OWNER-DECISION-2026-12-07.md",
+  "oracle_identity": "f3bd8e5ac42bdc5682348cdbc92ac37ee2ffb9f824b674a349724c96e824776c",
+  "projection": "9b87c94e-e818-5e4f-9e2a-04f0271c427f",
+  "projection_payload_hash": "bfa9f2082b2d99ed4781f0c8942f4dd15aa787f9ad3761ec29515af0b6e51d8e",
+  "post_acceptance_rerun": null,
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c12.json",
+  "prior_oracle_sha256": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c13.json",
+  "permits": [
+    "recording the C13 successor on the unchanged C12 successor under schema 25",
+    "recertifying the affected behaviour"
+  ],
+  "does_not_permit": [
+    "pushing",
+    "merging",
+    "publication",
+    "activation",
+    "live deployment",
+    "shared-runtime changes",
+    "recording S1",
+    "new product policy (DECISION-EVIDENCE D2 to D5 stay open)",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview on the three touched batches, so the recorded file has its own digest, reported separately. Not publication or activation; no merge or shared-runtime change. Gameplay credit stays subject to #231's proof and playtest requirements."
+}

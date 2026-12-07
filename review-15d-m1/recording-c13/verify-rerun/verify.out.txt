@@ -1,0 +1,65 @@
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c12.json
+pin True review-15d-m1/candidate-c13/c13.json
+pin True .claude/review-notes/issue-5d-character-creation-foundations-remaining-references-PROPOSAL.json
+pin True .claude/review-notes/issue-15b-c9-native/scripts/common.py
+pin True .claude/review-notes/issue-15b-c9-native/scripts/excise.py
+pin True docs/sources/community/dnd-5e-srd-markdown/character-creation.md
+pin True docs/sources/community/dnd-5e-srd-markdown/character-origins.md
+pin True docs/sources/community/dnd-5e-srd-markdown/classes.md
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-g1.json
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b.json
+pin True review-15d-m1/recording-c13/owner-acceptance-2026-12-07.md
+pin True review-15d-m1/native-c13/reports/c13-preview.json
+pin True review-15d-m1/native-c13/build_c13_preview.py
+pin True review-15d-m1/native-c13/preview/srd-5-2-1-corpus-8781d4e0-a3b-c13-PREVIEW.json
+pin True review-15d-m1/native-c13/preview/character-creation-foundations-C13-PROPOSAL.json
+pin True review-15d-m1/native-c13/preview/character-origins-feats-C13-PROPOSAL.json
+pin True review-15d-m1/native-c13/preview/classes-C13-PROPOSAL.json
+mode verify recording time 2026-12-07T13:28:41Z
+{
+ "outside_acceptance_differences": [],
+ "acceptance_equal_after_blanking_evidence": true,
+ "other_acceptance_collections_equal": [
+  "lifts",
+  "reference_resolution_records",
+  "schema_anchors"
+ ],
+ "non_evidence_differences": [],
+ "untouched_rows_in_same_order": {
+  "batches": true,
+  "records": true,
+  "review_unit_records": true
+ },
+ "evidence_changed": {
+  "batches.rule": 3,
+  "records.reviewer": 1352,
+  "records.accepted_at": 1352,
+  "review_unit_records.reviewer": 80,
+  "review_unit_records.accepted_at": 80
+ },
+ "evidence_rows_changed": {
+  "batches": 3,
+  "records": 1352,
+  "review_unit_records": 80
+ },
+ "evidence_changed_outside_touched": []
+}
+{
+ "untouched_batches": 21,
+ "batches": true,
+ "records": true,
+ "review_unit_records": true,
+ "schema_anchors": true
+}
+{
+ "validate_candidate_findings": [],
+ "validate_candidate_finding_count": 0,
+ "verify_reconstruction": [],
+ "reconstructed_payload_identical": true,
+ "reidentified_projection": "9b87c94e-e818-5e4f-9e2a-04f0271c427f",
+ "projection": "9b87c94e-e818-5e4f-9e2a-04f0271c427f",
+ "payload_hash": "bfa9f2082b2d99ed4781f0c8942f4dd15aa787f9ad3761ec29515af0b6e51d8e",
+ "gate_passed": true,
+ "gate_failures": []
+}
+successor sha256 61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433

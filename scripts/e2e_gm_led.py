@@ -80,6 +80,7 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
     from afterworlds.models.dnd5e_state import (
         Currency,
         Dnd5eAbilityScores,
+        HitPointGain,
         HitPoints,
         SpellAccess,
         VocabularyChoice,
@@ -148,6 +149,8 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
             "hit_points": HitPoints(
                 current=6 + con_mod, maximum=6 + con_mod, temporary=0
             ),
+            # The evidence setup needs to judge that maximum (CRD Issue 15d).
+            "hit_point_gains": (HitPointGain(method="level_1"),),
             "spell_access": tuple(
                 SpellAccess(
                     pool_id=a.pool_id,

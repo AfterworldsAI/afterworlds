@@ -1,0 +1,1120 @@
+{
+ "base": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c12.json",
+  "oracle_identity": "11a613a5e846bcc18ec3f2259986db872123e71363731f1d5d1e949bcc92f444",
+  "schema": [
+   "5d-representation-schema-24",
+   "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"
+  ],
+  "sha256": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8"
+ },
+ "base_code_revision": "853e00ae5f067316ccfb886584ebaa1e74e679a8",
+ "batches": {
+  "character-creation-foundations": {
+   "accepted_from_schema": "5d-representation-schema-16",
+   "accepted_proposal_identity": "0d7648019d7d51d72fc50ea7a98709bd81561e8d68a4297dfeadf44358e5c2c9",
+   "accepted_proposal_legal_under_schema_25": true,
+   "accepted_rendered_sha256": "10d06eacf97d498a56f80f93d6c1627fcd8d4b350a353743c6c64410c381b189",
+   "claimed_span": {
+    "character_creation.create_your_character/hit_points": {
+     "class_hit_points": "24c712b9-1ab0-5021-9896-ada30a32de71"
+    },
+    "character_creation.level_advancement/ability_modifiers": {
+     "hit_point_maximum_increase": "9bf649ad-bf5e-5c7a-ab20-73cb82ce66ed"
+    },
+    "character_creation.level_advancement/hit_points_and_hit_point_dice": {
+     "class_hit_points": "8eaa3941-ac34-5661-a721-85338ce67890",
+     "level_hit_point_gain": "a7dc4190-b6a0-5c70-8607-a2c1be97807b"
+    },
+    "character_creation.multiclassing/hit_points": {
+     "multiclass_hit_points": "9a177926-64a3-5567-ac13-a6d244a0296c"
+    }
+   },
+   "claims_added": 27,
+   "components_touched": [
+    "character_creation.create_your_character/hit_points",
+    "character_creation.level_advancement/ability_modifiers",
+    "character_creation.level_advancement/hit_points_and_hit_point_dice",
+    "character_creation.multiclassing/hit_points"
+   ],
+   "expected_rules_added": 5,
+   "facts_added": 27,
+   "facts_by_family": {
+    "class_hit_points": 24,
+    "hit_point_maximum_increase": 1,
+    "level_hit_point_gain": 1,
+    "multiclass_hit_points": 1
+   },
+   "handling_changed": [
+    "character_creation.create_your_character/hit_points",
+    "character_creation.level_advancement/ability_modifiers",
+    "character_creation.level_advancement/hit_points_and_hit_point_dice",
+    "character_creation.multiclassing/hit_points"
+   ],
+   "proposal_identity": "5caebb52676ff969450c785a9e4120375a9eddc3189e1465d35a15022ef1a5ae",
+   "rendered_proposal_bytes": 239044,
+   "rendered_proposal_sha256": "e4ef239cb59ff303fdc9ad748ed6f3ead7130e19755f58b4f00a116362f331ae"
+  },
+  "character-origins-feats": {
+   "accepted_from_schema": "5d-representation-schema-21",
+   "accepted_proposal_identity": "301572d46bc655125bc45ad8d08b53d044c0d28014c2ea0340bedd08d2a20f5f",
+   "accepted_proposal_legal_under_schema_25": true,
+   "accepted_rendered_sha256": "9705cf1d223db4395311f23215bd12e451a1115a65b1ee6b3aa8bcd88674f1fe",
+   "claimed_span": {
+    "character_origins.dwarf/dwarven_toughness": {
+     "hit_point_maximum_increase": "e58b5cbc-0e7d-5995-9526-e9a8cd5c8848"
+    }
+   },
+   "claims_added": 2,
+   "components_touched": [
+    "character_origins.dwarf/dwarven_toughness"
+   ],
+   "expected_rules_added": 1,
+   "facts_added": 2,
+   "facts_by_family": {
+    "hit_point_maximum_increase": 2
+   },
+   "handling_changed": [
+    "character_origins.dwarf/dwarven_toughness"
+   ],
+   "proposal_identity": "236f1cb75e2a44f8075718586425cf60bc380903d0ffc5b8f8feabc5aba14150",
+   "rendered_proposal_bytes": 421647,
+   "rendered_proposal_sha256": "2aa58b5ddc5d85c0640b08d823165ef2383bd8bb73ceb3685994f16228a578b1"
+  },
+  "classes": {
+   "accepted_from_schema": "5d-representation-schema-24",
+   "accepted_proposal_identity": "ad670f974e94dd70432c995972113606a43e6a988587231791a7a8efe6d4cf16",
+   "accepted_proposal_legal_under_schema_25": true,
+   "accepted_rendered_sha256": "771948ad990807671777c9690d9dcb93b494018e5812cf44b6114507028b6637",
+   "claimed_span": {
+    "classes.barbarian/core_traits": {
+     "hit_point_die": "1b44dce7-3c45-59ff-a269-a042e0826857"
+    },
+    "classes.bard/core_traits": {
+     "hit_point_die": "73a15de1-87fe-504d-9fc1-8253175bfad7"
+    },
+    "classes.cleric/core_traits": {
+     "hit_point_die": "1b3e6f7f-bf6a-5b29-8bac-45808cafd3bc"
+    },
+    "classes.druid/core_traits": {
+     "hit_point_die": "5e29d7a9-14b0-5b46-984f-32941631b224"
+    },
+    "classes.fighter/core_traits": {
+     "hit_point_die": "5bae2240-b5c8-5e5e-8069-1c077312521f"
+    },
+    "classes.monk/core_traits": {
+     "hit_point_die": "ffecf855-ed96-5042-8654-49f86f398b6f"
+    },
+    "classes.paladin/core_traits": {
+     "hit_point_die": "4186658b-3701-57d4-b064-028906ee7375"
+    },
+    "classes.ranger/core_traits": {
+     "hit_point_die": "e357b4c1-dc21-545f-9c2b-dd3dc20b10e3"
+    },
+    "classes.rogue/core_traits": {
+     "hit_point_die": "e15857ee-0ac7-5b19-bf6d-ddd9069b70f0"
+    },
+    "classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience": {
+     "hit_point_maximum_increase": "2fb0f823-9c67-52f1-82cf-b3c7f24f9c00"
+    },
+    "classes.sorcerer/core_traits": {
+     "hit_point_die": "81821344-a26a-58b6-ab15-fd971182ab7b"
+    },
+    "classes.warlock/core_traits": {
+     "hit_point_die": "347f4f5f-2de3-5072-b4a6-e6809f51e0bd"
+    },
+    "classes.wizard/core_traits": {
+     "hit_point_die": "6b37ee42-7341-50da-ba0c-cf9778c8edf0"
+    }
+   },
+   "claims_added": 14,
+   "components_touched": [
+    "classes.barbarian/core_traits",
+    "classes.bard/core_traits",
+    "classes.cleric/core_traits",
+    "classes.druid/core_traits",
+    "classes.fighter/core_traits",
+    "classes.monk/core_traits",
+    "classes.paladin/core_traits",
+    "classes.ranger/core_traits",
+    "classes.rogue/core_traits",
+    "classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience",
+    "classes.sorcerer/core_traits",
+    "classes.warlock/core_traits",
+    "classes.wizard/core_traits"
+   ],
+   "expected_rules_added": 13,
+   "facts_added": 14,
+   "facts_by_family": {
+    "hit_point_die": 12,
+    "hit_point_maximum_increase": 2
+   },
+   "handling_changed": [],
+   "proposal_identity": "8755d637d7cd3faae5c6e09d642b4b3e22f0e70c07c73fc4026b500a3ea3225b",
+   "rendered_proposal_bytes": 3030562,
+   "rendered_proposal_sha256": "99c619833937c0d871bead3668ee2c6646785945147099477e3bcc0b702baff8"
+  }
+ },
+ "builder_sha256": "8ea7ec8ea5cfbc138d36360ac09e31b5fee719722255b5ad8fc8fc667e8843b8",
+ "candidate_id": "15d-C13-character-hit-points",
+ "committed_oracle_files": {
+  "srd-5-2-1-corpus-3fe24ff6-4e3.json": "e6f5f36aa3af13807bbff721797d971dcf0d8e588a97483c7d769cf88cbd1308",
+  "srd-5-2-1-corpus-574662e9-0ef.json": "fc62c47cde83cd341f714b7e51660354a22b69dc59f214c0a6e5ec379dee5a62",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json": "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c7.json": "2853f30a832ca581c9d4169b82d0c360f3d6a2d78f0ad8980de9997eef51f373",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c8.json": "ead7fa9d4fde484098f71221ca5ef82dfb2c82229d8fca80ab5feeb4e4d62d0d",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c.json": "23e5d8e0fac60e3f5417b3a41e40e6f475366dd385856f38c42104f4dd264f69",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c10.json": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c11.json": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c12.json": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8",
+  "srd-5-2-1-corpus-8781d4e0-a3b-g1.json": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+  "srd-5-2-1-corpus-8781d4e0-a3b.json": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c"
+ },
+ "committed_oracle_files_unchanged_by_run": true,
+ "consumer": {
+  "fixed_4_floored_maximum_3": [],
+  "fixed_4_unfloored_maximum_2": [
+   "inconsistent"
+  ],
+  "judged_on_the_selected_c12_index": true,
+  "rolled_1_floored_maximum_3": [],
+  "rolled_1_unfloored_maximum_2": [
+   "inconsistent"
+  ],
+  "rules_equal_the_candidates_except_increase_order": true
+ },
+ "label": "SIMULATION - review-only native preview; not an Owner acceptance",
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25"
+ ],
+ "native": {
+  "c12_lifted_own_gate_passes": true,
+  "c12_lifted_payload_hash": "ccea904b0a85fbb439038bb6a9c017f2026dda942ba03d0593470228b0d64b0b",
+  "c12_lifted_projection": "b638505d-825f-5500-a1e2-f301af81b0f3",
+  "c12_lifted_reconstruction_clean": true,
+  "c12_lifted_refused_against_preview": true,
+  "hit_point_cases": {
+   "cases": {
+    "draconic_resilience.adds_at_sorcerer_levels_1_to_6": [
+     0,
+     0,
+     3,
+     4,
+     5,
+     6
+    ],
+    "draconic_resilience.not_yet_gained_at_sorcerer_2_fighter_3": 0,
+    "draconic_resilience.other_class_levels_do_not_count": 4,
+    "dwarven_toughness.adds_at_levels_1_2_5": [
+     1,
+     2,
+     5
+    ],
+    "floor.fixed_4_with_modifier_-5_adds": 1,
+    "floor.rolled_1_with_modifier_-5_adds": 1,
+    "level_1.wizard_6_with_modifier_-5": 1,
+    "modifier_increase.one_point_at_level_3_adds": 3,
+    "multiclass.fighter_1_wizard_1_modifier_+1": 16,
+    "multiclass.wizard_1_fighter_1_modifier_+1": 14,
+    "no_floor.fighter_10_rolled_7_fixed_6_modifier_+1": 26
+   },
+   "every_class_states_a_die_and_both_amounts": true,
+   "stated": {
+    "dice": {
+     "classes.barbarian": "d12",
+     "classes.bard": "d8",
+     "classes.cleric": "d8",
+     "classes.druid": "d8",
+     "classes.fighter": "d10",
+     "classes.monk": "d8",
+     "classes.paladin": "d10",
+     "classes.ranger": "d10",
+     "classes.rogue": "d8",
+     "classes.sorcerer": "d6",
+     "classes.warlock": "d8",
+     "classes.wizard": "d6"
+    },
+    "fixed": {
+     "classes.barbarian": 7,
+     "classes.bard": 5,
+     "classes.cleric": 5,
+     "classes.druid": 5,
+     "classes.fighter": 6,
+     "classes.monk": 5,
+     "classes.paladin": 6,
+     "classes.ranger": 6,
+     "classes.rogue": 5,
+     "classes.sorcerer": 4,
+     "classes.warlock": 5,
+     "classes.wizard": 4
+    },
+    "increases": [
+     {
+      "amount": 1,
+      "class_key": null,
+      "component_key": "dwarven_toughness",
+      "gained_at_class_level": null,
+      "per": "level_gained",
+      "record_key": "character_origins.dwarf",
+      "source_class": null
+     },
+     {
+      "amount": 1,
+      "class_key": null,
+      "component_key": "dwarven_toughness",
+      "gained_at_class_level": null,
+      "per": "once",
+      "record_key": "character_origins.dwarf",
+      "source_class": null
+     },
+     {
+      "amount": 1,
+      "class_key": "classes.sorcerer",
+      "component_key": "draconic_resilience",
+      "gained_at_class_level": 3,
+      "per": "level_gained",
+      "record_key": "classes.sorcerer.draconic_sorcery.draconic_resilience",
+      "source_class": "classes.sorcerer"
+     },
+     {
+      "amount": 3,
+      "class_key": null,
+      "component_key": "draconic_resilience",
+      "gained_at_class_level": 3,
+      "per": "once",
+      "record_key": "classes.sorcerer.draconic_sorcery.draconic_resilience",
+      "source_class": "classes.sorcerer"
+     }
+    ],
+    "level_1": {
+     "classes.barbarian": 12,
+     "classes.bard": 8,
+     "classes.cleric": 8,
+     "classes.druid": 8,
+     "classes.fighter": 10,
+     "classes.monk": 8,
+     "classes.paladin": 10,
+     "classes.ranger": 10,
+     "classes.rogue": 8,
+     "classes.sorcerer": 6,
+     "classes.warlock": 8,
+     "classes.wizard": 6
+    },
+    "level_1_at": 1,
+    "minimum": 1,
+    "or_fixed_value": true,
+    "per_modifier_point": [
+     1,
+     "constitution"
+    ]
+   }
+  },
+  "malformed_variants": {
+   "barbarian_die_changed_to_d10": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian/core_traits requires fact family 'hit_point_die' read from ['1b44dce7-3c45-59ff-a269-a042e0826857'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian', 'core_traits', '530cb500323dc604']: claim for an undeclared element",
+     "fact ['classes.barbarian', 'core_traits', '672b5bbc8e11b195']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "draconic_per_level_increase_made_once_with_its_class_kept": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience: class_key is stated only with level_gained",
+     "component classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience: class_key is stated only with level_gained"
+    ]
+   },
+   "dwarven_toughness_left_prose_bound_while_holding_its_facts": {
+    "findings": 1,
+    "refused_for": [
+     "component character_origins.dwarf/dwarven_toughness: prose_bound handling with typed facts"
+    ]
+   },
+   "fighter_level_1_row_names_a_species": {
+    "findings": 3,
+    "refused_for": [
+     "component character_creation.create_your_character/hit_points: class_hit_points names character_origins.dwarf, which is not a class record of this draft"
+    ]
+   },
+   "fighter_level_1_row_names_the_wizard_a_second_time": {
+    "findings": 3,
+    "refused_for": [
+     "class_hit_points: 2 facts state the level_1 amount of classes.wizard; a class has at most one"
+    ]
+   },
+   "fighter_states_a_second_die": {
+    "findings": 2,
+    "refused_for": [
+     "record classes.fighter: states 2 hit_point_die facts; a class has at most one"
+    ]
+   },
+   "gain_minimum_of_zero": {
+    "findings": 5,
+    "refused_for": [
+     "component character_creation.level_advancement/hit_points_and_hit_point_dice: minimum_total 0 is below its least source-valid value 1",
+     "component character_creation.level_advancement/hit_points_and_hit_point_dice: minimum_total 0 is below its least source-valid value 1"
+    ]
+   },
+   "gain_rule_stated_a_second_time": {
+    "findings": 2,
+    "refused_for": [
+     "level_hit_point_gain: stated 2 times (['component character_creation.level_advancement/hit_points_and_hit_point_dice', 'component character_creation.multiclassing/hit_points']); a release states it at most once"
+    ]
+   },
+   "multiclass_fact_without_its_claim": {
+    "findings": 2,
+    "refused_for": [
+     "review unit character-creation-foundations/multiclassing: expected rule character_creation.multiclassing/hit_points requires fact family 'multiclass_hit_points' read from ['9a177926-64a3-5567-ac13-a6d244a0296c'], and the component carries no fact of that family read from there",
+     "fact ['character_creation.multiclassing', 'hit_points', '74b7bde1da928b2c']: no provenance to a 5c leaf subspan"
+    ]
+   }
+  },
+  "own_gate_failures": [],
+  "own_gate_passed": true,
+  "payload_hash": "bfa9f2082b2d99ed4781f0c8942f4dd15aa787f9ad3761ec29515af0b6e51d8e",
+  "preview_reconstruction_clean": true,
+  "preview_refused_against_c12_lifted": true,
+  "projection": "9b87c94e-e818-5e4f-9e2a-04f0271c427f",
+  "schema_24_declaration": {
+   "every_new_fact_admitted_under_25": true,
+   "every_new_fact_refused_under_24": true,
+   "preview_declared_at_24_first": [
+    "components[2282].facts[4]: declares schema '5d-representation-schema-24', whose closed union has no 'hit_point_die' family \u2014 that arrived with 5d-representation-schema-25; refusing to read authority the declared contract cannot state",
+    "components[2284].facts[5]: declares schema '5d-representation-schema-24', whose closed union has no 'hit_point_die' family \u2014 that arrived with 5d-representation-schema-25; refusing to read authority the declared contract cannot state"
+   ],
+   "preview_declared_at_24_violations": 73,
+   "preview_declared_at_25_violations": 0,
+   "schema_25_family_facts": 43
+  },
+  "validate_candidate_findings": []
+ },
+ "older_schemas": {
+  "accepted_proposals_declared_schema": {
+   "character-creation-foundations": "5d-representation-schema-16",
+   "character-origins-feats": "5d-representation-schema-21",
+   "classes": "5d-representation-schema-24"
+  },
+  "anchored_schemas_and_their_lift_paths_to_25": {
+   "5d-representation-schema-15": [
+    "5d-lift-schema-15-to-16",
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25"
+   ],
+   "5d-representation-schema-16": [
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25"
+   ],
+   "5d-representation-schema-19": [
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25"
+   ],
+   "5d-representation-schema-20": [
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25"
+   ],
+   "5d-representation-schema-21": [
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25"
+   ],
+   "5d-representation-schema-24": [
+    "5d-lift-schema-24-to-25"
+   ]
+  },
+  "c12_as_committed_is_legal_under_24_and_under_25": true,
+  "c12_lift_ids": [
+   "5d-lift-schema-24-to-25"
+  ],
+  "c12_lifted_representation_unchanged": true,
+  "verify_lift": {
+   "from": [
+    "5d-representation-schema-24",
+    "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"
+   ],
+   "lift_id": "5d-lift-schema-24-to-25",
+   "to": [
+    "5d-representation-schema-25",
+    "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e"
+   ],
+   "verified_collections": [
+    "components",
+    "prose_bindings",
+    "provenance",
+    "records",
+    "references",
+    "relationships"
+   ]
+  }
+ },
+ "oracle_identity": "f3bd8e5ac42bdc5682348cdbc92ac37ee2ffb9f824b674a349724c96e824776c",
+ "owner_decision_2026_12_07": "apply the minimum of 1, after the Constitution modifier, to both rolled and fixed later-level Hit Point gains",
+ "pins": {
+  ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+  ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
+  ".claude/review-notes/issue-5d-character-creation-foundations-remaining-references-PROPOSAL.json": "10d06eacf97d498a56f80f93d6c1627fcd8d4b350a353743c6c64410c381b189",
+  "docs/sources/community/dnd-5e-srd-markdown/character-creation.md": "1c8f477398cc7ca5721542698d67147f303e4dd5a5dacdad7cb7cec1119f7c42",
+  "docs/sources/community/dnd-5e-srd-markdown/character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "review-15d-m1/candidate-c13/c13.json": "d0b0bb4c92f4a20b3b2af350c2b729b75dd95cdefec666cdde5fda2479710221",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c12.json": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8"
+ },
+ "pins_after": true,
+ "preservation": {
+  "acceptance.batches.character-creation-foundations": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.other_batches": 21,
+  "acceptance.batches.other_batches_identical_in_order": true,
+  "acceptance.records.character-creation-foundations": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    152,
+    152
+   ]
+  },
+  "acceptance.records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    172,
+    172
+   ]
+  },
+  "acceptance.records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    1028,
+    1028
+   ]
+  },
+  "acceptance.records.other_batches": 21,
+  "acceptance.records.other_batches_identical_in_order": true,
+  "acceptance.review_unit_records.character-creation-foundations": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    11,
+    11
+   ]
+  },
+  "acceptance.review_unit_records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    33,
+    33
+   ]
+  },
+  "acceptance.review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    36,
+    36
+   ]
+  },
+  "acceptance.review_unit_records.other_batches": 21,
+  "acceptance.review_unit_records.other_batches_identical_in_order": true,
+  "acceptance.schema_anchors.character-creation-foundations": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.order_is_c12s_with_the_touched_moved_last": true,
+  "acceptance.schema_anchors.other_batches": 21,
+  "acceptance.schema_anchors.other_batches_identical_in_order": true,
+  "acceptance.touched_anchors": [
+   {
+    "batch_id": "character-creation-foundations",
+    "proposal_identity": "5caebb52676ff969450c785a9e4120375a9eddc3189e1465d35a15022ef1a5ae",
+    "schema_hash": "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e",
+    "schema_version": "5d-representation-schema-25"
+   },
+   {
+    "batch_id": "character-origins-feats",
+    "proposal_identity": "236f1cb75e2a44f8075718586425cf60bc380903d0ffc5b8f8feabc5aba14150",
+    "schema_hash": "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e",
+    "schema_version": "5d-representation-schema-25"
+   },
+   {
+    "batch_id": "classes",
+    "proposal_identity": "8755d637d7cd3faae5c6e09d642b4b3e22f0e70c07c73fc4026b500a3ea3225b",
+    "schema_hash": "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e",
+    "schema_version": "5d-representation-schema-25"
+   }
+  ],
+  "file.acceptance_keys_differing": [
+   "batches",
+   "lifts",
+   "records",
+   "review_unit_records",
+   "schema_anchors"
+  ],
+  "file.components.a_dropped_fact_is_detected": true,
+  "file.components.changed": [
+   "character_creation.create_your_character/hit_points",
+   "character_creation.level_advancement/ability_modifiers",
+   "character_creation.level_advancement/hit_points_and_hit_point_dice",
+   "character_creation.multiclassing/hit_points",
+   "character_origins.dwarf/dwarven_toughness",
+   "classes.barbarian/core_traits",
+   "classes.bard/core_traits",
+   "classes.cleric/core_traits",
+   "classes.druid/core_traits",
+   "classes.fighter/core_traits",
+   "classes.monk/core_traits",
+   "classes.paladin/core_traits",
+   "classes.ranger/core_traits",
+   "classes.rogue/core_traits",
+   "classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience",
+   "classes.sorcerer/core_traits",
+   "classes.warlock/core_traits",
+   "classes.wizard/core_traits"
+  ],
+  "file.components.changed_are_exactly_the_candidate_components": true,
+  "file.components.count_before_after": [
+   3956,
+   3956
+  ],
+  "file.components.each_changed_only_by_its_candidate_facts": true,
+  "file.components.facts_before_after": [
+   9216,
+   9259
+  ],
+  "file.components.handling_changes": [
+   [
+    "character_creation.create_your_character/hit_points",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_creation.level_advancement/ability_modifiers",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_creation.level_advancement/hit_points_and_hit_point_dice",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_creation.multiclassing/hit_points",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.dwarf/dwarven_toughness",
+    "prose_bound",
+    "mixed"
+   ]
+  ],
+  "file.components.handling_changes_are_the_candidates": true,
+  "file.lift_verified_collections": [
+   "components",
+   "prose_bindings",
+   "provenance",
+   "records",
+   "references",
+   "relationships"
+  ],
+  "file.lifts_are_c12s_plus_exactly_24_to_25": true,
+  "file.obligations.changed_only_on_candidate_records": true,
+  "file.obligations.changed_records": [
+   "character_creation.create_your_character",
+   "character_creation.level_advancement",
+   "character_creation.multiclassing",
+   "character_origins.dwarf",
+   "classes.barbarian",
+   "classes.bard",
+   "classes.cleric",
+   "classes.druid",
+   "classes.fighter",
+   "classes.monk",
+   "classes.paladin",
+   "classes.ranger",
+   "classes.rogue",
+   "classes.sorcerer",
+   "classes.sorcerer.draconic_sorcery.draconic_resilience",
+   "classes.warlock",
+   "classes.wizard"
+  ],
+  "file.provenance.added": 43,
+  "file.provenance.added_is_one_contextual_claim_per_candidate_fact": true,
+  "file.provenance.count_before_after": [
+   51964,
+   52007
+  ],
+  "file.provenance.removed": 0,
+  "file.representation_keys_differing": [
+   "components",
+   "provenance"
+  ],
+  "file.representation_schema": {
+   "hash": "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e",
+   "version": "5d-representation-schema-25"
+  },
+  "file.representation_schema_is_schema_25": true,
+  "file.review_units.changed": [
+   "character-creation-foundations/create_your_character",
+   "character-creation-foundations/level_advancement",
+   "character-creation-foundations/multiclassing",
+   "character-origins-feats/dwarf",
+   "classes/barbarian",
+   "classes/bard",
+   "classes/cleric",
+   "classes/draconic_sorcery",
+   "classes/druid",
+   "classes/fighter",
+   "classes/monk",
+   "classes/paladin",
+   "classes/ranger",
+   "classes/rogue",
+   "classes/sorcerer",
+   "classes/warlock",
+   "classes/wizard"
+  ],
+  "file.review_units.changed_only_by_added_rules": true,
+  "file.review_units.rules_added": 19,
+  "file.review_units.rules_added_are_one_per_component_family_and_span": true,
+  "file.top_level_keys_differing": [
+   "acceptance",
+   "obligations",
+   "representation",
+   "representation_schema",
+   "review_units"
+  ],
+  "representation.components.removed_added": [
+   18,
+   18
+  ],
+  "representation.new_family_facts_after": {
+   "class_hit_points": 24,
+   "hit_point_die": 12,
+   "hit_point_maximum_increase": 5,
+   "level_hit_point_gain": 1,
+   "multiclass_hit_points": 1
+  },
+  "representation.new_family_facts_before": 0,
+  "representation.new_family_facts_equal_the_candidate": true,
+  "representation.prose_bindings.removed_added": [
+   0,
+   0
+  ],
+  "representation.provenance.removed_added": [
+   0,
+   43
+  ],
+  "representation.records.removed_added": [
+   0,
+   0
+  ],
+  "representation.references.removed_added": [
+   0,
+   0
+  ],
+  "representation.relationships.removed_added": [
+   0,
+   0
+  ]
+ },
+ "preview_bytes": 45586346,
+ "preview_file": "srd-5-2-1-corpus-8781d4e0-a3b-c13-PREVIEW.json",
+ "preview_sha256": "ceea2a2cddaad69fd4a2ecc1db249694885d65b24714a2f2cc3b8e699f9acd7e",
+ "private_inputs": {
+  "accepted_proposals": {
+   "character-creation-foundations": {
+    "file": ".claude/review-notes/issue-5d-character-creation-foundations-remaining-references-PROPOSAL.json (committed; rebound)",
+    "proposal_identity": "0d7648019d7d51d72fc50ea7a98709bd81561e8d68a4297dfeadf44358e5c2c9",
+    "rendered_sha256": "10d06eacf97d498a56f80f93d6c1627fcd8d4b350a353743c6c64410c381b189"
+   },
+   "character-origins-feats": {
+    "file": "character-origins-feats-C8-PROPOSAL.json",
+    "proposal_identity": "301572d46bc655125bc45ad8d08b53d044c0d28014c2ea0340bedd08d2a20f5f",
+    "rendered_sha256": "9705cf1d223db4395311f23215bd12e451a1115a65b1ee6b3aa8bcd88674f1fe"
+   },
+   "classes": {
+    "file": "classes-C11-PROPOSAL.json",
+    "proposal_identity": "ad670f974e94dd70432c995972113606a43e6a988587231791a7a8efe6d4cf16",
+    "rendered_sha256": "771948ad990807671777c9690d9dcb93b494018e5812cf44b6114507028b6637"
+   }
+  },
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
+ },
+ "schema": [
+  "5d-representation-schema-25",
+  "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e"
+ ],
+ "selection": {
+  "c12": {
+   "certify": {
+    "begin_turn": "certified",
+    "close_door": "certified",
+    "contest": "missing_authority",
+    "creature_attack": "certified",
+    "creature_move": "certified",
+    "creature_save_effect": "certified",
+    "creature_species": "certified",
+    "death_saving_throw": "certified",
+    "decline_reaction": "certified",
+    "difficulty_check": "certified",
+    "end_encounter": "certified",
+    "end_turn": "certified",
+    "fixed_dc_check": "certified",
+    "initiative": "certified",
+    "join_encounter": "certified",
+    "knockout_recovery": "certified",
+    "leave_encounter": "certified",
+    "ready": "certified",
+    "stabilize": "certified",
+    "stable_recovery": "certified",
+    "start_encounter": "certified",
+    "tool_check": "certified",
+    "weapon_attack": "certified"
+   },
+   "equals_certified_release": true,
+   "projection": "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6"
+  },
+  "c12_is_the_only_unsuperseded_claimant": true,
+  "c12_not_superseded": true,
+  "certified_release": [
+   "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+   "5.2.1-corpus.8781d4e0-a3b",
+   "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6"
+  ],
+  "governing_components": {
+   "begin_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "close_door": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "contest": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_move": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_save_effect": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_species": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "death_saving_throw": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "decline_reaction": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "difficulty_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "fixed_dc_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "initiative": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "join_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "knockout_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "leave_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "ready": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stabilize": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stable_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "start_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "tool_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "weapon_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   }
+  },
+  "governing_sets_moved": [],
+  "preview": {
+   "certify": {
+    "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
+    "contest": "incompatible_certification",
+    "creature_attack": "incompatible_certification",
+    "creature_move": "incompatible_certification",
+    "creature_save_effect": "incompatible_certification",
+    "creature_species": "incompatible_certification",
+    "death_saving_throw": "incompatible_certification",
+    "decline_reaction": "incompatible_certification",
+    "difficulty_check": "incompatible_certification",
+    "end_encounter": "incompatible_certification",
+    "end_turn": "incompatible_certification",
+    "fixed_dc_check": "incompatible_certification",
+    "initiative": "incompatible_certification",
+    "join_encounter": "incompatible_certification",
+    "knockout_recovery": "incompatible_certification",
+    "leave_encounter": "incompatible_certification",
+    "ready": "incompatible_certification",
+    "stabilize": "incompatible_certification",
+    "stable_recovery": "incompatible_certification",
+    "start_encounter": "incompatible_certification",
+    "tool_check": "incompatible_certification",
+    "weapon_attack": "incompatible_certification"
+   },
+   "equals_certified_release": false,
+   "projection": "9b87c94e-e818-5e4f-9e2a-04f0271c427f"
+  },
+  "preview_not_in_committed_oracles": true,
+  "records_with_changed_components": [
+   "character_creation.create_your_character",
+   "character_creation.level_advancement",
+   "character_creation.multiclassing",
+   "character_origins.dwarf",
+   "classes.barbarian",
+   "classes.bard",
+   "classes.cleric",
+   "classes.druid",
+   "classes.fighter",
+   "classes.monk",
+   "classes.paladin",
+   "classes.ranger",
+   "classes.rogue",
+   "classes.sorcerer",
+   "classes.sorcerer.draconic_sorcery.draconic_resilience",
+   "classes.warlock",
+   "classes.wizard"
+  ],
+  "selected_declares_schema_24_under_the_schema_25_build": true,
+  "selected_is_accepted_c12_byte_for_byte": true,
+  "selected_oracle_identity": "11a613a5e846bcc18ec3f2259986db872123e71363731f1d5d1e949bcc92f444",
+  "selector_files_sha256": {
+   "MANIFEST.in": "419da0fe8700c6335c63a6a79dc3144c1a9c935735f0c1719c992e6292f24944",
+   "pyproject.toml": "5a726d5fd0313d6af564b7c79c8cb1cc4d9917ddcf0c0e12613e2d9fd7cdf4ab",
+   "src/afterworlds/ingestion/mechanical/oracle.py": "884e4d14be96eac0a13e2500b9ac9eb3cadeeada6de4127be910660266ace3fa",
+   "src/afterworlds/pipeline/rpg/capability.py": "b0499f158bffd69f6f5694c7cefdb47c5a787fc8bc963ef9abb3e8eddca5d17d"
+  }
+ },
+ "selector_files_unchanged_by_run": true,
+ "simulated_evidence": {
+  "accepted_at": "2026-12-07T00:00:00Z",
+  "reviewer": "SIMULATION - not an Owner approval",
+  "rule": "SIMULATION ONLY - CRD Issue 15d C13 native preview; not an Owner acceptance or authorization"
+ },
+ "sweep": {
+  "class_hit_points_lines": [
+   "character-creation.md:608",
+   "character-creation.md:612",
+   "character-creation.md:616",
+   "character-creation.md:620",
+   "character-creation.md:789",
+   "character-creation.md:793",
+   "character-creation.md:797",
+   "character-creation.md:801"
+  ],
+  "class_hit_points_lines_equal_the_candidates": true,
+  "every_maximum_clause_is_typed_or_listed_as_left_prose": true,
+  "hit_point_die_lines": [
+   "classes.md:15",
+   "classes.md:1724",
+   "classes.md:2990",
+   "classes.md:385",
+   "classes.md:4516",
+   "classes.md:4833",
+   "classes.md:5227",
+   "classes.md:6006",
+   "classes.md:6778",
+   "classes.md:7108",
+   "classes.md:8637",
+   "classes.md:9745"
+  ],
+  "hit_point_die_lines_equal_the_candidates": true,
+  "increase_lines_are_the_typed_maximum_clauses": true,
+  "level_hit_point_gain_lines": [
+   "character-creation.md:775"
+  ],
+  "level_hit_point_gain_lines_equal_the_candidates": true,
+  "maximum_clauses": 37,
+  "maximum_clauses_left_prose": 33,
+  "maximum_clauses_typed": [
+   "character-creation.md:775",
+   "character-creation.md:810",
+   "character-origins.md:174",
+   "classes.md:8570"
+  ],
+  "multiclass_hit_points_lines": [
+   "character-creation.md:899"
+  ],
+  "multiclass_hit_points_lines_equal_the_candidates": true
+ },
+ "touched_batches": [
+  "character-creation-foundations",
+  "character-origins-feats",
+  "classes"
+ ]
+}

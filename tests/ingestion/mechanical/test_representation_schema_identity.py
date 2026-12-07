@@ -621,7 +621,12 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: created_creature_turn families and the CreatedCreatureTurn vocabulary of
 #: raw candidate C11 (CRD Issue 15d, preview only). Schema 23
 #: (``SCHEMA_23_HASH``) stays its historical anchor in ``schema_lift``.
-EXPECTED_SCHEMA_HASH = "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 25 the same way: the five Hit Point maximum families
+#: and their three vocabularies of raw candidate C13 (CRD Issue 15d, preview
+#: only). Schema 24 (``SCHEMA_24_HASH``) stays its historical anchor in
+#: ``schema_lift``.
+EXPECTED_SCHEMA_HASH = "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:
