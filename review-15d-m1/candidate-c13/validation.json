@@ -1,0 +1,85 @@
+{
+ "c13_sha256": "d0b0bb4c92f4a20b3b2af350c2b729b75dd95cdefec666cdde5fda2479710221",
+ "candidate_id": "15d-C13-character-hit-points",
+ "classes": {
+  "classes.barbarian": {
+   "die": "d12",
+   "fixed": 7,
+   "level_1": 12
+  },
+  "classes.bard": {
+   "die": "d8",
+   "fixed": 5,
+   "level_1": 8
+  },
+  "classes.cleric": {
+   "die": "d8",
+   "fixed": 5,
+   "level_1": 8
+  },
+  "classes.druid": {
+   "die": "d8",
+   "fixed": 5,
+   "level_1": 8
+  },
+  "classes.fighter": {
+   "die": "d10",
+   "fixed": 6,
+   "level_1": 10
+  },
+  "classes.monk": {
+   "die": "d8",
+   "fixed": 5,
+   "level_1": 8
+  },
+  "classes.paladin": {
+   "die": "d10",
+   "fixed": 6,
+   "level_1": 10
+  },
+  "classes.ranger": {
+   "die": "d10",
+   "fixed": 6,
+   "level_1": 10
+  },
+  "classes.rogue": {
+   "die": "d8",
+   "fixed": 5,
+   "level_1": 8
+  },
+  "classes.sorcerer": {
+   "die": "d6",
+   "fixed": 4,
+   "level_1": 6
+  },
+  "classes.warlock": {
+   "die": "d8",
+   "fixed": 5,
+   "level_1": 8
+  },
+  "classes.wizard": {
+   "die": "d6",
+   "fixed": 4,
+   "level_1": 6
+  }
+ },
+ "components": 18,
+ "facts": {
+  "class_hit_points": 24,
+  "hit_point_die": 12,
+  "hit_point_maximum_increase": 5,
+  "level_hit_point_gain": 1,
+  "multiclass_hit_points": 1
+ },
+ "handling_moves": 5,
+ "observed": {
+  "fixed_equals_half_faces_plus_one": true,
+  "level_1_equals_die_faces": true
+ },
+ "result": "all checks passed",
+ "sweep": {
+  "clauses": 37,
+  "left_prose_bound": 33,
+  "typed": 4
+ }
+}

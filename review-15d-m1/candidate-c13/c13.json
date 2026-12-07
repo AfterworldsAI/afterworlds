@@ -1,0 +1,962 @@
+{
+ "anchored_successor_sha256": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8",
+ "baseline": {
+  "adapter": "15b-d20-10",
+  "code_revision": "853e00ae5f067316ccfb886584ebaa1e74e679a8",
+  "manifest": "15b-manifest-10",
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c12.json",
+  "projection": "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-24",
+  "successor": "C12"
+ },
+ "candidate_id": "15d-C13-character-hit-points",
+ "facts": [
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d12",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.barbarian",
+   "source": {
+    "clause": "D12 per Barbarian level",
+    "file": "classes.md",
+    "line": 15,
+    "quote": "      <td>D12 per Barbarian level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d8",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.bard",
+   "source": {
+    "clause": "D8 per Bard level",
+    "file": "classes.md",
+    "line": 385,
+    "quote": "      <td>D8 per Bard level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d8",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.cleric",
+   "source": {
+    "clause": "D8 per Cleric level",
+    "file": "classes.md",
+    "line": 1724,
+    "quote": "      <td>D8 per Cleric level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d8",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.druid",
+   "source": {
+    "clause": "D8 per Druid level",
+    "file": "classes.md",
+    "line": 2990,
+    "quote": "      <td>D8 per Druid level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d10",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.fighter",
+   "source": {
+    "clause": "D10 per Fighter level",
+    "file": "classes.md",
+    "line": 4516,
+    "quote": "      <td>D10 per Fighter level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d8",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.monk",
+   "source": {
+    "clause": "D8 per Monk level",
+    "file": "classes.md",
+    "line": 4833,
+    "quote": "      <td>D8 per Monk level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d10",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.paladin",
+   "source": {
+    "clause": "D10 per Paladin level",
+    "file": "classes.md",
+    "line": 5227,
+    "quote": "      <td>D10 per Paladin level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d10",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.ranger",
+   "source": {
+    "clause": "D10 per Ranger level",
+    "file": "classes.md",
+    "line": 6006,
+    "quote": "      <td>D10 per Ranger level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d8",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.rogue",
+   "source": {
+    "clause": "D8 per Rogue level",
+    "file": "classes.md",
+    "line": 6778,
+    "quote": "      <td>D8 per Rogue level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d6",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.sorcerer",
+   "source": {
+    "clause": "D6 per Sorcerer level",
+    "file": "classes.md",
+    "line": 7108,
+    "quote": "      <td>D6 per Sorcerer level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d8",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.warlock",
+   "source": {
+    "clause": "D8 per Warlock level",
+    "file": "classes.md",
+    "line": 8637,
+    "quote": "      <td>D8 per Warlock level</td>"
+   }
+  },
+  {
+   "component_key": "core_traits",
+   "fact": {
+    "die": "d6",
+    "family": "hit_point_die"
+   },
+   "record_key": "classes.wizard",
+   "source": {
+    "clause": "D6 per Wizard level",
+    "file": "classes.md",
+    "line": 9745,
+    "quote": "      <td>D6 per Wizard level</td>"
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 12,
+    "class_key": "classes.barbarian",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "12 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 608,
+    "quote": "      <td>12 + Con. modifier</td>",
+    "row": {
+     "line": 607,
+     "quote": "      <td>Barbarian</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 10,
+    "class_key": "classes.fighter",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "10 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 612,
+    "quote": "      <td>10 + Con. modifier</td>",
+    "row": {
+     "line": 611,
+     "quote": "      <td>Fighter, Paladin, or Ranger</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 10,
+    "class_key": "classes.paladin",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "10 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 612,
+    "quote": "      <td>10 + Con. modifier</td>",
+    "row": {
+     "line": 611,
+     "quote": "      <td>Fighter, Paladin, or Ranger</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 10,
+    "class_key": "classes.ranger",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "10 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 612,
+    "quote": "      <td>10 + Con. modifier</td>",
+    "row": {
+     "line": 611,
+     "quote": "      <td>Fighter, Paladin, or Ranger</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 8,
+    "class_key": "classes.bard",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "8 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 616,
+    "quote": "      <td>8 + Con. modifier</td>",
+    "row": {
+     "line": 615,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 8,
+    "class_key": "classes.cleric",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "8 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 616,
+    "quote": "      <td>8 + Con. modifier</td>",
+    "row": {
+     "line": 615,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 8,
+    "class_key": "classes.druid",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "8 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 616,
+    "quote": "      <td>8 + Con. modifier</td>",
+    "row": {
+     "line": 615,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 8,
+    "class_key": "classes.monk",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "8 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 616,
+    "quote": "      <td>8 + Con. modifier</td>",
+    "row": {
+     "line": 615,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 8,
+    "class_key": "classes.rogue",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "8 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 616,
+    "quote": "      <td>8 + Con. modifier</td>",
+    "row": {
+     "line": 615,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 8,
+    "class_key": "classes.warlock",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "8 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 616,
+    "quote": "      <td>8 + Con. modifier</td>",
+    "row": {
+     "line": 615,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 6,
+    "class_key": "classes.sorcerer",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "6 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 620,
+    "quote": "      <td>6 + Con. modifier</td>",
+    "row": {
+     "line": 619,
+     "quote": "      <td>Sorcerer or Wizard</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "base": 6,
+    "class_key": "classes.wizard",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_1"
+   },
+   "record_key": "character_creation.create_your_character",
+   "source": {
+    "clause": "6 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 620,
+    "quote": "      <td>6 + Con. modifier</td>",
+    "row": {
+     "line": 619,
+     "quote": "      <td>Sorcerer or Wizard</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "family": "level_hit_point_gain",
+    "minimum_total": 1,
+    "or_fixed_value": true,
+    "plus_modifier": "constitution",
+    "roll": "class_hit_point_die"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "Roll that die, add your Constitution modifier to the roll, and add the total (minimum of 1) to your Hit Point maximum. Instead of rolling, you can use the fixed value shown in the Fixed Hit Points by Class table.",
+    "file": "character-creation.md",
+    "line": 775,
+    "quote": "**2: Adjust Hit Points and Hit Point Dice.** Each time you gain a level, you gain an additional Hit Die. Roll that die, add your Constitution modifier to the roll, and add the total (minimum of 1) to your Hit Point maximum. Instead of rolling, you can use the fixed value shown in the Fixed Hit Points by Class table."
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 7,
+    "class_key": "classes.barbarian",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "7 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 789,
+    "quote": "      <td>7 + Con. modifier</td>",
+    "row": {
+     "line": 788,
+     "quote": "      <td>Barbarian</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 6,
+    "class_key": "classes.fighter",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "6 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 793,
+    "quote": "      <td>6 + Con. modifier</td>",
+    "row": {
+     "line": 792,
+     "quote": "      <td>Fighter, Paladin, or Ranger</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 6,
+    "class_key": "classes.paladin",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "6 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 793,
+    "quote": "      <td>6 + Con. modifier</td>",
+    "row": {
+     "line": 792,
+     "quote": "      <td>Fighter, Paladin, or Ranger</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 6,
+    "class_key": "classes.ranger",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "6 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 793,
+    "quote": "      <td>6 + Con. modifier</td>",
+    "row": {
+     "line": 792,
+     "quote": "      <td>Fighter, Paladin, or Ranger</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 5,
+    "class_key": "classes.bard",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "5 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 797,
+    "quote": "      <td>5 + Con. modifier</td>",
+    "row": {
+     "line": 796,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 5,
+    "class_key": "classes.cleric",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "5 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 797,
+    "quote": "      <td>5 + Con. modifier</td>",
+    "row": {
+     "line": 796,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 5,
+    "class_key": "classes.druid",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "5 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 797,
+    "quote": "      <td>5 + Con. modifier</td>",
+    "row": {
+     "line": 796,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 5,
+    "class_key": "classes.monk",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "5 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 797,
+    "quote": "      <td>5 + Con. modifier</td>",
+    "row": {
+     "line": 796,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 5,
+    "class_key": "classes.rogue",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "5 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 797,
+    "quote": "      <td>5 + Con. modifier</td>",
+    "row": {
+     "line": 796,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 5,
+    "class_key": "classes.warlock",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "5 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 797,
+    "quote": "      <td>5 + Con. modifier</td>",
+    "row": {
+     "line": 796,
+     "quote": "      <td>Bard, Cleric, Druid, Monk, Rogue, or Warlock</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 4,
+    "class_key": "classes.sorcerer",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "4 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 801,
+    "quote": "      <td>4 + Con. modifier</td>",
+    "row": {
+     "line": 800,
+     "quote": "      <td>Sorcerer or Wizard</td>"
+    }
+   }
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "fact": {
+    "base": 4,
+    "class_key": "classes.wizard",
+    "family": "class_hit_points",
+    "plus_modifier": "constitution",
+    "when": "level_gained_fixed"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "4 + Con. modifier",
+    "file": "character-creation.md",
+    "line": 801,
+    "quote": "      <td>4 + Con. modifier</td>",
+    "row": {
+     "line": 800,
+     "quote": "      <td>Sorcerer or Wizard</td>"
+    }
+   }
+  },
+  {
+   "component_key": "ability_modifiers",
+   "fact": {
+    "amount": 1,
+    "class_key": null,
+    "family": "hit_point_maximum_increase",
+    "modifier": "constitution",
+    "per": "level_attained_per_modifier_point"
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "clause": "When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained.",
+    "file": "character-creation.md",
+    "line": 810,
+    "quote": "**5: Adjust Ability Modifiers.** If you choose a feat that increases one or more of your ability scores, your ability modifier also changes if the new score is an even number. When that happens, adjust all the numbers on your character sheet that use that ability modifier. When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained. For example, if a character reaches level 8 and increases their Constitution score from 17 to 18, the Constitution modifier increases to +4. The character's Hit Point maximum then increases by 8, in addition to the Hit Points gained for reaching level 8."
+   }
+  },
+  {
+   "component_key": "hit_points",
+   "fact": {
+    "family": "multiclass_hit_points",
+    "level_1_hit_points_at_character_level": 1
+   },
+   "record_key": "character_creation.multiclassing",
+   "source": {
+    "clause": "You gain the level 1 Hit Points for a class only when your total character level is 1.",
+    "file": "character-creation.md",
+    "line": 899,
+    "quote": "You gain the Hit Points from your new class as described for levels after 1. You gain the level 1 Hit Points for a class only when your total character level is 1."
+   }
+  },
+  {
+   "component_key": "dwarven_toughness",
+   "fact": {
+    "amount": 1,
+    "class_key": null,
+    "family": "hit_point_maximum_increase",
+    "modifier": null,
+    "per": "once"
+   },
+   "record_key": "character_origins.dwarf",
+   "source": {
+    "clause": "Your Hit Point maximum increases by 1",
+    "file": "character-origins.md",
+    "line": 174,
+    "quote": "_Dwarven Toughness._ Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level."
+   }
+  },
+  {
+   "component_key": "dwarven_toughness",
+   "fact": {
+    "amount": 1,
+    "class_key": null,
+    "family": "hit_point_maximum_increase",
+    "modifier": null,
+    "per": "level_gained"
+   },
+   "record_key": "character_origins.dwarf",
+   "source": {
+    "clause": "it increases by 1 again whenever you gain a level",
+    "file": "character-origins.md",
+    "line": 174,
+    "quote": "_Dwarven Toughness._ Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level."
+   }
+  },
+  {
+   "component_key": "draconic_resilience",
+   "fact": {
+    "amount": 3,
+    "class_key": null,
+    "family": "hit_point_maximum_increase",
+    "modifier": null,
+    "per": "once"
+   },
+   "record_key": "classes.sorcerer.draconic_sorcery.draconic_resilience",
+   "source": {
+    "clause": "Your Hit Point maximum increases by 3",
+    "file": "classes.md",
+    "line": 8570,
+    "quote": "The magic in your body manifests physical traits of your draconic gift. Your Hit Point maximum increases by 3, and it increases by 1 whenever you gain another Sorcerer level."
+   }
+  },
+  {
+   "component_key": "draconic_resilience",
+   "fact": {
+    "amount": 1,
+    "class_key": "classes.sorcerer",
+    "family": "hit_point_maximum_increase",
+    "modifier": null,
+    "per": "level_gained"
+   },
+   "record_key": "classes.sorcerer.draconic_sorcery.draconic_resilience",
+   "source": {
+    "clause": "it increases by 1 whenever you gain another Sorcerer level",
+    "file": "classes.md",
+    "line": 8570,
+    "quote": "The magic in your body manifests physical traits of your draconic gift. Your Hit Point maximum increases by 3, and it increases by 1 whenever you gain another Sorcerer level."
+   }
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "hit_points",
+   "from": "prose_bound",
+   "record_key": "character_creation.create_your_character",
+   "to": "mixed"
+  },
+  {
+   "component_key": "ability_modifiers",
+   "from": "prose_bound",
+   "record_key": "character_creation.level_advancement",
+   "to": "mixed"
+  },
+  {
+   "component_key": "hit_points_and_hit_point_dice",
+   "from": "prose_bound",
+   "record_key": "character_creation.level_advancement",
+   "to": "mixed"
+  },
+  {
+   "component_key": "hit_points",
+   "from": "prose_bound",
+   "record_key": "character_creation.multiclassing",
+   "to": "mixed"
+  },
+  {
+   "component_key": "dwarven_toughness",
+   "from": "prose_bound",
+   "record_key": "character_origins.dwarf",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "character-creation.md",
+   "lines": [
+    594,
+    602
+   ],
+   "why": "the sentence and header that introduce the Level 1 Hit Points by Class table; the table's rows are typed"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [
+    1175
+   ],
+   "why": "an increase that holds only while attuned to one magic weapon (1 per level attained); whether an attunement increase belongs in the stored maximum is an Owner question (DECISION-EVIDENCE D5)"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [
+    114,
+    2954
+   ],
+   "why": "a GameMaster-discretion example of mixed potions, and a created creature's Hit Points; neither states a character's maximum"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    2968
+   ],
+   "why": "a healing cap that reads the maximum; it does not set it"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    3801,
+    4935,
+    11948,
+    12032,
+    12242,
+    12729,
+    15893,
+    16822,
+    17616,
+    17716,
+    18913,
+    19246
+   ],
+   "why": "creature effects that reduce a target's maximum; state keeps a reduction apart from the stored maximum (maximum_reduction)"
+  },
+  {
+   "file": "spells.md",
+   "lines": [
+    297,
+    548,
+    675,
+    2936,
+    3076,
+    3155,
+    5007
+   ],
+   "why": "spell effects: an increase or reduction for a duration, a protection or removal of a reduction, or another subject's Hit Points"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    1142,
+    1205,
+    1217,
+    1219,
+    1239
+   ],
+   "why": "rules that define, bound or read the maximum (healing cap, death thresholds); they do not set a character's maximum"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    887,
+    891,
+    1035
+   ],
+   "why": "glossary entries that define or read the maximum, and a Long Rest returning a reduced maximum to normal"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "file": "character-creation.md",
+   "lines": [
+    627,
+    775,
+    901
+   ],
+   "what": "the number and pooling of Hit Point Dice",
+   "why": "this candidate types each class's die size only; how many Hit Dice a character has and how a multiclass character pools them stays prose"
+  },
+  {
+   "what": "the level at which a subclass feature is gained",
+   "why": "already typed where the accepted package states it (progression_entry); nothing is added here"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/character-creation.md": "1c8f477398cc7ca5721542698d67147f303e4dd5a5dacdad7cb7cec1119f7c42",
+  "docs/sources/community/dnd-5e-srd-markdown/character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c12.json": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8"
+ },
+ "readings_to_check": {
+  "class_key": "Both tables name classes by their printed names (\"Fighter, Paladin, or Ranger\"). Each fact names the accepted class record, one fact per class, so a row of three classes is three facts quoting the same row.",
+  "constitution_decrease": "The source states what happens when the Constitution modifier increases by 1. It states nothing for a decrease, and none is typed.",
+  "draconic_resilience": "\"increases by 3, and it increases by 1 whenever you gain another Sorcerer level\" is two facts: 3 once, and 1 per Sorcerer level gained after the feature. At Sorcerer level L, with the feature gained at level g, the total is 3 + (L - g).",
+  "dwarven_toughness": "\"increases by 1, and it increases by 1 again whenever you gain a level\" is two facts: 1 once, and 1 per level gained in any class. At character level N the total is N.",
+  "fixed_value_and_minimum": "\"(minimum of 1)\" is printed beside the rolled total. The fixed value is read as standing in for the die roll, so the Constitution modifier and the minimum apply to it in the same way (4 + a modifier of -5 is 1, not -1).",
+  "level_1_has_no_minimum": "The Level 1 table states no minimum and none is typed; its lowest printed case (6 with a modifier of -5) is 1.",
+  "minimum_and_a_later_modifier_increase": "A level whose roll plus modifier was raised to the minimum of 1 keeps that 1, and a later Constitution modifier increase adds 1 per level on top. The maximum can therefore depend on what the modifier was when a level was gained, which the package does not record and state does not hold."
+ },
+ "schema_delta": {
+  "new_families": [
+   "class_hit_points",
+   "hit_point_die",
+   "hit_point_maximum_increase",
+   "level_hit_point_gain",
+   "multiclass_hit_points"
+  ],
+  "plan": "schema-25-delta.md",
+  "to": "5d-representation-schema-25"
+ },
+ "status": "RAW CANDIDATE: not accepted, minted, recorded or published"
+}

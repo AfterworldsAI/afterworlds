@@ -1,0 +1,65 @@
+{
+ "left_prose_bound": [
+  {
+   "file": "character-creation.md",
+   "lines": [594, 602],
+   "why": "the sentence and header that introduce the Level 1 Hit Points by Class table; the table's rows are typed"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [1175],
+   "why": "an increase that holds only while attuned to one magic weapon (1 per level attained); whether an attunement increase belongs in the stored maximum is an Owner question (DECISION-EVIDENCE D5)"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [114, 2954],
+   "why": "a GameMaster-discretion example of mixed potions, and a created creature's Hit Points; neither states a character's maximum"
+  },
+  {
+   "file": "classes.md",
+   "lines": [2968],
+   "why": "a healing cap that reads the maximum; it does not set it"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [3801, 4935, 11948, 12032, 12242, 12729, 15893, 16822, 17616, 17716, 18913, 19246],
+   "why": "creature effects that reduce a target's maximum; state keeps a reduction apart from the stored maximum (maximum_reduction)"
+  },
+  {
+   "file": "spells.md",
+   "lines": [297, 548, 675, 2936, 3076, 3155, 5007],
+   "why": "spell effects: an increase or reduction for a duration, a protection or removal of a reduction, or another subject's Hit Points"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [1142, 1205, 1217, 1219, 1239],
+   "why": "rules that define, bound or read the maximum (healing cap, death thresholds); they do not set a character's maximum"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [887, 891, 1035],
+   "why": "glossary entries that define or read the maximum, and a Long Rest returning a reduced maximum to normal"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "the number and pooling of Hit Point Dice",
+   "file": "character-creation.md",
+   "lines": [627, 775, 901],
+   "why": "this candidate types each class's die size only; how many Hit Dice a character has and how a multiclass character pools them stays prose"
+  },
+  {
+   "what": "the level at which a subclass feature is gained",
+   "why": "already typed where the accepted package states it (progression_entry); nothing is added here"
+  }
+ ],
+ "readings_to_check": {
+  "class_key": "Both tables name classes by their printed names (\"Fighter, Paladin, or Ranger\"). Each fact names the accepted class record, one fact per class, so a row of three classes is three facts quoting the same row.",
+  "constitution_decrease": "The source states what happens when the Constitution modifier increases by 1. It states nothing for a decrease, and none is typed.",
+  "draconic_resilience": "\"increases by 3, and it increases by 1 whenever you gain another Sorcerer level\" is two facts: 3 once, and 1 per Sorcerer level gained after the feature. At Sorcerer level L, with the feature gained at level g, the total is 3 + (L - g).",
+  "dwarven_toughness": "\"increases by 1, and it increases by 1 again whenever you gain a level\" is two facts: 1 once, and 1 per level gained in any class. At character level N the total is N.",
+  "fixed_value_and_minimum": "\"(minimum of 1)\" is printed beside the rolled total. The fixed value is read as standing in for the die roll, so the Constitution modifier and the minimum apply to it in the same way (4 + a modifier of -5 is 1, not -1).",
+  "level_1_has_no_minimum": "The Level 1 table states no minimum and none is typed; its lowest printed case (6 with a modifier of -5) is 1.",
+  "minimum_and_a_later_modifier_increase": "A level whose roll plus modifier was raised to the minimum of 1 keeps that 1, and a later Constitution modifier increase adds 1 per level on top. The maximum can therefore depend on what the modifier was when a level was gained, which the package does not record and state does not hold."
+ }
+}

@@ -70,6 +70,11 @@ Families follow the supporting source inventory's coverage routes F1–F20. Rout
 
 Drift and boundaries are stated explicitly below.
 
+### Hit Point evidence (CRD Issue 15d)
+
+- CRD Issue 15d adds one optional state family, `hit_point_gains` (how each recorded level's Hit Points were gained), and one failure code, `missing_authority`. No migration: the state is a JSON document and an absent value loads as before.
+- `validate_character`, readiness and the character families are unchanged, so no existing sheet stops playing. Hit Point legality is judged above the 2b service (`services/rpg_sheet.py`, `rpg_setup`); see `issue-15d-srd-playability.md`, "Sheet legality: Hit Point maximum".
+
 ### Authority and bindings
 
 - **Same-release oracle succession.**
