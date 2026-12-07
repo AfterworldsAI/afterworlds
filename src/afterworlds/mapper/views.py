@@ -27,7 +27,13 @@ from afterworlds.mapper.geometry import (
     sight_line,
     visible_squares,
 )
-from afterworlds.mapper.models import Snapshot, Square, Token, token_squares
+from afterworlds.mapper.models import (
+    SUN_CHARS,
+    Snapshot,
+    Square,
+    Token,
+    token_squares,
+)
 
 PARTY = "party"
 
@@ -152,9 +158,17 @@ def player_snapshot(
             ),
         }
     )
+    sun: tuple[str, ...] = ()
+    if truth.sun:
+        sun_rows = [list(" " * truth.width) for _ in range(truth.height)]
+        for c, r in known:
+            sun_rows[r][c] = truth.sun[r][c]
+        joined = tuple("".join(r) for r in sun_rows)
+        sun = joined if any(row.strip() for row in joined) else ()
     return truth.model_copy(
         update={
             "terrain": tuple("".join(r) for r in terrain),
+            "sun": sun,
             "hwalls": tuple("".join(r) for r in hwalls),
             "vwalls": tuple("".join(r) for r in vwalls),
             "features": tuple(features),
@@ -301,7 +315,49 @@ def text_view(player: Snapshot, *, label: str) -> str:
         via = f" via {rel.via}" if rel.via else ""
         side = f" ({rel.side})" if rel.side else ""
         lines.append(f"{rel.subject} {rel.relation} {rel.object}{via}{side}")
+    sun = sun_text(player)
+    if sun:
+        lines.append(f"Sun: {sun}")
     return "\n".join(lines)
+
+
+def sun_text(snapshot: Snapshot) -> str:
+    """The story's sun and shade as square ranges, sunlit first, e.g.
+    ``A1-D4 sunlit; E1-F4 shade``; empty when none is marked."""
+    parts = []
+    for mark, char in SUN_CHARS.items():
+        rects = _rectangles(
+            {
+                (c, r)
+                for r, row in enumerate(snapshot.sun)
+                for c, ch in enumerate(row)
+                if ch == char
+            }
+        )
+        if rects:
+            parts.append(f"{', '.join(rects)} {mark}")
+    return "; ".join(parts)
+
+
+def _rectangles(squares: set[Square]) -> list[str]:
+    """*squares* as a few ``A1-D4`` ranges, reading row by row."""
+    left = set(squares)
+    out = []
+    for r, c in sorted((r, c) for c, r in squares):
+        if (c, r) not in left:
+            continue
+        w = 1
+        while (c + w, r) in left:
+            w += 1
+        h = 1
+        while all((c + i, r + h) in left for i in range(w)):
+            h += 1
+        for dr in range(h):
+            for dc in range(w):
+                left.discard((c + dc, r + dr))
+        a, b = coords.label((c, r)), coords.label((c + w - 1, r + h - 1))
+        out.append(a if a == b else f"{a}-{b}")
+    return out
 
 
 def _coarse_at(player: Snapshot, token: Token) -> str:

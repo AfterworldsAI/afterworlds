@@ -1,6 +1,7 @@
 # Extractor — Places on the Scene Map (RPG and Branching Modes, issue #211 M3 and M4)
 
-Version: 3 (2026-12-06): adds `stop`, for a move the Sojourner drew in a
+Version: 4 (2026-12-07): adds `sun`, for sun or shade the prose establishes.
+Version 3 (2026-12-06): adds `stop`, for a move the Sojourner drew in a
 Branching Mode story (ADR-015 Decision 14). Version 2 (2026-12-06): Branching
 Mode stories use it too; adds `pit`.
 
@@ -23,6 +24,7 @@ give: leave a field out and Sojourn fills the unstated rest itself.
 | `pit` | A pit, shaft or hole in a room's floor. `width_ft` and `depth_ft` only when stated. |
 | `creature` | A creature the prose puts in a room, with `near` and whether it is hostile. Its position only. |
 | `state` | A door is opened, shut, locked or broken this beat. |
+| `sun` | The prose establishes sunlight or shade in a room or open space ("the west half of the yard lies in the tower's shadow", "sunlight pours through the broken roof"), or ends it (clouds come over, the sun sets). `exposure` is `sunlit`, `shade`, or `none` to clear it; `part` is `whole` or the `north`, `south`, `east` or `west` half, as stated. Report shade only where the prose makes it worth noting, never for a cave, a dungeon or a night scene, and never infer it from the time of day. It records what the prose said, not a light level. |
 | `gone` | A thing or creature is no longer there (taken, destroyed, left). |
 | `stop` | Branching Mode only, when the context has an `Intended move (drawn)` line: the prose stops the Sojourner short of the end of that line. `beside` is the thing, ledge, pit or creature they stop beside, named as the map names it; leave it empty when they don't move at all. |
 

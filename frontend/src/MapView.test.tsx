@@ -442,3 +442,118 @@ describe("MapView in each look (dark mode)", () => {
     expect(shapes(container)).toBe(lightShapes);
   });
 });
+
+describe("MapView sun and shade", () => {
+  // Columns A-D of rows 1-2 sunlit, E-F shade; the rest unmarked.
+  const SUN = [
+    "sssshh      ",
+    "sssshh      ",
+    ...Array<string>(8).fill(" ".repeat(12)),
+  ];
+  const sunny = {
+    ...view,
+    snapshot: { ...view.snapshot, sun: SUN },
+  } as unknown as SceneView;
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem("afterworlds:map-auto-open", "true");
+    mocks.getScene.mockReset();
+  });
+
+  function drawIn(theme: "light" | "dark", scene: SceneView) {
+    mocks.getScene.mockResolvedValue(scene);
+    return render(
+      <ThemeContext.Provider
+        value={{ choice: theme, theme, setChoice: vi.fn() }}
+      >
+        <MapView
+          storyId="s"
+          refreshKey={0}
+          disabled={false}
+          onSendMove={vi.fn()}
+        />
+      </ThemeContext.Provider>,
+    );
+  }
+
+  it("draws nothing and shows no key when the story marked none", async () => {
+    const { container } = drawIn("light", view);
+    await screen.findByRole("img");
+    expect(container.querySelector("[data-sun]")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Key" })).toBeNull();
+  });
+
+  it("washes sunlit and shaded squares under everything else", async () => {
+    const { container } = drawIn("light", sunny);
+    const svg = await screen.findByRole("img");
+    const patches = Array.from(
+      container.querySelectorAll("svg[role=img] [data-sun]"),
+    );
+    // One patch per run along a row: two rows, each a sunlit and a shade run.
+    expect(patches.map((p) => p.getAttribute("data-sun"))).toEqual([
+      "sunlit",
+      "shade",
+      "sunlit",
+      "shade",
+    ]);
+    const [sunWash, sunPattern] = Array.from(
+      patches[0]!.querySelectorAll("rect"),
+    );
+    expect(sunWash!.getAttribute("fill")).toBe(LIGHT.sunWash);
+    expect(sunWash!.getAttribute("width")).toBe(String(4 * 28));
+    expect(sunPattern!.getAttribute("fill")).toMatch(/^url\(#.*-sun\)$/);
+    // Drawn first, so the grid, walls, symbols and tokens sit on top.
+    expect(svg.firstElementChild?.querySelector("[data-sun]")).not.toBeNull();
+    const key = screen.getByRole("list", { name: "Key" });
+    expect(key).toHaveTextContent("Sun");
+    expect(key).toHaveTextContent("Shade");
+  });
+
+  it("keys only what the map shows", async () => {
+    const shadeOnly = {
+      ...view,
+      snapshot: {
+        ...view.snapshot,
+        sun: ["hh          ", ...Array<string>(9).fill(" ".repeat(12))],
+      },
+    } as unknown as SceneView;
+    drawIn("light", shadeOnly);
+    const key = await screen.findByRole("list", { name: "Key" });
+    expect(key).toHaveTextContent("Shade");
+    expect(key).not.toHaveTextContent("Sun");
+  });
+
+  it("has a blueprint form with the same patterns in its own colours", async () => {
+    const light = drawIn("light", sunny);
+    await screen.findByRole("img");
+    const strip = (container: HTMLElement) => {
+      const svg = container.querySelector("svg")!.cloneNode(true) as Element;
+      svg.removeAttribute("style");
+      for (const el of Array.from(svg.querySelectorAll("*"))) {
+        el.removeAttribute("fill");
+        el.removeAttribute("stroke");
+      }
+      return svg.outerHTML;
+    };
+    const lightShapes = strip(light.container);
+    light.unmount();
+
+    const { container } = drawIn("dark", sunny);
+    await screen.findByRole("img");
+    const shade = container.querySelector(
+      'svg[role=img] [data-sun="shade"] rect',
+    );
+    expect(shade?.getAttribute("fill")).toBe(DARK.shadeWash);
+    const html = container.querySelector("svg")!.outerHTML.toLowerCase();
+    for (const colour of [
+      LIGHT.sunWash,
+      LIGHT.sunDot,
+      LIGHT.shadeWash,
+      LIGHT.shadeHatch,
+    ]) {
+      expect(html).not.toContain(colour.toLowerCase());
+    }
+    expect(strip(container)).toBe(lightShapes);
+  });
+});

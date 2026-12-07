@@ -11,6 +11,7 @@ import {
   parseLabel,
   sketch,
   stepAllowed,
+  sunRuns,
   traceRoute,
 } from "./mapModel";
 import type { Square } from "./mapModel";
@@ -114,6 +115,26 @@ describe("mapModel (issue #211)", () => {
         label: "the mill",
         lines: ["On to the yard through mill door, closed"],
       },
+    ]);
+  });
+});
+
+describe("sunRuns", () => {
+  it("is empty for a map the story marked no sun or shade on", () => {
+    expect(snap.sun).toEqual([]);
+    expect(sunRuns(snap)).toEqual([]);
+  });
+
+  it("reads each row's marks as runs, ignoring unmarked squares", () => {
+    const marked = asSnapshot({
+      ...view.snapshot,
+      sun: ["ss h", " hhs"],
+    });
+    expect(sunRuns(marked)).toEqual([
+      { mark: "sunlit", col: 0, row: 0, length: 2 },
+      { mark: "shade", col: 3, row: 0, length: 1 },
+      { mark: "shade", col: 1, row: 1, length: 2 },
+      { mark: "sunlit", col: 3, row: 1, length: 1 },
     ]);
   });
 });
