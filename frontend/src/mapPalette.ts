@@ -1,0 +1,59 @@
+/**
+ * The map's colours in each look (dark mode, issue #211's deferred item).
+ * Light is the graph-paper look exactly as it was; Dark is the blueprint
+ * look the graph-paper design note foresaw: deep blue paper, pale lines and
+ * ink. Only colours differ: every symbol keeps its shape, dash and size, and
+ * each dark colour stands out on the blue at least as well as its light one
+ * does on white.
+ */
+import type { Theme } from "./theme";
+
+export interface MapPalette {
+  paper: string;
+  grid: string;
+  ink: string;
+  sketchLine: string;
+  sketchText: string;
+  water: string;
+  rough: string;
+  closedDoor: string;
+  reach: string;
+  reachDash: string;
+  route: string;
+  /** Distinct inks for the ways a route choice offers (Path A, Path B, ...). */
+  choiceInks: readonly string[];
+}
+
+export const LIGHT: MapPalette = {
+  paper: "#fbfaf5",
+  grid: "#b9c8d6",
+  ink: "#3a3a3a",
+  sketchLine: "#8a8a8a",
+  sketchText: "#5a5a5a",
+  water: "#6b8aa6",
+  rough: "#7a7a5a",
+  closedDoor: "#c9b48a",
+  reach: "#9fd4a6",
+  reachDash: "#e8dc9a",
+  route: "#b5462f",
+  choiceInks: ["#2f6db5", "#b5462f", "#3d8b4f", "#7a4fa3"],
+};
+
+export const DARK: MapPalette = {
+  paper: "#12304f",
+  grid: "#335a85",
+  ink: "#e8eef5",
+  sketchLine: "#9db4cc",
+  sketchText: "#c3d2e2",
+  water: "#8cc2ee",
+  rough: "#d6cf9c",
+  closedDoor: "#8c7448",
+  reach: "#6fd08a",
+  reachDash: "#e9d36a",
+  route: "#ff9a76",
+  choiceInks: ["#8fbaff", "#ff9a76", "#86d99a", "#d1adff"],
+};
+
+export function paletteFor(theme: Theme): MapPalette {
+  return theme === "dark" ? DARK : LIGHT;
+}

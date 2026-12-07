@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import App from "./App";
+import ThemeRoot from "./ThemeRoot";
 
 const rootEl = document.getElementById("root");
 if (!rootEl) {
@@ -10,6 +11,8 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    <App />
+    <ThemeRoot>
+      <App />
+    </ThemeRoot>
   </StrictMode>,
 );

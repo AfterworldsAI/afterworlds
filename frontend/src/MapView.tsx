@@ -8,9 +8,12 @@
  *
  * Look (graph-paper doc): straight grid lines, Rough.js wobble on walls and
  * features only (orderly for worked stone, looser for natural rock),
- * charcoal crosshatching for solid rock, lettered SVG tokens.
+ * charcoal crosshatching for solid rock, lettered SVG tokens. In the Dark
+ * look (mapper-dark-mode doc) the same drawing turns blueprint: deep blue
+ * paper, pale lines and ink. Only colours change between looks, from
+ * mapPalette.ts; every shape, dash and size is the same.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import rough from "roughjs";
 
 import { api, ApiRequestError } from "./api/client";
@@ -33,16 +36,13 @@ import {
   traceRoute,
 } from "./mapModel";
 import type { MapSnapshot, Square } from "./mapModel";
+import { paletteFor, type MapPalette } from "./mapPalette";
+import { ThemeContext } from "./theme";
 
 const CELL = 28;
 const PAD = 18;
-const INK = "#3a3a3a";
-const GRID = "#b9c8d6";
 
 const generator = rough.generator();
-
-/** Distinct inks for the ways a route choice offers (Path A, Path B, ...). */
-const CHOICE_INKS = ["#2f6db5", "#b5462f", "#3d8b4f", "#7a4fa3"];
 
 function seedFor(key: string): number {
   let h = 2166136261;
@@ -98,8 +98,17 @@ function y(row: number): number {
   return PAD + row * CELL;
 }
 
-function Paper({ snap, mapId }: { snap: MapSnapshot; mapId: string }) {
+function Paper({
+  snap,
+  mapId,
+  palette,
+}: {
+  snap: MapSnapshot;
+  mapId: string;
+  palette: MapPalette;
+}) {
   const elements = useMemo(() => {
+    const INK = palette.ink;
     const out: JSX.Element[] = [];
     const opts = (key: string, sq: Square) => {
       const natural = areaSetting(snap, sq) === "natural";
@@ -124,7 +133,7 @@ function Paper({ snap, mapId }: { snap: MapSnapshot; mapId: string }) {
           width={w * CELL}
           height={h * CELL}
           fill="none"
-          stroke="#8a8a8a"
+          stroke={palette.sketchLine}
           strokeWidth={1}
           strokeDasharray="5 4"
         />,
@@ -134,7 +143,7 @@ function Paper({ snap, mapId }: { snap: MapSnapshot; mapId: string }) {
           y={y(r0) + 16}
           fontSize={13}
           fontFamily="Georgia, serif"
-          fill="#5a5a5a"
+          fill={palette.sketchText}
         >
           {a.label}
         </text>,
@@ -161,7 +170,7 @@ function Paper({ snap, mapId }: { snap: MapSnapshot; mapId: string }) {
             <path
               key={`water-${c}-${r}`}
               d={`M${x(c) + 4} ${y(r) + 14} q5 -5 10 0 t10 0`}
-              stroke="#6b8aa6"
+              stroke={palette.water}
               fill="none"
             />,
           );
@@ -170,7 +179,7 @@ function Paper({ snap, mapId }: { snap: MapSnapshot; mapId: string }) {
             <path
               key={`rough-${c}-${r}`}
               d={`M${x(c) + 8} ${y(r) + 18} l2 -6 M${x(c) + 16} ${y(r) + 20} l2 -6`}
-              stroke="#7a7a5a"
+              stroke={palette.rough}
             />,
           );
         }
@@ -233,13 +242,13 @@ function Paper({ snap, mapId }: { snap: MapSnapshot; mapId: string }) {
             y={y1}
             width={w}
             height={h}
-            fill="#fbfaf5"
+            fill={palette.paper}
           />,
           ...roughPaths(
             generator.rectangle(x1, y1, w, h, {
               ...opts(key, [col, row]),
               strokeWidth: 1.4,
-              fill: open ? undefined : "#c9b48a",
+              fill: open ? undefined : palette.closedDoor,
               fillStyle: "solid",
             }),
             key,
@@ -260,7 +269,7 @@ function Paper({ snap, mapId }: { snap: MapSnapshot; mapId: string }) {
       }
     }
     return out;
-  }, [snap, mapId]);
+  }, [snap, mapId, palette]);
   return <g aria-hidden="true">{elements}</g>;
 }
 
@@ -296,6 +305,7 @@ export default function MapView({
   // no route choice is showing.
   const openBefore = useRef<boolean | null>(null);
   const asking = routeChoice.length > 0;
+  const palette = paletteFor(useContext(ThemeContext).theme);
 
   useEffect(() => {
     if (asking && openBefore.current === null) {
@@ -430,7 +440,7 @@ export default function MapView({
             width={width}
             height={height}
             viewBox={`0 0 ${width} ${height}`}
-            style={{ background: "#fbfaf5", maxWidth: "100%" }}
+            style={{ background: palette.paper, maxWidth: "100%" }}
           >
             {Array.from({ length: snap.width + 1 }, (_, c) => (
               <line
@@ -439,7 +449,7 @@ export default function MapView({
                 y1={y(0)}
                 x2={x(c)}
                 y2={y(snap.height)}
-                stroke={GRID}
+                stroke={palette.grid}
                 strokeWidth={0.5}
               />
             ))}
@@ -450,7 +460,7 @@ export default function MapView({
                 y1={y(r)}
                 x2={x(snap.width)}
                 y2={y(r)}
-                stroke={GRID}
+                stroke={palette.grid}
                 strokeWidth={0.5}
               />
             ))}
@@ -467,19 +477,23 @@ export default function MapView({
                     y={y(row)}
                     width={CELL}
                     height={CELL}
-                    fill={usesDash(allowance, sq) ? "#e8dc9a" : "#9fd4a6"}
+                    fill={
+                      usesDash(allowance, sq)
+                        ? palette.reachDash
+                        : palette.reach
+                    }
                     opacity={0.35}
                   />
                 );
               })}
-            <Paper snap={snap} mapId={view.map_id} />
+            <Paper snap={snap} mapId={view.map_id} palette={palette} />
             {route.length > 1 && (
               <polyline
                 data-testid="route"
                 points={route
                   .map(([c, r]) => `${x(c) + CELL / 2},${y(r) + CELL / 2}`)
                   .join(" ")}
-                stroke="#b5462f"
+                stroke={palette.route}
                 strokeWidth={3}
                 strokeDasharray="6 4"
                 fill="none"
@@ -491,7 +505,7 @@ export default function MapView({
                 .filter((sq): sq is Square => sq !== null);
               const last = squares[squares.length - 1];
               if (last === undefined) return null;
-              const ink = CHOICE_INKS[i % CHOICE_INKS.length];
+              const ink = palette.choiceInks[i % palette.choiceInks.length];
               return (
                 <g
                   key={`choice-${choice.letter}`}
@@ -511,7 +525,7 @@ export default function MapView({
                     cx={x(last[0]) + CELL / 2}
                     cy={y(last[1]) + CELL / 2}
                     r={CELL / 3}
-                    fill="#fbfaf5"
+                    fill={palette.paper}
                     stroke={ink}
                     strokeWidth={2}
                   />
@@ -539,8 +553,8 @@ export default function MapView({
                       cx={x(c) + CELL / 2}
                       cy={y(r) + CELL / 2}
                       r={CELL / 2 - 3}
-                      fill={party ? INK : "#fbfaf5"}
-                      stroke={INK}
+                      fill={party ? palette.ink : palette.paper}
+                      stroke={palette.ink}
                       strokeWidth={1.5}
                     />
                     <text
@@ -549,7 +563,7 @@ export default function MapView({
                       textAnchor="middle"
                       fontSize={14}
                       fontFamily="Georgia, serif"
-                      fill={party ? "#fbfaf5" : INK}
+                      fill={party ? palette.paper : palette.ink}
                     >
                       {t.glyph}
                     </text>

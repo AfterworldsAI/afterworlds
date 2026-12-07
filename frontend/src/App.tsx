@@ -13,6 +13,7 @@ import SignIn from "./SignIn";
 import StoryList from "./StoryList";
 import StoryView from "./StoryView";
 import SupportConsole from "./SupportConsole";
+import ThemeSwitch from "./ThemeSwitch";
 
 export default function App() {
   const [storyId, setStoryId] = useState<string | null>(() =>
@@ -118,6 +119,7 @@ export default function App() {
       <main>
         <header>
           <h1>Afterworlds</h1>
+          <ThemeSwitch />
         </header>
         {discovery === "loading" ? (
           <p>Loading…</p>
@@ -139,7 +141,7 @@ export default function App() {
       <main>
         <header>
           <h1>Afterworlds staff</h1>
-          <a href="#">Back to the app</a>
+          <a href="#">Back to the app</a> <ThemeSwitch />
         </header>
         <SupportConsole />
       </main>
@@ -150,6 +152,7 @@ export default function App() {
       <main>
         <header>
           <h1>Afterworlds</h1>
+          <ThemeSwitch />
         </header>
         <SignIn
           notice={signInNotice}
@@ -196,6 +199,7 @@ export default function App() {
         >
           {showData ? "Close your data" : "Your data"}
         </button>
+        <ThemeSwitch />
         {remote && (
           <>
             <span className="signed-in-as">{session?.contact_address}</span>

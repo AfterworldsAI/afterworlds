@@ -10,6 +10,8 @@ const draftKey = (storyId: string) => `afterworlds:draft:${storyId}`;
 const SIDEBAR_COLLAPSED_KEY = "afterworlds:sidebar-collapsed";
 // Issue #211: a view preference only. Opening the map changes no Turn.
 const MAP_AUTO_OPEN_KEY = "afterworlds:map-auto-open";
+// A view preference only: light, dark, or the device's own setting.
+const THEME_KEY = "afterworlds:theme";
 
 export const localStorageState = {
   getLastStoryId: (): string | null => localStorage.getItem(LAST_STORY_KEY),
@@ -45,4 +47,13 @@ export const localStorageState = {
     localStorage.getItem(MAP_AUTO_OPEN_KEY) === "true",
   setMapAutoOpen: (autoOpen: boolean): void =>
     localStorage.setItem(MAP_AUTO_OPEN_KEY, String(autoOpen)),
+
+  getTheme: (): "device" | "light" | "dark" => {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === "light" || v === "dark" ? v : "device";
+  },
+  setTheme: (theme: "device" | "light" | "dark"): void => {
+    if (theme === "device") localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, theme);
+  },
 };
