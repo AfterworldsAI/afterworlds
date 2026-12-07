@@ -81,6 +81,9 @@ function areaSetting(snap: MapSnapshot, sq: Square): "worked" | "natural" {
   return area?.setting ?? "worked";
 }
 
+/** A Branching story's move: nothing is priced, the story judges it. */
+const JUDGED = "The story judges how far you get.";
+
 /** The server's warning on a square whose cheapest route needs Dash. */
 const USES_DASH = "uses your Dash";
 
@@ -588,7 +591,30 @@ export default function MapView({
               ))}
             </div>
           )}
-          {allowance && (
+          {allowance && allowance.judged && (
+            <div className="map-move">
+              <p>
+                {end
+                  ? `Route to ${label(end)}. ${JUDGED}`
+                  : `Tap your square or a destination to draw a move. ${JUDGED}`}
+              </p>
+              <button
+                type="button"
+                disabled={disabled || route.length < 2}
+                onClick={() => send()}
+              >
+                Send move
+              </button>{" "}
+              <button
+                type="button"
+                disabled={route.length === 0}
+                onClick={() => setRoute([])}
+              >
+                Clear route
+              </button>
+            </div>
+          )}
+          {allowance && !allowance.judged && (
             <div className="map-move">
               <p>
                 {end

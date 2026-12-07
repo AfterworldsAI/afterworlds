@@ -137,6 +137,11 @@ if TYPE_CHECKING:
     from afterworlds.services.dnd5e_state.coordination import AppliedEdge
     from afterworlds.services.dnd5e_state.turn import RpgTurnHold, TurnCharacter
 from afterworlds.pipeline._stable_prefix_renderer import RenderedBlock
+from afterworlds.pipeline.branching.scene_map import (
+    BranchingScene,
+    BranchingSceneService,
+    branch_path,
+)
 from afterworlds.pipeline.contradiction.models import (
     ContradictionPassError,
     ContradictionResult,
@@ -460,6 +465,8 @@ class OrchestratorService:
         #: resolution and staging of the spatial record's next revision.
         spatial_turn_service: SpatialTurnService | None = None,
         narration_recorder: NarrationRecorder | None = None,
+        #: Issue #211: a Branching story's map, drawn moves the story judges.
+        branching_scene_service: BranchingSceneService | None = None,
     ) -> None:
         self._intent_classifier = intent_classifier
         self._context_builder = context_builder
@@ -501,6 +508,7 @@ class OrchestratorService:
         # Issue #211 M3: places the narration establishes, recorded with the
         # Turn (RPG Mode).
         self._narration = narration_recorder
+        self._branching_scene = branching_scene_service
         self._provided_executor = executor
         # Owned executor is created once and reused for the lifetime of
         # this instance — see the Executor-lifecycle contract above.
@@ -523,6 +531,12 @@ class OrchestratorService:
         """The mapper's per-Turn service (issue #211), for the route
         pre-check and the scene view; ``None`` when the mapper isn't wired."""
         return self._spatial
+
+    @property
+    def branching_scene_service(self) -> BranchingSceneService | None:
+        """A Branching story's map (issue #211): its view and the drawn
+        route's pre-check; ``None`` when the mapper isn't wired."""
+        return self._branching_scene
 
     def close(self) -> None:
         """Release the orchestrator-owned executor.
@@ -1126,6 +1140,7 @@ class OrchestratorService:
         # scene and the intended move go after the stable prefix, in the
         # ledger every pass renders; the stable prefix is untouched.
         scene: SceneTurn | None = None
+        branching_scene: BranchingScene | None = None
         if story_mode is StoryMode.RPG and self._spatial is not None:
             try:
                 scene = self._spatial.prepare(story_id, user_input, drawn_route)
@@ -1145,12 +1160,42 @@ class OrchestratorService:
                 )
             if scene is not None:
                 ctx.pass_forward_ledger.add("spatial_scene", scene.planner_text())
+        elif (
+            story_mode is StoryMode.BRANCHING
+            and self._narration is not None
+            and self._branching_scene is not None
+        ):
+            # Issue #211 (ADR-015 Decision 14): the branch's own scene, and a
+            # drawn move with what lies along it. The story judges how far
+            # it gets; nothing is priced.
+            try:
+                branching_scene = self._branching_scene.prepare(
+                    story_id, node_id, drawn_route
+                )
+            except RouteRefused as exc:
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"spatial route refused: {exc.reason}",
+                )
+            except Exception as exc:  # noqa: BLE001
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"spatial consult failed: {exc}",
+                )
+            if branching_scene is not None:
+                ctx.pass_forward_ledger.add(
+                    "spatial_scene", branching_scene.planner_text()
+                )
         elif drawn_route is not None:
             return self._pipeline_error(
                 intent_result,
                 latency,
                 turn_start,
-                "a drawn route needs an RPG story with the mapper wired",
+                "a drawn route needs a story with the mapper wired",
             )
         elif story_mode is StoryMode.BRANCHING and self._narration is not None:
             # Issue #211 M4: Branching keeps the same record and gives every
@@ -1158,7 +1203,7 @@ class OrchestratorService:
             # judgment, recorded from the narration, with no dice or rules.
             try:
                 with self._session_factory() as _scene_session:
-                    branching_scene = self._narration.scene_text(
+                    branching_text = self._narration.scene_text(
                         _scene_session, story_id
                     )
             except Exception as exc:  # noqa: BLE001
@@ -1168,8 +1213,8 @@ class OrchestratorService:
                     turn_start,
                     f"spatial consult failed: {exc}",
                 )
-            if branching_scene is not None:
-                ctx.pass_forward_ledger.add("spatial_scene", branching_scene)
+            if branching_text is not None:
+                ctx.pass_forward_ledger.add("spatial_scene", branching_text)
 
         return _stamp_classifier_usage(
             self._run_narrative(
@@ -1190,6 +1235,7 @@ class OrchestratorService:
                 _pre_writing_state=pre_writing_state,
                 writing_turn_request=writing_turn_request,
                 _scene=scene,
+                _branching_scene=branching_scene,
             )
         )
 
@@ -1219,6 +1265,7 @@ class OrchestratorService:
         story_start: bool = False,
         _scene: SceneTurn | None = None,
         _route_resume: Delivery | None = None,
+        _branching_scene: BranchingScene | None = None,
     ) -> OrchestrationResult:
         # 3. Input Safety Preflight, conditional. A chosen route's Turn adds
         # no Sojourner prose: its input was checked on the announce Turn
@@ -1807,6 +1854,8 @@ class OrchestratorService:
                     turn_id=writer_turn_id,
                     node_id=node_id,
                     paused=adj_result is not None and adj_result.sequence is not None,
+                    branching=story_mode is StoryMode.BRANCHING,
+                    branching_scene=_branching_scene,
                     error=lambda reason: self._pipeline_error(
                         intent_result,
                         latency,
@@ -5617,20 +5666,28 @@ class OrchestratorService:
         node_id: UUID | None,
         paused: bool,
         error: Callable[[str], OrchestrationResult],
+        branching: bool = False,
+        branching_scene: BranchingScene | None = None,
     ) -> OrchestrationResult:
         """Record what a delivered Turn's narration established about places
         (issue #211 M3), in the Turn's transaction, after its moves. While
         play waits on a roll or reaction this Turn announced, the party
         stays where it is: a report that would take it to another place is
         dropped (Owner, 2026-12-05). A report the map can't take is dropped;
-        only a store failure fails the Turn."""
+        only a store failure fails the Turn.
+
+        In a *branching* story everything is read and staged on the Turn's
+        branch, and then the drawn move goes as far as the prose let it, and
+        a sketched room the Sojourner stands in is laid out (ADR-015
+        Decision 14). Outside Branching a ``stop`` report is dropped."""
         extracted = persisted.extractor_result
-        if self._narration is None or extracted is None:
+        if self._narration is None:
             return persisted
-        reports = extracted.proposal_set.spatial
-        if not reports:
+        reports = extracted.proposal_set.spatial if extracted is not None else []
+        if not branching and not reports:
             return persisted
         try:
+            path = branch_path(session, story_id, node_id) if branching else None
             recorded = self._narration.record(
                 session,
                 story_id,
@@ -5638,14 +5695,35 @@ class OrchestratorService:
                 turn_id=turn_id,
                 node_id=node_id,
                 hold_place=paused,
+                path=path,
+                branching=branching,
             )
+            notes = list(recorded.refused)
+            if branching and self._branching_scene is not None:
+                notes.extend(
+                    self._branching_scene.after_narration(
+                        session,
+                        story_id,
+                        path=path,
+                        node_id=node_id,
+                        turn_id=turn_id,
+                        move=(
+                            branching_scene.move
+                            if branching_scene is not None
+                            else None
+                        ),
+                        stops=recorded.stops,
+                    )
+                )
+            elif recorded.stops:
+                notes.append("a stop is only for a Branching story's drawn move")
         except Exception as exc:  # noqa: BLE001
             return error(f"spatial record update failed: {exc}")
-        if recorded.refused:
+        if notes:
             logger.info(
-                "spatial narration reports dropped for story %s: %s",
+                "spatial narration notes for story %s: %s",
                 story_id,
-                "; ".join(recorded.refused),
+                "; ".join(notes),
             )
         return persisted
 

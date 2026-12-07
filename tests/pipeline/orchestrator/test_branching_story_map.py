@@ -21,7 +21,7 @@ import pytest
 from sqlalchemy import create_engine
 
 from afterworlds.entitlement.enums import RuntimeAccessPath
-from afterworlds.mapper import store
+from afterworlds.mapper import coords, store
 from afterworlds.mapper.narration import PartyMember
 from afterworlds.models.enums import IntentType, StoryMode
 from afterworlds.models.node import (
@@ -35,6 +35,7 @@ from afterworlds.persistence.crud.node import create_node
 from afterworlds.persistence.crud.story import create_arc, create_chapter, create_story
 from afterworlds.persistence.database import create_session_factory
 from afterworlds.persistence.orm.base import Base
+from afterworlds.pipeline.branching.scene_map import BranchingSceneService
 from afterworlds.pipeline.orchestrator import (
     CapabilityProfileAwareSafetyPolicy,
     OrchestratorService,
@@ -42,6 +43,7 @@ from afterworlds.pipeline.orchestrator import (
 )
 from afterworlds.pipeline.rpg.spatial_narration import NarrationRecorder
 from afterworlds.pipeline.rpg.spatial_turn import (
+    DrawnRoute,
     SpatialTurnService,
     mover_from_token_ref,
 )
@@ -162,18 +164,26 @@ def fresh_db() -> Iterator[Any]:
         eng.dispose()
 
 
-def _play(session_factory: Any, *, open_map: bool) -> _Run:
-    _seed(session_factory)
-    seen = _LedgerAtCall()
+def _orchestrator(
+    session_factory: Any,
+    seen: _LedgerAtCall,
+    extractor: _ScriptedExtractor,
+    *,
+    judged_moves: bool,
+) -> tuple[OrchestratorService, SpatialTurnService, BranchingSceneService | None]:
     planner, writer = _Planner(), _Writer()
     planner.seen = writer.seen = seen
-    # No character sheet in a Branching story, so nothing moves on the grid.
+    # No character sheet in a Branching story, so nothing is priced.
     spatial = SpatialTurnService(
         session_factory,
         mover_from_token_ref("character", lambda _sid: None),
         clock=lambda: NOW,
     )
-    extractor = _ScriptedExtractor()
+    branching = (
+        BranchingSceneService(session_factory, clock=lambda: NOW)
+        if judged_moves
+        else None
+    )
     orch = OrchestratorService(
         intent_classifier=FakeIntentClassifier(
             make_intent(IntentType.IN_CHARACTER_ACTION)
@@ -194,6 +204,17 @@ def _play(session_factory: Any, *, open_map: bool) -> _Run:
             lambda _sid: PartyMember(ref=f"party:{STORY_ID}", label="You"),
             clock=lambda: NOW,
         ),
+        branching_scene_service=branching,
+    )
+    return orch, spatial, branching
+
+
+def _play(session_factory: Any, *, open_map: bool, judged_moves: bool = False) -> _Run:
+    _seed(session_factory)
+    seen = _LedgerAtCall()
+    extractor = _ScriptedExtractor()
+    orch, spatial, branching = _orchestrator(
+        session_factory, seen, extractor, judged_moves=judged_moves
     )
     scenes: list[str | None] = []
     try:
@@ -208,6 +229,8 @@ def _play(session_factory: Any, *, open_map: bool) -> _Run:
             scenes.append(scene)
             if open_map:
                 spatial.view(STORY_ID)
+                if branching is not None:
+                    branching.view(STORY_ID)
     finally:
         orch.close()
     with session_factory() as s:
@@ -259,3 +282,127 @@ def test_the_same_story_with_the_map_open_or_never_opened_is_the_same(
     opened = _play(fresh_db(), open_map=True)
     assert opened.scenes == closed.scenes
     assert opened.revisions == closed.revisions
+
+
+def test_with_drawn_moves_wired_the_map_open_or_never_opened_is_the_same(
+    fresh_db: Any,
+) -> None:
+    closed = _play(fresh_db(), open_map=False, judged_moves=True)
+    opened = _play(fresh_db(), open_map=True, judged_moves=True)
+    assert opened.scenes == closed.scenes
+    assert opened.revisions == closed.revisions
+    # The cave floor the Sojourner stands in was laid out with the first
+    # Turn, so a move can be drawn from the second.
+    # (revision 0 begins the place, 1 records the narration, 2 lays it out)
+    laid = closed.revisions[2][1]
+    assert laid.token_by_ref(f"party:{STORY_ID}").square is not None
+    assert laid.area("cave-floor").level == "gridded"
+
+
+def _drawn_story(session_factory: Any) -> tuple[Any, ...]:
+    _seed(session_factory)
+    seen = _LedgerAtCall()
+    extractor = _ScriptedExtractor()
+    orch, _, branching = _orchestrator(
+        session_factory, seen, extractor, judged_moves=True
+    )
+    assert branching is not None
+    # A lantern lights the cave floor: in the dark the Sojourner sees, and
+    # so can draw, only the squares beside them, as in an RPG story.
+    lit = [
+        *TURNS[0][1],
+        {
+            "kind": "thing",
+            "name": "lantern",
+            "room": "cave floor",
+            "what": "light_source",
+        },
+    ]
+    extractor.script.append(lit)
+    result = orch.orchestrate_turn(
+        STORY_ID, NODE_ID, TURNS[0][0], SOJOURNER, RuntimeAccessPath.HOSTED
+    )
+    assert result.disposition is PipelineDisposition.DELIVERED, result
+    return orch, branching, extractor, seen
+
+
+def _you(session_factory: Any) -> tuple[int, int] | None:
+    with session_factory() as s:
+        found = store.active_scene(s, STORY_ID)
+        assert found is not None
+        you = found[1].snapshot.token_by_ref(f"party:{STORY_ID}")
+        assert you is not None
+        return you.square
+
+
+def _far_route(branching: BranchingSceneService) -> tuple[dict[str, Any], list[str]]:
+    view = branching.view(STORY_ID)
+    assert view is not None and view["allowance"] is not None
+    allowance: dict[str, Any] = view["allowance"]  # type: ignore[assignment]
+    assert allowance["judged"] is True
+    route = max(allowance["routes"].values(), key=len)
+    assert len(route) >= 3
+    return view, list(route)
+
+
+def test_a_drawn_move_goes_as_far_as_the_story_lets_it(fresh_db: Any) -> None:
+    """ADR-015 Decision 14: the story judges, Sojourn records."""
+    factory = fresh_db()
+    orch, branching, extractor, seen = _drawn_story(factory)
+    try:
+        view, route = _far_route(branching)
+        extractor.script.append([])
+        result = orch.orchestrate_turn(
+            STORY_ID,
+            NODE_ID,
+            "I cross the cave floor.",
+            SOJOURNER,
+            RuntimeAccessPath.HOSTED,
+            drawn_route=DrawnRoute(
+                squares=tuple(route), view_hash=str(view["view_hash"])
+            ),
+        )
+        assert result.disposition is PipelineDisposition.DELIVERED, result
+        scene = dict(seen.planner).get("spatial_scene") or ""
+        assert f"Intended move (drawn): You along {' '.join(route)}." in scene
+        assert "The story judges how far the Sojourner gets" in scene
+        assert dict(seen.writer).get("spatial_scene") == scene
+        # Nothing stopped them: the end of the line.
+        assert _you(factory) == coords.parse(route[-1])
+        # Back the other way, the prose stops them at once.
+        view, back = _far_route(branching)
+        extractor.script.append([{"kind": "stop"}])
+        before = _you(factory)
+        result = orch.orchestrate_turn(
+            STORY_ID,
+            NODE_ID,
+            "I start back, but freeze.",
+            SOJOURNER,
+            RuntimeAccessPath.HOSTED,
+            drawn_route=DrawnRoute(
+                squares=tuple(back), view_hash=str(view["view_hash"])
+            ),
+        )
+        assert result.disposition is PipelineDisposition.DELIVERED, result
+        assert _you(factory) == before
+    finally:
+        orch.close()
+
+
+def test_a_stale_drawn_move_is_refused_before_the_story_runs(fresh_db: Any) -> None:
+    factory = fresh_db()
+    orch, branching, extractor, seen = _drawn_story(factory)
+    try:
+        _, route = _far_route(branching)
+        result = orch.orchestrate_turn(
+            STORY_ID,
+            NODE_ID,
+            "I cross.",
+            SOJOURNER,
+            RuntimeAccessPath.HOSTED,
+            drawn_route=DrawnRoute(squares=tuple(route), view_hash="old"),
+        )
+        assert result.disposition is not PipelineDisposition.DELIVERED
+        assert "spatial route refused" in str(result)
+    finally:
+        orch.close()

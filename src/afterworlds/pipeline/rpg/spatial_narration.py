@@ -27,7 +27,7 @@ from afterworlds.mapper import store
 from afterworlds.mapper.models import Revision, blank_snapshot
 from afterworlds.mapper.narration import PartyMember, place_seed, slug, translate
 from afterworlds.mapper.views import player_snapshot, text_view
-from afterworlds.models.spatial_narration import EnterPlace, SpatialReport
+from afterworlds.models.spatial_narration import EnterPlace, SpatialReport, StopReport
 
 #: The story's character as a party token, or ``None`` when it has none.
 PartyReader = Callable[[UUID], PartyMember | None]
@@ -41,6 +41,9 @@ class NarrationRecord:
     staged: list[Revision] = field(default_factory=list)
     active_place: str | None = None
     refused: list[str] = field(default_factory=list)
+    #: Where the prose stopped a drawn move (Branching Mode): not facts
+    #: about a place, so the caller settles them against the move.
+    stops: list[StopReport] = field(default_factory=list)
 
 
 class NarrationRecorder:
@@ -54,11 +57,14 @@ class NarrationRecorder:
         self._clock = clock or (lambda: datetime.now(UTC))
 
     @staticmethod
-    def scene_text(session: Session, story_id: UUID) -> str | None:
-        """The player-visible scene the story is in, as the per-Turn consult
-        gives it to every pass, or ``None`` before the story has a place.
-        A plain read: no model call, nothing staged."""
-        scene = store.active_scene(session, story_id)
+    def scene_text(
+        session: Session, story_id: UUID, path: store.Path = None
+    ) -> str | None:
+        """The player-visible scene the story is in (on *path*, the branch's
+        own), as the per-Turn consult gives it to every pass, or ``None``
+        before the story has a place. A plain read: no model call, nothing
+        staged."""
+        scene = store.active_scene(session, story_id, path)
         if scene is None:
             return None
         record, revision = scene
@@ -73,14 +79,22 @@ class NarrationRecorder:
         turn_id: UUID | None,
         node_id: UUID | None = None,
         hold_place: bool = False,
+        path: store.Path = None,
+        branching: bool = False,
     ) -> NarrationRecord:
         """Stage *reports* in *session*. With *hold_place* (play waits on a
         roll or reaction) the party can't go to another place: such an
-        ``enter`` is dropped. Raises only for a store failure."""
+        ``enter`` is dropped. With a *path*, everything is read and staged on
+        that branch of the story. A *branching* story notes the place entered
+        at *node_id*, so each branch keeps its own scene. ``stop`` reports
+        are handed back in :attr:`NarrationRecord.stops`. Raises only for a
+        store failure."""
         out = NarrationRecord()
+        out.stops = [r for r in reports if isinstance(r, StopReport)]
+        reports = [r for r in reports if not isinstance(r, StopReport)]
         if not reports:
             return out
-        active = store.active_scene(session, story_id)
+        active = store.active_scene(session, story_id, path)
         here: str | None = active[0].place_key if active is not None else None
         labels: dict[str, str] = {}
         if active is not None:
@@ -117,7 +131,9 @@ class NarrationRecorder:
         party = self._party_reader(story_id) if entered is not None else None
         now = self._clock()
         for key, batch in groups.items():
-            record = store.place_record(session, story_id=story_id, place_key=key)
+            record = store.place_record(
+                session, story_id=story_id, place_key=key, path=path
+            )
             if record is None:
                 store.begin_scene(
                     session,
@@ -130,7 +146,9 @@ class NarrationRecorder:
                     turn_id=turn_id,
                     activate=key == entered,
                 )
-                record = store.place_record(session, story_id=story_id, place_key=key)
+                record = store.place_record(
+                    session, story_id=story_id, place_key=key, path=path
+                )
                 assert record is not None  # noqa: S101 — just begun
             map_record, revision = record
             translation = translate(
@@ -151,10 +169,20 @@ class NarrationRecorder:
                         now=now,
                         turn_id=turn_id,
                         node_id=node_id,
+                        path=path,
                     )
                 )
         if entered is not None:
-            store.resume_scene(session, story_id=story_id, place_key=entered)
+            resumed = store.resume_scene(session, story_id=story_id, place_key=entered)
+            if branching and resumed is not None:
+                store.enter_scene(
+                    session,
+                    story_id=story_id,
+                    map_id=resumed.map_id,
+                    now=now,
+                    node_id=node_id,
+                    turn_id=turn_id,
+                )
         out.active_place = entered if entered is not None else here
         return out
 

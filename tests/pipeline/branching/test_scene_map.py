@@ -1,0 +1,760 @@
+"""Drawn moves on a Branching story's map, and the map's side of per-branch
+history (issue #211; ADR-015 Decision 14, acceptance 17b).
+
+Nothing here is priced: the story judges how far a drawn move gets. Sojourn
+checks only the drawing's geometry over squares the Sojourner knows, and after
+the narration moves the Sojourner as far as the prose let them.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy.orm import Session
+
+import afterworlds.persistence.orm.node  # noqa: F401
+import afterworlds.persistence.orm.spatial  # noqa: F401
+import afterworlds.persistence.orm.story  # noqa: F401
+from afterworlds.mapper import coords, store
+from afterworlds.mapper.models import (
+    Area,
+    Edge,
+    Feature,
+    MoveToken,
+    Pit,
+    SetFeatureState,
+    Snapshot,
+    Token,
+    blank_snapshot,
+)
+from afterworlds.mapper.narration import PartyMember, translate
+from afterworlds.mapper.views import MAX_ROUTE_SQUARES, player_snapshot
+from afterworlds.models.enums import IntentType, PacingStage, StoryMode
+from afterworlds.models.node import (
+    BranchingNodeMetadata,
+    Node,
+    NodeMetadata,
+    StateDelta,
+)
+from afterworlds.models.session import BranchingSessionState, BranchNode, BranchTree
+from afterworlds.models.spatial_narration import EnterPlace, RoomReport, StopReport
+from afterworlds.models.story import Arc, Chapter, Story
+from afterworlds.persistence.crud.node import create_node
+from afterworlds.persistence.crud.session_state import (
+    create_branching_session_state,
+)
+from afterworlds.persistence.crud.story import create_arc, create_chapter, create_story
+from afterworlds.persistence.database import create_engine, create_session_factory
+from afterworlds.persistence.orm.base import Base
+from afterworlds.pipeline.branching.scene_map import (
+    NOT_HERE,
+    NOT_LAID_OUT,
+    PIT_IN_WAY,
+    BranchingMove,
+    BranchingSceneService,
+    branch_path,
+    explored_along,
+    judged_allowance,
+    move_text,
+    party_ref,
+    path_in,
+    settle,
+    step_refusal,
+)
+from afterworlds.pipeline.rpg.movement import (
+    CORNER,
+    NOT_AT_START,
+    OCCUPIED_END,
+    STALE,
+    WALL,
+)
+from afterworlds.pipeline.rpg.spatial_narration import NarrationRecorder
+from afterworlds.pipeline.rpg.spatial_turn import DrawnRoute, RouteRefused
+
+NOW = datetime(2026, 12, 6, tzinfo=UTC)
+STORY = UUID("5a5a5a5a-0000-4000-8000-000000000301")
+ROOT = UUID("5a5a5a5a-0000-4000-8000-000000000310")
+LEFT = UUID("5a5a5a5a-0000-4000-8000-000000000311")
+RIGHT = UUID("5a5a5a5a-0000-4000-8000-000000000312")
+YOU = "you"
+
+
+def _room(*, door: str = "closed", you_at: tuple[int, int] | None = (0, 1)) -> Snapshot:
+    """Two rooms of three squares by three, a wall between them with a door
+    in its middle, outdoors (so lit), all explored. You stand at A2."""
+    snap = blank_snapshot(7, 3)
+    vwalls = ["   |    " for _ in range(3)]
+    return snap.model_copy(
+        update={
+            "terrain": (".......",) * 3,
+            "vwalls": tuple(vwalls),
+            "explored": ("1111111",) * 3,
+            "areas": (
+                Area(
+                    area_id="west",
+                    label="west room",
+                    level="gridded",
+                    setting="worked",
+                    indoors=False,
+                    bounds=(0, 0, 3, 3),
+                ),
+                Area(
+                    area_id="east",
+                    label="east room",
+                    level="gridded",
+                    setting="worked",
+                    indoors=False,
+                    bounds=(3, 0, 4, 3),
+                ),
+            ),
+            "features": (
+                Feature(
+                    feature_id="oak-door",
+                    kind="door",
+                    label="oak door",
+                    edge=Edge(orient="v", col=3, row=1),
+                    state=door,
+                ),
+                Feature(
+                    feature_id="table",
+                    kind="other",
+                    label="table",
+                    squares=((1, 0),),
+                    blocks_step=True,
+                ),
+            ),
+            "tokens": (
+                Token(
+                    token_id=YOU,
+                    glyph="Y",
+                    ref=party_ref(STORY),
+                    side="party",
+                    label="You",
+                    square=you_at,
+                ),
+            ),
+        }
+    )
+
+
+def _gap_room() -> Snapshot:
+    """One open room of seven by three: a pit at C3, a goblin at F2."""
+    snap = _room(door="open")
+    return snap.model_copy(
+        update={
+            "terrain": (".......",) * 3,
+            "vwalls": ("        ",) * 3,
+            "features": (snap.features[1],),
+            "pits": (Pit(pit_id="sinkhole", squares=((2, 2),), depth_ft=10),),
+            "tokens": (
+                *snap.tokens,
+                Token(
+                    token_id="goblin",
+                    glyph="g",
+                    ref="story:goblin",
+                    side="hostile",
+                    label="goblin",
+                    square=(5, 1),
+                ),
+            ),
+        }
+    )
+
+
+def _sq(*labels: str) -> tuple[tuple[int, int], ...]:
+    return tuple(coords.parse(s) for s in labels)
+
+
+# -- branches -----------------------------------------------------------------
+
+
+def test_a_branch_reads_the_nodes_from_the_root_to_its_own() -> None:
+    nodes = {
+        str(ROOT): BranchNode(node_id=ROOT, next_node_ids=[LEFT, RIGHT]),
+        str(LEFT): BranchNode(node_id=LEFT),
+        str(RIGHT): BranchNode(node_id=RIGHT),
+    }
+    assert path_in(nodes, LEFT) == frozenset({str(ROOT), str(LEFT)})
+    assert path_in(nodes, RIGHT) == frozenset({str(ROOT), str(RIGHT)})
+    assert path_in(nodes, ROOT) == frozenset({str(ROOT)})
+    # A node the tree doesn't hold reads the story as one line.
+    assert path_in(nodes, uuid4()) is None
+
+
+# -- drawing -------------------------------------------------------------------
+
+
+def test_the_allowance_is_judged_and_reaches_through_any_door() -> None:
+    player = player_snapshot(_room(door="locked"))
+    you = player.token(YOU)
+    assert you is not None
+    allowed = judged_allowance(player, you)
+    body = allowed.as_json()
+    assert body["judged"] is True and body["speed_ft"] == 0 and body["dash_ft"] == 0
+    # Through the locked door: whether it opens is the story's to judge.
+    assert allowed.routes["F2"] == ("A2", "B2", "C2", "D2", "E2", "F2")
+    # The table and the wall are never drawn through.
+    assert "B1" not in allowed.routes
+    # The wall is gone round by the door, never drawn through.
+    assert allowed.routes["D1"][:4] == ("A2", "B2", "C2", "D2")
+    assert allowed.costs["C2"] == 10
+
+
+def test_an_rpg_allowance_says_nothing_of_judging() -> None:
+    from afterworlds.mapper.views import Allowance
+
+    assert "judged" not in Allowance(token_id="x", speed_ft=30, dash_ft=60).as_json()
+
+
+def test_the_allowance_skips_pits_and_creatures_squares() -> None:
+    player = player_snapshot(_gap_room())
+    you = player.token(YOU)
+    assert you is not None
+    allowed = judged_allowance(player, you)
+    assert "C3" not in allowed.routes  # the pit: words say how you cross it
+    assert "F2" not in allowed.routes  # the goblin's square
+    assert "G2" in allowed.routes  # past the goblin: passing is judged
+
+
+@pytest.fixture()
+def db() -> Iterator[tuple[Session, BranchingSceneService]]:
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    factory = create_session_factory(engine)
+    sess = factory()
+    create_story(
+        sess,
+        Story(
+            story_id=STORY,
+            title="Doors",
+            mode=StoryMode.BRANCHING,
+            created_at=NOW,
+            updated_at=NOW,
+        ),
+    )
+    sess.commit()
+    try:
+        yield sess, BranchingSceneService(factory, clock=lambda: NOW)
+    finally:
+        sess.close()
+        engine.dispose()
+
+
+def _begin(session: Session, snap: Snapshot) -> UUID:
+    record = store.begin_scene(
+        session,
+        story_id=STORY,
+        place_key="cellar",
+        label="the cellar",
+        snapshot=snap,
+        seed=7,
+        now=NOW,
+    )
+    session.commit()
+    return record.map_id
+
+
+def _hash(service: BranchingSceneService) -> str:
+    view = service.view(STORY)
+    assert view is not None
+    return str(view["view_hash"])
+
+
+def test_a_drawn_route_is_checked_for_geometry_only(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, service = db
+    _begin(session, _room(door="locked"))
+    good = DrawnRoute(squares=("A2", "B2", "C2", "D2", "E2"), view_hash=_hash(service))
+    scene = service.check(STORY, good)
+    assert scene.move is not None and scene.move.route == _sq(*good.squares)
+    # The planner hears the route, the door it crosses, and who judges it.
+    assert scene.move_text is not None
+    assert "You along A2 B2 C2 D2 E2" in scene.move_text
+    assert "crosses oak door (locked)" in scene.move_text
+    assert "passes table" in scene.move_text
+    assert "The story judges how far the Sojourner gets" in scene.move_text
+
+    def refused(*squares: str, view_hash: str | None = None) -> RouteRefused:
+        with pytest.raises(RouteRefused) as exc:
+            service.check(STORY, DrawnRoute(squares=squares, view_hash=view_hash))
+        return exc.value
+
+    assert refused("A2", "B2", view_hash="stale").reason == STALE
+    assert refused("B2", "C2").reason == NOT_AT_START
+    assert refused("A2", "A1", "B1").reason == "solid square"
+    assert refused("A1", "A2").reason == NOT_AT_START
+    assert refused("A2", "B2", "C2", "C1", "D1").reason == WALL
+    at = refused("A2", "B2", "C2", "D1")
+    assert at.reason == CORNER and at.at == "D1"
+
+
+def test_a_pit_and_an_occupied_end_are_refused(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, service = db
+    _begin(session, _gap_room())
+    with pytest.raises(RouteRefused) as pit:
+        service.check(STORY, DrawnRoute(squares=("A2", "B3", "C3")))
+    assert pit.value.reason == PIT_IN_WAY
+    with pytest.raises(RouteRefused) as end:
+        service.check(STORY, DrawnRoute(squares=("A2", "B2", "C2", "D2", "E2", "F2")))
+    assert end.value.reason == OCCUPIED_END
+
+
+def test_a_room_not_laid_out_or_a_story_without_you_takes_no_route(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, service = db
+    _begin(session, _room(you_at=None))
+    with pytest.raises(RouteRefused) as sketch:
+        service.check(STORY, DrawnRoute(squares=("A2", "B2")))
+    assert sketch.value.reason == NOT_LAID_OUT
+    snap = _room().model_copy(update={"tokens": ()})
+    record = store.active_scene(session, STORY)
+    assert record is not None
+    store.stage_revision(
+        session,
+        map_id=record[0].map_id,
+        updates=[],
+        base_revision=0,
+        now=NOW,
+    )
+    session.rollback()
+    store.archive_map(session, record[0].map_id)
+    store.begin_scene(
+        session,
+        story_id=STORY,
+        place_key="yard",
+        label="the yard",
+        snapshot=snap,
+        seed=1,
+        now=NOW,
+    )
+    session.commit()
+    with pytest.raises(RouteRefused) as away:
+        service.check(STORY, DrawnRoute(squares=("A2", "B2")))
+    assert away.value.reason == NOT_HERE
+
+
+# -- settling ------------------------------------------------------------------
+
+
+def _move(*labels: str) -> BranchingMove:
+    return BranchingMove(map_id=uuid4(), route=_sq(*labels), token_id=YOU)
+
+
+def test_with_no_stop_the_move_goes_to_the_end_of_the_line() -> None:
+    settled = settle(
+        _room(door="open"), _move("A2", "B2", "C2", "D2", "E2"), [], revision=3
+    )
+    assert settled.update is not None
+    assert settled.update.route == _sq("A2", "B2", "C2", "D2", "E2")
+    assert settled.update.base_revision == 3
+
+
+def test_a_door_the_story_left_shut_stops_the_move_before_it() -> None:
+    settled = settle(
+        _room(door="locked"), _move("A2", "B2", "C2", "D2", "E2"), [], revision=0
+    )
+    assert settled.update is not None
+    assert settled.update.route == _sq("A2", "B2", "C2")
+    assert "stopped short" in settled.note
+
+
+def test_a_stop_cuts_the_move_beside_what_the_prose_names() -> None:
+    settled = settle(
+        _room(door="open", you_at=(0, 2)),
+        _move("A3", "B3", "C2", "D2", "E2"),
+        [StopReport(beside="the table")],
+        revision=0,
+    )
+    assert settled.update is not None
+    assert settled.update.route == _sq("A3", "B3", "C2")
+
+
+def test_a_stop_beside_what_the_sojourner_started_beside_keeps_them_put() -> None:
+    """You start beside the table at A2; the prose stops you beside it, so
+    you never left, wherever the line went next."""
+    settled = settle(
+        _room(door="open"),
+        _move("A2", "A3", "B3"),
+        [StopReport(beside="table")],
+        revision=0,
+    )
+    assert settled.update is None and "table" in settled.note
+
+
+def test_a_stop_beside_something_the_line_never_reaches_keeps_you_put() -> None:
+    """The prose stops you beside the table, but the drawn line never comes
+    near it: the mapper doesn't guess, so you stay where you were."""
+    settled = settle(
+        _room(door="open", you_at=(0, 2)),
+        _move("A3", "B3", "C3"),
+        [StopReport(beside="table")],
+        revision=0,
+    )
+    assert settled.update is None and "table" in settled.note
+
+
+def test_a_stop_at_a_door_ends_on_the_square_next_to_it() -> None:
+    """The door's own adjoining square is beside it: the move doesn't stop
+    a square short of the door."""
+    settled = settle(
+        _room(door="closed"),
+        _move("A2", "B2", "C2", "D2", "E2"),
+        [StopReport(beside="oak door")],
+        revision=0,
+    )
+    assert settled.update is not None
+    assert settled.update.route == _sq("A2", "B2", "C2")
+
+
+def test_a_stop_beside_nothing_or_something_unknown_keeps_you_put() -> None:
+    snap = _room(door="open")
+    route = _move("A2", "B2", "C2")
+    assert settle(snap, route, [StopReport()], revision=0).update is None
+    unknown = settle(snap, route, [StopReport(beside="a dragon")], revision=0)
+    assert unknown.update is None and "a dragon" in unknown.note
+
+
+def test_the_move_backs_off_a_square_someone_else_now_holds() -> None:
+    snap = _gap_room()
+    settled = settle(snap, _move("A2", "B2", "C2", "D2", "E2", "F2"), [], revision=0)
+    assert settled.update is not None and settled.update.route[-1] == (4, 1)
+
+
+def test_a_hidden_pit_stops_the_move_before_it() -> None:
+    """The Sojourner could draw over it (it looks like ground), but the
+    mapper never walks them over a pit; they stop on the square before."""
+    snap = _gap_room()
+    hidden = snap.model_copy(
+        update={
+            "pits": (Pit(pit_id="trap", squares=((3, 1),), depth_ft=10, hidden=True),)
+        }
+    )
+    assert player_snapshot(hidden).pits == ()
+    settled = settle(hidden, _move("A2", "B2", "C2", "D2", "E2"), [], revision=0)
+    assert settled.update is not None
+    assert settled.update.route == _sq("A2", "B2", "C2")
+
+
+def test_a_corner_the_story_blocked_stops_a_diagonal_step() -> None:
+    """A2 to B3 was drawable; the narration then put a boulder at A3, so the
+    step would cut its corner. The same rule as drawing keeps them put."""
+    snap = _room(door="open")
+    boulder = Feature(
+        feature_id="boulder",
+        kind="other",
+        label="boulder",
+        squares=((0, 2),),
+        blocks_step=True,
+    )
+    assert step_refusal(snap, (0, 1), (1, 2), floor=frozenset()) is None
+    blocked = snap.model_copy(update={"features": (*snap.features, boulder)})
+    assert step_refusal(blocked, (0, 1), (1, 2), floor=frozenset()) == CORNER
+    assert settle(blocked, _move("A2", "B3"), [], revision=0).update is None
+
+
+def test_a_door_the_story_put_on_a_corner_stops_a_diagonal_step() -> None:
+    """Even an open door on a corner line blocks a diagonal step, when
+    drawing and when settling alike."""
+    snap = _gap_room()
+    door = Feature(
+        feature_id="gate",
+        kind="door",
+        label="gate",
+        edge=Edge(orient="v", col=4, row=1),
+        state="open",
+    )
+    gated = snap.model_copy(update={"features": (*snap.features, door)})
+    assert step_refusal(gated, (3, 1), (4, 0), floor=frozenset()) == CORNER
+    settled = settle(gated, _move("A2", "B2", "C2", "D2", "E1"), [], revision=0)
+    assert settled.update is not None
+    assert settled.update.route == _sq("A2", "B2", "C2", "D2")
+
+
+def test_no_route_is_offered_longer_than_a_route_can_be_sent() -> None:
+    """Nothing prices a judged move, so the view caps routes at what the
+    scene API accepts."""
+    snap = blank_snapshot(80, 1).model_copy(
+        update={
+            "terrain": ("." * 80,),
+            "explored": ("1" * 80,),
+            "tokens": (
+                Token(
+                    token_id=YOU,
+                    glyph="Y",
+                    ref=party_ref(STORY),
+                    side="party",
+                    label="You",
+                    square=(0, 0),
+                ),
+            ),
+        }
+    )
+    allowance = judged_allowance(snap, snap.tokens[0])
+    far = coords.label((MAX_ROUTE_SQUARES - 1, 0))
+    assert len(allowance.routes[far]) == MAX_ROUTE_SQUARES
+    assert coords.label((MAX_ROUTE_SQUARES, 0)) not in allowance.routes
+
+
+def test_a_move_through_the_dark_explores_beside_every_step() -> None:
+    """In a dark room the Sojourner sees only the squares beside them, so a
+    walk down the middle row explores the rows either side all the way."""
+    snap = blank_snapshot(7, 3).model_copy(
+        update={
+            "terrain": (".......",) * 3,
+            "explored": ("0000000", "1111111", "0000000"),
+            "areas": (
+                Area(
+                    area_id="cellar",
+                    label="cellar",
+                    level="gridded",
+                    setting="worked",
+                    indoors=True,
+                    bounds=(0, 0, 7, 3),
+                ),
+            ),
+            "tokens": _room().tokens,
+        }
+    )
+    walk = MoveToken(
+        base_revision=0,
+        token_id=YOU,
+        route=_sq("A2", "B2", "C2", "D2", "E2", "F2", "G2"),
+    )
+    seen = explored_along(snap, walk, 0)
+    assert seen is not None
+    assert set(_sq("A1", "C1", "G1", "A3", "D3", "G3")) <= set(seen.squares)
+
+
+def test_a_stop_report_is_not_a_fact_about_the_place() -> None:
+    snap = _room()
+    out = translate(snap, [StopReport(beside="table")], revision=0, seed=1)
+    assert out.updates == [] and out.refused == []
+
+
+def test_move_text_names_creatures_and_pits_along_the_way() -> None:
+    player = player_snapshot(_gap_room())
+    text = move_text(player, _sq("A2", "B2", "C2", "D2", "E2"))
+    assert "passes goblin" in text
+    assert "passes pit sinkhole, 10 ft deep" in text
+
+
+# -- per-branch history (acceptance 17b) --------------------------------------
+
+
+def _tree(session: Session) -> None:
+    arc = Arc(story_id=STORY, title="Arc", order=0)
+    create_arc(session, arc)
+    chapter = Chapter(arc_id=arc.arc_id, title="Chapter", order=0)
+    create_chapter(session, chapter)
+    for node_id in (ROOT, LEFT, RIGHT):
+        create_node(
+            session,
+            Node(
+                node_id=node_id,
+                chapter_id=chapter.chapter_id,
+                content="",
+                state_delta=StateDelta(),
+                branching_logic=[],
+                intent_type=IntentType.IN_CHARACTER_ACTION,
+                metadata=NodeMetadata(timestamp=NOW),
+                mode_metadata=BranchingNodeMetadata(),
+            ),
+        )
+    create_branching_session_state(
+        session,
+        BranchingSessionState(
+            story_id=STORY,
+            pacing_stage=PacingStage.SETUP,
+            branch_tree=BranchTree(
+                root_node_id=ROOT,
+                nodes={
+                    str(ROOT): BranchNode(node_id=ROOT, next_node_ids=[LEFT, RIGHT]),
+                    str(LEFT): BranchNode(node_id=LEFT),
+                    str(RIGHT): BranchNode(node_id=RIGHT),
+                },
+            ),
+            current_node_id=RIGHT,
+        ),
+    )
+    session.commit()
+
+
+def test_a_door_opened_on_one_branch_is_still_shut_on_the_other(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    """Acceptance 17b: each branch starts from the map at its fork. The map
+    view is never opened."""
+    session, _ = db
+    _tree(session)
+    map_id = _begin(session, _room(door="closed"))
+    left = branch_path(session, STORY, LEFT)
+    right = branch_path(session, STORY, RIGHT)
+    assert left == frozenset({str(ROOT), str(LEFT)})
+    # At the fork, the room was described at the root.
+    at_root = store.stage_revision(
+        session,
+        map_id=map_id,
+        updates=[],
+        base_revision=0,
+        now=NOW,
+        node_id=ROOT,
+        path=branch_path(session, STORY, ROOT),
+    )
+    # On the left branch the story opens the door.
+    opened = store.stage_revision(
+        session,
+        map_id=map_id,
+        updates=[SetFeatureState(base_revision=1, feature_id="oak-door", state="open")],
+        base_revision=1,
+        now=NOW,
+        node_id=LEFT,
+        path=left,
+    )
+    assert opened.revision == 2 and opened.parent_revision == at_root.revision
+    # The right branch still reads the fork's map: the door is shut, and a
+    # change there grows from the fork, not from the left branch.
+    found = store.place_record(session, story_id=STORY, place_key="cellar", path=right)
+    assert found is not None and found[1].revision == 1
+    door = found[1].snapshot.feature("oak-door")
+    assert door is not None and door.state == "closed"
+    with pytest.raises(Exception, match="moved on"):
+        store.stage_revision(
+            session,
+            map_id=map_id,
+            updates=[],
+            base_revision=2,
+            now=NOW,
+            node_id=RIGHT,
+            path=right,
+        )
+    locked = store.stage_revision(
+        session,
+        map_id=map_id,
+        updates=[
+            SetFeatureState(base_revision=1, feature_id="oak-door", state="locked")
+        ],
+        base_revision=1,
+        now=NOW,
+        node_id=RIGHT,
+        path=right,
+    )
+    assert locked.revision == 3 and locked.parent_revision == 1
+    on_left = store.place_record(session, story_id=STORY, place_key="cellar", path=left)
+    assert on_left is not None
+    assert on_left[1].snapshot.feature("oak-door").state == "open"  # type: ignore[union-attr]
+    # Read as one line (no branch), the latest revision is the newest.
+    assert store.active_scene(session, STORY)[1].revision == 3  # type: ignore[index]
+
+
+def test_each_branch_keeps_its_own_scene(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, service = db
+    _tree(session)
+    left = branch_path(session, STORY, LEFT)
+    right = branch_path(session, STORY, RIGHT)
+    recorder = NarrationRecorder(lambda _sid: None, clock=lambda: NOW)
+    recorder.record(
+        session,
+        STORY,
+        [EnterPlace(place="the cellar")],
+        turn_id=None,
+        node_id=ROOT,
+        path=branch_path(session, STORY, ROOT),
+        branching=True,
+    )
+    recorder.record(
+        session,
+        STORY,
+        [EnterPlace(place="the yard")],
+        turn_id=None,
+        node_id=LEFT,
+        path=left,
+        branching=True,
+    )
+    session.commit()
+    on_left = store.active_scene(session, STORY, left)
+    on_right = store.active_scene(session, STORY, right)
+    assert on_left is not None and on_left[0].place_key == "yard"
+    assert on_right is not None and on_right[0].place_key == "cellar"
+    # The view follows the story's current node, the right branch.
+    view = service.view(STORY)
+    assert view is not None and view["label"] == "the cellar"
+
+
+def test_the_recorder_hands_stops_back(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, _ = db
+    _begin(session, _room())
+    recorder = NarrationRecorder(lambda _sid: None, clock=lambda: NOW)
+    out = recorder.record(session, STORY, [StopReport(beside="table")], turn_id=None)
+    assert out.stops == [StopReport(beside="table")] and out.staged == []
+
+
+# -- after the narration --------------------------------------------------------
+
+
+def test_after_the_narration_the_move_is_staged_on_the_branch(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, service = db
+    _tree(session)
+    map_id = _begin(session, _room(door="open"))
+    right = branch_path(session, STORY, RIGHT)
+    move = BranchingMove(map_id=map_id, route=_sq("A2", "B2", "C2", "D2"), token_id=YOU)
+    notes = service.after_narration(
+        session, STORY, path=right, node_id=RIGHT, turn_id=None, move=move, stops=[]
+    )
+    assert notes == ["moved to D2"]
+    found = store.active_scene(session, STORY, right)
+    assert found is not None and found[1].revision == 1
+    assert found[1].snapshot.token(YOU).square == (3, 1)  # type: ignore[union-attr]
+    assert found[1].node_id == RIGHT
+    # The left branch never saw the move.
+    other = store.active_scene(session, STORY, branch_path(session, STORY, LEFT))
+    assert other is not None and other[1].revision == 0
+
+
+def test_after_the_narration_your_sketched_room_is_laid_out(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, service = db
+    recorder = NarrationRecorder(
+        lambda _sid: PartyMember(ref=party_ref(STORY), label="You"),
+        clock=lambda: NOW,
+    )
+    recorder.record(
+        session,
+        STORY,
+        [
+            EnterPlace(place="the cellar", room="cellar floor"),
+            RoomReport(name="cellar floor", size="small"),
+        ],
+        turn_id=None,
+    )
+    before = store.active_scene(session, STORY)
+    assert before is not None
+    you = before[1].snapshot.token_by_ref(party_ref(STORY))
+    assert you is not None and you.square is None
+    notes = service.after_narration(
+        session, STORY, path=None, node_id=None, turn_id=None, move=None, stops=[]
+    )
+    assert notes == []
+    found = store.active_scene(session, STORY)
+    assert found is not None and found[1].revision == before[1].revision + 1
+    you = found[1].snapshot.token_by_ref(party_ref(STORY))
+    assert you is not None and you.square is not None
+    area = found[1].snapshot.area("cellar-floor")
+    assert area is not None and area.level == "gridded"
+    # And the next move can be drawn.
+    session.commit()
+    view = service.view(STORY)
+    assert view is not None and view["allowance"]["judged"] is True  # type: ignore[index]

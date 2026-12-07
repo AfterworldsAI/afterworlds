@@ -10,6 +10,7 @@ import sqlalchemy as sa
 
 from afterworlds.api.deps import get_orchestrator
 from afterworlds.mapper import fixture, store
+from afterworlds.pipeline.branching.scene_map import BranchingSceneService
 from afterworlds.pipeline.orchestrator.models import OrchestrationResult
 from afterworlds.pipeline.rpg.movement import MoverProfile
 from afterworlds.pipeline.rpg.spatial_turn import Mover, SpatialTurnService
@@ -27,14 +28,15 @@ def _rpg_story(client: Any) -> str:
     return str(resp.json()["story_id"])
 
 
-def _seed_scene(client: Any, story: str) -> None:
+def _seed_scene(client: Any, story: str, *, hero_ref: str | None = None) -> None:
+    refs = fixture.FixtureRefs(hero_ref=hero_ref) if hero_ref else None
     with client.app.state.session_factory() as s:
         store.begin_scene(
             s,
             story_id=UUID(story),
             place_key=fixture.PLACE_KEY,
             label=fixture.LABEL,
-            snapshot=fixture.build(),
+            snapshot=fixture.build(refs),
             seed=fixture.SEED,
             now=NOW,
         )
@@ -62,6 +64,7 @@ class _Orchestrator:
                 roller=("character", "hero"),
             ),
         )
+        self.branching_scene_service: BranchingSceneService | None = None
         self.calls: list[dict[str, Any]] = []
 
     def orchestrate_turn(self, *args: Any, **kwargs: Any) -> OrchestrationResult:
@@ -187,7 +190,9 @@ def test_a_malformed_route_fails_validation(client: Any) -> None:
     assert resp.json()["error_code"] == "validation_failed"
 
 
-def test_a_branching_story_takes_no_route(client: Any) -> None:
+def test_a_branching_story_without_its_map_service_takes_no_route(
+    client: Any,
+) -> None:
     resp = client.post("/api/stories", json={"title": "B", "mode": "branching"})
     story = resp.json()["story_id"]
     _seed_hosted(client)
@@ -201,8 +206,9 @@ def test_a_branching_story_takes_no_route(client: Any) -> None:
 
 
 def test_a_branching_story_shows_its_map_with_nothing_to_draw(client: Any) -> None:
-    """Issue #211 M4: a Branching story keeps the same map, view only. With
-    no character sheet there is no mover, so no reachable squares."""
+    """Issue #211 M4: a Branching story keeps the same map. Until the story
+    puts the Sojourner on it (here the token is someone else's), there is
+    nothing to draw."""
     resp = client.post("/api/stories", json={"title": "B", "mode": "branching"})
     story = str(resp.json()["story_id"])
     assert client.get(f"/api/stories/{story}/scene").status_code == 404
@@ -213,3 +219,57 @@ def test_a_branching_story_shows_its_map_with_nothing_to_draw(client: Any) -> No
     assert body["allowance"] is None
     assert fixture.HIDDEN_PIT not in str(body["snapshot"])
     assert _revision_count(client) == before
+
+
+def _branching_story(client: Any) -> tuple[str, _Orchestrator]:
+    resp = client.post("/api/stories", json={"title": "B", "mode": "branching"})
+    story = str(resp.json()["story_id"])
+    _seed_scene(client, story, hero_ref=f"party:{story}")
+    _seed_hosted(client)
+    stub = _stub(client)
+    stub.branching_scene_service = BranchingSceneService(
+        client.app.state.session_factory
+    )
+    return story, stub
+
+
+def test_a_branching_story_draws_a_move_the_story_judges(client: Any) -> None:
+    """ADR-015 Decision 14: nothing is priced; the route reaches the Turn."""
+    story, stub = _branching_story(client)
+    view = client.get(f"/api/stories/{story}/scene").json()
+    allowance = view["allowance"]
+    assert allowance["judged"] is True
+    assert allowance["speed_ft"] == 0 and allowance["dash_ft"] == 0
+    # Every known square a route reaches, round the barrels; the mill
+    # beyond its door is unexplored, so nothing there can be drawn yet.
+    assert allowance["routes"]["H5"][0] == "B5"
+    assert "F7" not in allowance["routes"] and "I5" not in allowance["routes"]
+    resp = client.post(
+        f"/api/stories/{story}/turns",
+        json={
+            "user_input": "I go.",
+            "move_path": {"squares": STRAIGHT, "view_hash": view["view_hash"]},
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    [call] = stub.calls
+    assert call["drawn_route"].squares == tuple(STRAIGHT)
+
+
+def test_a_branching_route_is_refused_for_geometry(client: Any) -> None:
+    story, stub = _branching_story(client)
+    resp = client.post(
+        f"/api/stories/{story}/turns",
+        json={"user_input": "I go.", "move_path": {"squares": ["B5", "B7"]}},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["detail"]["reason"] == "not a step"
+    stale = client.post(
+        f"/api/stories/{story}/turns",
+        json={
+            "user_input": "I go.",
+            "move_path": {"squares": ["B5", "C5"], "view_hash": "0" * 64},
+        },
+    )
+    assert stale.status_code == 409
+    assert stub.calls == []

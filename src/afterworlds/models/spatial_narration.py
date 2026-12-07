@@ -140,6 +140,15 @@ class GoneReport(_Report):
     thing: str = Field(min_length=1)
 
 
+class StopReport(_Report):
+    """The Sojourner's drawn move ends short (Branching Mode only): beside
+    the thing, ledge, pit or creature the prose stops them at, or, with
+    nothing named, where they started."""
+
+    kind: Literal["stop"] = "stop"
+    beside: str = ""
+
+
 SpatialReport = Annotated[
     EnterPlace
     | RoomReport
@@ -149,7 +158,8 @@ SpatialReport = Annotated[
     | PitReport
     | CreatureReport
     | StateReport
-    | GoneReport,
+    | GoneReport
+    | StopReport,
     Field(discriminator="kind"),
 ]
 
@@ -164,6 +174,7 @@ __all__ = [
     "RoomSize",
     "SpatialReport",
     "StateReport",
+    "StopReport",
     "ThingReport",
     "WallSide",
 ]

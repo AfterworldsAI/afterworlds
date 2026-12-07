@@ -3193,6 +3193,11 @@ export interface components {
                 [key: string]: string[];
             };
             /**
+             * Judged
+             * @default false
+             */
+            judged: boolean;
+            /**
              * Schema Version
              * @default 1
              * @constant
