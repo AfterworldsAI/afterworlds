@@ -43,6 +43,7 @@ from afterworlds.mapper.models import (
 from afterworlds.mapper.narration import slug
 from afterworlds.mapper.updates import UpdateRefused, footprint_free
 from afterworlds.mapper.views import (
+    MAX_ROUTE_SQUARES,
     Allowance,
     party_sight,
     player_snapshot,
@@ -132,6 +133,24 @@ def _pit_squares(snap: Snapshot) -> frozenset[Square]:
     return frozenset(s for p in snap.pits for s in p.squares)
 
 
+def _solid(snap: Snapshot, square: Square) -> bool:
+    """Rock, the map's edge, or a thing that blocks a step."""
+    return snap.char(square) in "# " or any(
+        f.blocks_step and square in f.squares for f in snap.features
+    )
+
+
+def _cuts_corner(snap: Snapshot, a: Square, b: Square) -> bool:
+    """A diagonal step from *a* to *b* passes a wall or door on a corner
+    line, or a solid square beside it."""
+    n1, n2 = (b[0], a[1]), (a[0], b[1])
+    for x, y in ((a, n1), (a, n2), (n1, b), (n2, b)):
+        fact = edge_fact(snap, edge_between(x, y))
+        if fact.wall or fact.door is not None:
+            return True
+    return _solid(snap, n1) or _solid(snap, n2)
+
+
 def step_refusal(
     snap: Snapshot, a: Square, b: Square, *, floor: frozenset[Square]
 ) -> str | None:
@@ -143,9 +162,7 @@ def step_refusal(
         return NOT_A_STEP
     if not snap.on_map(b):
         return OFF_MAP
-    if snap.char(b) in "# " or any(
-        f.blocks_step and b in f.squares for f in snap.features
-    ):
+    if _solid(snap, b):
         return SOLID
     if b in _pit_squares(snap) and b not in floor:
         return PIT_IN_WAY
@@ -154,18 +171,7 @@ def step_refusal(
         if fact.wall and (fact.door is None or fact.door.hidden):
             return WALL
         return None
-    n1, n2 = (b[0], a[1]), (a[0], b[1])
-    for x, y in ((a, n1), (a, n2), (n1, b), (n2, b)):
-        fact = edge_fact(snap, edge_between(x, y))
-        if fact.wall or fact.door is not None:
-            return CORNER
-    if any(
-        snap.char(n) in "# "
-        or any(f.blocks_step and n in f.squares for f in snap.features)
-        for n in (n1, n2)
-    ):
-        return CORNER
-    return None
+    return CORNER if _cuts_corner(snap, a, b) else None
 
 
 def _floor(snap: Snapshot, start: Square) -> frozenset[Square]:
@@ -187,6 +193,8 @@ def judged_allowance(player: Snapshot, token: Token) -> Allowance:
     queue = deque([start])
     while queue:
         here = queue.popleft()
+        if len(routes[here]) >= MAX_ROUTE_SQUARES:
+            continue  # no longer route can be sent
         for dc, dr in _NEIGHBOURS:
             nxt = (here[0] + dc, here[1] + dr)
             if nxt in routes or step_refusal(player, here, nxt, floor=floor):
@@ -363,23 +371,13 @@ def settle(
     floor = _floor(truth, route[0])
     kept = [route[0]]
     for a, b in zip(route, route[1:], strict=False):
-        if (
-            not truth.on_map(b)
-            or truth.char(b) in "# "
-            or any(f.blocks_step and b in f.squares for f in truth.features)
-            or (b in pits and b not in floor)
-        ):
+        if not truth.on_map(b) or _solid(truth, b) or (b in pits and b not in floor):
             break
         if a[0] == b[0] or a[1] == b[1]:
             if edge_fact(truth, edge_between(a, b)).blocks:
                 break
-        else:
-            n1, n2 = (b[0], a[1]), (a[0], b[1])
-            if any(
-                edge_fact(truth, edge_between(x, y)).blocks
-                for x, y in ((a, n1), (a, n2), (n1, b), (n2, b))
-            ):
-                break
+        elif _cuts_corner(truth, a, b):
+            break  # the same corner rule as drawing, on what the story left
         kept.append(b)
     while len(kept) > 1 and footprint_free(truth, token, kept[-1]) is not None:
         kept.pop()

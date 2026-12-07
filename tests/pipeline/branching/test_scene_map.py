@@ -30,7 +30,7 @@ from afterworlds.mapper.models import (
     blank_snapshot,
 )
 from afterworlds.mapper.narration import PartyMember, translate
-from afterworlds.mapper.views import player_snapshot
+from afterworlds.mapper.views import MAX_ROUTE_SQUARES, player_snapshot
 from afterworlds.models.enums import IntentType, PacingStage, StoryMode
 from afterworlds.models.node import (
     BranchingNodeMetadata,
@@ -60,6 +60,7 @@ from afterworlds.pipeline.branching.scene_map import (
     party_ref,
     path_in,
     settle,
+    step_refusal,
 )
 from afterworlds.pipeline.rpg.movement import (
     CORNER,
@@ -399,6 +400,66 @@ def test_a_hidden_pit_stops_the_move_before_it() -> None:
     settled = settle(hidden, _move("A2", "B2", "C2", "D2", "E2"), [], revision=0)
     assert settled.update is not None
     assert settled.update.route == _sq("A2", "B2", "C2")
+
+
+def test_a_corner_the_story_blocked_stops_a_diagonal_step() -> None:
+    """A2 to B3 was drawable; the narration then put a boulder at A3, so the
+    step would cut its corner. The same rule as drawing keeps them put."""
+    snap = _room(door="open")
+    boulder = Feature(
+        feature_id="boulder",
+        kind="other",
+        label="boulder",
+        squares=((0, 2),),
+        blocks_step=True,
+    )
+    assert step_refusal(snap, (0, 1), (1, 2), floor=frozenset()) is None
+    blocked = snap.model_copy(update={"features": (*snap.features, boulder)})
+    assert step_refusal(blocked, (0, 1), (1, 2), floor=frozenset()) == CORNER
+    assert settle(blocked, _move("A2", "B3"), [], revision=0).update is None
+
+
+def test_a_door_the_story_put_on_a_corner_stops_a_diagonal_step() -> None:
+    """Even an open door on a corner line blocks a diagonal step, when
+    drawing and when settling alike."""
+    snap = _gap_room()
+    door = Feature(
+        feature_id="gate",
+        kind="door",
+        label="gate",
+        edge=Edge(orient="v", col=4, row=1),
+        state="open",
+    )
+    gated = snap.model_copy(update={"features": (*snap.features, door)})
+    assert step_refusal(gated, (3, 1), (4, 0), floor=frozenset()) == CORNER
+    settled = settle(gated, _move("A2", "B2", "C2", "D2", "E1"), [], revision=0)
+    assert settled.update is not None
+    assert settled.update.route == _sq("A2", "B2", "C2", "D2")
+
+
+def test_no_route_is_offered_longer_than_a_route_can_be_sent() -> None:
+    """Nothing prices a judged move, so the view caps routes at what the
+    scene API accepts."""
+    snap = blank_snapshot(80, 1).model_copy(
+        update={
+            "terrain": ("." * 80,),
+            "explored": ("1" * 80,),
+            "tokens": (
+                Token(
+                    token_id=YOU,
+                    glyph="Y",
+                    ref=party_ref(STORY),
+                    side="party",
+                    label="You",
+                    square=(0, 0),
+                ),
+            ),
+        }
+    )
+    allowance = judged_allowance(snap, snap.tokens[0])
+    far = coords.label((MAX_ROUTE_SQUARES - 1, 0))
+    assert len(allowance.routes[far]) == MAX_ROUTE_SQUARES
+    assert coords.label((MAX_ROUTE_SQUARES, 0)) not in allowance.routes
 
 
 def test_a_stop_report_is_not_a_fact_about_the_place() -> None:

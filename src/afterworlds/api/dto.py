@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, SecretStr, StrictBool, StrictInt, field_v
 
 from afterworlds.api.errors import ApiErrorCode
 from afterworlds.entitlement.enums import HostedUnavailableReason, RuntimeAccessPath
+from afterworlds.mapper.views import MAX_ROUTE_SQUARES
 from afterworlds.models.enums import (
     BranchCountRange,
     BranchingCadence,
@@ -102,7 +103,7 @@ class MovePathDTO(BaseModel):
     model_config = {"extra": "forbid"}
 
     squares: list[Annotated[str, Field(pattern=r"^[A-Z]{1,2}[1-9][0-9]{0,2}$")]] = (
-        Field(min_length=2, max_length=64)
+        Field(min_length=2, max_length=MAX_ROUTE_SQUARES)
     )
     dash: StrictBool = False
     disengage: StrictBool = False

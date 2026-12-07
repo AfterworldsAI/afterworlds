@@ -166,6 +166,11 @@ def player_snapshot(
     )
 
 
+#: The most squares a drawn route may hold, its start included: what the
+#: scene API accepts, so no view offers a route the Turn would refuse.
+MAX_ROUTE_SQUARES = 64
+
+
 @dataclass(frozen=True)
 class Allowance:
     """The movement allowance Sojourn puts in the view for the Sojourner's own
