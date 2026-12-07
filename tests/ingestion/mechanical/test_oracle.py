@@ -101,6 +101,7 @@ def test_the_committed_oracle_directory_holds_one_artifact_per_release() -> None
         "srd-5-2-1-corpus-8781d4e0-a3b-15c.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-c10.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-c11.json",
+        "srd-5-2-1-corpus-8781d4e0-a3b-c12.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-g1.json",
         "srd-5-2-1-corpus-8781d4e0-a3b.json",
     ]
