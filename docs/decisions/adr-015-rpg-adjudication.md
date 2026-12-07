@@ -524,7 +524,8 @@ answers Decision 13's third question: the Sojourner draws moves in Branching too
   the Sojourner from finishing the move: beside a named thing, ledge, pit or creature, or, with
   nothing named, where they started. It is reported only in Branching, only when there is a drawn
   move (the places addendum is now version 3). After the narration the mapper moves "You" to the
-  route's end, or to the first square beside what the stop names, then never past a step the map
+  route's end, or to the first square beside what the stop names (where they started, if that is
+  already beside it; nowhere, if the line never comes beside it), then never past a step the map
   blocks (a shut door, a wall, a solid thing, any pit), then back to a free square. A move of no
   squares is recorded as no move. The squares passed are marked explored. The mapper still only
   records.

@@ -340,7 +340,8 @@ def settle(
 ) -> Settled:
     """The drawn move as far as the prose let it go, on *truth* as the
     narration left it. A ``stop`` cuts the line at the first square beside
-    what it names (with nothing named, the Sojourner went nowhere). The move
+    what it names, the start included; with nothing named, or a line that
+    never comes beside it, the Sojourner went nowhere. The move
     then ends before any step the narration left closed: a shut or locked
     door, a wall, a solid square or a pit; and backs off to a square the
     Sojourner can stand on."""
@@ -363,13 +364,24 @@ def settle(
             (
                 i
                 for i, s in enumerate(route)
-                if i > 0
-                and any(max(abs(s[0] - t[0]), abs(s[1] - t[1])) <= near for t in target)
+                if any(max(abs(s[0] - t[0]), abs(s[1] - t[1])) <= near for t in target)
             ),
             None,
         )
-        if cut is not None:
-            route = route[: cut + 1]
+        if cut is None:
+            # The mapper doesn't guess where along the line the prose meant.
+            return Settled(
+                None,
+                f"the story stopped the move beside {stop.beside}, which the"
+                " drawn line never reaches; the Sojourner stays where they were",
+            )
+        if cut == 0:
+            return Settled(
+                None,
+                f"the story stopped the Sojourner beside {stop.beside}, where"
+                " they started",
+            )
+        route = route[: cut + 1]
     pits = _pit_squares(truth)
     floor = _floor(truth, route[0])
     kept = [route[0]]

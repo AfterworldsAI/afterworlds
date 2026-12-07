@@ -367,12 +367,37 @@ def test_a_door_the_story_left_shut_stops_the_move_before_it() -> None:
 
 def test_a_stop_cuts_the_move_beside_what_the_prose_names() -> None:
     settled = settle(
-        _room(door="open"),
-        _move("A2", "B2", "C2", "D2", "E2"),
+        _room(door="open", you_at=(0, 2)),
+        _move("A3", "B3", "C2", "D2", "E2"),
         [StopReport(beside="the table")],
         revision=0,
     )
-    assert settled.update is not None and settled.update.route == _sq("A2", "B2")
+    assert settled.update is not None
+    assert settled.update.route == _sq("A3", "B3", "C2")
+
+
+def test_a_stop_beside_what_the_sojourner_started_beside_keeps_them_put() -> None:
+    """You start beside the table at A2; the prose stops you beside it, so
+    you never left, wherever the line went next."""
+    settled = settle(
+        _room(door="open"),
+        _move("A2", "A3", "B3"),
+        [StopReport(beside="table")],
+        revision=0,
+    )
+    assert settled.update is None and "table" in settled.note
+
+
+def test_a_stop_beside_something_the_line_never_reaches_keeps_you_put() -> None:
+    """The prose stops you beside the table, but the drawn line never comes
+    near it: the mapper doesn't guess, so you stay where you were."""
+    settled = settle(
+        _room(door="open", you_at=(0, 2)),
+        _move("A3", "B3", "C3"),
+        [StopReport(beside="table")],
+        revision=0,
+    )
+    assert settled.update is None and "table" in settled.note
 
 
 def test_a_stop_at_a_door_ends_on_the_square_next_to_it() -> None:
