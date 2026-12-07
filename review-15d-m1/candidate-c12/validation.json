@@ -1,0 +1,44 @@
+{
+ "c12_sha256": "7ee357028e901bcb276be0195afe90995b1d0c6ff052680519c8e5f0f44469b8",
+ "candidate_id": "15d-C12-sunlight-disadvantage",
+ "facts": [
+  {
+   "contexts": [
+    "d20_test"
+   ],
+   "entry": "Sunlight Weakness",
+   "equals_accepted_sunlight_sensitivity": false,
+   "handling_before": "prose_bound",
+   "line": 14965,
+   "record_key": "monsters.shadow.shadow"
+  },
+  {
+   "contexts": [
+    "ability_check",
+    "attack_roll"
+   ],
+   "entry": "Sunlight",
+   "equals_accepted_sunlight_sensitivity": true,
+   "handling_before": "mixed",
+   "line": 17606,
+   "record_key": "monsters.vampires.vampire_spawn"
+  },
+  {
+   "contexts": [
+    "ability_check",
+    "attack_roll"
+   ],
+   "entry": "Sunlight",
+   "equals_accepted_sunlight_sensitivity": true,
+   "handling_before": "mixed",
+   "line": 17706,
+   "record_key": "monsters.vampires.vampire"
+  }
+ ],
+ "result": "all checks passed",
+ "sweep": {
+  "added": 3,
+  "already_typed": 5,
+  "clauses": 8
+ }
+}

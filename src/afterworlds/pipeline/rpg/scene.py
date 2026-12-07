@@ -22,11 +22,18 @@ from afterworlds.ingestion.mechanical.representation import (
     AmmunitionSupplyFact,
     CreatureAttackFact,
     CreatureSaveEffectFact,
+    RecordKind,
 )
 from afterworlds.models.dnd5e_state import TurnCoordination
-from afterworlds.pipeline.rpg import bystanders, creature_clauses, creature_effects
+from afterworlds.pipeline.rpg import (
+    bystanders,
+    creature_clauses,
+    creature_effects,
+    encounters,
+)
 from afterworlds.pipeline.rpg.capability import TOOL_COMPONENTS, AdjudicationRefusal
 from afterworlds.pipeline.rpg.defense import facts_of
+from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
     TurnCreature,
@@ -192,7 +199,21 @@ def _encounter(coordination: TurnCoordination | None) -> dict[str, Any] | None:
     }
     if encounter.readied:
         out["readied"] = [r.model_dump(mode="json") for r in encounter.readied]
+    if encounter.sunlight:
+        # CRD Issue 15d: each sunlight finding an entry or a later roll
+        # settled, for a roll in the same circumstances to name
+        # (``established``).
+        out["sunlight"] = [f.model_dump(mode="json") for f in encounter.sunlight]
     return out
+
+
+def _sunlight_stat_blocks(index: AuthorityIndex) -> list[str]:
+    return sorted(
+        key
+        for key in index.records
+        if index.kind(key) is RecordKind.CREATURE
+        and encounters.sunlight_bearing(index, key)
+    )
 
 
 def render(
@@ -225,6 +246,22 @@ def render(
             else None
         ),
         "encounter": _encounter(coordination),
+        # CRD Issue 15d: the stat blocks a combatant with no instance yet
+        # (a start_encounter or join_encounter newcomer) may name.
+        "stat_blocks": (
+            sorted(
+                key
+                for key in actor.index.records
+                if actor.index.kind(key) is RecordKind.CREATURE
+            )
+            if actor.index is not None
+            else []
+        ),
+        # Those of them that roll Initiative differently in sunlight: such a
+        # combatant's entry needs an encounter.sunlight call.
+        "sunlight_stat_blocks": (
+            _sunlight_stat_blocks(actor.index) if actor.index is not None else []
+        ),
     }
     return (
         "Mechanical scene (GameMaster only; name ids only from here):\n"

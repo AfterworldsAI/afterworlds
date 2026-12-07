@@ -37,6 +37,22 @@ _SUBJECT_SCHEMA: dict[str, Any] = {
 _SUBJECT_LIST: dict[str, Any] = {
     "oneOf": [{"type": "array", "items": _SUBJECT_SCHEMA}, {"type": "null"}]
 }
+#: One sunlight determination (CRD Issue 15d): combatants sharing a position,
+#: their exposure, and the conditions relied on.
+_SUNLIGHT_CALL_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "subjects": {"type": "array", "items": _SUBJECT_SCHEMA},
+        "exposure": {
+            "type": "string",
+            "enum": ["sunlight", "none", "ambiguous", "established"],
+        },
+        "basis": {"type": "string", "maxLength": 400},
+        "same_as": {"oneOf": [_SUBJECT_SCHEMA, {"type": "null"}]},
+    },
+    "required": ["subjects", "exposure", "basis"],
+    "additionalProperties": False,
+}
 _LIGHT = ["bright", "dim", "darkness", "magical_darkness", "heavily_obscured"]
 _CREATURE_ATTACK_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -535,6 +551,42 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                         },
                                         "surprised": _SUBJECT_LIST,
                                         "tie_order": _SUBJECT_LIST,
+                                        "newcomers": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "subject": _SUBJECT_SCHEMA,
+                                                    "name": {"type": "string"},
+                                                    "template": {"type": "string"},
+                                                    "treat_as_character": {
+                                                        "type": "boolean"
+                                                    },
+                                                },
+                                                "required": [
+                                                    "subject",
+                                                    "name",
+                                                    "template",
+                                                ],
+                                                "additionalProperties": False,
+                                            },
+                                        },
+                                        "tokens": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "subject": _SUBJECT_SCHEMA,
+                                                    "token": {"type": "string"},
+                                                },
+                                                "required": ["subject", "token"],
+                                                "additionalProperties": False,
+                                            },
+                                        },
+                                        "sunlight": {
+                                            "type": "array",
+                                            "items": _SUNLIGHT_CALL_SCHEMA,
+                                        },
                                     },
                                     "required": ["combatants"],
                                     "additionalProperties": False,
@@ -549,7 +601,34 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " any Initiative tie. The engine rolls each"
                                 " Initiative and records the order; the next"
                                 " turn begins in a later Turn, for the first"
-                                " combatant in it. Null otherwise."
+                                " combatant in it. For join_encounter:"
+                                " combatants are the creatures arriving at the"
+                                " start of a round, surprised those unaware of"
+                                " the fight, and tie_order everyone in the"
+                                " fight afterwards, those already in it in"
+                                " their Initiative order. newcomers: each"
+                                " combatant the scene does not list yet, with"
+                                " a fresh placeholder UUID as its creature"
+                                " subject_id (used in the other lists too),"
+                                " its name and its stat block from the scene's"
+                                " stat_blocks. tokens: each combatant the"
+                                " GameMaster map shows as a token that is"
+                                " story:<token id>, with that token id."
+                                " sunlight: for each combatant whose stat"
+                                " block is one of the scene's"
+                                " sunlight_stat_blocks, whether it is in"
+                                " sunlight where and when it enters, from the"
+                                " conditions already established (location,"
+                                " shelter, time of day, active spell effects;"
+                                " a torch or a lit room is not sunlight):"
+                                " subjects sharing one position, exposure"
+                                " (sunlight, none, ambiguous only when those"
+                                " conditions leave it entirely open, or"
+                                " established with same_as naming a combatant"
+                                " whose finding the scene's encounter lists"
+                                " and whose circumstances these share) and"
+                                " basis, the conditions you relied on."
+                                " Null otherwise."
                             ),
                         },
                         "attestation": {
@@ -579,6 +658,33 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " For knockout_recovery: the knockout's condition"
                                 " instance, whose Short Rest was completed. Null"
                                 " otherwise."
+                            ),
+                        },
+                        "sunlight": {
+                            "oneOf": [
+                                {"type": "array", "items": _SUNLIGHT_CALL_SCHEMA},
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "On an operation other than start_encounter or"
+                                " join_encounter in which a creature makes a"
+                                " saving throw or a contest check and its stat"
+                                " block is one of the scene's"
+                                " sunlight_stat_blocks: whether it is in"
+                                " sunlight where and when it makes this roll,"
+                                " determined now from the conditions"
+                                " established (location, shelter, time of day,"
+                                " active spell effects; a torch or a lit room"
+                                " is not sunlight), not copied from an earlier"
+                                " finding. Same shape as encounter.sunlight:"
+                                " subjects, exposure (sunlight, none,"
+                                " ambiguous only when those conditions leave"
+                                " it entirely open, or established with"
+                                " same_as only when nothing relevant has"
+                                " changed since the finding the scene's"
+                                " encounter lists for that creature: not its"
+                                " position, shelter, the time or a spell) and"
+                                " basis. Null otherwise."
                             ),
                         },
                         "reaction_to": {
@@ -654,7 +760,55 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
 }
 
 
+DETERMINE_SUNLIGHT_TOOL_NAME = "determine_sunlight"
+#: The GameMaster's one clarification when its proposal entered a combatant,
+#: or had a creature save or contest, whose stat block turns on sunlight
+#: without saying whether it is in sunlight (CRD Issue 15d, Owner ruling of
+#: 2026-12-06). Asked at most once per Turn.
+DETERMINE_SUNLIGHT_TOOL_SPEC: dict[str, Any] = {
+    "name": DETERMINE_SUNLIGHT_TOOL_NAME,
+    "description": (
+        "State whether each listed creature is in sunlight where and when it"
+        " makes the roll named with it (entering the fight, a saving throw or"
+        " a contest check), from the conditions the story has already"
+        " established. A creature listed under several requests rolls in"
+        " several operations: answer each request for itself. Call this tool"
+        " exactly once."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "sunlight": {
+                "type": "array",
+                "items": {
+                    **_SUNLIGHT_CALL_SCHEMA,
+                    "properties": {
+                        **_SUNLIGHT_CALL_SCHEMA["properties"],
+                        "request": {"type": "integer"},
+                    },
+                    "required": [*_SUNLIGHT_CALL_SCHEMA["required"], "request"],
+                },
+                "description": (
+                    "One call per shared position within one request: request"
+                    " (the number given with the creatures it answers for),"
+                    " subjects (only creatures listed under that request, each"
+                    " in one call), exposure (sunlight, none,"
+                    " ambiguous only when the conditions leave it entirely"
+                    " open, or established with same_as naming a combatant"
+                    " whose finding the scene's encounter lists and whose"
+                    " circumstances these still share) and basis, the"
+                    " conditions you relied on."
+                ),
+            }
+        },
+        "required": ["sunlight"],
+        "additionalProperties": False,
+    },
+}
+
 __all__ = [
     "PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME",
     "PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC",
+    "DETERMINE_SUNLIGHT_TOOL_NAME",
+    "DETERMINE_SUNLIGHT_TOOL_SPEC",
 ]

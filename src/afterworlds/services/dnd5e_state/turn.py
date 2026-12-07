@@ -111,6 +111,10 @@ class TurnCreature:
     items: tuple[ItemInstance, ...] = ()
     index: AuthorityIndex | None = None
     speculative: frozenset[str] = frozenset()
+    #: The sunlight determination made for it in the operation being checked
+    #: or resolved (CRD Issue 15d): set for that operation alone from the
+    #: proposal's own call, never read from the store. ``None`` otherwise.
+    in_sunlight: bool | None = None
 
     @property
     def subject_id(self) -> UUID:

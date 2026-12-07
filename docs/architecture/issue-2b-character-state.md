@@ -178,7 +178,7 @@ Drift and boundaries are stated explicitly below.
   - These are refused with `UnsupportedIdentityError` rather than authored.
   - Mounts are creature instances of the accepted Animals templates.
   - Poisons are the members of the accepted Poison catalogue. No other gameplay tool is an item.
-- **No production creation or request route.** The typed services are the only entry points for creating characters and creatures, requesting shared changes and adoption. There is no HTTP route or UI for any of them, which is out of scope.
+- **No production creation or request route.** The typed services are the only entry points for creating characters and creatures, requesting shared changes and adoption. There is no HTTP route or UI for any of them, which is out of scope. CRD Issue 15d adds one production caller: combat entry creates a creature instance through `create_creature` in the delivered Turn's transaction, under an id the Turn fixed (`issue-15d-srd-playability.md`, Combat entry).
   - `request_change` only holds a change. It activates when a caller invokes `activate`, or during a later turn's post-event processing in an affected story.
 - **Test seam.** The 2b service suite runs on a bounded published projection that has no item records.
   - Tests that need SRD items seed the binding-keyed authority cache with the committed SRD's records. Production code still resolves, requires and looks up the exact binding.

@@ -72,7 +72,11 @@ from afterworlds.pipeline.rpg.capability import (
     certify,
     certify_template,
 )
-from afterworlds.pipeline.rpg.defense import facts_of
+from afterworlds.pipeline.rpg.defense import (
+    facts_of,
+    in_sunlight,
+    sunlight_disadvantage,
+)
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
 from afterworlds.pipeline.rpg.mastery import other_effects
@@ -198,12 +202,22 @@ def _creature(
                 f"magic item {item.record_key} is not executable here",
             )
     facts = facts_of(index, template)
+    sunlit: list[str] = []
     for fact in facts:
         if isinstance(fact, CreatureRollModifierFact) and any(
             e.roll.actor is RollActor.SUBJECT
             and e.roll.context in (RollContext.ABILITY_CHECK, RollContext.D20_TEST)
             for e in fact.effects
         ):
+            if sunlight_disadvantage(
+                fact, (RollContext.ABILITY_CHECK, RollContext.D20_TEST)
+            ):
+                # CRD Issue 15d: settled by the determination made for this
+                # check, or refused without one.
+                where = f"{template}/{fact.entry}"
+                if in_sunlight(creature, where):
+                    sunlit.append(where)
+                continue
             raise _refuse(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"{template}/{fact.entry} can change this check and is not "
@@ -260,7 +274,7 @@ def _creature(
         modifier=modifier,
         breakdown=breakdown,
         advantage_sources=advantage,
-        disadvantage_sources=disadvantage,
+        disadvantage_sources=(*disadvantage, *sunlit),
         certificate=certificate,
         roll_hidden=participant.roll_hidden,
         templates={f"creature:{creature.subject_id}": digest},

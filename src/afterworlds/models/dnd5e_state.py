@@ -959,6 +959,21 @@ class InitiativeEntry(_Model):
     total: int
 
 
+class SunlightFinding(_Model):
+    """Whether a combatant was in sunlight when it entered the fight or, since,
+    when it last made a roll that turns on it (CRD Issue 15d, Owner ruling of
+    2026-12-06), as the GameMaster determined it
+    for the combatant's position and time or, when that was entirely
+    ambiguous, as a fair coin settled it (``decided``). ``basis`` is the
+    GameMaster's stated ground, kept for consistent adjudication and replay;
+    it is backend and GameMaster only."""
+
+    subject: SubjectReference
+    in_sunlight: bool
+    decided: Literal["gamemaster", "coin"]
+    basis: str = Field(min_length=1, max_length=400)
+
+
 class ReactionSpent(_Model):
     """A Reaction a combatant took (ADR-015b 15b-42, 15b-48): spent until the
     start of its own next turn (``glossary.reaction`` › ``reaction``)."""
@@ -1030,7 +1045,11 @@ class Encounter(_Model):
     square from where it set out, that the active turn's subject has moved
     on the map since it began its turn or last attacked (issue #211 M2c3,
     ADR-015b 15b-46): an attack whose extra effect turns on moving straight
-    toward its target reads it. Holds no Hit Points, conditions or effects.
+    toward its target reads it. ``sunlight`` holds each combatant's sunlight
+    finding, the latest per combatant, from its entry or a later roll's
+    reassessment (CRD Issue 15d): a roll in the same circumstances names it
+    and reuses it, coin included; no roll reads it unasked. Holds no Hit Points,
+    conditions or effects.
     """
 
     encounter_id: UUID
@@ -1041,6 +1060,7 @@ class Encounter(_Model):
     reactions_spent: tuple[ReactionSpent, ...] = ()
     readied: tuple[ReadiedAction, ...] = ()
     travelled: tuple[str, ...] = ()
+    sunlight: tuple[SunlightFinding, ...] = ()
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:

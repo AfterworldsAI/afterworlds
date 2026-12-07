@@ -1,0 +1,183 @@
+{
+ "anchored_successor_sha256": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+ "baseline": {
+  "adapter": "15b-d20-10",
+  "code_revision": "e231e1499bb9e1a7ffb484ab9702fc5194caa47e",
+  "manifest": "15b-manifest-10",
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c11.json",
+  "projection": "b6f63629-5934-50cb-b5fd-169681743dba",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-24",
+  "schema_hash": "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5",
+  "successor": "C11"
+ },
+ "candidate_id": "15d-C12-sunlight-disadvantage",
+ "facts": [
+  {
+   "component_key": "traits",
+   "fact": {
+    "applies_when": {
+     "ally_not": null,
+     "ally_within_ft_of_target": null,
+     "attack": null,
+     "stated": "subject_in_sunlight",
+     "subject_bloodied": null,
+     "subject_not": null,
+     "target_missing_hit_points": null
+    },
+    "effects": [
+     {
+      "roll": {
+       "ability": null,
+       "actor": "subject",
+       "context": "d20_test"
+      },
+      "state": "disadvantage"
+     }
+    ],
+    "entry": "Sunlight Weakness",
+    "family": "creature_roll_modifier",
+    "purpose": null,
+    "section": "trait",
+    "skill": null,
+    "subject": "self"
+   },
+   "record_key": "monsters.shadow.shadow",
+   "source": {
+    "clause": "While in sunlight, the shadow has Disadvantage on D20 Tests.",
+    "file": "monsters-A-Z.md",
+    "line": 14965,
+    "quote": "**_Sunlight Weakness._** While in sunlight, the shadow has Disadvantage on D20 Tests."
+   }
+  },
+  {
+   "component_key": "traits",
+   "fact": {
+    "applies_when": {
+     "ally_not": null,
+     "ally_within_ft_of_target": null,
+     "attack": null,
+     "stated": "subject_in_sunlight",
+     "subject_bloodied": null,
+     "subject_not": null,
+     "target_missing_hit_points": null
+    },
+    "effects": [
+     {
+      "roll": {
+       "ability": null,
+       "actor": "subject",
+       "context": "ability_check"
+      },
+      "state": "disadvantage"
+     },
+     {
+      "roll": {
+       "ability": null,
+       "actor": "subject",
+       "context": "attack_roll"
+      },
+      "state": "disadvantage"
+     }
+    ],
+    "entry": "Sunlight",
+    "family": "creature_roll_modifier",
+    "purpose": null,
+    "section": "trait",
+    "skill": null,
+    "subject": "self"
+   },
+   "record_key": "monsters.vampires.vampire_spawn",
+   "source": {
+    "clause": "While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+    "file": "monsters-A-Z.md",
+    "line": 17606,
+    "quote": "**_Sunlight._** The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+   }
+  },
+  {
+   "component_key": "traits",
+   "fact": {
+    "applies_when": {
+     "ally_not": null,
+     "ally_within_ft_of_target": null,
+     "attack": null,
+     "stated": "subject_in_sunlight",
+     "subject_bloodied": null,
+     "subject_not": null,
+     "target_missing_hit_points": null
+    },
+    "effects": [
+     {
+      "roll": {
+       "ability": null,
+       "actor": "subject",
+       "context": "ability_check"
+      },
+      "state": "disadvantage"
+     },
+     {
+      "roll": {
+       "ability": null,
+       "actor": "subject",
+       "context": "attack_roll"
+      },
+      "state": "disadvantage"
+     }
+    ],
+    "entry": "Sunlight",
+    "family": "creature_roll_modifier",
+    "purpose": null,
+    "section": "trait",
+    "skill": null,
+    "subject": "self"
+   },
+   "record_key": "monsters.vampires.vampire",
+   "source": {
+    "clause": "While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+    "file": "monsters-A-Z.md",
+    "line": 17706,
+    "quote": "**_Sunlight._** The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+   }
+  }
+ ],
+ "family": "creature_roll_modifier (accepted family; no schema change)",
+ "handling_moves": [
+  {
+   "component_key": "traits",
+   "from": "prose_bound",
+   "record_key": "monsters.shadow.shadow",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "clause": "The vampire takes 20 Radiant damage if it starts its turn in sunlight.",
+   "file": "monsters-A-Z.md",
+   "lines": [
+    17606,
+    17706
+   ],
+   "why": "a start-of-turn damage rule; no accepted fact family states it and Initiative does not read it"
+  },
+  {
+   "clause": "Shape-Shift: \"If the vampire isn't in sunlight or running water ...\"; mist form's \"except the damage it takes from sunlight\"",
+   "file": "monsters-A-Z.md",
+   "lines": [
+    17724,
+    17726
+   ],
+   "why": "an action's precondition and a resistance exception; outside this candidate"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c11.json": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af"
+ },
+ "readings_to_check": {
+  "order_of_contexts": "The vampires' effects are listed ability_check then attack_roll, as the five accepted Sunlight Sensitivity facts are; the source prints \"attack rolls and ability checks\".",
+  "shadow_d20_tests": "\"Disadvantage on D20 Tests\" is typed as one effect in context d20_test (the schema's umbrella for attack rolls, ability checks and saving throws), not three effects.",
+  "vampire_entry_name": "The clause sits under the sub-entry \"Sunlight\" of the Vampire Weakness trait; the fact's entry is \"Sunlight\", as printed in bold, in the traits component."
+ },
+ "status": "RAW CANDIDATE: not accepted, minted, recorded or published"
+}

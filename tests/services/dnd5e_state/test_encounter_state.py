@@ -491,3 +491,63 @@ def test_the_log_refuses_a_ready_without_its_payload(table: Table) -> None:
             )
         )
         session.flush()
+
+
+# -- joining a fight under way (CRD Issue 15d, Owner decision 2026-12-06) ----
+
+OGRE = SubjectReference(kind="creature", subject_id=uuid4())
+
+
+def _with(total: int, at: int) -> tuple[InitiativeEntry, ...]:
+    return (*ORDER[:at], InitiativeEntry(subject=OGRE, total=total), *ORDER[at:])
+
+
+def test_an_arrival_joins_at_the_start_of_a_round_and_can_act_first() -> None:
+    doc, edge = coordination.join(_started(), _with(20, 0))
+    encounter = doc.encounter
+    assert encounter is not None
+    assert (encounter.encounter_id, encounter.round) == (EID, 1)
+    assert encounter.order == _with(20, 0)
+    assert encounter.next_subject == OGRE  # it acts on its count this round
+    assert (edge.kind, edge.subject) == ("join", None)
+    # Lower in the order it waits its count; the standing order is untouched.
+    low, _ = coordination.join(_started(), _with(3, 3))
+    assert low.encounter is not None and low.encounter.next_subject == GOBLIN
+    assert [e for e in low.encounter.order if e.subject != OGRE] == list(ORDER)
+
+
+def test_nobody_joins_mid_round_or_disturbs_the_standing_order() -> None:
+    with pytest.raises(EdgeRefused, match="no encounter"):
+        coordination.join(TurnCoordination(), _with(20, 0))
+    active = _turn(_started(), GOBLIN)
+    with pytest.raises(EdgeRefused, match="start of a round"):
+        coordination.join(active, _with(20, 0))
+    # The goblin has acted: the round is under way though no turn is active.
+    with pytest.raises(EdgeRefused, match="start of a round"):
+        coordination.join(_end(active, GOBLIN), _with(20, 0))
+    # After everyone has acted the next round starts, and it may join.
+    doc = _started()
+    for subject in (GOBLIN, FIGHTER, WOLF):
+        doc = _end(_turn(doc, subject), subject)
+    joined, _ = coordination.join(doc, _with(13, 1))
+    assert joined.encounter is not None
+    assert (joined.encounter.round, joined.encounter.next_subject) == (2, GOBLIN)
+    for bad in (
+        ORDER,  # nobody added
+        (*ORDER[:2], InitiativeEntry(subject=OGRE, total=5)),  # the wolf dropped
+        (InitiativeEntry(subject=OGRE, total=20), ORDER[0], ORDER[2], ORDER[1]),
+        (  # a standing total changed
+            InitiativeEntry(subject=OGRE, total=20),
+            InitiativeEntry(subject=GOBLIN, total=18),
+            *ORDER[1:],
+        ),
+        _with(1, 0),  # out of rank
+    ):
+        with pytest.raises(EdgeRefused):
+            coordination.join(doc, bad)
+
+
+def test_a_join_replays_from_its_event() -> None:
+    doc, start = start_encounter(TurnCoordination(), ORDER, encounter_id=EID)
+    after, joined = coordination.join(doc, _with(20, 0))
+    assert coordination.replay([("t1", start), ("t2", joined)]) == after

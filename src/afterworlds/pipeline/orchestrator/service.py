@@ -86,6 +86,7 @@ from afterworlds.pipeline.branching.models import (
 from afterworlds.pipeline.branching.models import (
     BranchingPassResult as _BranchingPassResult,
 )
+from afterworlds.pipeline.rpg import encounters
 from afterworlds.pipeline.rpg.models import (
     ActionResolutionError,
     AdjudicationPassError,
@@ -1500,6 +1501,7 @@ class OrchestratorService:
                 _gm_map: str | None = None
                 _ready_check: ReadyChecker | None = None
                 _charge_read: ChargeReader | None = None
+                _map_tokens: encounters.MapTokens | None = None
                 if _scene is not None:
                     assert self._spatial is not None  # noqa: S101 — set with _scene
                     _base = (
@@ -1511,6 +1513,15 @@ class OrchestratorService:
                     _gm_map = self._spatial.gamemaster_map(_base)
                     _ready_check = self._spatial.ready_checker(_base)
                     _charge_read = self._spatial.charge_reader(_base)
+                    _map_tokens = encounters.MapTokens(
+                        _base.record.map_id,
+                        {t.token_id: t.ref for t in _base.truth.tokens},
+                        frozenset(
+                            t.token_id
+                            for t in _base.truth.tokens
+                            if t.hidden and t.side != "party"
+                        ),
+                    )
                 _route = _scene.route_choice if _scene is not None else None
 
                 def _adjudicate() -> AdjudicationPassResult:
@@ -1538,6 +1549,7 @@ class OrchestratorService:
                         gamemaster_map=_gm_map,
                         ready_check=_ready_check,
                         charge_read=_charge_read,
+                        map_tokens=_map_tokens,
                     )
 
                 if _route is not None and self._rpg_sequence_service is None:
@@ -1953,8 +1965,24 @@ class OrchestratorService:
                 ),
             )
 
+        def _persist_bound(session: Session) -> OrchestrationResult:
+            persisted = _persist(session)
+            failed = self._bind_tokens(
+                session, story_id, adj_result, persisted, writer_turn_id, node_id
+            )
+            if failed is None:
+                return persisted
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                failed,
+                input_safety_result=input_safety,
+                planner_result=planner_result,
+            )
+
         result = self._run_with_transaction(
-            _persist,
+            _persist_bound,
             intent_result,
             latency,
             turn_start,
@@ -2891,6 +2919,8 @@ class OrchestratorService:
                 self._rpg_turn_hold.recheck(session, rpg_sheet)
                 # CRD Issue 15c: every other subject the turn read, too.
                 for subject in adj_result.subjects:
+                    if subject.stored.revision == 0:
+                        continue  # a newcomer, created below (CRD Issue 15d)
                     self._rpg_turn_hold.recheck(session, subject)
                 # And the story its discovery scans' absences rest on.
                 if adj_result.discovery is not None:
@@ -3068,6 +3098,17 @@ class OrchestratorService:
                         branching_pass_result=branching_pass_result,
                     )
             try:
+                # CRD Issue 15d: a newcomer's instance is created with the
+                # event that puts it in the Initiative order, or not at all.
+                from datetime import UTC, datetime
+
+                encounters.admit(
+                    session,
+                    story_id,
+                    adj_result.proposals,
+                    adj_result.subjects,
+                    now=datetime.now(tz=UTC).isoformat(),
+                )
                 self._commit_turn_edges(
                     session,
                     adj_result,
@@ -3970,8 +4011,19 @@ class OrchestratorService:
                 )
             return _narrate()
 
+        def _persist_bound(session: Session) -> OrchestrationResult:
+            persisted = _persist(session)
+            failed = self._bind_tokens(
+                session, story_id, adj_result, persisted, writer_turn_id, node_id
+            )
+            if failed is None:
+                return persisted
+            return self._pipeline_error(
+                intent_result, latency, turn_start, failed, planner_skipped=True
+            )
+
         result = self._run_with_transaction(
-            _persist,
+            _persist_bound,
             intent_result,
             latency,
             turn_start,
@@ -5557,6 +5609,40 @@ class OrchestratorService:
             raise ValueError(f"character {stored.sheet_id} vanished during the turn")
         return replace(character, stored=refreshed)
 
+    def _bind_tokens(
+        self,
+        session: Session,
+        story_id: UUID,
+        adj_result: AdjudicationPassResult | None,
+        persisted: OrchestrationResult,
+        turn_id: UUID,
+        node_id: UUID | None,
+    ) -> str | None:
+        """Bind each story-placed map token a delivered encounter entry names
+        to its combatant (CRD Issue 15d), or say why it could not be. Staged
+        last, on the map as the Turn's own moves leave it; a binding the map
+        can't take fails the Turn, so the instance created for it rolls back
+        with everything else."""
+        if (
+            adj_result is None
+            or persisted.disposition is not PipelineDisposition.DELIVERED
+        ):
+            return None
+        from datetime import UTC, datetime
+
+        try:
+            encounters.bind(
+                session,
+                story_id,
+                adj_result.proposals,
+                now=datetime.now(tz=UTC),
+                turn_id=turn_id,
+                node_id=node_id,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return f"map token binding failed: {exc}"
+        return None
+
     @staticmethod
     def _commit_turn_edges(
         session: Session,
@@ -5575,7 +5661,6 @@ class OrchestratorService:
         from datetime import UTC, datetime
 
         from afterworlds.models.dnd5e_state import SubjectReference
-        from afterworlds.pipeline.rpg import encounters
         from afterworlds.pipeline.rpg.service import readied_action
         from afterworlds.services.dnd5e_state import coordination
 
@@ -5617,6 +5702,13 @@ class OrchestratorService:
                     document, SubjectReference(kind=by.kind, subject_id=by.subject_id)
                 )
                 edges.append(step)
+            if record.sunlight and document.encounter is not None:
+                # CRD Issue 15d: a later roll's own sunlight determination
+                # replaces the encounter's finding for the next roll to reuse.
+                document, event = coordination.reassess(
+                    document, encounters.findings(record.sunlight)
+                )
+                edges.append(event)
             if record.encounter_event is not None:
                 document, event = encounters.apply(document, record.encounter_event)
                 edges.append(event)

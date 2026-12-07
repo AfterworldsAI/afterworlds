@@ -1,0 +1,10 @@
+12 added, 0 line numbers moved: review-15d-m1\recording-c12\owner-acceptance.json
+302 added, 0 line numbers moved: review-15d-m1\recording-c12\recert\governing-components.json
+1 added, 0 line numbers moved: review-15d-m1\recording-c12\record.out.txt
+12 added, 0 line numbers moved: review-15d-m1\recording-c12\recorded-followup.json
+12 added, 0 line numbers moved: review-15d-m1\recording-c12\verify-rerun\recorded-followup.verify.json
+1 added, 0 line numbers moved: review-15d-m1\recording-c12\verify-rerun\verify.out.txt
+0 added, 1 line numbers moved: src\afterworlds\ingestion\mechanical\oracle.py
+added 340 entries
+0 added, 25 line numbers moved: tests\ingestion\mechanical\test_committed_accepted_authority.py
+added 0 entries

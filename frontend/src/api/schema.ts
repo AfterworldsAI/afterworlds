@@ -2843,9 +2843,12 @@ export interface components {
          *     Never a free-form string: code sets the purpose of every instruction it
          *     builds. ``RECHARGE`` (a creature entry's Recharge die) is the adapter's
          *     representation of a supported 15c mechanic (15b-7 coverage inventory).
+         *     ``DETERMINATION`` is the fair coin code flips for a circumstance the
+         *     GameMaster found entirely ambiguous (CRD Issue 15d, Owner ruling of
+         *     2026-12-06 on sunlight); always a hidden backend die.
          * @enum {string}
          */
-        RollPurpose: "attack" | "saving_throw" | "ability_check" | "skill_check" | "damage" | "healing" | "duration" | "contested" | "recharge";
+        RollPurpose: "attack" | "saving_throw" | "ability_check" | "skill_check" | "damage" | "healing" | "duration" | "contested" | "recharge" | "determination";
         /** RpgAcceptCharacterRequest */
         RpgAcceptCharacterRequest: {
             /** Expected Candidate Revision */

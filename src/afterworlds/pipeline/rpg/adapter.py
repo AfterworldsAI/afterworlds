@@ -77,7 +77,10 @@ _ENCOUNTER = (
     Operation.START_ENCOUNTER.value,
     Operation.END_ENCOUNTER.value,
     Operation.LEAVE_ENCOUNTER.value,
+    Operation.JOIN_ENCOUNTER.value,
 )
+#: Those that roll Initiative and may admit a newcomer (CRD Issue 15d).
+_ENTRY = (Operation.START_ENCOUNTER.value, Operation.JOIN_ENCOUNTER.value)
 _ATTESTATIONS = (Operation.STABLE_RECOVERY.value, Operation.KNOCKOUT_RECOVERY.value)
 #: Operations whose validity turns on a subject's zero-HP lifecycle state.
 _LIFECYCLE = (Operation.STABILIZE.value, *_ATTESTATIONS)
@@ -366,6 +369,7 @@ _OPERATION_LABELS = {
     Operation.START_ENCOUNTER.value: "Combat begins",
     Operation.END_ENCOUNTER.value: "Combat ends",
     Operation.LEAVE_ENCOUNTER.value: "Leaves combat",
+    Operation.JOIN_ENCOUNTER.value: "Joins combat",
     Operation.STABLE_RECOVERY.value: "Recovery",
     Operation.KNOCKOUT_RECOVERY.value: "Recovery",
     Operation.DEATH_SAVING_THROW.value: "Death saving throw",
@@ -702,6 +706,39 @@ class D20RulesSystemAdapter:
             return [(weapon.target.kind, str(weapon.target.subject_id))]
         return []
 
+    def sunlight_rollers(
+        self,
+        proposal: RollProposal,
+        character: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> tuple[set[tuple[str, str]], list[SubjectRef]]:
+        """The subjects that could make a saving throw or a contest check in
+        *proposal*, and those of them, in order, whose roll turns on sunlight
+        (CRD Issue 15d): each needs its exposure determined for this roll."""
+        from afterworlds.ingestion.mechanical.representation import RollContext
+        from afterworlds.pipeline.rpg.defense import turns_on_sunlight
+
+        test = RollContext.D20_TEST
+        rolling = [
+            (key, (RollContext.SAVING_THROW, test))
+            for key in self.savers(proposal, character, subjects)
+        ]
+        if proposal.contest is not None:
+            rolling += [
+                ((ref.kind, str(ref.subject_id)), (RollContext.ABILITY_CHECK, test))
+                for ref in (
+                    proposal.contest.initiator.subject,
+                    proposal.contest.resister.subject,
+                )
+            ]
+        needing: dict[tuple[str, str], SubjectRef] = {}
+        for key, contexts in rolling:
+            if turns_on_sunlight(subjects.get(key), contexts):
+                needing[key] = SubjectRef.model_validate(
+                    {"kind": key[0], "subject_id": key[1]}
+                )
+        return {key for key, _ in rolling}, list(needing.values())
+
     def moved_subjects(self, proposal: RollProposal) -> set[tuple[str, str]]:
         """Subjects *proposal* could move (Push)."""
         if proposal.operation == Operation.WEAPON_ATTACK.value:
@@ -770,7 +807,12 @@ class D20RulesSystemAdapter:
             )
         if proposal.operation in _ENCOUNTER:
             return self._resolve_encounter(
-                proposal, character, dice_service, gm_cheating, subjects or {}
+                proposal,
+                character,
+                dice_service,
+                gm_cheating,
+                subjects or {},
+                coordination,
             )
         if proposal.operation == Operation.READY.value:
             _ready_selection(proposal, character, subjects or {})
@@ -1036,7 +1078,7 @@ class D20RulesSystemAdapter:
         """Validate an encounter operation before any die (issue #211 M2).
         Its legality against the tracked encounter is the service's, from the
         coordination the Turn read."""
-        if proposal.operation == Operation.START_ENCOUNTER.value:
+        if proposal.operation in _ENTRY:
             return encounters.prepare_start(proposal, character, subjects)
         if character.index is None:
             raise AdjudicationRefusal(
@@ -1064,20 +1106,22 @@ class D20RulesSystemAdapter:
         dice_service: DiceService,
         gm_cheating: bool,
         subjects: dict[tuple[str, str], TurnSubject],
+        coordination: TurnCoordination | None = None,
     ) -> ResolvedAdjudicationRecord:
         """An encounter operation's record and the event it applies. Start
-        rolls every combatant's Initiative on the dice rails; end and leave
-        roll nothing."""
+        rolls every combatant's Initiative on the dice rails, and a join
+        each arrival's, ranked in *coordination*'s order; end and leave roll
+        nothing."""
         source: Literal["hidden", "ai"] = (
             "hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai"
         )
         prepared = self._prepare_encounter(proposal, character, subjects)
         if prepared is not None:
-            rolled = encounters.roll_start(prepared, dice_service)
+            rolled = encounters.roll_start(prepared, dice_service, coordination)
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
                 visibility=proposal.visibility,
-                expression="; ".join(g.expression for g in prepared.groups),
+                expression=rolled.expression,
                 raw_rolls=rolled.raw_rolls,
                 modifiers_json=rolled.provenance_json(),
                 total=0,
@@ -1086,6 +1130,7 @@ class D20RulesSystemAdapter:
                 source=source,
                 gm_cheating_at_roll=gm_cheating,
                 encounter_event=rolled.event,
+                tokens_bound=prepared.selection.tokens,
             )
         if proposal.operation == Operation.LEAVE_ENCOUNTER.value:
             event = encounters.leave_event(proposal)

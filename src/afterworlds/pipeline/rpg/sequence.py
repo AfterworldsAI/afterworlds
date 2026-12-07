@@ -1755,6 +1755,8 @@ def _reads_now(
 
     def subject(kind: str, subject_id: str, old: dict[str, Any]) -> dict[str, Any]:
         creature = kind == "creature"
+        if old.get("revision") == 0:
+            return old  # a newcomer, not created until delivery (CRD Issue 15d)
         table: Any = Dnd5eCreatureORM if creature else Dnd5eCharacterStateORM
         key = table.creature_id if creature else table.sheet_id
         revision = session.execute(
@@ -2019,6 +2021,8 @@ def _recheck(session: Session, prepared: PreparedTurn) -> None:
     try:
         for subject in (prepared.sheet, *prepared.subjects.values()):
             creature = isinstance(subject, TurnCreature)
+            if subject.stored.revision == 0:
+                continue  # a newcomer, created at delivery (CRD Issue 15d)
             require_unchanged(
                 session,
                 subject.subject_id,

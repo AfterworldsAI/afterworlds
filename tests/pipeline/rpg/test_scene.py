@@ -51,8 +51,11 @@ def test_the_scene_lists_every_nameable_id_and_no_target_number() -> None:
         "subject_id": str(wolf.subject_id),
         "spent": [],
     }
-    # No AC, DC, modifier or rolled interval.
-    assert '"interval"' not in text and "armor" not in text.lower()
+    # No AC, DC, modifier or rolled interval. The stat blocks a newcomer may
+    # name (CRD Issue 15d) are record keys, some of armoured things.
+    stat_blocks = scene.pop("stat_blocks")
+    assert isinstance(stat_blocks, list) and "animals.wolf" in stat_blocks
+    assert '"interval"' not in text and "armor" not in json.dumps(scene).lower()
 
 
 def test_the_scene_lists_held_tools_with_their_kind() -> None:

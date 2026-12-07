@@ -1,0 +1,48 @@
+{
+  "owner": "Ravenlok (Owner)",
+  "exact_user_message": "Accept C12 at ea6e5e7 for recording under schema 24. Have Claude Code CLI record it, recertify the affected behavior, and fix the missing sunlight determination.",
+  "accepted_on": "2026-12-06",
+  "receipt": "review-15d-m1/recording-c12/owner-acceptance-2026-12-06.md",
+  "receipt_source": "Recorded by Claude Code from the Owner's words as relayed in the task that assigned this recording",
+  "receipt_sha256": "1d37d849516878a075b8f48fffa07459fd00cd8322bcd1f84f89bed90653217a",
+  "accepted_branch": "crd-15d/combat-entry",
+  "accepted_commit": "ea6e5e7aa79930ce867d9375a55f59da3d021d76",
+  "accepted_packet": "review-15d-m1/native-c12/",
+  "accepted_packet_report_sha256": "c2be36d519472a69e3a04603c98c8624814488790a386347f3688f6beda72f24",
+  "accepted_builder_sha256": "e82514aef1102b87078d84e2db739faa2a69d2efb3059b381dc000c0d4433093",
+  "c12_sha256": "7ee357028e901bcb276be0195afe90995b1d0c6ff052680519c8e5f0f44469b8",
+  "reviewed_preview_sha256": "fb7b9a5462d3905e8050a852133e96f33b1c7bc62d2689c1e777fd72c528f39c",
+  "proposals": {
+    "monsters": {
+      "proposal_identity": "41e7e0ddbe1c4f9b05e95282a270ab4b075e9b1ff70959de202b05996d7279fe",
+      "rendered_sha256": "ac402ec0be70b367be85de0d14f671191ce0b35dab192e74e43c4c5b7524c93c"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-24",
+    "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"
+  ],
+  "lift": null,
+  "oracle_identity": "11a613a5e846bcc18ec3f2259986db872123e71363731f1d5d1e949bcc92f444",
+  "projection": "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6",
+  "projection_payload_hash": "6180b7716b9809e7df471d3e4cde1a47e63dcb313dd0d84fdd5aff9f2174601d",
+  "post_acceptance_rerun": null,
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c11.json",
+  "prior_oracle_sha256": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c12.json",
+  "permits": [
+    "recording the C12 successor on the unchanged C11 successor under schema 24",
+    "recertifying the affected behaviour",
+    "fixing the missing sunlight determination"
+  ],
+  "does_not_permit": [
+    "pushing",
+    "merging",
+    "publication",
+    "activation",
+    "shared-runtime changes",
+    "recording S1",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview on the one touched batch, so the recorded file has its own digest, reported separately. Not publication or activation; no merge or shared-runtime change. Gameplay credit stays subject to #231's proof and playtest requirements."
+}

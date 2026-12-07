@@ -26,7 +26,14 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 from afterworlds.models.enums import (
     ActionResolutionStatus,
@@ -263,6 +270,71 @@ class ContestSelection(BaseModel):
     counterpart_perceived: bool = True
 
 
+class NewCombatant(BaseModel):
+    """A combatant the story or map knows and the engine does not yet (CRD
+    Issue 15d, Owner decision of 2026-12-06): an individual entering combat
+    with no mechanical instance. The GameMaster names the stat block it uses
+    (``template``, an accepted creature record of the story's Rules Package),
+    what it is called, and whether this individual is treated like a
+    character at 0 Hit Points (the source's per-monster exception).
+    ``subject`` is the placeholder the same selection's lists name it by;
+    code replaces it with the individual's permanent id before anything is
+    read. Identities only: code reads every number from the stat block."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    name: str = Field(min_length=1, max_length=120)
+    template: str = Field(min_length=1)
+    treat_as_character: bool = False
+
+
+class TokenBinding(BaseModel):
+    """A combatant who already stands on the scene's map as a token the story
+    placed (CRD Issue 15d): the map lists that token as ``story:<token>``,
+    with no mechanical instance behind it. ``subject`` is the combatant it is
+    (a newcomer's placeholder, or a creature the scene lists that has no
+    token), and ``token`` the token's id on that map. ``map_id`` is
+    code-owned: the map the GameMaster was shown, set before anything is
+    read; whatever a model put there is overwritten."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    token: str = Field(min_length=1)
+    map_id: UUID | None = None
+
+
+class SunlightCall(BaseModel):
+    """The GameMaster's determination of whether creatures are in sunlight
+    where and when they roll: as they enter a fight (``encounter.sunlight``)
+    or as they make a later saving throw or contest check (a proposal's own
+    ``sunlight``) (CRD Issue 15d, Owner ruling of 2026-12-06):
+    ``subjects`` are the creatures who share one position and time, and
+    ``exposure`` what the established conditions there say (location,
+    shelter, time of day, active spell effects): ``sunlight``, ``none``,
+    ``ambiguous`` when they leave it entirely open (code then flips one fair
+    coin for the call), or ``established`` when the circumstances are those
+    of a finding the encounter already records for ``same_as``, which is
+    reused, coin included. ``basis`` states the conditions relied on; it is
+    kept with the finding and never reaches a player surface."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subjects: tuple[SubjectRef, ...] = Field(min_length=1)
+    exposure: Literal["sunlight", "none", "ambiguous", "established"]
+    basis: str = Field(min_length=1, max_length=400)
+    same_as: SubjectRef | None = None
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        if (self.exposure == "established") != (self.same_as is not None):
+            raise ValueError(
+                "same_as names the recorded finding an established exposure reuses"
+            )
+        return self
+
+
 class EncounterSelection(BaseModel):
     """What the GameMaster names when combat starts (issue #211 M2, ADR-015b
     15b-48): every combatant; those surprised by the start (``glossary.
@@ -270,13 +342,27 @@ class EncounterSelection(BaseModel):
     combatant in the order the GameMaster puts them when their Initiative
     ties (``play.combat`` › ties: the GameMaster decides among tied monsters
     and between a monster and a character). Identities only: code rolls every
-    Initiative and orders them."""
+    Initiative and orders them.
+
+    For a ``join_encounter`` (CRD Issue 15d) ``combatants`` are those joining
+    the fight under way, and ``tie_order`` names everyone in it afterwards.
+    ``newcomers`` are the combatants with no mechanical instance yet, and
+    ``tokens`` those the story already placed on the map. ``sunlight`` says
+    whether each combatant whose stat block turns on it is in sunlight
+    (:class:`SunlightCall`). ``unseen`` is
+    code-owned: the combatants whose token the map hides from the party, set
+    from the map before anything is read; whatever a model put there is
+    overwritten."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     combatants: tuple[SubjectRef, ...] = Field(min_length=1)
     surprised: tuple[SubjectRef, ...] = ()
     tie_order: tuple[SubjectRef, ...] = ()
+    newcomers: tuple[NewCombatant, ...] = ()
+    tokens: tuple[TokenBinding, ...] = ()
+    sunlight: tuple[SunlightCall, ...] = ()
+    unseen: tuple[SubjectRef, ...] = ()
 
 
 class CreatureMoveSelection(BaseModel):
@@ -435,6 +521,17 @@ class RollProposal(BaseModel):
     creature_move: CreatureMoveSelection | None = None
     #: The selections of a ``ready`` (issue #211 M2c).
     ready: ReadySelection | None = None
+    #: CRD Issue 15d (Owner ruling of 2026-12-06): for an operation other
+    #: than an entry, the GameMaster's determination, for where and when this
+    #: roll is made, of each creature whose saving throw or contest check in
+    #: it turns on sunlight. Never the entry finding read back: conditions
+    #: are determined for the roll, and reassessed when they changed.
+    sunlight: tuple[SunlightCall, ...] = ()
+
+    @field_validator("sunlight", mode="before")
+    @classmethod
+    def _no_calls(cls, value: object) -> object:
+        return () if value is None else value
 
 
 class AdjudicationProposalOutput(BaseModel):
@@ -544,24 +641,42 @@ class InitiativePlace(BaseModel):
     total: int
 
 
-class EncounterEvent(BaseModel):
-    """An encounter event a record applies (issue #211 M2, ADR-015b 15b-48):
-    combat starting in a recorded order, ending, or a combatant leaving the
-    order. Replayed and committed with the record's Turn, like edges."""
+class SunlightFound(BaseModel):
+    """One combatant's sunlight finding as an entry settled it: the
+    GameMaster's determination, or the coin's when that was ambiguous."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    kind: Literal["start", "end", "leave"]
+    subject: SubjectRef
+    in_sunlight: bool
+    decided: Literal["gamemaster", "coin"]
+    basis: str
+
+
+class EncounterEvent(BaseModel):
+    """An encounter event a record applies (issue #211 M2, ADR-015b 15b-48):
+    combat starting in a recorded order, ending, a combatant leaving the
+    order, or combatants joining it (CRD Issue 15d; ``order`` is then the
+    whole order afterwards). Replayed and committed with the record's Turn,
+    like edges."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["start", "end", "leave", "join"]
     encounter_id: UUID | None = None
     order: tuple[InitiativePlace, ...] = ()
     subject: SubjectRef | None = None
+    #: The sunlight findings a start or a join settled (CRD Issue 15d).
+    sunlight: tuple[SunlightFound, ...] = ()
 
     @model_validator(mode="after")
     def _shape(self) -> Self:
+        if self.sunlight and self.kind not in ("start", "join"):
+            raise ValueError("only a start or a join settles sunlight")
         if (self.kind == "start") != (self.encounter_id is not None):
             raise ValueError("only a start carries the new encounter's id")
-        if (self.kind == "start") != bool(self.order):
-            raise ValueError("only a start carries the Initiative order")
+        if (self.kind in ("start", "join")) != bool(self.order):
+            raise ValueError("only a start or a join carries the Initiative order")
         if (self.kind == "leave") != (self.subject is not None):
             raise ValueError("only a leave names a combatant")
         return self
@@ -709,6 +824,9 @@ class ResolvedAdjudicationRecord(BaseModel):
     contest_resolution: ContestResolution | None = None
     #: The encounter event this record applies, if any (issue #211 M2).
     encounter_event: EncounterEvent | None = None
+    #: The story-placed map tokens this record's combatants are (CRD Issue
+    #: 15d), bound on the map with the Turn the entry is delivered in.
+    tokens_bound: tuple[TokenBinding, ...] = ()
     #: The Reaction decision this record is, if any (issue #211 M2b).
     reaction: ReactionRef | None = None
     #: The GameMaster creature's move this record is, if any (issue #211
@@ -725,6 +843,12 @@ class ResolvedAdjudicationRecord(BaseModel):
     #: charge reads only the route after it. Replayed and committed with
     #: the Turn as an ``attacked`` event.
     route_spent: SubjectRef | None = None
+    #: The sunlight findings this roll's own determination settled (CRD Issue
+    #: 15d): a later save or contest check, never an entry (whose findings
+    #: are on its ``encounter_event``). In a tracked fight they replace the
+    #: encounter's findings, replayed and committed with the Turn as a
+    #: ``sunlight`` event.
+    sunlight: tuple[SunlightFound, ...] = ()
 
 
 # ---------------------------------------------------------------------------

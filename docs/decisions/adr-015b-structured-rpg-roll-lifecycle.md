@@ -73,6 +73,34 @@
 >   template digests move, so a creature certificate made on C10 is stale on C11.
 > - **Unchanged:** Group 17, S1 (`ffcb9a48-…`, applied only in memory) and the Action-cost policy. No
 >   merge, publication, activation or shared-runtime change is authorized.
+>
+> **Acceptance status, 6 December 2026 (CRD Issue 15d, #231, C12).** The Owner: *"Accept C12 at
+> ea6e5e7 for recording under schema 24. Have Claude Code CLI record it, recertify the affected
+> behavior, and fix the missing sunlight determination."* Receipt:
+> `review-15d-m1/recording-c12/owner-acceptance-2026-12-06.md`.
+> - **Recorded:** the C12 successor `srd-5-2-1-corpus-8781d4e0-a3b-c12.json` (`9feca735…`, oracle
+>   identity `11a613a5…`, projection `1093cf94-6d8c-5cf5-8573-ef7025bd6fa6`), natively on the
+>   unchanged C11 successor, now superseded by digest. Schema 24 is unchanged. Only acceptance
+>   evidence differs from the reviewed preview (`fb7b9a54…`), which stays a simulation.
+> - **Recertified:** all 23 executable operations, on C12. No governing set or fingerprint moved;
+>   manifest `15b-manifest-10` and adapter `15b-d20-10` (both introduced on this unpublished branch)
+>   stay. `CERTIFIED_RELEASE` moves to C12's projection. Three creature template digests move
+>   (Shadow, Vampire Spawn, Vampire), so their certificates made on C11 are stale.
+> - **Behaviour:** the three stat blocks' typed sunlight Disadvantage now governs Initiative, and,
+>   from the encounter's recorded finding, their contest checks and the Shadow's saving throws; with
+>   no finding those rolls refuse (`missing_state`) where C11 rolled. A combat-entry proposal that
+>   omits a sunlight call is completed by one GameMaster clarification and then the hidden
+>   `DETERMINATION` coin (`issue-15d-srd-playability.md`, Sunlight at combat entry).
+> - **Review remediation (later rolls):** those contest checks and saving throws no longer read the
+>   encounter's finding. Each such operation carries the GameMaster's own determination for where
+>   and when the roll is made (`RollProposal.sunlight`), in a tracked fight or out of one; a call it
+>   leaves out is obtained by the same single clarification. Only a call the GameMaster makes
+>   `ambiguous` is settled by the `DETERMINATION` coin; an absent, malformed or incomplete
+>   clarification is the pass's typed failure. A reassessment in a tracked fight is logged as a
+>   `sunlight` actor-turn event (migration 0055). No governing set, fingerprint, manifest or adapter
+>   identity moves (`issue-15d-srd-playability.md`, Sunlight at later rolls).
+> - **Unchanged:** Group 17, S1 (`ffcb9a48-…`, applied only in memory) and the Action-cost policy. No
+>   merge, publication, activation or shared-runtime change is authorized.
 
 > **Status note (2026-10-15, Phase 2 backend candidate on `codex/issue-15b-backend-integration`;
 > awaiting review and Owner acceptance, no new authority):** Phase 2 implements this ADR against
@@ -94,6 +122,11 @@
 >   record as a typed integrity failure before writing, so a contest is never audited as one row.
 > - **`RollPurpose.RECHARGE`** joins the purpose vocabulary. A creature's Recharge die is a supported
 >   15c mechanic, and 15b-7 requires every supported mechanic to be representable.
+> - **`RollPurpose.DETERMINATION`** joins the purpose vocabulary (CRD Issue 15d, Owner ruling of
+>   6 December 2026 on sunlight at combat entry). It is the fair coin code flips for a circumstance
+>   the GameMaster found entirely ambiguous: always a hidden backend die, never the Sojourner's, with
+>   no modifier, DC or adjustment option. Added with the combat-entry change and surfaced for Owner
+>   confirmation in `issue-15d-srd-playability.md`.
 > - **Accepting transaction (Groups 6 and 15).**
 >   - The turn is prepared again dice-free, through the adjudication service's own readers, before
 >     the write transaction. Those readers may record binding retention in their own sessions.

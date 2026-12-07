@@ -24,23 +24,31 @@ being ignored:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Collection
+from dataclasses import dataclass, field, fields
 
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
+    AdvantageFact,
+    AdvantageState,
     ArmorClassFormulaFact,
     BaseArmorClassFact,
     ConditionEffectFact,
     ConditionEffectKind,
     ConditionKind,
+    ContributorPredicate,
+    ContributorStated,
     CreatureConditionalDefenseFact,
     CreatureDefenseFact,
     CreatureDefenseParameterizedFact,
+    CreatureRollModifierFact,
     DamageResponseFact,
     DamageResponseKind,
     DamageScope,
     DamageType,
     RecordKind,
+    RollActor,
+    RollContext,
     ShieldBonusFact,
 )
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState
@@ -103,6 +111,73 @@ def facts_of(
         if component is None or c.semantic_key == component
         for f in c.facts
     ]
+
+
+def only_in_sunlight(when: ContributorPredicate | None) -> bool:
+    """Whether *when* is the stated "while in sunlight" and nothing else: the
+    one stated circumstance code settles, from the sunlight determination
+    made for the roll (CRD Issue 15d)."""
+    return (
+        when is not None
+        and when.stated is ContributorStated.SUBJECT_IN_SUNLIGHT
+        and all(
+            getattr(when, f.name) is None for f in fields(when) if f.name != "stated"
+        )
+    )
+
+
+def sunlight_disadvantage(fact: object, contexts: Collection[RollContext]) -> bool:
+    """Whether *fact* is a creature's plain Disadvantage on its own rolls in
+    *contexts* whose only condition is the stated "while in sunlight" (Sunlight
+    Sensitivity, the Shadow's Sunlight Weakness, a vampire's Sunlight)."""
+    if not isinstance(fact, CreatureRollModifierFact):
+        return False
+    effects = [
+        e
+        for e in fact.effects
+        if e.roll.actor is RollActor.SUBJECT and e.roll.context in contexts
+    ]
+    return (
+        bool(effects)
+        and only_in_sunlight(fact.applies_when)
+        and fact.skill is None
+        and fact.purpose is None
+        and all(
+            isinstance(e, AdvantageFact)
+            and e.state is AdvantageState.DISADVANTAGE
+            and e.roll.ability is None
+            and e.roll.skill is None
+            and e.use_limit is None
+            and not e.requires_proficiencies
+            for e in effects
+        )
+    )
+
+
+def turns_on_sunlight(subject: object, contexts: Collection[RollContext]) -> bool:
+    """Whether *subject* is a creature whose own rolls in *contexts* its stat
+    block gives Disadvantage "while in sunlight", so that such a roll needs
+    its exposure determined."""
+    if not isinstance(subject, TurnCreature) or subject.index is None:
+        return False
+    key = subject.stored.state.template_record_key
+    return any(
+        sunlight_disadvantage(fact, contexts) for fact in facts_of(subject.index, key)
+    )
+
+
+def in_sunlight(creature: TurnCreature, where: str) -> bool:
+    """The sunlight determination made for *creature* in the operation being
+    resolved (the GameMaster's, for where and when the roll is made, or its
+    coin), or a typed refusal when the operation carries none: *where* is
+    never applied or skipped on a guess, or on an earlier finding."""
+    if creature.in_sunlight is None:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"{where} applies while the creature is in sunlight, and this "
+            "operation carries no sunlight determination for it",
+        )
+    return creature.in_sunlight
 
 
 def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:

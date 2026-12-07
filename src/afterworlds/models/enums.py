@@ -208,6 +208,9 @@ class RollPurpose(StrEnum):
     Never a free-form string: code sets the purpose of every instruction it
     builds. ``RECHARGE`` (a creature entry's Recharge die) is the adapter's
     representation of a supported 15c mechanic (15b-7 coverage inventory).
+    ``DETERMINATION`` is the fair coin code flips for a circumstance the
+    GameMaster found entirely ambiguous (CRD Issue 15d, Owner ruling of
+    2026-12-06 on sunlight); always a hidden backend die.
     """
 
     ATTACK = "attack"
@@ -219,6 +222,7 @@ class RollPurpose(StrEnum):
     DURATION = "duration"
     CONTESTED = "contested"
     RECHARGE = "recharge"
+    DETERMINATION = "determination"
 
 
 class DiceSelectionRule(StrEnum):

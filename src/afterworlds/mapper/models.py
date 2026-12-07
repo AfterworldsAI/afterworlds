@@ -495,6 +495,17 @@ class MarkExplored(_Update):
     squares: tuple[Square, ...]
 
 
+class RebindToken(_Update):
+    """Whom a token stands for changes and nothing else does: its place, side
+    and hidden flag stay (CRD Issue 15d). A compare-and-swap: refused unless
+    the token's ref is ``was`` and no other token already has ``ref``."""
+
+    op: Literal["rebind_token"] = "rebind_token"
+    token_id: str
+    was: str = Field(min_length=1)
+    ref: str = Field(min_length=1)
+
+
 SpatialUpdate = Annotated[
     AddArea
     | AddLevel
@@ -512,7 +523,8 @@ SpatialUpdate = Annotated[
     | SetTerrain
     | SetHidden
     | SetLight
-    | MarkExplored,
+    | MarkExplored
+    | RebindToken,
     Field(discriminator="op"),
 ]
 

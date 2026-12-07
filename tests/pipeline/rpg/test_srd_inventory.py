@@ -15,6 +15,7 @@ import json
 import runpy
 import subprocess
 import sys
+from collections import Counter
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -155,9 +156,9 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af"
+        "sha256:9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8"
     )
-    assert header["projection_uuid"] == "b6f63629-5934-50cb-b5fd-169681743dba"
+    assert header["projection_uuid"] == "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6"
     assert header["representation_schema"] == "5d-representation-schema-24"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
@@ -221,7 +222,12 @@ def test_each_creature_entry_is_traceable_to_its_owning_component() -> None:
     off = sum(len(r["roster_off"]) for r in owners)
     assert (admitted, admitted + off) == (390, 616)
     assert len({r["record"] for r in owners if r["roster_admitted"]}) == 278
-    assert sum(r["initiative"] == "admitted" for r in profiles) == 220
+    readings = Counter(r["initiative"] for r in profiles)
+    assert readings == {
+        "admitted": 324,
+        "sunlight": 8,
+        "unprinted": 4,
+    }
     snake = rows["animals.constrictor_snake/actions"]
     assert (snake["roster_admitted"], snake["roster_off"]) == (["Bite"], ["Constrict"])
 
@@ -231,7 +237,7 @@ def test_certificate_inputs_are_labelled_and_never_credit_a_row() -> None:
     supplement-bound operations marked; S1's authored component is not in the
     base binding and is listed in the header instead of being dropped."""
     statuses = [c.status for c in MANIFEST.values()]
-    assert len(statuses) == 23
+    assert len(statuses) == 24  # CRD Issue 15d adds join_encounter
     assert statuses.count(CapabilityStatus.HELD) == 1
     assert MANIFEST[Operation.SAVING_THROW].status is CapabilityStatus.HELD
     rows, header = _membership().rows, _membership().header

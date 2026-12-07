@@ -15,7 +15,7 @@ Every figure and check below is against:
 | Representation schema | `5d-representation-schema-24` |
 | Projection | `b6f63629-5934-50cb-b5fd-169681743dba` |
 | Override set | empty (the base binding every certificate pins) |
-| Adapter / manifest | `15b-d20-9` / `15b-manifest-9` |
+| Adapter / manifest | `15b-d20-10` / `15b-manifest-10` |
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
 The inventory header records the same values and the check fails when any of
@@ -50,8 +50,11 @@ Each row's **generated** half:
   header lists it under `certificate_inputs_outside_binding`. Each printed
   creature attack/save-effect entry sits on the one component whose typed
   fact names it (`roster_admitted` / `roster_off`; generation fails on an
-  entry with no owner or several), and each profile record says whether the
-  Initiative roster admits it.
+  entry with no owner or several), and each profile record carries its
+  `initiative` reading as combat entry executes it: `admitted` (rolls its
+  printed modifier), `sunlight` (the same, with a typed Disadvantage applied
+  from the GameMaster's sunlight determination), `guarded` (printed, refused by a retained guard) or `unprinted` (its
+  creating effect places its turn).
 
 Each row's **reviewed** half: `disposition`, `owner`, `milestone`, `proof`,
 `transition`, `note`. Regeneration keeps it by identity, and keeps a row the
@@ -74,7 +77,8 @@ visible without inflating the executable denominator.
 Reconciliation with the issue's independent counts (tested):
 1,847 / 3,956; 240 judgment components over 134 records; 23 manifest
 operations, one held; 390 of 616 creature entries admitted over 278 of 336
-profiles (227 off-roster); 220 of 336 profiles Initiative-admitted.
+profiles (227 off-roster); 324 of 336 profiles Initiative-admitted, 8
+`sunlight`, 4 unprinted.
 
 ### Dispositions
 
@@ -209,7 +213,9 @@ Still open in milestone 1:
   triggers, with a controlled negative test);
 * sheet legality at creation and advancement (AC2);
 * subclass gain-level and activation validation;
-* reviewed Initiative authority for all 336 profiles (116 refused today);
+* Initiative for the 4 unprinted profiles, and for the Shadow, Vampire Spawn
+  and Vampire in sunlight (the other 329 roll their printed modifier; see
+  "Combat entry" and "Sunlight at combat entry");
 * the first Owner batch of proposed non-mechanical and wholly GM-judged rows.
   None is proposed yet. Every row is an accepted component whose spans C11
   classifies as substantive or supporting authority (headings and legal text
@@ -220,6 +226,411 @@ Still open in milestone 1:
 Rows do not yet carry several fields the issue names: proof code revision,
 product entry point, level/variant, dependencies and clause splits. They will
 be added as the families that need them start closing rows.
+
+## Combat entry (Owner decisions of 6 December 2026)
+
+Governing: [combat-entry decision](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7450731573)
+and [arrival timing](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7453181843).
+Adapter `15b-d20-10`, manifest `15b-manifest-10` (new operation
+`join_encounter`; `start_encounter` and it certify
+`monsters.parts_of_a_stat_block/hit_points` and `/initiative` as well, so
+their fingerprint moved). Local branch `crd-15d/combat-entry`; nothing is
+merged or activated.
+
+**What ordinary play does now.**
+
+* A narrative mention creates nothing. Only a combatant named by
+  `start_encounter` or `join_encounter` is checked.
+* A combatant with an instance is reused as stored: same id, current Hit
+  Points, conditions, binding.
+* A combatant without one is a `newcomer`: the GameMaster names its stat
+  block (the scene lists the binding's creature records under `stat_blocks`),
+  a display name and, optionally, the source's treat-as-a-character
+  exception. Code mints the id (`uuid5` of the Turn and the placeholder),
+  reads the block under the story's exact binding, and creates the instance
+  through `dnd5e_state.service.create_creature` **in the delivered Turn's
+  transaction**, with the `start_encounter`/`join` event (`encounters.admit`).
+  The audit row's provenance lists each admission. Hit Points are the printed
+  number.
+* A combatant the story already placed on the map (mapper #211 M3: a token
+  whose ref is `story:` and its own place-local token id, e.g.
+  `story:goblin`) is named with that token id in `encounter.tokens`, for a
+  newcomer or for a stored creature that has no token there. Code ties the
+  binding to the map the GameMaster was shown (`map_id` is code-owned) and
+  refuses before any die a token that is absent or already stands for
+  someone, a token or subject named twice, a subject that is not a creature
+  combatant of the story, and a creature that already has a token on that
+  map. Labels are never matched. At delivery, after the Turn's own map
+  updates and in the same transaction as the instance and the order,
+  `encounters.bind` stages one `rebind_token` update (a compare-and-swap of
+  the token's ref from `story:<token>` to `creature:<id>`; square, coarse
+  placement, side and `hidden` untouched) on that map, which must be the
+  story's. A binding the map cannot take fails the Turn and everything rolls
+  back, so a retry binds once. The audit row's provenance lists each binding
+  (`bound`) and the map revision records the update with its Turn. A
+  combatant with no token needs no map.
+* The newcomer's placeholder is replaced by walking the validated proposals
+  and rewriting only creature subject references, across every operation of
+  the Turn; labels, item ids and other fields are never touched, and another
+  operation that names the newcomer gets the "enters combat in this Turn"
+  refusal.
+* `join_encounter` (edge kind `join`, migration `0054`): at the start of a
+  round, with no turn active and the top of the order next. Arrivals roll
+  Initiative, with Disadvantage when listed as unaware (`surprised`);
+  standing combatants keep totals and relative order; the round then runs
+  from the top of the new order, so an arrival can act first. The
+  GameMaster's `tie_order` names everyone afterwards, standing combatants in
+  their current order.
+* Awareness and visibility are separate inputs: `surprised` is awareness; the
+  operation's `visibility` (`hidden`) keeps an unseen arrival's record,
+  name and stat block in backend audit only. The Initiative order is on no
+  player surface. For a combatant on the map, whether the party has seen it
+  is the map's to say and not the proposal's: see "Review correction".
+* Specific timing: a creature whose recorded `summon.source` carries a
+  `CreatedCreatureTurnFact` other than `own_roll` is refused at both entry
+  points before any die; it is never rolled in as an ordinary combatant.
+
+**Retry safety.** Nothing is written before delivery. A refused or blocked
+Turn, or a Turn paused for the Sojourner's own Initiative die, leaves no
+instance and no order; the resumed Turn creates both. A redelivery fails on
+the instance's primary key or the coordination compare-and-swap and rolls
+back. Other operations of the entry Turn cannot name a newcomer, and a Turn
+whose move is interrupted for a Reaction admits none (its checkpoints
+re-read every subject from the store).
+
+**2b surface change.** `create_creature` (service and store) accepts an
+optional caller-fixed `creature_id`. Nothing else in 2b changed; combat entry
+is now a production caller of the creation service.
+
+**Evidence** (`tests/ingestion/mechanical/test_combat_entry_on_published_release.py`,
+through `POST /api/stories/{id}/turns` on the published C11 release): entry
+at Initiative and acting on the stat block; a join at a round boundary that
+acts first, and its mid-round refusal; an unaware, unseen arrival; a wounded
+individual returning by join and in a later fight; two individuals on one
+stat block; an uninvolved bystander; failed entry, repeated proposal,
+double creation and a paused entry.
+
+**Still open (rows stay open).**
+
+* Mapper #211 owns placement. The new creature's id is the identity a token's
+  `ref` (`creature:<id>`) consumes; nothing here places or re-points a token.
+* 4 of 336 profiles still refuse at Initiative because they print no
+  Initiative entry (see "Review correction"), and 3 more refuse when in
+  sunlight (see "Sunlight at combat entry").
+* Created-creature placements other than `own_roll` (`after_creator`,
+  `on_creator_turn`, `shares_creator_count`, and Split's
+  `inherits_creator_count`) are guarded refusals: their creating effects
+  (Split, summoning spells and items) are not executable operations yet.
+* Rolled stat-block Hit Points (the source's alternative to the number), a
+  character joining a fight under way, and Initiative ties among characters.
+* A story individual with no instance has no recorded link to a Story Bible
+  cast entry: 2b's creature state has no such field, and the scene's name and
+  id are how the GameMaster re-identifies it. See "Surfaced for the Owner".
+
+### Review correction (6 December 2026)
+
+**Printed Initiative.** The Owner requires an ordinary creature or NPC to
+enter at Initiative and on joining at the start of a round. `encounters.
+_creature`, which both entry points share, no longer consults
+`initiative_roster.py` or rebuilds the modifier from Dexterity. It reads the
+profile's one C11 `CreatureInitiativeFact` and rolls a d20 plus the printed
+`modifier` (`monsters.parts_of_a_stat_block/initiative`: "Use the modifier
+when you roll", now a governing component of `start_encounter` and
+`join_encounter`, so their shared fingerprint moved to `1d5a47f9…`). The
+printed `score` is the source's alternative to rolling and is never used.
+
+| Reading | Profiles | What happens |
+| --- | --- | --- |
+| `admitted` | 327 | d20 + printed modifier. 110 of them differ from the Dexterity modifier (Archmage +7 against +2). Unusual printed readings are used as recorded: Gray Ooze −2 (13) rolls −2, Invisible Stalker +7 (22) rolls +7 with one d20. |
+| `guarded` | 5 | Drider, Kobold Warrior, Specter, Wight, Wraith: Sunlight Sensitivity is a typed Disadvantage on the creature's own ability checks that code cannot place (it does not read sunlight), so the existing trait guard still refuses before any die. Four of the five were refused the same way while on the roster. **Superseded by the Owner's sunlight ruling: see "Sunlight at combat entry".** |
+| `unprinted` | 4 | Animated Object, Otherworldly Steed, Giant Insect, Draconic Spirit print no Initiative entry (C11 records the null pair as a positive statement). Each is created by a spell that prints its turn placement (`CreatedCreatureTurnFact`). None is rolled in: with its origin recorded the creating effect's placement refuses first, as before; without one, the missing entry refuses; and a narrated one refuses earlier on Hit Points its stat block does not print as a number. |
+
+The other guards are unchanged and independent of the printed number: an
+override of the template, an active effect, an equipped or attuned magic
+item, a trait on the creature's checks or Initiative, and the Advantage and
+Disadvantage of recorded conditions and surprise. The roll's breakdown key
+is `initiative_modifier` (it was `dexterity_modifier`), which is also the
+label of the die's modifier line.
+
+`initiative_roster.py` is kept, byte for byte, as evidence only: the accepted
+C11 derivation under `review-15d-m1/` imports it and records its file digest,
+and its test still proves that the 220 rostered profiles' printed modifier
+equals their Dexterity modifier, so their totals did not change. Its
+docstring therefore still describes issue #211 M2; no code path calls
+`require`.
+
+**An unseen arrival.** `_resolve_encounter` took the record's visibility from
+the proposal, so a `shown` join of a combatant on a hidden token was recorded
+`shown` and its Initiative die was a public step. Whether the party has seen
+a mapped combatant is now code-held: the orchestrator passes the map's hidden
+non-party tokens with `MapTokens`, and `encounters.mint` writes the
+selection's code-owned `unseen` (a combatant bound this Turn to a hidden
+token, or a stored creature already standing on one; whatever a model put
+there is overwritten, and the tool schema does not offer it). An unseen
+combatant's die is requested hidden and is never shared with a seen
+creature's; an operation in which nobody is seen is made hidden whole. A
+start or join that also brings someone the party sees stays public, the
+Sojourner's own die stays theirs, and the Writer's label ("Combat begins",
+"Joins combat") names no one. The map already kept the token off the player
+view and the Writer never received the GameMaster's free-text label; those
+protections were in place and are unchanged.
+
+**Evidence.** `tests/pipeline/rpg/test_printed_initiative.py` (all 336
+profiles through the shared path, checked against the inventory; the four
+unprinted both ways; non-Dexterity and unusual readings at start and join),
+`tests/ingestion/mechanical/test_combat_entry_correction_on_published_release.py`
+(through `POST /api/stories/{id}/turns`: Archmage at Initiative, Archmage and
+Gray Ooze joining, Giant Insect refused at both doors, a `shown` join of a
+hidden token recorded hidden, and a mixed start in a player-rolled story).
+
+**Boundaries.**
+
+* A sequence paused under earlier code with a creature's Initiative die
+  already accepted would not resume: the die's modifier label changed with
+  the breakdown key. Nothing is deployed, so no such sequence exists.
+* Only entry is corrected. A later operation naming a combatant the map
+  still hides (`begin_turn`, an attack) takes the proposal's visibility as
+  before; the same defect family, not changed here.
+* Nothing typed carries a standing Advantage on Initiative for the Invisible
+  Stalker; none is invented.
+
+### Sunlight at combat entry (Owner ruling of 6 December 2026)
+
+Governing: [eight-profile finding](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7455343503)
+and [Owner ruling](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-7456565786).
+Local, on `crd-15d/combat-entry`. C12 is recorded and selected locally
+(`review-15d-m1/recording-c12/`); nothing is merged, published or activated.
+
+**Who does what.** The GameMaster determines whether a combatant is in
+sunlight where and when it enters, from the conditions already established
+(location, shelter, time, active spell effects). Code applies the stat
+block's typed consequence by the ordinary Advantage/Disadvantage rules. The
+Sojourner is never asked.
+
+* `encounter.sunlight` (prompt contract v22, tool schema) carries one call
+  per shared position: `subjects`, `exposure` (`sunlight`, `none`,
+  `ambiguous`, `established` with `same_as`) and `basis`. The scene lists the
+  eight stat blocks that need a call (`sunlight_stat_blocks`) and the
+  encounter's recorded findings.
+* `encounters._creature`, shared by `start_encounter` and `join_encounter`,
+  no longer refuses a trait whose only condition is the typed
+  `subject_in_sunlight` and whose effect on the roll is plain Disadvantage.
+  In sunlight its entry (for example
+  `monsters.kobold.kobold_warrior/Sunlight Sensitivity`) joins the roll's
+  Disadvantage sources. With surprise it is still two dice, lowest kept, and
+  both sources are recorded. Every other trait on the roll still refuses.
+* **A proposal that leaves the call out** (or calls `established` with no
+  recorded finding to reuse) is completed before the entry is prepared
+  (`RpgAdjudicationPassService._sunlight_determined`). The GameMaster is
+  asked once, on the request it has just read (same stable prefix, scene and
+  recorded findings) plus a `[Sunlight clarification]` block naming those
+  combatants, each under the `request` number of its operation, through the
+  forced `determine_sunlight` tool. A well-formed answer for a still-missing
+  combatant of the operation whose `request` it carries is taken (`sunlight`,
+  `none`, `ambiguous`, or `established` naming a recorded finding). One extra
+  provider call at most, never a loop; the Sojourner is not asked. Its
+  tokens and latency are added to the pass's usage. **Only the GameMaster's
+  own `ambiguous` reaches the coin below.** A provider failure or refusal on
+  that call, a missing tool block, an answer that is not well-formed calls,
+  one that does not match what its `request` asked (see "Sunlight at later
+  rolls"), or one that still leaves an asked combatant without a usable call
+  is the
+  pass's typed failure (`AdjudicationPassError`, or the provider refusal),
+  handled like a failure of the proposal call: nothing is rolled, flipped or
+  written, and no ambiguity of the scene is inferred from a bad answer. The
+  completed calls are part of the proposal the sequence stores, so a resume
+  asks nothing and flips nothing. The pure layer still refuses a call-less
+  entry (`invalid_selection`) as a backstop for callers that bypass the
+  service.
+* **Ambiguous.** Code flips one fair coin per call (`1d2`, 1 is sunlight) on
+  the dice rails, before any Initiative die: `RollPurpose.DETERMINATION`,
+  always hidden, the creature's and never the Sojourner's. Combatants in one
+  call share the coin and, if identical, still share one Initiative roll.
+* **Preserved.** Each finding (`in_sunlight`, `decided` by `gamemaster` or
+  `coin`, `basis`) is on the record's event, in the `start_encounter` / `join`
+  edge payload (so `coordination.replay` rebuilds it), on
+  `Encounter.sunlight` (latest per combatant) and in the audit provenance
+  with each coin. A later roll's determination is kept the same way (see
+  "Sunlight at later rolls"). A Turn resumed after the Sojourner's own die serves the
+  accepted coin again (the sequence's die ledger), and a delivered Turn's
+  finding is replayed from the event log. A Turn that never delivered wrote
+  nothing, coin included, exactly like its Initiative dice (see "Retry
+  safety"): if it is adjudicated again, the determination is made again.
+* **Same circumstances, changed conditions.** A later arrival that shares a
+  recorded finding's position and time is called `established` with
+  `same_as`; code copies that finding, coin included, and flips nothing. A
+  fresh call is a reassessment and replaces the combatant's finding. Whether
+  circumstances are the same is the GameMaster's reading; code has no
+  position-and-time key of its own (see "Surfaced for the Owner").
+* **Hidden information.** The basis and the coin are on no player or Writer
+  surface. An unseen combatant's roll stays hidden as before. A seen
+  creature's Disadvantage shows as it does for surprise (two dice).
+* Generic light is not sunlight: nothing here reads a torch, a lit area or
+  the map's `indoors` flag.
+
+**The eight profiles.**
+
+| Profiles | Authority | At entry |
+| --- | --- | --- |
+| Drider, Kobold Warrior, Specter, Wight, Wraith | typed in C11 (Sunlight Sensitivity) | roll the printed modifier, with Disadvantage in sunlight (`sunlight`) |
+| Shadow, Vampire Spawn, Vampire | typed in C12 (Sunlight Weakness; Sunlight) | the same (`sunlight`) |
+
+**C12 (accepted 6 December 2026).** The Owner accepted the native preview at
+`ea6e5e7` for recording under schema 24. It is recorded, verified by a
+write-once rerun and selected: `review-15d-m1/recording-c12/` (file
+`9feca735…44c8`, projection `1093cf94-…`; C11 kept and superseded by digest).
+The interim list `SUNLIGHT_PROSE_BOUND` and the `sunlight_guarded` reading
+are removed.
+
+**Sunlight at later rolls (review remediation).** Review confirmed a defect
+family in the first delivery: a later saving throw or contest check read the
+boolean its creature's entry had recorded (`prepare_turn` copied
+`Encounter.sunlight` onto `TurnCreature.in_sunlight`), so a Shadow that
+entered at A1 in sunlight and moved to B1 in shade still saved with
+Disadvantage, and the same rolls outside a tracked fight were refused. The
+Owner's ruling asks for the conditions at the roll's actual position and
+time, reassessed when they change. Corrected at the contract:
+
+* **The call is on the roll.** `RollProposal.sunlight` carries the same
+  `SunlightCall` shape for an operation other than an entry: one call for
+  each creature that makes a saving throw (a save effect's target, the
+  target of a hit whose effect asks a save, a Topple's target) or a contest
+  check in that operation and whose stat block turns it on sunlight
+  (`D20RulesSystemAdapter.sunlight_rollers`). Nothing reads
+  `Encounter.sunlight` unasked; `prepare_turn` no longer copies it.
+* **Applied to that operation alone.** The preflight checks the calls
+  before any die (`encounters.check_roll`: each names a creature that rolls
+  there, once; every such creature has one; an `established` names a
+  recorded finding). `_resolve_one` settles them (`encounters.settle_roll`)
+  and hands the result to that operation's view of the creature only
+  (`encounters.lit`), so a second roll in the same Turn is determined for
+  itself. With no determination a roll still refuses (`missing_state`)
+  rather than roll on a guess; the pass prevents that case, below.
+* **Omission.** `_sunlight_determined` now covers these operations as well
+  as entries: the same single clarification, listing each creature with the
+  roll it is asked about, and the same failure split.
+* **Ambiguous.** One fair hidden coin per call (`RollPurpose.DETERMINATION`,
+  1 is sunlight), drawn inside the operation's scope before its own dice, so
+  it is a step of the sequence: a Turn paused for the Sojourner's die
+  resumes on the accepted coin, and an operation already resolved is folded
+  from its record and determined by nobody again.
+* **Reassessed, and reused when unchanged.** A fresh call is a
+  reassessment. In a tracked fight it replaces the encounter's finding for
+  that creature (`coordination.reassess`, a `sunlight` actor-turn event with
+  the findings in its payload; migration 0055; `coordination.replay`
+  rebuilds it). `established` reuses the latest finding, coin included, so
+  an unchanged exposure is not re-flipped; within a Turn it may name what an
+  earlier operation of that Turn is certain to settle
+  (`encounters.recorded_before`). Outside a tracked fight there is no
+  finding to name: each roll is determined afresh, and its determination is
+  kept in the roll's audit provenance (`modifiers_json`, `sunlight`) and on
+  its record.
+* **Changed circumstances are the GameMaster's reading.** Code compares no
+  position or time: #211 owns authoritative spatial state, and the scene has
+  no typed sunlight, shelter or time fact. The call is made in the live
+  context (the map, the scene, the recorded findings with their bases), and
+  the contract tells the GameMaster to use `established` only when nothing
+  relevant changed. One mechanical guard is reused, not invented: a sunlight
+  call is treated like the other stated spatial facts, so a call about a
+  creature that an earlier operation of the same Turn can move (a Push, a
+  creature move that stops short) is refused to a later Turn.
+* **History.** Delivered start and join events, their payloads and replay
+  are unchanged. Records and proposals gain a field that defaults to empty.
+
+**Sibling audit (defect family: a stated circumstance read from a cached
+value).** Trigger: the review finding above. Inspected every reader of
+`TurnCreature.in_sunlight` and of the `subject_in_sunlight` predicate.
+`saves._creature_trait` (all save paths: `creature_effects`,
+`creature_attacks` riders, `attacks` Topple) and `contests._creature`:
+**patched** (they read the operation's determination). Initiative
+(`encounters._exposed`, `_settle`): **already safe** (its own call at the
+entry). `lifecycle.prepare` (a death saving throw) reaches the predicate
+through `saves.refuse_contributors`: with no call path it now refuses
+(`missing_state`) for a sunlight-bearing creature, where a tracked fight's
+finding used to let it roll without applying the Disadvantage: **patched by
+the same change** (refusal; executing it is **out of scope**). The creature's
+own attack rolls (`attacks.py`, `stated` predicate): **already safe**
+(refused), executing them **out of scope**.
+
+**Identities.** Adapter `15b-d20-10` and manifest `15b-manifest-10` are
+unchanged: this unpublished branch introduced them, and no governing set or
+fingerprint moved on C12 (23 operations). `CERTIFIED_RELEASE` moves to C12's
+projection; the three templates' digests move, so their C11 creature
+certificates are stale. Inventory regenerated (three `traits` rows gain their
+fact and digest, three profile rows read `sunlight`; no row added or retired,
+no disposition moves). ADR-015b gains the `DETERMINATION` purpose note.
+
+**Evidence.** `tests/pipeline/rpg/test_sunlight_at_entry.py` (all eight
+profiles at both entry points: sunlight, none, coin heads and tails,
+undetermined; surprise; shared and separate coins; reuse, reassessment and
+replay; the coin's request), `tests/pipeline/rpg/test_sunlight_determination.py`
+(what counts as missing, which answers are taken, who is left for the
+pass to fail, usage, a malformed answer; what an `established` call may name
+across a Turn; saves and contests from the roll's determination on the
+recorded C12; a contest through `adjudicate` after a move into shade, out of
+one, unchanged, outside any fight, and twice in one Turn; a resumed Turn
+folding a settled check), `tests/pipeline/rpg/test_sunlight_at_roll.py` (a
+Shadow's Topple save through `adjudicate`: moved into shade, unchanged
+exposure with its coin, no tracked fight, the omitted call, a valid
+`ambiguous` answer, seven failed clarifications with no die drawn),
+`tests/ingestion/mechanical/test_sunlight_at_roll_sequences.py` (through the
+orchestrator, the sequence and the event log, with S1 in memory: the
+reassessment logged and replayed and reused by the next Turn, one coin across
+a pause and resume, a failed clarification leaving nothing),
+`tests/ingestion/mechanical/test_sunlight_at_entry_on_published_release.py`
+(through `POST /api/stories/{id}/turns`: ordinary start and join in one
+GameMaster call; an omitted call recovered by a decisive answer at start and
+by an existing finding at join; five kinds of unusable answer failing the
+Turn with nothing rolled or tracked; an answered ambiguity settled by one
+hidden coin with one clarification, a pause, and a resume that asks and
+throws nothing; findings in the event log and replay; nothing on a player or
+Writer surface; a Shadow's Initiative in and out of sunlight on the recorded
+C12). The later-roll cases run with S1 in memory, not through the HTTP API,
+whose published binding has no S1.
+
+**Boundaries.**
+
+* Standing findings live on the encounter and end with it. A later fight is a fresh
+  determination; the earlier finding remains in the event log and audit.
+* Initiative, contests and saving throws are covered. These creatures' own
+  attack rolls still refuse on the `stated` predicate (`attacks.py`),
+  unchanged; none of the eight has a roster-admitted attack entry.
+* A reassessment happens when a roll that turns on sunlight is made, not as
+  an operation of its own: a *Daylight* cast changes nothing until the next
+  such roll, whose call then says so.
+* A death saving throw by a sunlight-bearing creature refuses
+  (`missing_state`): no operation carries a determination for it.
+* Outside a tracked fight nothing holds a finding between Turns, so two
+  rolls there that the GameMaster each calls `ambiguous` are two coins.
+* Whether `established` still holds is the GameMaster's reading in the live
+  context; code does not check it (#211 owns spatial state), so a mistaken
+  `established`, after a creature's move in the same Turn included, reuses
+  the earlier finding.
+* A clarification's answers name the roll as well as the creature (PR #237
+  review). Each operation asked about carries a code-owned `request` number
+  (its place in the Turn's proposals), every answer gives the `request` it
+  answers, and it settles that operation alone: a creature that rolls in two
+  operations is asked about twice and determined for each, whatever order
+  the answers come in. Creatures of one operation may share a call (one
+  position, one coin). `request` is routing only and is not stored on the
+  call. An answer with no `request`, for a `request` not asked, for a
+  creature not asked about under it, or a second one for a creature already
+  answered there fails the pass like any failed clarification, before any
+  die; one answer never settles two operations.
+* Proved through the normal entry points: a Topple's target, a save effect's
+  target and a contest. The hit-effect save of a creature's attack takes the
+  same `saves.prepare` and the same call and has no sunlight case of its
+  own; a save a committed move's own effect forces is prepared before the
+  operation's call is applied, so against a sunlight-bearing target it
+  refuses (`missing_state`) rather than roll.
+* A sequence stored before this change with an unresolved sunlight-bearing
+  roll carries no call and refuses on resume. None exists: C12 and these
+  rolls have not left this branch.
+* The GameMaster is not shown the map's `indoors` flag or the world state's
+  `time_of_day` in the mechanical scene; it reads location and time from the
+  story context it already has.
+* The vampires' 20 Radiant damage at the start of a turn in sunlight is not
+  executed and stays prose in C12.
 
 ## Surfaced for the Owner
 
@@ -249,5 +660,55 @@ be added as the families that need them start closing rows.
   removed and every disposition is kept. The two guarded-refusal proofs were
   re-run (31 linked tests pass) and re-bound; their digests did not move. The
   new facts are recorded authority only: every new row stays `open`, and no
-  operation reads them yet. The 220 Initiative-admitted profiles' printed
+  operation reads them yet (combat entry now reads the Initiative entries;
+  see "Review correction"). The 220 then-admitted profiles' printed
   Initiative equals their Dexterity modifier in C11.
+* **Sunlight at Initiative (decided 6 December 2026; three follow-ups).**
+  The Owner's ruling is implemented: see "Sunlight at combat entry". Open:
+  1. **C12.** Resolved: accepted and recorded on 6 December 2026
+     (`review-15d-m1/recording-c12/`).
+  2. **Same circumstances.** Code reuses a finding when the GameMaster names
+     it (`established`). It cannot itself tell that two entries share a
+     position and time: the scene has no typed sunlight, time or shelter
+     state. Alternatives: (a) keep the GameMaster's reading, as delivered;
+     (b) add a typed scene fact (for example per map area and time of day)
+     that code compares, which is new #211 / world-state scope.
+  3. **`RollPurpose.DETERMINATION`.** The coin needed a roll purpose. One was
+     added to the ADR-015b vocabulary with an amendment note, as `RECHARGE`
+     was. Confirm, or name the existing purpose it should use.
+  4. **A coin on an undelivered Turn.** Resume and replay reuse the coin. A
+     Turn that fails or is blocked before delivery persists nothing, so a
+     second adjudication flips again. Nobody saw the first coin and the
+     Initiative dice behave the same way. Keeping it would mean writing a
+     determination before delivery, against the atomic-delivery rule (AC6).
+     Alternatives: (a) as delivered; (b) persist the coin ahead of delivery.
+  5. **A missing determination.** Resolved by the Owner's instruction of
+     6 December 2026: obtained automatically (one clarification; the hidden
+     coin only for an answer of `ambiguous`; a failed or malformed
+     clarification fails the pass). One consequence to confirm:
+     (a) *A second GameMaster call.* The adjudication pass was single-call;
+     an omission now costs one more call on the same request, billed with the
+     pass. The alternative with no extra call is to flip at once on any
+     omission, which gives the coin to scenes that were not ambiguous.
+     (b) *A failure of that call.* Resolved in review remediation: a
+     provider failure, a malformed answer or an incomplete one fails the
+     pass like the proposal call; none falls back to the coin.
+  6. **The interim list.** Resolved: removed with C12 recorded.
+  7. **Saves and contests outside a tracked fight.** Resolved in review
+     remediation: those operations carry their own sunlight call and coin
+     (see "Sunlight at later rolls").
+  8. **Conditions that change mid-fight.** Resolved in review remediation:
+     each later roll is determined for itself, and a fresh call replaces
+     the finding.
+* **Combat entry: identity across the story (decision needed only if wanted).**
+  An individual's persistent identity is its creature instance. If the Owner
+  wants a narrated individual tied to its Story Bible cast entry so that code,
+  not the GameMaster, prevents a second instance of the same cast member, the
+  alternatives are (a) a `cast_member` reference on creature state (a 2b
+  schema change) or (b) leave re-identification to the GameMaster from the
+  scene, as delivered. Evidence: `SubjectReference` already admits
+  `cast_member`; `CreatureState` has no field holding one.
+* **Combat entry: the scene's stat-block list.** Every adjudication request
+  now carries the binding's 336 creature record keys so a newcomer can be
+  named. It is outside the cached stable prefix. Listing them only on demand
+  needs a second GameMaster call, which the single-pass design does not have.

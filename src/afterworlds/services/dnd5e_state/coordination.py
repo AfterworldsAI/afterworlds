@@ -20,6 +20,9 @@ Outside an encounter nothing decides whose turn is next. Inside one (ADR-015b
   against what is left (:func:`record_move`);
 * ``leave`` takes a combatant out of the order (dead, fled, out of the
   fight), keeping the same combatant next (:func:`leave`);
+* ``join`` puts arrivals into the order of a fight already under way, at the
+  start of a round before anyone acts in it (CRD Issue 15d, Owner decision
+  of 2026-12-06), keeping everyone already in it in place (:func:`join`);
 * ``reaction`` spends a combatant's Reaction until the start of its next
   turn, whose ``begin`` gives it back (:func:`take_reaction`), and ends any
   Ready it holds;
@@ -48,6 +51,7 @@ from afterworlds.models.dnd5e_state import (
     ReactionSpent,
     ReadiedAction,
     SubjectReference,
+    SunlightFinding,
     TurnBoundEnd,
     TurnCoordination,
     TurnUse,
@@ -65,7 +69,9 @@ __all__ = [
     "apply_edge",
     "commit",
     "end_encounter",
+    "join",
     "leave",
+    "reassess",
     "logged",
     "read",
     "record_move",
@@ -97,9 +103,10 @@ class StoredCoordination:
 class AppliedEdge:
     """One applied turn event: a ``begin``/``end`` edge, a once-per-turn
     ``use`` of ``key``, or an encounter event (``start_encounter``,
-    ``end_encounter``, ``leave``, ``move``, ``reaction``, ``ready``,
-    ``attacked``). ``subject`` is
-    ``None`` only for the encounter's start and end; ``instance`` is the
+    ``end_encounter``, ``join``, ``leave``, ``move``, ``reaction``, ``ready``,
+    ``attacked``, ``sunlight``). ``subject`` is
+    ``None`` only for the encounter's start, end, a join and a sunlight
+    reassessment; ``instance`` is the
     active turn's, or 0 when none is active; ``payload`` carries what replay
     needs beyond that (the order, the feet moved and squares travelled)."""
 
@@ -172,14 +179,38 @@ def _instance(document: TurnCoordination) -> int:
     return document.active.instance if document.active is not None else 0
 
 
+def _found(
+    before: tuple[SunlightFinding, ...], found: tuple[SunlightFinding, ...]
+) -> tuple[SunlightFinding, ...]:
+    """*before* with each of *found* recorded, the latest per combatant."""
+    settled = {f.subject for f in found}
+    return (*(f for f in before if f.subject not in settled), *found)
+
+
+def _with_sunlight(
+    payload: dict[str, Any], found: tuple[SunlightFinding, ...]
+) -> dict[str, Any]:
+    # Absent when nothing was settled, so an entry no sunlight bears on logs
+    # the payload it always did.
+    if found:
+        payload["sunlight"] = [f.model_dump(mode="json") for f in found]
+    return payload
+
+
+def _logged_sunlight(payload: dict[str, Any]) -> tuple[SunlightFinding, ...]:
+    return tuple(SunlightFinding.model_validate(f) for f in payload.get("sunlight", ()))
+
+
 def start_encounter(
     document: TurnCoordination,
     order: tuple[InitiativeEntry, ...],
     *,
     encounter_id: UUID,
+    sunlight: tuple[SunlightFinding, ...] = (),
 ) -> tuple[TurnCoordination, AppliedEdge]:
     """*document* with combat started in the recorded *order* (highest total
-    first, ties settled), or :class:`EdgeRefused`. Pure."""
+    first, ties settled) and the *sunlight* findings its entry settled, or
+    :class:`EdgeRefused`. Pure."""
     if document.encounter is not None:
         raise EdgeRefused("an encounter is already being tracked; end it first")
     if document.active is not None:
@@ -189,13 +220,18 @@ def start_encounter(
             "before combat starts"
         )
     try:
-        encounter = Encounter(encounter_id=encounter_id, order=order)
+        encounter = Encounter(
+            encounter_id=encounter_id, order=order, sunlight=_found((), sunlight)
+        )
     except ValueError as exc:
         raise EdgeRefused(f"not an Initiative order: {exc}") from exc
-    payload = {
-        "encounter_id": str(encounter_id),
-        "order": [e.model_dump(mode="json") for e in order],
-    }
+    payload = _with_sunlight(
+        {
+            "encounter_id": str(encounter_id),
+            "order": [e.model_dump(mode="json") for e in order],
+        },
+        sunlight,
+    )
     return document.model_copy(update={"encounter": encounter}), AppliedEdge(
         "start_encounter", None, 0, payload=payload
     )
@@ -215,6 +251,72 @@ def end_encounter(document: TurnCoordination) -> tuple[TurnCoordination, Applied
     payload = {"encounter_id": str(document.encounter.encounter_id)}
     return document.model_copy(update={"encounter": None}), AppliedEdge(
         "end_encounter", None, 0, payload=payload
+    )
+
+
+def join(
+    document: TurnCoordination,
+    order: tuple[InitiativeEntry, ...],
+    sunlight: tuple[SunlightFinding, ...] = (),
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* with its encounter's order replaced by *order*, which adds
+    combatants to it, or :class:`EdgeRefused`. Pure.
+
+    CRD Issue 15d, Owner decision of 2026-12-06: an arrival enters at the
+    start of a round, before its first combatant acts, so no turn is active
+    and the top of the order is next; everyone already in the order keeps
+    their total and their place relative to each other; and the round then
+    runs from the top of the new order, so an arrival acts on its count in
+    that round, first included."""
+    encounter = document.encounter
+    if encounter is None:
+        raise EdgeRefused("no encounter is being tracked")
+    if document.active is not None or encounter.upcoming != 0:
+        raise EdgeRefused(
+            "a combatant joins at the start of a round, before anyone acts in "
+            "it: the round under way finishes first"
+        )
+    before = encounter.order
+    if len(order) <= len(before) or tuple(e for e in order if e in before) != before:
+        raise EdgeRefused(
+            "a join adds combatants and keeps everyone already in the "
+            "Initiative order in place"
+        )
+    try:
+        after = Encounter.model_validate(
+            {
+                **encounter.model_dump(),
+                "order": order,
+                "sunlight": _found(encounter.sunlight, sunlight),
+            }
+        )
+    except ValueError as exc:
+        raise EdgeRefused(f"not an Initiative order: {exc}") from exc
+    payload = _with_sunlight(
+        {"order": [e.model_dump(mode="json") for e in order]}, sunlight
+    )
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "join", None, _instance(document), payload=payload
+    )
+
+
+def reassess(
+    document: TurnCoordination, sunlight: tuple[SunlightFinding, ...]
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* with *sunlight* recorded on its encounter, each replacing
+    that creature's earlier finding, or :class:`EdgeRefused`. Pure.
+
+    CRD Issue 15d, Owner ruling of 2026-12-06: a later roll determines the
+    exposure for where and when it is made, and the determination is kept
+    for the next roll in the same circumstances to reuse."""
+    encounter = document.encounter
+    if encounter is None:
+        raise EdgeRefused("no encounter is being tracked")
+    after = encounter.model_copy(
+        update={"sunlight": _found(encounter.sunlight, sunlight)}
+    )
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "sunlight", None, _instance(document), payload=_with_sunlight({}, sunlight)
     )
 
 
@@ -464,10 +566,25 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
                     InitiativeEntry.model_validate(e) for e in event.payload["order"]
                 ),
                 encounter_id=UUID(event.payload["encounter_id"]),
+                sunlight=_logged_sunlight(event.payload),
             )
             continue
         if event.kind == "end_encounter":
             document, _ = end_encounter(document)
+            continue
+        if event.kind == "join":
+            assert event.payload is not None
+            document, _ = join(
+                document,
+                tuple(
+                    InitiativeEntry.model_validate(e) for e in event.payload["order"]
+                ),
+                _logged_sunlight(event.payload),
+            )
+            continue
+        if event.kind == "sunlight":
+            assert event.payload is not None
+            document, _ = reassess(document, _logged_sunlight(event.payload))
             continue
         assert event.subject is not None
         if event.kind == "leave":

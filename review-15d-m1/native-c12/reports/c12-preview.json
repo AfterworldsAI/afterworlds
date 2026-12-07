@@ -1,0 +1,534 @@
+{
+ "base": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c11.json",
+  "oracle_identity": "9aac2675ce4adbd20a80fdf67aa1aa0c1347a76be5168544ab99f7464d666740",
+  "sha256": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af"
+ },
+ "builder_sha256": "e82514aef1102b87078d84e2db739faa2a69d2efb3059b381dc000c0d4433093",
+ "built": {
+  "accepted_proposal_identity": "4ad18d1527ebc1607ae9e623ad3b29f78b2e2298ae9f88eccf3abfe0ca976765",
+  "accepted_rendered_sha256": "0074a60a67a841bb971f757d80794fe1b331121da7332372fdd6519c81e2dffe",
+  "claimed_span": {
+   "monsters.shadow.shadow/traits": "50f8aa15-1f53-52a5-95e0-d773c75cbee9",
+   "monsters.vampires.vampire/traits": "bb435c93-dd10-510d-939c-9515d1a1e472",
+   "monsters.vampires.vampire_spawn/traits": "25c9cc18-233a-51ab-8648-0767cb5ba86a"
+  },
+  "claims_added": 3,
+  "components_touched": [
+   "monsters.shadow.shadow/traits",
+   "monsters.vampires.vampire/traits",
+   "monsters.vampires.vampire_spawn/traits"
+  ],
+  "expected_rules_added": {
+   "monsters/shadow.shadow": 1,
+   "monsters/vampires.vampire": 1,
+   "monsters/vampires.vampire_spawn": 1
+  },
+  "facts_added": 3,
+  "handling_changed": [
+   "monsters.shadow.shadow/traits"
+  ],
+  "proposal_identity": "41e7e0ddbe1c4f9b05e95282a270ab4b075e9b1ff70959de202b05996d7279fe",
+  "rendered_proposal_bytes": 14133686,
+  "rendered_proposal_sha256": "ac402ec0be70b367be85de0d14f671191ce0b35dab192e74e43c4c5b7524c93c"
+ },
+ "candidate_id": "15d-C12-sunlight-disadvantage",
+ "code_revision": "e231e1499bb9e1a7ffb484ab9702fc5194caa47e",
+ "committed_oracle_files": {
+  "srd-5-2-1-corpus-3fe24ff6-4e3.json": "e6f5f36aa3af13807bbff721797d971dcf0d8e588a97483c7d769cf88cbd1308",
+  "srd-5-2-1-corpus-574662e9-0ef.json": "fc62c47cde83cd341f714b7e51660354a22b69dc59f214c0a6e5ec379dee5a62",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json": "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c7.json": "2853f30a832ca581c9d4169b82d0c360f3d6a2d78f0ad8980de9997eef51f373",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c8.json": "ead7fa9d4fde484098f71221ca5ef82dfb2c82229d8fca80ab5feeb4e4d62d0d",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c.json": "23e5d8e0fac60e3f5417b3a41e40e6f475366dd385856f38c42104f4dd264f69",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c10.json": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c11.json": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+  "srd-5-2-1-corpus-8781d4e0-a3b-g1.json": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+  "srd-5-2-1-corpus-8781d4e0-a3b.json": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c"
+ },
+ "committed_oracle_files_unchanged_by_run": true,
+ "label": "SIMULATION - review-only native preview; not an Owner acceptance",
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24"
+ ],
+ "native": {
+  "c11_own_gate_still_passes": true,
+  "c11_payload_hash": "278ea0c421717ec639c638f8ec2f5a40aa8cf9b3f07b4fb79904e7bfb76f8b44",
+  "c11_projection": "b6f63629-5934-50cb-b5fd-169681743dba",
+  "c11_reconstruction_clean": true,
+  "c11_refused_against_preview": true,
+  "malformed_variants": {
+   "shadow_d20_tests_changed_to_saving_throws": {
+    "findings": 3,
+    "refused_for": [
+     "review unit monsters/shadow.shadow: expected rule monsters.shadow.shadow/traits requires fact family 'creature_roll_modifier' read from ['50f8aa15-1f53-52a5-95e0-d773c75cbee9'], and the component carries no fact of that family read from there",
+     "provenance fact['monsters.shadow.shadow', 'traits', 'c05ebd2d815b7993']: claim for an undeclared element",
+     "fact ['monsters.shadow.shadow', 'traits', '77c3847ab281c5ee']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "shadow_left_prose_bound_while_holding_the_fact": {
+    "findings": 1,
+    "refused_for": [
+     "component monsters.shadow.shadow/traits: prose_bound handling with typed facts"
+    ]
+   },
+   "vampire_fact_stated_twice": {
+    "findings": 1,
+    "refused_for": [
+     "component monsters.vampires.vampire/traits: duplicate typed fact 604e71d733b7a665"
+    ]
+   },
+   "vampire_fact_without_its_claim": {
+    "findings": 2,
+    "refused_for": [
+     "review unit monsters/vampires.vampire: expected rule monsters.vampires.vampire/traits requires fact family 'creature_roll_modifier' read from ['bb435c93-dd10-510d-939c-9515d1a1e472'], and the component carries no fact of that family read from there",
+     "fact ['monsters.vampires.vampire', 'traits', '604e71d733b7a665']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "vampire_spawn_fact_dropped_with_its_claim_kept": {
+    "findings": 2,
+    "refused_for": [
+     "review unit monsters/vampires.vampire_spawn: expected rule monsters.vampires.vampire_spawn/traits requires fact family 'creature_roll_modifier', which the component does not carry",
+     "provenance fact['monsters.vampires.vampire_spawn', 'traits', '604e71d733b7a665']: claim for an undeclared element"
+    ]
+   }
+  },
+  "own_gate_failures": [],
+  "own_gate_passed": true,
+  "payload_hash": "6180b7716b9809e7df471d3e4cde1a47e63dcb313dd0d84fdd5aff9f2174601d",
+  "preview_reconstruction_clean": true,
+  "preview_refused_against_c11": true,
+  "projection": "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6",
+  "validate_candidate_findings": []
+ },
+ "oracle_identity": "11a613a5e846bcc18ec3f2259986db872123e71363731f1d5d1e949bcc92f444",
+ "pins": {
+  ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+  ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "review-15d-m1/candidate-c12/c12.json": "7ee357028e901bcb276be0195afe90995b1d0c6ff052680519c8e5f0f44469b8",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c11.json": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af"
+ },
+ "pins_after": true,
+ "preservation": {
+  "acceptance.batches.monsters_rows_before_after": [
+   1,
+   1
+  ],
+  "acceptance.batches.other_batches_identical_in_order": true,
+  "acceptance.monsters_anchor": {
+   "batch_id": "monsters",
+   "proposal_identity": "41e7e0ddbe1c4f9b05e95282a270ab4b075e9b1ff70959de202b05996d7279fe",
+   "schema_hash": "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5",
+   "schema_version": "5d-representation-schema-24"
+  },
+  "acceptance.records.monsters_rows_before_after": [
+   3139,
+   3139
+  ],
+  "acceptance.records.other_batches_identical_in_order": true,
+  "acceptance.review_unit_records.monsters_rows_before_after": [
+   414,
+   414
+  ],
+  "acceptance.review_unit_records.other_batches_identical_in_order": true,
+  "acceptance.schema_anchors.monsters_rows_before_after": [
+   1,
+   1
+  ],
+  "acceptance.schema_anchors.order_is_c11_with_monsters_moved_last": true,
+  "acceptance.schema_anchors.other_batches_identical_in_order": true,
+  "file.acceptance_keys_differing": [
+   "batches",
+   "records",
+   "review_unit_records",
+   "schema_anchors"
+  ],
+  "file.components.a_dropped_fact_is_detected": true,
+  "file.components.changed": [
+   "monsters.shadow.shadow/traits",
+   "monsters.vampires.vampire/traits",
+   "monsters.vampires.vampire_spawn/traits"
+  ],
+  "file.components.changed_are_exactly_the_candidate_components": true,
+  "file.components.count_before_after": [
+   3956,
+   3956
+  ],
+  "file.components.each_changed_only_by_its_candidate_fact": true,
+  "file.components.facts_before_after": [
+   9213,
+   9216
+  ],
+  "file.components.handling_changes": [
+   [
+    "monsters.shadow.shadow/traits",
+    "prose_bound",
+    "mixed"
+   ]
+  ],
+  "file.components.handling_changes_are_the_candidates": true,
+  "file.lifts_identical": true,
+  "file.obligations.changed_only_on_candidate_records": true,
+  "file.obligations.changed_records": [
+   "monsters.shadow.shadow",
+   "monsters.vampires.vampire",
+   "monsters.vampires.vampire_spawn"
+  ],
+  "file.provenance.added": [
+   {
+    "role": "contextual",
+    "span_id": "25c9cc18-233a-51ab-8648-0767cb5ba86a",
+    "target_key": [
+     "monsters.vampires.vampire_spawn",
+     "traits",
+     "604e71d733b7a665"
+    ],
+    "target_kind": "fact"
+   },
+   {
+    "role": "contextual",
+    "span_id": "50f8aa15-1f53-52a5-95e0-d773c75cbee9",
+    "target_key": [
+     "monsters.shadow.shadow",
+     "traits",
+     "c05ebd2d815b7993"
+    ],
+    "target_kind": "fact"
+   },
+   {
+    "role": "contextual",
+    "span_id": "bb435c93-dd10-510d-939c-9515d1a1e472",
+    "target_key": [
+     "monsters.vampires.vampire",
+     "traits",
+     "604e71d733b7a665"
+    ],
+    "target_kind": "fact"
+   }
+  ],
+  "file.provenance.added_is_one_contextual_claim_per_candidate_fact": true,
+  "file.provenance.count_before_after": [
+   51961,
+   51964
+  ],
+  "file.provenance.removed": 0,
+  "file.representation_keys_differing": [
+   "components",
+   "provenance"
+  ],
+  "file.representation_schema_identical": true,
+  "file.review_units.changed": [
+   "monsters/shadow.shadow",
+   "monsters/vampires.vampire",
+   "monsters/vampires.vampire_spawn"
+  ],
+  "file.review_units.changed_only_by_added_rules": true,
+  "file.review_units.rules_added": [
+   {
+    "component_key": "traits",
+    "fact_family": "creature_roll_modifier",
+    "record_key": "monsters.shadow.shadow",
+    "source_span_ids": [
+     "50f8aa15-1f53-52a5-95e0-d773c75cbee9"
+    ]
+   },
+   {
+    "component_key": "traits",
+    "fact_family": "creature_roll_modifier",
+    "record_key": "monsters.vampires.vampire",
+    "source_span_ids": [
+     "bb435c93-dd10-510d-939c-9515d1a1e472"
+    ]
+   },
+   {
+    "component_key": "traits",
+    "fact_family": "creature_roll_modifier",
+    "record_key": "monsters.vampires.vampire_spawn",
+    "source_span_ids": [
+     "25c9cc18-233a-51ab-8648-0767cb5ba86a"
+    ]
+   }
+  ],
+  "file.review_units.rules_added_are_one_per_candidate_fact": true,
+  "file.top_level_keys_differing": [
+   "acceptance",
+   "obligations",
+   "representation",
+   "review_units"
+  ],
+  "representation.added_facts_equal_candidate_per_component": true,
+  "representation.components.removed_added": [
+   3,
+   3
+  ],
+  "representation.prose_bindings.removed_added": [
+   0,
+   0
+  ],
+  "representation.provenance.removed_added": [
+   0,
+   3
+  ],
+  "representation.records.removed_added": [
+   0,
+   0
+  ],
+  "representation.references.removed_added": [
+   0,
+   0
+  ],
+  "representation.relationships.removed_added": [
+   0,
+   0
+  ],
+  "representation.sunlight_facts_after": [
+   "monsters.drider.drider",
+   "monsters.kobold.kobold_warrior",
+   "monsters.shadow.shadow",
+   "monsters.specter.specter",
+   "monsters.vampires.vampire",
+   "monsters.vampires.vampire_spawn",
+   "monsters.wight.wight",
+   "monsters.wraith.wraith"
+  ],
+  "representation.sunlight_facts_before": [
+   "monsters.drider.drider",
+   "monsters.kobold.kobold_warrior",
+   "monsters.specter.specter",
+   "monsters.wight.wight",
+   "monsters.wraith.wraith"
+  ]
+ },
+ "preview_bytes": 45600773,
+ "preview_file": "srd-5-2-1-corpus-8781d4e0-a3b-c12-PREVIEW.json",
+ "preview_sha256": "fb7b9a5462d3905e8050a852133e96f33b1c7bc62d2689c1e777fd72c528f39c",
+ "private_inputs": {
+  "accepted_monsters_proposal": {
+   "file": "monsters-C11-PROPOSAL.json",
+   "proposal_identity": "4ad18d1527ebc1607ae9e623ad3b29f78b2e2298ae9f88eccf3abfe0ca976765",
+   "rendered_sha256": "0074a60a67a841bb971f757d80794fe1b331121da7332372fdd6519c81e2dffe"
+  },
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
+ },
+ "schema": [
+  "5d-representation-schema-24",
+  "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"
+ ],
+ "selection": {
+  "c11": {
+   "certify": {
+    "begin_turn": "certified",
+    "close_door": "certified",
+    "contest": "missing_authority",
+    "creature_attack": "certified",
+    "creature_move": "certified",
+    "creature_save_effect": "certified",
+    "creature_species": "certified",
+    "death_saving_throw": "certified",
+    "decline_reaction": "certified",
+    "difficulty_check": "certified",
+    "end_encounter": "certified",
+    "end_turn": "certified",
+    "fixed_dc_check": "certified",
+    "initiative": "certified",
+    "join_encounter": "certified",
+    "knockout_recovery": "certified",
+    "leave_encounter": "certified",
+    "ready": "certified",
+    "stabilize": "certified",
+    "stable_recovery": "certified",
+    "start_encounter": "certified",
+    "tool_check": "certified",
+    "weapon_attack": "certified"
+   },
+   "equals_certified_release": true,
+   "projection": "b6f63629-5934-50cb-b5fd-169681743dba"
+  },
+  "c11_is_the_only_unsuperseded_claimant": true,
+  "c11_not_superseded": true,
+  "certified_release": [
+   "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+   "5.2.1-corpus.8781d4e0-a3b",
+   "b6f63629-5934-50cb-b5fd-169681743dba"
+  ],
+  "governing_components": {
+   "begin_turn": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "close_door": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "contest": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_attack": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_move": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_save_effect": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_species": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "death_saving_throw": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "decline_reaction": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "difficulty_check": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_encounter": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_turn": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "fixed_dc_check": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "initiative": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "join_encounter": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "knockout_recovery": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "leave_encounter": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "ready": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stabilize": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stable_recovery": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "start_encounter": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "tool_check": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "weapon_attack": {
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   }
+  },
+  "governing_sets_moved": [],
+  "preview": {
+   "certify": {
+    "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
+    "contest": "incompatible_certification",
+    "creature_attack": "incompatible_certification",
+    "creature_move": "incompatible_certification",
+    "creature_save_effect": "incompatible_certification",
+    "creature_species": "incompatible_certification",
+    "death_saving_throw": "incompatible_certification",
+    "decline_reaction": "incompatible_certification",
+    "difficulty_check": "incompatible_certification",
+    "end_encounter": "incompatible_certification",
+    "end_turn": "incompatible_certification",
+    "fixed_dc_check": "incompatible_certification",
+    "initiative": "incompatible_certification",
+    "join_encounter": "incompatible_certification",
+    "knockout_recovery": "incompatible_certification",
+    "leave_encounter": "incompatible_certification",
+    "ready": "incompatible_certification",
+    "stabilize": "incompatible_certification",
+    "stable_recovery": "incompatible_certification",
+    "start_encounter": "incompatible_certification",
+    "tool_check": "incompatible_certification",
+    "weapon_attack": "incompatible_certification"
+   },
+   "equals_certified_release": false,
+   "projection": "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6"
+  },
+  "preview_not_in_committed_oracles": true,
+  "records_with_changed_components": [
+   "monsters.shadow.shadow",
+   "monsters.vampires.vampire",
+   "monsters.vampires.vampire_spawn"
+  ],
+  "selected_is_accepted_c11": true,
+  "selected_oracle_identity": "9aac2675ce4adbd20a80fdf67aa1aa0c1347a76be5168544ab99f7464d666740",
+  "selector_files_sha256": {
+   "MANIFEST.in": "d3055371c1d6c8fee57eef3c0d39556c645d323d5f350b8117a967989c78f68f",
+   "pyproject.toml": "8dfa15e986248aff72d199ce4a1e661d1558054a17319d8421653dc99db4b69d",
+   "src/afterworlds/ingestion/mechanical/oracle.py": "e826323e74ddf8f316a038d3bd527445d9f52cc38135dcabe2fe8401b4963b75",
+   "src/afterworlds/pipeline/rpg/capability.py": "b773806c96594b15a3c34572b667b086dacf66f948aa16c9f033dcd6f910a962"
+  }
+ },
+ "simulated_evidence": {
+  "accepted_at": "2026-12-06T00:00:00Z",
+  "reviewer": "SIMULATION - not an Owner approval",
+  "rule": "SIMULATION ONLY - CRD Issue 15d C12 native preview; not an Owner acceptance or authorization"
+ },
+ "sweep": {
+  "candidate_clauses": [
+   "monsters-A-Z.md:14965",
+   "monsters-A-Z.md:17606",
+   "monsters-A-Z.md:17706"
+  ],
+  "clauses": [
+   "monsters-A-Z.md:5429",
+   "monsters-A-Z.md:10352",
+   "monsters-A-Z.md:14965",
+   "monsters-A-Z.md:15887",
+   "monsters-A-Z.md:17606",
+   "monsters-A-Z.md:17706",
+   "monsters-A-Z.md:18901",
+   "monsters-A-Z.md:19240"
+  ],
+  "every_clause_is_typed_in_c11_or_added_here": true,
+  "typed_in_c11": [
+   "monsters.drider.drider",
+   "monsters.kobold.kobold_warrior",
+   "monsters.specter.specter",
+   "monsters.wight.wight",
+   "monsters.wraith.wraith"
+  ]
+ },
+ "touched_batch": "monsters"
+}

@@ -446,3 +446,32 @@ def test_blank_snapshot_is_all_unspecified() -> None:
     assert snap.terrain == ("   ", "   ")
     assert len(snap.hwalls) == 3 and len(snap.vwalls[0]) == 4
     assert not snap.is_explored((0, 0)) and not snap.is_explored((5, 5))
+
+
+def test_rebinding_a_token_swaps_only_whom_it_stands_for() -> None:
+    from afterworlds.mapper.models import RebindToken
+
+    truth = fixture.build()
+    before = truth.token(fixture.LURKER)
+    assert before is not None and before.hidden
+
+    def rebind(token_id: str, was: str, ref: str) -> object:
+        return apply(
+            truth,
+            RebindToken(base_revision=0, token_id=token_id, was=was, ref=ref),
+            current_revision=0,
+            seed=1,
+        )
+
+    after = rebind(fixture.LURKER, "creature:lurker", "creature:skulk")
+    assert after.token(fixture.LURKER) == before.model_copy(  # type: ignore[attr-defined]
+        update={"ref": "creature:skulk"}
+    )
+    assert after.coarse == truth.coarse  # type: ignore[attr-defined]
+    for token_id, was, ref in (
+        ("nobody", "creature:lurker", "creature:skulk"),
+        (fixture.LURKER, "story:lurker", "creature:skulk"),  # not what it was
+        (fixture.LURKER, "creature:lurker", "creature:goblin"),  # taken
+    ):
+        with pytest.raises(UpdateRefused):
+            rebind(token_id, was, ref)
