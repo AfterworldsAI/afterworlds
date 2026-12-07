@@ -28,7 +28,7 @@ test("entitlement-blocked rendering: a fresh install has no runnable access path
 }) => {
   await page.goto("/");
   await page.getByPlaceholder("Title").fill("Blocked Story");
-  await page.getByRole("combobox").selectOption("branching");
+  await page.getByRole("combobox", { name: "Mode" }).selectOption("branching");
   await page.getByRole("button", { name: "Create" }).click();
 
   await expect(
@@ -53,7 +53,7 @@ test("v1 new-story flow offers only Branching and RPG; Writing is refused (ADR-0
   request,
 }) => {
   await page.goto("/");
-  const modeSelect = page.getByRole("combobox");
+  const modeSelect = page.getByRole("combobox", { name: "Mode" });
   await expect(modeSelect).toHaveValue("branching");
   await expect(modeSelect.locator("option")).toHaveText(["Branching", "RPG"]);
 
@@ -90,14 +90,14 @@ test("Branching mode: setup and a delivered turn", async ({ page }) => {
 
   await page.goto("/");
   await page.getByPlaceholder("Title").fill("A Branching Story");
-  await page.getByRole("combobox").selectOption("branching");
+  await page.getByRole("combobox", { name: "Mode" }).selectOption("branching");
   await page.getByRole("button", { name: "Create" }).click();
 
   await expect(
     page.getByRole("heading", { name: "Branching setup" }),
   ).toBeVisible();
-  await page.locator("select").first().selectOption("freeform_only");
-  await page.locator("select").nth(1).selectOption("interactive");
+  await page.getByLabel("Interaction style").selectOption("freeform_only");
+  await page.getByLabel("Cadence").selectOption("interactive");
   await page.getByRole("button", { name: "Save setup" }).click();
 
   const textarea = page.getByPlaceholder("What do you do?");
@@ -120,13 +120,13 @@ test("Branching mode: card styles are selectable and Begin story opens with card
 
   await page.goto("/");
   await page.getByPlaceholder("Title").fill("A Hybrid Story");
-  await page.getByRole("combobox").selectOption("branching");
+  await page.getByRole("combobox", { name: "Mode" }).selectOption("branching");
   await page.getByRole("button", { name: "Create" }).click();
 
   await expect(
     page.getByRole("heading", { name: "Branching setup" }),
   ).toBeVisible();
-  const interactionStyleSelect = page.locator("select").first();
+  const interactionStyleSelect = page.getByLabel("Interaction style");
   await expect(interactionStyleSelect).toHaveValue("freeform_only");
   await expect(
     interactionStyleSelect.locator("option[value=true_cyoa]"),
@@ -149,7 +149,7 @@ test("refresh/reload re-derives state from the API, not invented client state", 
 }) => {
   await page.goto("/");
   await page.getByPlaceholder("Title").fill("Reload Test Story");
-  await page.getByRole("combobox").selectOption("branching");
+  await page.getByRole("combobox", { name: "Mode" }).selectOption("branching");
   await page.getByRole("button", { name: "Create" }).click();
   await expect(
     page.getByRole("heading", { name: "Branching setup" }),
@@ -170,7 +170,7 @@ test("story selection persists the last-selected story across a full app reload"
 }) => {
   await page.goto("/");
   await page.getByPlaceholder("Title").fill("Resume Story");
-  await page.getByRole("combobox").selectOption("branching");
+  await page.getByRole("combobox", { name: "Mode" }).selectOption("branching");
   await page.getByRole("button", { name: "Create" }).click();
   await expect(
     page.getByRole("heading", { name: "Branching setup" }),

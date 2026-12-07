@@ -46,7 +46,7 @@ async function createStory(
   const back = page.getByRole("button", { name: "Back to stories" });
   if (await back.isVisible()) await back.click();
   await page.getByPlaceholder("Title").fill(title);
-  await page.getByRole("combobox").selectOption(mode);
+  await page.getByRole("combobox", { name: "Mode" }).selectOption(mode);
   if (mode === "rpg")
     await page.getByPlaceholder("Character name").fill("Ilse");
   await page.getByRole("button", { name: "Create" }).click();

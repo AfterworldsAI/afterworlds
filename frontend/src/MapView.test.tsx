@@ -5,6 +5,8 @@ import type { PlayerRoute, SceneView } from "./api/client";
 import scene from "./fixtures/millYardScene.json";
 import cave from "./fixtures/sunkenCaveScene.json";
 import MapView from "./MapView";
+import { DARK, LIGHT } from "./mapPalette";
+import { ThemeContext } from "./theme";
 
 const view = scene as unknown as SceneView;
 
@@ -364,5 +366,79 @@ describe("MapView (issue #211)", () => {
       container.querySelector('[data-testid^="route-choice-"]'),
     ).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+describe("MapView in each look (dark mode)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem("afterworlds:map-auto-open", "true");
+    mocks.getScene.mockReset();
+    mocks.getScene.mockResolvedValue(view);
+  });
+
+  function drawIn(theme: "light" | "dark") {
+    return render(
+      <ThemeContext.Provider
+        value={{ choice: theme, theme, setChoice: vi.fn() }}
+      >
+        <MapView
+          storyId="s"
+          refreshKey={0}
+          disabled={false}
+          onSendMove={vi.fn()}
+          routeChoice={CHOICE}
+        />
+      </ThemeContext.Provider>,
+    );
+  }
+
+  /** Everything drawn on the map apart from its colours. */
+  function shapes(container: HTMLElement): string {
+    const svg = container.querySelector("svg")!.cloneNode(true) as Element;
+    svg.removeAttribute("style");
+    for (const el of Array.from(svg.querySelectorAll("*"))) {
+      el.removeAttribute("fill");
+      el.removeAttribute("stroke");
+    }
+    return svg.outerHTML;
+  }
+
+  it("draws the light map in today's colours", async () => {
+    const { container } = drawIn("light");
+    const svg = await screen.findByRole("img");
+    expect(svg).toHaveStyle({ background: LIGHT.paper });
+    const reach = container.querySelector('[data-reach="H5"]');
+    expect(reach?.getAttribute("fill")).toBe(LIGHT.reach);
+  });
+
+  it("draws the dark map on blueprint blue with the same symbols", async () => {
+    const light = drawIn("light");
+    await screen.findByRole("img");
+    const lightShapes = shapes(light.container);
+    light.unmount();
+
+    const { container } = drawIn("dark");
+    const svg = await screen.findByRole("img");
+    expect(svg).toHaveStyle({ background: DARK.paper });
+    expect(
+      container.querySelector('[data-reach="H5"]')?.getAttribute("fill"),
+    ).toBe(DARK.reach);
+    const choice = container.querySelector('[data-testid="route-choice-A"]');
+    expect(choice?.querySelector("polyline")?.getAttribute("stroke")).toBe(
+      DARK.choiceInks[0],
+    );
+    // No colour of the light look is left on the dark map.
+    const lightOnly = new Set(
+      Object.values(LIGHT)
+        .flat()
+        .filter((c) => !Object.values(DARK).flat().includes(c)),
+    );
+    const html = container.querySelector("svg")!.outerHTML.toLowerCase();
+    for (const colour of lightOnly) {
+      expect(html).not.toContain(colour.toLowerCase());
+    }
+    // Only the colours differ.
+    expect(shapes(container)).toBe(lightShapes);
   });
 });
