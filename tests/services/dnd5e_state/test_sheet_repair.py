@@ -143,6 +143,7 @@ def test_missing_evidence_is_supplied_and_only_hit_points_change(
         "maximum_to": 19,  # level 1: 10 + 1; level 2: 7 + 1
         "current_from": 7,
         "current_to": 7,
+        "maximum_reduction": 0,
     }
     assert reloaded(table, sheet) == (1, old)
     # Confirming the same request does exactly that.
@@ -189,6 +190,7 @@ def test_a_maximum_the_build_does_not_state_is_corrected(
         "maximum_to": 18,
         "current_from": 25,
         "current_to": 18,
+        "maximum_reduction": 0,
     }
     assert repair(table, story, None) == found.proposal
     revision, state = reloaded(table, sheet)
@@ -197,6 +199,124 @@ def test_a_maximum_the_build_does_not_state_is_corrected(
     assert state.model_dump(exclude=HIT_POINT_FIELDS) == invented.model_dump(
         exclude=HIT_POINT_FIELDS
     )
+
+
+def reduced(state: Dnd5eCharacterState, by: int) -> Dnd5eCharacterState:
+    """*state* with an effect's reduction of its maximum recorded (2b F9)."""
+    assert state.hit_points is not None
+    hit_points = state.hit_points.model_copy(update={"maximum_reduction": by})
+    return state.model_copy(update={"hit_points": hit_points})
+
+
+#: The two ways a sheet reaches the repair: its evidence is recorded and its
+#: maximum is wrong, or it records none and the player supplies it.
+PATHS = pytest.mark.parametrize(
+    ("gains", "evidence"),
+    [((LEVEL_1, FIXED), None), (None, (LEVEL_1, FIXED))],
+    ids=["recorded_evidence", "missing_evidence"],
+)
+
+
+@PATHS
+def test_a_recorded_reduction_caps_current_at_the_effective_maximum(
+    table: Table,
+    srd_content: Seeder,
+    gains: tuple[HitPointGain, ...] | None,
+    evidence: tuple[HitPointGain, ...] | None,
+) -> None:
+    """Stored 30 with a reduction of 10 and 25 current; the build states 18.
+    The character can have 18 - 10 = 8 Hit Points, not 18."""
+    old = reduced(fighter(gains, 30, current=25, level=2), 10)
+    story, sheet = in_story(table, srd_content, old)
+    expected = {
+        "maximum_from": 30,
+        "maximum_to": 18,
+        "current_from": 25,
+        "current_to": 8,
+        "maximum_reduction": 10,
+    }
+    if evidence is None:
+        offered = review(table, story).proposal
+        assert offered is not None and vars(offered) == expected
+    sent = [(e.method, e.roll) for e in evidence or ()]
+    # Preview: before and after, and nothing written.
+    preview = seam.run_sheet_repair(
+        table.factory, story, request(1, *sent, confirm=False)
+    )
+    assert preview.proposal is not None
+    assert preview.proposal.model_dump(exclude={"schema_version"}) == expected
+    assert (preview.sheet_revision, preview.maximum_hp, preview.current_hp) == (
+        1,
+        30,
+        25,
+    )
+    assert reloaded(table, sheet) == (1, old)
+    # Confirmation does what the preview said.
+    done = seam.run_sheet_repair(table.factory, story, request(1, *sent))
+    assert done.proposal == preview.proposal
+    assert (done.sheet_revision, done.maximum_hp, done.current_hp) == (2, 18, 8)
+    assert done.problems == []
+    # Reload: the reduction, temporary Hit Points and every other field stand.
+    again = seam.read_sheet_view(table.factory, story)
+    assert (again.maximum_hp, again.current_hp, again.proposal) == (18, 8, None)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and old.hit_points is not None
+    assert state.hit_points == old.hit_points.model_copy(
+        update={"maximum": 18, "current": 8}
+    )
+    assert state.hit_point_gains == (LEVEL_1, FIXED)
+    assert state.model_dump(exclude=HIT_POINT_FIELDS) == old.model_dump(
+        exclude=HIT_POINT_FIELDS
+    )
+
+
+@PATHS
+@pytest.mark.parametrize("reduction", [18, 25])
+def test_a_reduction_that_leaves_no_hit_point_maximum_refuses_the_repair(
+    table: Table,
+    srd_content: Seeder,
+    gains: tuple[HitPointGain, ...] | None,
+    evidence: tuple[HitPointGain, ...] | None,
+    reduction: int,
+) -> None:
+    """A corrected maximum of 18 under a reduction of 18 or more is a maximum
+    of 0 or less, which the source treats as death. A sheet correction neither
+    commits that death nor writes a living sheet that contradicts it."""
+    old = reduced(fighter(gains, 30, current=25, level=2), reduction)
+    story, sheet = in_story(table, srd_content, old)
+    why = (FailureCode.INCONSISTENT, "hit_points.maximum_reduction")
+    found = review(table, story)
+    assert found.proposal is None
+    if evidence is None:
+        # No repair is on offer, and the review says why.
+        assert [(f.code, f.path) for f in found.problems] == [
+            (FailureCode.INCONSISTENT, "hit_points.maximum"),
+            why,
+        ]
+    sent = [(e.method, e.roll) for e in evidence or ()]
+    for confirm in (False, True):
+        with pytest.raises(InvalidStateError) as caught:
+            repair(table, story, evidence, confirm=confirm)
+        assert [(f.code, f.path) for f in caught.value.failures] == [why]
+        assert api_refused(table, story, request(1, *sent, confirm=confirm)) == (
+            422,
+            "validation_failed",
+        )
+    assert reloaded(table, sheet) == (1, old)
+
+
+def test_a_repair_does_not_move_current_hit_points_alone(
+    table: Table, srd_content: Seeder
+) -> None:
+    """A legal maximum is not repaired, whatever current Hit Points are."""
+    old = reduced(fighter((LEVEL_1, FIXED), 18, current=15), 10)
+    story, sheet = in_story(table, srd_content, old)
+    found = review(table, story)
+    assert (found.problems, found.proposal) == ((), None)
+    assert refused(table, story, None) == [
+        (FailureCode.INCONSISTENT, "hit_points.maximum")
+    ]
+    assert reloaded(table, sheet) == (1, old)
 
 
 def test_a_refused_repair_writes_nothing(table: Table, srd_content: Seeder) -> None:

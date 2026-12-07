@@ -23,7 +23,6 @@ from afterworlds.api.deps import (
 )
 from afterworlds.api.dto import RpgSheetRepairRequest, RpgSheetViewDTO
 from afterworlds.api.errors import API_ERROR_RESPONSES
-from afterworlds.api.rpg_sheet import read_sheet_view, run_sheet_repair
 
 router = APIRouter(
     prefix="/api/stories", tags=["rpg-sheet"], route_class=AdmittedWorkerRoute
@@ -37,9 +36,7 @@ router = APIRouter(
 )
 async def get_rpg_sheet(story_id: UUID, request: Request) -> RpgSheetViewDTO:
     # The read can commit a retained binding version: its worker owns a lease.
-    return await run_admitted_worker(
-        None, read_sheet_view, request.app.state.session_factory, story_id
-    )
+    return await run_admitted_worker(None, request.app.state.rpg_sheet.view, story_id)
 
 
 @router.post(
@@ -54,9 +51,5 @@ async def repair_rpg_sheet(
     lock: asyncio.Lock = Depends(get_story_lock),
 ) -> RpgSheetViewDTO:
     return await run_under_story_lock(
-        lock,
-        run_sheet_repair,
-        request.app.state.session_factory,
-        story_id,
-        body,
+        lock, request.app.state.rpg_sheet.repair, story_id, body
     )

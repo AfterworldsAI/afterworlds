@@ -3204,6 +3204,8 @@ export interface components {
             current_from: number;
             /** Current To */
             current_to: number;
+            /** Maximum Reduction */
+            maximum_reduction: number;
             /**
              * Schema Version
              * @default 1

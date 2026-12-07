@@ -79,6 +79,7 @@ const PROPOSAL = {
   maximum_to: 19,
   current_from: 7,
   current_to: 7,
+  maximum_reduction: 0,
   schema_version: 1 as const,
 };
 
@@ -145,6 +146,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     const evidence = [{ method: "level_1" }, { method: "rolled", roll: 7 }];
     await screen.findByText(/Hit Point maximum: 7 becomes 19\./);
     expect(screen.getByText(/Current Hit Points stays 7\./)).toBeTruthy();
+    expect(screen.queryByText(/reduced this character's maximum/)).toBeNull();
     expect(
       screen.getByText(/Nothing else on the sheet changes\./),
     ).toBeTruthy();
@@ -187,7 +189,9 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
         maximum_from: 30,
         maximum_to: 18,
         current_from: 25,
-        current_to: 18,
+        // A recorded reduction of 10 keeps: 18 - 10 = 8, not 18.
+        current_to: 8,
+        maximum_reduction: 10,
       },
     });
     mocks.getRpgSheet.mockResolvedValue(wrong);
@@ -199,7 +203,12 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     // Reviewing recorded evidence needs no request; nothing is written yet.
     expect(screen.getByText(/Hit Point maximum: 30 becomes 18\./)).toBeTruthy();
     expect(
-      screen.getByText(/Current Hit Points: 25 becomes 18\./),
+      screen.getByText(/Current Hit Points: 25 becomes 8\./),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /reduced this character's maximum by 10, so they can have at most 8 Hit Points until it ends\./,
+      ),
     ).toBeTruthy();
     expect(mocks.repairRpgSheet).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));

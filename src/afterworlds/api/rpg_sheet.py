@@ -4,6 +4,11 @@ Issue 15d, AC2).
 Builds the player's view of their own character and translates the owner's
 typed refusals into the single API error envelope. A refusal rolls back, so
 nothing is written. Routes stay thin (Binding Decision 2).
+
+The routes reach it through :class:`RpgSheet` on ``app.state``. In a remote
+deployment that object is wrapped in the ``ScopedSeam`` the orchestrator and
+RPG action seams use (ADR-021 D6/D8), so a direct call with no trusted scope
+or another account's scope is refused before a sheet is read or written.
 """
 
 from __future__ import annotations
@@ -147,3 +152,17 @@ def run_sheet_repair(
             raise
         session.commit()
         return _view(review, proposal)
+
+
+class RpgSheet:
+    """The routes' view of the sheet revision owner, Story first so the
+    remote ``ScopedSeam`` can check the caller's scope against it."""
+
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        self._factory = session_factory
+
+    def view(self, story_id: UUID) -> RpgSheetViewDTO:
+        return read_sheet_view(self._factory, story_id)
+
+    def repair(self, story_id: UUID, body: RpgSheetRepairRequest) -> RpgSheetViewDTO:
+        return run_sheet_repair(self._factory, story_id, body)

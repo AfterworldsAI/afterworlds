@@ -775,6 +775,9 @@ class RpgSheetRepairProposalDTO(BaseModel):
     maximum_to: int
     current_from: int
     current_to: int
+    #: A recorded reduction of the maximum (0 when none), which the repair
+    #: keeps: current Hit Points are capped at ``maximum_to`` less this.
+    maximum_reduction: int
     schema_version: Literal[1] = 1
 
 

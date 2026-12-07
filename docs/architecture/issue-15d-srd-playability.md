@@ -653,8 +653,8 @@ Local on `crd-15d/player-advancement` (base `1378b1dd`). Nothing is merged, publ
 **What the player can do.** In an RPG story in play, the sidebar's Sheet panel (`frontend/src/RpgSheetPanel.tsx`) reads `GET /api/stories/{id}/rpg/sheet` and shows the level, Experience Points, whether the stored Hit Point maximum is the one the build states, and why no level can be gained. When the maximum is illegal or not established it offers a repair through `POST /api/stories/{id}/rpg/sheet/repair`:
 
 * **Evidence only.** The request carries the reviewed sheet revision, `confirm`, and, for a sheet that records no Hit Point evidence, one entry per level: `level_1`, `fixed`, or `rolled` with the die result. Any other field is refused by the contract. `services/rpg_sheet.repair` rebuilds the state from the stored sheet inside the transaction, computes the maximum with `sheet_legality.stated_maximum` and changes `hit_point_gains` and `hit_points` only. `revise_character` (whole-state replacement, judged for Hit Points alone) is not reachable from any route.
-* **Review, then confirm.** `confirm: false` writes nothing and returns the change (maximum and current Hit Points, before and after). Confirming sends the same evidence at the same revision. Current Hit Points move only when the corrected maximum is below them (`rules-glossary.md` "Hit Points"); temporary Hit Points, a recorded reduction and every other field are untouched.
-* **Refused, unwritten:** a revision other than the one reviewed (`409 sheet_revision_stale`, so a repeated request cannot apply twice); an unresolved roll or in-flight turn of the story (`409 turn_in_flight`, the same events that hold a 2b adoption); a superseded binding (`409 sheet_authority_unavailable`); evidence for levels that already record it, an out-of-range die result, a wrong count, a maximum that cannot be established, or nothing to change (`422`). The panel shows the reason, drops its review and re-reads the sheet; it replays nothing.
+* **Review, then confirm.** `confirm: false` writes nothing and returns the change (maximum and current Hit Points, before and after). Confirming sends the same evidence at the same revision. Current Hit Points move only when they exceed the corrected maximum less any recorded `maximum_reduction` (`rules-glossary.md` "Hit Points"; the effective maximum `pipeline/rpg/damage.py` already reads): stored 30 with a reduction of 10 and 25 current, corrected to 18, leaves 8, and the preview states the reduction. Temporary Hit Points, the reduction itself and every other field are untouched. A request that would change neither the maximum nor the evidence is refused, so the repair never moves current Hit Points alone.
+* **Refused, unwritten:** a revision other than the one reviewed (`409 sheet_revision_stale`, so a repeated request cannot apply twice); an unresolved roll or in-flight turn of the story (`409 turn_in_flight`, the same events that hold a 2b adoption); a superseded binding (`409 sheet_authority_unavailable`); evidence for levels that already record it, an out-of-range die result, a wrong count, a maximum that cannot be established, nothing to change, or a recorded reduction that would leave the corrected maximum at 0 or less (`422`; see "Surfaced for the Owner"). The review lists that last reason beside the illegal maximum. The panel shows the reason, drops its review and re-reads the sheet; it replays nothing.
 * **Recorded evidence stays final** (as merged). Supplying evidence is possible once, for a sheet that has none.
 
 **How a sheet comes to need it.** Setup on a binding that states the Hit Point rules (C13) refuses an unevidenced or illegal maximum, so a new character never does. A sheet accepted under an earlier binding is refused under it once the package moves on, and reaches the current binding only by 2b adoption, which leaves its state untouched. The test follows that path (`test_a_sheet_adopted_onto_a_binding_with_the_rule_is_repaired_there`). **Adoption has no route or UI** (`issue-2b-character-state.md`, "No production creation or request route"), so in the product as it stands a player cannot yet bring an older sheet to the repair.
@@ -665,6 +665,8 @@ Local on `crd-15d/player-advancement` (base `1378b1dd`). Nothing is merged, publ
 * nothing writes `experience_points` after setup: the GameMaster has no award operation.
 
 A player never awards their own level. `rpg_sheet.advancement_blockers` states both reasons, the view carries them (`advancement_available: false`), the panel shows them, and the API has no advancement write (`test_the_product_has_no_advancement_write`). The Hit Point die for a level gained in play (who rolls it under `dice_handling`, and how a result is kept from being re-rolled) is therefore not built.
+
+**Remote boundary (ADR-021 D6/D8).** The routes reach the owner through `api/rpg_sheet.RpgSheet` on `app.state`, wrapped remotely in the same `ScopedSeam` as the orchestrator and RPG action seams: a direct call with no trusted scope, another account's scope or a scope bound to another Story is refused before a sheet is read or written, and the call holds the account fence (`test_owning_service_seams_refuse_unscoped_and_cross_account_calls`). No policy is added. The RPG setup seam (`api/rpg_setup.py`) is reached only through the Story guard and has no such wrapper; it is not changed here.
 
 **Evidence.** `tests/services/dnd5e_state/test_sheet_repair.py` (real database, the recorded C13 records behind the binding: evidence supplied, previewed and confirmed; every other field byte-equal; a lowered maximum and its current Hit Points; each refusal unwritten; the pending-sequence hold; a binding with no rule; the adoption path; the closed advancement; the API seam's views and error envelope), `tests/api/test_rpg_sheet_routes.py` (over HTTP: the contract refuses any field but evidence; a story with no accepted character; other stories; the route list), `tests/api/test_remote_isolation.py` (both routes in the foreign-story probes), `frontend/src/RpgSheetPanel.test.tsx`.
 
@@ -708,6 +710,18 @@ A player never awards their own level. `rpg_sheet.advancement_blockers` states b
      the level; under `player_rolls` the die is a stored pending request
      like any other player roll, with physical self-report as that mode
      already allows.
+* **A repair under a reduction that leaves no maximum (decision needed; refused until then).**
+  The source says a creature dies if its Hit Point maximum reaches 0
+  (`playing-the-game.md`, "Instant Death"). A sheet whose corrected maximum
+  is at or below its recorded `maximum_reduction` would be that creature.
+  `death_state` is written only by the damage rail in a turn, the stored
+  reduction does not record which effect caused it, and nothing in play
+  writes a reduction yet (2b F9: "applying it is 15c's"). The repair
+  therefore refuses, previewed or confirmed, and the sheet keeps its last
+  stored state. Options: (a) keep refusing until the reduction ends, as
+  delivered; (b) hold the correction for the GameMaster to adjudicate in a
+  turn; (c) let the correction commit the death. No death policy is chosen
+  here.
 * **Self-reported evidence on repair (C13 D2, as merged).** A sheet with no
   evidence may report any in-range die result for each past level, so its
   player can record the highest legal maximum. The route exposes that

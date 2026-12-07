@@ -53,6 +53,7 @@ from afterworlds.api.routes.stories import story_router
 from afterworlds.api.routes.turns import router as turns_router
 from afterworlds.api.routes.visible_state import router as visible_state_router
 from afterworlds.api.rpg_actions import RpgActions
+from afterworlds.api.rpg_sheet import RpgSheet
 from afterworlds.operations.anomalies import AnomalyService
 from afterworlds.operations.compaction import compaction_unfinished
 from afterworlds.operations.service import DataRequestService
@@ -304,6 +305,7 @@ def _wire_app(app: FastAPI, settings: ApiSettings) -> None:
     # CRD Issue 15b: the RPG action routes reach the orchestrator's own
     # ActionResolutionService through the typed seam, never a second one.
     app.state.rpg_actions = RpgActions(rpg_sequences)
+    app.state.rpg_sheet = RpgSheet(session_factory)
     if remote:
         # #205: the routes' owning-service seams refuse unscoped remote calls.
         app.state.orchestrator = ScopedSeam(
@@ -326,6 +328,13 @@ def _wire_app(app: FastAPI, settings: ApiSettings) -> None:
             frozenset(
                 {"current", "submit_roll", "adjust", "decide", "refuse_settled_resume"}
             ),
+            app.state.account_fence,
+        )
+        app.state.rpg_sheet = ScopedSeam(
+            app.state.rpg_sheet,
+            app.state.access_policy,
+            session_factory,
+            frozenset({"view", "repair"}),
             app.state.account_fence,
         )
     # CRD Issue 22: Story and account-wide data requests, both deployments.

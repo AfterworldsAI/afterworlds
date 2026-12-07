@@ -218,6 +218,12 @@ export default function RpgSheetPanel({
               review.proposal.current_from,
               review.proposal.current_to,
             )}{" "}
+            {review.proposal.maximum_reduction > 0 &&
+              `An effect has reduced this character's maximum by ${
+                review.proposal.maximum_reduction
+              }, so they can have at most ${
+                review.proposal.maximum_to - review.proposal.maximum_reduction
+              } Hit Points until it ends. `}
             Nothing else on the sheet changes.
           </p>
           {review.evidence && (

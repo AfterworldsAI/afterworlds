@@ -19,7 +19,6 @@ No level can be gained yet: see :func:`advancement_blockers`.
 
 from __future__ import annotations
 
-from contextlib import suppress
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -116,6 +115,9 @@ class RepairProposal:
     maximum_to: int
     current_from: int
     current_to: int
+    #: The recorded reduction of the maximum (0 when none); never changed.
+    #: Current Hit Points are capped at ``maximum_to`` less this.
+    maximum_reduction: int
 
 
 @dataclass(frozen=True)
@@ -194,8 +196,17 @@ def _repaired(
 ) -> Dnd5eCharacterState:
     """*stored* with its missing evidence recorded and its maximum set to
     the one its build states. Only ``hit_point_gains`` and ``hit_points``
-    differ from *stored*; current Hit Points move only when the corrected
-    maximum is below them (``rules-glossary.md`` "Hit Points")."""
+    differ from *stored*; current Hit Points move only when they exceed the
+    corrected maximum less any recorded ``maximum_reduction``
+    (``rules-glossary.md`` "Hit Points"; the same effective maximum
+    ``pipeline/rpg/damage.py`` reads).
+
+    Refused when that effective maximum would be 0 or less: the source says
+    a creature whose Hit Point maximum reaches 0 dies
+    (``playing-the-game.md`` "Instant Death"), and whether a sheet
+    correction may commit that death or must be held for the GameMaster is
+    undecided (CRD Issue 15d, Surfaced for the Owner). A living sheet with
+    no Hit Points to have is never written."""
     state = stored
     if evidence is not None:
         if stored.hit_point_gains is not None:
@@ -214,10 +225,27 @@ def _repaired(
     if maximum is None:
         raise InvalidStateError(failures)
     assert state.hit_points is not None
+    reduction = state.hit_points.maximum_reduction or 0
+    effective = maximum - reduction
+    if effective <= 0:
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "hit_points.maximum_reduction",
+                    f"the build states a Hit Point maximum of {maximum}, and "
+                    f"an effect in play has reduced this character's maximum "
+                    f"by {reduction}. Correcting the sheet would leave a "
+                    "maximum of 0 or less, which the rules treat as death; a "
+                    "sheet correction cannot decide that. The sheet stays as "
+                    "it is until the reduction ends",
+                ),
+            )
+        )
     hit_points = state.hit_points.model_copy(
         update={
             "maximum": maximum,
-            "current": min(state.hit_points.current, maximum),
+            "current": min(state.hit_points.current, effective),
         }
     )
     return state.model_copy(update={"hit_points": hit_points})
@@ -232,6 +260,7 @@ def _proposal(
         maximum_to=after.hit_points.maximum,
         current_from=before.hit_points.current,
         current_to=after.hit_points.current,
+        maximum_reduction=after.hit_points.maximum_reduction or 0,
     )
 
 
@@ -242,9 +271,12 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     problems = sheet_legality.hit_point_failures(index, stored.state)
     proposal = None
     if problems and stored.state.hit_point_gains is not None:
-        # Not established: ``problems`` already says why.
-        with suppress(InvalidStateError):
+        try:
             proposal = _proposal(stored.state, _repaired(index, stored.state, None))
+        except InvalidStateError as refused:
+            # Not established is in ``problems`` already; a repair refused
+            # for another reason (a reduction) is added, so the player reads why.
+            problems += tuple(f for f in refused.failures if f not in problems)
     return SheetReview(
         stored=stored,
         problems=problems,
@@ -282,7 +314,13 @@ def repair(
             "finish the roll or turn in progress before changing the sheet"
         )
     state = _repaired(index, stored.state, evidence)
-    if state == stored.state:
+    assert state.hit_points is not None and stored.state.hit_points is not None
+    # A repair corrects the maximum or records its evidence; it is not a way
+    # to move current Hit Points alone.
+    if (
+        state.hit_point_gains == stored.state.hit_point_gains
+        and state.hit_points.maximum == stored.state.hit_points.maximum
+    ):
         raise InvalidStateError(
             (
                 StateFailure(

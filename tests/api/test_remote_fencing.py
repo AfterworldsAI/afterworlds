@@ -15,6 +15,8 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
+from afterworlds.api.dto import RpgSheetRepairRequest
+from afterworlds.api.errors import ApiErrorResponse
 from afterworlds.api.fake_pipeline import FakeProviderAdapter
 from afterworlds.api.story_bootstrap import ensure_story_turn_anchor_node
 from afterworlds.entitlement.enums import RuntimeAccessPath
@@ -196,10 +198,20 @@ def test_owning_service_seams_refuse_unscoped_and_cross_account_calls(
     a_id, b_id = uuid.UUID(remote.account_id(a)), uuid.UUID(remote.account_id(b))
     orchestrator = remote.app.state.orchestrator
     actions = remote.app.state.rpg_actions
+    # CRD Issue 15d: the sheet revision owner's seam reads and writes a
+    # character, so it is behind the same boundary (ADR-021 D8).
+    sheet = remote.app.state.rpg_sheet
+    rpg = uuid.UUID(
+        a.post("/api/stories", json={"title": "R", "mode": "rpg"}).json()["story_id"]
+    )
+    repair = RpgSheetRepairRequest(expected_sheet_revision=1, confirm=True)
     node = _anchor(remote, sid)
     for call in (
         lambda: orchestrator.orchestrate_turn(sid, node, "x", a_id, HOSTED),
         lambda: actions.current(sid),
+        lambda: sheet.view(rpg),
+        lambda: sheet.repair(rpg, repair),
+        lambda: sheet.repair(story_id=rpg, body=repair),
     ):
         with pytest.raises(StoryAccessDenied):
             call()  # no trusted scope
@@ -234,6 +246,17 @@ def test_owning_service_seams_refuse_unscoped_and_cross_account_calls(
             with pytest.raises(StoryAccessDenied):
                 mismatched()
         assert actions.current(sid) is None  # owner's own scope passes
+        # ...and reaches the sheet owner's own answer: no accepted character.
+        for call in (lambda: sheet.view(rpg), lambda: sheet.repair(rpg, repair)):
+            with pytest.raises(ApiErrorResponse) as refused:
+                call()
+            assert refused.value.error.error_code.value == "setup_required"
+        # A's scope bound to another of A's Stories does not cover this one.
+    with (
+        work_scope(DelayedWorkScope(a_id, sid, "direct")),
+        pytest.raises(StoryAccessDenied),
+    ):
+        sheet.repair(rpg, repair)
 
 
 def test_fenced_suppression_waits_for_the_in_flight_turn(
