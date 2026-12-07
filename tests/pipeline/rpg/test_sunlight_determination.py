@@ -244,6 +244,22 @@ def test_what_an_established_call_may_name_follows_the_turns_operations() -> Non
     assert encounters.recorded_before(
         [lapsing, start, roll, end, roll], standing, bearing
     ) == [{k["old"]}, {k["old"]}, {k["new"]}, {k["new"], k["old"]}, set()]
+    # A call an operation still owes (it is being asked for) counts as made
+    # where that operation is certain to roll, and nowhere else.
+    bare = roll.model_copy(update={"sunlight": ()})
+    owed = (refs[id(new)],)
+    for turn, pending, named in (
+        ([bare, bare], {0: owed}, {k["new"]}),
+        ([_start([new, wizard]), bare], {0: owed}, {k["new"]}),
+        ([bare.model_copy(update={"reaction_to": "trigger"}), bare], {0: owed}, set()),
+        ([bare, end, bare], {0: owed}, set()),
+        ([bare, _start([plain, wizard]), bare], {0: owed}, set()),
+    ):
+        assert encounters.recorded_before(turn, [], bearing, pending)[-1] == named
+    assert encounters.recorded_before([bare, bare], None, bearing, {0: owed}) == [
+        set(),
+        set(),
+    ]
 
 
 # ---------------------------------------------------------------------------

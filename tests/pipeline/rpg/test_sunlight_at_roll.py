@@ -407,10 +407,14 @@ def test_a_refused_clarification_is_the_provider_refusal() -> None:
 
 
 def _contests(
-    document: TurnCoordination, *answers: dict[str, Any], calls: Any = ((), ())
+    document: TurnCoordination,
+    *answers: dict[str, Any],
+    calls: Any = ((), ()),
+    standing: bool = True,
 ) -> tuple[_Gm, _Dice, Any]:
     """One Shadow contests the wizard twice in a Turn (each contest's own
-    *calls*, none by default), and the clarification answers *answers*."""
+    *calls*, none by default), and the clarification answers *answers*. A
+    tracked fight records the Shadow's entry finding unless not *standing*."""
     from tests.pipeline.rpg import test_contests as tc
 
     wizard, shadow = tc._wizard(), tc._creature(SHADOW)  # noqa: SLF001
@@ -424,7 +428,17 @@ def _contests(
         contest.model_copy(
             update={
                 "sunlight": RollProposal.model_validate(
-                    _BARE | {"sunlight": [{**c, "subjects": [it]} for c in given]}
+                    _BARE
+                    | {
+                        "sunlight": [
+                            {
+                                **c,
+                                "subjects": [it],
+                                **({"same_as": it} if "same_as" in c else {}),
+                            }
+                            for c in given
+                        ]
+                    }
                 ).sunlight
             }
         )
@@ -438,7 +452,7 @@ def _contests(
                 InitiativeEntry(subject=_reference(shadow), total=9),
             ),
             encounter_id=uuid4(),
-            sunlight=(_finding(shadow, True),),
+            sunlight=(_finding(shadow, True),) if standing else (),
         )
     gm, dice = _Gm(proposals, _answer(*filled)), _Dice(coin=2)
     service = RpgAdjudicationPassService(
@@ -536,6 +550,104 @@ def test_a_call_the_proposal_made_is_kept_and_only_the_other_roll_is_asked() -> 
     assert asked["request"] == 1
     assert dice.calls == ["1d20", "2d20kl1", "1d20", "1d20"]
     assert [r.sunlight[0].basis for r in result.proposals] == [NOON, SHADE]
+
+
+#: The second contest's own call: nothing changed since the first.
+_SAME = {"exposure": "established", "basis": SHADE, "same_as": None}
+
+
+def test_a_supplied_established_call_stands_on_what_the_asked_roll_settles() -> None:
+    """A tracked fight that records nothing for the Shadow: its first contest
+    left the call out, its second said ``established``. The first is certain
+    to settle a finding, so only it is asked and the second reuses it."""
+    gm, dice, run = _contests(
+        _TRACKED, _said(0, "ambiguous", "dusk"), calls=((), [_SAME]), standing=False
+    )
+    result = run()
+    ((asked,),) = gm.asked
+    assert asked["request"] == 0 and len(gm.requests) == 2
+    # One coin (shade), reused by the roll that named it.
+    assert dice.calls == ["1d2", "1d20", "1d20", "1d20", "1d20"]
+    for record in result.proposals:
+        (found,) = record.sunlight
+        assert (found.in_sunlight, found.decided, found.basis) == (
+            False,
+            "coin",
+            "dusk",
+        )
+
+
+def test_a_reply_cannot_replace_a_supplied_established_call() -> None:
+    gm, dice, run = _contests(
+        _TRACKED,
+        _said(0, "sunlight"),
+        _said(1, "none", SHADE),
+        calls=((), [_SAME]),
+        standing=False,
+    )
+    with pytest.raises(AdjudicationPassError, match="request 1, which was not asked"):
+        run()
+    assert len(gm.requests) == 2 and dice.calls == []
+
+
+def test_an_established_call_with_no_certain_finding_is_asked_with_the_rest() -> None:
+    """Outside a tracked fight the first contest records nothing, so the
+    second's ``established`` names nothing: one clarification asks both."""
+    gm, dice, run = _contests(
+        TurnCoordination(),
+        _said(0, "sunlight"),
+        _said(1, "none", SHADE),
+        calls=((), [_SAME]),
+    )
+    result = run()
+    (asked,) = gm.asked
+    assert [a["request"] for a in asked] == [0, 1] and len(gm.requests) == 2
+    assert dice.calls == ["1d20", "2d20kl1", "1d20", "1d20"]
+    assert [r.sunlight[0].basis for r in result.proposals] == [NOON, SHADE]
+
+
+def test_a_supplied_established_call_stands_on_the_entry_asked_about() -> None:
+    """``start_encounter`` left the Shadow's call out; its contest in the
+    same Turn said ``established``. Only the entry is asked."""
+    from tests.pipeline.rpg import test_contests as tc
+    from tests.pipeline.rpg.test_encounters import _start
+
+    wizard, shadow = tc._wizard(), tc._creature(SHADOW)  # noqa: SLF001
+    it = _ref(shadow)
+    contest = tc._contest(wizard, shadow).model_copy(  # noqa: SLF001
+        update={
+            "sunlight": RollProposal.model_validate(
+                _BARE | {"sunlight": [_call(shadow, "established", SHADE, same_as=it)]}
+            ).sunlight
+        }
+    )
+    gm = _Gm(
+        [_start([wizard, shadow]), contest],
+        _answer(_call(shadow, "ambiguous", request=0)),
+    )
+    dice = _Dice(coin=1)
+    result = RpgAdjudicationPassService(
+        adapter=tc.D20RulesSystemAdapter(),
+        subject_loader=lambda _story, _ref: shadow,
+        coordination_loader=lambda _story: StoredCoordination(
+            _STORY_ID, 1, TurnCoordination()
+        ),
+    ).adjudicate(
+        _make_assembled(),
+        _make_session(DiceHandling.AI_ROLLS),
+        wizard,
+        dice,  # type: ignore[arg-type]
+        provider=gm,  # type: ignore[arg-type]
+        story_id=_STORY_ID,
+        originating_turn_id=_TURN_ID,
+        sequences=True,
+    )
+    ((asked,),) = gm.asked
+    assert (asked["request"], asked["operation"]) == (0, "start_encounter")
+    assert len(gm.requests) == 2
+    assert dice.calls == ["1d2", "1d20", "2d20kl1", "1d20", "2d20kl1"]
+    (found,) = result.proposals[1].sunlight
+    assert (found.in_sunlight, found.decided) == (True, "coin")
 
 
 @pytest.mark.parametrize(

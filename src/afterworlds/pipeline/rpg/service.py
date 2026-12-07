@@ -1822,8 +1822,10 @@ class RpgAdjudicationPassService:
                     [ref for ref in selection.combatants if bearing(ref)],
                     frozenset((r.kind, str(r.subject_id)) for r in standing or ()),
                 )
+            # An earlier operation's omitted call is being asked for, so a
+            # call supplied here may already name what it will settle.
             recorded = encounters.recorded_before(
-                given, standing, _enters_lit(subjects)
+                given, standing, _enters_lit(subjects), missing
             )
             return (
                 proposal.sunlight,

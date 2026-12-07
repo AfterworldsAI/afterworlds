@@ -893,6 +893,7 @@ def recorded_before(
     proposals: Sequence[RollProposal],
     standing: Iterable[SubjectReference] | None,
     bearing: Callable[[SubjectRef], bool],
+    pending: Mapping[int, Iterable[SubjectRef]] | None = None,
 ) -> list[frozenset[tuple[str, str]]]:
     """For each of a Turn's *proposals*, the creatures whose sunlight finding
     the tracked encounter is certain to record when that proposal resolves:
@@ -900,12 +901,16 @@ def recorded_before(
     records as the Turn is read (``None``: no encounter is tracked). An
     entry adds its called combatants whose Initiative turns on sunlight
     (*bearing*), a later roll in a tracked fight those it calls; a start or
-    an end drops what came before. Pure and dice-free."""
+    an end drops what came before. *pending* are the creatures a proposal
+    (by its place) still owes a call for and is being asked about: the Turn
+    fails unless each is obtained, so they count as called there. Pure and
+    dice-free."""
     known: set[tuple[str, str]] = {(r.kind, str(r.subject_id)) for r in standing or ()}
     tracked = standing is not None
     out: list[frozenset[tuple[str, str]]] = []
-    for proposal in proposals:
+    for at, proposal in enumerate(proposals):
         out.append(frozenset(known))
+        owed = {_key(ref) for ref in (pending or {}).get(at, ())}
         if proposal.operation == Operation.END_ENCOUNTER.value:
             known.clear()
             tracked = False
@@ -918,9 +923,11 @@ def recorded_before(
                 for call in proposal.encounter.sunlight
                 for ref in call.subjects
                 if bearing(ref)
-            }
+            } | owed
         elif tracked and not _may_lapse(proposal):
-            known |= {_key(ref) for call in proposal.sunlight for ref in call.subjects}
+            known |= owed | {
+                _key(ref) for call in proposal.sunlight for ref in call.subjects
+            }
     return out
 
 
