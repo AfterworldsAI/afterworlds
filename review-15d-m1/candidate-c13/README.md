@@ -57,6 +57,6 @@ Standard library only, and independent of the deriving script.
 
 ## Not done
 
-Owner decision, native preview, acceptance, recording, the schema-25 code, any selector or publication change, recertification, inventory regeneration.
+Owner decision, native preview, acceptance, recording, the schema-25 code, any selector or publication change, recertification, inventory regeneration, and the setup prompt change that asks the GameMaster to record how each level's Hit Points were gained (it depends on D2).
 
 See `DECISION-EVIDENCE.md` for what the Owner is asked to decide.

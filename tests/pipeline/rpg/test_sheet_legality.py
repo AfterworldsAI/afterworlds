@@ -1,13 +1,16 @@
 """CRD Issue 15d, AC2 -- the Hit Point maximum's legality check.
 
-Run on the accepted C12 authority (``real_index``). C12 states no Hit Point
-rule, so the first tests prove the refusal that holds today. The rest stand
-raw candidate C13's values in for the rules reader (``c13``): they prove the
-check, and close no inventory row.
+Run on the selected binding (``real_index``, the recorded C13 successor),
+whose own facts the check reads: ``c13`` is that reader's answer, checked
+against the raw candidate. The first tests run on the superseded C12, loaded
+natively: it states no Hit Point rule, so nothing is validated or changed
+under it. No inventory row closes here.
 """
 
 # ruff: noqa: F811 - the c13 fixture is imported, then requested by name
 from __future__ import annotations
+
+import dataclasses
 
 import pytest
 
@@ -21,6 +24,7 @@ from afterworlds.models.dnd5e_state import (
     HitPoints,
     OriginSelection,
 )
+from afterworlds.pipeline.rpg import sheet_legality
 from afterworlds.pipeline.rpg.sheet_legality import (
     HitPointRules,
     hit_point_failures,
@@ -28,7 +32,7 @@ from afterworlds.pipeline.rpg.sheet_legality import (
     revision_failures,
 )
 from afterworlds.services.dnd5e_state.errors import FailureCode
-from tests.pipeline.rpg.c13_rules import c13  # noqa: F401 - fixture
+from tests.pipeline.rpg.c13_rules import c12_index, c13  # noqa: F401 - fixture
 from tests.pipeline.rpg.test_bounded_checks import _asi_state
 from tests.services.dnd5e_state.builders import CLASSES, complete_character, real_index
 
@@ -76,17 +80,18 @@ def codes(state: Dnd5eCharacterState) -> list[tuple[FailureCode, str]]:
 
 
 # ---------------------------------------------------------------------------
-# The accepted C12: nothing is stated, so nothing is validated or changed
+# The superseded C12: nothing is stated, so nothing is validated or changed
 # ---------------------------------------------------------------------------
 
 
-def test_the_accepted_package_states_no_hit_point_rule() -> None:
-    assert hit_point_rules(real_index()) is None
-    assert codes(fighter()) == [(FailureCode.MISSING_AUTHORITY, MAXIMUM)]
+def test_the_superseded_c12_states_no_hit_point_rule() -> None:
+    assert hit_point_rules(c12_index()) is None
+    (failure,) = hit_point_failures(c12_index(), fighter())
+    assert (failure.code, failure.path) == (FailureCode.MISSING_AUTHORITY, MAXIMUM)
 
 
-def test_on_the_accepted_package_a_level_or_maximum_change_is_refused() -> None:
-    index = real_index()
+def test_on_the_superseded_c12_a_level_or_maximum_change_is_refused() -> None:
+    index = c12_index()
     stored = sheet(FIGHTER, DieSize.D10, (LEVEL_1,), 11)
     advanced = sheet(FIGHTER, DieSize.D10, (LEVEL_1, FIXED), 18)
     invented = stored.model_copy(
@@ -168,9 +173,19 @@ def test_the_constitution_modifier_counts_at_every_level(c13: HitPointRules) -> 
     assert base is not None
     sturdy = {"ability_scores": base.model_copy(update={"constitution": 16})}
     assert codes(sheet(WIZARD, DieSize.D6, (LEVEL_1, FIXED), 16, **sturdy)) == []
-    # A later level adds at least 1: 6 - 4, then 4 - 4 raised to 1.
+    # A later level adds at least 1, rolled or fixed (Owner Decision
+    # 2026-12-07): 6 - 4, then the fixed 4 - 4, or a rolled 1 - 4, raised to 1.
     frail = {"ability_scores": base.model_copy(update={"constitution": 3})}
-    assert codes(sheet(WIZARD, DieSize.D6, (LEVEL_1, FIXED), 3, **frail)) == []
+    for gain in (FIXED, rolled(1)):
+        assert codes(sheet(WIZARD, DieSize.D6, (LEVEL_1, gain), 3, **frail)) == []
+        (unfloored,) = hit_point_failures(
+            real_index(), sheet(WIZARD, DieSize.D6, (LEVEL_1, gain), 2, **frail)
+        )
+        assert unfloored.code is FailureCode.INCONSISTENT
+        assert unfloored.detail.endswith("record 3")
+    # The level 1 amount has no minimum: 6 - 5.
+    frailest = {"ability_scores": base.model_copy(update={"constitution": 1})}
+    assert codes(sheet(WIZARD, DieSize.D6, (LEVEL_1,), 1, **frailest)) == []
     # An Ability Score Improvement to 15 at level 4 counts for all four levels.
     improved = _asi_state(4, (AbilityScore.CONSTITUTION, 2)).model_copy(
         update={
@@ -209,23 +224,88 @@ def test_missing_evidence_is_asked_for_not_guessed(c13: HitPointRules) -> None:
     assert f"level 3 {FIGHTER}: the d10 result rolled, or fixed" in failure.detail
 
 
-def test_an_unestablished_contributor_refuses_and_does_not_reject(
+SORCERER = "classes.sorcerer"
+DRACONIC = "classes.sorcerer.draconic_sorcery"
+DICE = {FIGHTER: DieSize.D10, SORCERER: DieSize.D6, WIZARD: DieSize.D6}
+
+
+def held(history: tuple[str, ...], species: str | None = None) -> int:
+    """What the held increases add for a character who gained *history*'s
+    levels at the fixed amounts (Constitution 13): the one maximum the real
+    binding judges legal, less the levels' own amounts."""
+    rules = hit_point_rules(real_index())
+    assert rules is not None
+    update: dict[str, object] = {
+        "classes": tuple(
+            ClassLevel(
+                class_record_key=key,
+                level=history.count(key),
+                subclass_record_key=DRACONIC if key == SORCERER else None,
+                hit_die=DICE[key],
+            )
+            for key in dict.fromkeys(history)
+        ),
+        "level_history": history,
+    }
+    if species is not None:
+        update["species"] = OriginSelection(record_key=species)
+    plain = rules.level_1[history[0]] + 1 + sum(rules.fixed[k] + 1 for k in history[1:])
+    gains = (LEVEL_1, *(FIXED,) * (len(history) - 1))
+
+    def at(maximum: int) -> Dnd5eCharacterState:
+        return sheet(history[0], DICE[history[0]], gains, maximum, level=1, **update)
+
+    (failure,) = hit_point_failures(real_index(), at(0))
+    legal = int(failure.detail.rsplit(" ", 1)[1])
+    assert codes(at(legal)) == []
+    return legal - plain
+
+
+def test_a_held_increase_counts_from_the_level_its_source_is_held(
     c13: HitPointRules,
 ) -> None:
+    """Acquired-grant timing on the recorded binding, at the values the
+    accepted packet states (``native-c13/README.md``)."""
+    # Read from the feature's own accepted ``progression_entry``.
+    assert {
+        i.gained_at_class_level
+        for i in c13.increases
+        if i.record_key.startswith(DRACONIC)
+    } == {3}
+    F, W, S = FIGHTER, WIZARD, SORCERER
+    dwarf = "character_origins.dwarf"
+    # Dwarven Toughness, a species trait, is held from character level 1.
+    assert [held((F, W, F, W, F)[:n], dwarf) for n in (1, 2, 5)] == [1, 2, 5]
+    # Draconic Resilience: nothing before Sorcerer level 3, then 3 and 1 for
+    # each Sorcerer level gained after it.
+    assert [held((S,) * n) for n in range(1, 7)] == [0, 0, 3, 4, 5, 6]
+    assert held((S, S, S, F, F, S)) == 4  # only Sorcerer levels count
+    assert held((S, S, F, F, F)) == 0  # the feature is not yet gained
+
+
+def test_an_unestablished_contributor_refuses_and_does_not_reject(
+    c13: HitPointRules, monkeypatch: pytest.MonkeyPatch
+) -> None:
     draconic = ClassLevel(
-        class_record_key="classes.sorcerer",
+        class_record_key=SORCERER,
         level=3,
-        subclass_record_key="classes.sorcerer.draconic_sorcery",
+        subclass_record_key=DRACONIC,
         hit_die=DieSize.D6,
     )
-    sorcerer = sheet(
-        "classes.sorcerer",
-        DieSize.D6,
-        (LEVEL_1, FIXED, FIXED),
-        17,
-        classes=(draconic,),
+    gains = (LEVEL_1, FIXED, FIXED)
+    sorcerer = sheet(SORCERER, DieSize.D6, gains, 20, classes=(draconic,))
+    assert codes(sorcerer) == []
+    # A binding that states the increase but not the level its source is
+    # gained at: not established, never guessed.
+    untimed = dataclasses.replace(
+        c13,
+        increases=tuple(
+            dataclasses.replace(i, gained_at_class_level=None) for i in c13.increases
+        ),
     )
-    (failure,) = hit_point_failures(real_index(), sorcerer)
+    with monkeypatch.context() as patch:
+        patch.setattr(sheet_legality, "hit_point_rules", lambda index: untimed)
+        (failure,) = hit_point_failures(real_index(), sorcerer)
     assert failure.code is FailureCode.MISSING_AUTHORITY
     assert "draconic_resilience" in failure.detail
     # A Constitution increase no typed source grants: the modifier is unknown.

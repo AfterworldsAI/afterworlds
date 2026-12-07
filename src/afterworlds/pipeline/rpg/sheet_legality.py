@@ -26,7 +26,18 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize
+from afterworlds.ingestion.mechanical.representation import (
+    AbilityScore,
+    ClassHitPointsFact,
+    ClassHitPointsWhen,
+    DieSize,
+    HitPointDieFact,
+    HitPointIncreasePer,
+    HitPointMaximumIncreaseFact,
+    LevelHitPointGainFact,
+    MulticlassHitPointsFact,
+    ProgressionEntryFact,
+)
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState
 from afterworlds.pipeline.rpg import grants
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
@@ -54,6 +65,9 @@ class HitPointIncrease:
     per: Literal["once", "level_gained"]
     #: Count only levels gained in this class; ``None`` counts every level.
     class_key: str | None = None
+    #: The class level at which the source is gained, read from the source
+    #: component's own ``progression_entry``; ``None`` when it states none.
+    gained_at_class_level: int | None = None
 
 
 @dataclass(frozen=True)
@@ -73,15 +87,84 @@ class HitPointRules:
 def hit_point_rules(index: AuthorityIndex) -> HitPointRules | None:
     """The Hit Point rules *index* states, or ``None`` when it states none.
 
-    Representation schema 24 has no fact family for a class's Hit Point Die,
-    the level 1 and fixed amounts or a maximum increase, so no accepted
-    binding states them: every one answers ``None``. The reviewed successor
-    that types them is raw candidate C13 (``review-15d-m1/candidate-c13/``);
-    its schema lands only with a recorded successor, and reading those facts
-    lands here with it.
+    Read from the five schema-25 families the recorded C13 successor types
+    (``review-15d-m1/recording-c13/``). A binding recorded before it (C12 and
+    earlier) states none and answers ``None``; so does one that lacks the
+    gain rule, the multiclass rule or the Constitution rule the check
+    applies, which is refused rather than half-read.
     """
-    del index
-    return None
+    dice: dict[str, DieSize] = {}
+    level_1: dict[str, int] = {}
+    fixed: dict[str, int] = {}
+    increases: list[HitPointIncrease] = []
+    gain: LevelHitPointGainFact | None = None
+    level_1_at: int | None = None
+    per_modifier_point = False
+    for record_key, record in index.records.items():
+        for component in record.components:
+            facts = [f.fact for f in component.facts]
+            gained = [f.level for f in facts if isinstance(f, ProgressionEntryFact)]
+            for fact in facts:
+                if isinstance(fact, HitPointDieFact):
+                    dice[record_key] = fact.die
+                elif isinstance(fact, ClassHitPointsFact):
+                    if fact.plus_modifier is AbilityScore.CONSTITUTION:
+                        table = (
+                            level_1
+                            if fact.when is ClassHitPointsWhen.LEVEL_1
+                            else fixed
+                        )
+                        table[fact.class_key] = fact.base
+                elif isinstance(fact, LevelHitPointGainFact):
+                    gain = fact
+                elif isinstance(fact, MulticlassHitPointsFact):
+                    level_1_at = fact.level_1_hit_points_at_character_level
+                elif isinstance(fact, HitPointMaximumIncreaseFact):
+                    if (
+                        fact.per
+                        is HitPointIncreasePer.LEVEL_ATTAINED_PER_MODIFIER_POINT
+                    ):
+                        # What lets the check apply the current Constitution
+                        # modifier to every level attained.
+                        per_modifier_point = (fact.amount, fact.modifier) == (
+                            1,
+                            AbilityScore.CONSTITUTION,
+                        )
+                        continue
+                    increases.append(
+                        HitPointIncrease(
+                            record_key=record_key,
+                            component_key=component.semantic_key,
+                            amount=fact.amount,
+                            per=(
+                                "once"
+                                if fact.per is HitPointIncreasePer.ONCE
+                                else "level_gained"
+                            ),
+                            class_key=fact.class_key,
+                            gained_at_class_level=(
+                                gained[0] if len(gained) == 1 else None
+                            ),
+                        )
+                    )
+    if (
+        gain is None
+        or level_1_at is None
+        or not per_modifier_point
+        or gain.plus_modifier is not AbilityScore.CONSTITUTION
+    ):
+        return None
+    return HitPointRules(
+        dice=dice,
+        level_1=level_1,
+        # The fixed table is usable only where the gain rule permits it.
+        fixed=fixed if gain.or_fixed_value else {},
+        minimum_gain=gain.minimum_total,
+        level_1_at_character_level=level_1_at,
+        increases=tuple(
+            sorted(increases, key=lambda i: (i.record_key, i.component_key, i.per))
+        ),
+    )
 
 
 def _fail(code: FailureCode, path: str, detail: str) -> StateFailure:
@@ -296,21 +379,38 @@ def _legal(
             amount = increase.amount * (1 if increase.per == "once" else len(gained))
             expected += amount
             parts.append(f"{where} {amount:+d}")
-        elif any(
-            c.subclass_record_key is not None
-            and increase.record_key.startswith(f"{c.subclass_record_key}.")
-            for c in state.classes
-        ):
-            # shortcut: a subclass feature's increase counts from the level
-            # the feature is gained, which this check does not read yet;
-            # compute it when subclass gain levels are validated (AC2).
-            yield _fail(
-                FailureCode.MISSING_AUTHORITY,
-                _MAXIMUM,
-                f"{where} increases the maximum from the level it is gained, "
-                "which this check does not establish yet",
+            continue
+        for c in state.classes:
+            if c.subclass_record_key is None or not increase.record_key.startswith(
+                f"{c.subclass_record_key}."
+            ):
+                continue
+            if increase.gained_at_class_level is None:
+                yield _fail(
+                    FailureCode.MISSING_AUTHORITY,
+                    _MAXIMUM,
+                    f"{where} increases the maximum from the level it is "
+                    "gained, which the bound Rules Package does not state",
+                )
+                return
+            # A subclass feature is held from the character level at which
+            # its class reaches the feature's level, and not before.
+            # shortcut: whether the sheet may hold this subclass is not judged
+            # here; revisit when subclass gain level is validated (AC2).
+            levels = [n for n, k in enumerate(history, 1) if k == c.class_record_key]
+            if len(levels) < increase.gained_at_class_level:
+                continue
+            since = levels[increase.gained_at_class_level - 1]
+            amount = increase.amount * (
+                1
+                if increase.per == "once"
+                else sum(
+                    n > since and increase.class_key in (None, k)
+                    for n, k in enumerate(history, 1)
+                )
             )
-            return
+            expected += amount
+            parts.append(f"{where} {amount:+d}")
     if state.hit_points.maximum != expected:
         yield _fail(
             FailureCode.INCONSISTENT,

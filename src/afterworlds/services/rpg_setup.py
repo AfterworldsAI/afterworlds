@@ -200,6 +200,12 @@ def validate_candidate(
         # CRD Issue 15d AC2. A binding that states no Hit Point rule cannot
         # judge the maximum: creation under it stays as it was, unvalidated.
         failures += sheet_legality.hit_point_failures(index, state)
+    elif state.hit_point_gains is not None:
+        # Evidence is final once stored, so none is stored unjudged.
+        problems.append(
+            "hit_point_gains: this Rules Package states no Hit Point rule "
+            "to check the evidence against; leave it out"
+        )
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     return binding.model_dump(mode="json"), problems
 

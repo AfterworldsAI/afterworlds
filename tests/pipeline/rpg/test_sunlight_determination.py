@@ -79,8 +79,9 @@ from tests.pipeline.rpg.test_weapon_attacks import _attacker, _creature
 from tests.services.dnd5e_state.builders import real_index, s1_index
 
 SHADOW = "monsters.shadow.shadow"
-#: The recorded C12 successor's projection (``review-15d-m1/recording-c12/``).
-C12_PROJECTION = "1093cf94-6d8c-5cf5-8573-ef7025bd6fa6"
+#: The selected release's projection: the recorded C13 successor, which
+#: carries C12's three sunlight facts unchanged (``review-15d-m1/recording-c13/``).
+SELECTED_PROJECTION = "9b87c94e-e818-5e4f-9e2a-04f0271c427f"
 SPAWN = "monsters.vampires.vampire_spawn"
 
 
@@ -408,12 +409,13 @@ def test_a_failed_or_refused_clarification_is_the_passs_typed_failure() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_the_selected_release_is_the_recorded_c12_and_types_the_three() -> None:
-    """``real_index`` is the recorded C12 successor itself (not a fixture
-    adding its facts): the per-exposure Initiative cases for these three run
-    on it in ``test_sunlight_at_entry.py``."""
+def test_the_selected_release_types_the_three_as_c12_recorded_them() -> None:
+    """``real_index`` is the selected recorded successor itself (not a fixture
+    adding its facts), and it keeps the three facts C12 recorded: the
+    per-exposure Initiative cases for these three run on it in
+    ``test_sunlight_at_entry.py``."""
     index = real_index()
-    assert str(index.binding.mechanical_projection_uuid) == C12_PROJECTION
+    assert str(index.binding.mechanical_projection_uuid) == SELECTED_PROJECTION
     for template, entry in UNTYPED.items():
         assert encounters.sunlight_bearing(index, template)
         assert encounters._in_sunlight(index, template) == (  # noqa: SLF001

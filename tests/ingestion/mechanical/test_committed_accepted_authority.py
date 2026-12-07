@@ -51,6 +51,7 @@ from tests.ingestion.mechanical.test_oracle_succession import (
     _ACCEPTED_C10_PROPOSALS,
     _ACCEPTED_C11_PROPOSALS,
     _ACCEPTED_C12_PROPOSALS,
+    _ACCEPTED_C13_PROPOSALS,
 )
 
 #: The retired original release, refused rather than resolved.
@@ -76,6 +77,10 @@ C11_RECEIPT = (
 #: The Owner's recorded CRD Issue 15d C12 acceptance receipt.
 C12_RECEIPT = (
     NOTES.parents[1] / "review-15d-m1" / "recording-c12" / "owner-acceptance.json"
+)
+#: The Owner's recorded CRD Issue 15d C13 acceptance receipt.
+C13_RECEIPT = (
+    NOTES.parents[1] / "review-15d-m1" / "recording-c13" / "owner-acceptance.json"
 )
 CONDITIONS_PILOT_PROPOSAL = proposal_path("conditions-pilot")
 ACTIONS_PILOT_PROPOSAL = proposal_path("actions-pilot")
@@ -241,6 +246,10 @@ def test_no_refused_candidate_is_selectable() -> None:
         # The same-release CRD Issue 15d C12 successor: the one proposal the
         # Owner accepted (2026-12-06) with the native C12 packet at ``ea6e5e7``.
         *_ACCEPTED_C12_PROPOSALS.values(),
+        # The same-release CRD Issue 15d C13 successor: the three proposals
+        # the Owner accepted (2026-12-07) with the native C13 packet at
+        # ``822b6540``.
+        *_ACCEPTED_C13_PROPOSALS.values(),
     }
     assert proposal_identity(load_proposal(G1_PROPOSAL)) == G1_PROPOSAL_IDENTITY
     # The identity is the one the Owner's recorded receipt accepted.
@@ -260,3 +269,10 @@ def test_no_refused_candidate_is_selectable() -> None:
         batch: entry["proposal_identity"]
         for batch, entry in c12_receipt["proposals"].items()
     } == _ACCEPTED_C12_PROPOSALS
+    # And the C13 identities the ones the recorded C13 receipt accepted.
+    c13_receipt = json.loads(C13_RECEIPT.read_text("utf-8"))
+    assert c13_receipt["accepted_commit"].startswith("822b6540")
+    assert {
+        batch: entry["proposal_identity"]
+        for batch, entry in c13_receipt["proposals"].items()
+    } == _ACCEPTED_C13_PROPOSALS

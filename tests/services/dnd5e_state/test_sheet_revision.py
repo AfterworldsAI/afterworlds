@@ -3,9 +3,12 @@ real database: setup's candidate validation, and the advancement and repair
 owner (``rpg_sheet``). Failed writes, reload, and current Hit Points kept
 apart from the maximum.
 
-The binding's content is the accepted C12 (``srd_content``). Tests that take
-``c13`` stand raw candidate C13's values in for the rules reader; they prove
-the paths, and close no inventory row.
+The binding's content is the selected release's, the recorded C13 successor
+(``srd_content``), whose own Hit Point facts the paths read; ``c13`` checks
+them against the raw candidate. ``NO_RULE`` drops the record that states the
+gain rule, to model a binding that states no Hit Point rule, as C12 and
+earlier do (``tests/pipeline/rpg/test_sheet_legality.py`` proves that on C12
+itself). No inventory row closes here.
 """
 
 # ruff: noqa: F811 - the c13 fixture is imported, then requested by name
@@ -59,20 +62,30 @@ def fighter(
     return base.model_copy(update={"hit_point_gains": gains, "hit_points": hit_points})
 
 
-def seeded(table: Table, srd_content: Seeder) -> None:
+#: Without the record that states the gain rule, a binding states no Hit
+#: Point rule the check can apply.
+NO_RULE = ("character_creation.level_advancement",)
+
+
+def seeded(table: Table, srd_content: Seeder, without: tuple[str, ...] = ()) -> None:
     """Give the package's current binding the committed SRD's records. The
     binding is resolved in a committing transaction, so its override-set
     version is retained for the sessions that replay it."""
     with table.factory() as s, s.begin():
         binding = current_binding(s, table.package, now=NOW)
-    srd_content(binding)
+    srd_content(binding, without=without)
 
 
-def stored(table: Table, srd_content: Seeder, state: Dnd5eCharacterState) -> UUID:
+def stored(
+    table: Table,
+    srd_content: Seeder,
+    state: Dnd5eCharacterState,
+    without: tuple[str, ...] = (),
+) -> UUID:
     """*state* as an existing sheet. The CRD Issue 2b service validates
     identities, not legality, so it stores an illegal maximum as it always
     has: that is the sheet to repair."""
-    seeded(table, srd_content)
+    seeded(table, srd_content, without)
     with table.factory() as s, s.begin():
         sheet = new_character(s, new_story(s))
         service.create_character(s, sheet, table.package, state, now=NOW)
@@ -179,12 +192,12 @@ def test_an_existing_sheet_is_repaired_through_the_same_path(
     assert problems(table, sheet) == []
 
 
-def test_on_the_accepted_package_an_advancement_is_refused_unwritten(
+def test_under_a_binding_with_no_rule_an_advancement_is_refused_unwritten(
     table: Table, srd_content: Seeder
 ) -> None:
-    """No ``c13``: this is what the accepted C12 does today."""
+    """What C12 and earlier bindings do: nothing is judged, nothing changed."""
     valid = fighter((LEVEL_1,), 11)
-    sheet = stored(table, srd_content, valid)
+    sheet = stored(table, srd_content, valid, NO_RULE)
     assert problems(table, sheet) == [
         (FailureCode.MISSING_AUTHORITY, "hit_points.maximum")
     ]
@@ -229,10 +242,13 @@ def test_setup_shows_an_illegal_maximum_and_accepts_the_correction(
     assert unevidenced.startswith("missing_state at hit_point_gains")
 
 
-def test_setup_on_the_accepted_package_does_not_judge_the_maximum(
+def test_setup_under_a_binding_with_no_rule_does_not_judge_the_maximum(
     table: Table, srd_content: Seeder
 ) -> None:
-    """No ``c13``: under the accepted C12 creation is unchanged, so a
-    rules-inconsistent maximum is still admitted. The finding stays open."""
-    seeded(table, srd_content)
-    assert candidate_problems(table, fighter((LEVEL_1,), 99)) == []
+    """Under a binding that states no Hit Point rule (C12 and earlier)
+    creation is unvalidated, so a rules-inconsistent maximum is admitted.
+    Evidence is final once stored, so none is taken that cannot be judged."""
+    seeded(table, srd_content, NO_RULE)
+    assert candidate_problems(table, fighter(None, 99, level=1)) == []
+    (unjudged,) = candidate_problems(table, fighter((LEVEL_1,), 11))
+    assert unjudged.startswith("hit_point_gains: this Rules Package states no")

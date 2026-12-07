@@ -14,7 +14,6 @@ The `[RPG Setup]` block tells you the current phase and what code has recorded s
   - When you can, return `character_proposal` with the character in the given schema, using only the record keys listed in `[RPG Setup]`.
   - Put every missing or ambiguous item in `unresolved`, and leave those fields out rather than guessing.
   - Never invent numbers, choices or grants the Sojourner did not supply or explicitly delegate.
-  - Record in `hit_point_gains` how each level's Hit Points were gained, one entry per level in order: `level_1` for the first, then for each later level `rolled` with the die result the Sojourner reports, or `fixed`. Do not roll one yourself or work one back from a total.
   - If they ask for a stat-generation method code does not support, ask them to supply the results or pick a supported method. Do not roll or fabricate results.
   - Otherwise return `clarification`.
 - **play_configuration.** Summarize the configuration shown in `[RPG Setup]` (session type, tone, dice handling, GM cheating, house rules, content boundaries) for the Sojourner to confirm, and return `configuration_summary`. House rules never gain mechanical authority from free text.
