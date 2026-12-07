@@ -23,6 +23,7 @@ from afterworlds.models.dnd5e_state import (
     HitPointGain,
     HitPoints,
     OriginSelection,
+    VocabularyChoice,
 )
 from afterworlds.pipeline.rpg import sheet_legality
 from afterworlds.pipeline.rpg.sheet_legality import (
@@ -33,8 +34,13 @@ from afterworlds.pipeline.rpg.sheet_legality import (
 )
 from afterworlds.services.dnd5e_state.errors import FailureCode
 from tests.pipeline.rpg.c13_rules import c12_index, c13  # noqa: F401 - fixture
-from tests.pipeline.rpg.test_bounded_checks import _asi_state
-from tests.services.dnd5e_state.builders import CLASSES, complete_character, real_index
+from tests.pipeline.rpg.test_bounded_checks import ASI, _asi_state
+from tests.services.dnd5e_state.builders import (
+    CLASSES,
+    choice,
+    complete_character,
+    real_index,
+)
 
 FIGHTER = "classes.fighter"
 WIZARD = "classes.wizard"
@@ -194,11 +200,144 @@ def test_the_constitution_modifier_counts_at_every_level(c13: HitPointRules) -> 
         }
     )
     assert codes(improved) == []
-    # Raised to the minimum and since increased: what it added is unrecorded.
-    clamped = improved.model_copy(
-        update={"ability_scores": base.model_copy(update={"constitution": 1})}
+
+
+def wizard_with_an_improvement(
+    level: int,
+    constitution: int,
+    gains: tuple[HitPointGain, ...],
+    maximum: int,
+    second: AbilityScore | None = None,
+) -> Dnd5eCharacterState:
+    """A Wizard whose Ability Score Improvement added 2 to this base
+    Constitution, and whose *second* one added 2 to that ability. The
+    feature is gained at Wizard levels 4 and 8."""
+    state = _asi_state(level, (AbilityScore.CONSTITUTION, 2))
+    assert state.ability_scores is not None
+    assert state.feats is not None and state.choices is not None
+    assert state.ability_adjustments is not None
+    if second is not None:
+        (first,) = (f for f in state.feats if f.choice_ids == ("asi-4",))
+        picked = VocabularyChoice(vocabulary="ability", value=second.value)
+        again = GrantSource(record_key=ASI[0], component_key=ASI[1], choice_id="asi-8")
+        state = state.model_copy(
+            update={
+                "feats": (
+                    *state.feats,
+                    first.model_copy(update={"choice_ids": ("asi-8",)}),
+                ),
+                "choices": (
+                    *state.choices,
+                    choice(real_index(), "asi-8", *ASI, picked),
+                ),
+                "ability_adjustments": (
+                    *state.ability_adjustments,
+                    AbilityAdjustment(ability=second, amount=2, source=again),
+                ),
+            }
+        )
+    return state.model_copy(
+        update={
+            "ability_scores": state.ability_scores.model_copy(
+                update={"constitution": constitution}
+            ),
+            GAINS: gains,
+            "hit_points": HitPoints(current=maximum, maximum=maximum, temporary=0),
+        }
     )
-    assert codes(clamped)[0] == (FailureCode.MISSING_STATE, f"{GAINS}[1]")
+
+
+def test_a_level_keeps_the_floor_of_the_modifier_it_was_gained_with(
+    c13: HitPointRules,
+) -> None:
+    """SRD "Gaining a Level": step 2 floors the gain at 1 with the modifier
+    held then; step 5 adds 1 per level attained when the modifier rises."""
+    # Constitution 9 (-1): 6 - 1, a rolled 1 - 1 raised to 1, 4 - 1, 4 - 1 = 12;
+    # the level 4 improvement to 11 (+0) then adds 1 for each of 4 levels.
+    gains = (LEVEL_1, rolled(1), FIXED, FIXED)
+    assert codes(wizard_with_an_improvement(4, 9, gains, 16)) == []
+    (failure,) = hit_point_failures(
+        real_index(), wizard_with_an_improvement(4, 9, gains, 15)
+    )
+    assert (failure.code, failure.path) == (FailureCode.INCONSISTENT, MAXIMUM)
+    assert "level 2 classes.wizard rolled 1 raised to the minimum 1" in failure.detail
+    assert failure.detail.endswith("record 16")
+    # The fixed value has the same floor: Constitution 1 (-5) gives 1 at each
+    # of four levels, and the improvement to 3 (-4) adds 4.
+    fixed = (LEVEL_1, FIXED, FIXED, FIXED)
+    assert codes(wizard_with_an_improvement(4, 1, fixed, 8)) == []
+    assert codes(wizard_with_an_improvement(4, 1, fixed, 7)) == [
+        (FailureCode.INCONSISTENT, MAXIMUM)
+    ]
+
+
+def sage(constitution: int, maximum: int, **update: object) -> Dnd5eCharacterState:
+    """A level 2 Sage Wizard with this base Constitution, a rolled 1 at
+    level 2, and the background's +2 Constitution, +1 Intelligence."""
+    source = GrantSource(
+        record_key="character_origins.sage", component_key="ability_scores"
+    )
+    state = sheet(WIZARD, DieSize.D6, (LEVEL_1, rolled(1)), maximum)
+    assert state.ability_scores is not None
+    return state.model_copy(
+        update={
+            "ability_scores": state.ability_scores.model_copy(
+                update={"constitution": constitution}
+            ),
+            "ability_adjustments": (
+                AbilityAdjustment(
+                    ability=AbilityScore.CONSTITUTION, amount=2, source=source
+                ),
+                AbilityAdjustment(
+                    ability=AbilityScore.INTELLIGENCE, amount=1, source=source
+                ),
+            ),
+            **update,
+        }
+    )
+
+
+def test_a_background_increase_is_held_from_creation(c13: HitPointRules) -> None:
+    # Constitution 3 + 2 = 5 (-3) at both levels: 6 - 3, then 1 - 3 raised to 1.
+    assert codes(sage(3, 4)) == []
+    assert codes(sage(3, 5)) == [(FailureCode.INCONSISTENT, MAXIMUM)]
+
+
+def test_an_increase_gained_at_an_unrecorded_level_asks_for_evidence(
+    c13: HitPointRules,
+) -> None:
+    """A level 8 Wizard's one improvement was chosen at level 4 or level 8."""
+    # Constitution 9 to 11. Levels 1 to 4 were gained at -1 either way.
+    early = (LEVEL_1, FIXED, FIXED, FIXED)
+    # No later gain reaches the floor, so when it was chosen changes nothing:
+    # 6 + 3 * 4 + 2 + 3 * 4 at the present +0.
+    unfloored = (*early, rolled(2), FIXED, FIXED, FIXED)
+    assert codes(wizard_with_an_improvement(8, 9, unfloored, 32)) == []
+    # A rolled 1 at level 5 adds 1 if the modifier was already +0, and 1 + 1
+    # if it was still -1: neither 31 nor 32 is accepted.
+    floored = (*early, rolled(1), FIXED, FIXED, FIXED)
+    for maximum in (31, 32):
+        (failure,) = hit_point_failures(
+            real_index(), wizard_with_an_improvement(8, 9, floored, maximum)
+        )
+        assert (failure.code, failure.path) == (
+            FailureCode.MISSING_STATE,
+            f"{GAINS}[4]",
+        )
+        assert "record evidence" in failure.detail
+    # A second improvement elsewhere leaves that one's level unrecorded.
+    (failure,) = hit_point_failures(
+        real_index(),
+        wizard_with_an_improvement(8, 9, floored, 32, AbilityScore.INTELLIGENCE),
+    )
+    assert failure.code is FailureCode.MISSING_STATE
+    # Two to Constitution were chosen one at each level, whichever was which:
+    # +0 from level 5, +1 now. 7 + 3 * 5, then the rolled 1 + 1 and 3 * 5.
+    twice = wizard_with_an_improvement(8, 9, floored, 39, AbilityScore.CONSTITUTION)
+    assert codes(twice) == []
+    assert codes(twice.model_copy(update={GAINS: unfloored})) == [
+        (FailureCode.INCONSISTENT, MAXIMUM)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -347,6 +486,66 @@ def test_recorded_levels_and_evidence_are_never_rewritten(c13: HitPointRules) ->
     dropped = sheet(FIGHTER, DieSize.D10, (LEVEL_1,), 11)
     paths = {f.path for f in revision_failures(index, stored, dropped)}
     assert paths == {"level_history", GAINS}
+
+
+def test_a_revision_that_drops_an_increases_source_is_judged(
+    c13: HitPointRules,
+) -> None:
+    """The maximum is decided from what entitles a Constitution increase,
+    so losing the feat, its choice or the background is an affected revision."""
+    index = real_index()
+    stored = wizard_with_an_improvement(4, 13, (LEVEL_1, FIXED, FIXED, FIXED), 26)
+    assert hit_point_failures(index, stored) == ()
+    featless = stored.model_copy(
+        update={
+            "feats": tuple(f for f in stored.feats or () if f.choice_ids != ("asi-4",))
+        }
+    )
+    unchosen = stored.model_copy(
+        update={
+            "choices": tuple(c for c in stored.choices or () if c.choice_id != "asi-4")
+        }
+    )
+    for proposed in (featless, unchosen):
+        assert proposed.ability_adjustments == stored.ability_adjustments
+        (failure,) = revision_failures(index, stored, proposed)
+        assert (failure.code, failure.path) == (
+            FailureCode.INCONSISTENT,
+            "ability_adjustments",
+        )
+        assert revision_failures(index, stored, proposed) == hit_point_failures(
+            index, proposed
+        )
+    scholar = sage(3, 4)
+    assert hit_point_failures(index, scholar) == ()
+    for background in (None, OriginSelection(record_key="character_origins.acolyte")):
+        (failure,) = revision_failures(
+            index, scholar, scholar.model_copy(update={"background": background})
+        )
+        assert (failure.code, failure.path) == (
+            FailureCode.INCONSISTENT,
+            "ability_adjustments",
+        )
+    # A held contributor is one too: the Dwarf's increase leaves with it.
+    dwarf = OriginSelection(record_key="character_origins.dwarf")
+    (failure,) = revision_failures(index, fighter(29, species=dwarf), fighter(29))
+    assert failure.detail.endswith("record 26")
+    # What entitles no increase stays free to change, even on a sheet that
+    # would be refused if it were judged (it records no evidence).
+    stored = stored.model_copy(update={GAINS: None})
+    assert hit_point_failures(index, stored) != ()
+    assert stored.choices is not None
+    note = stored.choices[0].model_copy(update={"choice_id": "uncited"})
+    for unrelated in (
+        {"heroic_inspiration": True},
+        {"choices": (*stored.choices, note)},
+        {"hit_points": HitPoints(current=3, maximum=26, temporary=0)},
+    ):
+        proposed = stored.model_copy(update=unrelated)
+        assert revision_failures(index, stored, proposed) == ()
+    # A sheet with no sourced increase is not judged for a feat it changes.
+    plain = sheet(FIGHTER, DieSize.D10, None, 15, level=2)
+    assert revision_failures(index, plain, plain.model_copy(update={"feats": ()})) == ()
 
 
 def test_a_sheet_without_evidence_is_repaired_by_supplying_it(
