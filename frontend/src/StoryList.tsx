@@ -68,6 +68,7 @@ export default function StoryList({
           placeholder="Title"
         />
         <select
+          aria-label="Mode"
           value={mode}
           onChange={(e) => setMode(e.target.value as typeof mode)}
         >

@@ -187,7 +187,7 @@ test("removing keys, then a hosted turn settles and the account re-reads", async
 
   await page.getByRole("button", { name: "Close account" }).click();
   await page.getByPlaceholder("Title").fill("Account Story");
-  await page.getByRole("combobox").selectOption("branching");
+  await page.getByRole("combobox", { name: "Mode" }).selectOption("branching");
   await page.getByRole("button", { name: "Create" }).click();
   await page.getByRole("button", { name: "Save setup" }).click();
   await page.getByPlaceholder("What do you do?").fill("Tell me a story.");
