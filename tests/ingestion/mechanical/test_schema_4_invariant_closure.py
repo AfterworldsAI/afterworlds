@@ -1169,6 +1169,30 @@ CASES["created_creature_turn.branches.shared-count-only"] = (
     ),
 )
 
+#: Schema 25 (CRD Issue 15d C13): a modifier on a once-only increase, and a
+#: class restriction on one.
+_INCREASE = {
+    "family": "hit_point_maximum_increase",
+    "amount": 1,
+    "per": "level_gained",
+    "class_key": None,
+    "modifier": None,
+}
+CASES["hit_point_maximum_increase.modifier.per-modifier-point-only"] = (
+    fact_from_payload({**_INCREASE, "per": "once", "modifier": "constitution"}),
+    fact_from_payload(
+        {
+            **_INCREASE,
+            "per": "level_attained_per_modifier_point",
+            "modifier": "constitution",
+        }
+    ),
+)
+CASES["hit_point_maximum_increase.class_key.level-gained-only"] = (
+    fact_from_payload({**_INCREASE, "per": "once", "class_key": "classes.sorcerer"}),
+    fact_from_payload({**_INCREASE, "class_key": "classes.sorcerer"}),
+)
+
 for _case in _SCHEMA_19_CASES:
     CASES[_case["id"]] = (
         _schema_19_refused(_case)[0],

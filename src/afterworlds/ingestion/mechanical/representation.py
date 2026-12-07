@@ -3049,6 +3049,38 @@ class CreatedCreatureTurn(StrEnum):
     INHERITS_CREATOR_COUNT = "inherits_creator_count"
 
 
+class ClassHitPointsWhen(StrEnum):
+    """Schema 25 (CRD Issue 15d C13): which printed by-class Hit Point table a
+    :class:`ClassHitPointsFact` row comes from."""
+
+    #: *Level 1 Hit Points by Class* (``character-creation.md``:596).
+    LEVEL_1 = "level_1"
+    #: *Fixed Hit Points by Class* (``character-creation.md``:777): the value
+    #: used in place of the die roll when a level is gained.
+    LEVEL_GAINED_FIXED = "level_gained_fixed"
+
+
+class HitPointGainRoll(StrEnum):
+    """Schema 25 (CRD Issue 15d C13): what a gained level rolls for Hit Points."""
+
+    #: *"Roll that die"*: the Hit Point Die of the class the level is gained in.
+    CLASS_HIT_POINT_DIE = "class_hit_point_die"
+
+
+class HitPointIncreasePer(StrEnum):
+    """Schema 25 (CRD Issue 15d C13): how often a stated increase of the Hit
+    Point maximum applies."""
+
+    #: *"increases by 3"*: when the source is gained, and never again.
+    ONCE = "once"
+    #: *"again whenever you gain a level"*: at each level gained after the
+    #: source is held (in ``class_key`` only, when the fact names one).
+    LEVEL_GAINED = "level_gained"
+    #: *"increases by 1 for each level you have attained"* when the named
+    #: ability modifier increases by 1.
+    LEVEL_ATTAINED_PER_MODIFIER_POINT = "level_attained_per_modifier_point"
+
+
 class TwoHandedException(StrEnum):
     """The Lance's *"unless mounted"*."""
 
@@ -3494,6 +3526,17 @@ class FactFamily(StrEnum):
     #: Schema 24, CRD Issue 15d C11. When a creature an effect creates takes
     #: its turn, as the creating effect prints it.
     CREATED_CREATURE_TURN = "created_creature_turn"
+    #: Schema 25, CRD Issue 15d C13. A class's Hit Point Die.
+    HIT_POINT_DIE = "hit_point_die"
+    #: Schema 25, CRD Issue 15d C13. One row of a printed by-class Hit Point
+    #: table: the level 1 amount, or the fixed amount for a level gained.
+    CLASS_HIT_POINTS = "class_hit_points"
+    #: Schema 25, CRD Issue 15d C13. What a gained level adds to the maximum.
+    LEVEL_HIT_POINT_GAIN = "level_hit_point_gain"
+    #: Schema 25, CRD Issue 15d C13. A stated increase of the maximum.
+    HIT_POINT_MAXIMUM_INCREASE = "hit_point_maximum_increase"
+    #: Schema 25, CRD Issue 15d C13. When a class's level 1 amount is gained.
+    MULTICLASS_HIT_POINTS = "multiclass_hit_points"
 
 
 # ---------------------------------------------------------------------------
@@ -7112,6 +7155,103 @@ class CreatedCreatureTurnFact:
     independent_after_incapacitated_creator: bool
 
 
+@dataclass(frozen=True, kw_only=True)
+class HitPointDieFact:
+    """Schema 25 (CRD Issue 15d C13): a class's Hit Point Die, *"D10 per
+    Fighter level"*. Only the die size: how many dice a character holds, and
+    how a multiclass character pools them, stays prose. That it sits on a
+    class record's ``core_traits``, once per class, is relational and checked
+    by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HIT_POINT_DIE
+
+    die: DieSize
+
+
+@dataclass(frozen=True, kw_only=True)
+class ClassHitPointsFact:
+    """Schema 25 (CRD Issue 15d C13): one class's row of a printed by-class
+    Hit Point table, *"10 + Con. modifier"*.
+
+    ``when`` names the table: the level 1 amount, or the fixed amount used in
+    place of the die roll when a level is gained. ``class_key`` names the
+    class record, so a row printed for three classes is three facts. The
+    amount is ``base`` plus the ``plus_modifier`` ability modifier; ``base``
+    is the printed number and is never derived from the class's die. That
+    ``class_key`` names a class record, once per table, is relational.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CLASS_HIT_POINTS
+
+    when: ClassHitPointsWhen
+    class_key: str
+    base: int
+    plus_modifier: AbilityScore
+
+
+@dataclass(frozen=True, kw_only=True)
+class LevelHitPointGainFact:
+    """Schema 25 (CRD Issue 15d C13): what each level gained after the first
+    adds to the Hit Point maximum (``character-creation.md``:775).
+
+    The amount is the ``roll`` result plus the ``plus_modifier`` ability
+    modifier. ``or_fixed_value`` states that the class's
+    ``level_gained_fixed`` amount (:class:`ClassHitPointsFact`) may be used
+    in place of the roll.
+
+    ``minimum_total`` is the least a gained level adds, applied after the
+    modifier. Owner Decision 2026-12-07: it applies in the same way whether
+    the die is rolled or the fixed value is used, so a fixed 4 with a
+    modifier of -5 adds 1, as a rolled 1 does. The level 1 amount is not a
+    gained level and has no minimum.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.LEVEL_HIT_POINT_GAIN
+
+    roll: HitPointGainRoll
+    plus_modifier: AbilityScore
+    minimum_total: int
+    or_fixed_value: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class HitPointMaximumIncreaseFact:
+    """Schema 25 (CRD Issue 15d C13): a stated increase of the Hit Point
+    maximum, held through the record it sits on (a species trait, a subclass
+    feature) or, for the ability-modifier rule, by every character.
+
+    ``per`` says how often ``amount`` applies. With ``level_gained``,
+    ``class_key`` restricts the count to levels gained in that class
+    (*"whenever you gain another Sorcerer level"*) and ``None`` counts every
+    level. With ``level_attained_per_modifier_point``, ``modifier`` names the
+    ability whose modifier increase triggers it. An increase held from the
+    level its source is gained does not apply to levels gained before it;
+    that level is the source's own ``progression_entry``, not restated here.
+    Nothing is stated for a decrease.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HIT_POINT_MAXIMUM_INCREASE
+
+    amount: int
+    per: HitPointIncreasePer
+    class_key: str | None
+    modifier: AbilityScore | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class MulticlassHitPointsFact:
+    """Schema 25 (CRD Issue 15d C13): the total character level at which a
+    class's level 1 Hit Points are gained (``character-creation.md``:899).
+    At every other character level a new class gives the amount for a level
+    gained, never its level 1 amount.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.MULTICLASS_HIT_POINTS
+
+    level_1_hit_points_at_character_level: int
+
+
 @dataclass(frozen=True)
 class EffectTerminationFact:
     """The effect this component is about stops.
@@ -8281,6 +8421,11 @@ MechanicalFact = (
     | CreatureSkillsFact
     | CreatureInitiativeFact
     | CreatedCreatureTurnFact
+    | HitPointDieFact
+    | ClassHitPointsFact
+    | LevelHitPointGainFact
+    | HitPointMaximumIncreaseFact
+    | MulticlassHitPointsFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -12714,6 +12859,11 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     CreatureSkillBonus: {"bonus": SIGNED},
     # Schema 24 (CRD Issue 15d C11): a printed Initiative modifier and score.
     CreatureInitiativeFact: {"modifier": SIGNED, "score": 0},
+    # Schema 25 (CRD Issue 15d C13): printed Hit Point amounts and levels.
+    ClassHitPointsFact: {"base": 1},
+    LevelHitPointGainFact: {"minimum_total": 1},
+    HitPointMaximumIncreaseFact: {"amount": 1},
+    MulticlassHitPointsFact: {"level_1_hit_points_at_character_level": 1},
 }
 
 
@@ -13051,6 +13201,18 @@ def _rule_created_creature_turn(fact: CreatedCreatureTurnFact) -> list[str]:
     return []
 
 
+def _rule_hit_point_maximum_increase(fact: HitPointMaximumIncreaseFact) -> list[str]:
+    findings = []
+    per_point = fact.per is HitPointIncreasePer.LEVEL_ATTAINED_PER_MODIFIER_POINT
+    if per_point != (fact.modifier is not None):
+        findings.append(
+            "modifier is stated exactly with level_attained_per_modifier_point"
+        )
+    if fact.class_key is not None and fact.per is not HitPointIncreasePer.LEVEL_GAINED:
+        findings.append("class_key is stated only with level_gained")
+    return findings
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -13069,6 +13231,8 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     # Schema 24 (CRD Issue 15d C11), likewise.
     FactFamily.CREATURE_INITIATIVE: _rule_creature_initiative,
     FactFamily.CREATED_CREATURE_TURN: _rule_created_creature_turn,
+    # Schema 25 (CRD Issue 15d C13), likewise.
+    FactFamily.HIT_POINT_MAXIMUM_INCREASE: _rule_hit_point_maximum_increase,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -13192,6 +13356,27 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_24_FACT_CLASSES}
+)
+
+#: The families schema 25 admitted (CRD Issue 15d C13), on the same terms.
+_SCHEMA_25_FACT_CLASSES: tuple[type[Any], ...] = (
+    HitPointDieFact,
+    ClassHitPointsFact,
+    LevelHitPointGainFact,
+    HitPointMaximumIncreaseFact,
+    MulticlassHitPointsFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_25_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_25_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_25_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -13453,7 +13638,15 @@ assert (
 #: them, :class:`CreatedCreatureTurn` (CRD Issue 15d C11). No field on any
 #: accepted family and no component key, so every accepted fact key and
 #: provenance coordinate has the same canonical form under 23 and 24.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-24"
+#:
+#: Version ``25`` admits five fact families for a character's Hit Point
+#: maximum (CRD Issue 15d C13): :class:`HitPointDieFact`,
+#: :class:`ClassHitPointsFact`, :class:`LevelHitPointGainFact`,
+#: :class:`HitPointMaximumIncreaseFact` and :class:`MulticlassHitPointsFact`,
+#: with the three vocabularies minted with them. No field on any accepted
+#: family and no component key, so every accepted fact key and provenance
+#: coordinate has the same canonical form under 24 and 25.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-25"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -14094,6 +14287,16 @@ def _introductions() -> tuple[_Introduction, ...]:
             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_24)
             for member in members
         )
+    # Schema 25 adds five families and the three vocabularies minted with them.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_25)
+        for family in _SCHEMA_25_FAMILIES
+    )
+    for vocabulary, members in _SCHEMA_25_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_25)
+            for member in members
+        )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -14162,6 +14365,7 @@ def _vocabulary_shape(owner: str) -> list[str] | None:
         or _SCHEMA_19_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_21_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_24_VOCABULARY_MEMBERS.get(owner)
+        or _SCHEMA_25_VOCABULARY_MEMBERS.get(owner)
     )
     return None if members is None else sorted(members)
 
@@ -14265,6 +14469,7 @@ def _collect_post_schema_3(
             (_SCHEMA_19_MEMBER_INDEX, SCHEMA_19),
             (_SCHEMA_21_MEMBER_INDEX, SCHEMA_21),
             (_SCHEMA_24_MEMBER_INDEX, SCHEMA_24),
+            (_SCHEMA_25_MEMBER_INDEX, SCHEMA_25),
         ):
             if (
                 type(value).__name__,
@@ -15033,6 +15238,25 @@ _SCHEMA_24_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
     for member in members
 )
 
+SCHEMA_25 = "5d-representation-schema-25"
+
+#: The families schema 25 admitted, CRD Issue 15d C13.
+_SCHEMA_25_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_25_FACT_CLASSES
+)
+
+#: The vocabularies minted with them, each wholly new.
+_SCHEMA_25_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    cls.__name__: tuple(sorted(m.value for m in cls))
+    for cls in (ClassHitPointsWhen, HitPointGainRoll, HitPointIncreasePer)
+}
+
+_SCHEMA_25_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_25_VOCABULARY_MEMBERS.items()
+    for member in members
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -15117,6 +15341,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_21_FAMILIES, SCHEMA_21),
     (_SCHEMA_22_FAMILIES, SCHEMA_22),
     (_SCHEMA_24_FAMILIES, SCHEMA_24),
+    (_SCHEMA_25_FAMILIES, SCHEMA_25),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -15480,6 +15705,32 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_22,
             SCHEMA_23,
             SCHEMA_24,
+        }
+    ),
+    SCHEMA_25: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
         }
     ),
 }
@@ -17826,6 +18077,21 @@ _SCHEMA_19_INVARIANTS: tuple[_Invariant, ...] = (
         field="controlled_while_ridden+independent_after_incapacitated_creator",
         rule="a printed branch is stated only with shares_creator_count; the "
         "Incapacitated branch governs over the ridden one",
+    ),
+    # Schema 25 (CRD Issue 15d C13).
+    _Invariant(
+        id="hit_point_maximum_increase.modifier.per-modifier-point-only",
+        locus="fact:hit_point_maximum_increase",
+        field="per+modifier",
+        rule="modifier names the ability exactly when per is "
+        "level_attained_per_modifier_point",
+    ),
+    _Invariant(
+        id="hit_point_maximum_increase.class_key.level-gained-only",
+        locus="fact:hit_point_maximum_increase",
+        field="per+class_key",
+        rule="class_key restricts the levels counted and is stated only with "
+        "level_gained",
     ),
     # Schema 22 (CRD Issue 15b C9).
     _Invariant(

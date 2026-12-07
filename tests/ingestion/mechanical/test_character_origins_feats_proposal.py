@@ -1706,6 +1706,7 @@ def test_composed_every_glossary_target_closes_and_208_leaves_gain_coverage(
         "5d-lift-schema-21-to-22",
         "5d-lift-schema-22-to-23",
         "5d-lift-schema-23-to-24",
+        "5d-lift-schema-24-to-25",
     ]
     assert current.oracle.representation is accepted
     composed = _composed(current, recorded)
