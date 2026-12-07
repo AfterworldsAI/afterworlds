@@ -236,6 +236,7 @@ from tests.ingestion.mechanical.conftest import (
     build_representation,
     candidate_of,
 )
+from tests.ingestion.mechanical.test_hit_point_facts import ROWS as HIT_POINT_ROWS
 
 #: One honest exemplar per family, each annotated with the production-corpus
 #: text it represents. ``EXEMPLARS`` is asserted to cover the whole union below,
@@ -748,6 +749,17 @@ EXEMPLARS.setdefault(
         }
     ),
 )
+
+#: Schema 25 (CRD Issue 15d C13): the first accepted fact of each Hit Point
+#: family, read from the recorded raw candidate at its pinned digest
+#: (``test_hit_point_facts.ROWS``), none retyped. Barbarian's "D12 per
+#: Barbarian level" (classes.md:15) and "12 + Con. modifier"
+#: (character-creation.md:608); the level gain (:775), the Constitution
+#: modifier increase (:810) and the multiclass rule (:899).
+for _row in HIT_POINT_ROWS:
+    EXEMPLARS.setdefault(
+        FactFamily(_row["fact"]["family"]), fact_from_payload(_row["fact"])
+    )
 
 FAMILY_IDS = [f.value for f in EXEMPLARS]
 
