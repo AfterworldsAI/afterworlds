@@ -236,6 +236,9 @@ from tests.ingestion.mechanical.conftest import (
     build_representation,
     candidate_of,
 )
+from tests.ingestion.mechanical.test_character_advancement_facts import (
+    ROWS as CHARACTER_ADVANCEMENT_ROWS,
+)
 from tests.ingestion.mechanical.test_hit_point_facts import ROWS as HIT_POINT_ROWS
 
 #: One honest exemplar per family, each annotated with the production-corpus
@@ -760,6 +763,14 @@ for _row in HIT_POINT_ROWS:
     EXEMPLARS.setdefault(
         FactFamily(_row["fact"]["family"]), fact_from_payload(_row["fact"])
     )
+
+#: Schema 26 (CRD Issue 15d C14): the level 1 row of the Character Advancement
+#: table (character-creation.md:667), read from the raw candidate at its
+#: pinned digest (``test_character_advancement_facts.ROWS``), not retyped.
+EXEMPLARS.setdefault(
+    FactFamily.CHARACTER_ADVANCEMENT_ROW,
+    fact_from_payload(CHARACTER_ADVANCEMENT_ROWS[0]["fact"]),
+)
 
 FAMILY_IDS = [f.value for f in EXEMPLARS]
 

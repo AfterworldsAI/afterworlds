@@ -44,6 +44,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RECORD_OWNED_REFERENCE,
     AmmunitionKind,
     AmmunitionSupplyFact,
+    CharacterAdvancementRowFact,
     ClassHitPointsFact,
     ComponentDraft,
     CreatedCreatureTurnFact,
@@ -1367,6 +1368,29 @@ def _validate_hit_point_rules(draft: RepresentationDraft) -> list[str]:
     return findings
 
 
+def _validate_character_advancement_rows(draft: RepresentationDraft) -> list[str]:
+    """Schema 26 (CRD Issue 15d C14): a release states each level's Character
+    Advancement row at most once. Which levels are stated is content."""
+    places: dict[int, list[str]] = {}
+    for component in draft.components:
+        for fact in (
+            *component.facts,
+            *(f for o in component.options for f in o.facts),
+        ):
+            if type(fact) is CharacterAdvancementRowFact and not (
+                fact_invariant_violations(fact)
+            ):
+                places.setdefault(fact.level, []).append(
+                    f"{component.record_key}/{component.semantic_key}"
+                )
+    return [
+        f"character_advancement_row: level {level} is stated {len(where)} times "
+        f"({sorted(where)}); a release states a level at most once"
+        for level, where in sorted(places.items())
+        if len(where) > 1
+    ]
+
+
 def validate_representation(
     draft: RepresentationDraft,
     ledger: ClassificationLedger,
@@ -1402,4 +1426,5 @@ def validate_representation(
     findings.extend(_validate_creature_skills(draft, CreatureInitiativeFact))
     findings.extend(_validate_created_creature_turns(draft))
     findings.extend(_validate_hit_point_rules(draft))
+    findings.extend(_validate_character_advancement_rows(draft))
     return tuple(findings)

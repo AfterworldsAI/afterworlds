@@ -127,6 +127,8 @@ __all__ = [
     "SCHEMA_24_VERSION",
     "SCHEMA_25_HASH",
     "SCHEMA_25_VERSION",
+    "SCHEMA_26_HASH",
+    "SCHEMA_26_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -190,6 +192,8 @@ SCHEMA_24_VERSION = "5d-representation-schema-24"
 SCHEMA_24_HASH = "59b5eee2cf35058905ed7f8664eb7430795daeba08e36f199b2fe4bab132f4f5"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_25_VERSION = "5d-representation-schema-25"
 SCHEMA_25_HASH = "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_26_VERSION = "5d-representation-schema-26"
+SCHEMA_26_HASH = "af15dc5908b8ef2c076f4918112f175c067ccfca0264e3bb4617e1e7a2292948"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -962,6 +966,29 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "than asserting. A schema-24 declaration carrying any new family "
             "or vocabulary member is refused by the introduction manifest, "
             "never flattened. The policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_25_VERSION, SCHEMA_25_HASH): SchemaLift(
+        lift_id="5d-lift-schema-25-to-26",
+        from_version=SCHEMA_25_VERSION,
+        from_hash=SCHEMA_25_HASH,
+        to_version=SCHEMA_26_VERSION,
+        to_hash=SCHEMA_26_HASH,
+        rationale=(
+            "Schema 26 admits one family for player-facing advancement (CRD "
+            "Issue 15d C14): character_advancement_row, one printed row of "
+            "the Character Advancement table -- a level, the Experience Point "
+            "total that reaches it and that level's Proficiency Bonus. It "
+            "states no award of Experience Points, which the source gives to "
+            "the Game Master. It mints no vocabulary and adds no field to any "
+            "accepted family, no value shape on an accepted family and no "
+            "component key. Nothing accepted moves. No accepted component "
+            "states a fact of the new family, so every accepted payload -- "
+            "and its fact key and provenance coordinate -- is byte-identical "
+            "under both contracts, which verify_lift proves element by "
+            "element rather than asserting. A schema-25 declaration carrying "
+            "the new family is refused by the introduction manifest, never "
+            "flattened. The policy contract does not move with it."
         ),
     ),
 }
