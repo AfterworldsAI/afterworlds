@@ -27,7 +27,11 @@ from dataclasses import dataclass
 from typing import Literal
 
 from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize
-from afterworlds.models.dnd5e_state import Dnd5eCharacterState
+from afterworlds.models.dnd5e_state import (
+    AbilityAdjustment,
+    Dnd5eCharacterState,
+    GrantSource,
+)
 from afterworlds.pipeline.rpg import grants
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -109,19 +113,39 @@ def hit_point_failures(
 
 
 def _inputs(state: Dnd5eCharacterState) -> tuple[object, ...]:
-    """Everything the maximum is decided from."""
+    """Everything the maximum is decided from.
+
+    A sheet with sourced increases has its Constitution judged by
+    ``grants.ability_score``, which validates every increase (a pattern spans
+    abilities) against what entitles it: the feats and background held, the
+    choices they cite, and the base scores a feat's prerequisite reads. Those
+    are inputs too, or a revision could drop an increase's source and keep
+    the maximum it paid for.
+    """
+    adjustments = state.ability_adjustments or ()
+    entitling: tuple[object, ...] = ()
+    if adjustments:
+        feats = state.feats or ()
+        cited = (
+            {a.source.choice_id for a in adjustments}
+            | {f.source.choice_id for f in feats}
+            | {i for f in feats for i in f.choice_ids}
+        )
+        entitling = (
+            state.ability_scores,
+            adjustments,
+            feats,
+            state.background,
+            tuple(c for c in state.choices or () if c.choice_id in cited),
+        )
     return (
         state.classes,
         state.level_history,
         state.hit_point_gains,
         None if state.hit_points is None else state.hit_points.maximum,
         None if state.ability_scores is None else state.ability_scores.constitution,
-        tuple(
-            a
-            for a in state.ability_adjustments or ()
-            if a.ability is AbilityScore.CONSTITUTION
-        ),
         state.species,
+        *entitling,
     )
 
 
@@ -156,6 +180,76 @@ def _kept(
                 f"the {len(old)} recorded level(s) are kept as recorded; a "
                 "revision only adds levels after them",
             )
+
+
+def _acquired(
+    index: AuthorityIndex, state: Dnd5eCharacterState, source: GrantSource
+) -> tuple[int, int]:
+    """The earliest and latest character level at which *source*'s increase
+    was gained; 0 is creation. A background's or species' is held from
+    creation, a class feature's (or a feat chosen through one) from a level
+    the class's progression states. Which of several such levels, or when any
+    other source was gained, is not recorded: that is the whole range."""
+    assert state.classes is not None and state.level_history is not None
+    history = state.level_history
+    origins = {o.record_key for o in (state.species, state.background) if o}
+    feats = [f for f in state.feats or () if f.feat_record_key == source.record_key]
+    owners = [f for f in feats if source.choice_id in f.choice_ids] or feats
+    levels: list[int] = []
+    for key in {f.source.record_key for f in owners} or {source.record_key}:
+        if key in origins:
+            levels.append(0)
+            continue
+        gained = [
+            [n for n, k in enumerate(history, start=1) if k == c.class_record_key][
+                entry.level - 1
+            ]
+            for c in state.classes
+            for entry in index.progression(c.class_record_key)
+            if entry.entitlement_key == key and entry.level <= c.level
+        ]
+        levels += gained or [0, len(history)]
+    return min(levels), max(levels)
+
+
+def _modifiers(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[int, list[tuple[int, int]]]:
+    """The Constitution modifier now, and the least and greatest it can have
+    been when each level's Hit Points were gained.
+
+    A level's Hit Points are gained before that level's features and feats
+    (SRD "Gaining a Level", steps 2 then 3 and 5), so a level counts only
+    the increases gained before it. Each score is ``grants.ability_score``'s
+    own, over the increases held by then.
+    """
+    assert state.level_history is not None
+    adjustments = state.ability_adjustments or ()
+
+    def group(a: AbilityAdjustment) -> tuple[str, str | None, str | None]:
+        return (a.source.record_key, a.source.component_key, a.source.choice_id)
+
+    when = {
+        group(a): _acquired(index, state, a.source)
+        for a in adjustments
+        if a.ability is AbilityScore.CONSTITUTION
+    }
+    known: dict[frozenset[object], int] = {}
+
+    def modifier(level: int, bound: int) -> int:
+        later = frozenset(g for g, levels in when.items() if levels[bound] >= level)
+        if later not in known:
+            held = tuple(a for a in adjustments if group(a) not in later)
+            then = state.model_copy(update={"ability_adjustments": held})
+            score, _ = grants.ability_score(index, then, AbilityScore.CONSTITUTION)
+            known[later] = (score - 10) // 2
+        return known[later]
+
+    count = len(state.level_history)
+    # Now, first: an increase the sheet is not entitled to refuses here.
+    return modifier(count + 1, 1), [
+        (modifier(n, 1), modifier(n, 0)) for n in range(1, count + 1)
+    ]
 
 
 def _legal(
@@ -215,7 +309,7 @@ def _legal(
         )
         return
     try:
-        score, _ = grants.ability_score(index, state, AbilityScore.CONSTITUTION)
+        modifier, when_gained = _modifiers(index, state)
     except AdjudicationRefusal as refusal:
         # An increase its source does not grant is the sheet's own fault;
         # anything else leaves the modifier, and so the maximum, unknown.
@@ -228,10 +322,6 @@ def _legal(
             f"the Constitution modifier is not established: {refusal.detail}",
         )
         return
-    modifier = (score - 10) // 2
-    adjusted = any(
-        a.ability is AbilityScore.CONSTITUTION for a in state.ability_adjustments or ()
-    )
     expected = 0
     parts: list[str] = []
     failed = False
@@ -265,24 +355,39 @@ def _legal(
             )
             continue
         value = gain.roll if gain.roll is not None else rules.fixed[class_key]
-        if value + modifier < rules.minimum_gain and adjusted:
-            # A level raised to the minimum keeps it, and a later modifier
-            # increase adds on top: the amount depends on the modifier when
-            # the level was gained, which nothing records.
+        # The gain is floored with the modifier held when the level was
+        # gained; each later modifier increase then adds 1 for this level.
+        low, high = when_gained[number - 1]
+        amounts = {
+            max(rules.minimum_gain, value + then) + modifier - then
+            for then in (low, high)
+        }
+        if len(amounts) > 1:
+            # shortcut: bounds only, so increases that must have been gained
+            # at different levels can refuse though every order agrees;
+            # enumerate the orders if that refusal is ever met in play.
             failed = True
             yield _fail(
                 FailureCode.MISSING_STATE,
                 path,
-                f"level {number}'s gain was raised to the minimum of "
-                f"{rules.minimum_gain}, so it depends on the Constitution "
-                "modifier when that level was gained, which is not recorded",
+                f"level {number}'s gain is raised to the minimum of "
+                f"{rules.minimum_gain} if the Constitution modifier was "
+                f"{low:+d} when that level was gained, and not if it was "
+                f"{high:+d}; record evidence of the level at which each "
+                "Constitution increase was gained",
             )
             continue
-        expected += max(rules.minimum_gain, value + modifier)
-        parts.append(f"level {number} {class_key} {gain.method} {value}")
+        (amount,) = amounts
+        expected += amount
+        raised = (
+            f" raised to the minimum {rules.minimum_gain} at modifier {low:+d}"
+            if value + low < rules.minimum_gain
+            else ""
+        )
+        parts.append(f"level {number} {class_key} {gain.method} {value}{raised}")
     if failed:
         return
-    parts.append(f"Constitution modifier {modifier:+d} at each level")
+    parts.append(f"Constitution modifier {modifier:+d} for each level attained")
     for increase in rules.increases:
         where = f"{increase.record_key}/{increase.component_key}"
         if state.species is not None and state.species.record_key == (
