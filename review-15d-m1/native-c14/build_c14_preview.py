@@ -714,7 +714,8 @@ def assert_preserved(pres: dict[str, Any]) -> None:
     assert pres["file.obligations.changed_records"] == [KEY[0]]
     after_ob = pres["file.obligations.after"]
     assert FAMILY in after_ob["structured_fact_families"]
-    assert KEY[1] not in after_ob["prose_bound_components"]
+    # A mixed component keeps its prose and stays listed with the prose ones.
+    assert KEY[1] in after_ob["prose_bound_components"]
     for f in COLLECTIONS:
         want = {"components": [1, 1], "provenance": [0, FACTS]}
         assert pres[f"representation.{f}.removed_added"] == want.get(f, [0, 0]), f
@@ -1245,10 +1246,12 @@ def main() -> None:
     lifted, older = older_schemas(base, accepted)
     replay = control(base, accepted, lifted)
     print("preserved", round(time.monotonic() - t0), "s", flush=True)
-    sel = selection(back)
-    print("selection", round(time.monotonic() - t0), "s", flush=True)
+    # Before ``selection``: its imports register ORM tables whose foreign keys
+    # point at tables this script never loads, which ``create_all`` refuses.
     nat = native(back, lifted)
     print("native", round(time.monotonic() - t0), "s", flush=True)
+    sel = selection(back)
+    print("selection", round(time.monotonic() - t0), "s", flush=True)
     report = {
         "label": "SIMULATION - review-only native preview; not an Owner acceptance",
         "candidate_id": CANDIDATE["candidate_id"],
@@ -1304,6 +1307,8 @@ def main() -> None:
     for private in (args.inputs, args.proposal, REPO):
         if private.resolve().as_posix() in text or str(private.resolve()) in text:
             raise AssertionError("a private or absolute path reached the report")
+    # Not evidence: the unasserted report, so a failed proof can be read.
+    (PREVIEW.parent / "c14-preview.unasserted.json").write_text(text, "utf-8")
     assert_control(replay)
     assert_preserved(pres)
     assert_older(older)
