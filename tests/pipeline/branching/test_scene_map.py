@@ -375,6 +375,19 @@ def test_a_stop_cuts_the_move_beside_what_the_prose_names() -> None:
     assert settled.update is not None and settled.update.route == _sq("A2", "B2")
 
 
+def test_a_stop_at_a_door_ends_on_the_square_next_to_it() -> None:
+    """The door's own adjoining square is beside it: the move doesn't stop
+    a square short of the door."""
+    settled = settle(
+        _room(door="closed"),
+        _move("A2", "B2", "C2", "D2", "E2"),
+        [StopReport(beside="oak door")],
+        revision=0,
+    )
+    assert settled.update is not None
+    assert settled.update.route == _sq("A2", "B2", "C2")
+
+
 def test_a_stop_beside_nothing_or_something_unknown_keeps_you_put() -> None:
     snap = _room(door="open")
     route = _move("A2", "B2", "C2")

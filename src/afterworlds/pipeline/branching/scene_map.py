@@ -292,11 +292,14 @@ def move_text(player: Snapshot, route: Sequence[Square]) -> str:
 # -- settling the move after the narration ---------------------------------
 
 
-def _named(truth: Snapshot, name: str) -> list[Square]:
-    """The squares of the thing the prose stopped the move beside."""
+def _named(truth: Snapshot, name: str) -> tuple[list[Square], int]:
+    """Where the move stops when the prose stops it beside *name*: the
+    thing's squares and how near counts as beside them (a door's two
+    adjoining squares already are beside it; anything else, within one
+    square). No squares when the map doesn't show it."""
     want = slug(name)
     if not want:
-        return []
+        return [], 0
 
     def matches(*labels: str) -> bool:
         return any(label and slug(label) == want for label in labels)
@@ -304,19 +307,19 @@ def _named(truth: Snapshot, name: str) -> list[Square]:
     for f in truth.features:
         if not f.hidden and matches(f.label, f.feature_id):
             if f.squares:
-                return list(f.squares)
+                return list(f.squares), 1
             if f.edge is not None:
-                return list(f.edge.sides())
+                return list(f.edge.sides()), 0
     for p in truth.pits:
         if not p.hidden and matches(p.label, p.pit_id):
-            return list(p.squares)
+            return list(p.squares), 1
     for lv in truth.levels:
         if matches(lv.label, lv.level_id):
-            return list(lv.squares)
+            return list(lv.squares), 1
     for t in truth.tokens:
         if t.square is not None and not t.hidden and matches(t.label, t.token_id):
-            return [t.square]
-    return []
+            return [t.square], 1
+    return [], 0
 
 
 @dataclass(frozen=True)
@@ -349,7 +352,7 @@ def settle(
     if stop is not None:
         if not stop.beside:
             return Settled(None, "the story kept the Sojourner where they were")
-        target = _named(truth, stop.beside)
+        target, near = _named(truth, stop.beside)
         if not target:
             return Settled(
                 None,
@@ -361,7 +364,7 @@ def settle(
                 i
                 for i, s in enumerate(route)
                 if i > 0
-                and any(max(abs(s[0] - t[0]), abs(s[1] - t[1])) <= 1 for t in target)
+                and any(max(abs(s[0] - t[0]), abs(s[1] - t[1])) <= near for t in target)
             ),
             None,
         )
