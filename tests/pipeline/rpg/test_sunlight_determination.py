@@ -1,18 +1,22 @@
 """CRD Issue 15d, Owner ruling of 2026-12-06 and its follow-up: a sunlight
 determination the GameMaster's proposal left out is obtained, never left to
-stop play, and the recorded C12 facts are applied from the finding.
+stop play, and the recorded C12 facts are applied from the determination made
+for the roll.
 
-* ``encounters.undetermined`` / ``determined``: who still needs a call, and
-  the selection completed from one clarification, with ``ambiguous`` (the
-  entry's fair hidden coin) for whoever it still leaves open.
+* ``encounters.undetermined`` / ``determined``: who still needs a call, the
+  calls completed from one clarification, and whoever it still leaves out
+  (the caller's failure: only the GameMaster's own ``ambiguous`` is a coin).
 * ``RpgAdjudicationPassService._ask_sunlight``: the one clarification call,
-  its usage added to the pass, a useless answer yielding nothing.
+  its usage added to the pass, an absent or malformed answer its failure.
 * On the recorded C12 successor (the selected release ``real_index`` reads):
   the Shadow, Vampire Spawn and Vampire roll Initiative like the typed five,
-  and the Shadow's saving throws read the finding of its entry.
+  and their saves and contest checks follow the determination the operation
+  carries, never an entry finding read back
+  (``test_sunlight_at_roll.py``).
 
 The end-to-end cases are
-``tests/ingestion/mechanical/test_sunlight_at_entry_on_published_release.py``.
+``tests/ingestion/mechanical/test_sunlight_at_entry_on_published_release.py``
+and ``tests/ingestion/mechanical/test_sunlight_at_roll_sequences.py``.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ from afterworlds.models.enums import DiceHandling
 from afterworlds.models.rpg import (
     ContestParticipant,
     DiceResult,
+    RollProposal,
     SubjectRef,
     SunlightCall,
 )
@@ -109,45 +114,38 @@ def _made(subjects: tuple[SubjectRef, ...], exposure: str, **more: Any) -> Sunli
 # ---------------------------------------------------------------------------
 
 
+def _key(ref: SubjectRef) -> tuple[str, str]:
+    return (ref.kind, str(ref.subject_id))
+
+
 def test_only_a_bearing_combatant_left_without_a_usable_call_is_missing() -> None:
-    lit, bare, plain, stale, prior = (_subject() for _ in range(5))
-    selection = _selection(
-        lit,
-        bare,
-        plain,
-        stale,
-        calls=(
-            _made((lit,), "none"),
-            # Names a finding the encounter does not record: unusable.
-            _made((stale,), "established", same_as=prior),
-        ),
+    lit, bare, stale, prior = (_subject() for _ in range(4))
+    calls = (
+        _made((lit,), "none"),
+        # Names a finding the encounter does not record: unusable.
+        _made((stale,), "established", same_as=prior),
     )
-    bearing = {lit.subject_id, bare.subject_id, stale.subject_id}
-    kept, missing = encounters.undetermined(
-        selection, lambda ref: ref.subject_id in bearing
-    )
+    # ``plain`` (sunlight does not bear on it) is never among those needing.
+    kept, missing = encounters.undetermined(calls, (lit, bare, stale))
     assert missing == (bare, stale)
-    assert kept.sunlight == (selection.sunlight[0],)
+    assert kept == (calls[0],)
     # With the finding recorded, the established call stands.
-    kept, missing = encounters.undetermined(
-        selection, lambda ref: ref.subject_id in bearing, [_reference(prior)]
-    )
-    assert missing == (bare,) and kept.sunlight == selection.sunlight
+    kept, missing = encounters.undetermined(calls, (lit, bare, stale), {_key(prior)})
+    assert missing == (bare,) and kept == calls
 
 
-def test_nothing_missing_leaves_the_selection_exactly_as_proposed() -> None:
+def test_nothing_missing_leaves_the_calls_exactly_as_proposed() -> None:
     lit, prior = _subject(), _subject()
-    selection = _selection(lit, calls=(_made((lit,), "established", same_as=prior),))
+    calls = (_made((lit,), "established", same_as=prior),)
     # Sunlight does not bear on it: the unusable call is the ordinary
     # checks' to refuse, not this recovery's to drop.
-    assert encounters.undetermined(selection, lambda ref: False) == (selection, ())
+    assert encounters.undetermined(calls, ()) == (calls, ())
 
 
-def test_a_decisive_answer_is_taken_and_the_rest_is_ambiguous_each_alone() -> None:
+def test_a_decisive_answer_is_taken_and_the_rest_is_left_not_coined() -> None:
     a, b, c, prior, stranger = (_subject() for _ in range(5))
-    selection = _selection(a, b, c)
-    done = encounters.determined(
-        selection,
+    done, left = encounters.determined(
+        (),
         (a, b, c),
         [
             _made((a,), "sunlight"),
@@ -157,17 +155,17 @@ def test_a_decisive_answer_is_taken_and_the_rest_is_ambiguous_each_alone() -> No
             _made((b,), "established", same_as=prior),
         ],
     )
-    assert [(call.subjects, call.exposure, call.basis) for call in done.sunlight] == [
-        ((a,), "sunlight", BASIS),
-        ((b,), "ambiguous", encounters.UNDETERMINED_BASIS),
-        ((c,), "ambiguous", encounters.UNDETERMINED_BASIS),
+    assert [(call.subjects, call.exposure, call.basis) for call in done] == [
+        ((a,), "sunlight", BASIS)
     ]
+    # No ambiguity is inferred for them: the caller fails the pass.
+    assert left == (b, c)
 
 
 def test_an_answer_may_reuse_a_recorded_finding_and_is_taken_once() -> None:
     a, b, prior = (_subject() for _ in range(3))
-    done = encounters.determined(
-        _selection(a, b),
+    done, left = encounters.determined(
+        (),
         (a, b),
         [
             _made((a, b), "established", same_as=prior),
@@ -176,9 +174,10 @@ def test_an_answer_may_reuse_a_recorded_finding_and_is_taken_once() -> None:
             # Names a combatant twice: ignored.
             _made((b, b), "none"),
         ],
-        [_reference(prior)],
+        {_key(prior)},
     )
-    (call,) = done.sunlight
+    (call,) = done
+    assert left == ()
     assert (call.subjects, call.exposure, call.same_as) == (
         (a, b),
         "established",
@@ -186,19 +185,18 @@ def test_an_answer_may_reuse_a_recorded_finding_and_is_taken_once() -> None:
     )
 
 
-def test_a_missing_call_recovered_as_ambiguous_is_one_hidden_coin() -> None:
-    """Continued ambiguity through the ordinary entry: the completed
-    selection flips its coin before the Initiative die and logs the finding
-    as the coin's, with the engine's own basis."""
+def test_an_answered_ambiguity_is_one_hidden_coin_with_the_gamemasters_basis() -> None:
+    """The GameMaster's own ``ambiguous`` answer through the ordinary entry:
+    the completed selection flips its coin before the Initiative die and logs
+    the finding as the coin's, with the basis the GameMaster gave."""
     wizard, kobold = _attacker(), _creature("monsters.kobold.kobold_warrior")
     proposal, document = _enter("start_encounter", kobold, wizard)
     assert proposal.encounter is not None
+    who = proposal.encounter.combatants[0]
+    calls, left = encounters.determined((), (who,), [_made((who,), "ambiguous")])
+    assert left == ()
     done = proposal.model_copy(
-        update={
-            "encounter": encounters.determined(
-                proposal.encounter, (proposal.encounter.combatants[0],), []
-            )
-        }
+        update={"encounter": proposal.encounter.model_copy(update={"sunlight": calls})}
     )
     dice = _dice(1, 9)
     record = _run(done, wizard, dice, document, kobold)
@@ -208,9 +206,44 @@ def test_a_missing_call_recovered_as_ambiguous_is_one_hidden_coin() -> None:
             "subject": _ref(kobold),
             "in_sunlight": True,
             "decided": "coin",
-            "basis": encounters.UNDETERMINED_BASIS,
+            "basis": BASIS,
         }
     ]
+
+
+def test_what_an_established_call_may_name_follows_the_turns_operations() -> None:
+    """``recorded_before``: the findings certain to be recorded as each
+    operation resolves. An entry adds its sunlight-bearing combatants, a
+    later roll in a tracked fight those it calls; a start or an end drops
+    what came before; an operation that may lapse settles nothing."""
+    wizard = _attacker()
+    old, new, plain = _creature(SHADOW), _creature(SHADOW), _creature()
+    refs = {
+        id(c): SubjectRef(kind="creature", subject_id=c.subject_id)
+        for c in (old, new, plain)
+    }
+    bearing = lambda ref: ref != refs[id(plain)]  # noqa: E731
+    start = _lit(
+        _start([new, plain, wizard]),
+        _call([new], "sunlight"),
+        _call([plain], "none"),
+    )
+    roll = RollProposal.model_validate(
+        {
+            "check_label": "x",
+            "subsystem_tag": "x",
+            "visibility": "shown",
+            "sunlight": [_call([old], "none")],
+        }
+    )
+    lapsing = roll.model_copy(update={"reaction_to": "trigger"})
+    end = roll.model_copy(update={"operation": "end_encounter", "sunlight": ()})
+    standing = [_reference(refs[id(old)])]
+    k = {name: _key(refs[id(c)]) for name, c in (("old", old), ("new", new))}
+    assert encounters.recorded_before([roll, roll], None, bearing) == [set(), set()]
+    assert encounters.recorded_before(
+        [lapsing, start, roll, end, roll], standing, bearing
+    ) == [{k["old"]}, {k["old"]}, {k["new"]}, {k["new"], k["old"]}, set()]
 
 
 # ---------------------------------------------------------------------------
@@ -278,14 +311,12 @@ def test_the_clarification_reuses_the_context_and_its_usage_joins_the_pass() -> 
             tool_name="determine_sunlight",
             tool_input={
                 "sunlight": [
-                    _call([], "none") | {"subjects": [kobold.model_dump(mode="json")]},
-                    {"subjects": [], "exposure": "sunlight", "basis": "ill-formed"},
+                    _call([], "none") | {"subjects": [kobold.model_dump(mode="json")]}
                 ]
             },
         )
     )
     calls, usage = _ask(provider, asked)
-    # The well-formed call is read; the ill-formed one is dropped, not raised.
     assert [(c.subjects, c.exposure) for c in calls] == [((kobold,), "none")]
     (sent,) = provider.requests
     base = _request()
@@ -323,15 +354,26 @@ def test_the_clarification_reuses_the_context_and_its_usage_joins_the_pass() -> 
                 tool_name="determine_sunlight", tool_input={"sunlight": "noon"}
             )
         ],
+        [
+            ProviderToolCallPart(
+                tool_name="determine_sunlight",
+                tool_input={
+                    "sunlight": [
+                        {"subjects": [], "exposure": "sunlight", "basis": "ill-formed"}
+                    ]
+                },
+            )
+        ],
     ],
 )
-def test_a_useless_answer_yields_no_call_and_is_asked_only_once(
+def test_a_malformed_answer_is_the_passs_failure_and_is_asked_only_once(
     parts: list[Any],
 ) -> None:
+    """Bad tool output is a technical failure, never an ambiguous scene."""
     provider = _Provider(*parts)
-    calls, usage = _ask(provider, [])
-    assert calls == [] and len(provider.requests) == 1
-    assert usage.input_token_count == 140
+    with pytest.raises(AdjudicationPassError):
+        _ask(provider, [])
+    assert len(provider.requests) == 1
 
 
 def test_a_failed_or_refused_clarification_is_the_passs_typed_failure() -> None:
@@ -361,12 +403,12 @@ def test_the_selected_release_is_the_recorded_c12_and_types_the_three() -> None:
 
 
 @pytest.mark.parametrize("template", sorted(UNTYPED))
-def test_a_contest_check_reads_the_finding_of_the_creatures_entry(
+def test_a_contest_check_follows_the_determination_made_for_it(
     template: str,
 ) -> None:
-    """C12's facts reach the three's ability checks, so a contest reads the
-    finding too: Disadvantage in sunlight, none out of it, and a typed
-    refusal before any die when no finding is recorded."""
+    """C12's facts reach the three's ability checks: Disadvantage in
+    sunlight, none out of it, and a typed refusal before any die when the
+    operation carries no determination."""
     index = s1_index()  # the contest's own certified authority
     base = _creature(template)
     creature = replace(
@@ -393,9 +435,11 @@ def test_a_contest_check_reads_the_finding_of_the_creatures_entry(
 
 
 @pytest.mark.parametrize("ability", list(AbilityScore))
-def test_a_shadows_save_reads_the_finding_of_its_entry(ability: AbilityScore) -> None:
+def test_a_shadows_save_follows_the_determination_made_for_it(
+    ability: AbilityScore,
+) -> None:
     """C12 types the Shadow's Sunlight Weakness on D20 Tests, so it reaches
-    its saving throws. In a tracked fight its finding settles it."""
+    its saving throws; the determination made for the save settles it."""
     shadow = _creature(SHADOW)
     lit = saves.prepare(replace(shadow, in_sunlight=True), ability, 12, "x/y")
     assert lit.disadvantage_sources == (f"{SHADOW}/Sunlight Weakness",)
@@ -403,12 +447,12 @@ def test_a_shadows_save_reads_the_finding_of_its_entry(ability: AbilityScore) ->
     shaded = saves.prepare(replace(shadow, in_sunlight=False), ability, 12, "x/y")
     assert shaded.disadvantage_sources == () and shaded.expression == "1d20"
     assert shaded.modifier == lit.modifier
-    # No finding (it is in no tracked fight): refused before any die, typed,
-    # never rolled without the penalty.
+    # No determination on the operation: refused before any die, typed,
+    # never rolled without the penalty or on an earlier finding.
     with pytest.raises(AdjudicationRefusal) as refused:
         saves.prepare(shadow, ability, 12, "x/y")
     assert refused.value.kind is RefusalKind.MISSING_STATE
-    assert "no sunlight finding is recorded" in str(refused.value)
+    assert "carries no sunlight determination" in str(refused.value)
 
 
 def test_the_vampire_spawns_saves_do_not_turn_on_sunlight() -> None:
@@ -434,43 +478,123 @@ def test_a_shadows_lit_and_shaded_entries_do_not_share_a_roll() -> None:
 
 
 @pytest.mark.parametrize(
-    ("finding", "die"), [(True, "2d20kl1"), (False, "1d20"), (None, None)]
+    ("finding", "call", "dice"),
+    [
+        # It entered in sunlight and has moved into shade: no Disadvantage.
+        (True, "none", ["1d20", "1d20"]),
+        # It entered in shade and stands in sunlight now.
+        (False, "sunlight", ["1d20", "2d20kl1"]),
+        # Nothing has changed: the finding is reused.
+        (True, "established", ["1d20", "2d20kl1"]),
+        # No tracked fight at all: determined for the check itself.
+        (None, "sunlight", ["1d20", "2d20kl1"]),
+        (None, "ambiguous", ["1d2", "1d20", "2d20kl1"]),
+    ],
 )
-def test_the_turn_gives_a_creature_its_tracked_fights_finding(
-    finding: bool | None, die: str | None
+def test_a_contest_is_determined_where_and_when_it_is_made(
+    finding: bool | None, call: str, dice: list[str]
 ) -> None:
-    """Through ``adjudicate``: the Shadow a contest loads carries the finding
-    the tracked encounter recorded for it (``prepare_turn``), so its check has
-    Disadvantage in sunlight, none in shade, and is refused before any die
-    when the fight recorded nothing for it."""
+    """Through ``adjudicate``: the Shadow's check follows the call the
+    contest carries, never the finding the tracked encounter recorded at its
+    entry; two contests in one Turn settle and then reuse one finding."""
     from tests.pipeline.rpg import test_contests as tc
 
     wizard, shadow = tc._wizard(), tc._creature(SHADOW)  # noqa: SLF001
     me = SubjectReference(kind="character", subject_id=wizard.subject_id)
     it = SubjectReference(kind="creature", subject_id=shadow.subject_id)
-    found = (
-        ()
-        if finding is None
-        else (
-            SunlightFinding(
-                subject=it, in_sunlight=finding, decided="gamemaster", basis="noon"
+    document = TurnCoordination()
+    if finding is not None:
+        document, _ = coordination.start_encounter(
+            document,
+            (
+                InitiativeEntry(subject=me, total=15),
+                InitiativeEntry(subject=it, total=9),
+            ),
+            encounter_id=uuid4(),
+            sunlight=(
+                SunlightFinding(
+                    subject=it, in_sunlight=finding, decided="gamemaster", basis="noon"
+                ),
             ),
         )
-    )
-    document, _ = coordination.start_encounter(
-        TurnCoordination(),
-        (InitiativeEntry(subject=me, total=15), InitiativeEntry(subject=it, total=9)),
-        encounter_id=uuid4(),
-        sunlight=found,
-    )
     rolled: list[str] = []
 
     class Dice:
         def roll(self, expression: str) -> DiceResult:
             rolled.append(expression)
-            faces = (10,) * int(expression.partition("d")[0])
-            return DiceResult(expression=expression, raw_rolls=faces, chosen=10)
+            face = 1 if expression == "1d2" else 10
+            faces = (face,) * int(expression.partition("d")[0])
+            return DiceResult(expression=expression, raw_rolls=faces, chosen=face)
 
+    ref = {"kind": "creature", "subject_id": str(shadow.subject_id)}
+    made = {"subjects": [ref], "exposure": call, "basis": BASIS}
+    if call == "established":
+        made["same_as"] = ref  # type: ignore[assignment]
+    proposals = [
+        tc._contest(wizard, shadow).model_dump(  # noqa: SLF001
+            mode="json", exclude_none=True
+        )
+        | {"sunlight": [made]}
+    ]
+    if finding is not None and call != "established":
+        # A second contest in the same Turn, nothing changed in between: it
+        # names the finding the first one has just settled.
+        proposals.append(
+            proposals[0]
+            | {"sunlight": [made | {"exposure": "established", "same_as": ref}]}
+        )
+        dice = dice * 2
+    result = RpgAdjudicationPassService(
+        adapter=tc.D20RulesSystemAdapter(),
+        subject_loader=lambda _story, _ref: shadow,
+        coordination_loader=lambda _story: StoredCoordination(
+            tc._STORY_ID, 1, document  # noqa: SLF001
+        ),
+    ).adjudicate(
+        tc._make_assembled(),  # noqa: SLF001
+        tc._make_session(DiceHandling.AI_ROLLS),  # noqa: SLF001
+        wizard,
+        Dice(),
+        provider=tc._FakeProvider(proposals),  # noqa: SLF001
+        story_id=tc._STORY_ID,  # noqa: SLF001
+        originating_turn_id=tc._TURN_ID,  # noqa: SLF001
+        sequences=True,
+    )
+    assert rolled == dice
+    lit = dice[-1] == "2d20kl1"
+    for record in result.proposals:
+        (found,) = record.sunlight
+        assert found.in_sunlight is lit
+
+
+def test_a_resumed_turn_folds_a_settled_check_and_determines_nothing_again() -> None:
+    """A Turn resumes on the proposals and records its sequence stored
+    (``prepare_turn`` / ``resolve_turn``): the first contest's coin is in
+    its record, so nothing is asked or flipped for it again, and the second
+    contest's ``established`` reuses that finding."""
+    from tests.pipeline.rpg import test_contests as tc
+
+    wizard, shadow = tc._wizard(), tc._creature(SHADOW)  # noqa: SLF001
+    me = SubjectReference(kind="character", subject_id=wizard.subject_id)
+    it = SubjectReference(kind="creature", subject_id=shadow.subject_id)
+    document, _ = coordination.start_encounter(
+        TurnCoordination(),
+        (InitiativeEntry(subject=me, total=15), InitiativeEntry(subject=it, total=9)),
+        encounter_id=uuid4(),
+        sunlight=(
+            SunlightFinding(
+                subject=it, in_sunlight=False, decided="gamemaster", basis="noon"
+            ),
+        ),
+    )
+    ref = SubjectRef(kind="creature", subject_id=shadow.subject_id)
+    contest = tc._contest(wizard, shadow)  # noqa: SLF001
+    proposals = [
+        contest.model_copy(update={"sunlight": (_made((ref,), "ambiguous"),)}),
+        contest.model_copy(
+            update={"sunlight": (_made((ref,), "established", same_as=ref),)}
+        ),
+    ]
     service = RpgAdjudicationPassService(
         adapter=tc.D20RulesSystemAdapter(),
         subject_loader=lambda _story, _ref: shadow,
@@ -479,28 +603,26 @@ def test_the_turn_gives_a_creature_its_tracked_fights_finding(
         ),
     )
 
-    def turn() -> Any:
-        return service.adjudicate(
-            tc._make_assembled(),  # noqa: SLF001
-            tc._make_session(DiceHandling.AI_ROLLS),  # noqa: SLF001
-            wizard,
-            Dice(),
-            provider=tc._FakeProvider(  # noqa: SLF001
-                [
-                    tc._contest(wizard, shadow).model_dump(  # noqa: SLF001
-                        mode="json", exclude_none=True
-                    )
-                ]
-            ),
-            story_id=tc._STORY_ID,  # noqa: SLF001
-            originating_turn_id=tc._TURN_ID,  # noqa: SLF001
-            sequences=True,
-        )
+    class Dice:
+        def __init__(self) -> None:
+            self.rolled: list[str] = []
 
-    if die is None:
-        with pytest.raises(AdjudicationRefusal) as refused:
-            turn()
-        assert refused.value.kind is RefusalKind.MISSING_STATE and rolled == []
-        return
-    turn()
-    assert rolled == ["1d20", die]
+        def roll(self, expression: str) -> DiceResult:
+            self.rolled.append(expression)
+            face = 1 if expression == "1d2" else 10
+            faces = (face,) * int(expression.partition("d")[0])
+            return DiceResult(expression=expression, raw_rolls=faces, chosen=face)
+
+    first, records = Dice(), []  # type: ignore[var-annotated]
+    prepared = service.prepare_turn(tc._STORY_ID, wizard, proposals)  # noqa: SLF001
+    service.resolve_turn(prepared, False, first, records)  # type: ignore[arg-type]
+    assert first.rolled == ["1d2", "1d20", "2d20kl1", "1d20", "2d20kl1"]
+
+    # Resumed with the first contest already resolved: only the second rolls.
+    resumed, held = Dice(), records[:1]
+    prepared = service.prepare_turn(tc._STORY_ID, wizard, proposals)  # noqa: SLF001
+    service.resolve_turn(prepared, False, resumed, held)  # type: ignore[arg-type]
+    assert resumed.rolled == ["1d20", "2d20kl1"]
+    assert held[0] == records[0]
+    (found,) = held[1].sunlight
+    assert (found.in_sunlight, found.decided) == (True, "coin")

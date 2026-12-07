@@ -26,7 +26,14 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 from afterworlds.models.enums import (
     ActionResolutionStatus,
@@ -299,9 +306,11 @@ class TokenBinding(BaseModel):
 
 
 class SunlightCall(BaseModel):
-    """The GameMaster's determination of whether combatants are in sunlight
-    as they enter a fight (CRD Issue 15d, Owner ruling of 2026-12-06):
-    ``subjects`` are the combatants who share one position and time, and
+    """The GameMaster's determination of whether creatures are in sunlight
+    where and when they roll: as they enter a fight (``encounter.sunlight``)
+    or as they make a later saving throw or contest check (a proposal's own
+    ``sunlight``) (CRD Issue 15d, Owner ruling of 2026-12-06):
+    ``subjects`` are the creatures who share one position and time, and
     ``exposure`` what the established conditions there say (location,
     shelter, time of day, active spell effects): ``sunlight``, ``none``,
     ``ambiguous`` when they leave it entirely open (code then flips one fair
@@ -512,6 +521,17 @@ class RollProposal(BaseModel):
     creature_move: CreatureMoveSelection | None = None
     #: The selections of a ``ready`` (issue #211 M2c).
     ready: ReadySelection | None = None
+    #: CRD Issue 15d (Owner ruling of 2026-12-06): for an operation other
+    #: than an entry, the GameMaster's determination, for where and when this
+    #: roll is made, of each creature whose saving throw or contest check in
+    #: it turns on sunlight. Never the entry finding read back: conditions
+    #: are determined for the roll, and reassessed when they changed.
+    sunlight: tuple[SunlightCall, ...] = ()
+
+    @field_validator("sunlight", mode="before")
+    @classmethod
+    def _no_calls(cls, value: object) -> object:
+        return () if value is None else value
 
 
 class AdjudicationProposalOutput(BaseModel):
@@ -823,6 +843,12 @@ class ResolvedAdjudicationRecord(BaseModel):
     #: charge reads only the route after it. Replayed and committed with
     #: the Turn as an ``attacked`` event.
     route_spent: SubjectRef | None = None
+    #: The sunlight findings this roll's own determination settled (CRD Issue
+    #: 15d): a later save or contest check, never an entry (whose findings
+    #: are on its ``encounter_event``). In a tracked fight they replace the
+    #: encounter's findings, replayed and committed with the Turn as a
+    #: ``sunlight`` event.
+    sunlight: tuple[SunlightFound, ...] = ()
 
 
 # ---------------------------------------------------------------------------

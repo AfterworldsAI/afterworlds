@@ -5653,6 +5653,13 @@ class OrchestratorService:
                     document, SubjectReference(kind=by.kind, subject_id=by.subject_id)
                 )
                 edges.append(step)
+            if record.sunlight and document.encounter is not None:
+                # CRD Issue 15d: a later roll's own sunlight determination
+                # replaces the encounter's finding for the next roll to reuse.
+                document, event = coordination.reassess(
+                    document, encounters.findings(record.sunlight)
+                )
+                edges.append(event)
             if record.encounter_event is not None:
                 document, event = encounters.apply(document, record.encounter_event)
                 edges.append(event)

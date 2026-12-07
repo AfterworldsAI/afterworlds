@@ -60,6 +60,8 @@ Run through the real adapters on both recorded files, for the three templates:
 | Vampire saving throw | refused (`unsupported_capability`) | unchanged |
 | Vampire Spawn saving throw | rolls | unchanged (its fact covers attack rolls and ability checks only) |
 | Being attacked | rolls | unchanged |
+
+**Follow-up (review remediation, later rolls).** The outcomes above stand at the consumers measured. What supplies the exposure changed: a saving throw or contest check now takes the GameMaster's determination carried by its own operation (`RollProposal.sunlight`), made for where and when the roll happens, and never the entry finding read back. The `no_finding` rows are an operation with no determination; the adjudication pass obtains one before the Turn is prepared, in a tracked fight or out of one, so play no longer refuses there. The matrix was rerun on that change: 19 refusal `detail` strings moved (the wording of the same `missing_state` refusal), no outcome moved. See `docs/architecture/issue-15d-srd-playability.md`, "Sunlight at later rolls".
 | Own attacks | not on the roster | unchanged |
 
 The bold cell is the one place a roll that was made is now refused. It was a wrong roll before (sunlight ignored). The finding comes from the tracked encounter; see `docs/architecture/issue-15d-srd-playability.md`, "Sunlight at combat entry" and Owner item 7.

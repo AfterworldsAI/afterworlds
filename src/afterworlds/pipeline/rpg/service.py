@@ -36,7 +36,7 @@ import json
 from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
@@ -67,6 +67,7 @@ from afterworlds.models.rpg import (
     RollProposal,
     SubjectRef,
     SunlightCall,
+    SunlightFound,
     TurnUseRef,
     WeaponAttackSelection,
     WriterAdjudicationView,
@@ -85,6 +86,7 @@ from afterworlds.pipeline.provider._models import (
 )
 from afterworlds.pipeline.rpg import (
     bystanders,
+    checks,
     committed,
     creature_attacks,
     creature_effects,
@@ -108,6 +110,7 @@ from afterworlds.pipeline.rpg.config import (
     ADJUDICATION_MAX_TOKENS,
     AdjudicationConfig,
 )
+from afterworlds.pipeline.rpg.defense import turns_on_sunlight
 from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, RollRequest
 from afterworlds.pipeline.rpg.dice import decide as dice_decide
 from afterworlds.pipeline.rpg.dice import request as dice_request
@@ -130,6 +133,7 @@ from afterworlds.services.dnd5e_state.coordination import (
     apply_edge,
     attacked,
     ready,
+    reassess,
     record_move,
     route_of,
     spent_ft,
@@ -394,6 +398,34 @@ def _move_ref(plan: CreatureMovePlan, aware_of: tuple[str, ...]) -> CreatureMove
         doors_opened=0 if plan.pause is None else plan.pause.doors_opened,
         entry=plan.entry,
         entered=tuple(t.token_id for t in plan.entered),
+    )
+
+
+def _enters_lit(
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> Callable[[SubjectRef], bool]:
+    """Whether a combatant's Initiative turns on sunlight, among *subjects*."""
+    contexts = checks.initiative_contexts()
+    return lambda ref: turns_on_sunlight(
+        subjects.get((ref.kind, str(ref.subject_id))), contexts
+    )
+
+
+def _determined(
+    record: ResolvedAdjudicationRecord, found: tuple[SunlightFound, ...]
+) -> ResolvedAdjudicationRecord:
+    """*record* with the sunlight findings its roll's determination settled
+    (CRD Issue 15d), each with its basis and whether the coin decided it, on
+    the record and in its audit provenance: backend only."""
+    if not found:
+        return record
+    provenance = json.loads(record.modifiers_json)
+    provenance["sunlight"] = [f.model_dump(mode="json") for f in found]
+    return record.model_copy(
+        update={
+            "sunlight": found,
+            "modifiers_json": json.dumps(provenance, sort_keys=True),
+        }
     )
 
 
@@ -1729,90 +1761,120 @@ class RpgAdjudicationPassService:
         provider: ProviderAdapter,
         usage: AdjudicationPassResult,
     ) -> tuple[list[RollProposal], AdjudicationPassResult]:
-        """*proposals* with every ``start_encounter`` / ``join_encounter``
-        holding a sunlight call for each combatant whose roll turns on it
-        (CRD Issue 15d, Owner ruling of 2026-12-06), and *usage* with what
-        obtaining them cost.
+        """*proposals* with a sunlight call for every creature whose roll in
+        them turns on sunlight (CRD Issue 15d, Owner ruling of 2026-12-06),
+        and *usage* with what obtaining them cost: each combatant of a
+        ``start_encounter`` / ``join_encounter`` (``encounter.sunlight``),
+        and each creature that makes a saving throw or a contest check in
+        any other operation (its own ``sunlight``), determined for where and
+        when that roll is made, in a tracked fight or out of one.
 
         The GameMaster's proposal should carry each call. For those it left
         out (or called ``established`` with no finding recorded to reuse),
         the GameMaster is asked once, on the same context it just read (the
         scene and the encounter's recorded findings included), for those
-        combatants alone. A usable answer is taken; whoever it still leaves
-        out, or calls ambiguous, is settled by the entry's fair hidden coin.
-        One extra provider call at most, never a loop, and the Sojourner is
-        never asked. The completed calls are part of the proposals, so a
-        sequence that pauses this Turn resumes on them: no second question
-        and no new coin."""
-        entries = [
-            i
-            for i, p in enumerate(proposals)
-            if p.encounter is not None and p.operation in _ORDERING
-        ]
-        if not entries:
+        creatures alone. One extra provider call at most, never a loop, and
+        the Sojourner is never asked. An answer that says ``ambiguous`` is
+        settled by the roll's fair hidden coin; one that is absent,
+        malformed or still leaves a creature out is the pass's typed
+        failure, as for the proposal call, and never a coin. The completed
+        calls are part of the proposals, so a sequence that pauses this Turn
+        resumes on them: no second question and no new coin."""
+        if not any(
+            p.encounter is not None
+            or p.contest is not None
+            or p.creature_save_effect is not None
+            or p.creature_attack is not None
+            or p.weapon_attack is not None
+            for p in proposals
+        ):
             return proposals, usage
+        subjects = self._load_subjects(story_id, sheet, proposals)
         stored = (
             self._coordination_loader(story_id)
             if self._coordination_loader is not None
             else None
         )
         encounter = stored.document.encounter if stored is not None else None
-        recorded = tuple(f.subject for f in (encounter.sunlight if encounter else ()))
+        standing = (
+            None if encounter is None else [f.subject for f in encounter.sunlight]
+        )
         entering = encounters.newcomers(proposals)
 
-        def bearing(ref: SubjectRef) -> bool:
-            if ref.kind != "creature":
-                return False
-            new = entering.get((ref.kind, str(ref.subject_id)))
-            if new is not None:
-                index, template = sheet.index, new.template
-            else:
-                if self._subject_loader is None:
-                    return False
-                try:
-                    subject = self._subject_loader(story_id, ref)
-                except Exception:  # noqa: BLE001  (the preflight refuses it)
-                    return False
-                if not isinstance(subject, TurnCreature):
-                    return False
-                index = subject.index
-                template = subject.stored.state.template_record_key
-            return index is not None and encounters.sunlight_bearing(index, template)
+        def needing(
+            at: int, given: list[RollProposal]
+        ) -> tuple[
+            tuple[SunlightCall, ...], list[SubjectRef], frozenset[tuple[str, str]]
+        ]:
+            """Proposal *at*'s calls, the creatures that need one, and the
+            findings an ``established`` call there may name."""
+            proposal = given[at]
+            selection = proposal.encounter
+            if selection is not None and proposal.operation in _ORDERING:
+                bearing = _enters_lit(subjects)
+                return (
+                    selection.sunlight,
+                    [ref for ref in selection.combatants if bearing(ref)],
+                    frozenset((r.kind, str(r.subject_id)) for r in standing or ()),
+                )
+            recorded = encounters.recorded_before(
+                given, standing, _enters_lit(subjects)
+            )
+            return (
+                proposal.sunlight,
+                self._adapter.sunlight_rollers(proposal, sheet, subjects)[1],
+                recorded[at],
+            )
+
+        def carrying(
+            proposal: RollProposal, calls: tuple[SunlightCall, ...]
+        ) -> RollProposal:
+            selection = proposal.encounter
+            if selection is not None and proposal.operation in _ORDERING:
+                return proposal.model_copy(
+                    update={
+                        "encounter": selection.model_copy(update={"sunlight": calls})
+                    }
+                )
+            return proposal.model_copy(update={"sunlight": calls})
 
         missing: dict[int, tuple[SubjectRef, ...]] = {}
         out = list(proposals)
-        for i in entries:
-            selection = out[i].encounter
-            assert selection is not None
-            selection, left = encounters.undetermined(selection, bearing, recorded)
+        for i in range(len(out)):
+            calls, need, recorded = needing(i, out)
+            kept, left = encounters.undetermined(calls, need, recorded)
             if left:
                 missing[i] = left
-                out[i] = out[i].model_copy(update={"encounter": selection})
+                out[i] = carrying(out[i], kept)
         if not missing:
             return proposals, usage
         asked = [
             {
                 "subject": ref.model_dump(mode="json"),
+                "roll": out[i].check_label,
+                "operation": out[i].operation,
                 **(
                     {"name": new.name, "stat_block": new.template}
                     if (new := entering.get((ref.kind, str(ref.subject_id))))
                     else {}
                 ),
             }
-            for left in missing.values()
+            for i, left in missing.items()
             for ref in left
         ]
         answered, usage = self._ask_sunlight(request, provider, asked, usage)
         for i, left in missing.items():
-            selection = out[i].encounter
-            assert selection is not None
-            out[i] = out[i].model_copy(
-                update={
-                    "encounter": encounters.determined(
-                        selection, left, answered, recorded
-                    )
-                }
-            )
+            calls, _, recorded = needing(i, out)
+            calls, still = encounters.determined(calls, left, answered, recorded)
+            if still:
+                # A technical failure of the clarification, not an ambiguity
+                # of the scene: no coin stands in for it.
+                raise AdjudicationPassError(
+                    "Sunlight clarification left "
+                    f"{still[0].kind} {still[0].subject_id} without a usable "
+                    "determination"
+                )
+            out[i] = carrying(out[i], calls)
         return out, usage
 
     @staticmethod
@@ -1822,28 +1884,30 @@ class RpgAdjudicationPassService:
         asked: list[dict[str, Any]],
         usage: AdjudicationPassResult,
     ) -> tuple[list[SunlightCall], AdjudicationPassResult]:
-        """The GameMaster's one clarification of *asked* combatants' sunlight
-        exposure: its well-formed calls (an absent, mistyped or ill-formed
-        answer yields none, and the caller's coin settles it), and *usage*
-        with this call's tokens and latency added, so it is settled with the
-        pass. A provider failure or refusal is the pass's typed failure, as
-        for the proposal call."""
+        """The GameMaster's one clarification of *asked* creatures' sunlight
+        exposure: its calls, and *usage* with this call's tokens and latency
+        added, so it is settled with the pass. A provider failure or refusal,
+        a missing tool block and an ill-formed answer are each the pass's
+        typed failure, as for the proposal call: a technical failure is
+        never read as an ambiguous scene."""
         clarification = request.model_copy(
             update={
                 "rendered_blocks": [
                     *request.rendered_blocks,
                     RenderedBlock(
                         text=(
-                            "[Sunlight clarification] Your proposal enters these "
-                            "combatants into the fight, and their stat blocks roll "
+                            "[Sunlight clarification] Your proposal has these "
+                            "creatures enter the fight, save or contest (the "
+                            "roll is named with each), and their stat blocks roll "
                             "worse in sunlight, but it did not say whether each is "
-                            "in sunlight where and when it enters:\n"
+                            "in sunlight where and when it makes that roll:\n"
                             f"{json.dumps(asked, sort_keys=True)}\n"
                             "Determine it now from the conditions already "
                             "established (location, shelter, time of day, weather, "
                             "active spell effects, and the scene's recorded "
-                            "encounter.sunlight findings), as the Sunlight at combat "
-                            "entry rules say, naming each combatant by the "
+                            "encounter.sunlight findings, which hold only while "
+                            "nothing relevant has changed), as the Sunlight "
+                            "rules say, naming each creature by the "
                             "subject given here. Use ambiguous only when those "
                             "conditions leave it entirely open; the engine then "
                             "flips a fair coin. Do not ask the Sojourner."
@@ -1884,21 +1948,26 @@ class RpgAdjudicationPassService:
                 ),
             }
         )
-        calls: list[SunlightCall] = []
-        for part in result.content_parts:
-            if (
-                not isinstance(part, ProviderToolCallPart)
-                or part.tool_name != DETERMINE_SUNLIGHT_TOOL_NAME
-            ):
-                continue
-            answer = part.tool_input.get("sunlight")
-            for raw in answer if isinstance(answer, list) else ():
-                try:
-                    calls.append(SunlightCall.model_validate(raw))
-                except ValueError:
-                    continue
-            break
-        return calls, usage
+        part = next(
+            (
+                part
+                for part in result.content_parts
+                if isinstance(part, ProviderToolCallPart)
+                and part.tool_name == DETERMINE_SUNLIGHT_TOOL_NAME
+            ),
+            None,
+        )
+        if part is None:
+            raise AdjudicationPassError("Sunlight clarification missing tool-use block")
+        answer = part.tool_input.get("sunlight")
+        try:
+            if not isinstance(answer, list):
+                raise ValueError("sunlight is not a list")
+            return [SunlightCall.model_validate(raw) for raw in answer], usage
+        except ValueError as exc:
+            raise AdjudicationPassError(
+                f"Sunlight clarification failed schema validation: {exc}"
+            ) from exc
 
     def _interrupted(
         self,
@@ -2045,13 +2114,15 @@ class RpgAdjudicationPassService:
             discovery = (story_id, self._discovery_reader(story_id))
         self._load_bounded(story_id, sheet, proposals, subjects)
         standing = coordination.document.encounter if coordination else None
-        for finding in standing.sunlight if standing is not None else ():
-            # CRD Issue 15d: a creature's own rolls that turn on sunlight read
-            # the finding its entry into this fight settled.
-            at = (finding.subject.kind, str(finding.subject.subject_id))
-            lit = subjects.get(at)
-            if isinstance(lit, TurnCreature):
-                subjects[at] = replace(lit, in_sunlight=finding.in_sunlight)
+        # CRD Issue 15d: no roll reads the encounter's sunlight finding
+        # unasked. Each operation carries the GameMaster's determination for
+        # where and when its roll is made; these are the findings an
+        # ``established`` call may name at each.
+        recorded = encounters.recorded_before(
+            proposals,
+            None if standing is None else [f.subject for f in standing.sunlight],
+            _enters_lit(subjects),
+        )
         # Contract G1: every actor-turn edge is a legal transition, checked in
         # order before any die is rolled.
         openers = self._multiattacks(proposals, subjects)
@@ -2169,6 +2240,17 @@ class RpgAdjudicationPassService:
                 # it: code checked its distance at the interruption point.
                 target = proposal.weapon_attack.target
                 spatial = spatial - {(target.kind, str(target.subject_id))}
+            rollers, needing = self._adapter.sunlight_rollers(proposal, sheet, subjects)
+            encounters.check_roll(
+                proposal.sunlight, rollers, needing, recorded[delivered + offset]
+            )
+            exposure: dict[tuple[str, str], bool] = {
+                (ref.kind, str(ref.subject_id)): call.exposure != "none"
+                for call in proposal.sunlight
+                for ref in call.subjects
+            }
+            # Where a creature stands is what its sunlight call was made on.
+            spatial |= exposure.keys()
             stale = moved & spatial
             if stale:
                 raise AdjudicationRefusal(
@@ -2186,6 +2268,9 @@ class RpgAdjudicationPassService:
                 # judged on the planned route, so they need a later Turn.
                 moved.add(("creature", str(plan.mover.subject_id)))
             view, view_subjects = with_possible(sheet, subjects, possible)
+            # Dice-free: whether it is in sunlight changes no refusal, so an
+            # ``ambiguous`` or ``established`` call stands in as exposed here.
+            view_subjects = encounters.lit(view_subjects, exposure)
             try:
                 self._adapter.require_supported(proposal, view, view_subjects)
             except AdjudicationRefusal:
@@ -2417,6 +2502,12 @@ class RpgAdjudicationPassService:
                         subject_id=record.route_spent.subject_id,
                     ),
                 )
+            if (
+                record.sunlight
+                and document is not None
+                and document.encounter is not None
+            ):
+                document, _ = reassess(document, encounters.findings(record.sunlight))
             if record.encounter_event is not None and document is not None:
                 document, _ = encounters.apply(document, record.encounter_event)
             if record.readied is not None and document is not None:
@@ -2627,16 +2718,33 @@ class RpgAdjudicationPassService:
         scope = operation(index, hidden) if operation is not None else nullcontext()
         try:
             with scope:
+                # CRD Issue 15d: this roll's own sunlight determination, any
+                # coin drawn before its dice, applied to this operation alone.
+                found = encounters.settle_roll(
+                    proposal.sunlight,
+                    (
+                        document.encounter.sunlight
+                        if document is not None and document.encounter is not None
+                        else ()
+                    ),
+                    counted,
+                )
                 resolved = self._adapter.resolve_roll(
                     proposal,
                     current,
                     None,
                     counted,
                     gm_cheating,
-                    current_subjects,
+                    encounters.lit(
+                        current_subjects,
+                        {
+                            (f.subject.kind, str(f.subject.subject_id)): f.in_sunlight
+                            for f in found
+                        },
+                    ),
                     document,
                 )
-            return resolved, False
+            return _determined(resolved, found), False
         except PlayerInputRequired:
             raise
         except AdjudicationRefusal as exc:

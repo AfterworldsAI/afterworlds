@@ -10,11 +10,13 @@ a player or Writer surface.
 
 A proposal that leaves the determination out is not refused: the GameMaster
 is asked once more for it (``determine_sunlight``), a decisive answer or an
-existing finding is taken, and anything still open is settled by the same
-hidden coin, with no further model call, no player prompt and no new die on
-resume. On the recorded C12 successor a Shadow's typed Sunlight Weakness
-governs its Initiative; its later checks and saves read the finding
-(``test_sunlight_determination.py``, through ``adjudicate``).
+existing finding is taken, and an answer of ``ambiguous`` is settled by the
+same hidden coin, with no further model call, no player prompt and no new die
+on resume. An absent, malformed or incomplete answer fails the Turn like any
+adjudication failure and is never a coin. On the recorded C12 successor a
+Shadow's typed Sunlight Weakness governs its Initiative; its later checks
+and saves are determined for themselves
+(``test_sunlight_at_roll_sequences.py``, ``test_sunlight_at_roll.py``).
 The per-profile cases are ``tests/pipeline/rpg/test_sunlight_at_entry.py``
 and ``tests/pipeline/rpg/test_sunlight_determination.py``.
 """
@@ -325,7 +327,7 @@ def test_an_omitted_determination_is_obtained_from_the_gamemaster(
         None,  # nothing usable
         "it is hard to say",  # not calls at all
         [{"subjects": "everyone", "exposure": "bright"}],  # ill-formed
-        lambda request: [_call(_asked(request), "ambiguous")],  # still open
+        [],  # well-formed, and leaves the Kobold out
         lambda request: [  # an 'established' with no finding to reuse
             {
                 "subjects": _asked(request),
@@ -335,11 +337,14 @@ def test_an_omitted_determination_is_obtained_from_the_gamemaster(
             }
         ],
     ],
-    ids=["nothing", "prose", "ill-formed", "ambiguous", "nothing-established"],
+    ids=["nothing", "prose", "ill-formed", "left-out", "nothing-established"],
 )
-def test_continued_ambiguity_is_settled_by_one_hidden_coin_and_play_continues(
+def test_a_failed_clarification_fails_the_turn_and_is_not_settled_by_a_coin(
     client: TestClient, gm: GM, monkeypatch: pytest.MonkeyPatch, answer: Any
 ) -> None:
+    """A technical failure of the clarification is the adjudication pass's
+    ordinary failure: nothing is rolled, flipped, tracked or logged, and no
+    ambiguity of the scene is inferred from a bad answer."""
     story = _rpg_story(client, dice=DiceHandling.PLAYER_ROLLS)
     hero = _sheet(client, story)
     _mapped(client, story, hero)
@@ -348,6 +353,28 @@ def test_continued_ambiguity_is_settled_by_one_hidden_coin_and_play_continues(
     refs = [snik["subject"], _ref(hero, "character")]
     gm.append([_entry("start_encounter", refs, refs, (snik,))])  # no call
     CLARIFIED.append(answer)
+    before = len(REQUESTS)
+    body = _turn(client, story, "I step through the gate as a kobold yelps.")
+    assert body["disposition"] != "delivered", body
+    # Asked once, never a loop.
+    assert _gm_calls(before) == [PROPOSAL, CLARIFICATION]
+    assert rolled == [] and _creatures(client, story) == []
+    assert _coordination(client, story).encounter is None
+    with client.app.state.session_factory() as s:
+        assert coordination.logged(s, UUID(story)) == []
+
+
+def test_an_answered_ambiguity_is_settled_by_one_hidden_coin_and_play_continues(
+    client: TestClient, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    story = _rpg_story(client, dice=DiceHandling.PLAYER_ROLLS)
+    hero = _sheet(client, story)
+    _mapped(client, story, hero)
+    rolled = _dice(monkeypatch, coin=2)
+    snik = _new("Snik", KOBOLD)
+    refs = [snik["subject"], _ref(hero, "character")]
+    gm.append([_entry("start_encounter", refs, refs, (snik,))])  # no call
+    CLARIFIED.append(lambda request: [_call(_asked(request), "ambiguous")])
     before = len(REQUESTS)
     body = _turn(client, story, "I step through the gate as a kobold yelps.")
     assert body["disposition"] == "delivered", body["pipeline_error_summary"]

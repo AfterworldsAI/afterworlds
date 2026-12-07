@@ -212,8 +212,8 @@ def _creature(
             if sunlight_disadvantage(
                 fact, (RollContext.ABILITY_CHECK, RollContext.D20_TEST)
             ):
-                # CRD Issue 15d: settled by the finding of the creature's
-                # entry into the tracked fight, or refused without one.
+                # CRD Issue 15d: settled by the determination made for this
+                # check, or refused without one.
                 where = f"{template}/{fact.entry}"
                 if in_sunlight(creature, where):
                     sunlit.append(where)

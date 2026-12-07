@@ -115,8 +115,8 @@ def facts_of(
 
 def only_in_sunlight(when: ContributorPredicate | None) -> bool:
     """Whether *when* is the stated "while in sunlight" and nothing else: the
-    one stated circumstance code settles, from the sunlight finding of the
-    creature's entry into the fight (CRD Issue 15d)."""
+    one stated circumstance code settles, from the sunlight determination
+    made for the roll (CRD Issue 15d)."""
     return (
         when is not None
         and when.stated is ContributorStated.SUBJECT_IN_SUNLIGHT
@@ -154,17 +154,28 @@ def sunlight_disadvantage(fact: object, contexts: Collection[RollContext]) -> bo
     )
 
 
+def turns_on_sunlight(subject: object, contexts: Collection[RollContext]) -> bool:
+    """Whether *subject* is a creature whose own rolls in *contexts* its stat
+    block gives Disadvantage "while in sunlight", so that such a roll needs
+    its exposure determined."""
+    if not isinstance(subject, TurnCreature) or subject.index is None:
+        return False
+    key = subject.stored.state.template_record_key
+    return any(
+        sunlight_disadvantage(fact, contexts) for fact in facts_of(subject.index, key)
+    )
+
+
 def in_sunlight(creature: TurnCreature, where: str) -> bool:
-    """The sunlight finding the Turn read for *creature* (the GameMaster's
-    determination at its entry into the tracked fight, or its coin), or a
-    typed refusal when none is recorded: *where* is never applied or skipped
-    on a guess."""
+    """The sunlight determination made for *creature* in the operation being
+    resolved (the GameMaster's, for where and when the roll is made, or its
+    coin), or a typed refusal when the operation carries none: *where* is
+    never applied or skipped on a guess, or on an earlier finding."""
     if creature.in_sunlight is None:
         raise _refuse(
             RefusalKind.MISSING_STATE,
-            f"{where} applies while the creature is in sunlight, and no sunlight "
-            "finding is recorded for it: its exposure is determined when it "
-            "enters a tracked fight (start_encounter or join_encounter)",
+            f"{where} applies while the creature is in sunlight, and this "
+            "operation carries no sunlight determination for it",
         )
     return creature.in_sunlight
 

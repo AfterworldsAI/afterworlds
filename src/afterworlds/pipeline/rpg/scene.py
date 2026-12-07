@@ -200,8 +200,9 @@ def _encounter(coordination: TurnCoordination | None) -> dict[str, Any] | None:
     if encounter.readied:
         out["readied"] = [r.model_dump(mode="json") for r in encounter.readied]
     if encounter.sunlight:
-        # CRD Issue 15d: each sunlight finding an entry settled, for a later
-        # arrival in the same circumstances to name (``established``).
+        # CRD Issue 15d: each sunlight finding an entry or a later roll
+        # settled, for a roll in the same circumstances to name
+        # (``established``).
         out["sunlight"] = [f.model_dump(mode="json") for f in encounter.sunlight]
     return out
 

@@ -407,7 +407,7 @@ sunlight where and when it enters, from the conditions already established
 block's typed consequence by the ordinary Advantage/Disadvantage rules. The
 Sojourner is never asked.
 
-* `encounter.sunlight` (prompt contract v21, tool schema) carries one call
+* `encounter.sunlight` (prompt contract v22, tool schema) carries one call
   per shared position: `subjects`, `exposure` (`sunlight`, `none`,
   `ambiguous`, `established` with `same_as`) and `basis`. The scene lists the
   eight stat blocks that need a call (`sunlight_stat_blocks`) and the
@@ -425,16 +425,20 @@ Sojourner is never asked.
   asked once, on the request it has just read (same stable prefix, scene and
   recorded findings) plus a `[Sunlight clarification]` block naming those
   combatants, through the forced `determine_sunlight` tool. A well-formed
-  answer for a still-missing combatant is taken (`sunlight`, `none`, or
-  `established` naming a recorded finding). Whoever it still leaves out, or
-  calls `ambiguous`, gets a code-authored `ambiguous` call of its own and so
-  the coin below. One extra provider call at most, never a loop; the
-  Sojourner is not asked. Its tokens and latency are added to the pass's
-  usage. A provider failure or refusal on that call is the pass's typed
-  failure, as on the proposal call, not a coin. The completed calls are part
-  of the proposal the sequence stores, so a resume asks nothing and flips
-  nothing. The pure layer still refuses a call-less entry
-  (`invalid_selection`) as a backstop for callers that bypass the service.
+  answer for a still-missing combatant is taken (`sunlight`, `none`,
+  `ambiguous`, or `established` naming a recorded finding). One extra
+  provider call at most, never a loop; the Sojourner is not asked. Its
+  tokens and latency are added to the pass's usage. **Only the GameMaster's
+  own `ambiguous` reaches the coin below.** A provider failure or refusal on
+  that call, a missing tool block, an answer that is not well-formed calls,
+  or one that still leaves an asked combatant without a usable call is the
+  pass's typed failure (`AdjudicationPassError`, or the provider refusal),
+  handled like a failure of the proposal call: nothing is rolled, flipped or
+  written, and no ambiguity of the scene is inferred from a bad answer. The
+  completed calls are part of the proposal the sequence stores, so a resume
+  asks nothing and flips nothing. The pure layer still refuses a call-less
+  entry (`invalid_selection`) as a backstop for callers that bypass the
+  service.
 * **Ambiguous.** Code flips one fair coin per call (`1d2`, 1 is sunlight) on
   the dice rails, before any Initiative die: `RollPurpose.DETERMINATION`,
   always hidden, the creature's and never the Sojourner's. Combatants in one
@@ -443,7 +447,8 @@ Sojourner is never asked.
   `coin`, `basis`) is on the record's event, in the `start_encounter` / `join`
   edge payload (so `coordination.replay` rebuilds it), on
   `Encounter.sunlight` (latest per combatant) and in the audit provenance
-  with each coin. A Turn resumed after the Sojourner's own die serves the
+  with each coin. A later roll's determination is kept the same way (see
+  "Sunlight at later rolls"). A Turn resumed after the Sojourner's own die serves the
   accepted coin again (the sequence's die ledger), and a delivered Turn's
   finding is replayed from the event log. A Turn that never delivered wrote
   nothing, coin included, exactly like its Initiative dice (see "Retry
@@ -474,16 +479,75 @@ write-once rerun and selected: `review-15d-m1/recording-c12/` (file
 The interim list `SUNLIGHT_PROSE_BOUND` and the `sunlight_guarded` reading
 are removed.
 
-**Later rolls read the finding.** `prepare_turn` copies the tracked
-encounter's finding onto the creature (`TurnCreature.in_sunlight`). A typed
-Disadvantage whose only condition is `subject_in_sunlight` is then applied by
-`saves.py` (the Shadow's saving throws: D20 Tests) and `contests.py` (ability
-checks of all eight) when the finding says sunlight, and not applied when it
-says none. With no finding (the creature is in no tracked fight) the roll is
-refused before any die (`missing_state`), naming the missing finding. On C11
-those rolls ignored sunlight and rolled; that is the only regression-shaped
-change, measured in `review-15d-m1/recording-c12/recert/behaviour-matrix.json`
-and surfaced below.
+**Sunlight at later rolls (review remediation).** Review confirmed a defect
+family in the first delivery: a later saving throw or contest check read the
+boolean its creature's entry had recorded (`prepare_turn` copied
+`Encounter.sunlight` onto `TurnCreature.in_sunlight`), so a Shadow that
+entered at A1 in sunlight and moved to B1 in shade still saved with
+Disadvantage, and the same rolls outside a tracked fight were refused. The
+Owner's ruling asks for the conditions at the roll's actual position and
+time, reassessed when they change. Corrected at the contract:
+
+* **The call is on the roll.** `RollProposal.sunlight` carries the same
+  `SunlightCall` shape for an operation other than an entry: one call for
+  each creature that makes a saving throw (a save effect's target, the
+  target of a hit whose effect asks a save, a Topple's target) or a contest
+  check in that operation and whose stat block turns it on sunlight
+  (`D20RulesSystemAdapter.sunlight_rollers`). Nothing reads
+  `Encounter.sunlight` unasked; `prepare_turn` no longer copies it.
+* **Applied to that operation alone.** The preflight checks the calls
+  before any die (`encounters.check_roll`: each names a creature that rolls
+  there, once; every such creature has one; an `established` names a
+  recorded finding). `_resolve_one` settles them (`encounters.settle_roll`)
+  and hands the result to that operation's view of the creature only
+  (`encounters.lit`), so a second roll in the same Turn is determined for
+  itself. With no determination a roll still refuses (`missing_state`)
+  rather than roll on a guess; the pass prevents that case, below.
+* **Omission.** `_sunlight_determined` now covers these operations as well
+  as entries: the same single clarification, listing each creature with the
+  roll it is asked about, and the same failure split.
+* **Ambiguous.** One fair hidden coin per call (`RollPurpose.DETERMINATION`,
+  1 is sunlight), drawn inside the operation's scope before its own dice, so
+  it is a step of the sequence: a Turn paused for the Sojourner's die
+  resumes on the accepted coin, and an operation already resolved is folded
+  from its record and determined by nobody again.
+* **Reassessed, and reused when unchanged.** A fresh call is a
+  reassessment. In a tracked fight it replaces the encounter's finding for
+  that creature (`coordination.reassess`, a `sunlight` actor-turn event with
+  the findings in its payload; migration 0054; `coordination.replay`
+  rebuilds it). `established` reuses the latest finding, coin included, so
+  an unchanged exposure is not re-flipped; within a Turn it may name what an
+  earlier operation of that Turn is certain to settle
+  (`encounters.recorded_before`). Outside a tracked fight there is no
+  finding to name: each roll is determined afresh, and its determination is
+  kept in the roll's audit provenance (`modifiers_json`, `sunlight`) and on
+  its record.
+* **Changed circumstances are the GameMaster's reading.** Code compares no
+  position or time: #211 owns authoritative spatial state, and the scene has
+  no typed sunlight, shelter or time fact. The call is made in the live
+  context (the map, the scene, the recorded findings with their bases), and
+  the contract tells the GameMaster to use `established` only when nothing
+  relevant changed. One mechanical guard is reused, not invented: a sunlight
+  call is treated like the other stated spatial facts, so a call about a
+  creature that an earlier operation of the same Turn can move (a Push, a
+  creature move that stops short) is refused to a later Turn.
+* **History.** Delivered start and join events, their payloads and replay
+  are unchanged. Records and proposals gain a field that defaults to empty.
+
+**Sibling audit (defect family: a stated circumstance read from a cached
+value).** Trigger: the review finding above. Inspected every reader of
+`TurnCreature.in_sunlight` and of the `subject_in_sunlight` predicate.
+`saves._creature_trait` (all save paths: `creature_effects`,
+`creature_attacks` riders, `attacks` Topple) and `contests._creature`:
+**patched** (they read the operation's determination). Initiative
+(`encounters._exposed`, `_settle`): **already safe** (its own call at the
+entry). `lifecycle.prepare` (a death saving throw) reaches the predicate
+through `saves.refuse_contributors`: with no call path it now refuses
+(`missing_state`) for a sunlight-bearing creature, where a tracked fight's
+finding used to let it roll without applying the Disadvantage: **patched by
+the same change** (refusal; executing it is **out of scope**). The creature's
+own attack rolls (`attacks.py`, `stated` predicate): **already safe**
+(refused), executing them **out of scope**.
 
 **Identities.** Adapter `15b-d20-10` and manifest `15b-manifest-10` are
 unchanged: this unpublished branch introduced them, and no governing set or
@@ -497,29 +561,44 @@ no disposition moves). ADR-015b gains the `DETERMINATION` purpose note.
 profiles at both entry points: sunlight, none, coin heads and tails,
 undetermined; surprise; shared and separate coins; reuse, reassessment and
 replay; the coin's request), `tests/pipeline/rpg/test_sunlight_determination.py`
-(what counts as missing, which answers are taken, the leftover coin, usage,
-refusal; saves and contests from the finding on the recorded C12, and
-`prepare_turn` handing a tracked fight's finding to a contest),
+(what counts as missing, which answers are taken, who is left for the
+pass to fail, usage, a malformed answer; what an `established` call may name
+across a Turn; saves and contests from the roll's determination on the
+recorded C12; a contest through `adjudicate` after a move into shade, out of
+one, unchanged, outside any fight, and twice in one Turn; a resumed Turn
+folding a settled check), `tests/pipeline/rpg/test_sunlight_at_roll.py` (a
+Shadow's Topple save through `adjudicate`: moved into shade, unchanged
+exposure with its coin, no tracked fight, the omitted call, a valid
+`ambiguous` answer, seven failed clarifications with no die drawn),
+`tests/ingestion/mechanical/test_sunlight_at_roll_sequences.py` (through the
+orchestrator, the sequence and the event log, with S1 in memory: the
+reassessment logged and replayed and reused by the next Turn, one coin across
+a pause and resume, a failed clarification leaving nothing),
 `tests/ingestion/mechanical/test_sunlight_at_entry_on_published_release.py`
 (through `POST /api/stories/{id}/turns`: ordinary start and join in one
 GameMaster call; an omitted call recovered by a decisive answer at start and
-by an existing finding at join; five kinds of unusable answer settled by one
+by an existing finding at join; five kinds of unusable answer failing the
+Turn with nothing rolled or tracked; an answered ambiguity settled by one
 hidden coin with one clarification, a pause, and a resume that asks and
 throws nothing; findings in the event log and replay; nothing on a player or
 Writer surface; a Shadow's Initiative in and out of sunlight on the recorded
-C12). The contest that reads the finding is proved through `adjudicate` with
-S1 in memory, not through the HTTP API, whose published binding has no S1.
+C12). The later-roll cases run with S1 in memory, not through the HTTP API,
+whose published binding has no S1.
 
 **Boundaries.**
 
-* Findings live on the encounter and end with it. A later fight is a fresh
+* Standing findings live on the encounter and end with it. A later fight is a fresh
   determination; the earlier finding remains in the event log and audit.
 * Initiative, contests and saving throws are covered. These creatures' own
   attack rolls still refuse on the `stated` predicate (`attacks.py`),
   unchanged; none of the eight has a roster-admitted attack entry.
-* A finding is made at entry and is not reassessed when conditions change
-  mid-fight (a *Daylight* cast, a creature dragged outdoors); only a fresh
-  entry call replaces it.
+* A reassessment happens when a roll that turns on sunlight is made, not as
+  an operation of its own: a *Daylight* cast changes nothing until the next
+  such roll, whose call then says so.
+* A death saving throw by a sunlight-bearing creature refuses
+  (`missing_state`): no operation carries a determination for it.
+* Outside a tracked fight nothing holds a finding between Turns, so two
+  rolls there that the GameMaster each calls `ambiguous` are two coins.
 * The GameMaster is not shown the map's `indoors` flag or the world state's
   `time_of_day` in the mechanical scene; it reads location and time from the
   story context it already has.
@@ -577,25 +656,30 @@ S1 in memory, not through the HTTP API, whose published binding has no S1.
      determination before delivery, against the atomic-delivery rule (AC6).
      Alternatives: (a) as delivered; (b) persist the coin ahead of delivery.
   5. **A missing determination.** Resolved by the Owner's instruction of
-     6 December 2026: obtained automatically (one clarification, then the
-     hidden coin). Two consequences to confirm:
+     6 December 2026: obtained automatically (one clarification; the hidden
+     coin only for an answer of `ambiguous`; a failed or malformed
+     clarification fails the pass). Two consequences to confirm:
      (a) *A second GameMaster call.* The adjudication pass was single-call;
      an omission now costs one more call on the same request, billed with the
      pass. The alternative with no extra call is to flip at once on any
      omission, which gives the coin to scenes that were not ambiguous.
      (b) *Provider failure on that call* fails the pass (typed, visible), as
-     the proposal call does. The alternative is to fall back to the coin.
+     the proposal call does. Review remediation extends this to a malformed
+     or incomplete answer, which no longer falls back to the coin.
   6. **The interim list.** Resolved: removed with C12 recorded.
-  7. **Saves and contests outside a tracked fight.** With the facts typed,
-     the Shadow's saving throws and the eight's contest checks need a
-     finding. In a tracked fight they have one. Outside one they are refused
-     (`missing_state`) where C11 rolled without regard to sunlight.
-     Alternatives: (a) as delivered (no silent wrong roll; the GameMaster
-     starts the encounter first); (b) let those proposals carry their own
-     sunlight call and coin, which widens two more operation schemas.
-  8. **Conditions that change mid-fight.** The entry finding is reused for
-     the fight's later rolls. Alternatives: (a) as delivered; (b) a
-     reassessment operation the GameMaster can propose mid-fight.
+  7. **Saves and contests outside a tracked fight.** Resolved in review
+     remediation: those operations carry their own sunlight call and coin
+     (see "Sunlight at later rolls").
+  8. **Conditions that change mid-fight.** Resolved in review remediation:
+     each later roll is determined for itself, and a fresh call replaces
+     the finding.
+  9. **Whether `established` still holds (same boundary as item 2).** Code
+     accepts the GameMaster's statement that nothing relevant changed; it
+     cannot check it, and a mistaken `established` reuses a stale finding.
+     Alternatives: (a) as delivered; (b) drop `established` for later rolls
+     so every roll is determined afresh, at the cost that an unchanged,
+     genuinely ambiguous exposure is re-flipped on each roll; (c) a typed
+     scene fact code compares, which is #211 / world-state scope.
 * **Combat entry: identity across the story (decision needed only if wanted).**
   An individual's persistent identity is its creature instance. If the Owner
   wants a narrated individual tied to its Story Bible cast entry so that code,

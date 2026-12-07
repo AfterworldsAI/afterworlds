@@ -960,8 +960,9 @@ class InitiativeEntry(_Model):
 
 
 class SunlightFinding(_Model):
-    """Whether a combatant was in sunlight when it entered the fight (CRD
-    Issue 15d, Owner ruling of 2026-12-06), as the GameMaster determined it
+    """Whether a combatant was in sunlight when it entered the fight or, since,
+    when it last made a roll that turns on it (CRD Issue 15d, Owner ruling of
+    2026-12-06), as the GameMaster determined it
     for the combatant's position and time or, when that was entirely
     ambiguous, as a fair coin settled it (``decided``). ``basis`` is the
     GameMaster's stated ground, kept for consistent adjudication and replay;
@@ -1045,8 +1046,9 @@ class Encounter(_Model):
     on the map since it began its turn or last attacked (issue #211 M2c3,
     ADR-015b 15b-46): an attack whose extra effect turns on moving straight
     toward its target reads it. ``sunlight`` holds each combatant's sunlight
-    finding at entry, the latest per combatant (CRD Issue 15d): a later entry
-    in the same circumstances reuses it, coin included. Holds no Hit Points,
+    finding, the latest per combatant, from its entry or a later roll's
+    reassessment (CRD Issue 15d): a roll in the same circumstances names it
+    and reuses it, coin included; no roll reads it unasked. Holds no Hit Points,
     conditions or effects.
     """
 

@@ -69,12 +69,17 @@ conditions leave it entirely open the call says ``ambiguous`` and code flips
 one fair coin for it, a hidden die drawn before any Initiative die, so play
 continues without asking the Sojourner. A call the proposal leaves out is
 obtained by the adjudication pass before the entry is checked: the GameMaster
-is asked once more, and whoever is still open gets that same coin
-(:func:`undetermined`, :func:`determined`). The finding (its basis, and whether
+is asked once more (:func:`undetermined`, :func:`determined`); only its own
+``ambiguous`` gets that coin, and an answer that is unusable is the pass's
+failure, never a coin. The finding (its basis, and whether
 the coin decided it) is logged with the start or join event and kept on the
 encounter; a later arrival in the same circumstances names it
 (``established``) and it is reused, coin included, and a fresh call is a
-reassessment. A Turn resumed after the Sojourner's own die replays the
+reassessment. A creature's later saving throw or contest check never reads
+that finding unasked: its operation carries its own call for where and when
+the roll is made (:func:`check_roll`, :func:`settle_roll`, :func:`lit`),
+which in a tracked fight replaces the finding. A Turn resumed after the
+Sojourner's own die replays the
 accepted coin, and a delivered finding is rebuilt from the event log; a Turn
 that never delivered wrote nothing, its coin included, like its other dice.
 Generic light is not sunlight: nothing here reads a torch or a lit area.
@@ -90,7 +95,7 @@ start or join that also brings someone the party sees stays public.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID, uuid4, uuid5
@@ -126,6 +131,7 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import RollPurpose, RollVisibility
 from afterworlds.models.rpg import (
+    DiceResult,
     EncounterEvent,
     EncounterSelection,
     InitiativePlace,
@@ -189,7 +195,11 @@ __all__ = [
     "sunlight_bearing",
     "undetermined",
     "determined",
-    "UNDETERMINED_BASIS",
+    "recorded_before",
+    "check_roll",
+    "settle_roll",
+    "lit",
+    "findings",
 ]
 
 _JOIN = Operation.JOIN_ENCOUNTER.value
@@ -763,16 +773,7 @@ def _settle(
         if calls[at].exposure != "ambiguous":
             continue
         roller = next(ref for ref, called in prepared.sunlight if called == at)
-        flipped = request(
-            dice,
-            "1d2",
-            RollRequest(
-                purpose=RollPurpose.DETERMINATION,
-                roller=_key(roller),
-                label="Sunlight",
-                hidden=True,
-            ),
-        )
+        flipped = _coin(dice, roller)
         settled[at] = (flipped.chosen == 1, "coin", calls[at].basis)
         coins.append(
             {
@@ -810,71 +811,218 @@ def _settle(
     return groups, found, tuple(coins)
 
 
-#: The basis logged with a coin code flipped because no usable determination
-#: was obtained. Like every basis, it reaches no player or Writer surface.
-UNDETERMINED_BASIS = (
-    "no sunlight determination was obtained for this combatant, so the engine "
-    "settles it with a fair coin"
-)
+def _coin(dice: DiceService, roller: SubjectRef) -> DiceResult:
+    """The one fair coin of an ``ambiguous`` call (1 is in sunlight): hidden,
+    *roller*'s and never the Sojourner's."""
+    return request(
+        dice,
+        "1d2",
+        RollRequest(
+            purpose=RollPurpose.DETERMINATION,
+            roller=_key(roller),
+            label="Sunlight",
+            hidden=True,
+        ),
+    )
 
 
 def undetermined(
-    selection: EncounterSelection,
-    bearing: Callable[[SubjectRef], bool],
-    recorded: Iterable[SubjectReference] = (),
-) -> tuple[EncounterSelection, tuple[SubjectRef, ...]]:
-    """*selection* less each ``established`` call that names no finding among
-    *recorded*, and its combatants whose roll turns on sunlight (*bearing*)
-    that are then left without a call, in combatant order. Pure: the caller
-    obtains their determination (:func:`determined`)."""
-    known = set(recorded)
+    calls: tuple[SunlightCall, ...],
+    needing: Iterable[SubjectRef],
+    recorded: Collection[tuple[str, str]] = (),
+) -> tuple[tuple[SunlightCall, ...], tuple[SubjectRef, ...]]:
+    """*calls* less each ``established`` one that names no finding among
+    *recorded*, and those of *needing* (the creatures whose roll turns on
+    sunlight) then left without a call, in order. Pure: the caller obtains
+    their determination (:func:`determined`)."""
     kept = tuple(
-        call
-        for call in selection.sunlight
-        if call.same_as is None or _reference(call.same_as) in known
+        call for call in calls if call.same_as is None or _key(call.same_as) in recorded
     )
     called = {_key(ref) for call in kept for ref in call.subjects}
-    missing = tuple(
-        ref for ref in selection.combatants if _key(ref) not in called and bearing(ref)
-    )
+    missing = tuple(ref for ref in needing if _key(ref) not in called)
     if not missing:
-        # Nothing to recover: an unusable call on a combatant sunlight does
+        # Nothing to recover: an unusable call on a creature sunlight does
         # not bear on is left for the ordinary checks.
-        return selection, ()
-    return selection.model_copy(update={"sunlight": kept}), missing
+        return calls, ()
+    return kept, missing
 
 
 def determined(
-    selection: EncounterSelection,
+    calls: tuple[SunlightCall, ...],
     missing: tuple[SubjectRef, ...],
     answered: Iterable[SunlightCall],
-    recorded: Iterable[SubjectReference] = (),
-) -> EncounterSelection:
-    """*selection* with a sunlight call covering each of *missing* (Owner
-    ruling of 2026-12-06: an omitted determination is obtained, never left to
-    stop play). Each of *answered*, the GameMaster's clarification, is taken
-    when it names only combatants still missing, each once, and, if
-    ``established``, a finding among *recorded*. Whoever is still missing
-    gets an ``ambiguous`` call of its own, which the entry settles with one
-    fair hidden coin like any other. Pure: no die here, so a persisted
-    sequence carries the calls and a resumed Turn asks and flips nothing."""
+    recorded: Collection[tuple[str, str]] = (),
+) -> tuple[tuple[SunlightCall, ...], tuple[SubjectRef, ...]]:
+    """*calls* with each of *answered*, the GameMaster's clarification, that
+    covers creatures still *missing*, and whoever it leaves without a call
+    (Owner ruling of 2026-12-06: an omitted determination is obtained, never
+    left to stop play). An answer is taken when it names only creatures still
+    missing, each once, and, if ``established``, a finding among *recorded*.
+    Only the GameMaster's own ``ambiguous`` is settled by the coin: a
+    creature still left is a failed clarification, the caller's to fail, and
+    never an ambiguity inferred from a bad answer. Pure: no die here, so a
+    persisted sequence carries the calls and a resumed Turn asks and flips
+    nothing."""
     left = {_key(ref): ref for ref in missing}
-    known = set(recorded)
-    calls = list(selection.sunlight)
+    out = list(calls)
     for call in answered:
         keys = [_key(ref) for ref in call.subjects]
         if len(set(keys)) != len(keys) or not set(keys) <= left.keys():
             continue
-        if call.same_as is not None and _reference(call.same_as) not in known:
+        if call.same_as is not None and _key(call.same_as) not in recorded:
             continue
-        calls.append(call)
+        out.append(call)
         for key in keys:
             del left[key]
-    calls += [
-        SunlightCall(subjects=(ref,), exposure="ambiguous", basis=UNDETERMINED_BASIS)
-        for ref in left.values()
-    ]
-    return selection.model_copy(update={"sunlight": tuple(calls)})
+    return tuple(out), tuple(left.values())
+
+
+def _may_lapse(proposal: RollProposal) -> bool:
+    """Whether *proposal* may resolve without rolling (a trigger not reached,
+    a Cleave or follow-up not triggered), settling nothing."""
+    return (
+        proposal.reaction_to is not None
+        or (proposal.weapon_attack is not None and proposal.weapon_attack.cleave)
+        or (
+            proposal.creature_attack is not None and proposal.creature_attack.follows_up
+        )
+    )
+
+
+def recorded_before(
+    proposals: Sequence[RollProposal],
+    standing: Iterable[SubjectReference] | None,
+    bearing: Callable[[SubjectRef], bool],
+) -> list[frozenset[tuple[str, str]]]:
+    """For each of a Turn's *proposals*, the creatures whose sunlight finding
+    the tracked encounter is certain to record when that proposal resolves:
+    what an ``established`` call there may name. *standing* are those it
+    records as the Turn is read (``None``: no encounter is tracked). An
+    entry adds its called combatants whose Initiative turns on sunlight
+    (*bearing*), a later roll in a tracked fight those it calls; a start or
+    an end drops what came before. Pure and dice-free."""
+    known: set[tuple[str, str]] = {(r.kind, str(r.subject_id)) for r in standing or ()}
+    tracked = standing is not None
+    out: list[frozenset[tuple[str, str]]] = []
+    for proposal in proposals:
+        out.append(frozenset(known))
+        if proposal.operation == Operation.END_ENCOUNTER.value:
+            known.clear()
+            tracked = False
+        elif proposal.encounter is not None:
+            if proposal.operation != _JOIN:
+                known.clear()
+            tracked = True
+            known |= {
+                _key(ref)
+                for call in proposal.encounter.sunlight
+                for ref in call.subjects
+                if bearing(ref)
+            }
+        elif tracked and not _may_lapse(proposal):
+            known |= {_key(ref) for call in proposal.sunlight for ref in call.subjects}
+    return out
+
+
+def check_roll(
+    calls: tuple[SunlightCall, ...],
+    rollers: Collection[tuple[str, str]],
+    needing: Iterable[SubjectRef],
+    recorded: Collection[tuple[str, str]],
+) -> None:
+    """Check a later roll's own sunlight *calls* before any die, or refuse
+    (typed): each names creatures that save or contest in the operation
+    (*rollers*), each once; an ``established`` one names a finding among
+    *recorded*; and every creature whose roll turns on sunlight (*needing*)
+    has one."""
+    called: set[tuple[str, str]] = set()
+    for call in calls:
+        for ref in call.subjects:
+            if _key(ref) not in rollers or _key(ref) in called:
+                raise _refuse(
+                    RefusalKind.INVALID_SELECTION,
+                    "sunlight names a creature that makes a saving throw or a "
+                    "contest check in this operation, in one call",
+                )
+            called.add(_key(ref))
+        if call.same_as is not None and _key(call.same_as) not in recorded:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"the encounter records no sunlight finding for "
+                f"{call.same_as.kind} {call.same_as.subject_id}: determine the "
+                "exposure from the conditions established",
+            )
+    for ref in needing:
+        if _key(ref) not in called:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"creature {ref.subject_id} makes this roll differently in "
+                "sunlight: sunlight states whether it is in sunlight where and "
+                "when it makes it",
+            )
+
+
+def settle_roll(
+    calls: tuple[SunlightCall, ...],
+    known: tuple[SunlightFinding, ...],
+    dice: DiceService,
+) -> tuple[SunlightFound, ...]:
+    """A later roll's sunlight *calls* settled, a finding per creature named:
+    the GameMaster's determination for where and when the roll is made; one
+    fair hidden coin for each ``ambiguous`` call, drawn before the roll's
+    own dice; the tracked encounter's finding (*known*) for an
+    ``established`` one, coin included. Every refusal comes before the first
+    coin."""
+    recorded: dict[tuple[str, str], SunlightFinding] = {
+        (f.subject.kind, str(f.subject.subject_id)): f for f in known
+    }
+    settled: list[tuple[bool, str, str] | None] = []
+    for call in calls:
+        if call.same_as is not None:
+            prior = recorded.get(_key(call.same_as))
+            if prior is None:
+                raise _refuse(
+                    RefusalKind.INVALID_SELECTION,
+                    f"the encounter records no sunlight finding for "
+                    f"{call.same_as.kind} {call.same_as.subject_id}",
+                )
+            settled.append((prior.in_sunlight, prior.decided, prior.basis))
+        elif call.exposure == "ambiguous":
+            settled.append(None)
+        else:
+            settled.append((call.exposure == "sunlight", "gamemaster", call.basis))
+    found: list[SunlightFound] = []
+    for call, was in zip(calls, settled, strict=True):
+        if was is None:
+            was = (_coin(dice, call.subjects[0]).chosen == 1, "coin", call.basis)
+        found += [
+            SunlightFound.model_validate(
+                {
+                    "subject": ref,
+                    "in_sunlight": was[0],
+                    "decided": was[1],
+                    "basis": was[2],
+                }
+            )
+            for ref in call.subjects
+        ]
+    return tuple(found)
+
+
+def lit(
+    subjects: dict[tuple[str, str], TurnSubject],
+    exposure: Mapping[tuple[str, str], bool],
+) -> dict[tuple[str, str], TurnSubject]:
+    """*subjects* with each creature of *exposure* under that determination
+    (``TurnCreature.in_sunlight``), for the one operation it was made for."""
+    if not exposure:
+        return subjects
+    out = dict(subjects)
+    for key, value in exposure.items():
+        creature = out.get(key)
+        if isinstance(creature, TurnCreature):
+            out[key] = replace(creature, in_sunlight=value)
+    return out
 
 
 def _described(group: InitiativeGroup, certificate: Certificate) -> RollRequest:
@@ -1293,7 +1441,7 @@ def apply(
                 for p in event.order
             ),
             encounter_id=event.encounter_id,
-            sunlight=_findings(event),
+            sunlight=findings(event.sunlight),
         )
     if event.kind == "end":
         return end_encounter(document)
@@ -1304,13 +1452,14 @@ def apply(
                 InitiativeEntry(subject=_reference(p.subject), total=p.total)
                 for p in event.order
             ),
-            _findings(event),
+            findings(event.sunlight),
         )
     assert event.subject is not None
     return leave(document, _reference(event.subject))
 
 
-def _findings(event: EncounterEvent) -> tuple[SunlightFinding, ...]:
+def findings(found: Iterable[SunlightFound]) -> tuple[SunlightFinding, ...]:
+    """*found* as the coordination document records them."""
     return tuple(
         SunlightFinding(
             subject=_reference(f.subject),
@@ -1318,7 +1467,7 @@ def _findings(event: EncounterEvent) -> tuple[SunlightFinding, ...]:
             decided=f.decided,
             basis=f.basis,
         )
-        for f in event.sunlight
+        for f in found
     )
 
 

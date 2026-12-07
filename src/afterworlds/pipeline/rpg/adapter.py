@@ -706,6 +706,39 @@ class D20RulesSystemAdapter:
             return [(weapon.target.kind, str(weapon.target.subject_id))]
         return []
 
+    def sunlight_rollers(
+        self,
+        proposal: RollProposal,
+        character: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> tuple[set[tuple[str, str]], list[SubjectRef]]:
+        """The subjects that could make a saving throw or a contest check in
+        *proposal*, and those of them, in order, whose roll turns on sunlight
+        (CRD Issue 15d): each needs its exposure determined for this roll."""
+        from afterworlds.ingestion.mechanical.representation import RollContext
+        from afterworlds.pipeline.rpg.defense import turns_on_sunlight
+
+        test = RollContext.D20_TEST
+        rolling = [
+            (key, (RollContext.SAVING_THROW, test))
+            for key in self.savers(proposal, character, subjects)
+        ]
+        if proposal.contest is not None:
+            rolling += [
+                ((ref.kind, str(ref.subject_id)), (RollContext.ABILITY_CHECK, test))
+                for ref in (
+                    proposal.contest.initiator.subject,
+                    proposal.contest.resister.subject,
+                )
+            ]
+        needing: dict[tuple[str, str], SubjectRef] = {}
+        for key, contexts in rolling:
+            if turns_on_sunlight(subjects.get(key), contexts):
+                needing[key] = SubjectRef.model_validate(
+                    {"kind": key[0], "subject_id": key[1]}
+                )
+        return {key for key, _ in rolling}, list(needing.values())
+
     def moved_subjects(self, proposal: RollProposal) -> set[tuple[str, str]]:
         """Subjects *proposal* could move (Push)."""
         if proposal.operation == Operation.WEAPON_ATTACK.value:

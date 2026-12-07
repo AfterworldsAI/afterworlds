@@ -421,7 +421,7 @@ def _creature_trait(
     not concern this ability), or a refusal: its save effects must be the
     holder's own Advantage/Disadvantage, with no use limit or proficiency
     requirement, under a circumstance code derives (none, a condition it
-    lacks, Bloodied, or "while in sunlight" from its recorded finding)."""
+    lacks, Bloodied, or "while in sunlight" from this roll's determination)."""
     from afterworlds.ingestion.mechanical.representation import (
         AdvantageFact,
         EntrySubject,
@@ -449,8 +449,8 @@ def _creature_trait(
     if when is None:
         return True
     if only_in_sunlight(when):
-        # CRD Issue 15d: settled by the finding of the creature's entry into
-        # the tracked fight (the GameMaster's determination, or its coin).
+        # CRD Issue 15d: settled by the determination made for this roll
+        # (the GameMaster's, or its coin).
         return in_sunlight(creature, where)
     if (
         when.stated is not None

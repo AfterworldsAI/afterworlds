@@ -111,8 +111,9 @@ class TurnCreature:
     items: tuple[ItemInstance, ...] = ()
     index: AuthorityIndex | None = None
     speculative: frozenset[str] = frozenset()
-    #: The tracked encounter's sunlight finding for it, as the Turn read it
-    #: (CRD Issue 15d); ``None`` when none is recorded.
+    #: The sunlight determination made for it in the operation being checked
+    #: or resolved (CRD Issue 15d): set for that operation alone from the
+    #: proposal's own call, never read from the store. ``None`` otherwise.
     in_sunlight: bool | None = None
 
     @property

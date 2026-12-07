@@ -126,7 +126,7 @@
       "modifier": -1
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -142,7 +142,7 @@
       "modifier": 1
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -158,7 +158,7 @@
       "modifier": 2
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -174,7 +174,7 @@
       "modifier": -2
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -190,7 +190,7 @@
       "modifier": -2
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -206,7 +206,7 @@
       "modifier": 0
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -231,7 +231,7 @@
      "expression": "2d20kl1"
     },
     "no_finding": {
-     "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+     "detail": "[missing_state] monsters.shadow.shadow/Sunlight Weakness applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
      "refused": "missing_state"
     },
     "not_in_sunlight": {
@@ -373,7 +373,7 @@
       "modifier": 4
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -389,7 +389,7 @@
       "modifier": 4
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -405,7 +405,7 @@
       "modifier": 4
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -421,7 +421,7 @@
       "modifier": 3
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -437,7 +437,7 @@
       "modifier": 4
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -453,7 +453,7 @@
       "modifier": 2
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -617,7 +617,7 @@
       "modifier": 1
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -633,7 +633,7 @@
       "modifier": 3
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -649,7 +649,7 @@
       "modifier": 3
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -665,7 +665,7 @@
       "modifier": 0
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -681,7 +681,7 @@
       "modifier": 3
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {
@@ -697,7 +697,7 @@
       "modifier": 0
      },
      "no_finding": {
-      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and no sunlight finding is recorded for it: its exposure is determined when it enters a tracked fight (start_encounter or join_encounter)",
+      "detail": "[missing_state] monsters.vampires.vampire_spawn/Sunlight applies while the creature is in sunlight, and this operation carries no sunlight determination for it",
       "refused": "missing_state"
      },
      "not_in_sunlight": {

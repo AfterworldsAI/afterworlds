@@ -91,6 +91,14 @@
 >   no finding those rolls refuse (`missing_state`) where C11 rolled. A combat-entry proposal that
 >   omits a sunlight call is completed by one GameMaster clarification and then the hidden
 >   `DETERMINATION` coin (`issue-15d-srd-playability.md`, Sunlight at combat entry).
+> - **Review remediation (later rolls):** those contest checks and saving throws no longer read the
+>   encounter's finding. Each such operation carries the GameMaster's own determination for where
+>   and when the roll is made (`RollProposal.sunlight`), in a tracked fight or out of one; a call it
+>   leaves out is obtained by the same single clarification. Only a call the GameMaster makes
+>   `ambiguous` is settled by the `DETERMINATION` coin; an absent, malformed or incomplete
+>   clarification is the pass's typed failure. A reassessment in a tracked fight is logged as a
+>   `sunlight` actor-turn event (migration 0054). No governing set, fingerprint, manifest or adapter
+>   identity moves (`issue-15d-srd-playability.md`, Sunlight at later rolls).
 > - **Unchanged:** Group 17, S1 (`ffcb9a48-…`, applied only in memory) and the Action-cost policy. No
 >   merge, publication, activation or shared-runtime change is authorized.
 

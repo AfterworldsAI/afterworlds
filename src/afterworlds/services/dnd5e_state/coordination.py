@@ -71,6 +71,7 @@ __all__ = [
     "end_encounter",
     "join",
     "leave",
+    "reassess",
     "logged",
     "read",
     "record_move",
@@ -103,8 +104,9 @@ class AppliedEdge:
     """One applied turn event: a ``begin``/``end`` edge, a once-per-turn
     ``use`` of ``key``, or an encounter event (``start_encounter``,
     ``end_encounter``, ``join``, ``leave``, ``move``, ``reaction``, ``ready``,
-    ``attacked``). ``subject`` is
-    ``None`` only for the encounter's start, end and a join; ``instance`` is the
+    ``attacked``, ``sunlight``). ``subject`` is
+    ``None`` only for the encounter's start, end, a join and a sunlight
+    reassessment; ``instance`` is the
     active turn's, or 0 when none is active; ``payload`` carries what replay
     needs beyond that (the order, the feet moved and squares travelled)."""
 
@@ -295,6 +297,26 @@ def join(
     )
     return document.model_copy(update={"encounter": after}), AppliedEdge(
         "join", None, _instance(document), payload=payload
+    )
+
+
+def reassess(
+    document: TurnCoordination, sunlight: tuple[SunlightFinding, ...]
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* with *sunlight* recorded on its encounter, each replacing
+    that creature's earlier finding, or :class:`EdgeRefused`. Pure.
+
+    CRD Issue 15d, Owner ruling of 2026-12-06: a later roll determines the
+    exposure for where and when it is made, and the determination is kept
+    for the next roll in the same circumstances to reuse."""
+    encounter = document.encounter
+    if encounter is None:
+        raise EdgeRefused("no encounter is being tracked")
+    after = encounter.model_copy(
+        update={"sunlight": _found(encounter.sunlight, sunlight)}
+    )
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "sunlight", None, _instance(document), payload=_with_sunlight({}, sunlight)
     )
 
 
@@ -559,6 +581,10 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
                 ),
                 _logged_sunlight(event.payload),
             )
+            continue
+        if event.kind == "sunlight":
+            assert event.payload is not None
+            document, _ = reassess(document, _logged_sunlight(event.payload))
             continue
         assert event.subject is not None
         if event.kind == "leave":

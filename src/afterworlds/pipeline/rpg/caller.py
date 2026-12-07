@@ -660,6 +660,33 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " otherwise."
                             ),
                         },
+                        "sunlight": {
+                            "oneOf": [
+                                {"type": "array", "items": _SUNLIGHT_CALL_SCHEMA},
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "On an operation other than start_encounter or"
+                                " join_encounter in which a creature makes a"
+                                " saving throw or a contest check and its stat"
+                                " block is one of the scene's"
+                                " sunlight_stat_blocks: whether it is in"
+                                " sunlight where and when it makes this roll,"
+                                " determined now from the conditions"
+                                " established (location, shelter, time of day,"
+                                " active spell effects; a torch or a lit room"
+                                " is not sunlight), not copied from an earlier"
+                                " finding. Same shape as encounter.sunlight:"
+                                " subjects, exposure (sunlight, none,"
+                                " ambiguous only when those conditions leave"
+                                " it entirely open, or established with"
+                                " same_as only when nothing relevant has"
+                                " changed since the finding the scene's"
+                                " encounter lists for that creature: not its"
+                                " position, shelter, the time or a spell) and"
+                                " basis. Null otherwise."
+                            ),
+                        },
                         "reaction_to": {
                             "oneOf": [{"type": "string"}, {"type": "null"}],
                             "description": (
@@ -734,14 +761,16 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
 
 
 DETERMINE_SUNLIGHT_TOOL_NAME = "determine_sunlight"
-#: The GameMaster's one clarification when its proposal entered a combatant
-#: whose stat block turns on sunlight without saying whether it is in sunlight
-#: (CRD Issue 15d, Owner ruling of 2026-12-06). Asked at most once per Turn.
+#: The GameMaster's one clarification when its proposal entered a combatant,
+#: or had a creature save or contest, whose stat block turns on sunlight
+#: without saying whether it is in sunlight (CRD Issue 15d, Owner ruling of
+#: 2026-12-06). Asked at most once per Turn.
 DETERMINE_SUNLIGHT_TOOL_SPEC: dict[str, Any] = {
     "name": DETERMINE_SUNLIGHT_TOOL_NAME,
     "description": (
-        "State whether each listed combatant is in sunlight where and when it"
-        " enters the fight, from the conditions the story has already"
+        "State whether each listed creature is in sunlight where and when it"
+        " makes the roll named with it (entering the fight, a saving throw or"
+        " a contest check), from the conditions the story has already"
         " established. Call this tool exactly once."
     ),
     "input_schema": {
@@ -751,13 +780,14 @@ DETERMINE_SUNLIGHT_TOOL_SPEC: dict[str, Any] = {
                 "type": "array",
                 "items": _SUNLIGHT_CALL_SCHEMA,
                 "description": (
-                    "One call per shared position: subjects (only combatants"
-                    " listed in the request), exposure (sunlight, none,"
+                    "One call per shared position and operation: subjects"
+                    " (only creatures listed in the request, and only those"
+                    " listed under one operation), exposure (sunlight, none,"
                     " ambiguous only when the conditions leave it entirely"
                     " open, or established with same_as naming a combatant"
                     " whose finding the scene's encounter lists and whose"
-                    " circumstances these share) and basis, the conditions"
-                    " you relied on."
+                    " circumstances these still share) and basis, the"
+                    " conditions you relied on."
                 ),
             }
         },
