@@ -22,16 +22,14 @@ judged.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections import defaultdict
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from itertools import permutations, product
 from typing import Literal
 
 from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize
-from afterworlds.models.dnd5e_state import (
-    AbilityAdjustment,
-    Dnd5eCharacterState,
-    GrantSource,
-)
+from afterworlds.models.dnd5e_state import AbilityAdjustment, Dnd5eCharacterState
 from afterworlds.pipeline.rpg import grants
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -126,11 +124,9 @@ def _inputs(state: Dnd5eCharacterState) -> tuple[object, ...]:
     entitling: tuple[object, ...] = ()
     if adjustments:
         feats = state.feats or ()
-        cited = (
-            {a.source.choice_id for a in adjustments}
-            | {f.source.choice_id for f in feats}
-            | {i for f in feats for i in f.choice_ids}
-        )
+        cited = {a.source.choice_id for a in adjustments} | {
+            f.source.choice_id for f in feats
+        }
         entitling = (
             state.ability_scores,
             adjustments,
@@ -182,23 +178,48 @@ def _kept(
             )
 
 
-def _acquired(
-    index: AuthorityIndex, state: Dnd5eCharacterState, source: GrantSource
-) -> tuple[int, int]:
-    """The earliest and latest character level at which *source*'s increase
-    was gained; 0 is creation. A background's or species' is held from
-    creation, a class feature's (or a feat chosen through one) from a level
-    the class's progression states. Which of several such levels, or when any
-    other source was gained, is not recorded: that is the whole range."""
+_Group = tuple[str, str | None, str | None]
+
+
+def _group(a: AbilityAdjustment) -> _Group:
+    """The increase an adjustment is part of: a source, and its choice."""
+    return (a.source.record_key, a.source.component_key, a.source.choice_id)
+
+
+def _histories(
+    index: AuthorityIndex, state: Dnd5eCharacterState, groups: tuple[_Group, ...]
+) -> set[tuple[int, ...]]:
+    """Every way the record allows *groups*' increases to have been gained:
+    one character level per group, 0 being creation.
+
+    A background's or species' is held from creation. A class feature's, or
+    a feat chosen through one, was gained at a level the class's progression
+    states; selections made through one feature were made at different such
+    levels, and which took which is not recorded. When any other source was
+    gained is not recorded at all: creation and the latest level bound it.
+    """
     assert state.classes is not None and state.level_history is not None
     history = state.level_history
     origins = {o.record_key for o in (state.species, state.background) if o}
-    feats = [f for f in state.feats or () if f.feat_record_key == source.record_key]
-    owners = [f for f in feats if source.choice_id in f.choice_ids] or feats
-    levels: list[int] = []
-    for key in {f.source.record_key for f in owners} or {source.record_key}:
-        if key in origins:
-            levels.append(0)
+    feats = state.feats or ()
+    # What was gained at a source's levels: the feat selections made through
+    # it (by position), and the increases no feat selection earned.
+    pools: dict[str, list[object]] = defaultdict(list)
+    for position, feat in enumerate(feats):
+        pools[feat.source.record_key].append(position)
+    earned_by: list[object] = []
+    for g in groups:
+        of_feat = [i for i, f in enumerate(feats) if f.feat_record_key == g[0]]
+        owner: object = next(
+            (i for i in of_feat if g[2] in feats[i].choice_ids or len(of_feat) == 1),
+            g,
+        )
+        if owner is g:
+            pools[g[0]].append(g)
+        earned_by.append(owner)
+    options: list[list[dict[object, int]]] = []
+    for key, members in pools.items():
+        if not any(m in earned_by for m in members):
             continue
         gained = [
             [n for n, k in enumerate(history, start=1) if k == c.class_record_key][
@@ -208,8 +229,18 @@ def _acquired(
             for entry in index.progression(c.class_record_key)
             if entry.entitlement_key == key and entry.level <= c.level
         ]
-        levels += gained or [0, len(history)]
-    return min(levels), max(levels)
+        ways: Iterable[tuple[int, ...]]
+        if key in origins:
+            ways = [(0,) * len(members)]
+        elif len(members) <= len(gained):
+            ways = permutations(gained, len(members))
+        else:
+            ways = product(gained or (0, len(history)), repeat=len(members))
+        options.append([dict(zip(members, way, strict=True)) for way in ways])
+    return {
+        tuple({k: v for way in chosen for k, v in way.items()}[e] for e in earned_by)
+        for chosen in product(*options)
+    }
 
 
 def _modifiers(
@@ -225,31 +256,34 @@ def _modifiers(
     """
     assert state.level_history is not None
     adjustments = state.ability_adjustments or ()
+    groups = tuple(
+        dict.fromkeys(
+            _group(a) for a in adjustments if a.ability is AbilityScore.CONSTITUTION
+        )
+    )
+    known: dict[frozenset[_Group], int] = {}
 
-    def group(a: AbilityAdjustment) -> tuple[str, str | None, str | None]:
-        return (a.source.record_key, a.source.component_key, a.source.choice_id)
-
-    when = {
-        group(a): _acquired(index, state, a.source)
-        for a in adjustments
-        if a.ability is AbilityScore.CONSTITUTION
-    }
-    known: dict[frozenset[object], int] = {}
-
-    def modifier(level: int, bound: int) -> int:
-        later = frozenset(g for g, levels in when.items() if levels[bound] >= level)
+    def modifier(later: frozenset[_Group]) -> int:
         if later not in known:
-            held = tuple(a for a in adjustments if group(a) not in later)
+            held = tuple(a for a in adjustments if _group(a) not in later)
             then = state.model_copy(update={"ability_adjustments": held})
             score, _ = grants.ability_score(index, then, AbilityScore.CONSTITUTION)
             known[later] = (score - 10) // 2
         return known[later]
 
-    count = len(state.level_history)
     # Now, first: an increase the sheet is not entitled to refuses here.
-    return modifier(count + 1, 1), [
-        (modifier(n, 1), modifier(n, 0)) for n in range(1, count + 1)
-    ]
+    now = modifier(frozenset())
+    histories = _histories(index, state, groups)
+    when_gained = []
+    for level in range(1, len(state.level_history) + 1):
+        then = {
+            modifier(
+                frozenset(g for g, at in zip(groups, h, strict=True) if at >= level)
+            )
+            for h in histories
+        }
+        when_gained.append((min(then), max(then)))
+    return now, when_gained
 
 
 def _legal(
@@ -363,9 +397,8 @@ def _legal(
             for then in (low, high)
         }
         if len(amounts) > 1:
-            # shortcut: bounds only, so increases that must have been gained
-            # at different levels can refuse though every order agrees;
-            # enumerate the orders if that refusal is ever met in play.
+            # A higher modifier never adds more, so the extremes agreeing
+            # means every history does; here they do not.
             failed = True
             yield _fail(
                 FailureCode.MISSING_STATE,

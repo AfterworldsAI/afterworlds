@@ -20,6 +20,7 @@ from afterworlds.models.dnd5e_state import (
     HitPointGain,
     HitPoints,
     OriginSelection,
+    VocabularyChoice,
 )
 from afterworlds.pipeline.rpg.sheet_legality import (
     HitPointRules,
@@ -29,8 +30,13 @@ from afterworlds.pipeline.rpg.sheet_legality import (
 )
 from afterworlds.services.dnd5e_state.errors import FailureCode
 from tests.pipeline.rpg.c13_rules import c13  # noqa: F401 - fixture
-from tests.pipeline.rpg.test_bounded_checks import _asi_state
-from tests.services.dnd5e_state.builders import CLASSES, complete_character, real_index
+from tests.pipeline.rpg.test_bounded_checks import ASI, _asi_state
+from tests.services.dnd5e_state.builders import (
+    CLASSES,
+    choice,
+    complete_character,
+    real_index,
+)
 
 FIGHTER = "classes.fighter"
 WIZARD = "classes.wizard"
@@ -186,11 +192,35 @@ def wizard_with_an_improvement(
     constitution: int,
     gains: tuple[HitPointGain, ...],
     maximum: int,
+    second: AbilityScore | None = None,
 ) -> Dnd5eCharacterState:
-    """A Wizard whose one Ability Score Improvement added 2 to this base
-    Constitution. Its feature is gained at Wizard levels 4 and 8."""
+    """A Wizard whose Ability Score Improvement added 2 to this base
+    Constitution, and whose *second* one added 2 to that ability. The
+    feature is gained at Wizard levels 4 and 8."""
     state = _asi_state(level, (AbilityScore.CONSTITUTION, 2))
     assert state.ability_scores is not None
+    assert state.feats is not None and state.choices is not None
+    assert state.ability_adjustments is not None
+    if second is not None:
+        (first,) = (f for f in state.feats if f.choice_ids == ("asi-4",))
+        picked = VocabularyChoice(vocabulary="ability", value=second.value)
+        again = GrantSource(record_key=ASI[0], component_key=ASI[1], choice_id="asi-8")
+        state = state.model_copy(
+            update={
+                "feats": (
+                    *state.feats,
+                    first.model_copy(update={"choice_ids": ("asi-8",)}),
+                ),
+                "choices": (
+                    *state.choices,
+                    choice(real_index(), "asi-8", *ASI, picked),
+                ),
+                "ability_adjustments": (
+                    *state.ability_adjustments,
+                    AbilityAdjustment(ability=second, amount=2, source=again),
+                ),
+            }
+        )
     return state.model_copy(
         update={
             "ability_scores": state.ability_scores.model_copy(
@@ -280,6 +310,19 @@ def test_an_increase_gained_at_an_unrecorded_level_asks_for_evidence(
             f"{GAINS}[4]",
         )
         assert "record evidence" in failure.detail
+    # A second improvement elsewhere leaves that one's level unrecorded.
+    (failure,) = hit_point_failures(
+        real_index(),
+        wizard_with_an_improvement(8, 9, floored, 32, AbilityScore.INTELLIGENCE),
+    )
+    assert failure.code is FailureCode.MISSING_STATE
+    # Two to Constitution were chosen one at each level, whichever was which:
+    # +0 from level 5, +1 now. 7 + 3 * 5, then the rolled 1 + 1 and 3 * 5.
+    twice = wizard_with_an_improvement(8, 9, floored, 39, AbilityScore.CONSTITUTION)
+    assert codes(twice) == []
+    assert codes(twice.model_copy(update={GAINS: unfloored})) == [
+        (FailureCode.INCONSISTENT, MAXIMUM)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -403,7 +446,14 @@ def test_a_revision_that_drops_an_increases_source_is_judged(
             FailureCode.INCONSISTENT,
             "ability_adjustments",
         )
-    # What entitles no increase stays free to change, on either sheet.
+    # A held contributor is one too: the Dwarf's increase leaves with it.
+    dwarf = OriginSelection(record_key="character_origins.dwarf")
+    (failure,) = revision_failures(index, fighter(29, species=dwarf), fighter(29))
+    assert failure.detail.endswith("record 26")
+    # What entitles no increase stays free to change, even on a sheet that
+    # would be refused if it were judged (it records no evidence).
+    stored = stored.model_copy(update={GAINS: None})
+    assert hit_point_failures(index, stored) != ()
     assert stored.choices is not None
     note = stored.choices[0].model_copy(update={"choice_id": "uncited"})
     for unrelated in (
