@@ -22,6 +22,12 @@ export interface MapPalette {
   route: string;
   /** Distinct inks for the ways a route choice offers (Path A, Path B, ...). */
   choiceInks: readonly string[];
+  /** Sun and shade the story established (mapper-sun-and-shade doc): a
+   * light wash with a pattern, so each reads without its colour. */
+  sunWash: string;
+  sunDot: string;
+  shadeWash: string;
+  shadeHatch: string;
 }
 
 export const LIGHT: MapPalette = {
@@ -37,6 +43,10 @@ export const LIGHT: MapPalette = {
   reachDash: "#e8dc9a",
   route: "#b5462f",
   choiceInks: ["#2f6db5", "#b5462f", "#3d8b4f", "#7a4fa3"],
+  sunWash: "#f2c94c",
+  sunDot: "#b07d12",
+  shadeWash: "#6c84a3",
+  shadeHatch: "#55708f",
 };
 
 export const DARK: MapPalette = {
@@ -52,6 +62,10 @@ export const DARK: MapPalette = {
   reachDash: "#e9d36a",
   route: "#ff9a76",
   choiceInks: ["#8fbaff", "#ff9a76", "#86d99a", "#d1adff"],
+  sunWash: "#ffe08a",
+  sunDot: "#ffd65c",
+  shadeWash: "#02101f",
+  shadeHatch: "#7f9fc4",
 };
 
 export function paletteFor(theme: Theme): MapPalette {

@@ -41,6 +41,7 @@ from afterworlds.mapper.models import (
     RemoveFeature,
     RemoveToken,
     SetFeatureState,
+    SetSun,
     SetZone,
     Snapshot,
     SpatialUpdate,
@@ -60,6 +61,7 @@ from afterworlds.models.spatial_narration import (
     RoomReport,
     SpatialReport,
     StateReport,
+    SunReport,
     ThingReport,
     WallSide,
 )
@@ -90,6 +92,7 @@ _ORDER = (
     ThingReport,
     CreatureReport,
     StateReport,
+    SunReport,
     GoneReport,
 )
 
@@ -163,6 +166,8 @@ def translate(
                 work.creature(report)
             elif isinstance(report, StateReport):
                 work.state(report)
+            elif isinstance(report, SunReport):
+                work.sun(report)
             elif isinstance(report, GoneReport):
                 work.gone(report)
             # A ``stop`` ends the Sojourner's drawn move (Branching Mode); it
@@ -170,6 +175,23 @@ def translate(
         except _Dropped as exc:
             work.out.refused.append(exc.reason)
     return work.out
+
+
+def _in_part(area: Area, square: tuple[int, int], part: str) -> bool:
+    """Whether *square* lies in the *part* of *area*: the whole of it, or the
+    north, south, east or west half (``floor`` of half its size, so an odd
+    middle line belongs to neither half)."""
+    c0, r0, w, h = area.bounds
+    c, r = square
+    if part == "north":
+        return r < r0 + h // 2
+    if part == "south":
+        return r >= r0 + h - h // 2
+    if part == "west":
+        return c < c0 + w // 2
+    if part == "east":
+        return c >= c0 + w - w // 2
+    return True
 
 
 def _in_order(reports: Sequence[SpatialReport]) -> list[SpatialReport]:
@@ -807,6 +829,27 @@ class _Work:
                 )
             ],
             r.thing,
+        )
+
+    def sun(self, r: SunReport) -> None:
+        """Sun or shade over the room, or the half of it the story names. A
+        half of an odd-sized room leaves the middle line unmarked rather than
+        claim more than the prose said."""
+        area = self.area_of(r.room)
+        if area is None:
+            raise _Dropped(f"{r.room}: no room or space by that name here")
+        squares = [s for s in area.squares() if _in_part(area, s, r.part)]
+        if not squares:
+            raise _Dropped(f"{r.room}: too small to have a {r.part} half")
+        self._take(
+            [
+                SetSun(
+                    base_revision=self.revision,
+                    squares=tuple(squares),
+                    exposure=r.exposure,
+                )
+            ],
+            r.room,
         )
 
     def gone(self, r: GoneReport) -> None:

@@ -2154,6 +2154,7 @@ def test_spatial_tool_spec_lists_every_report_flat() -> None:
         "pit",
         "creature",
         "state",
+        "sun",
         "gone",
         "stop",
     ]

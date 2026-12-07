@@ -44,6 +44,10 @@ MAX_LONG_SIDE = 60
 FEET_PER_SQUARE = 5
 
 TERRAIN_CHARS = frozenset(".,~=_# ")
+SunMark = Literal["sunlit", "shade"]
+#: One character a square in :attr:`Snapshot.sun`.
+SUN_CHARS: dict[str, str] = {"sunlit": "s", "shade": "h"}
+SUN_MARKS: dict[str, SunMark] = {"s": "sunlit", "h": "shade"}
 SIZES = ("tiny", "small", "medium", "large", "huge", "gargantuan")
 Size = Literal["tiny", "small", "medium", "large", "huge", "gargantuan"]
 
@@ -250,6 +254,22 @@ class Snapshot(_Frozen):
     coarse: CoarseLayer = CoarseLayer()
     #: ``"1"`` where the party has seen the square.
     explored: tuple[str, ...]
+    #: Sun and shade the story established, one character a square:
+    #: ``"s"`` sunlit, ``"h"`` shade, space unmarked. Empty when the story
+    #: marked none, and then left out of the record, so a map without sun or
+    #: shade keeps its exact content and hash. A record of what the prose
+    #: said, never a light level: whether shade is Dim Light, and who stands
+    #: in sunlight, stay the GameMaster's calls (CRD Issue 15d).
+    sun: tuple[str, ...] = Field(default=(), exclude_if=lambda v: not v)
+
+    @model_validator(mode="after")
+    def _sun_fits(self) -> Snapshot:
+        if self.sun and (
+            len(self.sun) != self.height
+            or any(len(row) != self.width or set(row) - set(" sh") for row in self.sun)
+        ):
+            raise ValueError("sun must be one row a square row of ' ', 's' or 'h'")
+        return self
 
     # -- lookups -----------------------------------------------------------
 
@@ -295,6 +315,13 @@ class Snapshot(_Frozen):
 
     def is_explored(self, square: Square) -> bool:
         return self.on_map(square) and self.explored[square[1]][square[0]] == "1"
+
+    def sun_at(self, square: Square) -> SunMark | None:
+        """``"sunlit"``, ``"shade"``, or ``None`` where the story marked
+        neither."""
+        if not self.sun or not self.on_map(square):
+            return None
+        return SUN_MARKS.get(self.sun[square[1]][square[0]])
 
 
 def token_squares(token: Token) -> list[Square]:
@@ -490,6 +517,15 @@ class SetLight(_Update):
     lit: bool
 
 
+class SetSun(_Update):
+    """The story established sun or shade on these squares, or cleared it
+    (``"none"``). Later marks replace earlier ones square by square."""
+
+    op: Literal["set_sun"] = "set_sun"
+    squares: tuple[Square, ...] = Field(min_length=1)
+    exposure: Literal["sunlit", "shade", "none"]
+
+
 class MarkExplored(_Update):
     op: Literal["mark_explored"] = "mark_explored"
     squares: tuple[Square, ...]
@@ -523,6 +559,7 @@ SpatialUpdate = Annotated[
     | SetTerrain
     | SetHidden
     | SetLight
+    | SetSun
     | MarkExplored
     | RebindToken,
     Field(discriminator="op"),
