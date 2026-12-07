@@ -205,6 +205,19 @@ def test_owning_service_seams_refuse_unscoped_and_cross_account_calls(
         a.post("/api/stories", json={"title": "R", "mode": "rpg"}).json()["story_id"]
     )
     repair = RpgSheetRepairRequest(expected_sheet_revision=1, confirm=True)
+    # Over HTTP the owner's request scope and fence lease reach the seam in
+    # its worker thread: the answer is the owner's, not a denial.
+    for resp in (
+        a.get(f"/api/stories/{rpg}/rpg/sheet"),
+        a.post(
+            f"/api/stories/{rpg}/rpg/sheet/repair",
+            json={"expected_sheet_revision": 1, "confirm": True},
+        ),
+    ):
+        assert (resp.status_code, resp.json()["error_code"]) == (
+            409,
+            "setup_required",
+        ), resp.text
     node = _anchor(remote, sid)
     for call in (
         lambda: orchestrator.orchestrate_turn(sid, node, "x", a_id, HOSTED),
