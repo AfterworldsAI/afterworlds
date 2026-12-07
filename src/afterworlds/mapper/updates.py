@@ -23,12 +23,14 @@ from afterworlds.mapper.models import (
     AddArea,
     AddFeature,
     AddLevel,
+    AddPit,
     Area,
     CoarseLayer,
     CoarsePlacement,
     Level,
     MarkExplored,
     MoveToken,
+    Pit,
     PlaceCoarse,
     PlaceToken,
     RebindToken,
@@ -259,6 +261,39 @@ def _add_level(snap: Snapshot, u: AddLevel) -> Snapshot:
             raise UpdateRefused(f"{area.label} already has squares")
     _require_on_map(snap, level.squares)
     return snap.model_copy(update={"levels": (*snap.levels, level)})
+
+
+def _add_pit(snap: Snapshot, u: AddPit) -> Snapshot:
+    pit: Pit = u.pit
+    name = pit.label or pit.pit_id
+    if pit.pit_id in _ids(snap):
+        raise UpdateRefused(f"{pit.pit_id} already exists")
+    if pit.area_id is not None:
+        area = snap.area(pit.area_id)
+        if area is None:
+            raise UpdateRefused(f"no area {pit.area_id}")
+        if pit.squares and any(not area.contains(s) for s in pit.squares):
+            raise UpdateRefused(f"{name} isn't in {area.label}")
+        if not pit.squares and area.level != "coarse":
+            raise UpdateRefused(f"{area.label} already has squares")
+    _require_on_map(snap, pit.squares)
+    rows = [list(r) for r in snap.terrain]
+    for sq in pit.squares:
+        if snap.char(sq) in "# _" or snap.pit_at(sq) is not None:
+            raise UpdateRefused(f"{name} can't open at {coords.label(sq)}")
+        if any(t.square is not None and sq in token_squares(t) for t in snap.tokens):
+            raise UpdateRefused(f"something stands at {coords.label(sq)}")
+        if any(sq in lv.squares for lv in snap.levels) or any(
+            sq in f.squares for f in snap.features
+        ):
+            raise UpdateRefused(f"{name} can't open under {coords.label(sq)}")
+        rows[sq[1]][sq[0]] = "_"
+    return snap.model_copy(
+        update={
+            "pits": (*snap.pits, pit),
+            "terrain": tuple("".join(r) for r in rows),
+        }
+    )
 
 
 def _set_zone(snap: Snapshot, u: SetZone) -> Snapshot:
@@ -532,6 +567,7 @@ def _rebind_token(snap: Snapshot, u: RebindToken) -> Snapshot:
 _HANDLERS: dict[type, Callable[[Snapshot, Any], Snapshot]] = {
     AddArea: _add_area,
     AddLevel: _add_level,
+    AddPit: _add_pit,
     SetZone: _set_zone,
     Relate: _relate,
     PlaceCoarse: _place_coarse,

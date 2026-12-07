@@ -717,9 +717,11 @@
     "levels": [],
     "pits": [
       {
+        "area_id": null,
         "depth_ft": 10,
         "disguise": ".",
         "hidden": false,
+        "label": "",
         "pit_id": "open-pit",
         "squares": [
           [
@@ -727,7 +729,8 @@
             7
           ]
         ],
-        "trap_id": null
+        "trap_id": null,
+        "width_ft": 10
       }
     ],
     "terrain": [
@@ -786,6 +789,6 @@
     ],
     "width": 12
   },
-  "view_hash": "56cc7ef8a674655dbbccca413bdb29a83b7fc251bc72e292d7c1d29fa8a98d35",
+  "view_hash": "9fcf4a68e6a5be16c2dadbb9e092e9c70b62046386b7b87d08e820abd6aac5d9",
   "viewer": "hero"
 }

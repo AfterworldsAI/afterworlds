@@ -1,5 +1,5 @@
 """What the Extractor reports about places from ordinary narration (issue
-#211 M3, acceptance 16).
+#211 M3, acceptance 16; Branching Mode and pits, M4).
 
 The Extractor names things the way the story does ("the Old Mill", "the
 storeroom", "a rope"); it never draws squares or picks ids. Sojourn turns
@@ -101,6 +101,19 @@ class LedgeReport(_Report):
     shape: Literal["ledge", "dais", "stage", "balcony", "platform"] = "ledge"
 
 
+class PitReport(_Report):
+    """A pit, shaft or hole in a room's floor.
+
+    The story's size, or 10 ft across and 10 ft deep when it gives none
+    (Owner rule, Nov 24; issue #211 M4)."""
+
+    kind: Literal["pit"] = "pit"
+    name: str = Field(min_length=1)
+    room: str = Field(min_length=1)
+    width_ft: int = Field(default=10, ge=5, le=60)
+    depth_ft: int = Field(default=10, ge=1, le=500)
+
+
 class CreatureReport(_Report):
     """A creature the story puts in a room. Its place only: Sojourn's game
     creatures are made elsewhere."""
@@ -133,6 +146,7 @@ SpatialReport = Annotated[
     | DoorReport
     | ThingReport
     | LedgeReport
+    | PitReport
     | CreatureReport
     | StateReport
     | GoneReport,

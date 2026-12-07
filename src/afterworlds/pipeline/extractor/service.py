@@ -177,12 +177,12 @@ class ExtractorService:
                 ``route_extractor_proposals`` is not called — proposals are
                 discarded and an empty ``ExtractorRoutingSummary`` is returned.
                 Story Bible canon is never mutated for non-canon turns.
-            spatial: when True (RPG Mode with the scene map on, issue #211
-                M3), the tool also asks what the prose established about
-                places, with the places addendum in the system prompt. The
-                reports are returned on the proposal set for the caller to
-                record; nothing here writes them. When False any such
-                reports are discarded.
+            spatial: when True (RPG or Branching Mode with the scene map on,
+                issue #211 M3 and M4), the tool also asks what the prose
+                established about places, with the places addendum in the
+                system prompt. The reports are returned on the proposal set
+                for the caller to record; nothing here writes them. When
+                False any such reports are discarded.
 
         Returns:
             ExtractorResult with the validated proposal set, routing summary,

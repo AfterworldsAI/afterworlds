@@ -27,6 +27,44 @@ export interface MapPit {
   pit_id: string;
   squares: Square[];
   depth_ft: number;
+  label?: string;
+  area_id?: string | null;
+  width_ft?: number;
+}
+
+export interface MapLevel {
+  level_id: string;
+  squares: Square[];
+  height_ft: number;
+  kind: string;
+  label?: string;
+  area_id?: string | null;
+  along?: string | null;
+}
+
+export interface MapRelation {
+  subject: string;
+  relation: string;
+  object: string;
+  via?: string | null;
+}
+
+export interface MapZone {
+  zone_id: string;
+  label: string;
+  area_id: string;
+}
+
+export interface MapPlacement {
+  token_id: string;
+  zone_id: string;
+  text?: string;
+}
+
+export interface MapCoarse {
+  zones: MapZone[];
+  relations: MapRelation[];
+  placements: MapPlacement[];
 }
 
 export interface MapToken {
@@ -56,7 +94,9 @@ export interface MapSnapshot {
   areas: MapArea[];
   features: MapFeature[];
   pits: MapPit[];
+  levels: MapLevel[];
   tokens: MapToken[];
+  coarse: MapCoarse;
 }
 
 /** The player view's snapshot, typed for drawing. */
@@ -71,8 +111,109 @@ export function asSnapshot(raw: { [key: string]: unknown }): MapSnapshot {
     areas: s.areas ?? [],
     features: s.features ?? [],
     pits: s.pits ?? [],
+    levels: s.levels ?? [],
     tokens: s.tokens ?? [],
+    coarse: {
+      zones: s.coarse?.zones ?? [],
+      relations: s.coarse?.relations ?? [],
+      placements: s.coarse?.placements ?? [],
+    },
   };
+}
+
+/** One area the story has only described, with what it holds. */
+export interface SketchArea {
+  areaId: string;
+  label: string;
+  lines: string[];
+}
+
+/** What the story has told of each area that has no squares yet (issue #211
+ * M4), in words: a Branching story never draws a move, so its rooms may stay
+ * sketched, and the map still shows what the party knows of them. Built from
+ * the player view only. */
+export function sketch(snap: MapSnapshot): SketchArea[] {
+  const names = new Map<string, string>();
+  for (const a of snap.areas) names.set(a.area_id, a.label);
+  for (const f of snap.features)
+    names.set(f.feature_id, f.label || f.feature_id);
+  for (const lv of snap.levels) names.set(lv.level_id, lv.label || lv.level_id);
+  for (const p of snap.pits) names.set(p.pit_id, p.label || p.pit_id);
+  for (const t of snap.tokens) names.set(t.token_id, t.label || t.token_id);
+  const name = (id: string) => names.get(id) ?? id;
+  const zoneArea = new Map(
+    snap.coarse.zones.map((z) => [z.zone_id, z.area_id]),
+  );
+  const rels = snap.coarse.relations;
+  const near = (id: string) =>
+    rels
+      .filter(
+        (r) =>
+          r.subject === id &&
+          (r.relation === "beside" || r.relation === "near"),
+      )
+      .map((r) => `, ${r.relation} ${name(r.object)}`)
+      .join("");
+  const inside = (id: string, areaId: string) =>
+    rels.some(
+      (r) => r.subject === id && r.relation === "inside" && r.object === areaId,
+    );
+
+  return snap.areas
+    .filter((a) => a.level === "coarse")
+    .map((a) => {
+      const lines: string[] = [];
+      for (const t of snap.tokens) {
+        if (t.square !== null) continue;
+        const placed = snap.coarse.placements.find(
+          (p) => p.token_id === t.token_id,
+        );
+        const here = placed
+          ? zoneArea.get(placed.zone_id) === a.area_id
+          : inside(t.token_id, a.area_id);
+        if (!here) continue;
+        const who = name(t.token_id);
+        const is = who === "You" ? "You are" : `${who} is`;
+        lines.push(`${is} here${near(t.token_id)}`);
+      }
+      for (const lv of snap.levels) {
+        if (lv.squares.length > 0 || lv.area_id !== a.area_id) continue;
+        const wall = lv.along ? ` along the ${lv.along} wall` : "";
+        lines.push(
+          `${name(lv.level_id)}: ${lv.kind}, ${lv.height_ft} ft up${wall}`,
+        );
+      }
+      for (const p of snap.pits) {
+        if (p.squares.length > 0 || p.area_id !== a.area_id) continue;
+        lines.push(
+          `${name(p.pit_id)}: a pit ${p.width_ft ?? 10} ft across,` +
+            ` ${p.depth_ft} ft deep`,
+        );
+      }
+      for (const f of snap.features) {
+        if (f.squares.length > 0 || f.edge !== null) continue;
+        if (!inside(f.feature_id, a.area_id)) continue;
+        const state = f.state ? ` (${f.state})` : "";
+        lines.push(`${name(f.feature_id)}${state}${near(f.feature_id)}`);
+      }
+      for (const r of rels) {
+        if (r.relation !== "adjacent" && r.relation !== "joined_by") continue;
+        const other =
+          r.subject === a.area_id
+            ? r.object
+            : r.object === a.area_id
+              ? r.subject
+              : null;
+        if (other === null) continue;
+        const via = r.via
+          ? snap.features.find((f) => f.feature_id === r.via)
+          : undefined;
+        const shut = via?.state ? `, ${via.state}` : "";
+        const door = r.via ? ` through ${name(r.via)}${shut}` : "";
+        lines.push(`On to ${name(other)}${door}`);
+      }
+      return { areaId: a.area_id, label: a.label, lines };
+    });
 }
 
 /** `[0, 4]` -> `"A5"` (the server's square labels). */
