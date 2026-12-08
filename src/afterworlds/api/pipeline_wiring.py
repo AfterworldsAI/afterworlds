@@ -431,6 +431,24 @@ def _make_rpg_subject_loader(
     return _load
 
 
+def _make_rpg_correction_loader(
+    session_factory: sessionmaker[Session],
+) -> Callable[[UUID], Any]:
+    """Reads the story's sheet correction held for the GameMaster, if one
+    waits (CRD Issue 15d, Owner ruling of 2026-12-07); the orchestrator
+    settles it in the Turn's transaction against the revision read here."""
+    from afterworlds.services import rpg_sheet
+
+    def _load(story_id: UUID) -> Any:
+        session = session_factory()
+        try:
+            return rpg_sheet.held_correction(session, story_id, now=_utc_now())
+        finally:
+            session.close()
+
+    return _load
+
+
 def _make_rpg_coordination_loader(
     session_factory: sessionmaker[Session],
 ) -> Callable[[UUID], StoredCoordination]:
@@ -821,6 +839,7 @@ def build_pipeline(
         rpg_session_sheet_resolver=rpg_sheet_resolver,
         rpg_sequence_service=rpg_sequences,
         rpg_turn_hold=RpgTurnHold(session_factory, _utc_now),
+        rpg_correction_loader=_make_rpg_correction_loader(session_factory),
         rpg_session_resolver=_make_rpg_session_resolver(session_factory),
         branching_session_resolver=_make_branching_session_resolver(session_factory),
         # CRD Issue 21 Prerequisite A (ADR-016b): the owning Branching pass

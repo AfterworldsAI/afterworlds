@@ -117,6 +117,10 @@ class TurnSubmissionRequest(BaseModel):
     user_input: str
     #: Issue #211: a drawn route; it wins over a destination in the words.
     move_path: MovePathDTO | None = None
+    #: CRD Issue 15d: the play view's explicit request that this Turn only
+    #: settle the sheet correction waiting for the GameMaster. The server
+    #: checks the hold and supplies the words; it never waives a cost.
+    sheet_correction: StrictBool = False
     schema_version: Literal[1] = 1
 
 
@@ -734,6 +738,104 @@ class RpgCompleteSetupRequest(BaseModel):
     model_config = {"extra": "forbid"}
 
     expected_configuration_revision: StrictInt
+    schema_version: Literal[1] = 1
+
+
+# ---------------------------------------------------------------------------
+# RPG sheet review and repair in play (CRD Issue 15d, AC2)
+# ---------------------------------------------------------------------------
+
+
+class RpgSheetProblemDTO(BaseModel):
+    """Why the stored Hit Point maximum is illegal or not established."""
+
+    model_config = {"extra": "forbid"}
+
+    code: str
+    path: str
+    detail: str
+    schema_version: Literal[1] = 1
+
+
+class RpgHitPointAskDTO(BaseModel):
+    """The evidence one level needs. ``die`` is null for the level that takes
+    the class's level 1 amount."""
+
+    model_config = {"extra": "forbid"}
+
+    level: int
+    class_record_key: str
+    die: str | None
+    fixed_allowed: bool
+    schema_version: Literal[1] = 1
+
+
+class RpgSheetRepairProposalDTO(BaseModel):
+    """What a repair changes. No other field of the sheet moves."""
+
+    model_config = {"extra": "forbid"}
+
+    maximum_from: int
+    maximum_to: int
+    current_from: int
+    current_to: int
+    #: A recorded reduction of the maximum (0 when none), which the repair
+    #: keeps: current Hit Points are capped at ``maximum_to`` less this.
+    maximum_reduction: int
+    #: The reduction would leave no maximum, so confirming changes nothing
+    #: and sends the correction to the GameMaster, who verifies the reduction
+    #: in the story's next turn. ``current_to`` is then ``current_from``.
+    held: bool = False
+    schema_version: Literal[1] = 1
+
+
+class RpgSheetViewDTO(BaseModel):
+    """The player's own character as it may be revised, at its revision."""
+
+    model_config = {"extra": "forbid"}
+
+    sheet_revision: int
+    level: int
+    experience_points: int | None
+    maximum_hp: int | None
+    current_hp: int | None
+    #: Empty when the stored maximum is the one the build states.
+    problems: list[RpgSheetProblemDTO]
+    #: Evidence to supply; empty when the sheet records it already.
+    asks: list[RpgHitPointAskDTO]
+    #: On a read: the repair the recorded evidence determines, if any. On a
+    #: repair response: what that request does (or did, when confirmed).
+    proposal: RpgSheetRepairProposalDTO | None
+    #: A confirmed correction is waiting for the GameMaster; the story's
+    #: next turn settles it, and no other repair is taken until then. When
+    #: the GameMaster cannot verify the reduction this goes false with the
+    #: sheet unchanged, and the repair is offered again.
+    correction_held: bool = False
+    advancement_available: bool
+    advancement_blockers: list[str]
+    schema_version: Literal[1] = 1
+
+
+class RpgHitPointEvidenceDTO(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    method: Literal["level_1", "rolled", "fixed"]
+    roll: StrictInt | None = None
+    schema_version: Literal[1] = 1
+
+
+class RpgSheetRepairRequest(BaseModel):
+    """Evidence for the levels that record none (one entry per level, in
+    order), against the reviewed revision. Nothing else is accepted: the
+    maximum is computed by the server. ``confirm`` false previews."""
+
+    model_config = {"extra": "forbid"}
+
+    expected_sheet_revision: StrictInt
+    hit_point_evidence: list[RpgHitPointEvidenceDTO] | None = Field(
+        default=None, max_length=20
+    )
+    confirm: StrictBool
     schema_version: Literal[1] = 1
 
 

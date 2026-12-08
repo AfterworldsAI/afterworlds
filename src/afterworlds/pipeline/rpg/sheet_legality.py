@@ -23,7 +23,7 @@ judged.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Generator, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from itertools import permutations, product
 from typing import Literal
@@ -52,6 +52,7 @@ __all__ = [
     "hit_point_failures",
     "hit_point_rules",
     "revision_failures",
+    "stated_maximum",
 ]
 
 _MAXIMUM = "hit_points.maximum"
@@ -369,9 +370,11 @@ def _modifiers(
     return now, when_gained
 
 
-def _legal(
+def _stated(
     index: AuthorityIndex, rules: HitPointRules, state: Dnd5eCharacterState
-) -> Iterator[StateFailure]:
+) -> Generator[StateFailure, None, tuple[int, list[str]] | None]:
+    """Yields why the maximum is not established; otherwise returns the
+    maximum the build and recorded evidence state, with its parts."""
     missing = [
         name
         for name in ("classes", "level_history", "ability_scores", "hit_points")
@@ -380,7 +383,7 @@ def _legal(
     if missing:
         for name in missing:
             yield _fail(FailureCode.MISSING_STATE, name, "not recorded")
-        return
+        return None
     assert state.classes is not None and state.level_history is not None
     assert state.hit_points is not None
     history = state.level_history
@@ -408,7 +411,7 @@ def _legal(
                 f"hit_die {c.hit_die} is not the class's stated {die}",
             )
     if blocked:
-        return
+        return None
     gains = state.hit_point_gains
     if gains is None:
         yield _fail(
@@ -417,14 +420,14 @@ def _legal(
             "record how each level's Hit Points were gained: "
             + "; ".join(_asked(rules, history)),
         )
-        return
+        return None
     if len(gains) != len(history):
         yield _fail(
             FailureCode.INCONSISTENT,
             "hit_point_gains",
             f"{len(gains)} gain(s) are recorded for {len(history)} level(s)",
         )
-        return
+        return None
     try:
         modifier, when_gained = _modifiers(index, state)
     except AdjudicationRefusal as refusal:
@@ -438,7 +441,7 @@ def _legal(
             "ability_adjustments",
             f"the Constitution modifier is not established: {refusal.detail}",
         )
-        return
+        return None
     expected = 0
     parts: list[str] = []
     failed = False
@@ -502,7 +505,7 @@ def _legal(
         )
         parts.append(f"level {number} {class_key} {gain.method} {value}{raised}")
     if failed:
-        return
+        return None
     parts.append(f"Constitution modifier {modifier:+d} for each level attained")
     for increase in rules.increases:
         where = f"{increase.record_key}/{increase.component_key}"
@@ -530,7 +533,7 @@ def _legal(
                     f"{where} increases the maximum from the level it is "
                     "gained, which the bound Rules Package does not state",
                 )
-                return
+                return None
             # A subclass feature is held from the character level at which
             # its class reaches the feature's level, and not before.
             # shortcut: whether the sheet may hold this subclass is not judged
@@ -549,6 +552,17 @@ def _legal(
             )
             expected += amount
             parts.append(f"{where} {amount:+d}")
+    return expected, parts
+
+
+def _legal(
+    index: AuthorityIndex, rules: HitPointRules, state: Dnd5eCharacterState
+) -> Iterator[StateFailure]:
+    stated = yield from _stated(index, rules, state)
+    if stated is None:
+        return
+    expected, parts = stated
+    assert state.hit_points is not None
     if state.hit_points.maximum != expected:
         yield _fail(
             FailureCode.INCONSISTENT,
@@ -556,6 +570,24 @@ def _legal(
             f"maximum {state.hit_points.maximum} is not the {expected} this "
             f"build states ({'; '.join(parts)}); record {expected}",
         )
+
+
+def stated_maximum(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[int | None, tuple[StateFailure, ...]]:
+    """The maximum *state*'s build and recorded evidence state, whatever
+    maximum it stores; ``None``, with why, when that is not established."""
+    rules = hit_point_rules(index)
+    if rules is None:
+        return None, (_NO_AUTHORITY,)
+    failures: list[StateFailure] = []
+    steps = _stated(index, rules, state)
+    while True:
+        try:
+            failures.append(next(steps))
+        except StopIteration as done:
+            stated = done.value
+            return (None if stated is None else stated[0]), tuple(failures)
 
 
 def _asked(rules: HitPointRules, history: tuple[str, ...]) -> list[str]:

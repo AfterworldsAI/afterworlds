@@ -150,6 +150,9 @@ def _apply_event_to_snapshot(
         snapshot.hosted_credit_balance += hd
         snapshot.top_up_credit_balance += td
 
+    elif event_type == EntitlementEventType.HOSTED_TURN_COST_WAIVED:
+        pass  # Afterworlds covered the Turn; no balance moves.
+
     else:
         raise EntitlementReplayError(
             f"Unhandled event_type at global_sequence={event.global_sequence}: "

@@ -22,6 +22,7 @@ import json
 from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -53,6 +54,7 @@ from afterworlds.entitlement.payloads import (
     EntitlementEventPayload,
     HostedAccessActivatedPayload,
     HostedAccessDeactivatedPayload,
+    HostedTurnCostWaivedPayload,
     ManualCreditAdjustmentPayload,
     SubscriptionCreditGrantPayload,
     TopUpCreditGrantPayload,
@@ -175,6 +177,13 @@ class EntitlementService:
         snapshots = TurnCostPolicy.extract_snapshots(result)
         total_deduction = policy.compute_deduction(snapshots)
 
+        if self._find_by_turn_event_type(
+            sojourner_id, turn_id, EntitlementEventType.HOSTED_TURN_COST_WAIVED
+        ):
+            raise EntitlementSettlementConflictError(
+                f"turn_id={turn_id} was already waived; it cannot also be charged"
+            )
+
         # Check for existing settlement on this turn_id (idempotency / conflict).
         existing = self._find_credit_deduction_for_turn(sojourner_id, turn_id)
         if existing is not None:
@@ -221,6 +230,46 @@ class EntitlementService:
             event_type=EntitlementEventType.CREDIT_DEDUCTION,
             payload=payload,
             turn_id=turn_id,
+        )
+
+    def waive_hosted_turn_cost(
+        self,
+        sojourner_id: UUID,
+        result: object,
+        *,
+        policy: TurnCostPolicy,
+        reason: Literal["sheet_correction_settled", "sheet_correction_deferred"],
+    ) -> EntitlementEvent:
+        """Record that Afterworlds covers a delivered hosted Turn's provider
+        cost (CRD Issue 15d, Owner decision of 2026-12-08: a Turn that only
+        settled or deferred a held sheet correction). The caller establishes
+        the reason from the Turn's own correction event; this records the
+        cost ``policy`` computes and moves no balance. Idempotent per Turn;
+        a Turn already charged cannot be waived."""
+        from afterworlds.pipeline.orchestrator.models import (  # noqa: PLC0415
+            OrchestrationResult,
+            PipelineDisposition,
+        )
+
+        if (
+            not isinstance(result, OrchestrationResult)
+            or result.disposition is not PipelineDisposition.DELIVERED
+            or result.turn_id is None
+        ):
+            raise EntitlementSettlementError(
+                "only a delivered Turn with a turn_id can be waived"
+            )
+        if self._find_credit_deduction_for_turn(sojourner_id, result.turn_id):
+            raise EntitlementSettlementConflictError(
+                f"turn_id={result.turn_id} was already charged; it cannot be waived"
+            )
+        cost = policy.compute_deduction(TurnCostPolicy.extract_snapshots(result))
+        return self.receive_entitlement_event(
+            sojourner_id=sojourner_id,
+            event_type=EntitlementEventType.HOSTED_TURN_COST_WAIVED,
+            payload=HostedTurnCostWaivedPayload(waived_credits=cost, reason=reason),
+            turn_id=result.turn_id,
+            idempotency_key=f"hosted_turn_cost_waived:{result.turn_id}",
         )
 
     # ------------------------------------------------------------------
@@ -313,9 +362,16 @@ class EntitlementService:
             # 3b. Precondition: CREDIT_DEDUCTION must carry a turn_id.  A NULL
             #     turn_id means the DB partial-unique index cannot enforce
             #     per-turn deduplication, creating a silent duplicate-settle risk.
-            if event_type == EntitlementEventType.CREDIT_DEDUCTION and turn_id is None:
+            if (
+                event_type
+                in (
+                    EntitlementEventType.CREDIT_DEDUCTION,
+                    EntitlementEventType.HOSTED_TURN_COST_WAIVED,
+                )
+                and turn_id is None
+            ):
                 raise EntitlementSettlementError(
-                    "CREDIT_DEDUCTION requires turn_id; turn_id=None is not permitted"
+                    f"{event_type} requires turn_id; turn_id=None is not permitted"
                 )
 
             # 4. Idempotency pre-check (re-checked on each retry; a concurrent

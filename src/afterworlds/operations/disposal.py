@@ -50,6 +50,7 @@ REGISTRY: tuple[Disposal, ...] = (
     Disposal("dnd5e_item_instances", "dnd5e_state", "character_sheets", STORY),
     Disposal("dnd5e_character_states", "dnd5e_state", "character_sheets", STORY),
     Disposal("dnd5e_binding_history", "dnd5e_state", "character_sheets", STORY),
+    Disposal("rpg_sheet_corrections", "rpg_sheet", "character_sheets", STORY),
     Disposal("dnd5e_adoption_requests", "dnd5e_state", "character_sheets", STORY),
     Disposal("dnd5e_creatures", "dnd5e_state", "character_sheets", STORY),
     Disposal("rpg_parties", "dnd5e_state", "character_sheets", STORY),

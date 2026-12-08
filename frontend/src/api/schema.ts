@@ -783,6 +783,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stories/{story_id}/rpg/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rpg Sheet */
+        get: operations["get_rpg_sheet_api_stories__story_id__rpg_sheet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/rpg/sheet/repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repair Rpg Sheet */
+        post: operations["repair_rpg_sheet_api_stories__story_id__rpg_sheet_repair_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/personas": {
         parameters: {
             query?: never;
@@ -1328,7 +1362,7 @@ export interface components {
          * ApiErrorCode
          * @enum {string}
          */
-        ApiErrorCode: "not_found" | "validation_failed" | "entitlement_blocked" | "byok_credentials_required" | "turn_in_flight" | "setup_required" | "setup_state_conflict" | "mode_unavailable" | "internal_error" | "pending_roll_not_found" | "pending_roll_not_player_visible" | "pending_roll_already_consumed" | "pending_roll_revision_mismatch" | "pending_roll_term_mismatch" | "pending_roll_invalid_value" | "pending_roll_invalid_aggregate" | "action_sequence_not_found" | "action_sequence_already_completed" | "action_sequence_state_conflict" | "action_adjustment_not_allowed" | "action_adjustment_ineligible" | "mechanical_decision_invalid" | "mechanical_decision_revision_mismatch" | "sequence_not_ready_for_narration" | "credential_store_read_only" | "credential_store_unavailable" | "credential_settings_unavailable" | "credential_not_configured" | "credential_validation_superseded" | "credential_validation_unavailable" | "authentication_required" | "authentication_failed" | "staff_authority_required" | "request_origin_rejected" | "byok_local_only" | "deployment_route_unavailable" | "identity_unavailable" | "account_operation_in_progress" | "operation_conflict" | "operation_stale" | "operation_precondition_failed" | "operation_outcome_unknown" | "operation_unavailable" | "operation_unsupported" | "route_refused" | "route_stale";
+        ApiErrorCode: "not_found" | "validation_failed" | "entitlement_blocked" | "byok_credentials_required" | "turn_in_flight" | "setup_required" | "setup_state_conflict" | "mode_unavailable" | "internal_error" | "pending_roll_not_found" | "pending_roll_not_player_visible" | "pending_roll_already_consumed" | "pending_roll_revision_mismatch" | "pending_roll_term_mismatch" | "pending_roll_invalid_value" | "pending_roll_invalid_aggregate" | "action_sequence_not_found" | "action_sequence_already_completed" | "action_sequence_state_conflict" | "action_adjustment_not_allowed" | "action_adjustment_ineligible" | "mechanical_decision_invalid" | "mechanical_decision_revision_mismatch" | "sequence_not_ready_for_narration" | "credential_store_read_only" | "credential_store_unavailable" | "credential_settings_unavailable" | "credential_not_configured" | "credential_validation_superseded" | "credential_validation_unavailable" | "authentication_required" | "authentication_failed" | "staff_authority_required" | "request_origin_rejected" | "byok_local_only" | "deployment_route_unavailable" | "identity_unavailable" | "account_operation_in_progress" | "operation_conflict" | "operation_stale" | "operation_precondition_failed" | "operation_outcome_unknown" | "operation_unavailable" | "operation_unsupported" | "route_refused" | "route_stale" | "sheet_revision_stale" | "sheet_authority_unavailable" | "sheet_correction_not_held";
         /**
          * BeginStoryResponse
          * @description ``POST .../begin`` (ADR-016b). ``started``: the opening was delivered
@@ -2934,6 +2968,43 @@ export interface components {
             schema_version: 1;
         };
         /**
+         * RpgHitPointAskDTO
+         * @description The evidence one level needs. ``die`` is null for the level that takes
+         *     the class's level 1 amount.
+         */
+        RpgHitPointAskDTO: {
+            /** Level */
+            level: number;
+            /** Class Record Key */
+            class_record_key: string;
+            /** Die */
+            die: string | null;
+            /** Fixed Allowed */
+            fixed_allowed: boolean;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /** RpgHitPointEvidenceDTO */
+        RpgHitPointEvidenceDTO: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "level_1" | "rolled" | "fixed";
+            /** Roll */
+            roll?: number | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
          * RpgInteractionPhase
          * @description What kind of pending interaction a sequence exposes — CRD Issue 15b.
          * @enum {string}
@@ -3103,6 +3174,71 @@ export interface components {
             schema_version: 1;
         };
         /**
+         * RpgSheetProblemDTO
+         * @description Why the stored Hit Point maximum is illegal or not established.
+         */
+        RpgSheetProblemDTO: {
+            /** Code */
+            code: string;
+            /** Path */
+            path: string;
+            /** Detail */
+            detail: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSheetRepairProposalDTO
+         * @description What a repair changes. No other field of the sheet moves.
+         */
+        RpgSheetRepairProposalDTO: {
+            /** Maximum From */
+            maximum_from: number;
+            /** Maximum To */
+            maximum_to: number;
+            /** Current From */
+            current_from: number;
+            /** Current To */
+            current_to: number;
+            /** Maximum Reduction */
+            maximum_reduction: number;
+            /**
+             * Held
+             * @default false
+             */
+            held: boolean;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSheetRepairRequest
+         * @description Evidence for the levels that record none (one entry per level, in
+         *     order), against the reviewed revision. Nothing else is accepted: the
+         *     maximum is computed by the server. ``confirm`` false previews.
+         */
+        RpgSheetRepairRequest: {
+            /** Expected Sheet Revision */
+            expected_sheet_revision: number;
+            /** Hit Point Evidence */
+            hit_point_evidence?: components["schemas"]["RpgHitPointEvidenceDTO"][] | null;
+            /** Confirm */
+            confirm: boolean;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
          * RpgSheetRowDTO
          * @description One readable line of a candidate sheet (display only).
          */
@@ -3111,6 +3247,42 @@ export interface components {
             label: string;
             /** Value */
             value: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSheetViewDTO
+         * @description The player's own character as it may be revised, at its revision.
+         */
+        RpgSheetViewDTO: {
+            /** Sheet Revision */
+            sheet_revision: number;
+            /** Level */
+            level: number;
+            /** Experience Points */
+            experience_points: number | null;
+            /** Maximum Hp */
+            maximum_hp: number | null;
+            /** Current Hp */
+            current_hp: number | null;
+            /** Problems */
+            problems: components["schemas"]["RpgSheetProblemDTO"][];
+            /** Asks */
+            asks: components["schemas"]["RpgHitPointAskDTO"][];
+            proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
+            /**
+             * Correction Held
+             * @default false
+             */
+            correction_held: boolean;
+            /** Advancement Available */
+            advancement_available: boolean;
+            /** Advancement Blockers */
+            advancement_blockers: string[];
             /**
              * Schema Version
              * @default 1
@@ -3553,6 +3725,11 @@ export interface components {
             /** User Input */
             user_input: string;
             move_path?: components["schemas"]["MovePathDTO"] | null;
+            /**
+             * Sheet Correction
+             * @default false
+             */
+            sheet_correction: boolean;
             /**
              * Schema Version
              * @default 1
@@ -6808,6 +6985,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RpgSetupViewDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_rpg_sheet_api_stories__story_id__rpg_sheet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RpgSheetViewDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    repair_rpg_sheet_api_stories__story_id__rpg_sheet_repair_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RpgSheetRepairRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RpgSheetViewDTO"];
                 };
             };
             /** @description Unauthorized */

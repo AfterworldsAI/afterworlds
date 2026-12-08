@@ -61,6 +61,10 @@ class AdjudicationPassResult(BaseModel):
     #: (``creature_moves.CreatureMovePlan``), in order, for the orchestrator
     #: to stage after the Sojourner's own move.
     creature_moves: tuple[Any, ...] = ()
+    #: CRD Issue 15d: the GameMaster's determination for a held sheet
+    #: correction (``services.rpg_sheet.CorrectionRuling``), the only thing
+    #: this Turn resolved. The orchestrator settles it with the delivery.
+    sheet_correction: Any = None
 
     provider: str | None = None
     model_identifier: str | None = None

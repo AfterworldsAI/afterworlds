@@ -56,6 +56,63 @@ def test_dor_e_runnable_path_matrix(
     assert selection.blocked_error_code == expected_error
 
 
+@pytest.mark.parametrize(
+    ("reason", "byok_licensed", "byok_ready", "expected_path", "correction_only"),
+    [
+        # An exhausted balance alone does not block the held correction.
+        (
+            HostedUnavailableReason.CREDITS_EXHAUSTED,
+            False,
+            False,
+            RuntimeAccessPath.HOSTED,
+            True,
+        ),
+        # A licensed BYOK without credentials does not stop it either.
+        (
+            HostedUnavailableReason.CREDITS_EXHAUSTED,
+            True,
+            False,
+            RuntimeAccessPath.HOSTED,
+            True,
+        ),
+        # Runnable BYOK keeps precedence; nothing is waived.
+        (
+            HostedUnavailableReason.CREDITS_EXHAUSTED,
+            True,
+            True,
+            RuntimeAccessPath.BYOK,
+            False,
+        ),
+        (HostedUnavailableReason.SUBSCRIPTION_INACTIVE, False, False, None, False),
+        (HostedUnavailableReason.NO_SUBSCRIPTION, False, False, None, False),
+    ],
+)
+def test_the_held_correction_waiver_admits_only_an_exhausted_balance(
+    reason: HostedUnavailableReason,
+    byok_licensed: bool,
+    byok_ready: bool,
+    expected_path: RuntimeAccessPath | None,
+    correction_only: bool,
+) -> None:
+    status = _status(
+        hosted=False, byok_licensed=byok_licensed, hosted_unavailable_reason=reason
+    )
+    selection = select_access_path(status, byok_ready, correction_waiver=True)
+    assert selection.access_path == expected_path
+    assert selection.correction_only is correction_only
+    # Without a held correction the same status selects as before.
+    assert select_access_path(status, byok_ready).correction_only is False
+
+
+def test_an_available_hosted_path_is_never_correction_only() -> None:
+    status = _status(hosted=True, byok_licensed=False)
+    selection = select_access_path(status, False, correction_waiver=True)
+    assert (selection.access_path, selection.correction_only) == (
+        RuntimeAccessPath.HOSTED,
+        False,
+    )
+
+
 def test_blocked_selection_carries_hosted_unavailable_reason() -> None:
     status = _status(
         hosted=False,
