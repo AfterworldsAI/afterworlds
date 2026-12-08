@@ -1775,6 +1775,17 @@ class RpgAdjudicationPassService:
                 f"expected {PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME!r}"
             )
 
+        claimed = tool_parts[0].tool_input.get("experience_award")
+        if isinstance(claimed, dict) and claimed.get("basis") == "creatures":
+            # monsters.md "Experience Points": a creature's stat block fixes
+            # its reward, which the bound package does not state as data, so
+            # no amount is paid for it. Refused before schema validation, in
+            # fixed text, so no creature the claim names is echoed.
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                "a creature's Experience Points are fixed by its stat block, "
+                "which these rules do not yet state, so none are paid",
+            )
         try:
             output = AdjudicationProposalOutput.model_validate(tool_parts[0].tool_input)
         except Exception as exc:
@@ -1825,15 +1836,6 @@ class RpgAdjudicationPassService:
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
                 "Experience Points are awarded in a Turn that proposes no roll",
-            )
-        if award is not None and award.basis == "creatures":
-            # monsters.md "Experience Points": a creature's stat block fixes
-            # its reward, which the bound package does not state as data, so
-            # no amount is paid for it. Fixed text: no creature is named.
-            raise AdjudicationRefusal(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                "a creature's Experience Points are fixed by its stat block, "
-                "which these rules do not yet state, so none are paid",
             )
         usage = AdjudicationPassResult(
             proposals=(),
