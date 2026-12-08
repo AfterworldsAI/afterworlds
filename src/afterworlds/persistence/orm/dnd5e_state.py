@@ -352,3 +352,50 @@ class RpgTurnEdgeORM(Base):
         sa.JSON(none_as_null=True), nullable=True
     )
     recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+
+
+class RpgSheetCorrectionORM(Base):
+    """Append-only: a sheet correction held for the GameMaster and its
+    settlement (CRD Issue 15d, Owner ruling of 2026-12-07).
+
+    ``held`` is the player's confirmed repair whose corrected Hit Point
+    maximum a recorded reduction would leave at 0 or less; its ``payload``
+    holds the evidence they supplied. ``settled`` is written by the delivered
+    Turn (``turn_id``) in which the GameMaster verified the reduction; its
+    ``payload`` holds the determination, its basis, and the Hit Point fields
+    before and after. ``deferred`` is written by the delivered Turn in which
+    the GameMaster found that the story's established facts verify nothing:
+    the sheet is unchanged and the hold is released. ``sheet_revision`` is
+    the revision the event was made against. A correction is waiting while
+    the story's latest event is a ``held`` at the sheet's current revision.
+    """
+
+    __tablename__ = "rpg_sheet_corrections"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "story_id", "sequence", name="uq_rpg_sheet_corrections_sequence"
+        ),
+        sa.CheckConstraint(
+            "kind IN ('held', 'settled', 'deferred')",
+            name="ck_rpg_sheet_corrections_kind",
+        ),
+        sa.CheckConstraint(
+            "(kind = 'held') = (turn_id IS NULL)",
+            name="ck_rpg_sheet_corrections_turn",
+        ),
+    )
+
+    event_id: Mapped[str] = mapped_column(sa.String(36), primary_key=True)
+    story_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("stories.story_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    sheet_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
+    sequence: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(sa.String(8), nullable=False)
+    sheet_revision: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    turn_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
+    recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)

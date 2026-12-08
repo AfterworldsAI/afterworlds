@@ -16,14 +16,21 @@ from collections.abc import Callable
 from uuid import UUID
 
 import pytest
+import sqlalchemy as sa
+from pydantic import ValidationError
 
 from afterworlds.api import rpg_sheet as seam
 from afterworlds.api.dto import RpgHitPointEvidenceDTO, RpgSheetRepairRequest
 from afterworlds.api.errors import ApiErrorResponse
 from afterworlds.api.story_bootstrap import ensure_mode_session_state
-from afterworlds.models.dnd5e_state import Dnd5eCharacterState, HitPointGain
+from afterworlds.models.dnd5e_state import (
+    DeathState,
+    Dnd5eCharacterState,
+    HitPointGain,
+)
 from afterworlds.models.enums import StoryMode
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
+from afterworlds.persistence.orm.dnd5e_state import RpgSheetCorrectionORM
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state import adoption, service
 from afterworlds.services.dnd5e_state.adoption import AdoptionStatus
@@ -60,6 +67,8 @@ from tests.services.dnd5e_state.test_sheet_revision import (
 
 Seeder = Callable[..., None]
 ROLLED_7 = HitPointGain(method="rolled", roll=7)
+#: The delivered Turn that settles a held correction.
+TURN = UUID("22222222-2222-2222-2222-222222222222")
 HIT_POINT_FIELDS = {"hit_point_gains", "hit_points"}
 
 
@@ -144,6 +153,7 @@ def test_missing_evidence_is_supplied_and_only_hit_points_change(
         "current_from": 7,
         "current_to": 7,
         "maximum_reduction": 0,
+        "held": False,
     }
     assert reloaded(table, sheet) == (1, old)
     # Confirming the same request does exactly that.
@@ -191,6 +201,7 @@ def test_a_maximum_the_build_does_not_state_is_corrected(
         "current_from": 25,
         "current_to": 18,
         "maximum_reduction": 0,
+        "held": False,
     }
     assert repair(table, story, None) == found.proposal
     revision, state = reloaded(table, sheet)
@@ -234,6 +245,7 @@ def test_a_recorded_reduction_caps_current_at_the_effective_maximum(
         "current_from": 25,
         "current_to": 8,
         "maximum_reduction": 10,
+        "held": False,
     }
     if evidence is None:
         offered = review(table, story).proposal
@@ -270,9 +282,43 @@ def test_a_recorded_reduction_caps_current_at_the_effective_maximum(
     )
 
 
+def corrections(table: Table, story: UUID) -> list[tuple[str, int, str | None, dict]]:  # type: ignore[type-arg]
+    """The story's correction events, in order."""
+    with table.factory() as s:
+        rows = s.execute(
+            sa.select(RpgSheetCorrectionORM)
+            .where(RpgSheetCorrectionORM.story_id == str(story))
+            .order_by(RpgSheetCorrectionORM.sequence)
+        ).scalars()
+        return [(r.kind, r.sheet_revision, r.turn_id, r.payload) for r in rows]
+
+
+def waiting(table: Table, story: UUID) -> rpg_sheet.HeldCorrection | None:
+    with table.factory() as s:
+        return rpg_sheet.held_correction(s, story, now=NOW)
+
+
+def settle(
+    table: Table,
+    held: rpg_sheet.HeldCorrection,
+    timing: str,
+    *,
+    encounter_round: int | None = None,
+    turn: UUID = TURN,
+) -> None:
+    ruling = rpg_sheet.CorrectionRuling(
+        held=held,
+        timing=timing,  # type: ignore[arg-type]
+        basis="the wight's drain, two rounds ago",
+        encounter_round=encounter_round,
+    )
+    with table.factory() as s, s.begin():
+        rpg_sheet.settle(s, ruling, turn_id=turn, now=NOW)
+
+
 @PATHS
 @pytest.mark.parametrize("reduction", [18, 25])
-def test_a_reduction_that_leaves_no_hit_point_maximum_refuses_the_repair(
+def test_a_reduction_that_leaves_no_maximum_holds_the_repair_for_the_gamemaster(
     table: Table,
     srd_content: Seeder,
     gains: tuple[HitPointGain, ...] | None,
@@ -280,29 +326,223 @@ def test_a_reduction_that_leaves_no_hit_point_maximum_refuses_the_repair(
     reduction: int,
 ) -> None:
     """A corrected maximum of 18 under a reduction of 18 or more is a maximum
-    of 0 or less, which the source treats as death. A sheet correction neither
-    commits that death nor writes a living sheet that contradicts it."""
+    of 0 or less, which the source treats as death. The player's repair
+    neither commits that death nor writes a living sheet that contradicts it:
+    confirming records the request for the GameMaster and changes no field
+    (Owner ruling of 2026-12-07)."""
     old = reduced(fighter(gains, 30, current=25, level=2), reduction)
     story, sheet = in_story(table, srd_content, old)
-    why = (FailureCode.INCONSISTENT, "hit_points.maximum_reduction")
+    expected = {
+        "maximum_from": 30,
+        "maximum_to": 18,
+        "current_from": 25,
+        "current_to": 25,  # the outcome is not the player's to preview
+        "maximum_reduction": reduction,
+        "held": True,
+    }
     found = review(table, story)
-    assert found.proposal is None
+    assert found.correction_held is False
     if evidence is None:
-        # No repair is on offer, and the review says why.
-        assert [(f.code, f.path) for f in found.problems] == [
-            (FailureCode.INCONSISTENT, "hit_points.maximum"),
-            why,
-        ]
+        assert found.proposal is not None and vars(found.proposal) == expected
     sent = [(e.method, e.roll) for e in evidence or ()]
+    preview = seam.run_sheet_repair(
+        table.factory, story, request(1, *sent, confirm=False)
+    )
+    assert preview.proposal is not None
+    assert preview.proposal.model_dump(exclude={"schema_version"}) == expected
+    assert preview.correction_held is False
+    assert (reloaded(table, sheet), corrections(table, story)) == ((1, old), [])
+    assert waiting(table, story) is None
+    # Confirming holds it: the sheet and its revision stand.
+    done = seam.run_sheet_repair(table.factory, story, request(1, *sent))
+    assert done.proposal == preview.proposal
+    assert (done.sheet_revision, done.maximum_hp, done.current_hp) == (1, 30, 25)
+    assert done.correction_held is True and done.asks == []
+    assert reloaded(table, sheet) == (1, old)
+    recorded = None if evidence is None else [g.model_dump() for g in evidence]
+    assert corrections(table, story) == [
+        ("held", 1, None, {"hit_point_evidence": recorded})
+    ]
+    # A reload offers no second repair, and none is taken while it waits.
+    again = seam.read_sheet_view(table.factory, story)
+    assert (again.correction_held, again.proposal, again.asks) == (True, None, [])
     for confirm in (False, True):
         with pytest.raises(InvalidStateError) as caught:
             repair(table, story, evidence, confirm=confirm)
-        assert [(f.code, f.path) for f in caught.value.failures] == [why]
-        assert api_refused(table, story, request(1, *sent, confirm=confirm)) == (
-            422,
-            "validation_failed",
-        )
+        assert [(f.code, f.path) for f in caught.value.failures] == [
+            (FailureCode.INCONSISTENT, "hit_points.maximum_reduction")
+        ]
+    assert len(corrections(table, story)) == 1
+    held = waiting(table, story)
+    assert held is not None
+    assert (held.revision, held.maximum, held.reduction) == (1, 18, reduction)
+    assert held.state.hit_point_gains == (LEVEL_1, FIXED)
+    assert held.state.hit_points == old.hit_points
+
+
+def test_the_repair_request_carries_no_outcome() -> None:
+    """The player sends evidence, a revision and ``confirm``: no timing, no
+    death and no approval can be supplied."""
+    for extra in ("timing", "determination", "approved", "death", "basis"):
+        with pytest.raises(ValidationError):
+            RpgSheetRepairRequest.model_validate(
+                {"expected_sheet_revision": 1, "confirm": True, extra: "expired"}
+            )
+
+
+def held_story(
+    table: Table,
+    srd_content: Seeder,
+    old: Dnd5eCharacterState,
+    evidence: tuple[HitPointGain, ...] | None = None,
+) -> tuple[UUID, UUID, rpg_sheet.HeldCorrection]:
+    story, sheet = in_story(table, srd_content, old)
+    assert repair(table, story, evidence).held is True
+    held = waiting(table, story)
+    assert held is not None
+    return story, sheet, held
+
+
+@PATHS
+@pytest.mark.parametrize(
+    ("timing", "encounter_round", "reduction_after", "current", "dead"),
+    [
+        # The effect ended: cleared, and the repair finishes like any other.
+        ("expired", None, None, 18, False),
+        # Still active, from the round under way: a maximum of 0 is death.
+        ("active_same_round", 3, 25, 0, True),
+        # Still active, from an earlier round: 1 Hit Point is left, no death.
+        ("active_later_round", 3, 17, 1, False),
+        ("active_later_round", None, 17, 1, False),
+    ],
+)
+def test_the_gamemasters_determination_settles_a_held_correction(
+    table: Table,
+    srd_content: Seeder,
+    gains: tuple[HitPointGain, ...] | None,
+    evidence: tuple[HitPointGain, ...] | None,
+    timing: str,
+    encounter_round: int | None,
+    reduction_after: int | None,
+    current: int,
+    dead: bool,
+) -> None:
+    old = reduced(fighter(gains, 30, current=25, level=2), 25)
+    story, sheet, held = held_story(table, srd_content, old, evidence)
+    settle(table, held, timing, encounter_round=encounter_round)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and old.hit_points is not None
+    assert state.hit_points == old.hit_points.model_copy(
+        update={
+            "maximum": 18,
+            "maximum_reduction": reduction_after,
+            "current": current,
+        }
+    )
+    assert state.hit_point_gains == (LEVEL_1, FIXED)
+    assert (state.death_state is not None and state.death_state.dead) is dead
+    if not dead:
+        assert state.death_state == old.death_state
+    settled_fields = HIT_POINT_FIELDS | {"death_state"}
+    assert state.model_dump(exclude=settled_fields) == old.model_dump(
+        exclude=settled_fields
+    )
+    # The event rebuilds what was decided and what it did.
+    kind, at, turn, payload = corrections(table, story)[-1]
+    assert (kind, at, turn) == ("settled", 1, str(TURN))
+    assert payload == {
+        "timing": timing,
+        "basis": "the wight's drain, two rounds ago",
+        "decided": "gamemaster",
+        "encounter_round": encounter_round,
+        "hit_point_evidence": (
+            None if evidence is None else [g.model_dump() for g in evidence]
+        ),
+        "before": {
+            "maximum": 30,
+            "current": 25,
+            "maximum_reduction": 25,
+            "dead": False,
+        },
+        "after": {
+            "maximum": 18,
+            "current": current,
+            "maximum_reduction": reduction_after,
+            "dead": dead,
+        },
+    }
+    # Nothing waits, the maximum is legal, and a replay applies nothing twice.
+    after = review(table, story)
+    assert (after.correction_held, after.problems, after.proposal) == (False, (), None)
+    assert waiting(table, story) is None
+    with pytest.raises(StaleRevisionError):
+        settle(table, held, timing, encounter_round=encounter_round)
+    assert reloaded(table, sheet) == (2, state)
+    assert len(corrections(table, story)) == 2
+
+
+def test_death_needs_a_round_and_an_unsettled_turn_writes_nothing(
+    table: Table, srd_content: Seeder
+) -> None:
+    old = reduced(fighter((LEVEL_1, FIXED), 30, current=25), 25)
+    story, sheet, held = held_story(table, srd_content, old)
+    # Outside a tracked encounter no round is shared: death is not taken.
+    with pytest.raises(InvalidStateError):
+        settle(table, held, "active_same_round")
+    with pytest.raises(InvalidStateError):
+        settle(table, held, "dead", encounter_round=2)
+    # A Turn that settled and then failed to deliver rolls back whole.
+    ruling = rpg_sheet.CorrectionRuling(held, "active_same_round", "basis", 2)
+    with pytest.raises(RuntimeError), table.factory() as s, s.begin():
+        rpg_sheet.settle(s, ruling, turn_id=TURN, now=NOW)
+        raise RuntimeError("the Writer failed after the settlement was staged")
     assert reloaded(table, sheet) == (1, old)
+    assert [e[0] for e in corrections(table, story)] == ["held"]
+    # It still waits, and the next Turn's determination is taken afresh.
+    assert waiting(table, story) == held
+    settle(table, held, "expired")
+    assert reloaded(table, sheet)[0] == 2
+
+
+@pytest.mark.parametrize(
+    "timing", ["expired", "active_same_round", "active_later_round"]
+)
+def test_a_dead_or_dying_character_is_neither_revived_nor_healed(
+    table: Table, srd_content: Seeder, timing: str
+) -> None:
+    """Dead stays dead, and a character at 0 Hit Points keeps its death
+    saving throws: the 1 Hit Point that is left is a maximum, not healing."""
+    dying = DeathState(successes=1, failures=2, stable=False, dead=False)
+    gone = DeathState(successes=0, failures=3, stable=False, dead=True)
+    for death in (dying, gone):
+        old = reduced(fighter((LEVEL_1, FIXED), 30, current=0), 25).model_copy(
+            update={"death_state": death}
+        )
+        story, sheet, held = held_story(table, srd_content, old)
+        settle(table, held, timing, encounter_round=4)
+        _, state = reloaded(table, sheet)
+        assert state.hit_points is not None and state.hit_points.current == 0
+        assert state.death_state == (
+            death
+            if death.dead or timing != "active_same_round"
+            else DeathState(successes=0, failures=0, stable=False, dead=True)
+        )
+
+
+def test_a_held_correction_lapses_when_the_sheet_moves_on(
+    table: Table, srd_content: Seeder
+) -> None:
+    """The hold is for the revision the player reviewed. A sheet that has
+    since changed is reviewed again; the stale ruling is refused, unwritten."""
+    old = reduced(fighter((LEVEL_1, FIXED), 30, current=25), 25)
+    story, sheet, held = held_story(table, srd_content, old)
+    with table.factory() as s, s.begin():
+        service.update_character(s, sheet, old, expected_revision=1, now=NOW)
+    assert waiting(table, story) is None
+    assert review(table, story).correction_held is False
+    with pytest.raises(StaleRevisionError):
+        settle(table, held, "expired")
+    assert reloaded(table, sheet) == (2, old)
 
 
 def test_a_repair_does_not_move_current_hit_points_alone(

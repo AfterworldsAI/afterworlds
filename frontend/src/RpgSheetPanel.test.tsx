@@ -38,6 +38,7 @@ function view(overrides: Partial<RpgSheetView> = {}): RpgSheetView {
     problems: [],
     asks: [],
     proposal: null,
+    correction_held: false,
     advancement_available: false,
     advancement_blockers: BLOCKERS,
     schema_version: 1,
@@ -80,6 +81,7 @@ const PROPOSAL = {
   current_from: 7,
   current_to: 7,
   maximum_reduction: 0,
+  held: false,
   schema_version: 1 as const,
 };
 
@@ -221,6 +223,53 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       hit_point_evidence: null,
       confirm: true,
     });
+  });
+
+  it("sends a correction the reduction would empty to the GameMaster, with no outcome to choose", async () => {
+    const wrong = view({
+      maximum_hp: 30,
+      current_hp: 25,
+      proposal: {
+        ...PROPOSAL,
+        maximum_from: 30,
+        maximum_to: 8,
+        current_from: 25,
+        current_to: 25,
+        maximum_reduction: 10,
+        held: true,
+      },
+    });
+    mocks.getRpgSheet.mockResolvedValue(wrong);
+    mocks.repairRpgSheet.mockResolvedValue({
+      ...wrong,
+      proposal: null,
+      correction_held: true,
+    });
+    const onSheetChanged = renderPanel();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review repair" }),
+    );
+    expect(
+      screen.getByText(/for the GameMaster to settle, not you/),
+    ).toBeTruthy();
+    // The only choices are to send it or go back: no outcome, no confirm.
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Send to the GameMaster", "Back"]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Send to the GameMaster" }),
+    );
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Sent to the GameMaster. Nothing on the sheet has changed.",
+    );
+    expect(mocks.repairRpgSheet).toHaveBeenCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      hit_point_evidence: null,
+      confirm: true,
+    });
+    expect(onSheetChanged).not.toHaveBeenCalled();
+    expect(screen.getByText(/waiting for the GameMaster/)).toBeTruthy();
+    expect(screen.queryAllByRole("button")).toEqual([]);
   });
 
   it("re-reads a sheet that changed elsewhere and replays nothing", async () => {

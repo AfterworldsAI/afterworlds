@@ -778,6 +778,10 @@ class RpgSheetRepairProposalDTO(BaseModel):
     #: A recorded reduction of the maximum (0 when none), which the repair
     #: keeps: current Hit Points are capped at ``maximum_to`` less this.
     maximum_reduction: int
+    #: The reduction would leave no maximum, so confirming changes nothing
+    #: and sends the correction to the GameMaster, who verifies the reduction
+    #: in the story's next turn. ``current_to`` is then ``current_from``.
+    held: bool = False
     schema_version: Literal[1] = 1
 
 
@@ -798,6 +802,11 @@ class RpgSheetViewDTO(BaseModel):
     #: On a read: the repair the recorded evidence determines, if any. On a
     #: repair response: what that request does (or did, when confirmed).
     proposal: RpgSheetRepairProposalDTO | None
+    #: A confirmed correction is waiting for the GameMaster; the story's
+    #: next turn settles it, and no other repair is taken until then. When
+    #: the GameMaster cannot verify the reduction this goes false with the
+    #: sheet unchanged, and the repair is offered again.
+    correction_held: bool = False
     advancement_available: bool
     advancement_blockers: list[str]
     schema_version: Literal[1] = 1

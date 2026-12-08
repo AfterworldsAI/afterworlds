@@ -14,18 +14,34 @@ the maximum is computed here, and no other field of the sheet can change
 through it. :func:`revise_character` replaces a whole state and stays
 internal: it judges Hit Points only, so it is never handed a player's sheet.
 
+A repair whose corrected maximum a recorded reduction would leave at 0 or
+less is not the player's to finish (Owner ruling of 2026-12-07): confirming it
+records a held correction, and the GameMaster verifies the reduction in the
+story's next Turn (:func:`held_correction`, :func:`settled_state`,
+:func:`settle`). When what the story has established verifies nothing, the
+GameMaster defers: the sheet stands, the hold is released, and the player may
+ask again. Every event is appended to ``rpg_sheet_corrections``.
+
 No level can be gained yet: see :func:`advancement_blockers`.
 """
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
-from uuid import UUID
+from typing import Any, Literal, get_args
+from uuid import UUID, uuid4
 
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from afterworlds.models.dnd5e_state import Dnd5eCharacterState, HitPointGain
+from afterworlds.models.dnd5e_state import (
+    DeathState,
+    Dnd5eCharacterState,
+    HitPointGain,
+)
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
+from afterworlds.persistence.orm.dnd5e_state import RpgSheetCorrectionORM
 from afterworlds.pipeline.rpg import sheet_legality
 from afterworlds.services.dnd5e_state import service as character_service
 from afterworlds.services.dnd5e_state.authority import (
@@ -45,15 +61,32 @@ from afterworlds.services.dnd5e_state.shared_changes import blocking_events
 from afterworlds.services.dnd5e_state.store import StoredCharacter
 
 __all__ = [
+    "REDUCTION_TIMINGS",
+    "UNRESOLVED",
+    "CorrectionRuling",
     "EvidenceAsk",
+    "HeldCorrection",
+    "ReductionTiming",
     "RepairProposal",
     "SheetReview",
     "advancement_blockers",
+    "held_correction",
     "hit_point_problems",
     "repair",
     "review",
     "revise_character",
+    "settle",
+    "settled_state",
 ]
+
+#: What the GameMaster finds about the reduction a held correction rests on
+#: (Owner ruling of 2026-12-07). Never the player's to choose.
+ReductionTiming = Literal["expired", "active_same_round", "active_later_round"]
+REDUCTION_TIMINGS: tuple[str, ...] = get_args(ReductionTiming)
+#: The GameMaster's deferral: what the story has established verifies no
+#: timing. Kept out of ``ReductionTiming`` so it can never reach
+#: :func:`settled_state`, whose remaining branch is death.
+UNRESOLVED: Literal["unresolved"] = "unresolved"
 
 _LEVEL_ADVANCEMENT = ("character_creation.level_advancement", "character_advancement")
 
@@ -115,9 +148,44 @@ class RepairProposal:
     maximum_to: int
     current_from: int
     current_to: int
-    #: The recorded reduction of the maximum (0 when none); never changed.
-    #: Current Hit Points are capped at ``maximum_to`` less this.
+    #: The recorded reduction of the maximum (0 when none). A repair the
+    #: player finishes never changes it; current Hit Points are capped at
+    #: ``maximum_to`` less this.
     maximum_reduction: int
+    #: The reduction would leave the corrected maximum at 0 or less, so the
+    #: repair is the GameMaster's to finish: confirming records a held
+    #: correction and changes nothing. ``current_to`` is then
+    #: ``current_from``; what becomes of the character is not known yet.
+    held: bool = False
+
+
+@dataclass(frozen=True)
+class HeldCorrection:
+    """A confirmed repair waiting for the GameMaster to verify the recorded
+    reduction of the Hit Point maximum."""
+
+    story_id: UUID
+    sheet_id: UUID
+    #: The sheet revision the player reviewed; the settlement writes over it.
+    revision: int
+    #: The stored state with the player's evidence recorded, nothing else moved.
+    state: Dnd5eCharacterState
+    #: The maximum the build states.
+    maximum: int
+    reduction: int
+
+
+@dataclass(frozen=True)
+class CorrectionRuling:
+    """The GameMaster's determination for a held correction, as the Turn
+    that asked for it carries it to its delivery."""
+
+    held: HeldCorrection
+    timing: ReductionTiming | Literal["unresolved"]
+    #: What the GameMaster relied on. Kept with the event; on no player surface.
+    basis: str
+    #: The tracked encounter's round when asked, or ``None`` outside one.
+    encounter_round: int | None
 
 
 @dataclass(frozen=True)
@@ -131,6 +199,8 @@ class SheetReview:
     proposal: RepairProposal | None
     #: Why no level can be gained now (player-facing sentences).
     advancement_blockers: tuple[str, ...]
+    #: A confirmed repair is waiting for the GameMaster; none other is offered.
+    correction_held: bool = False
 
 
 def advancement_blockers(index: AuthorityIndex) -> tuple[str, ...]:
@@ -189,24 +259,14 @@ def _asks(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[EvidenceAs
     )
 
 
-def _repaired(
+def _corrected(
     index: AuthorityIndex,
     stored: Dnd5eCharacterState,
     evidence: tuple[HitPointGain, ...] | None,
-) -> Dnd5eCharacterState:
-    """*stored* with its missing evidence recorded and its maximum set to
-    the one its build states. Only ``hit_point_gains`` and ``hit_points``
-    differ from *stored*; current Hit Points move only when they exceed the
-    corrected maximum less any recorded ``maximum_reduction``
-    (``rules-glossary.md`` "Hit Points"; the same effective maximum
-    ``pipeline/rpg/damage.py`` reads).
-
-    Refused when that effective maximum would be 0 or less: the source says
-    a creature whose Hit Point maximum reaches 0 dies
-    (``playing-the-game.md`` "Instant Death"), and whether a sheet
-    correction may commit that death or must be held for the GameMaster is
-    undecided (CRD Issue 15d, Surfaced for the Owner). A living sheet with
-    no Hit Points to have is never written."""
+) -> tuple[Dnd5eCharacterState, int]:
+    """*stored* with its missing evidence recorded, and the maximum that
+    build states. Refused when evidence is offered for levels that record it
+    or the maximum cannot be established."""
     state = stored
     if evidence is not None:
         if stored.hit_point_gains is not None:
@@ -224,35 +284,42 @@ def _repaired(
     maximum, failures = sheet_legality.stated_maximum(index, state)
     if maximum is None:
         raise InvalidStateError(failures)
+    return state, maximum
+
+
+def _repaired(
+    index: AuthorityIndex,
+    stored: Dnd5eCharacterState,
+    evidence: tuple[HitPointGain, ...] | None,
+) -> tuple[Dnd5eCharacterState, bool]:
+    """*stored* with its missing evidence recorded and its maximum set to
+    the one its build states, and whether that is the GameMaster's to finish.
+    Only ``hit_point_gains`` and ``hit_points`` differ from *stored*; current
+    Hit Points move only when they exceed the corrected maximum less any
+    recorded ``maximum_reduction`` (``rules-glossary.md`` "Hit Points"; the
+    same effective maximum ``pipeline/rpg/damage.py`` reads).
+
+    When that effective maximum would be 0 or less the source's rule is
+    death (``playing-the-game.md`` "Instant Death"), which a player's
+    correction never decides: the state is returned with current Hit Points
+    unmoved and ``True``, and the caller holds it for the GameMaster
+    (:func:`settled_state`)."""
+    state, maximum = _corrected(index, stored, evidence)
     assert state.hit_points is not None
-    reduction = state.hit_points.maximum_reduction or 0
-    effective = maximum - reduction
-    if effective <= 0:
-        raise InvalidStateError(
-            (
-                StateFailure(
-                    FailureCode.INCONSISTENT,
-                    "hit_points.maximum_reduction",
-                    f"the build states a Hit Point maximum of {maximum}, and "
-                    f"an effect in play has reduced this character's maximum "
-                    f"by {reduction}. Correcting the sheet would leave a "
-                    "maximum of 0 or less, which the rules treat as death; a "
-                    "sheet correction cannot decide that. The sheet stays as "
-                    "it is until the reduction ends",
-                ),
-            )
-        )
+    effective = maximum - (state.hit_points.maximum_reduction or 0)
+    held = effective <= 0
+    current = state.hit_points.current
     hit_points = state.hit_points.model_copy(
         update={
             "maximum": maximum,
-            "current": min(state.hit_points.current, effective),
+            "current": current if held else min(current, effective),
         }
     )
-    return state.model_copy(update={"hit_points": hit_points})
+    return state.model_copy(update={"hit_points": hit_points}), held
 
 
 def _proposal(
-    before: Dnd5eCharacterState, after: Dnd5eCharacterState
+    before: Dnd5eCharacterState, after: Dnd5eCharacterState, held: bool
 ) -> RepairProposal:
     assert before.hit_points is not None and after.hit_points is not None
     return RepairProposal(
@@ -261,7 +328,232 @@ def _proposal(
         current_from=before.hit_points.current,
         current_to=after.hit_points.current,
         maximum_reduction=after.hit_points.maximum_reduction or 0,
+        held=held,
     )
+
+
+# ---------------------------------------------------------------------------
+# A correction held for the GameMaster (Owner ruling of 2026-12-07)
+# ---------------------------------------------------------------------------
+
+
+def _held_event(
+    session: Session, story_id: UUID, stored: StoredCharacter
+) -> RpgSheetCorrectionORM | None:
+    """The story's waiting correction: its latest event, when that is a
+    ``held`` made against the sheet's current revision. One the sheet has
+    since moved past (an adoption, say) has lapsed."""
+    last = session.execute(
+        sa.select(RpgSheetCorrectionORM)
+        .where(RpgSheetCorrectionORM.story_id == str(story_id))
+        .order_by(RpgSheetCorrectionORM.sequence.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if (
+        last is None
+        or last.kind != "held"
+        or last.sheet_id != str(stored.sheet_id)
+        or last.sheet_revision != stored.revision
+    ):
+        return None
+    return last
+
+
+def _append(
+    session: Session,
+    story_id: UUID,
+    stored: StoredCharacter,
+    kind: str,
+    payload: dict[str, Any],
+    *,
+    turn_id: UUID | None = None,
+    now: str,
+) -> None:
+    last = session.execute(
+        sa.select(sa.func.max(RpgSheetCorrectionORM.sequence)).where(
+            RpgSheetCorrectionORM.story_id == str(story_id)
+        )
+    ).scalar()
+    session.add(
+        RpgSheetCorrectionORM(
+            event_id=str(uuid4()),
+            story_id=str(story_id),
+            sheet_id=str(stored.sheet_id),
+            sequence=(last or 0) + 1,
+            kind=kind,
+            sheet_revision=stored.revision,
+            turn_id=None if turn_id is None else str(turn_id),
+            payload=payload,
+            recorded_at=now,
+        )
+    )
+    try:
+        session.flush()
+    except sa.exc.IntegrityError as exc:
+        # Another request appended first: this one read a stale log.
+        raise StaleRevisionError(
+            f"story {story_id}'s sheet corrections changed"
+        ) from exc
+
+
+def _evidence_json(
+    evidence: tuple[HitPointGain, ...] | None,
+) -> list[dict[str, Any]] | None:
+    return None if evidence is None else [g.model_dump(mode="json") for g in evidence]
+
+
+def _hit_points_json(state: Dnd5eCharacterState) -> dict[str, Any]:
+    assert state.hit_points is not None
+    return {
+        "maximum": state.hit_points.maximum,
+        "current": state.hit_points.current,
+        "maximum_reduction": state.hit_points.maximum_reduction,
+        "dead": state.death_state is not None and state.death_state.dead,
+    }
+
+
+def held_correction(
+    session: Session, story_id: UUID, *, now: str
+) -> HeldCorrection | None:
+    """The story's waiting correction, rebuilt from the stored sheet and the
+    evidence its ``held`` event records; ``None`` when none waits."""
+    stored, index = _load(session, story_id, now=now)
+    event = _held_event(session, story_id, stored)
+    if event is None:
+        return None
+    recorded = event.payload.get("hit_point_evidence")
+    evidence = (
+        None
+        if recorded is None
+        else tuple(HitPointGain.model_validate(g) for g in recorded)
+    )
+    state, maximum = _corrected(index, stored.state, evidence)
+    assert state.hit_points is not None
+    return HeldCorrection(
+        story_id=story_id,
+        sheet_id=stored.sheet_id,
+        revision=stored.revision,
+        state=state,
+        maximum=maximum,
+        reduction=state.hit_points.maximum_reduction or 0,
+    )
+
+
+def settled_state(held: HeldCorrection, timing: ReductionTiming) -> Dnd5eCharacterState:
+    """The sheet a held correction leaves once the GameMaster has verified
+    the reduction (Owner ruling of 2026-12-07). Pure. The maximum becomes the
+    one the build states, and:
+
+    * ``expired``: the reduction has ended, so it is cleared and the repair
+      finishes as any other (current Hit Points capped at the maximum);
+    * ``active_same_round``: the reduction took effect in the round still
+      under way, so the corrected maximum is what it reduced: a Hit Point
+      maximum of 0 is death (``playing-the-game.md`` "Instant Death");
+    * ``active_later_round``: the reduction still applies but its round has
+      passed. The character lived through it on a maximum the game stored
+      wrongly, and is not killed in retrospect: the reduction is lowered so
+      that 1 Hit Point of maximum is left, and current Hit Points are capped
+      there.
+
+    A dead character stays dead and one at 0 Hit Points stays there: nothing
+    here raises current Hit Points or clears a death state."""
+    state = held.state
+    assert state.hit_points is not None
+    reduction: int | None = held.reduction
+    death = state.death_state
+    if timing == "expired":
+        reduction = None
+    elif timing == "active_later_round":
+        reduction = held.maximum - 1
+    elif death is None or not death.dead:
+        death = DeathState(successes=0, failures=0, stable=False, dead=True)
+    effective = max(held.maximum - (reduction or 0), 0)
+    hit_points = state.hit_points.model_copy(
+        update={
+            "maximum": held.maximum,
+            "maximum_reduction": reduction,
+            "current": min(state.hit_points.current, effective),
+        }
+    )
+    return state.model_copy(update={"hit_points": hit_points, "death_state": death})
+
+
+def settle(
+    session: Session, ruling: CorrectionRuling, *, turn_id: UUID, now: str
+) -> StoredCharacter:
+    """Write a held correction as the GameMaster's determination settles it,
+    with its ``settled`` event, in the caller's (the delivered Turn's)
+    transaction. Refused, unwritten, when the correction no longer waits at
+    the revision the Turn read, or when death is asked for outside a tracked
+    encounter (there is no round for the reduction to share).
+
+    A deferral (:data:`UNRESOLVED`) writes no field of the sheet: its
+    ``deferred`` event releases the hold, so ordinary Turns go on, and the
+    player may ask for the repair again (:func:`repair`) once the story
+    supports a determination."""
+    held, timing, basis = ruling.held, ruling.timing, ruling.basis
+    encounter_round = ruling.encounter_round
+    waiting = held_correction(session, held.story_id, now=now)
+    if waiting is None or waiting.revision != held.revision:
+        raise StaleRevisionError(
+            f"the sheet correction held at revision {held.revision} no longer waits"
+        )
+    if timing == UNRESOLVED:
+        unchanged = character_service.read_character(session, held.sheet_id)
+        _append(
+            session,
+            held.story_id,
+            unchanged,
+            "deferred",
+            {
+                "timing": timing,
+                "basis": basis,
+                "decided": "gamemaster",
+                "encounter_round": encounter_round,
+                "hit_points": _hit_points_json(unchanged.state),
+            },
+            turn_id=turn_id,
+            now=now,
+        )
+        return unchanged
+    if timing not in REDUCTION_TIMINGS or (
+        timing == "active_same_round" and encounter_round is None
+    ):
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "hit_points.maximum_reduction",
+                    f"{timing!r} is not a determination this correction can take",
+                ),
+            )
+        )
+    before = character_service.read_character(session, held.sheet_id)
+    after = settled_state(waiting, timing)
+    stored = revise_character(
+        session, held.sheet_id, after, expected_revision=held.revision, now=now
+    )
+    supplied = before.state.hit_point_gains is None
+    _append(
+        session,
+        held.story_id,
+        before,
+        "settled",
+        {
+            "timing": timing,
+            "basis": basis,
+            "decided": "gamemaster",
+            "encounter_round": encounter_round,
+            "hit_point_evidence": _evidence_json(
+                after.hit_point_gains if supplied else None
+            ),
+            "before": _hit_points_json(before.state),
+            "after": _hit_points_json(after),
+        },
+        turn_id=turn_id,
+        now=now,
+    )
+    return stored
 
 
 def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
@@ -269,20 +561,20 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     the Hit Point maximum, the evidence to supply, and the repair on offer."""
     stored, index = _load(session, story_id, now=now)
     problems = sheet_legality.hit_point_failures(index, stored.state)
+    waiting = _held_event(session, story_id, stored) is not None
     proposal = None
-    if problems and stored.state.hit_point_gains is not None:
-        try:
-            proposal = _proposal(stored.state, _repaired(index, stored.state, None))
-        except InvalidStateError as refused:
-            # Not established is in ``problems`` already; a repair refused
-            # for another reason (a reduction) is added, so the player reads why.
-            problems += tuple(f for f in refused.failures if f not in problems)
+    if problems and stored.state.hit_point_gains is not None and not waiting:
+        # Not established: ``problems`` says why already.
+        with contextlib.suppress(InvalidStateError):
+            proposal = _proposal(stored.state, *_repaired(index, stored.state, None))
     return SheetReview(
         stored=stored,
         problems=problems,
-        asks=_asks(index, stored.state),
+        # Nothing more is asked of the player while the GameMaster's ruling waits.
+        asks=() if waiting else _asks(index, stored.state),
         proposal=proposal,
         advancement_blockers=advancement_blockers(index),
+        correction_held=waiting,
     )
 
 
@@ -301,8 +593,15 @@ def repair(
 
     Refused, with nothing written, when the revision the player reviewed is
     no longer current, when an unresolved roll or turn of the story is still
-    using the sheet, when evidence is offered for levels that already record
-    it, when the maximum cannot be established, or when nothing would change.
+    using the sheet, when a correction already waits for the GameMaster, when
+    evidence is offered for levels that already record it, when the maximum
+    cannot be established, or when nothing would change.
+
+    When a recorded reduction would leave the corrected maximum at 0 or less
+    (``held`` on the proposal), confirming changes no field of the sheet: it
+    records the request and its evidence for the GameMaster, who verifies
+    the reduction in the story's next Turn (:func:`settle`). The request
+    carries no outcome, so the player neither chooses nor approves one.
     """
     stored, index = _load(session, story_id, now=now)
     if stored.revision != expected_revision:
@@ -313,7 +612,18 @@ def repair(
         raise AffectedEventsPendingError(
             "finish the roll or turn in progress before changing the sheet"
         )
-    state = _repaired(index, stored.state, evidence)
+    if _held_event(session, story_id, stored) is not None:
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "hit_points.maximum_reduction",
+                    "a correction of this sheet is already waiting for the "
+                    "GameMaster, who settles it in the story's next turn",
+                ),
+            )
+        )
+    state, held = _repaired(index, stored.state, evidence)
     assert state.hit_points is not None and stored.state.hit_points is not None
     # A repair corrects the maximum or records its evidence; it is not a way
     # to move current Hit Points alone.
@@ -330,7 +640,16 @@ def repair(
                 ),
             )
         )
-    if confirm:
+    if confirm and held:
+        _append(
+            session,
+            story_id,
+            stored,
+            "held",
+            {"hit_point_evidence": _evidence_json(evidence)},
+            now=now,
+        )
+    elif confirm:
         revise_character(
             session,
             stored.sheet_id,
@@ -338,4 +657,4 @@ def repair(
             expected_revision=expected_revision,
             now=now,
         )
-    return _proposal(stored.state, state)
+    return _proposal(stored.state, state, held)

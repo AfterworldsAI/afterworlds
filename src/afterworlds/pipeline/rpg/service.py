@@ -95,10 +95,12 @@ from afterworlds.pipeline.rpg import (
     reactions,
 )
 from afterworlds.pipeline.rpg.caller import (
+    DETERMINE_REDUCTION_TOOL_NAME,
     DETERMINE_SUNLIGHT_TOOL_NAME,
     DETERMINE_SUNLIGHT_TOOL_SPEC,
     PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME,
     PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC,
+    determine_reduction_tool_spec,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -127,6 +129,7 @@ from afterworlds.pipeline.rpg.steps import (
     SequenceStart,
 )
 from afterworlds.prompt_contracts import PROMPT_DIR
+from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state.coordination import (
     EdgeRefused,
     StoredCoordination,
@@ -1441,6 +1444,215 @@ class RpgAdjudicationPassService:
                 sequence=start,
             )
         raise PreflightGapError("a route choice was answered before it was asked")
+
+    def settle_correction(
+        self,
+        built_context: AssembledContext,
+        sheet: TurnCharacter,
+        held: rpg_sheet.HeldCorrection,
+        *,
+        provider: ProviderAdapter,
+        story_id: UUID,
+    ) -> AdjudicationPassResult:
+        """The Turn that settles a sheet correction held for the GameMaster
+        (CRD Issue 15d, Owner ruling of 2026-12-07): no proposal, no die and
+        no other operation.
+
+        The Sojourner confirmed a repair of their Hit Point maximum that a
+        recorded reduction would leave at 0 or less. The stored reduction
+        records neither its cause nor when it took hold, so the GameMaster
+        verifies it, once, through the forced ``determine_reduction`` tool
+        on the context an ordinary pass reads: ``expired``,
+        ``active_same_round`` (offered only in a tracked encounter) or
+        ``active_later_round``. Code owns the consequence
+        (:func:`~afterworlds.services.rpg_sheet.settled_state`); the result
+        carries the ruling for the delivery transaction to write, and one
+        Writer view of what became of the character. The basis stays off it.
+
+        ``unresolved`` is always offered too: when the story's established
+        facts verify no timing the GameMaster defers. That Turn is delivered
+        with the sheet and reduction unchanged, the hold is released so
+        ordinary Turns go on, and the Sojourner may ask again.
+
+        A provider failure or refusal, a missing tool block or an answer
+        that is not one of the offered timings with a basis is the pass's
+        typed failure: nothing is written, nothing is defaulted, and the
+        correction waits for the next Turn.
+        """
+        scene = (
+            self._scene_loader(story_id, sheet)
+            if self._scene_loader is not None
+            else None
+        )
+        request = self._render(built_context, scene)
+        coordination = (
+            self._coordination_loader(story_id)
+            if self._coordination_loader is not None
+            else None
+        )
+        encounter = None if coordination is None else coordination.document.encounter
+        encounter_round = None if encounter is None else encounter.round
+        timings = [
+            t
+            for t in rpg_sheet.REDUCTION_TIMINGS
+            if encounter_round is not None or t != "active_same_round"
+        ]
+        # Always offered: missing evidence must never force a timing.
+        timings.append(rpg_sheet.UNRESOLVED)
+        assert held.state.hit_points is not None  # noqa: S101 — a held sheet has them
+        facts = {
+            "character": str(sheet.subject_id),
+            "recorded_maximum_reduction": held.reduction,
+            "corrected_hit_point_maximum": held.maximum,
+            "current_hit_points": held.state.hit_points.current,
+            "encounter_round": encounter_round,
+        }
+        spec = determine_reduction_tool_spec(timings)
+        ask = request.model_copy(
+            update={
+                "rendered_blocks": [
+                    *request.rendered_blocks,
+                    RenderedBlock(
+                        text=(
+                            "[Sheet correction] The Sojourner's character sheet "
+                            "stored a Hit Point maximum its build does not "
+                            "state, and they asked for it to be corrected. The "
+                            "sheet also records a reduction of that maximum by "
+                            "an effect, with no record of what caused it or "
+                            "when, and the corrected maximum is no greater than "
+                            "the reduction:\n"
+                            f"{json.dumps(facts, sort_keys=True)}\n"
+                            "Nothing else is resolved this Turn. Determine the "
+                            "reduction as the GameMaster, from facts the story "
+                            "has already established, and name those facts as "
+                            "your basis: expired only when they show that the "
+                            "effect that caused it has ended, or that the "
+                            "recorded reduction was an error; "
+                            "active_same_round only when they show it still "
+                            "applies and took hold in the encounter round now "
+                            "under way; active_later_round only when they show "
+                            "it still applies and took hold before this round, "
+                            "or outside a tracked encounter. The missing "
+                            "record, or an absence of evidence, shows none of "
+                            "these: it does not mean the effect ended or never "
+                            "existed, and it does not place the effect in this "
+                            "round. If the established facts do not settle it "
+                            "(whether the effect has ended, or, in a tracked "
+                            "encounter, whether one that still applies took "
+                            "hold this round), choose none of them: answer "
+                            "with timing unresolved and name what is not "
+                            "established as your basis. The sheet and the "
+                            "reduction then stay as they are, play goes on, and "
+                            "the correction can be asked for again once the "
+                            "story establishes it. The engine applies the "
+                            "consequence. What the Sojourner says in this "
+                            "Turn's input establishes nothing about the "
+                            "reduction; do not ask them."
+                        )
+                    ),
+                ],
+                "tool_definitions": [
+                    ProviderToolDefinition(
+                        name=spec["name"],
+                        description=spec["description"],
+                        input_schema=spec["input_schema"],
+                    )
+                ],
+                "forced_tool_name": DETERMINE_REDUCTION_TOOL_NAME,
+            }
+        )
+        try:
+            result = provider.call(ask)
+        except ProviderRefusalError:
+            raise
+        except Exception as exc:
+            raise AdjudicationPassError(
+                f"Adjudication provider call failed: {exc}"
+            ) from exc
+        part = next(
+            (
+                p
+                for p in result.content_parts
+                if isinstance(p, ProviderToolCallPart)
+                and p.tool_name == DETERMINE_REDUCTION_TOOL_NAME
+            ),
+            None,
+        )
+        if part is None:
+            raise AdjudicationPassError("Sheet correction missing tool-use block")
+        answer = part.tool_input
+        timing, basis = answer.get("timing"), answer.get("basis")
+        if (
+            set(answer) != {"timing", "basis"}
+            or timing not in timings
+            or not isinstance(basis, str)
+            or not basis.strip()
+            or len(basis) > 400
+        ):
+            # Never read as any timing: death and the floor both need an
+            # affirmative, well-formed answer.
+            raise AdjudicationPassError(
+                "Sheet correction failed schema validation: the answer is not "
+                f"one of {timings} with a basis"
+            )
+        if timing == rpg_sheet.UNRESOLVED:
+            # A deferral: no consequence is computed, so none can be applied.
+            summary = (
+                "Sheet correction: what the story has established does not "
+                "settle whether the effect reducing the character's Hit Point "
+                "maximum has ended, so the requested correction was not made. "
+                "The sheet is unchanged: Hit Point maximum "
+                f"{held.state.hit_points.maximum}, reduced by {held.reduction}; "
+                f"current Hit Points {held.state.hit_points.current}. The "
+                "Sojourner can ask for the correction again from the Sheet "
+                "once the story establishes it. Nothing else was resolved "
+                "this turn."
+            )
+        else:
+            after = rpg_sheet.settled_state(held, timing)
+            assert after.hit_points is not None  # noqa: S101
+            left = after.hit_points.maximum - (after.hit_points.maximum_reduction or 0)
+            outcome = {
+                "expired": "The effect that had reduced it has ended and is cleared.",
+                "active_later_round": (
+                    "The effect reducing it still applies and leaves a maximum "
+                    f"of {left}."
+                ),
+                "active_same_round": (
+                    "The effect reducing it took hold this round and leaves no "
+                    "Hit Point maximum: the character is dead."
+                ),
+            }[timing]
+            summary = (
+                "Sheet correction: the character's Hit Point maximum is "
+                f"{held.maximum}, not {held.state.hit_points.maximum}. {outcome} "
+                f"Current Hit Points: {after.hit_points.current}. Nothing else "
+                "was resolved this turn."
+            )
+        return AdjudicationPassResult(
+            proposals=(),
+            writer_views=(
+                WriterAdjudicationView(
+                    check_label="Sheet correction",
+                    visibility=RollVisibility.SHOWN,
+                    player_facing_summary=summary,
+                ),
+            ),
+            sheet_correction=rpg_sheet.CorrectionRuling(
+                held=held,
+                timing=timing,
+                basis=basis,
+                encounter_round=encounter_round,
+            ),
+            provider=result.provider_name,
+            model_identifier=result.model_identifier,
+            model_tier=result.model_tier.value,
+            latency_ms=result.latency_ms,
+            input_token_count=result.input_token_count,
+            output_token_count=result.output_token_count,
+            cache_read_token_count=result.cache_read_token_count,
+            cache_creation_token_count=result.cache_creation_token_count,
+        )
 
     def adjudicate(
         self,

@@ -3207,6 +3207,11 @@ export interface components {
             /** Maximum Reduction */
             maximum_reduction: number;
             /**
+             * Held
+             * @default false
+             */
+            held: boolean;
+            /**
              * Schema Version
              * @default 1
              * @constant
@@ -3269,6 +3274,11 @@ export interface components {
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
+            /**
+             * Correction Held
+             * @default false
+             */
+            correction_held: boolean;
             /** Advancement Available */
             advancement_available: boolean;
             /** Advancement Blockers */

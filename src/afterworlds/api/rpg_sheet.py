@@ -94,6 +94,7 @@ def _view(
         proposal=(
             None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))
         ),
+        correction_held=review.correction_held,
         advancement_available=not review.advancement_blockers,
         advancement_blockers=list(review.advancement_blockers),
     )
@@ -155,9 +156,10 @@ def run_sheet_repair(
             raise
         session.commit()
         if body.confirm:
-            # The 2b store keeps no before-image of a revised sheet.
+            # The 2b store keeps no before-image of a revised sheet. A held
+            # correction changes none and is in ``rpg_sheet_corrections``.
             logger.info(
-                "rpg sheet repaired: story %s revision %s -> %s, %s",
+                "rpg sheet repair confirmed: story %s revision %s -> %s, %s",
                 story_id,
                 body.expected_sheet_revision,
                 review.stored.revision,

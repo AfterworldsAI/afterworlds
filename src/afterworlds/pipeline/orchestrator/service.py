@@ -468,6 +468,9 @@ class OrchestratorService:
         narration_recorder: NarrationRecorder | None = None,
         #: Issue #211: a Branching story's map, drawn moves the story judges.
         branching_scene_service: BranchingSceneService | None = None,
+        #: CRD Issue 15d: the story's sheet correction held for the
+        #: GameMaster (``services.rpg_sheet.HeldCorrection``), if one waits.
+        rpg_correction_loader: Callable[[UUID], Any] | None = None,
     ) -> None:
         self._intent_classifier = intent_classifier
         self._context_builder = context_builder
@@ -486,6 +489,7 @@ class OrchestratorService:
         self._rpg_session_sheet_resolver = rpg_session_sheet_resolver
         self._rpg_session_resolver = rpg_session_resolver
         self._rpg_turn_hold = rpg_turn_hold
+        self._rpg_correction_loader = rpg_correction_loader
         self._rpg_dice_service = rpg_dice_service
         self._rpg_sequence_service = rpg_sequence_service
         self._rpg_visible_state_service = rpg_visible_state_service
@@ -1523,8 +1527,48 @@ class OrchestratorService:
                         ),
                     )
                 _route = _scene.route_choice if _scene is not None else None
+                # CRD Issue 15d (Owner ruling of 2026-12-07): a sheet
+                # correction held for the GameMaster is settled first, in a
+                # Turn that resolves nothing else. A move resolved on the
+                # sheet as it was stored, so that Turn carries none.
+                _held = None
+                if self._rpg_correction_loader is not None:
+                    try:
+                        _held = self._rpg_correction_loader(story_id)
+                    except Exception as exc:  # noqa: BLE001
+                        return self._pipeline_error(
+                            intent_result,
+                            latency,
+                            turn_start,
+                            f"held sheet correction could not be read: {exc}",
+                            input_safety_result=input_safety,
+                            planner_result=planner_result,
+                        )
+                if _held is not None and (
+                    _route is not None or movement is not None or triggers
+                ):
+                    return self._pipeline_error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        "a correction of this character's sheet is waiting for"
+                        " the GameMaster; it is settled in a turn without a move",
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                    )
 
                 def _adjudicate() -> AdjudicationPassResult:
+                    if _held is not None:
+                        return _adj_svc.settle_correction(
+                            ctx,
+                            sheet,
+                            _held,
+                            provider=ScopedProviderAdapter(
+                                binding.adapter,  # type: ignore[arg-type]
+                                sojourner_id,
+                            ),
+                            story_id=story_id,
+                        )
                     if _route is not None:
                         # Issue #211 (ADR-015b 15b-47): the route is the
                         # Sojourner's to choose first; nothing else resolves
@@ -3048,6 +3092,38 @@ class OrchestratorService:
             )
             item_effects = tuple(e for e in every_effect if e.target == ITEM_QUANTITY)
             all_effects = tuple(e for e in every_effect if e.target != ITEM_QUANTITY)
+            if adj_result.sheet_correction is not None:
+                # CRD Issue 15d: the held correction the GameMaster ruled on
+                # is written with the Turn, by compare-and-swap on the
+                # revision it was held at, with its ``settled`` event. A
+                # deferral writes only its ``deferred`` event: same sheet.
+                from dataclasses import replace as _settled
+                from datetime import UTC, datetime
+
+                from afterworlds.services import rpg_sheet as _sheet_owner
+
+                try:
+                    rpg_sheet = _settled(
+                        rpg_sheet,
+                        stored=_sheet_owner.settle(
+                            session,
+                            adj_result.sheet_correction,
+                            turn_id=writer_result.turn_id,
+                            now=datetime.now(tz=UTC).isoformat(),
+                        ),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    return _error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        f"sheet correction could not be settled: {exc}",
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                        writer_result=writer_result,
+                        rpg_adjudication_result=adj_result,
+                        branching_pass_result=branching_pass_result,
+                    )
             if item_effects:
                 try:
                     self._apply_item_effects(

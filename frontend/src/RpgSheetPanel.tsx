@@ -13,6 +13,11 @@ import type { RpgSheetEvidence, RpgSheetView } from "./api/client";
  * revision it displayed; the server computes the maximum, previews the
  * change, and writes it only on confirmation. A refusal or a sheet that
  * changed elsewhere re-reads the authoritative view and replays nothing.
+ *
+ * When an effect's recorded reduction would leave the corrected maximum with
+ * nothing, the repair is the GameMaster's to finish (Owner ruling of 7
+ * December 2026). The player can send it or go back; the request is the same
+ * evidence and revision, with no outcome in it, and the panel offers none.
  */
 type Draft = { method: "" | "fixed" | "rolled"; roll: string };
 type Review = {
@@ -171,8 +176,13 @@ export default function RpgSheetPanel({
       setReview(null);
       setDrafts({});
       setView(next);
-      setNotice("Sheet repaired and saved.");
-      onSheetChanged();
+      if (next.correction_held) {
+        // Nothing on the sheet moved: the GameMaster settles it in a turn.
+        setNotice("Sent to the GameMaster. Nothing on the sheet has changed.");
+      } else {
+        setNotice("Sheet repaired and saved.");
+        onSheetChanged();
+      }
     } catch (err) {
       refused(err);
     } finally {
@@ -218,7 +228,47 @@ export default function RpgSheetPanel({
         </ul>
       )}
 
-      {review ? (
+      {view.correction_held && (
+        <p className="rpg-sheet-held">
+          A correction of this sheet is waiting for the GameMaster. Your next
+          turn settles it before anything else, so send that turn without a
+          move on the map. Nothing on the sheet changes until then.
+        </p>
+      )}
+
+      {review?.proposal.held ? (
+        <div className="rpg-sheet-review">
+          <p>
+            {change(
+              "Hit Point maximum",
+              review.proposal.maximum_from,
+              review.proposal.maximum_to,
+            )}{" "}
+            An effect has reduced this character&apos;s maximum by{" "}
+            {review.proposal.maximum_reduction}, which would leave the
+            corrected maximum with nothing.
+          </p>
+          <p>
+            That is for the GameMaster to settle, not you. On your next turn
+            the GameMaster checks whether that effect has ended. If it has, it
+            is cleared and the repair is finished. If it still applies, the
+            rules decide what follows, and that can be the character&apos;s
+            death. If the story does not settle it, nothing changes and you
+            can ask again later. You cannot choose or preview the outcome.
+          </p>
+          {review.evidence && (
+            <p>
+              Once saved, the recorded Hit Point evidence cannot be changed.
+            </p>
+          )}
+          <button type="button" disabled={locked} onClick={confirm}>
+            Send to the GameMaster
+          </button>
+          <button type="button" disabled={busy} onClick={() => setReview(null)}>
+            Back
+          </button>
+        </div>
+      ) : review ? (
         <div className="rpg-sheet-review">
           <p>
             {change(
