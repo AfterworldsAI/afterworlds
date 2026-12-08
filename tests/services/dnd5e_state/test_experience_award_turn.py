@@ -175,10 +175,10 @@ MARKER = "gm-only-fixture-marker-7f3a"
 @pytest.mark.parametrize(
     "part",
     [
-        # Pydantic echoes the whole award (its GameMaster-only reason) on a
-        # missing field, and an extra field's value on extra_forbidden.
+        # Unpatched, Pydantic's error echoed each award whole (both checked to
+        # carry the marker; a longer input is shown truncated).
         proposals(experience_award={"reason": MARKER}),
-        proposals(experience_award={"amount": 300, "reason": REASON, "x": MARKER}),
+        proposals(experience_award={MARKER: 1}),
     ],
     ids=["missing_amount", "extra_field"],
 )
@@ -197,7 +197,8 @@ def test_a_malformed_proposal_never_shows_its_content_to_the_player(
     )
     assert MARKER not in result.model_dump_json()
     assert reloaded(table, sheet) == (1, OLD) and events(table, story) == []
-    # Nothing stored anywhere carries it either.
+    # Nothing stored anywhere carries it either (the failed Turn is rolled
+    # back, and its summary is returned, not stored).
     metadata = sa.MetaData()
     metadata.reflect(table.runtime.engine)
     with table.runtime.engine.connect() as c:
