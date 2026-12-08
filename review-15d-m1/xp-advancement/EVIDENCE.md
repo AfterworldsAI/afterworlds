@@ -45,5 +45,16 @@ compared by tool; run `npm run check-api-types-drift` before review.
 
 ## Wider suite
 
-Recorded in the commit's report; first attempt (all three directories in
-one run) was stopped at the 20-minute background limit with no result.
+| Run | Result |
+|---|---|
+| `pytest --no-cov tests/pipeline/rpg` | 1509 passed |
+| `pytest --no-cov tests/pipeline/orchestrator tests/models` | 801 passed, 1 skipped |
+
+A first attempt running all three directories at once was stopped at the
+20-minute background limit with no result, and was rerun in two parts.
+
+## Not run
+
+* Full `pytest` with coverage (the 80% gate), `pip-audit`, `detect-secrets`.
+* Frontend `vitest`, `tsc`, `eslint`, `prettier`, schema drift check.
+* Graphify refresh.
