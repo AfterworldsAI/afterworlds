@@ -2,30 +2,31 @@
 
 ``detect-secrets scan --baseline .secrets.baseline FILES`` rewrites the
 baseline to only FILES; a full rescan churns unrelated entries. This keeps the
-HEAD baseline and replaces only the entries of the files changed in HEAD with
-the fresh scan's (dropping a file's entries if the scan found none), in the
-baseline's own key order and formatting. Run from the repository root after
-the path-limited scan:
+HEAD baseline and replaces only the entries of FILES (the same paths the scan
+was given) with the fresh scan's (dropping a file's entries if the scan found
+none), in the baseline's own key order and formatting. Run from the
+repository root after the path-limited scan:
 
-    python review-15d-m1/recording-c16/merge_secrets_baseline.py
+    python review-15d-m1/recording-c16/merge_secrets_baseline.py FILES...
 """
 
 from __future__ import annotations
 
 import json
 import subprocess
-
-
-def git(*args: str) -> bytes:
-    return subprocess.run(["git", *args], capture_output=True, check=True).stdout
+import sys
 
 
 def main() -> None:
-    old = json.loads(git("show", "HEAD:.secrets.baseline"))
+    old = json.loads(
+        subprocess.run(
+            ["git", "show", "HEAD:.secrets.baseline"], capture_output=True, check=True
+        ).stdout
+    )
     with open(".secrets.baseline", encoding="utf-8") as f:
         scan = json.load(f)
-    files = git("diff", "--name-only", "HEAD~1", "HEAD").decode().split()
-    keys = {f.replace("/", "\\") for f in files}
+    keys = {f.replace("/", "\\") for f in sys.argv[1:]}
+    assert keys, "name the files the scan was given"
     results = dict(old["results"])
     for key in keys:
         results.pop(key, None)
