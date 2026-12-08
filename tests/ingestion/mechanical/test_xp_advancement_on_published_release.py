@@ -124,15 +124,20 @@ def test_a_challenge_award_is_not_blocked_by_any_creature_of_the_story(
         assert leaked not in seen
 
 
-@pytest.mark.parametrize("amount", [None, 450], ids=["no_amount", "an_amount"])
+@pytest.mark.parametrize(
+    ("amount", "named"),
+    [(None, False), (450, False), (None, True), (450, True)],
+    ids=["no_amount", "an_amount", "naming_creatures", "naming_with_amount"],
+)
 def test_a_creature_reward_is_refused_typed_and_pays_nothing(
-    client: TestClient, gm: list[Any], amount: int | None
+    client: TestClient, gm: list[Any], amount: int | None, named: bool
 ) -> None:
     """monsters.md "Experience Points": a creature's XP is its printed
     stat-block value, which the selected package keeps as prose. A creature
     reward, with or without an amount of the GameMaster's, is refused before
     anything is written, in fixed text naming no creature, whether the
-    creature is dead or living and neutralized."""
+    creature is dead or living and neutralized, and even when the claim
+    names them (a field the tool does not offer)."""
     story = _rpg_story(client)
     hidden = _creature(client, story, "Crypt Wolf", dead=True)
     living = _creature(client, story, "Yielded Wolf", dead=False)
@@ -141,6 +146,8 @@ def test_a_creature_reward_is_refused_typed_and_pays_nothing(
     claim = _award(basis="creatures")
     if amount is not None:
         claim["experience_award"]["amount"] = amount
+    if named:
+        claim["experience_award"]["creature_ids"] = [hidden, living]
     gm.append(claim)
     body = _turn(client, story, "The wolf lies still; the other yields.")
     assert body["disposition"] != "delivered", body
