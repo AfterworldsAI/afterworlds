@@ -360,9 +360,14 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C15 successor (schema 27), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C14
-#: (projection ``0c04114b-…``): C15 adds only the 12 class Primary Ability
+#: Issue 15d C16 successor (schema 28), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C15
+#: (projection ``82d3eacc-…``): C16 adds only the 336 creature profiles'
+#: printed Experience Points (certified per subject by
+#: :func:`certify_template`, in no shared governing set and read by no
+#: operation), so no fingerprint moved and the versions stay
+#: (``review-15d-m1/recording-c16/recert/``). C15 was itself recertified from
+#: C14 (projection ``0c04114b-…``): C15 adds only the 12 class Primary Ability
 #: facts on the classes' ``core_traits`` and the one multiclass prerequisite
 #: on ``character_creation.multiclassing``, in no shared governing set and
 #: read by no operation, so no fingerprint moved and the versions stay
@@ -392,7 +397,7 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("82d3eacc-a0b8-5110-98eb-d747789e942b"),
+    UUID("ef142713-f553-5673-8cc7-8317c0947081"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:

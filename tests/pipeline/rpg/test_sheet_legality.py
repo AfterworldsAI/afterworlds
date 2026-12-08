@@ -1,6 +1,6 @@
 """CRD Issue 15d, AC2 -- the Hit Point maximum's legality check.
 
-Run on the selected binding (``real_index``, the recorded C15 successor, holding
+Run on the selected binding (``real_index``, the recorded C16 successor, holding
 C13's Hit Point facts unchanged),
 whose own facts the check reads: ``c13`` is that reader's answer, checked
 against the raw candidate. The first tests run on the superseded C12, loaded

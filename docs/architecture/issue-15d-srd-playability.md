@@ -708,9 +708,15 @@ No delivered code reads the row values yet; `rpg_sheet.advancement_blockers` che
 
 ## Multiclass entry prerequisites (C15)
 
-The [C15 recording](../../review-15d-m1/recording-c15/README.md) applies Codex's December 8 approval of the native preview at `7fa8d956`, given under the Owner's standing delegation to approve recordings of verified SRD data (the Owner did not approve C15 personally). The recorded package (selected; schema 27) types each class's Primary Ability on its `core_traits` (`class_primary_ability`, keeping the printed "or"/"and" as `any_of`/`all_of`) and the Multiclassing prerequisite (`multiclass_prerequisite`: at least 13 in the primary ability of the new class and of the current classes). C15 carries C14's facts unchanged.
+The [C15 recording](../../review-15d-m1/recording-c15/README.md) applies Codex's December 8 approval of the native preview at `7fa8d956`, given under the Owner's standing delegation to approve recordings of verified SRD data (the Owner did not approve C15 personally). The C15 package (schema 27, superseded by C16) types each class's Primary Ability on its `core_traits` (`class_primary_ability`, keeping the printed "or"/"and" as `any_of`/`all_of`) and the Multiclassing prerequisite (`multiclass_prerequisite`: at least 13 in the primary ability of the new class and of the current classes). C15 carries C14's facts unchanged.
 
 No delivered code reads the new facts yet. Recertification found no governing set moved and no behaviour changed: every operation certifies on C15, and all 27 Hit Point cases and every other fact on the touched records answer as on C14 ([behaviour matrix](../../review-15d-m1/recording-c15/recert/behaviour-matrix.json)). How a printed "or" row meets the rule is a source reading the candidate leaves open, not product policy. A product path that checks multiclass entry is open.
+
+## Creature Experience Points (C16)
+
+The [C16 recording](../../review-15d-m1/recording-c16/README.md) applies Codex's December 8 approval of the native preview at `d51179ea`, given under the Owner's standing delegation to approve recordings of verified SRD data (the Owner did not approve C16 personally). The recorded package (selected; schema 28) types the XP each creature's stat block prints, `creature_experience_points {experience_points, in_lair}`, one fact on each of the 336 creature profiles; 27 also print an in-lair value, and both printed values are kept. The Archmage's stat block prints 8,000 and that is the fact; the CR 12 table's 8,400 is recorded as a source discrepancy, not typed. C16 carries C15's facts unchanged.
+
+No delivered code reads the new facts yet. Recertification found no governing set or fingerprint moved; every creature template digest moved (one new fact on each profile) and no other record's did, and every other fact on the 336 creature records is identical to C15's ([governing components](../../review-15d-m1/recording-c16/recert/governing-components.json), [behaviour matrix](../../review-15d-m1/recording-c16/recert/behaviour-matrix.json)). Nothing awards, divides or adds XP, and nothing decides when a creature is "in lair" (SRD 5.2.1 defines no lair). A product path that reads the XP is open.
 
 ## Surfaced for the Owner
 

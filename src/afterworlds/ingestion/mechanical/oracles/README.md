@@ -13,7 +13,26 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c15.json`** (SHA-256 `f7e14a75…3595`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c16.json`** (SHA-256 `6aa3ac8d…a0a5`)
+— the CRD Issue 15d C16 successor for the same official-order release at
+representation schema 28 (`bc74d62b…432d`, registered lift
+`5d-lift-schema-27-to-28`), oracle identity `7a305841…d37a`, projection
+`ef142713-f553-5673-8cc7-8317c0947081`. On 8 December 2026 Codex approved C16
+for recording (the native packet at `d51179ea`) under the Owner's standing
+delegation to approve recordings of verified SRD data; the Owner did not
+approve it personally. `review-15d-m1/recording-c16/record_successor.py`
+recorded it natively on the C15 successor: the four touched batches
+(spell-descriptions, magic-items, animals, then monsters) were excised and
+their exact approved C16 proposals accepted in their place, adding 336
+`creature_experience_points` facts, one on each creature profile (27 with a
+printed in-lair alternative; the Archmage types its stat block's 8,000, not
+the CR 12 table's 8,400). Only those batches' reviewer, time and rule differ
+from the reviewed preview (`28ab5f74…`, a simulation, preserved); the other
+twenty batches' rows equal C15's. Record:
+`review-15d-m1/recording-c16/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c15.json`** (SHA-256
+`f7e14a75…3595`). What follows describes it as it was accepted
 — the CRD Issue 15d C15 successor for the same official-order release at
 representation schema 27 (`66c262b0…bf9c`, registered lift
 `5d-lift-schema-26-to-27`), oracle identity `817e97bf…04d6`, projection

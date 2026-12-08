@@ -1,0 +1,15 @@
+{
+ "bindings": {
+  "c15": "82d3eacc-a0b8-5110-98eb-d747789e942b",
+  "c16": "ef142713-f553-5673-8cc7-8317c0947081"
+ },
+ "components_compared": 1005,
+ "creature_records": 336,
+ "every_other_fact_on_the_creature_records_identical": true,
+ "new_family_facts": {
+  "c15": 0,
+  "c16": 336
+ },
+ "new_family_facts_equal_the_reviewed_candidate": true,
+ "src_modules_outside_ingestion_naming_the_new_fact_type": []
+}

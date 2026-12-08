@@ -56,10 +56,13 @@ from tests.services.dnd5e_state.builders import (
 )
 
 WOLF = "animals.wolf"
-#: The approved CRD Issue 15d C15 successor's projection (recorded
-#: 2026-12-08 UTC, schema 27), and the C14, C13, C12, C11, C10, C9 and C8
-#: successors superseded by digest before it.
+#: The approved CRD Issue 15d C16 successor's projection (recorded
+#: 2026-12-08 UTC, schema 28), and the C15, C14, C13, C12, C11, C10, C9 and
+#: C8 successors superseded by digest before it.
+C16_PROJECTION = "ef142713-f553-5673-8cc7-8317c0947081"
 C15_PROJECTION = "82d3eacc-a0b8-5110-98eb-d747789e942b"
+C15_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c15.json"
+C15_ORACLE_IDENTITY = "817e97bfdb3fef1b5f75e162f5a45bb4a015f6235d16583cc5d225c1e45804d6"  # noqa: E501  # pragma: allowlist secret
 C14_PROJECTION = "0c04114b-1e10-5eca-807c-176a5e0c124a"
 C14_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c14.json"
 C14_ORACLE_IDENTITY = "a05cedfb07604c3c728503ffa3dab04a7f555c3f50720e2e92602608df9a3210"  # noqa: E501  # pragma: allowlist secret
@@ -258,7 +261,23 @@ def _superseded_c14_index() -> Any:
     return index
 
 
-def test_every_executable_operation_certifies_on_the_selected_c15_successor() -> None:
+@cache
+def _superseded_c15_inputs() -> Any:
+    """The superseded C15 successor, loaded from its committed file."""
+    inputs = load_accepted_inputs(COMMITTED_ORACLE_DIR / C15_FILE)
+    assert oracle_identity(inputs.oracle) == C15_ORACLE_IDENTITY
+    return inputs
+
+
+@cache
+def _superseded_c15_index() -> Any:
+    """C15 bound under the projection it derives (not a hand-made identity)."""
+    index = index_for(_superseded_c15_inputs())
+    assert index.binding.mechanical_projection_uuid == UUID(C15_PROJECTION)
+    return index
+
+
+def test_every_executable_operation_certifies_on_the_selected_c16_successor() -> None:
     index = real_index()
     assert len(EXECUTABLE) == 22  # CRD Issue 15d adds join_encounter
     assert (
@@ -266,18 +285,49 @@ def test_every_executable_operation_certifies_on_the_selected_c15_successor() ->
         index.binding.release_version,
         index.binding.mechanical_projection_uuid,
     ) == CERTIFIED_RELEASE
-    assert CERTIFIED_RELEASE[2] == UUID(C15_PROJECTION)
+    assert CERTIFIED_RELEASE[2] == UUID(C16_PROJECTION)
     for operation in EXECUTABLE:
         certificate = certify(operation, index)
-        assert certificate.projection_uuid == UUID(C15_PROJECTION)
+        assert certificate.projection_uuid == UUID(C16_PROJECTION)
         assert certificate.fingerprint == MANIFEST[operation].fingerprint
+
+
+@pytest.mark.parametrize("operation", EXECUTABLE, ids=lambda op: op.value)
+def test_the_superseded_c15_successor_is_refused(operation: Operation) -> None:
+    """A story still bound to C15 is refused every operation before any die."""
+    index = _superseded_c15_index()
+    # C16 typed no governing component: no fingerprint differs.
+    _refused_as_superseded(index, operation, frozenset())
+
+
+def test_the_contest_is_refused_on_the_superseded_c15_successor_with_s1() -> None:
+    index = index_for(_superseded_c15_inputs(), (s1_entry(),))
+    assert governing_fingerprint(index, Operation.CONTEST) == (
+        MANIFEST[Operation.CONTEST].fingerprint
+    )
+    with pytest.raises(AdjudicationRefusal) as caught:
+        certify(Operation.CONTEST, index)
+    assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
+
+
+def test_only_the_336_creature_templates_are_stale_from_c15() -> None:
+    """C16 typed one printed-XP fact on one component of each creature
+    profile: a template certificate made on C15 for any creature is stale on
+    C16, and every other record keeps its digest."""
+    new, old = real_index(), _superseded_c15_index()
+    assert new.records.keys() == old.records.keys()
+    creatures = sorted(k for k, r in new.records.items() if r.kind.value == "creature")
+    moved = [
+        k for k in new.records if certify_template(old, k) != certify_template(new, k)
+    ]
+    assert sorted(moved) == creatures and len(creatures) == 336
 
 
 @pytest.mark.parametrize("operation", EXECUTABLE, ids=lambda op: op.value)
 def test_the_superseded_c14_successor_is_refused(operation: Operation) -> None:
     """A story still bound to C14 is refused every operation before any die."""
     index = _superseded_c14_index()
-    # C15 typed no governing component: no fingerprint differs.
+    # C15 and C16 typed no governing component: no fingerprint differs.
     _refused_as_superseded(index, operation, frozenset())
 
 
@@ -295,7 +345,7 @@ def test_only_the_thirteen_c15_records_are_stale_from_c14() -> None:
     """C15 typed one fact on one component of each of 13 records: a subject
     certificate made on C14 for one of them is stale on C15, and every other
     record, each creature template among them, keeps its digest."""
-    new, old = real_index(), _superseded_c14_index()
+    new, old = _superseded_c15_index(), _superseded_c14_index()
     assert new.records.keys() == old.records.keys()
     moved = [
         k for k in new.records if certify_template(old, k) != certify_template(new, k)
@@ -307,7 +357,7 @@ def test_only_the_thirteen_c15_records_are_stale_from_c14() -> None:
 def test_the_superseded_c13_successor_is_refused(operation: Operation) -> None:
     """A story still bound to C13 is refused every operation before any die."""
     index = _superseded_c13_index()
-    # C14 and C15 typed no governing component: no fingerprint differs.
+    # C14 to C16 typed no governing component: no fingerprint differs.
     _refused_as_superseded(index, operation, frozenset())
 
 
@@ -338,7 +388,7 @@ def test_the_superseded_c12_successor_is_refused(operation: Operation) -> None:
     """A story still bound to C12 is refused every operation before any die."""
     index = c12_index()
     assert index.binding.mechanical_projection_uuid == UUID(C12_PROJECTION)
-    # C13 to C15 typed no governing component: no fingerprint differs.
+    # C13 to C16 typed no governing component: no fingerprint differs.
     _refused_as_superseded(index, operation, frozenset())
 
 
@@ -387,7 +437,7 @@ def test_the_superseded_c11_successor_is_refused(operation: Operation) -> None:
     it is never adjudicated under later facts, nor rolled without them."""
     index = _superseded_c11_index()
     assert index.binding.mechanical_projection_uuid == UUID(C11_PROJECTION)
-    # C12 to C15 typed no governing component: no fingerprint differs.
+    # C12 to C16 typed no governing component: no fingerprint differs.
     _refused_as_superseded(index, operation, frozenset())
 
 
@@ -403,10 +453,10 @@ def test_the_contest_is_refused_on_the_superseded_c11_successor_with_s1() -> Non
 
 def test_only_the_three_c12_templates_are_stale_from_c11() -> None:
     """C12 typed the sunlight Disadvantage on three stat blocks' ``traits``:
-    a template certificate made on C11 for one of them is stale on the
-    selected release, and every other creature template keeps its digest
-    (C13 to C15 moved none)."""
-    new, old = real_index(), _superseded_c11_index()
+    a template certificate made on C11 for one of them is stale on C15, and
+    every other creature template keeps its digest (C13 to C15 moved none;
+    C16 moved every creature's, tested above)."""
+    new, old = _superseded_c15_index(), _superseded_c11_index()
     creatures = sorted(k for k, r in new.records.items() if r.kind.value == "creature")
     assert len(creatures) == 336
     moved = [
@@ -448,9 +498,9 @@ def test_the_contest_is_refused_on_the_superseded_c9_successor_with_s1() -> None
 
 def test_a_superseded_template_certificate_is_stale_on_the_selected_release() -> None:
     """A creature profile gained its Skills entry in C9, its Speeds in C10 and
-    its Initiative entry in C11 (C12 to C15 left the Wolf as C11 had it), so the
-    template digest a C8, C9 or C10 certificate recorded differs; a record
-    none touched keeps its digest."""
+    its Initiative entry in C11 and its printed XP in C16, so the template
+    digest a C8, C9 or C10 certificate recorded differs; a record none touched
+    keeps its digest."""
     new = real_index()
     untouched = "monsters.parts_of_a_stat_block"
     for old in (
@@ -497,7 +547,7 @@ def test_the_contest_certifies_only_with_the_s1_supplement() -> None:
     certificate = certify(Operation.CONTEST, index)
     assert certificate.fingerprint == MANIFEST[Operation.CONTEST].fingerprint
     assert certificate.override_set_uuid == index.binding.override_set_uuid
-    assert certificate.projection_uuid == UUID(C15_PROJECTION)
+    assert certificate.projection_uuid == UUID(C16_PROJECTION)
     # S1 changes no other operation's governing set.
     for operation in EXECUTABLE:
         assert certify(operation, index).fingerprint == MANIFEST[operation].fingerprint

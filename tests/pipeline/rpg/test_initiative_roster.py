@@ -17,7 +17,7 @@ from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 
 _REPO = Path(__file__).resolve().parents[3]
 _SNAPSHOT = _REPO / "docs" / "sources" / "community" / "dnd-5e-srd-markdown"
-_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c15.json"
+_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c16.json"
 _HEADING = re.compile(r"#{2,4} (.+?)\s*$")
 _INITIATIVE = re.compile(r"\*\*Initiative\*\* ([+\-−]\d+) \((\d+)\)")
 
