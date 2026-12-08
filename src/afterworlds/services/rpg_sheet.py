@@ -417,6 +417,16 @@ def held_correction(
 ) -> HeldCorrection | None:
     """The story's waiting correction, rebuilt from the stored sheet and the
     evidence its ``held`` event records; ``None`` when none waits."""
+    # Every RPG Turn asks this: a story with no hold must not need a
+    # readable sheet (no 2b character, a superseded binding) to be played.
+    latest = session.execute(
+        sa.select(RpgSheetCorrectionORM.kind)
+        .where(RpgSheetCorrectionORM.story_id == str(story_id))
+        .order_by(RpgSheetCorrectionORM.sequence.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if latest != "held":
+        return None
     stored, index = _load(session, story_id, now=now)
     event = _held_event(session, story_id, stored)
     if event is None:

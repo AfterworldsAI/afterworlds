@@ -468,6 +468,11 @@ def test_a_turn_that_fails_after_the_determination_rolls_back_and_is_asked_again
     assert [e[0] for e in corrections(table, story)] == ["held", "settled"]
 
 
+def test_a_story_with_no_hold_needs_no_readable_sheet(table: Table) -> None:
+    """The wired loader runs on every RPG Turn, sheet or no sheet."""
+    assert _make_rpg_correction_loader(table.factory)(uuid4()) is None
+
+
 def test_a_dead_character_stays_dead_through_the_turn(
     table: Table, srd_content: Seeder
 ) -> None:
