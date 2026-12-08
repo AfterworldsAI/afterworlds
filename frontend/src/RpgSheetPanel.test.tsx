@@ -172,7 +172,9 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Review Fighter level 2" }),
     );
-    await screen.findByText(/rises by the die the server rolls when you confirm/);
+    await screen.findByText(
+      /rises by the die the server rolls when you confirm/,
+    );
     expect(screen.getByText(/Current Hit Points stay 4\./)).toBeTruthy();
     expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
       expected_sheet_revision: 1,
@@ -280,6 +282,119 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     });
     expect(mocks.advanceRpgSheet).toHaveBeenCalledTimes(3);
     expect(onSheetChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a failed digital die send with the same face, keeping drafts and the held notice", async () => {
+    const request = {
+      class_record_key: "classes.fighter",
+      class_level: 2,
+      level: 2,
+      die: "d10",
+      schema_version: 1 as const,
+    };
+    const waiting = {
+      ...UNEVIDENCED,
+      die_request: request,
+      correction_held: true,
+    };
+    // Face 6 first; a second draw would land on 3.
+    const random = vi
+      .spyOn(globalThis.crypto, "getRandomValues")
+      .mockImplementationOnce(<T extends ArrayBufferView | null>(a: T): T => {
+        (a as unknown as Uint32Array)[0] = 5;
+        return a;
+      })
+      .mockImplementation(<T extends ArrayBufferView | null>(a: T): T => {
+        (a as unknown as Uint32Array)[0] = 2;
+        return a;
+      });
+    mocks.getRpgSheet.mockResolvedValue(waiting);
+    mocks.advanceRpgSheet
+      .mockRejectedValueOnce(new Error("Network down"))
+      .mockResolvedValueOnce(
+        view({
+          sheet_revision: 2,
+          level_gain: {
+            class_record_key: "classes.fighter",
+            level: 2,
+            class_level: 2,
+            method: "rolled",
+            roll: 6,
+            maximum_from: 11,
+            maximum_to: 18,
+            current_hp: 11,
+            schema_version: 1,
+          },
+        }),
+      );
+    const onSheetChanged = renderPanel();
+    fireEvent.click(await screen.findByLabelText("Rolled d10"));
+    const draft = screen.getByLabelText(
+      "d10 result for level 2, before modifiers",
+    ) as HTMLInputElement;
+    fireEvent.change(draft, { target: { value: "7" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Roll d10" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Network down");
+    const retry = await screen.findByRole("button", {
+      name: "Send the 6 rolled again",
+    });
+    await waitFor(() => expect(mocks.getRpgSheet).toHaveBeenCalledTimes(2));
+    // The held face replaces the physical entry; drafts and held notice stay.
+    expect(
+      screen.queryByLabelText("Or the face you rolled with a physical d10"),
+    ).toBeNull();
+    expect(draft.value).toBe("7");
+    expect(screen.getByText(/waiting for the GameMaster/)).toBeTruthy();
+    expect(onSheetChanged).not.toHaveBeenCalled();
+
+    fireEvent.click(retry);
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Level 2 gained. The die rolled 6. Hit Point maximum is now 18.",
+    );
+    const sent = {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.fighter",
+      method: "rolled",
+      confirm: true,
+      roll: 6,
+    };
+    expect(mocks.advanceRpgSheet).toHaveBeenNthCalledWith(1, STORY, sent);
+    expect(mocks.advanceRpgSheet).toHaveBeenNthCalledWith(2, STORY, sent);
+    expect(random).toHaveBeenCalledTimes(1);
+    expect(onSheetChanged).toHaveBeenCalledTimes(1);
+    random.mockRestore();
+  });
+
+  it("keeps an open held-correction review when a die send fails", async () => {
+    const request = {
+      class_record_key: "classes.fighter",
+      class_level: 2,
+      level: 2,
+      die: "d10",
+      schema_version: 1 as const,
+    };
+    mocks.getRpgSheet.mockResolvedValue(
+      view({
+        die_request: request,
+        proposal: { ...PROPOSAL, maximum_reduction: 19, held: true },
+      }),
+    );
+    mocks.advanceRpgSheet.mockRejectedValueOnce(new Error("Network down"));
+    renderPanel();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review repair" }),
+    );
+    fireEvent.change(
+      screen.getByLabelText("Or the face you rolled with a physical d10"),
+      { target: { value: "4" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send result" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Network down");
+    await waitFor(() => expect(mocks.getRpgSheet).toHaveBeenCalledTimes(2));
+    expect(
+      screen.getByRole("button", { name: "Send to the GameMaster" }),
+    ).toBeTruthy();
   });
 
   it("shows why an offered level cannot be gained and offers no control", async () => {

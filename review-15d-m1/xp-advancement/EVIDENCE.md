@@ -117,3 +117,22 @@ coverage; `pip-audit`; `detect-secrets`. The merged `StoryView.tsx`,
 correction-held controls, the kept draft and the `sheet_correction` flag sit
 beside the level-up UI without overlap, and the backend refuses a level while
 a correction is held.
+
+## Digital Hit Point die retry (`RpgSheetPanel`, on `21b29cdd`)
+
+Completes the unstaged `digitalFace` edit named above (uncommitted).
+
+* The unclosed `{digitalFace === null && (` is closed: the physical-die input
+  and "Send result" are one fragment, hidden while a digital face is held.
+* The face is held as `{ level, face }` and used only while the shown die
+  request has that level; a failed send is retried with it ("Send the N
+  rolled again"), never redrawn, and it clears on a successful send.
+* A failed die send no longer clears an open repair review
+  (`refused(err, true)`); the re-read still drops one whose revision moved.
+  Drafts were already untouched by that path.
+* Tests added in `RpgSheetPanel.test.tsx`: a failed digital send then retry
+  sends `roll: 6` twice with one draw, keeps the repair draft and the held
+  notice, and hides the physical entry; a failed physical send keeps an open
+  held-correction review.
+
+**Integration verification.** After the merge with PR #241, the frontend type check, ESLint and the full Prettier check passed. All 202 Vitest tests across 19 files passed, including the two browser-roll retry cases. Tests used the locked dependencies from `npm ci`.

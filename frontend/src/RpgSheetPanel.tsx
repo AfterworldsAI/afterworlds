@@ -32,6 +32,8 @@ type Review = {
 };
 type Method = "fixed" | "rolled";
 type RolledBy = "server" | "player";
+// A digital face drawn for the die request of this character level.
+type HeldFace = { level: number; face: number };
 type GainReview = {
   revision: number;
   class_record_key: string;
@@ -77,6 +79,7 @@ export default function RpgSheetPanel({
   const [methods, setMethods] = useState<Record<string, Method>>({});
   const [gainReview, setGainReview] = useState<GainReview | null>(null);
   const [dieResult, setDieResult] = useState("");
+  const [digitalFace, setDigitalFace] = useState<HeldFace | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,9 +91,7 @@ export default function RpgSheetPanel({
     setView(next);
     // A review belongs to the revision it was made against.
     setReview((r) => (r && r.revision === next.sheet_revision ? r : null));
-    setGainReview((r) =>
-      r && r.revision === next.sheet_revision ? r : null,
-    );
+    setGainReview((r) => (r && r.revision === next.sheet_revision ? r : null));
   }
 
   useEffect(() => {
@@ -118,7 +119,9 @@ export default function RpgSheetPanel({
       });
   }, [storyId, refreshKey]);
 
-  function refused(err: unknown) {
+  // keepReviews: a failed die send is not the reviews' own refusal, so a
+  // repair review stays unless the re-read shows its revision has moved.
+  function refused(err: unknown, keepReviews = false) {
     const problems =
       err instanceof ApiRequestError
         ? err.apiError.detail?.problems
@@ -127,8 +130,10 @@ export default function RpgSheetPanel({
       (err instanceof Error ? err.message : "The sheet was not changed.") +
         (problems ? ` (${problems})` : ""),
     );
-    setReview(null);
-    setGainReview(null);
+    if (!keepReviews) {
+      setReview(null);
+      setGainReview(null);
+    }
     // The displayed revision may be stale: re-read the authoritative view.
     api
       .getRpgSheet(storyId)
@@ -309,16 +314,25 @@ export default function RpgSheetPanel({
         roll,
       });
       setDieResult("");
+      setDigitalFace(null);
       setView(next);
       gained(next);
     } catch (err) {
-      refused(err);
+      refused(err, true);
     } finally {
       setBusy(false);
     }
   }
 
-  function rollDigital(die: string) {
+  // One digital face per request: a failed send is retried with the same
+  // face, never a fresh draw (as RpgPendingInteraction keeps its candidate).
+  // The face is keyed to its request's level, so a re-read showing another
+  // request never sends a face drawn for an earlier one.
+  function rollDigital(request: { level: number; die: string }) {
+    if (digitalFace?.level === request.level) {
+      void sendDie(digitalFace.face);
+      return;
+    }
     const source = browserRandomSource();
     if (!source) {
       setError(
@@ -326,11 +340,15 @@ export default function RpgSheetPanel({
       );
       return;
     }
-    void sendDie(drawFace(source, faces(die)));
+    const face = drawFace(source, faces(request.die));
+    setDigitalFace({ level: request.level, face });
+    void sendDie(face);
   }
 
   const locked = disabled || busy;
   const request = view.die_request ?? null;
+  const heldFace =
+    request && digitalFace?.level === request.level ? digitalFace.face : null;
   return (
     <section className="rpg-sheet" aria-label="Character sheet">
       <h3>Sheet</h3>
@@ -351,35 +369,41 @@ export default function RpgSheetPanel({
         <div className="rpg-sheet-review">
           <p>
             Level {request.level}: {className(request.class_record_key)} level{" "}
-            {request.class_level}. Your {request.die} roll is requested; the
-            Hit Point maximum rises by it, plus your Constitution modifier (at
-            least 1).
+            {request.class_level}. Your {request.die} roll is requested; the Hit
+            Point maximum rises by it, plus your Constitution modifier (at least
+            1).
           </p>
           <button
             type="button"
             disabled={locked}
-            onClick={() => rollDigital(request.die)}
+            onClick={() => rollDigital(request)}
           >
-            Roll {request.die}
+            {heldFace === null
+              ? `Roll ${request.die}`
+              : `Send the ${heldFace} rolled again`}
           </button>
-          <label>
-            Or the face you rolled with a physical {request.die}
-            <input
-              type="number"
-              min={1}
-              max={faces(request.die)}
-              value={dieResult}
-              disabled={locked}
-              onChange={(e) => setDieResult(e.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            disabled={locked || dieResult === ""}
-            onClick={() => void sendDie(Number(dieResult))}
-          >
-            Send result
-          </button>
+          {heldFace === null && (
+            <>
+              <label>
+                Or the face you rolled with a physical {request.die}
+                <input
+                  type="number"
+                  min={1}
+                  max={faces(request.die)}
+                  value={dieResult}
+                  disabled={locked}
+                  onChange={(e) => setDieResult(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={locked || dieResult === ""}
+                onClick={() => void sendDie(Number(dieResult))}
+              >
+                Send result
+              </button>
+            </>
+          )}
         </div>
       ) : gainReview ? (
         <div className="rpg-sheet-review">
@@ -418,12 +442,13 @@ export default function RpgSheetPanel({
         </div>
       ) : view.advancement_available ? (
         <>
-          {view.reached_level != null && view.reached_level > view.level + 1 && (
-            <p>
-              Experience Points reach level {view.reached_level}. Levels are
-              gained one at a time.
-            </p>
-          )}
+          {view.reached_level != null &&
+            view.reached_level > view.level + 1 && (
+              <p>
+                Experience Points reach level {view.reached_level}. Levels are
+                gained one at a time.
+              </p>
+            )}
           {(view.offers ?? []).map((offer) => {
             const label = `${className(offer.class_record_key)} level ${offer.class_level}`;
             if (offer.refusal) {
