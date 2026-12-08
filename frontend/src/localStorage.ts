@@ -21,6 +21,9 @@ const MAP_AUTO_OPEN_KEY = "afterworlds:map-auto-open";
 const THEME_KEY = "afterworlds:theme";
 const DIE_FACE_PREFIX = "afterworlds:die-face:";
 // Everything that identifies the request; the sheet revision is not part of it.
+// shortcut: the view carries no sheet id, so an identical request on a
+// replacement sheet, opened with no read in between, would match; add the
+// server's sheet id here if the view ever exposes one.
 const requestId = (r: DieRequest) =>
   [r.class_record_key, r.class_level, r.level, r.die].join("|");
 
