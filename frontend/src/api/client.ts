@@ -23,6 +23,12 @@ export type BeginStoryResponse = components["schemas"]["BeginStoryResponse"];
 export type RpgSetupView = components["schemas"]["RpgSetupViewDTO"];
 export type RpgSetupConfiguration =
   components["schemas"]["RpgSetupConfigurationDTO"];
+// CRD Issue 15d: the player's sheet review and evidence-only repair.
+export type RpgSheetView = components["schemas"]["RpgSheetViewDTO"];
+export type RpgSheetEvidence = Omit<
+  components["schemas"]["RpgHitPointEvidenceDTO"],
+  "schema_version"
+>;
 export type VisibleState =
   | components["schemas"]["RpgVisibleState"]
   | components["schemas"]["BranchingVisibleState"]
@@ -212,13 +218,21 @@ export const api = {
       method: "POST",
     }),
 
-  submitTurn: (storyId: string, userInput: string, movePath?: MovePath) =>
+  // sheetCorrection: the Turn only settles the held sheet correction; the
+  // server checks the hold, supplies the words and decides any waiver.
+  submitTurn: (
+    storyId: string,
+    userInput: string,
+    movePath?: MovePath,
+    sheetCorrection?: boolean,
+  ) =>
     request<TurnSubmissionResponse>(`/api/stories/${storyId}/turns`, {
       method: "POST",
       body: JSON.stringify({
         user_input: userInput,
         schema_version: 1,
         ...(movePath ? { move_path: movePath } : {}),
+        ...(sheetCorrection ? { sheet_correction: true } : {}),
       }),
     }),
 
@@ -283,6 +297,24 @@ export const api = {
       body: JSON.stringify({
         expected_configuration_revision: expectedConfigurationRevision,
       }),
+    }),
+
+  // CRD Issue 15d. The repair sends evidence only, against the reviewed
+  // revision; the server computes the maximum. `confirm: false` previews.
+  getRpgSheet: (storyId: string) =>
+    request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet`),
+
+  repairRpgSheet: (
+    storyId: string,
+    body: {
+      expected_sheet_revision: number;
+      hit_point_evidence: RpgSheetEvidence[] | null;
+      confirm: boolean;
+    },
+  ) =>
+    request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/repair`, {
+      method: "POST",
+      body: JSON.stringify(body),
     }),
 
   getPendingInteraction: (storyId: string) =>

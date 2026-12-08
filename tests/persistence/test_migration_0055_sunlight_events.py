@@ -58,7 +58,7 @@ def test_0055_admits_a_reassessment_and_matches_the_orm(tmp_path: Path) -> None:
 _SCENE = "SELECT story_id, map_id, node_id, created_at FROM spatial_scene_entries"
 
 
-def test_a_populated_0053_store_reaches_head_and_keeps_its_scene_entry(
+def test_a_populated_0053_store_reaches_0055_and_keeps_its_scene_entry(
     tmp_path: Path,
 ) -> None:
     """A store already at the mapper's 0053 (issue #211) takes 0054 and 0055
@@ -76,7 +76,7 @@ def test_a_populated_0053_store_reaches_head_and_keeps_its_scene_entry(
         " VALUES ('s1', 'm1', 'n1', 'now')",
     )
     entry = [("s1", "m1", "n1", "now")]
-    command.upgrade(_cfg(db), "head")
+    command.upgrade(_cfg(db), "0055")
     assert _execute(db, "SELECT version_num FROM alembic_version") == [("0055",)]
     assert _execute(db, _SCENE) == entry
     join = _reassessed(1).replace("'sunlight'", "'join'")

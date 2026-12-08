@@ -108,6 +108,12 @@ def _story_probes(sid: str) -> list[tuple[str, str, dict[str, object] | None]]:
             f"/api/stories/{sid}/rpg/setup/confirm-world",
             {"expected_world_revision": 0},
         ),
+        ("GET", f"/api/stories/{sid}/rpg/sheet", None),
+        (
+            "POST",
+            f"/api/stories/{sid}/rpg/sheet/repair",
+            {"expected_sheet_revision": 1, "confirm": True},
+        ),
         ("GET", f"/api/stories/{sid}/rpg/pending-interaction", None),
         (
             "POST",

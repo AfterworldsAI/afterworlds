@@ -54,6 +54,10 @@ class EntitlementEventType(StrEnum):
     CLOUD_SERVICES_ACTIVATED = "cloud_services_activated"
     CLOUD_SERVICES_LAPSED = "cloud_services_lapsed"
     MANUAL_CREDIT_ADJUSTMENT = "manual_credit_adjustment"
+    #: CRD Issue 15d (Owner decision of 2026-12-08): a hosted Turn that only
+    #: settled or deferred a held sheet correction. Afterworlds covers its
+    #: provider cost; the event records that cost and changes no balance.
+    HOSTED_TURN_COST_WAIVED = "hosted_turn_cost_waived"
 
 
 class PipelinePassId(StrEnum):

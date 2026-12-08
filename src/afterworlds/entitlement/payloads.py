@@ -170,6 +170,25 @@ class ManualCreditAdjustmentPayload(BaseModel):
         return self
 
 
+class HostedTurnCostWaivedPayload(BaseModel):
+    """The provider cost Afterworlds covered for one hosted Turn, in credits
+    as ``TurnCostPolicy`` computes them. Changes no balance."""
+
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal[1] = 1
+    waived_credits: Decimal
+    #: Which ``rpg_sheet_corrections`` event the Turn wrote.
+    reason: Literal["sheet_correction_settled", "sheet_correction_deferred"]
+
+    @field_validator("waived_credits")
+    @classmethod
+    def must_be_positive(cls, v: Decimal) -> Decimal:
+        v = _quantize_credit_delta(v)
+        if v <= 0:
+            raise ValueError("waived_credits must be > 0")
+        return v
+
+
 ENTITLEMENT_PAYLOAD_CLASS_MAP: dict[EntitlementEventType, type[BaseModel]] = {
     EntitlementEventType.HOSTED_ACCESS_ACTIVATED: HostedAccessActivatedPayload,
     EntitlementEventType.HOSTED_ACCESS_DEACTIVATED: HostedAccessDeactivatedPayload,
@@ -180,6 +199,7 @@ ENTITLEMENT_PAYLOAD_CLASS_MAP: dict[EntitlementEventType, type[BaseModel]] = {
     EntitlementEventType.CLOUD_SERVICES_ACTIVATED: CloudServicesActivatedPayload,
     EntitlementEventType.CLOUD_SERVICES_LAPSED: CloudServicesLapsedPayload,
     EntitlementEventType.MANUAL_CREDIT_ADJUSTMENT: ManualCreditAdjustmentPayload,
+    EntitlementEventType.HOSTED_TURN_COST_WAIVED: HostedTurnCostWaivedPayload,
 }
 
 EntitlementEventPayload = (
@@ -192,4 +212,5 @@ EntitlementEventPayload = (
     | CloudServicesActivatedPayload
     | CloudServicesLapsedPayload
     | ManualCreditAdjustmentPayload
+    | HostedTurnCostWaivedPayload
 )

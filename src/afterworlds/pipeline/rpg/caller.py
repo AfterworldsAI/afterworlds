@@ -806,9 +806,51 @@ DETERMINE_SUNLIGHT_TOOL_SPEC: dict[str, Any] = {
     },
 }
 
+DETERMINE_REDUCTION_TOOL_NAME = "determine_reduction"
+
+
+def determine_reduction_tool_spec(timings: list[str]) -> dict[str, Any]:
+    """The GameMaster's verification of a recorded Hit Point maximum
+    reduction, asked when a sheet correction waits on it (CRD Issue 15d,
+    Owner ruling of 2026-12-07). *timings* are the answers code can take:
+    ``active_same_round`` is among them only in a tracked encounter, so
+    death is never an answer where there is no round to share, and
+    ``unresolved`` always is, so missing evidence never forces a timing."""
+    return {
+        "name": DETERMINE_REDUCTION_TOOL_NAME,
+        "description": (
+            "State whether the effect that reduced the character's Hit Point"
+            " maximum has ended, and if it has not, whether it took hold in"
+            " the round now under way or in an earlier one, from what the"
+            " story has already established. When those facts do not settle"
+            " it, answer unresolved: nothing on the sheet changes. Call this"
+            " tool exactly once."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "timing": {"type": "string", "enum": timings},
+                "basis": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": (
+                        "What established in the story you relied on, or, for"
+                        " unresolved, what it leaves unestablished."
+                    ),
+                },
+            },
+            "required": ["timing", "basis"],
+            "additionalProperties": False,
+        },
+    }
+
+
 __all__ = [
     "PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME",
     "PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC",
+    "DETERMINE_REDUCTION_TOOL_NAME",
     "DETERMINE_SUNLIGHT_TOOL_NAME",
     "DETERMINE_SUNLIGHT_TOOL_SPEC",
+    "determine_reduction_tool_spec",
 ]
