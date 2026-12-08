@@ -4,6 +4,9 @@ import { api, ApiRequestError } from "./api/client";
 import type { RpgSheetEvidence, RpgSheetView } from "./api/client";
 import { browserRandomSource } from "./browserRandom";
 import { drawFace } from "./dice-core";
+import { localStorageState } from "./localStorage";
+
+type DieRequest = NonNullable<RpgSheetView["die_request"]>;
 
 /**
  * The player's own character sheet in play (CRD Issue 15d, AC2): the next
@@ -32,8 +35,6 @@ type Review = {
 };
 type Method = "fixed" | "rolled";
 type RolledBy = "server" | "player";
-// A digital face drawn for the die request of this character level.
-type HeldFace = { level: number; face: number };
 type GainReview = {
   revision: number;
   class_record_key: string;
@@ -79,7 +80,6 @@ export default function RpgSheetPanel({
   const [methods, setMethods] = useState<Record<string, Method>>({});
   const [gainReview, setGainReview] = useState<GainReview | null>(null);
   const [dieResult, setDieResult] = useState("");
-  const [digitalFace, setDigitalFace] = useState<HeldFace | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -118,6 +118,12 @@ export default function RpgSheetPanel({
         );
       });
   }, [storyId, refreshKey]);
+
+  // A held face lives only as long as its request: once a read shows the
+  // request consumed or replaced, it is released.
+  useEffect(() => {
+    if (view) localStorageState.releaseDieFace(storyId, view.die_request);
+  }, [storyId, view]);
 
   // keepReviews: a failed die send is not the reviews' own refusal, so a
   // repair review stays unless the re-read shows its revision has moved.
@@ -314,7 +320,6 @@ export default function RpgSheetPanel({
         roll,
       });
       setDieResult("");
-      setDigitalFace(null);
       setView(next);
       gained(next);
     } catch (err) {
@@ -325,12 +330,15 @@ export default function RpgSheetPanel({
   }
 
   // One digital face per request: a failed send is retried with the same
-  // face, never a fresh draw (as RpgPendingInteraction keeps its candidate).
-  // The face is keyed to its request's level, so a re-read showing another
-  // request never sends a face drawn for an earlier one.
-  function rollDigital(request: { level: number; die: string }) {
-    if (digitalFace?.level === request.level) {
-      void sendDie(digitalFace.face);
+  // face, never a fresh draw, even after a reload of this tab. The face is
+  // kept (session storage) against the stored request's event id, so a
+  // re-read showing another request, however alike, never sends a face drawn
+  // for an earlier one. A face that cannot be kept is discarded unseen and
+  // the player rolls a physical die.
+  function rollDigital(request: DieRequest) {
+    const kept = localStorageState.getDieFace(storyId, request);
+    if (kept !== null) {
+      void sendDie(kept);
       return;
     }
     const source = browserRandomSource();
@@ -341,14 +349,20 @@ export default function RpgSheetPanel({
       return;
     }
     const face = drawFace(source, faces(request.die));
-    setDigitalFace({ level: request.level, face });
+    if (!localStorageState.setDieFace(storyId, request, face)) {
+      setError(
+        "This browser cannot keep a digital roll safe to retry. Enter the face you rolled with a physical die instead.",
+      );
+      return;
+    }
     void sendDie(face);
   }
 
   const locked = disabled || busy;
   const request = view.die_request ?? null;
-  const heldFace =
-    request && digitalFace?.level === request.level ? digitalFace.face : null;
+  const heldFace = request
+    ? localStorageState.getDieFace(storyId, request)
+    : null;
   return (
     <section className="rpg-sheet" aria-label="Character sheet">
       <h3>Sheet</h3>

@@ -817,6 +817,9 @@ class RpgDieRequestDTO(BaseModel):
     class_level: int
     level: int
     die: str
+    #: The stored request's own id: a later request for the same class, level
+    #: and die has another.
+    event_id: str
     schema_version: Literal[1] = 1
 
 
