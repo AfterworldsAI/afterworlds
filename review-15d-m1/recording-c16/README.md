@@ -18,7 +18,7 @@ C16 types the XP each creature's stat block prints: 336 `creature_experience_poi
 - the Archmage addendum, carried by digest;
 - what the approval permits and does not permit.
 
-Before the receipt was written, these were checked in this checkout against the committed packet: `c16.json` `98a0be63…2e9e`, builder `ff49936f…240f` equal to the report's `builder_sha256`, `delta_check.py` `2a0086bc…9708`, `stage_c11_proposals.py` `503d955f…35e9`, packet report `ec644eec…92e0` and delta report `e5629736…0036` both naming preview `28ab5f74…228f`, schema 28 `bc74d62b…432d`, addendum `98fe27b7…b258`, and the base, recorded C15, `f7e14a75…5953`. The recording branch is `d51179ea` plus only the C15 audit fix `7b431e10` (one test file).
+Before the receipt was written, these were checked in this checkout against the committed packet: `c16.json` `98a0be63…2e9e`, builder `ff49936f…240f` equal to the report's `builder_sha256`, `delta_check.py` `2a0086bc…9708`, `stage_c11_proposals.py` `503d955f…35e9`, packet report `ec644eec…92e0` and delta report `e5629736…0036` both naming preview `28ab5f74…228f`, schema 28 `bc74d62b…432d`, addendum `98fe27b7…b258`, and the base, recorded C15, `f7e14a75…3595`. The recording branch is `d51179ea` plus only the C15 audit fix `7b431e10` (one test file).
 
 Codex reported that it checked the native preview pin, an independent 336-profile inventory and the delta. Those are Codex's checks and are not repeated here.
 
