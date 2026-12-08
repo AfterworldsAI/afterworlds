@@ -677,9 +677,12 @@ The repair is PR #241 (`crd-15d/repair-review`), merged at `78b6bf5e`. Gaining a
 
 **Gaining a level (C14, this branch).** The source has one rule: the GameMaster awards Experience Points, and a level is reached when the total equals or exceeds the Character Advancement table's number (`rules-glossary.md:788`, `character-creation.md:653`; multiclassing uses the same table, `:895`). Both halves are now built; the section below supersedes the earlier "why no level can be gained" (C13 had no table and no award).
 
-* *The award.* The adjudication tool (`pipeline/rpg/caller.py`, prompt v25 "Awarding Experience Points") admits `experience_award {amount ≥ 1, reason}` only in a Turn that proposes no roll and no trigger; anything else is a typed `INVALID_SELECTION` and the Turn writes nothing. The orchestrator writes it at delivery through `rpg_sheet.award_experience` against the sheet revision, with an `awarded` event in `rpg_sheet_advancements` (migration `0057`, append-only, unique per Turn), so a Turn retried after a failed delivery awards once (tested), and a second award for a Turn that already has one is refused (tested at the service). Replay of a delivered Turn is not separately tested. The Writer is told the amount and the new total, not the reason. No route lets a player award anything (`test_the_player_gains_a_level_and_never_awards_experience`).
+* *The award.* The adjudication tool (`pipeline/rpg/caller.py`, prompt v25 "Awarding Experience Points") admits `experience_award {basis, reason, …}` only in a Turn that proposes no roll and no trigger; anything else is a typed `INVALID_SELECTION` and the Turn writes nothing. The source has two kinds of award, and they are kept apart in code:
+  * `basis: "challenge"` with the GameMaster's `amount` (≥ 1): a challenge overcome or an adventure completed (`rules-glossary.md:788`, "awarded by the Game Master"; no amount is fixed).
+  * `basis: "creatures"` with `creature_ids` and no amount: defeating or otherwise neutralizing a monster, whose XP is fixed by its CR and stat block (`monsters.md:203-207`). C14 keeps that value as prose (`monsters.parts_of_a_stat_block.challenge_rating`, `experience_points` prose-bound, `no_identified_structured_use`; `CreatureChallengeFact` carries the CR but no XP), so no typed value exists to settle it. The claim is **held**: a `held` event in `rpg_sheet_advancements` naming the creatures (and which are typed dead), the total unchanged, the Writer told the reward is held. Each creature must be one of the story's stored creatures and can be named in one claim only; anything else fails the Turn unwritten.
+  * The split is not prompt-only. `rpg_sheet.award_experience` refuses a `challenge` award, before any write, while any stored creature of the story is dead (`death_state.dead`, written by the damage route) and unclaimed, so a typed defeat cannot be paid through the GameMaster's own amount. What this rail cannot see is listed under "Unsupported legal cases". The orchestrator writes it at delivery through `rpg_sheet.award_experience` against the sheet revision, with an `awarded` event in `rpg_sheet_advancements` (migration `0057`, append-only, unique per Turn), so a Turn retried after a failed delivery awards once (tested), and a second award for a Turn that already has one is refused (tested at the service). Replay of a delivered Turn is not separately tested. The Writer is told the amount and the new total, not the reason. No route lets a player award anything (`test_the_player_gains_a_level_and_never_awards_experience`).
 * *Eligibility.* `pipeline/rpg/advancement.thresholds` reads the bound C14 rows (all twenty, contiguous, strictly rising, or it refuses as `MISSING_AUTHORITY`); the view carries `next_level_at`, `reached_level`, the blockers and one `offer` per class held. Levels are gained one at a time; with enough Experience Points for several, each is its own reviewed gain.
-* *The gain.* `POST /api/stories/{id}/rpg/sheet/advance` (`class_record_key`, `method`, `confirm`, against the revision, and `roll` only against a stored die request, below; no amount or level accepted) previews, then writes one revision through `rpg_sheet.advance`: class level, level history, the Hit Point gain under C13 (`stated_maximum`, Constitution modifier, minimum 1), the class's Hit Point Dice pool, and usage-counter maxima from the class progression, with an `advanced` event holding the before and after values. The validator and readiness checks must pass on the result or nothing is written. Current Hit Points do not move.
+* *The gain.* `POST /api/stories/{id}/rpg/sheet/advance` (`class_record_key`, `method`, `confirm`, against the revision, and `roll` only against a stored die request, below; no amount or level accepted) previews, then writes one revision through `rpg_sheet.advance`: class level, level history, the Hit Point gain under C13 (`stated_maximum`, Constitution modifier, minimum 1), the class's Hit Point Dice pool, and usage-counter maxima from the class progression, with an `advanced` event holding the before and after values. The validator and readiness checks must pass on the result or nothing is written. Current Hit Points do not move: the source adds the gain to the Hit Point maximum (`character-creation.md:775`).
 * *The die.* The method is chosen before any result exists, and no result is replaced on a retry. Each offer says who rolls (`rolled_by`).
   * Under `ai_rolls` the server rolls the Hit Point Die only on confirmation, in the write's transaction, and the result reaches the player only with the commit. A preview rolls nothing; a failure after the roll rolls back unseen (tested); the same request again is stale (`409`), so a seen result is never rolled again.
   * Under `player_rolls` confirming `rolled` stores the request (a `pending` event: class, level, die; the sheet does not change) before the player rolls, and the view carries it as `die_request`. Retrying returns the same request with no new event. While it is open the fixed value, another class and a result outside the die are refused; a result sent before the request, or in a preview, is refused. The player then sends one result (`roll`), rolled in the browser (secure randomness, sent as soon as it is drawn) or reported from a physical die, as `player_rolls` already allows for any roll (ADR-015b 15b-16 puts anti-cheat out of scope). The level is written with `rolled_by: "player"`; the request is closed, and the same or a different result sent again is stale. A request stays the player's if the story's dice later change hands.
@@ -702,7 +705,8 @@ The repair is PR #241 (`crd-15d/repair-review`), merged at `78b6bf5e`. Gaining a
   * Rogue 2, *Cunning Action*: no Bonus Action Dash, Disengage or Hide operation exists.
   * Rogue 5, *Uncanny Dodge* (`ARMOR_CLASS_CONTRIBUTORS`): attacks against the Rogue are refused. *Cunning Strike* has no operation; the Rogue's own attacks were already refused at level 1 by Sneak Attack.
   * Not witnessed by a test here: the Rogue 5 and Fighter 5 bullets and Action Surge are read from the code named, not run against a gained sheet.
-  Each is the feature's own open row (milestone 2 martial delivery), not a defect in gaining the level; none mutates state wrongly. The Owner may prefer that a level whose feature turns a working operation into a refusal be held until the feature executes; that would close Fighter 2, Barbarian 2 and Rogue 5 again (see "Surfaced for the Owner").
+  Each is the feature's own open row (milestone 2 martial delivery), not a defect in gaining the level; none mutates state wrongly. Milestone 1 (#231) accepts exactly this: a precise, tested refusal before any incorrect result or mutation, with the refusal kept open for final playability. The level is therefore gained when the awarded level itself produces a valid sheet, and the feature rows stay open; this is not an Owner choice.
+* **Creature rewards (held).** Every claim for a defeated or neutralized creature is held with no sheet change until the package states each creature's XP as data and a settlement can apply it once. Also open under that row: a creature neutralized but not dead (driven off, surrendered, captured) has no typed state, so the challenge rail above cannot see it, and a creature never entered as a stored creature (a fight narrated without combat entry) is equally invisible to it. In both cases only the prompt separates the claim from a challenge award.
 * A sheet whose level was raised to the gain minimum and whose Constitution later increased (`MISSING_STATE` on the level): no evidence field records when an increase was gained, so the repair refuses it.
 * A sheet with an illegal maximum on a binding that states no Hit Point rule (C12 and earlier): not judged, no repair offered.
 * Repair of anything but the Hit Point maximum and its evidence: Speed, Armor Class, resistances, proficiencies, Hit Point Dice, omitted or invented grants (AC2 fields not started, below).
@@ -718,11 +722,11 @@ The repair is PR #241 (`crd-15d/repair-review`), merged at `78b6bf5e`. Gaining a
 
 The [C14 recording](../../review-15d-m1/recording-c14/README.md) applies the Owner's December 7 acceptance of the native preview at `ee894b31`. The recorded package (selected; schema 26) adds the SRD Character Advancement table as 20 typed rows on `character_creation.level_advancement` › `character_advancement`: the Experience Point total that reaches each level 1 to 20 and its Proficiency Bonus. C14 carries C13's Hit Point facts unchanged.
 
-At recording no delivered code read the rows; the advancement flow above now does (`advancement.thresholds`). Recertification found no governing set moved and no behaviour changed: every operation certifies on C14, the Proficiency Bonus reader returns the same twenty values (equal to the rows'), and all 27 Hit Point cases answer as on C13 ([behaviour matrix](../../review-15d-m1/recording-c14/recert/behaviour-matrix.json)). Awarding XP stays the Game Master's act (prose, `gamemaster_latitude`); nothing typed grants XP or a level.
+At recording no delivered code read the rows; the advancement flow above now does (`advancement.thresholds`). Recertification found no governing set moved and no behaviour changed: every operation certifies on C14, the Proficiency Bonus reader returns the same twenty values (equal to the rows'), and all 27 Hit Point cases answer as on C13 ([behaviour matrix](../../review-15d-m1/recording-c14/recert/behaviour-matrix.json)). A challenge award stays the Game Master's act (`glossary.experience_points`, prose, `gamemaster_latitude`); a creature's XP is source-fixed but prose-bound in C14 (`no_identified_structured_use`), so creature claims are held (above). Nothing typed grants XP or a level.
 
 ## Surfaced for the Owner
 
-* **Gaining a level (built on this branch; four choices to confirm).**
+* **Gaining a level (built on this branch; three source gaps listed).**
   The table is C14 (recorded) and the award is the GameMaster's operation
   (the earlier recommendation 2a); see "Gaining a level (C14, this
   branch)". The Hit Point Die under `player_rolls` (C13 D2's in-play half)
@@ -732,25 +736,36 @@ At recording no delivered code read the rows; the advancement flow above now doe
   on retries"); the request is kept in the advancement log because the
   15b pending-roll table does not support a roll outside a Turn (see "The
   die"). That instruction is recorded as engineering direction, not as a
-  wider Owner Decision on C13 D2. Choices the sources do not settle, each
-  with the delivered one first:
-  1. **Current Hit Points on a level.** The SRD says the maximum rises; it
-     does not say current Hit Points do. (a) Unchanged, as delivered;
-     (b) raised by the same gain.
-  2. **The size of an award.** (a) Any positive amount, the GameMaster's
-     judgment, as delivered; (b) a cap, for example the printed XP of the
-     creatures defeated for a combat award.
-  3. **A Sojourner who asks for Experience Points.** The prompt says a
-     request is not a reason to award; no code rail can tell a deserved
-     award from an asked-for one (the same precedent as the held
-     correction). (a) Prompt only, as delivered; (b) a further rail, which
-     needs a typed reason vocabulary.
-  4. **A level whose feature turns a working operation into a refusal**
-     (Fighter 2 ability checks, Barbarian 2 Dexterity saves, Rogue 5
-     attacks against; see "What the gained features do in play"). (a) Gain
-     it, and the operation refuses until the feature executes, as
-     delivered and as for a character created at that level; (b) hold the
-     level until the feature executes.
+  wider Owner Decision on C13 D2. Settled by the sources, not Owner
+  choices: a level raises the Hit Point **maximum** only
+  (`character-creation.md:775`, "add the total … to your Hit Point
+  maximum"), so current Hit Points do not move; Experience Points are the
+  GameMaster's award (`rules-glossary.md:788`), so a Sojourner's request
+  awards nothing; a gained level whose feature an operation's guard
+  refuses is milestone 1's precise refusal, gained when the level itself
+  yields a valid sheet, with the feature's row left open (#231 milestone 1).
+  A creature's XP is fixed by its stat block (`monsters.md:203-207`), so it
+  is not the GameMaster's amount; it is held until typed (see "The
+  award"). No cap or sharing policy is added. Genuine source gaps, for when
+  a creature reward can be settled:
+  1. **Several characters defeat one creature.** `monsters.md:205` says the
+     XP "is awarded for defeating the monster" and says nothing of how it
+     is divided. (a) Each character who took part receives the creature's
+     full XP; (b) the creature's XP is divided evenly among the characters
+     who took part; (c) the GameMaster's division. Nothing is built.
+  2. **"Otherwise neutralizing it."** The source gives no test. (a) A
+     typed state (surrendered, fled, captured) recorded by an operation
+     before a claim can name the creature; (b) the GameMaster's ruling,
+     recorded with the claim against a stored creature. Delivered: either
+     is accepted as a claim, and every claim is held.
+  3. **A fight as a challenge.** `rules-glossary.md:788` awards XP for
+     "challenges" overcome, and `monsters.md:205` fixes XP for a creature
+     defeated. (a) A creature's XP is the whole reward for its defeat; a
+     challenge award is for anything else (the prompt's reading, and the
+     code refuses a challenge award while a typed defeat is unclaimed);
+     (b) the GameMaster may add a challenge award for a fight beside the
+     creatures' XP. Under (a), a challenge award after the claim for the
+     same fight is still only prompt-bound.
   The roster of admitted cells (`REVIEWED_LEVELS`) widens only by review
   against the SRD text or by typed facts that mark a choice.
   The adjudication tool gains a field (prompt v25) without moving

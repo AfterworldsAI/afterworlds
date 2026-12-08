@@ -1676,15 +1676,21 @@ class RpgAdjudicationPassService:
         award = result.experience_award
         if award is None:
             return result
-        total = (sheet.stored.state.experience_points or 0) + award.amount
+        held = sheet.stored.state.experience_points or 0
+        summary = (
+            f"The Experience Points for the {len(award.creature_ids)} "
+            "creature(s) the character defeated are held, not added: each "
+            "creature's stat block fixes them, and these rules do not state "
+            f"that value yet. The total stays {held}."
+            if award.amount is None
+            else f"The GameMaster awards the character {award.amount} Experience "
+            f"Points, for a total of {held + award.amount}. Gaining a level is "
+            "the Sojourner's choice, made from their sheet."
+        )
         view = WriterAdjudicationView(
             check_label="Experience Points",
             visibility=RollVisibility.SHOWN,
-            player_facing_summary=(
-                f"The GameMaster awards the character {award.amount} Experience "
-                f"Points, for a total of {total}. Gaining a level is the "
-                "Sojourner's choice, made from their sheet."
-            ),
+            player_facing_summary=summary,
         )
         return result.model_copy(update={"writer_views": (*result.writer_views, view)})
 
@@ -1832,7 +1838,12 @@ class RpgAdjudicationPassService:
             experience_award=(
                 None
                 if award is None
-                else rpg_sheet.ExperienceAward(amount=award.amount, reason=award.reason)
+                else rpg_sheet.ExperienceAward(
+                    amount=award.amount,
+                    reason=award.reason,
+                    basis=award.basis,
+                    creature_ids=award.creature_ids,
+                )
             ),
             provider=result.provider_name,
             model_identifier=result.model_identifier,

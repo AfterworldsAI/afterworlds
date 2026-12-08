@@ -794,6 +794,7 @@ def test_an_award_adds_to_the_total_once_per_turn(
             1,
             str(TURN),
             {
+                "basis": "challenge",
                 "amount": 300,
                 "reason": "Drove off the ghouls",
                 "decided": "gamemaster",

@@ -536,14 +536,33 @@ class RollProposal(BaseModel):
 
 class ExperienceAwardProposal(BaseModel):
     """The GameMaster's award of Experience Points to the Sojourner's
-    character (CRD Issue 15d; ``rules-glossary.md`` "Experience Points"). The
-    amount is the GameMaster's judgment; code adds it to the stored total
-    with the delivered Turn, once."""
+    character (CRD Issue 15d). ``challenge``: a challenge overcome or an
+    adventure completed (``rules-glossary.md`` "Experience Points"), the
+    amount the GameMaster's judgment, added with the delivered Turn, once.
+    ``creatures``: the reward for defeating the stored creatures named, whose
+    value the source fixes (``monsters.md`` "Experience Points"); it carries
+    no amount and is held (``services.rpg_sheet.award_experience``)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    amount: StrictInt = Field(ge=1)
+    basis: Literal["challenge", "creatures"]
+    amount: StrictInt | None = Field(default=None, ge=1)
+    creature_ids: tuple[UUID, ...] = ()
     reason: str = Field(min_length=1, max_length=400)
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        if self.basis == "challenge" and (self.amount is None or self.creature_ids):
+            raise ValueError("a challenge award has an amount and names no creature")
+        if self.basis == "creatures" and (
+            self.amount is not None
+            or not self.creature_ids
+            or len(set(self.creature_ids)) != len(self.creature_ids)
+        ):
+            raise ValueError(
+                "a creature reward names each creature once and states no amount"
+            )
+        return self
 
 
 class AdjudicationProposalOutput(BaseModel):
