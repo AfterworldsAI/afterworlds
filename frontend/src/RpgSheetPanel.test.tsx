@@ -284,6 +284,23 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     expect(button.disabled).toBe(true);
   });
 
+  it("says nothing for a story with no accepted character", async () => {
+    mocks.getRpgSheet.mockRejectedValue(
+      refusal(409, "setup_required", "This story has no accepted sheet yet."),
+    );
+    const { container } = render(
+      <RpgSheetPanel
+        storyId={STORY}
+        refreshKey={0}
+        disabled={false}
+        onSheetChanged={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(mocks.getRpgSheet).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(container.textContent).toBe("");
+  });
+
   it("shows a sheet that cannot be read", async () => {
     mocks.getRpgSheet.mockRejectedValue(
       refusal(

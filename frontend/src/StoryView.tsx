@@ -628,16 +628,16 @@ export default function StoryView({
           visibleState={visibleState}
           onBranchOptionClick={(text) => submitTurn(text)}
         />
-        {story.mode === "rpg" &&
-          story.status !== "setup" &&
-          visibleState !== null && (
-            <RpgSheetPanel
-              storyId={storyId}
-              refreshKey={visibleState}
-              disabled={inFlight || pending !== null}
-              onSheetChanged={() => void refreshTranscriptAndVisibleState()}
-            />
-          )}
+        {/* Mounted without a visible state too: a sheet whose rules binding
+            is no longer current has none, and the panel says why. */}
+        {story.mode === "rpg" && story.status !== "setup" && (
+          <RpgSheetPanel
+            storyId={storyId}
+            refreshKey={visibleState}
+            disabled={inFlight || pending !== null}
+            onSheetChanged={() => void refreshTranscriptAndVisibleState()}
+          />
+        )}
       </aside>
     </div>
   );

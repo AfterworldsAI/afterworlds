@@ -13,6 +13,7 @@ or another account's scope is refused before a sheet is read or written.
 
 from __future__ import annotations
 
+import logging
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -37,6 +38,8 @@ from afterworlds.services.dnd5e_state.errors import (
     StateServiceError,
     SubjectNotFoundError,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _refusal(exc: StateServiceError) -> ApiErrorResponse:
@@ -151,6 +154,15 @@ def run_sheet_repair(
             session.rollback()
             raise
         session.commit()
+        if body.confirm:
+            # The 2b store keeps no before-image of a revised sheet.
+            logger.info(
+                "rpg sheet repaired: story %s revision %s -> %s, %s",
+                story_id,
+                body.expected_sheet_revision,
+                review.stored.revision,
+                proposal,
+            )
         return _view(review, proposal)
 
 

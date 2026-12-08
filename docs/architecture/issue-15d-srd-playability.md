@@ -657,7 +657,9 @@ Local on `crd-15d/player-advancement` (base `1378b1dd`). Nothing is merged, publ
 * **Refused, unwritten:** a revision other than the one reviewed (`409 sheet_revision_stale`, so a repeated request cannot apply twice); an unresolved roll or in-flight turn of the story (`409 turn_in_flight`, the same events that hold a 2b adoption); a superseded binding (`409 sheet_authority_unavailable`); evidence for levels that already record it, an out-of-range die result, a wrong count, a maximum that cannot be established, nothing to change, or a recorded reduction that would leave the corrected maximum at 0 or less (`422`; see "Surfaced for the Owner"). The review lists that last reason beside the illegal maximum. The panel shows the reason, drops its review and re-reads the sheet; it replays nothing.
 * **Recorded evidence stays final** (as merged). Supplying evidence is possible once, for a sheet that has none.
 
-**How a sheet comes to need it.** Setup on a binding that states the Hit Point rules (C13) refuses an unevidenced or illegal maximum, so a new character never does. A sheet accepted under an earlier binding is refused under it once the package moves on, and reaches the current binding only by 2b adoption, which leaves its state untouched. The test follows that path (`test_a_sheet_adopted_onto_a_binding_with_the_rule_is_repaired_there`). **Adoption has no route or UI** (`issue-2b-character-state.md`, "No production creation or request route"), so in the product as it stands a player cannot yet bring an older sheet to the repair.
+**How a sheet comes to need it.** Setup on a binding that states the Hit Point rules (C13) refuses an unevidenced or illegal maximum, so a new character never does. A sheet accepted under an earlier binding is refused under it once the package moves on (the panel then shows that its rules binding is not current, and nothing else), and reaches the current binding only by 2b adoption, which leaves its state untouched. `test_a_sheet_adopted_onto_a_binding_with_the_rule_is_repaired_there` models that path with the real adoption service: the package's binding moves by an activated override-set change, and the earlier binding's content lacks the gain rule. It is not a C12-to-C13 projection move on a published release. Every repair witness is a single-class Fighter. **Adoption has no route or UI** (`issue-2b-character-state.md`, "No production creation or request route"), so in the product as it stands **no ordinary player can reach the repair**: a new character never needs it, and an older one cannot arrive.
+
+**What a repair leaves behind.** The supplied evidence stays on the sheet (`hit_point_gains`) and the revision counter moves. The 2b store keeps the current document only, so the earlier maximum and current Hit Points, and the fact that a repair happened, are not in any event log; the seam writes an application log line. See "Surfaced for the Owner".
 
 **Why no level can be gained.** The source has one rule: the GameMaster awards Experience Points, and a level is reached when the total equals or exceeds the Character Advancement table's number (`rules-glossary.md:788`, `character-creation.md:653`; multiclassing uses the same table, `:895`). The pinned SRD has no milestone or other level award. Neither half exists here:
 
@@ -733,6 +735,15 @@ A player never awards their own level. `rpg_sheet.advancement_blockers` states b
   repaired or played until adopted, and 2b adoption has no route. Whether
   the Sheet panel should offer "adopt the current rules" is new product
   surface; not built here.
+* **No event log for a sheet revision (invariant 11).** 2b stores a
+  character's current document and a revision counter; a revision through
+  `rpg_sheet` (merged with C13, and now reachable by a player's repair)
+  keeps no before-image and no record of who changed what. A repair can
+  lower current Hit Points between turns. Alternatives: (a) as delivered,
+  with the application log line; (b) an append-only sheet-revision event
+  (a migration and a 2b store change) written in the repair's transaction.
+  Recommended before advancement ships: (b), since a level gained will
+  need the same record.
 * **Hit Point legality (decisions needed).** Evidence and options are in
   `review-15d-m1/candidate-c13/DECISION-EVIDENCE.md`:
   D1 authorize the native preview of C13 (until a successor is recorded,

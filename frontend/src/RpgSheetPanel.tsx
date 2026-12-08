@@ -68,9 +68,22 @@ export default function RpgSheetPanel({
         setError(null);
         show(next);
       })
-      .catch((err) =>
-        setError(err instanceof Error ? err.message : "Could not load sheet."),
-      );
+      .catch((err) => {
+        // A sheet that cannot be read is not shown as if it were current.
+        setView(null);
+        setReview(null);
+        // No accepted character yet: there is no sheet to say anything about.
+        const none =
+          err instanceof ApiRequestError &&
+          err.apiError.error_code === "setup_required";
+        setError(
+          none
+            ? null
+            : err instanceof Error
+              ? err.message
+              : "Could not load sheet.",
+        );
+      });
   }, [storyId, refreshKey]);
 
   function refused(err: unknown) {

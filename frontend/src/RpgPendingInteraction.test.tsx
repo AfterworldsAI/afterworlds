@@ -146,6 +146,8 @@ const mocks = vi.hoisted(() => ({
   resumeSequence: vi.fn(),
   submitTurn: vi.fn(),
   getScene: vi.fn(() => Promise.resolve(null)),
+  // The sheet panel has its own tests; here its read never settles.
+  getRpgSheet: vi.fn(() => new Promise<never>(() => undefined)),
 }));
 
 vi.mock("./api/client", async () => {
