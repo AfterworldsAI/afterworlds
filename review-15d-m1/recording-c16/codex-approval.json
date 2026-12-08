@@ -1,0 +1,85 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "Codex approves C16 at d51179ea676d847243fb2fca198528926baf104a for recording under schema 28, preview SHA-256 28ab5f747fd201cbd371084bcf761e641bb0eade471ca11a350739fd7778228f.",
+  "approval_sentence_source": "Codex handoff of 2026-12-08; Codex's words, not the Owner's",
+  "codex_reported_checks_not_reverified_here": [
+    "native preview pin",
+    "independent 336-profile inventory",
+    "delta"
+  ],
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-08",
+  "receipt": "review-15d-m1/recording-c16/codex-approval-2026-12-08.md",
+  "receipt_sha256": "4137365155189acb6ae8a662b26aa51a42332f7c9c6957525ea8c4ba0306b97f",
+  "approved_commit": "d51179ea676d847243fb2fca198528926baf104a",
+  "approved_branch": "crd-15d/creature-xp-preview",
+  "approved_branch_excludes": "later commit 263f4bb6",
+  "recording_branch": "crd-15d/c16-recording",
+  "recording_branch_adds": "merge f2ffb5d0 of C15 audit fix 7b431e10 (tests/ingestion/mechanical/test_subclass_refusal_at_authority_seams.py only)",
+  "approved_packet": "review-15d-m1/native-c16/",
+  "approved_packet_report_sha256": "ec644eec99d416946993015ac9d59b958080dcce1f166ff035c41667d66992e0",
+  "approved_delta_report_sha256": "e5629736c79fbf8b8ac72d6104a479197d57f8ed42a45400065ee308ae040036",
+  "approved_builder_sha256": "ff49936f9814ef53cf1028bf1dc1d21f93eaf7cbec09adeff3e584985bdf240f",
+  "c16_sha256": "98a0be63fa5b5cc3714a911e5bac7eff9bb2a3bae498048125e42b64443a2e9e",
+  "archmage_addendum": {
+    "file": "review-15d-m1/native-c16/ARCHMAGE-XP-ADDENDUM.md",
+    "sha256": "98fe27b7f55a7909bac4afb3fe01e0c88f2b98448d91c153934c342c23d5b258",
+    "stat_block_payout": 8000,
+    "source_table_cr_12": 8400,
+    "both_printed_values_kept": true
+  },
+  "in_lair": "both printed values typed (experience_points, in_lair) on the 27 stat blocks that print one; when a creature is in a lair is not decided",
+  "reviewed_preview_sha256": "28ab5f747fd201cbd371084bcf761e641bb0eade471ca11a350739fd7778228f",
+  "proposals": {
+    "spell-descriptions": {
+      "proposal_identity": "421092fa93310355f95d459385d6840fe64fde5613d4a6d7dc19e237cbb08a3a",
+      "rendered_sha256": "3f1876b71e57751e3584a2edcd4ccd92c18ab309635b532f4384f9b09bac1a0d"
+    },
+    "magic-items": {
+      "proposal_identity": "9ac01e7d58034bc9a5a36e6a27074e0c728ddf9ac98439a7f3bed8b089f19dde",
+      "rendered_sha256": "3ceccf5cbda9a145b38bd4faf97c35bfa40ee0dba77958949eac1c7e9531a4a0"
+    },
+    "animals": {
+      "proposal_identity": "5cd4afd2db45c3265db83b73e9b635a6d9efd82429bbb76ac4eef23d08af807b",
+      "rendered_sha256": "c717d2ef6b1839a723330bc63aa639a53ed2ebac1a08a6bb2dcd7a83fb97dae6"
+    },
+    "monsters": {
+      "proposal_identity": "fef7951e573265916f2650e3d7942c50ce7b5b03e71f6d420889f58df7ff1b85",
+      "rendered_sha256": "a263621947942fa8d1086e8ed48d2ad1be3682084175e863fee1af8702feb7cb"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-28",
+    "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d"
+  ],
+  "lift": "5d-lift-schema-27-to-28",
+  "oracle_identity": "7a305841a6e052c950cc08b629d6468ac0fd9838b31a8e872213fa607f31d37a",
+  "projection": "ef142713-f553-5673-8cc7-8317c0947081",
+  "projection_payload_hash": "02cecf774ea684925e974998fe87a1b0b5a66353219fc9664c4bc544fbfa62f1",
+  "post_approval_rerun": null,
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c15.json",
+  "prior_oracle_sha256": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c16.json",
+  "permits": [
+    "recording the C16 successor on the unchanged recorded C15 successor under schema 28",
+    "selecting the recorded C16 successor",
+    "recertifying the affected behaviour"
+  ],
+  "does_not_permit": [
+    "pushing",
+    "opening a PR",
+    "merging",
+    "publication",
+    "activation",
+    "live deployment",
+    "shared-runtime changes",
+    "recording S1",
+    "player or mapper runtime feature changes (any reader of these facts)",
+    "deciding in lair",
+    "awarding or dividing XP",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the four touched batches, so the recorded file has its own digest, reported separately. Not publication or activation; no merge or shared-runtime change. Gameplay credit stays subject to #231's proof and playtest requirements."
+}
