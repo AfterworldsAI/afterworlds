@@ -1,9 +1,16 @@
 /**
  * The permitted browser-storage allowlist (Frontend State Discipline).
  * Exhaustive: last-selected story_id, unsent draft input per story, trivial
- * view preferences. Nothing else may be persisted client-side -- all other
- * state is server-derived and re-fetched, never reconstructed.
+ * view preferences, and (sessionStorage, this tab only) the digital die face
+ * drawn for a stored die request, so a reload cannot replace it (CRD Issue
+ * 15d: no result is replaced on a retry). Nothing else may be persisted
+ * client-side -- all other state is server-derived and re-fetched, never
+ * reconstructed.
  */
+
+import type { components } from "./api/schema";
+
+type DieRequest = components["schemas"]["RpgDieRequestDTO"];
 
 const LAST_STORY_KEY = "afterworlds:last-story-id";
 const draftKey = (storyId: string) => `afterworlds:draft:${storyId}`;
@@ -12,6 +19,10 @@ const SIDEBAR_COLLAPSED_KEY = "afterworlds:sidebar-collapsed";
 const MAP_AUTO_OPEN_KEY = "afterworlds:map-auto-open";
 // A view preference only: light, dark, or the device's own setting.
 const THEME_KEY = "afterworlds:theme";
+const DIE_FACE_PREFIX = "afterworlds:die-face:";
+// Everything that identifies the request; the sheet revision is not part of it.
+const requestId = (r: DieRequest) =>
+  [r.class_record_key, r.class_level, r.level, r.die].join("|");
 
 export const localStorageState = {
   getLastStoryId: (): string | null => localStorage.getItem(LAST_STORY_KEY),
@@ -35,6 +46,51 @@ export const localStorageState = {
       if (key === LAST_STORY_KEY || key?.startsWith("afterworlds:draft:")) {
         localStorage.removeItem(key);
       }
+    }
+    try {
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith(DIE_FACE_PREFIX)) sessionStorage.removeItem(key);
+      }
+    } catch {
+      // Unreadable storage holds nothing to forget.
+    }
+  },
+
+  // The face held for this story's open die request, or null (none, another
+  // request's, or storage unreadable).
+  getDieFace: (storyId: string, request: DieRequest): number | null => {
+    try {
+      const raw = sessionStorage.getItem(DIE_FACE_PREFIX + storyId);
+      if (!raw) return null;
+      const held = JSON.parse(raw) as { id: string; face: number };
+      return held.id === requestId(request) ? held.face : null;
+    } catch {
+      return null;
+    }
+  },
+  // False when the face could not be kept: the caller must not draw on it.
+  setDieFace: (
+    storyId: string,
+    request: DieRequest,
+    face: number,
+  ): boolean => {
+    try {
+      sessionStorage.setItem(
+        DIE_FACE_PREFIX + storyId,
+        JSON.stringify({ id: requestId(request), face }),
+      );
+      return localStorageState.getDieFace(storyId, request) === face;
+    } catch {
+      return false;
+    }
+  },
+  // Release this story's face unless it belongs to `keep` (the open request).
+  releaseDieFace: (storyId: string, keep: DieRequest | null = null): void => {
+    try {
+      if (keep && localStorageState.getDieFace(storyId, keep) !== null) return;
+      sessionStorage.removeItem(DIE_FACE_PREFIX + storyId);
+    } catch {
+      // Unreadable storage holds nothing this tab can send.
     }
   },
 
