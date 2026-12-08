@@ -920,8 +920,10 @@ def advance(
 
     Refused, with nothing written or rolled: a revision other than the one
     reviewed; a roll or turn still in progress; anything
-    :func:`advancement_blockers` names; a class not held or a class level not
-    admitted (:func:`advancement.gain_refusal`); the fixed value where the
+    :func:`advancement_blockers` names; a key that is not a class, a new
+    class whose prerequisite or entry grants are not met or recordable, or a
+    class level not admitted (:func:`advancement.gain_refusal`); the fixed
+    value where the
     rules state none; anything the open request excludes; a *roll* with no
     open request, in a preview, or outside the die; or a level the 2b
     validator would refuse.

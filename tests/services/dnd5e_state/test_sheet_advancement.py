@@ -1011,6 +1011,59 @@ def test_a_fighter_enters_monk_through_the_sheet_offer(
     assert "unarmored_defense" in caught.value.detail
 
 
+def test_monks_entry_record_states_only_the_two_reviewed_facts() -> None:
+    """What the review rests on: Monk's ``as_a_multiclass_character`` holds
+    exactly the grant (all empty) and the skill choice (count 0), with no
+    option, so no grant of it is omitted."""
+    record = real_index().record(f"{MONK}.as_a_multiclass_character")
+    assert record is not None
+    (component,) = record.components
+    assert component.options == ()
+    assert [type(f.fact).__name__ for f in component.facts] == [
+        "MulticlassProficiencyGrantFact",
+        "MulticlassSkillProficiencyChoiceFact",
+    ]
+    grant, skill = (f.fact for f in component.facts)
+    assert repr(grant) == (
+        "MulticlassProficiencyGrantFact(saving_throws=(), "
+        "weapons=WeaponCategories(categories=()), "
+        "armor_training=ArmorTraining(armor=(), shields=False), "
+        "tool_choice=None, tool_grant=())"
+    )
+    assert getattr(skill, "count", None) == 0
+
+
+@pytest.mark.parametrize("handling", list(DiceHandling))
+def test_a_rolled_first_level_uses_the_new_classs_die(
+    table: Table, srd_content: Seeder, handling: DiceHandling
+) -> None:
+    """A rolled Monk entry: the server rolls 1d8 only on confirmation, or
+    the player's request is stored first for class level 1 at character
+    level 2, a face above 8 is refused, and the result is used once."""
+    old = scored(with_xp(fighter((LEVEL_1,), 11), 300), wisdom=13)
+    story, sheet = in_story(table, srd_content, old)
+    set_dice(table, story, handling)
+    dice = Dice(7)
+    if handling is DiceHandling.AI_ROLLS:
+        done = advance(table, story, MONK, "rolled", dice=dice)
+        assert dice.asked == ["1d8"] and (done.roll, done.maximum_to) == (7, 19)
+    else:
+        advance(table, story, MONK, "rolled", dice=dice)
+        assert review(table, story).die_request == rpg_sheet.DieRequest(
+            class_record_key=MONK, class_level=1, level=2, die="d8"
+        )
+        assert reloaded(table, sheet) == (1, old)
+        assert "1 to 8" in refused(table, story, MONK, "rolled", roll=9)
+        done = advance(table, story, MONK, "rolled", roll=7, dice=dice)
+        assert dice.asked == [] and (done.roll, done.maximum_to) == (7, 19)
+        with pytest.raises(StaleRevisionError):
+            advance(table, story, MONK, "rolled", roll=7)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and state.level_history == (FIGHTER, MONK)
+    assert state.hit_point_gains == (LEVEL_1, HitPointGain(method="rolled", roll=7))
+    assert state.hit_points is not None and state.hit_points.maximum == 19
+
+
 def test_an_ineligible_new_class_leaves_the_sheet_intact(
     table: Table, srd_content: Seeder
 ) -> None:

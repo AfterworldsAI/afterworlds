@@ -729,7 +729,7 @@ At recording no delivered code read the rows; the advancement flow above now doe
 
 The [C15 recording](../../review-15d-m1/recording-c15/README.md) applies Codex's December 8 approval of the native preview at `7fa8d956`, given under the Owner's standing delegation to approve recordings of verified SRD data (the Owner did not approve C15 personally). The recorded package (selected; schema 27) types each class's Primary Ability on its `core_traits` (`class_primary_ability`, keeping the printed "or"/"and" as `any_of`/`all_of`) and the Multiclassing prerequisite (`multiclass_prerequisite`: at least 13 in the primary ability of the new class and of the current classes). C15 carries C14's facts unchanged.
 
-No delivered code reads the new facts yet. Recertification found no governing set moved and no behaviour changed: every operation certifies on C15, and all 27 Hit Point cases and every other fact on the touched records answer as on C14 ([behaviour matrix](../../review-15d-m1/recording-c15/recert/behaviour-matrix.json)). How a printed "or" row meets the rule is a source reading the candidate leaves open, not product policy. The advancement path now reads these facts for a first level in a new class (above, "Gaining a level"), taking an `any_of` row as met by any one ability under this slice's instruction (surfaced in "Surfaced for the Owner" terms: it is a source reading, not yet a recorded decision); the adjudication operations still read none, so certification is unaffected.
+No delivered code reads the new facts yet. Recertification found no governing set moved and no behaviour changed: every operation certifies on C15, and all 27 Hit Point cases and every other fact on the touched records answer as on C14 ([behaviour matrix](../../review-15d-m1/recording-c15/recert/behaviour-matrix.json)). How a printed "or" row meets the rule is a source reading the candidate leaves open, not product policy. The advancement path now reads these facts for a first level in a new class (above, "Gaining a level"), taking an `any_of` row as met by any one ability under this slice's instruction (a source reading, not a recorded decision: see "Surfaced for the Owner"); the adjudication operations still read none, so certification is unaffected.
 
 ## Surfaced for the Owner
 
@@ -762,6 +762,18 @@ No delivered code reads the new facts yet. Recertification found no governing se
   `ADAPTER_VERSION`, following the held correction, which added its tool
   field the same way: the version covers the d20 operations and their
   certification, and an award is not an operation. Confirm, or bump it.
+* **A first level in a new class (C15, built locally on
+  `crd-15d/advancement-on-c15`, unpublished).** Open for the Owner: how a
+  printed "or" Primary Ability row meets the prerequisite. The C15 recording
+  left it open; this slice reads `any_of` as met by any one ability, on the
+  instruction of 8 December 2026 ("preserving printed any/all"), recorded
+  as engineering direction, not an Owner Decision. Confirm, or rule
+  otherwise. Settled by the sources, not Owner choices: entry grants only the
+  `as_a_multiclass_character` traits, never the level 1 starting set
+  (`character-creation.md` "Proficiencies"); its Hit Points are a level
+  after 1 (`:899`). Only Monk is admitted; every other class's entry needs a
+  grant or a level 1 choice the sheet cannot record at a gain, and is
+  refused by name. A level-up view now lists one line per other class.
 * **A repair under a reduction that leaves no maximum (decided 7 December
   2026; built).** The Owner chose the held correction: see "A correction a
   recorded reduction would leave with no maximum". Still open under it:

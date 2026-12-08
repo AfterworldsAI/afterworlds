@@ -342,6 +342,11 @@ def _entry_refusal(
                 "ability, which this story's Rules Package does not state."
             )
         row = primary[0]
+        if not (row.any_of or row.all_of):
+            return (
+                f"A first level in {title} needs {_title(key)}'s primary "
+                "ability, which this story's Rules Package states empty."
+            )
         try:
             scores = [
                 grants.ability_score(index, state, a)[0] >= rule.minimum_score

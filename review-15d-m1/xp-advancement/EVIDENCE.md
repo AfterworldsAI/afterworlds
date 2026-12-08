@@ -304,7 +304,24 @@ Environment: the shared interpreter with
 worktree has no venv; that one supplies `httpx2`). Exact refusal-text
 assertions passed against this tree's code. Runs were rtk-summarised.
 
-Not run: the full suite with coverage, the rest of `tests/pipeline/rpg`,
-`pip-audit`, `detect-secrets`, frontend checks (no `node_modules` here; the
-only frontend change is the `RpgLevelOfferDTO` description in `schema.ts`,
-edited by hand to match `dto.py`), Graphify.
+**Follow-up (review).** Added `test_monks_entry_record_states_only_the_two_reviewed_facts`
+(the entry component holds exactly the empty grant and the count-0 skill
+choice, no option) and `test_a_rolled_first_level_uses_the_new_classs_die`
+(`ai_rolls`: the server rolls `1d8` on confirmation, maximum 11 + 7 + 1;
+`player_rolls`: the request is stored for Monk class level 1 at character
+level 2 before any result, a 9 is refused "1 to 8", the 7 is used once and
+then stale). An empty primary-ability row now refuses rather than passing.
+The `RpgLevelOfferDTO` description from `model_json_schema()` was compared
+with `schema.ts` by script and matches.
+
+| Check | Result |
+|---|---|
+| `pytest --no-cov` on `test_sheet_advancement.py`, the published-release XP file, `test_rpg_sheet_routes.py` (final code) | 71 passed |
+| `pytest --no-cov tests/pipeline/rpg` (final code) | 1535 passed |
+| `black --check`, `ruff check` (`src/`, `tests/`), `mypy src/` | clean |
+
+Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
+frontend checks (no `node_modules` here; the only frontend change is the
+`RpgLevelOfferDTO` description in `schema.ts`), Graphify. The level-up
+panel now lists one refused line per other class; no frontend test covers
+that view.
