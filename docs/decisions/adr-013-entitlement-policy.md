@@ -28,6 +28,43 @@ implementation begins.
 5. Cloud Services effective access requires `cloud_services_active=True`, non-`None`
    `cloud_services_expires_at`, and `cloud_services_expires_at > now`.
 
+## Amendment — the held sheet correction's Turn (CRD Issue 15d, Owner decision of 2026-12-08)
+
+**Authority.** The Owner's decision of 8 December 2026, given in the CRD Issue 15d session that
+built it (PR #241) and recorded here; it is not yet on #231 or PR #241. In substance: for a hosted
+GameMaster Turn that solely verifies an existing held sheet correction, including one the GameMaster
+defers as unresolved, Afterworlds covers the provider cost and no player credit is deducted; an
+insufficient balance alone must not block a genuine correction; provider authorization, other
+account and story access limits, BYOK policy, and concurrency and retry boundaries still apply;
+client labels never waive an ordinary Turn; the waiver is tied to a real held correction and an
+actual correction-only outcome; usage stays auditable.
+
+**Changes to Decisions 1 and 3.**
+
+* A `DELIVERED` hosted Turn whose own `rpg_sheet_corrections` event (written in that Turn's
+  transaction, carrying its `turn_id`) is `settled` or `deferred` deducts nothing. The turn route
+  records `HOSTED_TURN_COST_WAIVED` instead: `turn_id`, the cost `TurnCostPolicy` computes for the
+  Turn as `waived_credits`, and the reason (`sheet_correction_settled` or
+  `sheet_correction_deferred`). It goes through `receive_entitlement_event`, changes no balance,
+  replays as a no-op, is idempotent per Turn (`idempotency_key`), and a Turn cannot be both waived
+  and charged. Every other billable Turn, an `OOC_HANDLED` one beside a held correction included,
+  is charged as Decision 1 says.
+* Decision 3's block has one exception. When ordinary Turn submission carries no move, the story
+  holds a correction (read by the server from the story's event log and sheet), the subscription is
+  active and the only obstacle is `credits_exhausted`, `select_access_path` selects hosted with
+  `correction_only`. The orchestrator then delivers the Turn only if it settles or defers that
+  correction; an out-of-character Turn, a story with nothing held, or any other outcome is a
+  pipeline error with nothing written or charged. No subscription, an inactive one, RPG resume,
+  Branching begin and any Turn with a move keep the ordinary block.
+* Decision 4 is unchanged: runnable BYOK keeps precedence and records no hosted cost. A licensed
+  BYOK with no usable credentials does not prevent the hosted correction Turn.
+
+**Preserved.** One settlement or waiver per Turn, the append-only mutation path, negative balances,
+pool order and replay. A refused misuse still spends the provider passes that ran before the refusal
+(intent classification, and for a non-OOC Turn the Input Safety and Planner passes) at Afterworlds'
+cost; nothing is charged to the player for it. A deferral releases the hold and the player may send
+the correction again, so repeated deferrals are repeated waived Turns; no cap is set.
+
 ## Architecture Notes — `MANUAL_CREDIT_ADJUSTMENT` and the Issue 13 / Issue 22 Boundary
 
 **Issue 13 owns the event-sourced entitlement mutation primitive.**

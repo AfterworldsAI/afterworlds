@@ -117,6 +117,10 @@ class TurnSubmissionRequest(BaseModel):
     user_input: str
     #: Issue #211: a drawn route; it wins over a destination in the words.
     move_path: MovePathDTO | None = None
+    #: CRD Issue 15d: the play view's explicit request that this Turn only
+    #: settle the sheet correction waiting for the GameMaster. The server
+    #: checks the hold and supplies the words; it never waives a cost.
+    sheet_correction: StrictBool = False
     schema_version: Literal[1] = 1
 
 

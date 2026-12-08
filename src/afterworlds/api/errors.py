@@ -74,6 +74,8 @@ class ApiErrorCode(StrEnum):
     # since it was reviewed; its Rules Package binding is not current.
     SHEET_REVISION_STALE = "sheet_revision_stale"
     SHEET_AUTHORITY_UNAVAILABLE = "sheet_authority_unavailable"
+    # A correction-only Turn was requested but the story holds no correction.
+    SHEET_CORRECTION_NOT_HELD = "sheet_correction_not_held"
 
 
 class ApiError(BaseModel):

@@ -1362,7 +1362,7 @@ export interface components {
          * ApiErrorCode
          * @enum {string}
          */
-        ApiErrorCode: "not_found" | "validation_failed" | "entitlement_blocked" | "byok_credentials_required" | "turn_in_flight" | "setup_required" | "setup_state_conflict" | "mode_unavailable" | "internal_error" | "pending_roll_not_found" | "pending_roll_not_player_visible" | "pending_roll_already_consumed" | "pending_roll_revision_mismatch" | "pending_roll_term_mismatch" | "pending_roll_invalid_value" | "pending_roll_invalid_aggregate" | "action_sequence_not_found" | "action_sequence_already_completed" | "action_sequence_state_conflict" | "action_adjustment_not_allowed" | "action_adjustment_ineligible" | "mechanical_decision_invalid" | "mechanical_decision_revision_mismatch" | "sequence_not_ready_for_narration" | "credential_store_read_only" | "credential_store_unavailable" | "credential_settings_unavailable" | "credential_not_configured" | "credential_validation_superseded" | "credential_validation_unavailable" | "authentication_required" | "authentication_failed" | "staff_authority_required" | "request_origin_rejected" | "byok_local_only" | "deployment_route_unavailable" | "identity_unavailable" | "account_operation_in_progress" | "operation_conflict" | "operation_stale" | "operation_precondition_failed" | "operation_outcome_unknown" | "operation_unavailable" | "operation_unsupported" | "route_refused" | "route_stale" | "sheet_revision_stale" | "sheet_authority_unavailable";
+        ApiErrorCode: "not_found" | "validation_failed" | "entitlement_blocked" | "byok_credentials_required" | "turn_in_flight" | "setup_required" | "setup_state_conflict" | "mode_unavailable" | "internal_error" | "pending_roll_not_found" | "pending_roll_not_player_visible" | "pending_roll_already_consumed" | "pending_roll_revision_mismatch" | "pending_roll_term_mismatch" | "pending_roll_invalid_value" | "pending_roll_invalid_aggregate" | "action_sequence_not_found" | "action_sequence_already_completed" | "action_sequence_state_conflict" | "action_adjustment_not_allowed" | "action_adjustment_ineligible" | "mechanical_decision_invalid" | "mechanical_decision_revision_mismatch" | "sequence_not_ready_for_narration" | "credential_store_read_only" | "credential_store_unavailable" | "credential_settings_unavailable" | "credential_not_configured" | "credential_validation_superseded" | "credential_validation_unavailable" | "authentication_required" | "authentication_failed" | "staff_authority_required" | "request_origin_rejected" | "byok_local_only" | "deployment_route_unavailable" | "identity_unavailable" | "account_operation_in_progress" | "operation_conflict" | "operation_stale" | "operation_precondition_failed" | "operation_outcome_unknown" | "operation_unavailable" | "operation_unsupported" | "route_refused" | "route_stale" | "sheet_revision_stale" | "sheet_authority_unavailable" | "sheet_correction_not_held";
         /**
          * BeginStoryResponse
          * @description ``POST .../begin`` (ADR-016b). ``started``: the opening was delivered
@@ -3725,6 +3725,11 @@ export interface components {
             /** User Input */
             user_input: string;
             move_path?: components["schemas"]["MovePathDTO"] | null;
+            /**
+             * Sheet Correction
+             * @default false
+             */
+            sheet_correction: boolean;
             /**
              * Schema Version
              * @default 1

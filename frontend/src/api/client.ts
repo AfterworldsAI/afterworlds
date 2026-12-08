@@ -218,13 +218,21 @@ export const api = {
       method: "POST",
     }),
 
-  submitTurn: (storyId: string, userInput: string, movePath?: MovePath) =>
+  // sheetCorrection: the Turn only settles the held sheet correction; the
+  // server checks the hold, supplies the words and decides any waiver.
+  submitTurn: (
+    storyId: string,
+    userInput: string,
+    movePath?: MovePath,
+    sheetCorrection?: boolean,
+  ) =>
     request<TurnSubmissionResponse>(`/api/stories/${storyId}/turns`, {
       method: "POST",
       body: JSON.stringify({
         user_input: userInput,
         schema_version: 1,
         ...(movePath ? { move_path: movePath } : {}),
+        ...(sheetCorrection ? { sheet_correction: true } : {}),
       }),
     }),
 

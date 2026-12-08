@@ -235,6 +235,13 @@ _ADJUDICATING_INTENT_TYPES: frozenset[IntentType] = frozenset(
     }
 )
 
+#: CRD Issue 15d (Owner decision of 2026-12-08): why a Turn admitted only by
+#: the held-correction waiver was not delivered.
+_CORRECTION_ONLY_REFUSAL = (
+    "this turn was admitted without credits only to settle the sheet correction"
+    " waiting for the GameMaster, and it would have done something else"
+)
+
 
 # ---------------------------------------------------------------------------
 # OOC handler prompt loading
@@ -578,8 +585,20 @@ class OrchestratorService:
         request_risk_signal: bool = False,
         writing_turn_request: WritingTurnRequest | None = None,
         drawn_route: DrawnRoute | None = None,
+        correction_only: bool = False,
+        correction_request: bool = False,
     ) -> OrchestrationResult:
         """Run one full Sojourn Turn, bracketed by the RPG turn lease.
+
+        ``correction_only`` (CRD Issue 15d, Owner decision of 2026-12-08):
+        the Turn was admitted only because the story holds a sheet
+        correction. It is delivered only if it settles or defers that
+        correction; any other outcome is a pipeline error, nothing written.
+
+        ``correction_request``: the route validated the play view's explicit
+        correction request against a held correction. It implies
+        ``correction_only`` and replaces intent classification with a fixed
+        in-character intent.
 
         For an RPG story with the CRD Issue 2b hold wired, a durable lease is
         committed before the turn reads any character binding, so a shared rule
@@ -610,6 +629,8 @@ class OrchestratorService:
                 request_risk_signal=request_risk_signal,
                 writing_turn_request=writing_turn_request,
                 drawn_route=drawn_route,
+                correction_only=correction_only or correction_request,
+                correction_request=correction_request,
             )
         finally:
             if lease is not None:
@@ -627,6 +648,8 @@ class OrchestratorService:
         request_risk_signal: bool = False,
         writing_turn_request: WritingTurnRequest | None = None,
         drawn_route: DrawnRoute | None = None,
+        correction_only: bool = False,
+        correction_request: bool = False,
     ) -> OrchestrationResult:
         """Run one full Sojourn Turn end-to-end.
 
@@ -685,17 +708,23 @@ class OrchestratorService:
         # `_ClassifierUsageCapture`.
         classifier_usage_capture = _ClassifierUsageCapture()
         try:
-            intent_caller = _make_intent_classifier_caller(
-                binding.adapter,  # type: ignore[arg-type]
-                sojourner_id,
-                classifier_usage_capture,
-            )
-            intent_result, classify_ms = _timed(
-                lambda: self._intent_classifier.classify(
-                    user_input, story_id, model_caller=intent_caller
+            if correction_request:
+                # CRD Issue 15d: the server-validated correction request has a
+                # code-owned intent (as a resume does); its ruling never
+                # depends on classifying filler text.
+                intent_result = _synthesize_resume_intent(user_input)
+            else:
+                intent_caller = _make_intent_classifier_caller(
+                    binding.adapter,  # type: ignore[arg-type]
+                    sojourner_id,
+                    classifier_usage_capture,
                 )
-            )
-            latency["intent"] = classify_ms
+                intent_result, classify_ms = _timed(
+                    lambda: self._intent_classifier.classify(
+                        user_input, story_id, model_caller=intent_caller
+                    )
+                )
+                latency["intent"] = classify_ms
         except ProviderRefusalError as exc:
             return self._build_result(
                 PipelineDisposition.REFUSED_BY_PROVIDER,
@@ -898,6 +927,16 @@ class OrchestratorService:
                         ctx = _extend_system_prompt(ctx, _appendix)
                 except Exception:  # noqa: BLE001
                     pass  # best-effort; IN_PLAY persona was already validated above
+
+        if correction_only and (
+            story_mode is not StoryMode.RPG
+            or intent_result.intent_type is IntentType.OOC
+        ):
+            # CRD Issue 15d: the waiver admits the held correction's Turn,
+            # which only the RPG narrative path settles.
+            return self._pipeline_error(
+                intent_result, latency, turn_start, _CORRECTION_ONLY_REFUSAL
+            )
 
         # OOC short-circuit owns its own pipeline shape.
         # OOC while a sequence is unresolved: the gate below is deliberately
@@ -1241,6 +1280,7 @@ class OrchestratorService:
                 writing_turn_request=writing_turn_request,
                 _scene=scene,
                 _branching_scene=branching_scene,
+                correction_only=correction_only,
             )
         )
 
@@ -1271,6 +1311,7 @@ class OrchestratorService:
         _scene: SceneTurn | None = None,
         _route_resume: Delivery | None = None,
         _branching_scene: BranchingScene | None = None,
+        correction_only: bool = False,
     ) -> OrchestrationResult:
         # 3. Input Safety Preflight, conditional. A chosen route's Turn adds
         # no Sojourner prose: its input was checked on the announce Turn
@@ -1544,6 +1585,17 @@ class OrchestratorService:
                             input_safety_result=input_safety,
                             planner_result=planner_result,
                         )
+                if correction_only and _held is None:
+                    # The hold the waiver admitted this Turn for is gone (settled
+                    # by a concurrent Turn): never ask the ordinary GameMaster.
+                    return self._pipeline_error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        _CORRECTION_ONLY_REFUSAL,
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                    )
                 if _held is not None and (
                     _route is not None or movement is not None or triggers
                 ):
@@ -1855,6 +1907,20 @@ class OrchestratorService:
                 " to record its damage",
                 input_safety_result=input_safety,
                 planner_result=planner_result,
+            )
+        if correction_only and (
+            adj_result is None or adj_result.sheet_correction is None
+        ):
+            # CRD Issue 15d: whatever else this Turn would resolve, a
+            # waiver-admitted Turn is delivered only as the correction's own.
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                _CORRECTION_ONLY_REFUSAL,
+                input_safety_result=input_safety,
+                planner_result=planner_result,
+                rpg_adjudication_result=adj_result,
             )
         # -------------------------------------------------------------------------
 

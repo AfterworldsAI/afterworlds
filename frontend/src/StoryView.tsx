@@ -175,7 +175,8 @@ export default function StoryView({
   async function submitTurn(
     userInput: string,
     movePath?: MovePath,
-    keepDraft = false,
+    // The held sheet correction's own Turn: the draft is not sent and is kept.
+    sheetCorrection = false,
   ): Promise<boolean> {
     if (inFlight || !userInput.trim()) return false;
     setInFlight(true);
@@ -186,7 +187,9 @@ export default function StoryView({
       // Only the mutation itself is in this try/catch (round 10
       // remediation, PR #126 P2): a failure here means the turn was never
       // persisted, so the draft stays and turnError is the right signal.
-      response = await api.submitTurn(storyId, userInput, movePath);
+      response = sheetCorrection
+        ? await api.submitTurn(storyId, userInput, movePath, true)
+        : await api.submitTurn(storyId, userInput, movePath);
       onTurnSettled?.();
       setLastResponse(response);
       // The mutation response already carries server-refreshed visible state
@@ -199,7 +202,7 @@ export default function StoryView({
       // this with the read-path's own value as the eventual reconciliation.
       setVisibleState(response.visible_state ?? null);
       if (
-        !keepDraft &&
+        !sheetCorrection &&
         (response.disposition === "delivered" ||
           response.disposition === "ooc_handled")
       ) {
@@ -210,6 +213,10 @@ export default function StoryView({
       // inline, the play view stays exactly as it was (Binding Decision 6).
       if (err instanceof ApiRequestError) {
         setTurnError(err.apiError.message);
+        // A stale correction button: re-read so the sheet panel drops it.
+        if (err.apiError.error_code === "sheet_correction_not_held") {
+          void refreshTranscriptAndVisibleState();
+        }
       } else {
         setTurnError(
           err instanceof Error ? err.message : "Turn submission failed.",
@@ -617,8 +624,8 @@ export default function StoryView({
               type="button"
               disabled={inFlight}
               onClick={() =>
-                // In character, so it takes the RPG Turn path that settles
-                // the correction; the draft is not sent and is kept.
+                // A correction-only request: the server checks the hold and
+                // supplies the Turn's words; the draft is not sent and is kept.
                 submitTurn("I pause for a moment.", undefined, true)
               }
             >

@@ -77,6 +77,7 @@ __all__ = [
     "revise_character",
     "settle",
     "settled_state",
+    "turn_ruling",
 ]
 
 #: What the GameMaster finds about the reduction a held correction rests on
@@ -447,6 +448,23 @@ def held_correction(
         maximum=maximum,
         reduction=state.hit_points.maximum_reduction or 0,
     )
+
+
+def turn_ruling(
+    session: Session, story_id: UUID, turn_id: UUID
+) -> Literal["settled", "deferred"] | None:
+    """The correction event *turn_id* wrote for the story, if that Turn
+    settled or deferred a held correction (read for the Owner decision of
+    2026-12-08: Afterworlds covers such a Turn's provider cost)."""
+    kind = session.execute(
+        sa.select(RpgSheetCorrectionORM.kind).where(
+            RpgSheetCorrectionORM.story_id == str(story_id),
+            RpgSheetCorrectionORM.turn_id == str(turn_id),
+        )
+    ).scalar_one_or_none()
+    if kind == "settled":
+        return "settled"
+    return "deferred" if kind == "deferred" else None
 
 
 def settled_state(held: HeldCorrection, timing: ReductionTiming) -> Dnd5eCharacterState:

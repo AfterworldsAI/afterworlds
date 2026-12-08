@@ -19,9 +19,14 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from afterworlds.api.access_path import probe_byok_readiness, select_access_path
+from afterworlds.api.access_path import (
+    probe_byok_readiness,
+    probe_held_correction,
+    select_access_path,
+)
 from afterworlds.api.deps import (
     AdmittedWorkerRoute,
     get_byok_readiness_provider,
@@ -78,6 +83,7 @@ from afterworlds.pipeline.orchestrator.models import (
 )
 from afterworlds.pipeline.orchestrator.service import OrchestratorService
 from afterworlds.pipeline.provider import ByokCredentialReadinessProvider
+from afterworlds.services import rpg_sheet
 
 logger = logging.getLogger("afterworlds.api.turns")
 
@@ -102,9 +108,17 @@ SETTLEMENT_WARNING_ERRORS = (
 )
 
 
+#: The words of a requested sheet-correction Turn (CRD Issue 15d), supplied
+#: by the server in place of anything the client sent.
+CORRECTION_TURN_INPUT = "I pause for a moment."
+
+
 #: Runs the orchestrator for one turn: (session, story, current canonical
-#: node, selected access path) -> result.
-_Orchestrate = Callable[[Session, Story, UUID, RuntimeAccessPath], OrchestrationResult]
+#: node, selected access path, correction_only) -> result. ``correction_only``
+#: is True only for a Turn admitted by the held-correction waiver.
+_Orchestrate = Callable[
+    [Session, Story, UUID, RuntimeAccessPath, bool], OrchestrationResult
+]
 
 
 def _submit_turn_sync(
@@ -115,11 +129,26 @@ def _submit_turn_sync(
     sojourner_id: UUID,
     user_input: str,
     move_path: MovePathDTO | None = None,
+    *,
+    sheet_correction: bool = False,
 ) -> TurnSubmissionResponse:
+    if sheet_correction:
+        if move_path is not None:
+            raise ApiErrorResponse(
+                422,
+                ApiErrorCode.VALIDATION_FAILED,
+                "A sheet-correction Turn takes no move.",
+            )
+        # The client's words never reach the Turn: it only settles the hold.
+        user_input = CORRECTION_TURN_INPUT
     drawn = drawn_route(move_path)
 
     def orchestrate(
-        session: Session, story: Story, node_id: UUID, access_path: RuntimeAccessPath
+        session: Session,
+        story: Story,
+        node_id: UUID,
+        access_path: RuntimeAccessPath,
+        correction_only: bool,
     ) -> OrchestrationResult:
         if drawn is not None:
             precheck_route(orchestrator, story, drawn)
@@ -141,6 +170,9 @@ def _submit_turn_sync(
             access_path,
             writing_turn_request=writing_turn_request,
             drawn_route=drawn,
+            correction_only=correction_only,
+            # Validated against the story's hold before access selection.
+            correction_request=sheet_correction,
         )
 
     return _run_turn_sync(
@@ -149,6 +181,9 @@ def _submit_turn_sync(
         story_id,
         sojourner_id,
         orchestrate,
+        # A held correction is settled in a Turn without a move.
+        correction_waiver_eligible=move_path is None,
+        correction_request=sheet_correction,
     )
 
 
@@ -173,8 +208,13 @@ def _resume_sync(
         actions.refuse_settled_resume(story.story_id, sequence_id, anchor.node_id)
 
     def orchestrate(
-        session: Session, story: Story, node_id: UUID, access_path: RuntimeAccessPath
+        session: Session,
+        story: Story,
+        node_id: UUID,
+        access_path: RuntimeAccessPath,
+        correction_only: bool,
     ) -> OrchestrationResult:
+        assert not correction_only  # resume is never waiver-admitted
         # CRD Issue 15b (15b-21, 15b-23): the orchestrator's own resume entry,
         # given the current canonical node exactly as an ordinary turn is.
         # Its typed refusals (not found, not ready, another node, already
@@ -249,8 +289,13 @@ def _begin_sync(
         session.close()
 
     def orchestrate(
-        session: Session, story: Story, node_id: UUID, access_path: RuntimeAccessPath
+        session: Session,
+        story: Story,
+        node_id: UUID,
+        access_path: RuntimeAccessPath,
+        correction_only: bool,
     ) -> OrchestrationResult:
+        assert not correction_only  # begin is never waiver-admitted
         return orchestrator.orchestrate_branching_start(
             story.story_id, node_id, sojourner_id, access_path
         )
@@ -276,11 +321,25 @@ def _run_turn_sync(
     sojourner_id: UUID,
     orchestrate: _Orchestrate,
     before_access_block: Callable[[Session, Story], None] | None = None,
+    correction_waiver_eligible: bool = False,
+    correction_request: bool = False,
 ) -> TurnSubmissionResponse:
     """Runs entirely in one worker thread (Binding Decision 8): opens and
     closes its own session so a slow turn never pins the event loop or a
     session across threads. Shared by ordinary turn submission and RPG
     resume, so both use the one access-path and settlement flow.
+
+    CRD Issue 15d (Owner decision of 2026-12-08): a hosted Turn whose own
+    ``rpg_sheet_corrections`` event settled or deferred a held correction
+    is not charged; its cost is recorded as waived. When the story holds a
+    correction (read here, never taken from the client) an exhausted
+    balance alone does not block the Turn, and the orchestrator is told to
+    deliver it only as that correction's Turn.
+
+    ``correction_request`` (the play view's explicit button) asks for that
+    Turn at any balance. Without a held correction it is refused here,
+    before access selection, so no provider call or charge happens. The
+    request never decides a waiver: the hold and the Turn's own ruling do.
     """
     session = session_factory()
     try:
@@ -293,6 +352,17 @@ def _run_turn_sync(
         # settlement (ADR-017b).
         require_released_mode(story.mode)
 
+        held = correction_waiver_eligible and probe_held_correction(
+            session_factory, story_id, log=logger
+        )
+        if correction_request and not held:
+            raise ApiErrorResponse(
+                409,
+                ApiErrorCode.SHEET_CORRECTION_NOT_HELD,
+                "No sheet correction is waiting for the GameMaster; nothing"
+                " was sent and nothing was charged.",
+            )
+
         entitlement_service = EntitlementService(session)
         status = entitlement_service.get_access_path_status(sojourner_id)
         byok_ready = (
@@ -304,7 +374,7 @@ def _run_turn_sync(
             )
             is True
         )
-        selection = select_access_path(status, byok_ready)
+        selection = select_access_path(status, byok_ready, correction_waiver=held)
 
         if selection.access_path is None:
             assert selection.blocked_error_code is not None
@@ -340,7 +410,13 @@ def _run_turn_sync(
             # PIPELINE_ERROR from this same request.
             session.commit()
 
-        result = orchestrate(session, story, anchor.node_id, selection.access_path)
+        result = orchestrate(
+            session,
+            story,
+            anchor.node_id,
+            selection.access_path,
+            selection.correction_only,
+        )
 
         settlement_warning: str | None = None
         if (
@@ -348,12 +424,39 @@ def _run_turn_sync(
             and selection.access_path.value == "hosted"
         ):
             try:
-                entitlement_service.settle_hosted_turn_cost(
-                    sojourner_id,
-                    result,
-                    policy=TurnCostPolicy(),
-                    access_path=selection.access_path,
-                )
+                try:
+                    ruling = (
+                        rpg_sheet.turn_ruling(session, story_id, result.turn_id)
+                        if result.disposition is PipelineDisposition.DELIVERED
+                        and result.turn_id is not None
+                        else None
+                    )
+                except SQLAlchemyError as exc:
+                    session.rollback()
+                    # Fail closed: an unknown ruling may mean a waived Turn,
+                    # so nothing is charged; surfaced below like any failure.
+                    raise EntitlementSettlementError(
+                        "the Turn's sheet-correction ruling could not be read;"
+                        " its cost was not settled"
+                    ) from exc
+                if ruling is not None:
+                    entitlement_service.waive_hosted_turn_cost(
+                        sojourner_id,
+                        result,
+                        policy=TurnCostPolicy(),
+                        reason=(
+                            "sheet_correction_settled"
+                            if ruling == "settled"
+                            else "sheet_correction_deferred"
+                        ),
+                    )
+                else:
+                    entitlement_service.settle_hosted_turn_cost(
+                        sojourner_id,
+                        result,
+                        policy=TurnCostPolicy(),
+                        access_path=selection.access_path,
+                    )
             except SETTLEMENT_WARNING_ERRORS as exc:
                 # Never rolls back or hides the delivered turn (Binding
                 # Decision 5 / DoR-D) -- surfaced as a structured log entry
@@ -466,6 +569,7 @@ async def submit_turn(
         sojourner_id,
         body.user_input,
         body.move_path,
+        sheet_correction=body.sheet_correction,
     )
     return response
 

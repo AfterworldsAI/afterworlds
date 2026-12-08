@@ -1375,6 +1375,7 @@ describe("StoryView held sheet correction (CRD Issue 15d)", () => {
         baseStory.story_id,
         "I pause for a moment.",
         undefined,
+        true,
       );
       // The action is still there to review, and now goes as its own turn.
       expect(textarea).toHaveValue("I attack the ogre.");
@@ -1388,4 +1389,31 @@ describe("StoryView held sheet correction (CRD Issue 15d)", () => {
       );
     },
   );
+
+  it("drops a stale correction button when the server finds nothing held", async () => {
+    mocks.getRpgSheet
+      .mockResolvedValueOnce(sheet(true))
+      .mockResolvedValue(sheet(false));
+    // A fresh visible state is what re-reads the sheet.
+    mocks.getVisibleState.mockImplementation(() =>
+      Promise.resolve(branchingVisibleState()),
+    );
+    mocks.submitTurn.mockRejectedValue(
+      new ApiRequestError(409, {
+        error_code: "sheet_correction_not_held",
+        message: "No sheet correction is waiting for the GameMaster.",
+        detail: null,
+        schema_version: 1,
+      }),
+    );
+    render(<StoryView storyId={baseStory.story_id} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: SETTLE }));
+    await screen.findByText(/No sheet correction is waiting/);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: SETTLE }),
+      ).not.toBeInTheDocument(),
+    );
+  });
 });
