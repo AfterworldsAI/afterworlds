@@ -194,3 +194,57 @@ the gained features do in play".
 
 Same environment caveats (rtk-summarised Bash runs, `-o pythonpath`). Not
 run: the full suite with coverage, `pip-audit`, `detect-secrets`, frontend.
+
+## XP award review correction (on `fb31a0e4`, 8 December 2026)
+
+Repairs `fb31a0e4`'s creature-reward handling to the settled boundary. A
+challenge award is the GameMaster's discretion (`rules-glossary.md:788`). A
+creature's XP is the printed stat-block value (`monsters.md:203-207`,
+`rules-glossary.md:1364`), which the selected package does not type. So a
+`basis: "creatures"` award is refused by the adjudication pass as a typed
+`unsupported_capability`, whatever amount it carries, in fixed text that names
+no creature. The Turn fails, and no sheet field or event is written.
+
+Removed:
+
+* the story-wide guard that refused a challenge award while any stored
+  creature was dead and unclaimed (it listed creature ids in
+  `pipeline_error_summary` and blocked unrelated awards);
+* the `held` advancement event, from migration `0057`, the ORM and its test;
+* `creature_ids` and the creature lookups in `rpg_sheet`;
+* the held Writer view;
+* the unfinished debug HTTP test;
+* the doc's invented Owner-choice lists.
+
+A Turn retried after a failed delivery still awards a challenge once, which
+the existing award-turn and advancement tests cover.
+
+| Check | Result |
+|---|---|
+| Baseline at `fb31a0e4` (award turn, XP HTTP, migration 0057) | 15 passed, 1 failed (the debug HTTP test) |
+| `pytest --no-cov` on every test file this branch touches: remote fencing and isolation, sheet routes, bounded d20 and XP on the published release, migrations 0056 and 0057, action-resolution migration, correction turn cost, experience award turn, sheet advancement, sheet repair, sheet correction turn | 217 passed |
+| `pytest --no-cov tests/pipeline/rpg tests/models` | 1669 passed |
+| `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` | clean, clean, no issues |
+
+New HTTP proofs (`test_xp_advancement_on_published_release.py`):
+
+* A challenge award delivers beside a hidden dead creature and a living one,
+  and the response names neither.
+* A creature reward, with and without an amount, is refused typed. It pays
+  nothing and names neither creature nor the reason, and the next challenge
+  award then delivers.
+
+The new assertion on the refusal's exact text passed against this tree's
+code, which shows the tree's `src` was imported.
+
+What still stops a creature's defeat being paid as a challenge amount is the
+prompt alone.
+
+Not run:
+
+* the full suite with coverage;
+* `pip-audit` and `detect-secrets`;
+* frontend checks;
+* `tests/pipeline/orchestrator`;
+* a negative control of the new HTTP test against the old guard;
+* Graphify (this continues PR #244).

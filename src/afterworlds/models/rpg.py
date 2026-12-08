@@ -536,14 +536,25 @@ class RollProposal(BaseModel):
 
 class ExperienceAwardProposal(BaseModel):
     """The GameMaster's award of Experience Points to the Sojourner's
-    character (CRD Issue 15d; ``rules-glossary.md`` "Experience Points"). The
-    amount is the GameMaster's judgment; code adds it to the stored total
-    with the delivered Turn, once."""
+    character (CRD Issue 15d). ``challenge``: a challenge overcome or an
+    adventure completed (``rules-glossary.md`` "Experience Points"), the
+    amount the GameMaster's judgment, added with the delivered Turn, once.
+    ``creatures``: the reward for defeating or neutralizing a creature, whose
+    value its stat block fixes (``monsters.md`` "Experience Points"), never
+    the GameMaster's amount; the bound package states no such value, so the
+    adjudication pass refuses it whatever amount it carries."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    amount: StrictInt = Field(ge=1)
+    basis: Literal["challenge", "creatures"]
+    amount: StrictInt | None = Field(default=None, ge=1)
     reason: str = Field(min_length=1, max_length=400)
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        if self.basis == "challenge" and self.amount is None:
+            raise ValueError("a challenge award states its amount")
+        return self
 
 
 class AdjudicationProposalOutput(BaseModel):

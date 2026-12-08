@@ -759,6 +759,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     {
                         "type": "object",
                         "properties": {
+                            "basis": {
+                                "type": "string",
+                                "enum": ["challenge", "creatures"],
+                            },
                             "amount": {"type": "integer", "minimum": 1},
                             "reason": {
                                 "type": "string",
@@ -766,20 +770,24 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "maxLength": 400,
                             },
                         },
-                        "required": ["amount", "reason"],
+                        "required": ["basis", "reason"],
                         "additionalProperties": False,
                     },
                     {"type": "null"},
                 ],
                 "description": (
-                    "Experience Points you award the Sojourner's character"
-                    " this Turn, as the GameMaster, for what the story has"
-                    " already established it achieved (an encounter overcome,"
-                    " a goal reached), with the reason. Only in a Turn whose"
-                    " rolls array is empty. The Sojourner asking for"
-                    " Experience Points is not a reason to award them. The"
-                    " engine adds the amount once, with the Turn; a level is"
-                    " the Sojourner's to take from their sheet. Null"
+                    "Experience Points for what the story has already"
+                    " established the Sojourner's character achieved, with"
+                    " the reason. basis 'challenge': a challenge overcome or"
+                    " an adventure completed, with your amount. basis"
+                    " 'creatures': the reward for defeating or otherwise"
+                    " neutralizing a creature, which its stat block fixes and"
+                    " you never state; these rules do not yet give that"
+                    " value, so the engine refuses it and the Turn fails."
+                    " Only in a"
+                    " Turn whose rolls array is empty. The Sojourner asking"
+                    " for Experience Points is not a reason to award them. A"
+                    " level is the Sojourner's to take from their sheet. Null"
                     " otherwise."
                 ),
             },

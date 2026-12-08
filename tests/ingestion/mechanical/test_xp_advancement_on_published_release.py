@@ -10,9 +10,11 @@ production ones, over HTTP, on real persistence.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 from uuid import UUID
 
+import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
@@ -21,6 +23,7 @@ from afterworlds.persistence.orm.dnd5e_state import RpgSheetAdvancementORM
 from afterworlds.services.dnd5e_state import service
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     NOW,
+    PACKAGE,
     _rpg_story,
     _turn,
     client,
@@ -33,7 +36,7 @@ __all__ = ["client", "g1_store", "gm"]  # fixtures used by pytest
 
 #: The recorded C14 successor's projection (``tests/pipeline/rpg/test_certification``).
 C14_PROJECTION = UUID("0c04114b-1e10-5eca-807c-176a5e0c124a")
-REASON = "Drove the three ghouls from the crypt"
+REASON = "Recovered the stolen reliquary and returned it to the shrine"
 
 
 def _stored(client: TestClient, story: str) -> tuple[int, Any]:
@@ -61,6 +64,102 @@ def _sheet(client: TestClient, story: str) -> dict[str, Any]:
     return body
 
 
+def _award(**award: Any) -> dict[str, Any]:
+    award.setdefault("basis", "challenge")
+    return {"rolls": [], "experience_award": {"reason": REASON, **award}}
+
+
+def _creature(client: TestClient, story: str, name: str, *, dead: bool) -> str:
+    """A stored Wolf of the story, never shown to the Sojourner."""
+    from afterworlds.models.dnd5e_state import (
+        CreatureState,
+        DeathState,
+        HitPoints,
+        ZeroHitPointTreatment,
+    )
+
+    with client.app.state.session_factory() as s:
+        found = service.create_creature(
+            s,
+            UUID(story),
+            name,
+            PACKAGE,
+            CreatureState(
+                template_record_key="animals.wolf",
+                hit_points=HitPoints(
+                    current=0 if dead else 11, maximum=11, temporary=0
+                ),
+                conditions=(),
+                active_effects=(),
+                death_state=DeathState(
+                    successes=0, failures=0, stable=False, dead=dead
+                ),
+                zero_hit_point_treatment=ZeroHitPointTreatment(subject="monster"),
+            ),
+            now=NOW,
+        )
+        s.commit()
+        return str(found.creature_id)
+
+
+def test_a_challenge_award_is_not_blocked_by_any_creature_of_the_story(
+    client: TestClient, gm: list[Any]
+) -> None:
+    """rules-glossary.md "Experience Points": a challenge award is the
+    GameMaster's own judgment. A hidden dead creature elsewhere in the story
+    and a living one (say, one that surrendered) neither block it nor
+    appear in what the Sojourner receives."""
+    story = _rpg_story(client)
+    hidden = _creature(client, story, "Crypt Wolf", dead=True)
+    living = _creature(client, story, "Yielded Wolf", dead=False)
+    start, before = _stored(client, story)
+
+    gm.append(_award(amount=50))
+    body = _turn(client, story, "I set the reliquary back on the shrine.")
+    assert body["disposition"] == "delivered", body
+    assert _stored(client, story)[1].experience_points == before.experience_points + 50
+    assert _events(client, story) == [("awarded", start, str(body["turn_id"]))]
+    seen = json.dumps(body)
+    for leaked in (hidden, living, "Crypt Wolf", "Yielded Wolf"):
+        assert leaked not in seen
+
+
+@pytest.mark.parametrize("amount", [None, 450], ids=["no_amount", "an_amount"])
+def test_a_creature_reward_is_refused_typed_and_pays_nothing(
+    client: TestClient, gm: list[Any], amount: int | None
+) -> None:
+    """monsters.md "Experience Points": a creature's XP is its printed
+    stat-block value, which the selected package keeps as prose. A creature
+    reward, with or without an amount of the GameMaster's, is refused before
+    anything is written, in fixed text naming no creature, whether the
+    creature is dead or living and neutralized."""
+    story = _rpg_story(client)
+    hidden = _creature(client, story, "Crypt Wolf", dead=True)
+    living = _creature(client, story, "Yielded Wolf", dead=False)
+    start, before = _stored(client, story)
+
+    claim = _award(basis="creatures")
+    if amount is not None:
+        claim["experience_award"]["amount"] = amount
+    gm.append(claim)
+    body = _turn(client, story, "The wolf lies still; the other yields.")
+    assert body["disposition"] != "delivered", body
+    summary = body["pipeline_error_summary"]
+    assert "[unsupported_capability]" in summary
+    assert "fixed by its stat block" in summary
+    seen = json.dumps(body)
+    for leaked in (hidden, living, "Crypt Wolf", "Yielded Wolf", REASON):
+        assert leaked not in seen
+    assert _stored(client, story) == (start, before)
+    assert _events(client, story) == []
+
+    # The refusal is the creature payout's alone: the next award delivers.
+    gm.append(_award(amount=50))
+    done = _turn(client, story, "I set the reliquary back on the shrine.")
+    assert done["disposition"] == "delivered", done
+    assert _stored(client, story)[1].experience_points == before.experience_points + 50
+
+
 def test_an_award_to_300_is_gained_as_level_2_once_over_http(
     client: TestClient, gm: list[Any]
 ) -> None:
@@ -84,8 +183,8 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
     assert (before["level"], before["experience_points"]) == (1, 299)
     assert (before["advancement_available"], before["next_level_at"]) == (False, 300)
 
-    gm.append({"rolls": [], "experience_award": {"amount": 1, "reason": REASON}})
-    body = _turn(client, story, "We stand over the last ghoul.")
+    gm.append(_award(amount=1))
+    body = _turn(client, story, "I set the reliquary back on the shrine.")
     assert body["disposition"] == "delivered", body
     awarded = start + 1
     assert _events(client, story) == [("awarded", start, str(body["turn_id"]))]

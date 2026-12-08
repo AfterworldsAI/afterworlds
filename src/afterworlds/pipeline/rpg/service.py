@@ -1839,12 +1839,21 @@ class RpgAdjudicationPassService:
                 RefusalKind.INVALID_SELECTION,
                 "Experience Points are awarded in a Turn that proposes no roll",
             )
+        if award is not None and award.basis == "creatures":
+            # monsters.md "Experience Points": a creature's stat block fixes
+            # its reward, which the bound package does not state as data, so
+            # no amount is paid for it. Fixed text: no creature is named.
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                "a creature's Experience Points are fixed by its stat block, "
+                "which these rules do not yet state, so none are paid",
+            )
         usage = AdjudicationPassResult(
             proposals=(),
             writer_views=(),
             experience_award=(
                 None
-                if award is None
+                if award is None or award.amount is None
                 else rpg_sheet.ExperienceAward(amount=award.amount, reason=award.reason)
             ),
             provider=result.provider_name,

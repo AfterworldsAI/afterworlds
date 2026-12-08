@@ -7,9 +7,12 @@ scripted (``test_sheet_correction_turn.rig``). What is proved: an award in a
 Turn with no roll is written with the delivered Turn, once, with its event,
 and the Writer is told the amount and total but not the reason; a Turn that
 fails after the award rolls back whole and the next Turn's award is the only
-one; an award beside a roll, or an unusable one, fails the Turn and writes
+one; an award beside a roll, or an unusable one (including any creature
+reward, refused typed whatever amount it states), fails the Turn and writes
 nothing; and the level the award reaches is gained through the player's
-seam, not by the award.
+seam, not by the award. That no creature of the story blocks a challenge
+award, and that a refusal names none, is proved over HTTP in
+``test_xp_advancement_on_published_release``.
 """
 
 from __future__ import annotations
@@ -37,7 +40,7 @@ from tests.services.dnd5e_state.test_sheet_repair import in_story, reloaded
 from tests.services.dnd5e_state.test_sheet_revision import LEVEL_1, fighter
 
 Seeder = Callable[..., None]
-REASON = "Drove the three ghouls from the crypt"
+REASON = "Recovered the stolen reliquary and returned it to the shrine"
 OLD = fighter((LEVEL_1,), 11)
 
 
@@ -49,7 +52,9 @@ def proposals(**output: Any) -> ProviderToolCallPart:
 
 
 def awarded(amount: Any = 300, reason: str = REASON) -> ProviderToolCallPart:
-    return proposals(experience_award={"amount": amount, "reason": reason})
+    return proposals(
+        experience_award={"basis": "challenge", "amount": amount, "reason": reason}
+    )
 
 
 def playing(table: Table, srd_content: Seeder) -> tuple[UUID, UUID]:
@@ -69,7 +74,7 @@ def test_an_award_is_delivered_with_the_turn_and_a_level_is_the_players(
     story, sheet = playing(table, srd_content)
     r = rig(table, story, GameMaster([awarded()]))
     try:
-        result = r.turn("We stand over the last ghoul.")
+        result = r.turn("I set the reliquary back on the shrine.")
     finally:
         r.orch.close()
     assert (
@@ -147,13 +152,34 @@ ROLL = {
 @pytest.mark.parametrize(
     "part",
     [
-        proposals(rolls=[ROLL], experience_award={"amount": 50, "reason": REASON}),
+        proposals(
+            rolls=[ROLL],
+            experience_award={"basis": "challenge", "amount": 50, "reason": REASON},
+        ),
         awarded(0),
         awarded("300"),
         awarded(300, ""),
-        proposals(experience_award={"amount": 300}),
+        proposals(experience_award={"basis": "challenge", "amount": 300}),
+        proposals(experience_award={"amount": 300, "reason": REASON}),
+        proposals(experience_award={"basis": "challenge", "reason": REASON}),
+        # A creature reward is fixed by the stat block: refused, typed, with
+        # or without an amount of the GameMaster's.
+        proposals(experience_award={"basis": "creatures", "reason": REASON}),
+        proposals(
+            experience_award={"basis": "creatures", "amount": 450, "reason": REASON}
+        ),
     ],
-    ids=["beside_a_roll", "zero", "a_string", "no_reason", "missing_reason"],
+    ids=[
+        "beside_a_roll",
+        "zero",
+        "a_string",
+        "no_reason",
+        "missing_reason",
+        "no_basis",
+        "challenge_without_amount",
+        "creatures",
+        "creatures_with_amount",
+    ],
 )
 def test_an_unusable_award_fails_the_turn_and_writes_nothing(
     table: Table, srd_content: Seeder, part: ProviderToolCallPart
@@ -167,6 +193,12 @@ def test_an_unusable_award_fails_the_turn_and_writes_nothing(
     assert result.disposition is PipelineDisposition.PIPELINE_ERROR
     assert reloaded(table, sheet) == (1, OLD) and events(table, story) == []
     assert r.writer.calls == []
+    if part.tool_input["experience_award"].get("basis") == "creatures":
+        assert (result.pipeline_error_summary or "").endswith(
+            "[unsupported_capability] a creature's Experience Points are fixed "
+            "by its stat block, which these rules do not yet state, so none "
+            "are paid"
+        )
 
 
 MARKER = "gm-only-fixture-marker-7f3a"

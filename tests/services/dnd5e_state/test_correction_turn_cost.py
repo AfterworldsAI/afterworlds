@@ -324,7 +324,7 @@ def advancement_log(table: Table, story: UUID) -> list[str]:
         )
 
 
-AWARD = {"amount": 300, "reason": "settled the correction"}
+AWARD = {"basis": "challenge", "amount": 300, "reason": "settled the correction"}
 
 
 @pytest.mark.parametrize(
