@@ -148,7 +148,9 @@ def gm(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, Any]]]:
             answer = CLARIFIED.pop(0) if CLARIFIED else None
             tool_input = {"sunlight": answer(request) if callable(answer) else answer}
         else:
-            tool_input = {"rolls": script.pop(0) if script else []}
+            # A list is the call's rolls; a dict is its whole proposal output.
+            entry: Any = script.pop(0) if script else []
+            tool_input = entry if isinstance(entry, dict) else {"rolls": entry}
         return ProviderCallResult(
             pass_id=request.pass_id,
             provider_name="afterworlds-fake",

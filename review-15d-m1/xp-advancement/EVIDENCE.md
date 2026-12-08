@@ -136,3 +136,32 @@ Completes the unstaged `digitalFace` edit named above (uncommitted).
   held-correction review.
 
 **Integration verification.** After the merge with PR #241, the frontend type check, ESLint and the full Prettier check passed. All 202 Vitest tests across 19 files passed, including the two browser-roll retry cases. Tests used the locked dependencies from `npm ci`.
+
+## In-play HTTP proof of AC2 (on `8337a643`)
+
+`tests/ingestion/mechanical/test_xp_advancement_on_published_release.py`:
+`create_app` on a private copy of the published-release store (the recorded
+C14 successor, projection `0c04114b-…`, asserted), fake provider, entitled
+Sojourner (the 15c `client` fixture). Only the GameMaster's adjudication
+output is scripted (the `gm` fixture now also takes a whole proposal dict;
+lists still mean rolls). A level 1 Fighter at 299 XP reads as not eligible
+(`next_level_at` 300); `POST /turns` delivers a 1 XP award (one `awarded`
+event on that Turn); `GET /rpg/sheet` shows 300 XP, level 2 reached and the
+Fighter offer; the advance preview writes nothing; the confirmed fixed gain
+gives level 2 and maximum 18; the reread shows no problems or asks and the
+stored `hit_point_gains` are `(level_1, fixed)`. Repeating the request is
+`409 sheet_revision_stale`; repeating at the new revision is
+`422 validation_failed` (300 does not reach level 3), with the sheet and
+events (`awarded`, `advanced`) unchanged. No production code changed;
+correction-only billing (PR #241) is not touched.
+
+| Check | Result |
+|---|---|
+| `pytest --no-cov` on the new test | 1 passed |
+| `pytest --no-cov` on `test_bounded_d20_on_published_release.py` (its `gm` fixture changed) | 24 passed |
+| `black`, `ruff` on both test files | clean |
+
+Not run: the other modules importing `gm` (`test_rpg_actions_…`,
+`test_sunlight_at_entry_…` and siblings; list scripts are unchanged), the
+full suite with coverage, `mypy src/` (no `src` change), `pip-audit`,
+`detect-secrets`, frontend checks.
