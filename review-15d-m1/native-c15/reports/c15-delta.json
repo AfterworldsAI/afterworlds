@@ -1,0 +1,276 @@
+{
+ "claims_added_on_span": {
+  "character_creation.multiclassing/prerequisites": "76fd798c-37a5-5f00-b264-d71be048933c",
+  "classes.barbarian/core_traits": "1b44dce7-3c45-59ff-a269-a042e0826857",
+  "classes.bard/core_traits": "73a15de1-87fe-504d-9fc1-8253175bfad7",
+  "classes.cleric/core_traits": "1b3e6f7f-bf6a-5b29-8bac-45808cafd3bc",
+  "classes.druid/core_traits": "5e29d7a9-14b0-5b46-984f-32941631b224",
+  "classes.fighter/core_traits": "5bae2240-b5c8-5e5e-8069-1c077312521f",
+  "classes.monk/core_traits": "ffecf855-ed96-5042-8654-49f86f398b6f",
+  "classes.paladin/core_traits": "4186658b-3701-57d4-b064-028906ee7375",
+  "classes.ranger/core_traits": "e357b4c1-dc21-545f-9c2b-dd3dc20b10e3",
+  "classes.rogue/core_traits": "e15857ee-0ac7-5b19-bf6d-ddd9069b70f0",
+  "classes.sorcerer/core_traits": "81821344-a26a-58b6-ab15-fd971182ab7b",
+  "classes.warlock/core_traits": "347f4f5f-2de3-5072-b4a6-e6809f51e0bd",
+  "classes.wizard/core_traits": "6b37ee42-7341-50da-ba0c-cf9778c8edf0"
+ },
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "character_creation.multiclassing/prerequisites",
+  "classes.barbarian/core_traits",
+  "classes.bard/core_traits",
+  "classes.cleric/core_traits",
+  "classes.druid/core_traits",
+  "classes.fighter/core_traits",
+  "classes.monk/core_traits",
+  "classes.paladin/core_traits",
+  "classes.ranger/core_traits",
+  "classes.rogue/core_traits",
+  "classes.sorcerer/core_traits",
+  "classes.warlock/core_traits",
+  "classes.wizard/core_traits"
+ ],
+ "entry_grants_unchanged": 12,
+ "expected_rules_added": 13,
+ "facts_added_equal_the_printed_sources": {
+  "character_creation.multiclassing/prerequisites": {
+   "family": "multiclass_prerequisite",
+   "minimum_score": 13,
+   "of_current_classes": true,
+   "of_new_class": true
+  },
+  "classes.barbarian/core_traits": {
+   "all_of": [
+    "strength"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.bard/core_traits": {
+   "all_of": [
+    "charisma"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.cleric/core_traits": {
+   "all_of": [
+    "wisdom"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.druid/core_traits": {
+   "all_of": [
+    "wisdom"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.fighter/core_traits": {
+   "all_of": [],
+   "any_of": [
+    "strength",
+    "dexterity"
+   ],
+   "family": "class_primary_ability"
+  },
+  "classes.monk/core_traits": {
+   "all_of": [
+    "dexterity",
+    "wisdom"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.paladin/core_traits": {
+   "all_of": [
+    "strength",
+    "charisma"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.ranger/core_traits": {
+   "all_of": [
+    "dexterity",
+    "wisdom"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.rogue/core_traits": {
+   "all_of": [
+    "dexterity"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.sorcerer/core_traits": {
+   "all_of": [
+    "charisma"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.warlock/core_traits": {
+   "all_of": [
+    "charisma"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  },
+  "classes.wizard/core_traits": {
+   "all_of": [
+    "intelligence"
+   ],
+   "any_of": [],
+   "family": "class_primary_ability"
+  }
+ },
+ "handling_changed": {
+  "character_creation.multiclassing/prerequisites": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-26-to-27",
+ "obligations_changed": [
+  "character_creation.multiclassing",
+  "classes.barbarian",
+  "classes.bard",
+  "classes.cleric",
+  "classes.druid",
+  "classes.fighter",
+  "classes.monk",
+  "classes.paladin",
+  "classes.ranger",
+  "classes.rogue",
+  "classes.sorcerer",
+  "classes.warlock",
+  "classes.wizard"
+ ],
+ "other_batches_identical_in_order": 22,
+ "preview_sha256": "831dd70cc27987657bcfce01f020bf5851d2e360bfeecdf385a50eb0a8abdeb1",
+ "provenance_before_after": [
+  52027,
+  52040
+ ],
+ "provenance_removed": 0,
+ "recorded_c14_sha256": "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e",
+ "result": "all checks passed",
+ "review_units_changed": [
+  "character-creation-foundations/multiclassing",
+  "classes/barbarian",
+  "classes/bard",
+  "classes/cleric",
+  "classes/druid",
+  "classes/fighter",
+  "classes/monk",
+  "classes/paladin",
+  "classes/ranger",
+  "classes/rogue",
+  "classes/sorcerer",
+  "classes/warlock",
+  "classes/wizard"
+ ],
+ "schema": [
+  {
+   "hash": "af15dc5908b8ef2c076f4918112f175c067ccfca0264e3bb4617e1e7a2292948",
+   "version": "5d-representation-schema-26"
+  },
+  {
+   "hash": "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c",
+   "version": "5d-representation-schema-27"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "character-creation-foundations",
+  "classes"
+ ],
+ "sources_sha256": {
+  "character-creation.md": "1c8f477398cc7ca5721542698d67147f303e4dd5a5dacdad7cb7cec1119f7c42",
+  "classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb"
+ },
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches.character-creation-foundations": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records.character-creation-foundations": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 152
+  },
+  "records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1028
+  },
+  "review_unit_records.character-creation-foundations": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 11
+  },
+  "review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 36
+  },
+  "schema_anchors.character-creation-foundations": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
+  "schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ }
+}
