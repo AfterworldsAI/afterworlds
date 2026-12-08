@@ -242,6 +242,9 @@ class DieRequest:
     #: The character level the result is for.
     level: int
     die: str
+    #: The ``pending`` event's own id: tells this request from a later one
+    #: for the same class, level and die. Not part of the stored payload.
+    event_id: str
 
 
 @dataclass(frozen=True)
@@ -414,7 +417,7 @@ def _open_die_request(
     ).scalar_one_or_none()
     if last is None or last.kind != "pending" or last.sheet_id != str(stored.sheet_id):
         return None
-    request = DieRequest(**last.payload)
+    request = DieRequest(**last.payload, event_id=last.event_id)
     if request.level != len(stored.state.level_history or ()) + 1:
         return None
     return request

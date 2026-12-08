@@ -331,9 +331,10 @@ export default function RpgSheetPanel({
 
   // One digital face per request: a failed send is retried with the same
   // face, never a fresh draw, even after a reload of this tab. The face is
-  // kept (session storage) against the whole request, so a re-read showing
-  // another request never sends a face drawn for an earlier one. A face that
-  // cannot be kept is discarded unseen and the player rolls a physical die.
+  // kept (session storage) against the stored request's event id, so a
+  // re-read showing another request, however alike, never sends a face drawn
+  // for an earlier one. A face that cannot be kept is discarded unseen and
+  // the player rolls a physical die.
   function rollDigital(request: DieRequest) {
     const kept = localStorageState.getDieFace(storyId, request);
     if (kept !== null) {

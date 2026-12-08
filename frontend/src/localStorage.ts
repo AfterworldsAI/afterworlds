@@ -20,12 +20,10 @@ const MAP_AUTO_OPEN_KEY = "afterworlds:map-auto-open";
 // A view preference only: light, dark, or the device's own setting.
 const THEME_KEY = "afterworlds:theme";
 const DIE_FACE_PREFIX = "afterworlds:die-face:";
-// Everything that identifies the request; the sheet revision is not part of it.
-// shortcut: the view carries no sheet id, so an identical request on a
-// replacement sheet, opened with no read in between, would match; add the
-// server's sheet id here if the view ever exposes one.
-const requestId = (r: DieRequest) =>
-  [r.class_record_key, r.class_level, r.level, r.die].join("|");
+// The stored request's own id: it survives sheet revisions, and any later
+// request (even for the same class, level and die, or on a replacement
+// sheet) has another.
+const requestId = (r: DieRequest) => r.event_id;
 
 export const localStorageState = {
   getLastStoryId: (): string | null => localStorage.getItem(LAST_STORY_KEY),
@@ -72,11 +70,7 @@ export const localStorageState = {
     }
   },
   // False when the face could not be kept: the caller must not draw on it.
-  setDieFace: (
-    storyId: string,
-    request: DieRequest,
-    face: number,
-  ): boolean => {
+  setDieFace: (storyId: string, request: DieRequest, face: number): boolean => {
     try {
       sessionStorage.setItem(
         DIE_FACE_PREFIX + storyId,

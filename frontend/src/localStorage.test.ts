@@ -40,13 +40,18 @@ describe("permitted-localStorage allowlist", () => {
       class_level: 2,
       level: 2,
       die: "d10",
+      event_id: "pending-1",
       schema_version: 1 as const,
     };
     expect(localStorageState.setDieFace("story-1", d10, 6)).toBe(true);
     expect(localStorageState.getDieFace("story-1", d10)).toBe(6);
     expect(localStorageState.getDieFace("story-2", d10)).toBeNull();
+    // Another stored request, however alike, is not this one.
     expect(
-      localStorageState.getDieFace("story-1", { ...d10, die: "d8" }),
+      localStorageState.getDieFace("story-1", {
+        ...d10,
+        event_id: "pending-2",
+      }),
     ).toBeNull();
     localStorageState.releaseDieFace("story-1", d10);
     expect(localStorageState.getDieFace("story-1", d10)).toBe(6);

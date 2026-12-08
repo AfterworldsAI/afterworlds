@@ -224,6 +224,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       class_level: 2,
       level: 2,
       die: "d10",
+      event_id: "pending-1",
       schema_version: 1 as const,
     };
     const gain = {
@@ -293,6 +294,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       class_level: 2,
       level: 2,
       die: "d10",
+      event_id: "pending-1",
       schema_version: 1 as const,
     };
     const waiting = {
@@ -375,6 +377,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       class_level: 2,
       level: 2,
       die: "d10",
+      event_id: "pending-1",
       schema_version: 1 as const,
     };
     const GAINED = view({
@@ -446,20 +449,35 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       random.mockRestore();
     });
 
-    it("never sends a kept face for a different request, and releases it", async () => {
+    it("never sends a kept face for another request with the same class, level and die", async () => {
       const random = rng();
       await drawAndFail();
-      mocks.getRpgSheet.mockResolvedValue(
-        view({ die_request: { ...D10, level: 3, class_level: 3, die: "d8" } }),
-      );
+      // A replacement request (e.g. on a replacement sheet): alike in every
+      // field but its stored event.
+      const replacement = { ...D10, event_id: "pending-2" };
+      mocks.getRpgSheet.mockResolvedValue(view({ die_request: replacement }));
+      mocks.advanceRpgSheet.mockResolvedValueOnce(GAINED);
       renderPanel();
+      const roll = await screen.findByRole("button", { name: "Roll d10" });
       expect(
-        await screen.findByRole("button", { name: "Roll d8" }),
-      ).toBeTruthy();
+        screen.queryByRole("button", { name: "Send the 6 rolled again" }),
+      ).toBeNull();
       expect(
-        screen.getByLabelText("Or the face you rolled with a physical d8"),
+        screen.getByLabelText("Or the face you rolled with a physical d10"),
       ).toBeTruthy();
       await waitFor(() => expect(sessionStorage.length).toBe(0));
+      // Its own roll is a fresh draw (3), never the earlier request's 6.
+      fireEvent.click(roll);
+      await waitFor(() =>
+        expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+          expected_sheet_revision: 1,
+          class_record_key: "classes.fighter",
+          method: "rolled",
+          confirm: true,
+          roll: 3,
+        }),
+      );
+      expect(random).toHaveBeenCalledTimes(2);
       random.mockRestore();
     });
 
@@ -511,6 +529,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       class_level: 2,
       level: 2,
       die: "d10",
+      event_id: "pending-1",
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(

@@ -187,6 +187,21 @@ def events(table: Table, story: UUID) -> list[tuple[str, int, str | None, dict]]
         return [(r.kind, r.sheet_revision, r.turn_id, r.payload) for r in rows]
 
 
+def pending_id(table: Table, story: UUID) -> str:
+    """The id of the story's last ``pending`` event."""
+    with table.factory() as s:
+        event_id = s.scalars(
+            sa.select(RpgSheetAdvancementORM.event_id)
+            .where(
+                RpgSheetAdvancementORM.story_id == str(story),
+                RpgSheetAdvancementORM.kind == "pending",
+            )
+            .order_by(RpgSheetAdvancementORM.sequence.desc())
+        ).first()
+    assert event_id is not None
+    return event_id
+
+
 def set_dice(table: Table, story: UUID, dice: DiceHandling) -> None:
     with table.factory() as s, s.begin():
         rpg = get_rpg_session_state_by_story(s, story)
@@ -528,12 +543,12 @@ def test_a_player_rolled_die_is_requested_first_and_used_once(
     for _ in range(2):  # a retry returns the same request
         requested = advance(table, story, method="rolled", dice=dice)
         assert (requested.roll, requested.maximum_to) == (None, None)
-    request = rpg_sheet.DieRequest(
-        class_record_key=FIGHTER, class_level=2, level=2, die="d10"
-    )
-    assert events(table, story) == [("pending", 1, None, vars(request))]
+    payload = {"class_record_key": FIGHTER, "class_level": 2, "level": 2, "die": "d10"}
+    assert events(table, story) == [("pending", 1, None, payload)]
     assert reloaded(table, sheet) == (1, old)
-    assert review(table, story).die_request == request
+    assert review(table, story).die_request == rpg_sheet.DieRequest(
+        **payload, event_id=pending_id(table, story)
+    )
     # While it is open: no fixed value, no impossible face, no preview roll.
     assert "enter the result you rolled" in refused(table, story)
     for face in (0, 11):
@@ -1050,7 +1065,11 @@ def test_a_rolled_first_level_uses_the_new_classs_die(
     else:
         advance(table, story, MONK, "rolled", dice=dice)
         assert review(table, story).die_request == rpg_sheet.DieRequest(
-            class_record_key=MONK, class_level=1, level=2, die="d8"
+            class_record_key=MONK,
+            class_level=1,
+            level=2,
+            die="d8",
+            event_id=pending_id(table, story),
         )
         assert reloaded(table, sheet) == (1, old)
         assert "1 to 8" in refused(table, story, MONK, "rolled", roll=9)
@@ -1197,6 +1216,11 @@ def test_a_level_is_gained_over_http(
         if player:
             view = resp.json()
             assert view["sheet_revision"] == 1 and view["die_request"]["die"] == "d10"
+            # The stored event's id goes out, and a repeated request keeps it.
+            opened = view["die_request"]["event_id"]
+            assert opened == pending_id(table, story)
+            again = client.post(f"{url}/advance", json=confirm).json()
+            assert again["die_request"]["event_id"] == opened
             resp = client.post(f"{url}/advance", json={**confirm, "roll": 6})
             assert resp.status_code == 200
         view = resp.json()
