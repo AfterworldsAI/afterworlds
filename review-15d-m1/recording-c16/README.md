@@ -93,11 +93,11 @@ Regenerated with `scripts/srd_inventory.py generate`; linked proofs re-bound wit
 - **What did not change:** 5,803 rows, none added or retired. Dispositions stay 5,801 `open` and 2 `guarded_refusal`.
 - **Re-bound proofs:** all 31 linked tests pass on this head; the two guarded refusals' proofs (neither on a moved row) are re-bound to the new projection.
 - **Check:** `check --baseline origin/main` exits 0.
-- **Stale-input control** (`inventory/stale_control.py HEAD`): the C15-bound inventory is refused against C16 with 678 errors: 4 header fields, 2 proofs not bound to the current projection, 336 stale digests and 336 stale fact lists.
+- **Stale-input control** (`inventory/stale_control.py HEAD`, run when `HEAD` was `fb6fa033`; rerun with `fb6fa033`): the C15-bound inventory is refused against C16 with 678 errors: 4 header fields, 2 proofs not bound to the current projection, 336 stale digests and 336 stale fact lists.
 
 ## Checks
 
-Focused, on this head: Black, Ruff and mypy (`src/`) clean; the selection, publication, packaging, nested-audit, certification, inventory, sunlight, Initiative and sheet tests pass (see the commit record). Full pull-request checks, CI, publication and activation are Codex's.
+Focused diagnostics only (coverage off, run on the tree committed as `336f7428`; its `src/` and `tests/` are unchanged since): Black, Ruff and mypy (`src/`) clean. Passed: `test_certification.py` 197; Initiative roster, inventory, sunlight, sheet legality and sheet revision 122; authority seams (nested audit) 829; both packaging tests 3 (wheel and sdist ship C16, not C15); schema-28 facts, accepted inputs, publication, committed authority, oracle and succession 516. On `3700eaa3` (same `src/` and `tests/`): the movement tests outside `tests/api` 178; the rest of `tests/pipeline/rpg` and `tests/services/dnd5e_state` 1,377 passed, with 2 failures and 3 errors all in `test_lease_recovery.py`, whose child processes import the shared interpreter's `afterworlds` from another checkout (`No module named 'afterworlds.services.dnd5e_state'`). Those are environmental, not C16 results, and are not counted as passed. No C15 creature template digest is stored anywhere in the repository (Wolf, Adult Red Dragon and Archmage checked). detect-secrets 1.5.0 passes on every file changed since the C15 recording (`51ebf3d4`); pre-commit is not installed in this checkout, so the baseline was updated with `merge_secrets_baseline.py`. Not run here: the full suite with coverage, `pip-audit`, `tests/api` (`httpx2` is missing from the shared interpreter), CI. Full pull-request checks, CI, publication and activation are Codex's.
 
 ## Boundary
 
