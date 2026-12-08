@@ -13,7 +13,26 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c14.json`** (SHA-256 `dfbf56ea…015e`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c15.json`** (SHA-256 `f7e14a75…3595`)
+— the CRD Issue 15d C15 successor for the same official-order release at
+representation schema 27 (`66c262b0…bf9c`, registered lift
+`5d-lift-schema-26-to-27`), oracle identity `817e97bf…04d6`, projection
+`82d3eacc-a0b8-5110-98eb-d747789e942b`. On 8 December 2026 Codex approved C15
+for recording (the native packet at `7fa8d956`) under the Owner's standing
+delegation to approve recordings of verified SRD data; the Owner did not
+approve it personally. `review-15d-m1/recording-c15/record_successor.py`
+recorded it natively on the C14 successor: the two touched batches (classes,
+then character-creation-foundations) were excised and their exact approved C15
+proposals accepted in their place, adding twelve `class_primary_ability` facts
+(one on each class's `core_traits`) and one `multiclass_prerequisite` fact on
+`character_creation.multiclassing` › `prerequisites`, which moves from
+`prose_bound` to `mixed`. Only those batches' reviewer, time and rule differ
+from the reviewed preview (`831dd70c…`, a simulation, preserved); the other
+twenty-two batches' rows equal C14's. Record:
+`review-15d-m1/recording-c15/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c14.json`** (SHA-256
+`dfbf56ea…015e`). What follows describes it as it was accepted
 — the CRD Issue 15d C14 successor for the same official-order release at
 representation schema 26 (`af15dc59…2948`, registered lift
 `5d-lift-schema-25-to-26`), oracle identity `a05cedfb…3210`, projection
