@@ -381,7 +381,10 @@ Not run:
 * `tests/pipeline/rpg` as a whole;
 * Graphify.
 
-## Solo creature reward on C16 (`crd-15d/solo-creature-xp`, on `f48b5f32`, 8 December 2026)
+## Solo creature reward on C16 (`crd-15d/solo-creature-xp`, 8 December 2026)
+
+The code is in checkpoint `76967be2`, on top of `f48b5f32`. The docs and the
+tests added after review follow it.
 
 What was built is in the architecture doc, under "The award" and "Unsupported
 legal cases". In brief, the GameMaster's `creatures` award names one creature
@@ -394,17 +397,31 @@ award. Everything else is refused in one fixed text, and the reason is logged.
 
 | Check | Result |
 |---|---|
-| `test_creature_reward_on_published_release.py` (production orchestrator, published C16 release) | 13 passed |
+| `test_creature_reward_on_published_release.py` (production orchestrator, published C16 release) | 13 passed, then 4 added after review (by node id): 4 passed |
 | Award turn, published-release XP, sheet advancement, correction cost, migrations 0057/0058, action-resolution head, disposal registry, remote isolation | 139 passed |
 | `tests/api/test_pipeline_wiring.py`, `test_rpg_sheet_routes.py` | 10 passed |
 | `tests/services/dnd5e_state` | 360 passed, 2 failed (`test_lease_recovery.py`, see below) |
 | `tests/operations`, `tests/pipeline/rpg`, `tests/persistence` and others | 1883 passed, 6 failed (`test_compaction.py`, see below) |
 | `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` | clean, clean, no issues |
 
-The 8 failures all start a child Python process. The ini `pythonpath`
-setting is not passed to that child, so it imports another checkout's
-`afterworlds`. None of the failing files touches this change. They were not
-re-run on the parent commit.
+The 8 failures all start a child Python process, and the ini `pythonpath`
+setting is not passed to it. Both files were re-run through a launcher that
+sets an absolute `PYTHONPATH`, which the child inherits: this checkout's
+`src`, its root, and the XP venv's site-packages. All 18 passed
+(`test_compaction.py`, `test_lease_recovery.py`).
+
+The four tests added after review:
+
+* A hidden melee attack is refused before any die, so the wolf lives and
+  the claim is refused as "not dead". The sequence path therefore has no
+  hidden kill. Its required `visibility` is unit-checked instead.
+* A `player_rolls` thrown Dagger pays 50. The evidence is on a roll event,
+  not the decision.
+* A changed template digest is refused. At delivery, a re-proof that differs
+  from the priced proof, or a different amount, is stale. Nothing is
+  written.
+* Attribution: a `creature_attack` record never counts as a kill, and a
+  `weapon_attack` is always the Turn's character's own (`attacks.prepare`).
 
 Environment: the shared Python 3.12, with
 `-o pythonpath="src . <15d-xp-advancement venv site-packages>"`. Before
@@ -413,7 +430,6 @@ that path was added, `tests/api` could not import `httpx2`.
 Not exercised:
 
 * a creature that prints 0 XP;
-* a template digest changed after the defeat;
 * a kill in a sequence that is checkpointed but not completed (held);
 * a true two-character story (only a sheet that is not the story's only
   character was refused, at the reader);

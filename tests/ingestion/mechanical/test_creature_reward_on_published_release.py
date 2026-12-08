@@ -529,6 +529,127 @@ def test_unknown_foreign_and_shared_claims_are_refused_alike(
     assert caplog.records[-1].getMessage().endswith("not a single-character story")
 
 
+def test_a_hidden_melee_attack_kills_nothing_and_pays_nothing(
+    play: Stack, gm: GM, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The sequence path has no hidden kill to pay: a hidden melee attack is
+    refused before any die (its knockout decision would reveal the hit), so
+    the wolf lives and a claim on it is refused."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    wolf = play.creature(story, hp=2)
+    gm.append(
+        [begin(story), {**club_attack(play, story, wolf), "visibility": "hidden"}]
+    )
+    hit = play.turn(story, "I club the wolf.")
+    assert hit.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "hidden melee attack" in (hit.pipeline_error_summary or "")
+    assert play.hp(wolf)[1] == 2
+    assert play.rows("SELECT 1 FROM action_resolution_sequences") == []
+    refused(play, gm, story, wolf, caplog, "not dead")
+
+
+def test_a_player_rolled_ranged_kill_pays_from_its_roll_event(
+    stack: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``player_rolls``: the Sojourner's thrown Dagger (15, then 4) kills the
+    wolf with no decision; the record completes on the damage roll's event."""
+    no_backend_dice(monkeypatch)
+    story = stack.story(DiceHandling.PLAYER_ROLLS)
+    wolf = stack.creature(story, hp=2)
+    gm.append([begin(story), thrown_dagger(stack, story, wolf, "shown")])
+    stack.turn(story, "I throw my dagger.")
+    view = stack.sequences.current(story.story_id)
+    assert view is not None and view.pending_roll is not None
+    damage = stack.roll(view.pending_roll, 15).pending_roll
+    assert damage is not None
+    stack.roll(damage, 4)
+    assert stack.resume(story).disposition is PipelineDisposition.DELIVERED
+    assert stack.hp(wolf)[1] == 0
+    start = sheet(stack, story)
+    gm.append(award(wolf))
+    assert stack.turn(story).disposition is PipelineDisposition.DELIVERED
+    assert sheet(stack, story) == (start[0] + 1, start[1] + 50)
+    [(_, _, _, evidence)] = rewards(stack)
+    evidence = evidence if isinstance(evidence, dict) else json.loads(evidence)
+    assert evidence["source"] == "action_resolution_events"
+    (kind,) = stack.rows(
+        "SELECT kind FROM action_resolution_events WHERE event_id = :e",
+        e=evidence["event_id"],
+    )[0]
+    assert kind != "mechanical_decision", kind
+
+
+def test_a_changed_binding_or_proof_pays_nothing(
+    play: Stack,
+    gm: GM,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The template digest certified now is not the one the kill recorded;
+    and at delivery a re-proof that differs from the priced one (or an
+    amount that is not the proof's) is stale. Nothing is written."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    wolf = play.creature(story, hp=2)
+    melee_kill(play, gm, story, wolf, first=True, choice="no_knock_out")
+    proof = reader(play, story, wolf)
+    start = sheet(play, story)
+
+    with monkeypatch.context() as m:
+        m.setattr(creature_rewards, "certify_template", lambda *_a: "not-the-digest")
+        refused(play, gm, story, wolf, caplog, "template changed since the defeat")
+
+    changed = creature_rewards.CreatureReward(
+        proof.creature_id,
+        proof.template,
+        proof.experience_points,
+        {**proof.evidence, "digest": "older"},
+    )
+    for amount, priced in ((50, changed), (49, proof)):
+        with play.factory() as s:
+            with pytest.raises(StaleRevisionError, match="evidence changed"):
+                rpg_sheet.award_experience(
+                    s,
+                    story.story_id,
+                    rpg_sheet.ExperienceAward(
+                        amount=amount, reason=REASON, creature=priced
+                    ),
+                    turn_id=uuid4(),
+                    expected_revision=start[0],
+                    now=NOW,
+                )
+            s.rollback()
+    assert (sheet(play, story), rewards(play), awarded(play, story)) == (start, [], [])
+
+
+def test_only_the_characters_weapon_attack_is_a_kill() -> None:
+    """Attribution: a ``weapon_attack`` is always the Turn's own character's
+    (``attacks.prepare`` takes the character as actor and its held weapon);
+    a creature's attack is ``creature_attack`` and never proves a reward."""
+    from afterworlds.models.rpg import SheetEffect
+
+    wolf = uuid4()
+    kill = [
+        SheetEffect(
+            subject_kind="creature",
+            subject_id=wolf,
+            target="death_state",
+            operation="set",
+            value_json=json.dumps({"dead": True}),
+        )
+    ]
+    target = {"kind": "creature", "subject_id": str(wolf)}
+    assert creature_rewards._killed(
+        {"operation": "weapon_attack", "target": target}, "shown", kill, wolf
+    )
+    assert not creature_rewards._killed(
+        {"operation": "creature_attack", "target": target}, "shown", kill, wolf
+    )
+    # A sequence record's visibility is required; a hidden one is never seen.
+    assert not creature_rewards._killed(
+        {"operation": "weapon_attack", "target": target}, "hidden", kill, wolf
+    )
+
+
 def test_the_database_pays_a_defeat_once_whatever_the_check_said(
     play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
 ) -> None:
