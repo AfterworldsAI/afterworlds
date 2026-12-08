@@ -541,8 +541,8 @@ class ExperienceAwardProposal(BaseModel):
     amount the GameMaster's judgment, added with the delivered Turn, once.
     ``creatures``: the reward for defeating or neutralizing a creature, whose
     value its stat block fixes (``monsters.md`` "Experience Points"), never
-    the GameMaster's amount; the bound package states no such value, so the
-    adjudication pass refuses it whatever amount it carries."""
+    the GameMaster's amount; no delivered path pays that value (C16 types
+    it), so the adjudication pass refuses it whatever amount it carries."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

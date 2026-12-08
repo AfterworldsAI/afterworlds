@@ -336,9 +336,17 @@ on C16 (projection `ef142713-f553-5673-8cc7-8317c0947081`).
 On the merge, before any edit, the advancement, award-turn and
 published-release XP files gave 76 passed and 3 failed. All three failures
 were the published-release test's C15 projection pin (`82d3eacc-…`). The
-store now binds C16. No behaviour assertion failed. This covers the Fighter
-2 gain, the Monk entry, the unmet prerequisite, every refusal, no-mutation
-and the grant checks.
+store now binds C16. Those three HTTP tests stopped at the pin, so their
+bodies did not run before the edit:
+
+* the Fighter 2 gain;
+* the Monk entry;
+* the ineligible entry.
+
+Only the final run below witnesses them on C16. The service-level tests in
+`test_sheet_advancement.py` passed on C16 before any edit. They cover the
+Fighter 2 gain, the Monk entry with fixed and rolled dice, the unmet
+prerequisite, the refused grants, and no mutation on refusal.
 
 Changed:
 
@@ -351,6 +359,11 @@ Changed:
   is also true of a story still bound to C15. The kind
   (`unsupported_capability`), the timing (before schema validation) and the
   fixed, creature-free text are unchanged. No payout was implemented.
+* The same stale reason appeared in two more places, which now say the
+  engine does not yet pay the value:
+  * the `experience_award` tool description in `caller.py`, which the model
+    reads;
+  * the `AdjudicationExperienceAward` docstring in `models/rpg.py`.
 * The prompt's matching clause is now v26. Only the wording changed, and
   every refusal instruction is kept verbatim.
 * The architecture doc's three statements that the package does not type
@@ -366,6 +379,9 @@ updated. It failed on the old text (2 failed), which proves this checkout's
 | Negative control: the `creatures` cases against the new text, old assertion | 2 failed, as expected |
 | Final: those three files with `test_adjudication_service.py`, `test_sunlight_determination.py`, `test_rpg_sheet_routes.py` and `test_correction_turn_cost.py` | 156 passed |
 | `black --check`, `ruff check` (the changed Python files), `mypy src/` | clean, clean, no issues |
+| After the `caller.py` and `models/rpg.py` wording: the published-release XP file, `test_experience_award_turn.py`, `test_sheet_advancement.py`, `test_rpg_sheet_routes.py`, `test_correction_turn_cost.py` | 110 passed |
+| After the same wording: `tests/pipeline/rpg` (includes adjudication service and sunlight determination) | 1559 passed |
+| `black --check`, `ruff check` on `caller.py` and `models/rpg.py`; `mypy src/` | clean, clean, no issues |
 
 Environment: the shared interpreter, with `-o pythonpath` set to this
 checkout's absolute `src`, its root and the 15d-xp-advancement venv's
@@ -378,5 +394,10 @@ Not run:
 * the full suite with coverage;
 * `pip-audit` and `detect-secrets`;
 * frontend checks;
-* `tests/pipeline/rpg` as a whole;
-* Graphify.
+* Graphify;
+* the other #244 test files on C16: remote fencing and isolation, bounded d20
+  on the published release, migrations 0056 and 0057, action-resolution
+  migration, `tests/pipeline/orchestrator`.
+
+A combined run of all of the above was killed at its time limit. It was then
+re-run as the two runs listed.
