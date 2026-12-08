@@ -25,7 +25,7 @@ from uuid import UUID
 import pytest
 import sqlalchemy as sa
 
-from afterworlds.ingestion.mechanical.representation import DieSize
+from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize
 from afterworlds.models.dnd5e_state import (
     ClassLevel,
     Dnd5eCharacterState,
@@ -44,7 +44,8 @@ from afterworlds.persistence.crud.session_state import (
     update_rpg_session_state,
 )
 from afterworlds.persistence.orm.dnd5e_state import RpgSheetAdvancementORM
-from afterworlds.pipeline.rpg import advancement
+from afterworlds.pipeline.rpg import advancement, checks, saves
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.errors import (
@@ -53,7 +54,14 @@ from afterworlds.services.dnd5e_state.errors import (
     InvalidStateError,
     StaleRevisionError,
 )
-from tests.services.dnd5e_state.builders import ELF, complete_character, real_index
+from tests.pipeline.rpg.test_bounded_checks import _proposal as check_proposal
+from tests.rpg_characters import srd_character
+from tests.services.dnd5e_state.builders import (
+    ELF,
+    complete_character,
+    counters_for,
+    real_index,
+)
 from tests.services.dnd5e_state.conftest import (
     NOW,
     Table,
@@ -71,6 +79,7 @@ from tests.services.dnd5e_state.test_sheet_revision import (
 
 Seeder = Callable[..., None]
 ROGUE = "classes.rogue"
+BARBARIAN = "classes.barbarian"
 ORC = "character_origins.orc"
 CREATION = GrantSource(record_key="character_creation.character_creation")
 TURN = UUID("33333333-3333-3333-3333-333333333333")
@@ -655,6 +664,87 @@ def test_a_level_in_either_class_of_a_multiclass_sheet(
     assert state.species == OriginSelection(record_key=ORC)
     # Level 3 (900 XP) was spent on the Rogue; the Fighter level waits for 2,700.
     assert "Level 4 needs 2700" in review(table, story).advancement_blockers[0]
+
+
+HIT_DIE = {BARBARIAN: DieSize.D12, FIGHTER: DieSize.D10, ROGUE: DieSize.D8}
+
+
+def _at(class_key: str, level: int) -> Dnd5eCharacterState:
+    """A complete single-class character at *level* with fixed gains, the
+    first usage counter (if any) one use spent."""
+    state = complete_character(
+        real_index(), class_key, level, hit_die=HIT_DIE[class_key]
+    )
+    counters = state.usage_counters or ()
+    if counters:
+        counters = (counters[0].model_copy(update={"expended": 1}), *counters[1:])
+    return state.model_copy(
+        update={
+            "hit_point_gains": (LEVEL_1, *(FIXED,) * (level - 1)),
+            "usage_counters": counters or state.usage_counters,
+            # The builder's Intelligence save is a Wizard's; a save would refuse it.
+            "saving_throw_proficiencies": (),
+        }
+    )
+
+
+@pytest.mark.parametrize(("class_key", "level"), sorted(advancement.REVIEWED_LEVELS))
+def test_every_admitted_cell_gains_a_valid_sheet(class_key: str, level: int) -> None:
+    """Each admitted cell on the bound package, not only Fighter 2: the gained
+    sheet validates, holds the class's counters at the new level (a spent use
+    stays spent) and one more Hit Point Die; nothing else moves. (An Orc
+    where the builders' Elf would gain an Elven Lineage spell.)"""
+    index = real_index()
+    before = _at(class_key, level - 1)
+    if level in advancement.SPECIES_LEVEL_GRANTS[ELF]:
+        before = as_orc(before)
+    assert advancement.gain_refusal(index, before, class_key) is None
+    after = advancement.gained_state(index, before, class_key, FIXED)
+    assert [(c.class_record_key, c.level) for c in after.classes or ()] == [
+        (class_key, level)
+    ]
+    assert after.level_history == (class_key,) * level
+    assert after.hit_point_dice == (
+        HitPointDicePool(die=HIT_DIE[class_key], total=level, expended=0),
+    )
+    stated = {
+        c.entitlement_key: c.maximum for c in counters_for(index, class_key, level)
+    }
+    held = after.usage_counters or ()
+    assert {c.entitlement_key: c.maximum for c in held} == stated
+    spent = (before.usage_counters or ())[:1]
+    assert [
+        c.expended for c in held if c.counter_id in {s.counter_id for s in spent}
+    ] == [s.expended for s in spent]
+    assert validation.validate_character(index, after) == ()
+    moved = {"classes", "level_history", "hit_point_gains", "hit_point_dice"}
+    moved |= {"usage_counters"}
+    assert after.model_dump(exclude=moved) == before.model_dump(exclude=moved)
+
+
+def test_a_gained_level_brings_its_features_guards_into_play() -> None:
+    """What a gained feature does in play today: the guard that refuses an
+    operation its holder's unexecuted feature could change applies from the
+    gained level, read from the class level like any other holder. A Fighter
+    who gains level 2 holds Tactical Mind, so an ability check that level 1
+    made is refused; a Barbarian who gains level 2 holds Danger Sense, so a
+    Dexterity save is refused. Each is a typed refusal before any die."""
+    index = real_index()
+    for class_key, operation, feature in (
+        (FIGHTER, lambda c: checks.prepare(check_proposal(), c), "tactical_mind"),
+        (
+            BARBARIAN,
+            lambda c: saves.prepare(c, AbilityScore.DEXTERITY, 12, "x"),
+            "danger_sense",
+        ),
+    ):
+        before = _at(class_key, 1)
+        operation(srd_character(before))
+        after = advancement.gained_state(index, before, class_key, FIXED)
+        with pytest.raises(AdjudicationRefusal) as caught:
+            operation(srd_character(after))
+        assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+        assert feature in caught.value.detail
 
 
 def test_refusals_write_nothing(table: Table, srd_content: Seeder) -> None:

@@ -648,7 +648,7 @@ Remaining AC2 evidence includes the ordinary product path for the twelve class c
 
 ### Player sheet repair and gaining a level
 
-The repair is PR #241 (`crd-15d/repair-review`), not merged at this writing. Gaining a level is local on `crd-15d/xp-advancement`, which carries that branch and the recorded C14 (PR #242, merged). Nothing is published or activated. No inventory row changes disposition.
+The repair is PR #241 (`crd-15d/repair-review`), merged at `78b6bf5e`. Gaining a level is on `crd-15d/xp-advancement`, which carries that merge and the recorded C14 (PR #242, merged). Nothing is published or activated. No inventory row changes disposition.
 
 **What the player can do.** In an RPG story in play, the sidebar's Sheet panel (`frontend/src/RpgSheetPanel.tsx`) reads `GET /api/stories/{id}/rpg/sheet` and shows the level, Experience Points, whether the stored Hit Point maximum is the one the build states, the next level's threshold, and either the levels that can be gained or why none can (below). When the maximum is illegal or not established it offers a repair through `POST /api/stories/{id}/rpg/sheet/repair`:
 
@@ -693,7 +693,16 @@ The repair is PR #241 (`crd-15d/repair-review`), not merged at this writing. Gai
 
 **Unsupported legal cases (rows stay open).**
 
-* Gaining a level outside the admitted cells above: every level that brings a choice (Fighting Style, subclass, Ability Score Improvement, spells or other known counts, Metamagic, Expertise), every level that changes a sheet field the product cannot yet write, every class not reviewed, and a first level in a new class (`character_creation.multiclassing/*`, `/choose_class`, `/class_features`). Each is refused with its reason before any write. A gain is exercised end to end only for Fighter 2 and for Rogue 2 on a Fighter (multiclass); Barbarian 2, Fighter 5 and Rogue 5 are checked by the roster test against the binding's progression but have no gain test. The rows stay `open`.
+* Gaining a level outside the admitted cells above: every level that brings a choice (Fighting Style, subclass, Ability Score Improvement, spells or other known counts, Metamagic, Expertise), every level that changes a sheet field the product cannot yet write, every class not reviewed, and a first level in a new class (`character_creation.multiclassing/*`, `/choose_class`, `/class_features`). Each is refused with its reason before any write. A gain is exercised end to end for Fighter 2 (also over HTTP on the published release, `test_xp_advancement_on_published_release.py`) and for Rogue 2 on a Fighter (multiclass); every admitted cell, Barbarian 2, Fighter 2 and 5, Rogue 2 and 5, is gained on the bound package by `test_every_admitted_cell_gains_a_valid_sheet` (valid sheet, the class's counters at the new level, a spent use kept, one more Hit Point Die, nothing else moved). The rows stay `open`.
+* **What the gained features do in play.** Gaining a level grants no execution: the five admitted cells record nothing but the level, its Hit Point evidence and counters, and every feature they bring is read in play from the class level, exactly as for a character created at that level. Where a feature can change an operation, the operation's existing guard refuses before any die (milestone 1's "precise, tested refusal"), so **a gained level can turn a working operation into a refusal**:
+  * Fighter 2, *Tactical Mind* (`CHECK_CONTRIBUTING_FEATURES`): every ability check the Fighter makes is refused. A level 1 Fighter's check works; after gaining level 2 it refuses (`test_a_gained_level_brings_its_features_guards_into_play`).
+  * Barbarian 2, *Danger Sense* (`SAVE_CONTRIBUTORS`, Dexterity): the Barbarian's Dexterity saves are refused (same test). *Reckless Attack* is an optional activation the attack path cannot select, so it never applies; the Barbarian's attacks are unchanged by the gain.
+  * Fighter 2, *Action Surge*: the counter is written, but no operation spends it, so a second action is not available.
+  * Fighter 5, *Extra Attack*: a second attack roll in one Attack action is refused as `missing_authority` (`pipeline/rpg/economy.py`; prose-bound), as for any character. *Tactical Shift* has no operation (it modifies Second Wind, which itself has none). The Proficiency Bonus rises to +3 wherever it is read.
+  * Rogue 2, *Cunning Action*: no Bonus Action Dash, Disengage or Hide operation exists.
+  * Rogue 5, *Uncanny Dodge* (`ARMOR_CLASS_CONTRIBUTORS`): attacks against the Rogue are refused. *Cunning Strike* has no operation; the Rogue's own attacks were already refused at level 1 by Sneak Attack.
+  * Not witnessed by a test here: the Rogue 5 and Fighter 5 bullets and Action Surge are read from the code named, not run against a gained sheet.
+  Each is the feature's own open row (milestone 2 martial delivery), not a defect in gaining the level; none mutates state wrongly. The Owner may prefer that a level whose feature turns a working operation into a refusal be held until the feature executes; that would close Fighter 2, Barbarian 2 and Rogue 5 again (see "Surfaced for the Owner").
 * A sheet whose level was raised to the gain minimum and whose Constitution later increased (`MISSING_STATE` on the level): no evidence field records when an increase was gained, so the repair refuses it.
 * A sheet with an illegal maximum on a binding that states no Hit Point rule (C12 and earlier): not judged, no repair offered.
 * Repair of anything but the Hit Point maximum and its evidence: Speed, Armor Class, resistances, proficiencies, Hit Point Dice, omitted or invented grants (AC2 fields not started, below).
@@ -713,7 +722,7 @@ At recording no delivered code read the rows; the advancement flow above now doe
 
 ## Surfaced for the Owner
 
-* **Gaining a level (built on this branch; three choices to confirm).**
+* **Gaining a level (built on this branch; four choices to confirm).**
   The table is C14 (recorded) and the award is the GameMaster's operation
   (the earlier recommendation 2a); see "Gaining a level (C14, this
   branch)". The Hit Point Die under `player_rolls` (C13 D2's in-play half)
@@ -736,6 +745,12 @@ At recording no delivered code read the rows; the advancement flow above now doe
      award from an asked-for one (the same precedent as the held
      correction). (a) Prompt only, as delivered; (b) a further rail, which
      needs a typed reason vocabulary.
+  4. **A level whose feature turns a working operation into a refusal**
+     (Fighter 2 ability checks, Barbarian 2 Dexterity saves, Rogue 5
+     attacks against; see "What the gained features do in play"). (a) Gain
+     it, and the operation refuses until the feature executes, as
+     delivered and as for a character created at that level; (b) hold the
+     level until the feature executes.
   The roster of admitted cells (`REVIEWED_LEVELS`) widens only by review
   against the SRD text or by typed facts that mark a choice.
   The adjudication tool gains a field (prompt v25) without moving
