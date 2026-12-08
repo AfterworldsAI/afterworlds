@@ -133,6 +133,18 @@ class StateReport(_Report):
     state: Literal["open", "closed", "locked", "broken"]
 
 
+class SunReport(_Report):
+    """Sun or shade the story established in a room or open space, or cleared
+    (``none``: clouds came over, the sun set). The whole room or one half of
+    it. A record of what the prose said, never a light level: whether shade
+    is Dim Light stays the GameMaster's call."""
+
+    kind: Literal["sun"] = "sun"
+    room: str = Field(min_length=1)
+    exposure: Literal["sunlit", "shade", "none"]
+    part: Literal["whole", "north", "south", "east", "west"] = "whole"
+
+
 class GoneReport(_Report):
     """A thing or creature that is no longer there (taken, destroyed, left)."""
 
@@ -158,6 +170,7 @@ SpatialReport = Annotated[
     | PitReport
     | CreatureReport
     | StateReport
+    | SunReport
     | GoneReport
     | StopReport,
     Field(discriminator="kind"),
@@ -175,6 +188,7 @@ __all__ = [
     "SpatialReport",
     "StateReport",
     "StopReport",
+    "SunReport",
     "ThingReport",
     "WallSide",
 ]

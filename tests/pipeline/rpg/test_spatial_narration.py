@@ -269,3 +269,32 @@ def test_places_named_in_another_script_keep_their_own_maps(session: Session) ->
     assert done.active_place == "洞窟"
     assert store.place_record(session, story_id=story_id, place_key="城") is not None
     assert store.place_record(session, story_id=story_id, place_key="洞窟") is not None
+
+
+@pytest.mark.parametrize("branching", [False, True])
+def test_sun_and_shade_the_story_tells_of_are_kept_with_the_place(
+    session: Session, branching: bool
+) -> None:
+    """The story's shade is stored with the place and reloads intact, in both
+    modes (mapper-sun-and-shade doc)."""
+    story_id = _story(session)
+    done = _recorder().record(
+        session,
+        story_id,
+        _r(
+            {"kind": "enter", "place": "The Old Mill", "room": "yard"},
+            {"kind": "room", "name": "yard", "outdoors": True},
+            {"kind": "sun", "room": "yard", "exposure": "shade", "part": "west"},
+        ),
+        turn_id=None,
+        branching=branching,
+    )
+    assert done.refused == []
+    session.flush()
+    session.expire_all()
+    _, revision = _active(session, story_id)
+    yard = revision.snapshot.area("yard")
+    assert yard is not None
+    c0, r0, w, h = yard.bounds
+    assert revision.snapshot.sun_at((c0, r0)) == "shade"
+    assert revision.snapshot.sun_at((c0 + w - 1, r0)) is None

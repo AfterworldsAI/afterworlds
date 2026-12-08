@@ -97,6 +97,9 @@ export interface MapSnapshot {
   levels: MapLevel[];
   tokens: MapToken[];
   coarse: MapCoarse;
+  /** Sun and shade the story established, one character a square: "s"
+   * sunlit, "h" shade, space unmarked. Empty when none is marked. */
+  sun: string[];
 }
 
 /** The player view's snapshot, typed for drawing. */
@@ -118,7 +121,42 @@ export function asSnapshot(raw: { [key: string]: unknown }): MapSnapshot {
       relations: s.coarse?.relations ?? [],
       placements: s.coarse?.placements ?? [],
     },
+    sun: s.sun ?? [],
   };
+}
+
+export type SunMark = "sunlit" | "shade";
+
+/** A run of squares along one row with the same sun or shade mark. */
+export interface SunRun {
+  mark: SunMark;
+  col: number;
+  row: number;
+  length: number;
+}
+
+const SUN_MARKS: Record<string, SunMark> = { s: "sunlit", h: "shade" };
+
+/** The story's sun and shade as runs along each row, for drawing a few
+ * shapes instead of one per square. Only what the player view carries: a
+ * square the party doesn't know has no mark here. */
+export function sunRuns(snap: MapSnapshot): SunRun[] {
+  const runs: SunRun[] = [];
+  snap.sun.forEach((line, row) => {
+    let col = 0;
+    while (col < line.length) {
+      const mark = SUN_MARKS[line[col] ?? " "];
+      if (mark === undefined) {
+        col++;
+        continue;
+      }
+      let end = col + 1;
+      while (end < line.length && line[end] === line[col]) end++;
+      runs.push({ mark, col, row, length: end - col });
+      col = end;
+    }
+  });
+  return runs;
 }
 
 /** One area the story has only described, with what it holds. */

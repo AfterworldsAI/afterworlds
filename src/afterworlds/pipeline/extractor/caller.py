@@ -238,6 +238,7 @@ def spatial_tool_spec() -> dict[str, Any]:
         RoomReport,
         StateReport,
         StopReport,
+        SunReport,
         ThingReport,
     )
 
@@ -251,6 +252,7 @@ def spatial_tool_spec() -> dict[str, Any]:
         PitReport,
         CreatureReport,
         StateReport,
+        SunReport,
         GoneReport,
         StopReport,
     ):

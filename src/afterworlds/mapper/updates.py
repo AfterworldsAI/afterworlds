@@ -18,6 +18,7 @@ from afterworlds.mapper.geometry import chebyshev, edge_between, edge_fact
 from afterworlds.mapper.models import (
     DOOR_KINDS,
     DOOR_STATES,
+    SUN_CHARS,
     TERRAIN_CHARS,
     TRAP_STATES,
     AddArea,
@@ -41,6 +42,7 @@ from afterworlds.mapper.models import (
     SetFeatureState,
     SetHidden,
     SetLight,
+    SetSun,
     SetTerrain,
     SetZone,
     Snapshot,
@@ -184,6 +186,7 @@ def _grow(snap: Snapshot, width: int, height: int) -> Snapshot:
             "hwalls": pad(snap.hwalls, w, h + 1, " "),
             "vwalls": pad(snap.vwalls, w + 1, h, " "),
             "explored": pad(snap.explored, w, h, "0"),
+            "sun": pad(snap.sun, w, h, " ") if snap.sun else (),
         }
     )
 
@@ -553,6 +556,23 @@ def _mark_explored(snap: Snapshot, u: MarkExplored) -> Snapshot:
     return snap.model_copy(update={"explored": tuple("".join(r) for r in rows)})
 
 
+def _set_sun(snap: Snapshot, u: SetSun) -> Snapshot:
+    """Sun or shade on *u.squares*, replacing what was there; ``"none"``
+    clears it. A map left with no mark at all goes back to having no sun
+    rows, so it records exactly what a map that never had any does."""
+    _require_on_map(snap, u.squares)
+    rows = [list(r) for r in snap.sun] or [
+        [" "] * snap.width for _ in range(snap.height)
+    ]
+    mark = SUN_CHARS.get(u.exposure, " ")
+    for c, r in u.squares:
+        rows[r][c] = mark
+    sun = tuple("".join(r) for r in rows)
+    return snap.model_copy(
+        update={"sun": sun if any(row.strip() for row in sun) else ()}
+    )
+
+
 def _rebind_token(snap: Snapshot, u: RebindToken) -> Snapshot:
     token = snap.token(u.token_id)
     if token is None:
@@ -580,6 +600,7 @@ _HANDLERS: dict[type, Callable[[Snapshot, Any], Snapshot]] = {
     SetTerrain: _set_terrain,
     SetHidden: _set_hidden,
     SetLight: _set_light,
+    SetSun: _set_sun,
     MarkExplored: _mark_explored,
     RebindToken: _rebind_token,
 }

@@ -33,9 +33,10 @@ import {
   samePath,
   sameSquare,
   sketch,
+  sunRuns,
   traceRoute,
 } from "./mapModel";
-import type { MapSnapshot, Square } from "./mapModel";
+import type { MapSnapshot, Square, SunRun } from "./mapModel";
 import { paletteFor, type MapPalette } from "./mapPalette";
 import { ThemeContext } from "./theme";
 
@@ -96,6 +97,165 @@ function x(col: number): number {
 }
 function y(row: number): number {
   return PAD + row * CELL;
+}
+
+/** How strongly the sun and shade washes tint the paper: the same in both
+ * looks, so only colours differ between them. */
+const SUN_WASH_OPACITY = 0.3;
+
+/** The dot and hatch patterns for sun and shade, under *prefix* so two maps
+ * on one page keep their own. */
+function SunPatterns({
+  prefix,
+  palette,
+}: {
+  prefix: string;
+  palette: MapPalette;
+}) {
+  return (
+    <defs>
+      <pattern
+        id={`${prefix}-sun`}
+        width={7}
+        height={7}
+        patternUnits="userSpaceOnUse"
+      >
+        <circle cx={3.5} cy={3.5} r={0.9} fill={palette.sunDot} />
+      </pattern>
+      <pattern
+        id={`${prefix}-shade`}
+        width={6}
+        height={6}
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(45)"
+      >
+        <line
+          x1={0}
+          y1={0}
+          x2={0}
+          y2={6}
+          stroke={palette.shadeHatch}
+          strokeWidth={1}
+        />
+      </pattern>
+    </defs>
+  );
+}
+
+/** One run of sun or shade: the wash, then its pattern over it. */
+function SunPatch({
+  prefix,
+  palette,
+  mark,
+  px,
+  py,
+  w,
+  h,
+}: {
+  prefix: string;
+  palette: MapPalette;
+  mark: SunRun["mark"];
+  px: number;
+  py: number;
+  w: number;
+  h: number;
+}) {
+  const sunlit = mark === "sunlit";
+  return (
+    <g data-sun={mark}>
+      <rect
+        x={px}
+        y={py}
+        width={w}
+        height={h}
+        fill={sunlit ? palette.sunWash : palette.shadeWash}
+        opacity={SUN_WASH_OPACITY}
+      />
+      <rect
+        x={px}
+        y={py}
+        width={w}
+        height={h}
+        fill={`url(#${prefix}-${sunlit ? "sun" : "shade"})`}
+      />
+    </g>
+  );
+}
+
+/** Sun and shade the story established (mapper-sun-and-shade doc), drawn
+ * under everything else so it never hides a wall, symbol or token. */
+function SunShading({
+  runs,
+  prefix,
+  palette,
+}: {
+  runs: SunRun[];
+  prefix: string;
+  palette: MapPalette;
+}) {
+  if (runs.length === 0) return null;
+  return (
+    <g aria-hidden="true">
+      <SunPatterns prefix={prefix} palette={palette} />
+      {runs.map((run) => (
+        <SunPatch
+          key={`sun-${run.col}-${run.row}`}
+          prefix={prefix}
+          palette={palette}
+          mark={run.mark}
+          px={x(run.col)}
+          py={y(run.row)}
+          w={run.length * CELL}
+          h={CELL}
+        />
+      ))}
+    </g>
+  );
+}
+
+/** The key under the map, only for what the map shows. */
+function SunKey({
+  runs,
+  prefix,
+  palette,
+}: {
+  runs: SunRun[];
+  prefix: string;
+  palette: MapPalette;
+}) {
+  const marks = (["sunlit", "shade"] as const).filter((m) =>
+    runs.some((r) => r.mark === m),
+  );
+  if (marks.length === 0) return null;
+  return (
+    <ul
+      className="map-sun-key"
+      aria-label="Key"
+      style={{ listStyle: "none", display: "flex", gap: "1em", padding: 0 }}
+    >
+      {marks.map((mark) => (
+        <li
+          key={mark}
+          data-sun-key={mark}
+          style={{ display: "flex", alignItems: "center", gap: "0.3em" }}
+        >
+          <svg width={18} height={14} aria-hidden="true">
+            <SunPatterns prefix={`${prefix}-key-${mark}`} palette={palette} />
+            <SunPatch
+              prefix={`${prefix}-key-${mark}`}
+              palette={palette}
+              mark={mark}
+              px={0}
+              py={0}
+              w={18}
+              h={14}
+            />
+          </svg>
+          {mark === "sunlit" ? "Sun" : "Shade"}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Paper({
@@ -355,6 +515,8 @@ export default function MapView({
   const snap = asSnapshot(view.snapshot);
   const allowance = view.allowance ?? null;
   const sketched = sketch(snap);
+  const sun = sunRuns(snap);
+  const sunPrefix = `map-${view.map_id}`;
   const start = moverSquare(snap, allowance);
   const end = route.length > 1 ? (route[route.length - 1] ?? null) : null;
   // The allowance prices one route to each square. Cost and Dash depend on
@@ -442,6 +604,7 @@ export default function MapView({
             viewBox={`0 0 ${width} ${height}`}
             style={{ background: palette.paper, maxWidth: "100%" }}
           >
+            <SunShading runs={sun} prefix={sunPrefix} palette={palette} />
             {Array.from({ length: snap.width + 1 }, (_, c) => (
               <line
                 key={`gc-${c}`}
@@ -586,6 +749,7 @@ export default function MapView({
               )),
             )}
           </svg>
+          <SunKey runs={sun} prefix={sunPrefix} palette={palette} />
           {sketched.length > 0 && (
             <div className="map-sketch" aria-label="What the story has told of">
               {sketched.map((a) => (
