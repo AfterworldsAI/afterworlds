@@ -1,0 +1,110 @@
+{
+ "accepted_proficiency_bonus_bands_agree_for_levels_1_to_20": true,
+ "c14_sha256": "225ba4b0821a2e522a9c4fe13d5a5d5be7bdaaafa48c72c6c1966575ec17749d",
+ "candidate_id": "15d-C14-character-advancement",
+ "class_tables_agreeing": 12,
+ "component": "character_creation.level_advancement/character_advancement",
+ "facts": 20,
+ "restated_by_the_source": {
+  "level_10_has_64000_xp": true,
+  "level_1_bonus_is_2": true,
+  "level_1_has_0_xp": true,
+  "level_20_threshold_is_355000": true,
+  "level_5_bonus_is_3": true
+ },
+ "result": "all checks passed",
+ "rows": {
+  "1": {
+   "experience_points": 0,
+   "proficiency_bonus": 2
+  },
+  "10": {
+   "experience_points": 64000,
+   "proficiency_bonus": 4
+  },
+  "11": {
+   "experience_points": 85000,
+   "proficiency_bonus": 4
+  },
+  "12": {
+   "experience_points": 100000,
+   "proficiency_bonus": 4
+  },
+  "13": {
+   "experience_points": 120000,
+   "proficiency_bonus": 5
+  },
+  "14": {
+   "experience_points": 140000,
+   "proficiency_bonus": 5
+  },
+  "15": {
+   "experience_points": 165000,
+   "proficiency_bonus": 5
+  },
+  "16": {
+   "experience_points": 195000,
+   "proficiency_bonus": 5
+  },
+  "17": {
+   "experience_points": 225000,
+   "proficiency_bonus": 6
+  },
+  "18": {
+   "experience_points": 265000,
+   "proficiency_bonus": 6
+  },
+  "19": {
+   "experience_points": 305000,
+   "proficiency_bonus": 6
+  },
+  "2": {
+   "experience_points": 300,
+   "proficiency_bonus": 2
+  },
+  "20": {
+   "experience_points": 355000,
+   "proficiency_bonus": 6
+  },
+  "3": {
+   "experience_points": 900,
+   "proficiency_bonus": 2
+  },
+  "4": {
+   "experience_points": 2700,
+   "proficiency_bonus": 2
+  },
+  "5": {
+   "experience_points": 6500,
+   "proficiency_bonus": 3
+  },
+  "6": {
+   "experience_points": 14000,
+   "proficiency_bonus": 3
+  },
+  "7": {
+   "experience_points": 23000,
+   "proficiency_bonus": 3
+  },
+  "8": {
+   "experience_points": 34000,
+   "proficiency_bonus": 3
+  },
+  "9": {
+   "experience_points": 48000,
+   "proficiency_bonus": 4
+  }
+ },
+ "sweep": {
+  "creature_stat_block_lines": {
+   "animals.md": 95,
+   "magic-items.md": 2,
+   "monsters-A-Z.md": 235,
+   "spells.md": 4
+  },
+  "left_prose_bound": 33,
+  "milestone_occurrences": 0,
+  "typed_rows_hold_no_xp_wording": true,
+  "xp_clauses": 369
+ }
+}

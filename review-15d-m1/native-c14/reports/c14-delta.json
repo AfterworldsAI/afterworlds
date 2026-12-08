@@ -1,0 +1,196 @@
+{
+ "claims_added_on_span": "3dcecf53-318d-51e4-84da-1bca40561fa6",
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "component_changed": "character_creation.level_advancement/character_advancement",
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "expected_rule_added": {
+  "component_key": "character_advancement",
+  "fact_family": "character_advancement_row",
+  "record_key": "character_creation.level_advancement",
+  "source_span_ids": [
+   "3dcecf53-318d-51e4-84da-1bca40561fa6"
+  ]
+ },
+ "facts_added_equal_the_printed_table": true,
+ "handling": [
+  "prose_bound",
+  "mixed"
+ ],
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-25-to-26",
+ "obligation_changed": {
+  "kind": "character_advancement",
+  "prose_bound_components": [
+   "ability_modifiers",
+   "character_advancement",
+   "choose_class",
+   "class_features",
+   "hit_points_and_hit_point_dice",
+   "proficiency_bonus",
+   "tiers_of_play"
+  ],
+  "record_key": "character_creation.level_advancement",
+  "structured_fact_families": [
+   "character_advancement_row",
+   "class_hit_points",
+   "hit_point_maximum_increase",
+   "level_hit_point_gain"
+  ]
+ },
+ "other_batches_identical_in_order": 23,
+ "preview_sha256": "94154f5d68e5209ea795897c0cebac303de90adf5d013e1389273f30f71a2f16",
+ "provenance_before_after": [
+  52007,
+  52027
+ ],
+ "provenance_removed": 0,
+ "recorded_c13_sha256": "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433",
+ "result": "all checks passed",
+ "review_unit_changed": "character-creation-foundations/level_advancement",
+ "rows": {
+  "1": [
+   0,
+   2
+  ],
+  "10": [
+   64000,
+   4
+  ],
+  "11": [
+   85000,
+   4
+  ],
+  "12": [
+   100000,
+   4
+  ],
+  "13": [
+   120000,
+   5
+  ],
+  "14": [
+   140000,
+   5
+  ],
+  "15": [
+   165000,
+   5
+  ],
+  "16": [
+   195000,
+   5
+  ],
+  "17": [
+   225000,
+   6
+  ],
+  "18": [
+   265000,
+   6
+  ],
+  "19": [
+   305000,
+   6
+  ],
+  "2": [
+   300,
+   2
+  ],
+  "20": [
+   355000,
+   6
+  ],
+  "3": [
+   900,
+   2
+  ],
+  "4": [
+   2700,
+   2
+  ],
+  "5": [
+   6500,
+   3
+  ],
+  "6": [
+   14000,
+   3
+  ],
+  "7": [
+   23000,
+   3
+  ],
+  "8": [
+   34000,
+   3
+  ],
+  "9": [
+   48000,
+   4
+  ]
+ },
+ "schema": [
+  {
+   "hash": "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e",
+   "version": "5d-representation-schema-25"
+  },
+  {
+   "hash": "af15dc5908b8ef2c076f4918112f175c067ccfca0264e3bb4617e1e7a2292948",
+   "version": "5d-representation-schema-26"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "character-creation-foundations"
+ ],
+ "source_sha256": "1c8f477398cc7ca5721542698d67147f303e4dd5a5dacdad7cb7cec1119f7c42",
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 152
+  },
+  "review_unit_records": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 11
+  },
+  "schema_anchors": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ }
+}
