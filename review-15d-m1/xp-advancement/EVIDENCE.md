@@ -58,3 +58,62 @@ A first attempt running all three directories at once was stopped at the
 * Full `pytest` with coverage (the 80% gate), `pip-audit`, `detect-secrets`.
 * Frontend `vitest`, `tsc`, `eslint`, `prettier`, schema drift check.
 * Graphify refresh.
+
+## Integration of PR #241 at `d30c8fa2` (8 December 2026)
+
+Merge of `crd-15d/repair-review` (`d30c8fa2`, dedicated correction-only
+hosted billing) into this branch at `aeb0a9dd`. Focused diagnostics only,
+not acceptance or full-gate evidence. The sections above describe the tree
+before this merge and are kept as they were.
+
+**Conflicts.** `services/rpg_sheet.py` and `test_sheet_repair.py` take this
+branch's XP runtime (`advancement_blockers` reads the bound C14 table and the
+Experience Point total); PR #241's closed-advancement version is superseded.
+Its C14 row checks (levels 1–20, levels 1 and 2 at 0 and 300 XP) are kept in
+`test_a_repair_is_not_a_way_to_a_level`. The design doc keeps this branch's
+"Gaining a level" and "Surfaced for the Owner" and adds PR #241's "who pays"
+evidence. Both terminal-disposal entries are present
+(`rpg_sheet_corrections`, migration `0056`; `rpg_sheet_advancements`, `0057`;
+`0057` revises `0056`).
+
+**Added.** `test_a_correction_only_turn_never_awards_experience`
+(`test_correction_turn_cost.py`): a waiver-admitted Turn that settles or
+defers writes no `rpg_sheet_advancements` row and leaves XP unchanged; an
+`experience_award` smuggled into the `determine_reduction` answer is an
+unusable ruling, so nothing is written or charged and the hold stays.
+`settle_correction` builds its result without an award, so no orchestrator
+guard was added.
+
+**Environment.** A worktree-local `venv` was created and the project
+installed into it (`pip --python venv/Scripts/python.exe install -e .[dev]`),
+which supplies `httpx2`; the shim above was not used. Tests ran with the
+shared interpreter and `-o pythonpath="src . venv/Lib/site-packages"`; a
+run-time check confirmed `afterworlds` was imported from this tree's `src`.
+
+| Check | Result |
+|---|---|
+| `python -m black --check src/ tests/` | 842 files unchanged |
+| `python -m ruff check src/ tests/` | all checks passed |
+| `python -m mypy src/` | no issues |
+| `pytest --no-cov tests/pipeline/orchestrator` | 641 passed, 1 skipped |
+| `pytest --no-cov` on `test_sheet_repair`, `test_sheet_correction_turn`, `test_correction_turn_cost`, `test_sheet_advancement`, `test_experience_award_turn`, both migration tests (`0056`, `0057`), `tests/api/test_rpg_sheet_routes.py`, `test_turns.py`, `test_access_path.py`, `test_remote_isolation.py` | 171 passed |
+| `pytest --no-cov` on `tests/operations/test_disposal_registry.py` and `test_correction_turn_cost.py` (rerun after an import reorder) | 28 passed; the earlier `rpg_sheet_corrections` registry failure is resolved |
+| `schema.ts` regenerated (OpenAPI dumped by `scripts/dump_openapi_schema.py` against this tree's `src`, then `openapi-typescript` 7.13.0) | identical to the merged file |
+| `tsc --noEmit` | **fails**: `RpgSheetPanel.tsx` lines 378 and 396, in an unstaged, unfinished `digitalFace` edit (one digital face kept per die request) that is not part of the merge |
+| `vitest run` (excluding `RpgSheetPanel.test.tsx`) | 88 passed; 5 files (`App`, `AccountPanel`, `SignIn`, `StoryView`, `RpgPendingInteraction`) fail to load because they import the panel |
+| `eslint . --max-warnings=0`, excluding `RpgSheetPanel.tsx` | passed |
+
+Reported, not observed in this session: before the merge, the 12
+`RpgSheetPanel` tests and TypeScript passed independently.
+
+Not run after the merge, or not loaded: `RpgSheetPanel.test.tsx`,
+`StoryView.test.tsx`, `App.test.tsx`, `AccountPanel.test.tsx`,
+`SignIn.test.tsx`, `RpgPendingInteraction.test.tsx` (the merge touched the
+first two, so player drafts, the held-correction play view and the level-up
+panel have **no post-merge frontend test evidence**); `prettier`;
+`tests/pipeline/rpg` and `tests/models`; the full Python suite with
+coverage; `pip-audit`; `detect-secrets`. The merged `StoryView.tsx`,
+`RpgSheetPanel.tsx` and `api/client.ts` were read, not tested: the
+correction-held controls, the kept draft and the `sheet_correction` flag sit
+beside the level-up UI without overlap, and the backend refuses a level while
+a correction is held.

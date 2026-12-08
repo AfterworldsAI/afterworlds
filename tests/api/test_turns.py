@@ -116,6 +116,48 @@ def test_turn_submission_rejects_client_supplied_writing_provenance(
     assert resp.json()["error_code"] == "validation_failed"
 
 
+@pytest.mark.parametrize("seed_credits", [True, False], ids=["credits", "none"])
+def test_a_sheet_correction_request_without_a_hold_is_refused_over_http(
+    client, seed_credits: bool  # type: ignore[no-untyped-def]
+) -> None:
+    """CRD Issue 15d: the client's ``sheet_correction`` flag is a request, not
+    a key. With no correction held it is refused before access selection and
+    the orchestrator, and nothing is charged or waived."""
+    story_id = _create_story(client)
+    if seed_credits:
+        _seed_hosted(client)
+    stub = _StubOrchestrator(make_delivered_result)
+    client.app.dependency_overrides[get_orchestrator] = lambda: stub
+
+    resp = client.post(
+        f"/api/stories/{story_id}/turns",
+        json={"user_input": "I attack.", "sheet_correction": True},
+    )
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error_code"] == "sheet_correction_not_held"
+    assert stub.calls == []
+    from afterworlds.entitlement.orm import EntitlementEvent
+
+    session = client.app.state.session_factory()
+    try:
+        linked = session.query(EntitlementEvent).filter(
+            EntitlementEvent.turn_id.is_not(None)
+        )
+        assert linked.count() == 0
+    finally:
+        session.close()
+
+
+def test_a_sheet_correction_flag_must_be_a_boolean(client) -> None:  # type: ignore[no-untyped-def]
+    story_id = _create_story(client)
+    resp = client.post(
+        f"/api/stories/{story_id}/turns",
+        json={"user_input": "hello", "sheet_correction": "yes"},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["error_code"] == "validation_failed"
+
+
 def test_no_entitlement_blocks_before_orchestrator_call(client) -> None:  # type: ignore[no-untyped-def]
     story_id = _create_story(client)
     stub = _StubOrchestrator(make_pipeline_error_result)

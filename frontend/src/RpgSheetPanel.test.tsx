@@ -24,6 +24,7 @@ vi.mock("./api/client", async () => {
 });
 
 const STORY = "11111111-1111-1111-1111-111111111111";
+// Both reasons, as on a binding without C14's typed table; on C14 only the award reason remains.
 const BLOCKERS = [
   "Level 3 needs 900 Experience Points; this character has 0. Experience Points are awarded by the GameMaster in play.",
 ];

@@ -77,6 +77,10 @@ export default function StoryView({
   const mounted = useRef(true);
   const pendingRef = useRef<HTMLDivElement>(null);
   const [focusRequest, setFocusRequest] = useState(0);
+  // CRD Issue 15d: a sheet correction waits for the GameMaster, as the sheet
+  // panel last read it. The backend settles it in the next Turn and runs
+  // nothing else in it, so the typed action is never sent as that Turn.
+  const [correctionHeld, setCorrectionHeld] = useState(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -171,6 +175,8 @@ export default function StoryView({
   async function submitTurn(
     userInput: string,
     movePath?: MovePath,
+    // The held sheet correction's own Turn: the draft is not sent and is kept.
+    sheetCorrection = false,
   ): Promise<boolean> {
     if (inFlight || !userInput.trim()) return false;
     setInFlight(true);
@@ -181,7 +187,9 @@ export default function StoryView({
       // Only the mutation itself is in this try/catch (round 10
       // remediation, PR #126 P2): a failure here means the turn was never
       // persisted, so the draft stays and turnError is the right signal.
-      response = await api.submitTurn(storyId, userInput, movePath);
+      response = sheetCorrection
+        ? await api.submitTurn(storyId, userInput, movePath, true)
+        : await api.submitTurn(storyId, userInput, movePath);
       onTurnSettled?.();
       setLastResponse(response);
       // The mutation response already carries server-refreshed visible state
@@ -194,8 +202,9 @@ export default function StoryView({
       // this with the read-path's own value as the eventual reconciliation.
       setVisibleState(response.visible_state ?? null);
       if (
-        response.disposition === "delivered" ||
-        response.disposition === "ooc_handled"
+        !sheetCorrection &&
+        (response.disposition === "delivered" ||
+          response.disposition === "ooc_handled")
       ) {
         setDraft(""); // clear only on confirmed persistence (Binding Decision 6)
       }
@@ -204,6 +213,10 @@ export default function StoryView({
       // inline, the play view stays exactly as it was (Binding Decision 6).
       if (err instanceof ApiRequestError) {
         setTurnError(err.apiError.message);
+        // A stale correction button: re-read so the sheet panel drops it.
+        if (err.apiError.error_code === "sheet_correction_not_held") {
+          void refreshTranscriptAndVisibleState();
+        }
       } else {
         setTurnError(
           err instanceof Error ? err.message : "Turn submission failed.",
@@ -591,7 +604,7 @@ export default function StoryView({
             <MapView
               storyId={storyId}
               refreshKey={setupRefresh}
-              disabled={inFlight}
+              disabled={inFlight || correctionHeld}
               onSendMove={(path) => submitTurn(draft.trim() || "I move.", path)}
               routeChoice={
                 pending?.pending_decision?.options.flatMap((o) =>
@@ -600,10 +613,30 @@ export default function StoryView({
               }
             />
           )}
+        {correctionHeld && (
+          <div className="correction-turn">
+            <p>
+              Your sheet&apos;s correction is waiting for the GameMaster. The
+              next turn settles only that: no action or move of yours is taken
+              in it. Anything you have typed stays here for afterwards.
+            </p>
+            <button
+              type="button"
+              disabled={inFlight}
+              onClick={() =>
+                // A correction-only request: the server checks the hold and
+                // supplies the Turn's words; the draft is not sent and is kept.
+                submitTurn("I pause for a moment.", undefined, true)
+              }
+            >
+              Send turn for the GameMaster&apos;s ruling
+            </button>
+          </div>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            submitTurn(draft);
+            if (!correctionHeld) submitTurn(draft);
           }}
         >
           <textarea
@@ -618,7 +651,10 @@ export default function StoryView({
                 : "What do you do?"
             }
           />
-          <button type="submit" disabled={inFlight || !draft.trim()}>
+          <button
+            type="submit"
+            disabled={inFlight || correctionHeld || !draft.trim()}
+          >
             {inFlight ? "Submitting..." : "Submit"}
           </button>
         </form>
@@ -636,6 +672,7 @@ export default function StoryView({
             refreshKey={visibleState}
             disabled={inFlight || pending !== null}
             onSheetChanged={() => void refreshTranscriptAndVisibleState()}
+            onCorrectionHeld={setCorrectionHeld}
           />
         )}
       </aside>

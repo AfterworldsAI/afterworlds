@@ -8,7 +8,7 @@ On 7 December 2026 the Owner accepted C14 for recording: *"Have Claude Code CLI 
 - Every game operation was checked again against the new file. No governing set or fingerprint moved, as the accepted packet predicted.
 - Nothing reads the new rows yet, so no behaviour changed. The before-and-after comparison is in `recert/behaviour-matrix.json`.
 
-The previous accepted file (C13) is kept exactly as it was and is no longer selected. Nothing is pushed, merged, published or switched on.
+The previous accepted file (C13) is kept exactly as it was and is no longer selected. Release deployment is separate from recording.
 
 ## Acceptance
 
@@ -105,17 +105,20 @@ Regenerated with `scripts/srd_inventory.py generate`, keeping the reviewed field
   - the header binding: file, digest, projection, schema 26;
   - one component row, `character_creation.level_advancement/character_advancement`, gains `character_advancement_row` and a new digest, and moves `prose_bound` → `mixed`.
 - **What did not change:** 5,803 rows, none added or retired. Dispositions stay 5,801 `open` and 2 `guarded_refusal`. No row closes.
-- **Re-bound proofs** (`inventory/rebind.out.txt`): all 31 tests linked by the two guarded refusals pass on this head, and their proofs are re-bound to the new projection.
-- **Check:** `check --baseline origin/main` (`inventory/check.*`).
-- **Stale-input control** (`inventory/stale-control.*`): the C13-bound inventory at `HEAD` is checked against C14.
+- **Re-bound proofs**: all 31 tests linked by the two guarded refusals pass on this head, and their proofs are re-bound to the new projection.
+- **Check:** `check --baseline origin/main` exits 0.
+- **Stale-input control**: the C13-bound inventory at `ee894b31`, checked against C14, is refused with 9 errors:
+  - 4 header fields;
+  - 2 proofs not bound to the current projection;
+  - the one changed row's stale digest, facts and handling.
 
 ## Checks
 
-See the commit's report for the final-head gate results.
+The accepted-release publication suite passed all 27 tests on the recorded C14, including the 13 that failed on the preview branch. The native publication gate and reconstruction results are in `recorded-followup.json`. The full pull-request checks are tracked in [PR #242](https://github.com/AfterworldsAI/afterworlds/pull/242).
 
 ## Boundary
 
-Recording installs local repository authority only. S1 is not recorded. There is no push, merge, publication, activation or shared-runtime change. #231 stays open, and gameplay credit stays subject to its proof and playtest requirements.
+Recording installs local repository authority only. S1 is not recorded. Shared-runtime publication and activation are separate operations. #231 stays open, and gameplay credit stays subject to its proof and playtest requirements.
 
 Still open:
 

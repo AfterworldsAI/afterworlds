@@ -60,12 +60,16 @@ export default function RpgSheetPanel({
   refreshKey,
   disabled,
   onSheetChanged,
+  onCorrectionHeld,
 }: {
   storyId: string;
   // Re-read whenever play may have moved the sheet (a delivered turn).
   refreshKey: unknown;
   disabled: boolean;
   onSheetChanged: () => void;
+  // Whether the shown sheet has a correction waiting for the GameMaster, so
+  // the play view can make the next Turn a correction-only one.
+  onCorrectionHeld?: (held: boolean) => void;
 }) {
   const [view, setView] = useState<RpgSheetView | null>(null);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
@@ -76,6 +80,9 @@ export default function RpgSheetPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const held = view?.correction_held ?? false;
+  useEffect(() => onCorrectionHeld?.(held), [held, onCorrectionHeld]);
 
   function show(next: RpgSheetView) {
     setView(next);
@@ -499,8 +506,9 @@ export default function RpgSheetPanel({
       {view.correction_held && (
         <p className="rpg-sheet-held">
           A correction of this sheet is waiting for the GameMaster. Your next
-          turn settles it before anything else, so send that turn without a move
-          on the map. Nothing on the sheet changes until then.
+          turn settles only that: send it with &quot;Send turn for the
+          GameMaster&apos;s ruling&quot;. Nothing on the sheet changes until
+          then.
         </p>
       )}
 

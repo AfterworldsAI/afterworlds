@@ -21,8 +21,11 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID
+
+from sqlalchemy.orm import Session, sessionmaker
 
 from afterworlds.api.errors import ApiErrorCode
 from afterworlds.entitlement.enums import HostedUnavailableReason, RuntimeAccessPath
@@ -43,18 +46,39 @@ class AccessPathSelection:
     access_path: RuntimeAccessPath | None
     blocked_error_code: ApiErrorCode | None
     hosted_unavailable_reason: HostedUnavailableReason | None
+    #: Hosted was runnable only by the held-correction waiver: the Turn may
+    #: be delivered only as that correction's own.
+    correction_only: bool = False
 
 
 def select_access_path(
-    status: AccessPathStatus, byok_credential_ready: bool
+    status: AccessPathStatus,
+    byok_credential_ready: bool,
+    *,
+    correction_waiver: bool = False,
 ) -> AccessPathSelection:
-    """Apply the DoR-E runnable-path matrix. Pure function -- no I/O."""
-    byok_runnable = status.byok_turn_available and byok_credential_ready
-    hosted_runnable = status.hosted_turn_available
+    """Apply the DoR-E runnable-path matrix. Pure function -- no I/O.
 
-    if hosted_runnable or byok_runnable:
-        chosen = RuntimeAccessPath.BYOK if byok_runnable else RuntimeAccessPath.HOSTED
-        return AccessPathSelection(chosen, None, None)
+    ``correction_waiver`` (CRD Issue 15d, Owner decision of 2026-12-08): the
+    caller has read a held sheet correction for the Turn's story, so an
+    active hosted subscription whose only obstacle is an exhausted balance is
+    runnable; Afterworlds covers that Turn and it may do nothing else. No
+    subscription, an inactive one, and BYOK precedence are unchanged."""
+    byok_runnable = status.byok_turn_available and byok_credential_ready
+    waived = (
+        correction_waiver
+        and not status.hosted_turn_available
+        and status.hosted_unavailable_reason
+        is HostedUnavailableReason.CREDITS_EXHAUSTED
+    )
+    hosted_runnable = status.hosted_turn_available or waived
+
+    if byok_runnable:
+        return AccessPathSelection(RuntimeAccessPath.BYOK, None, None)
+    if hosted_runnable:
+        return AccessPathSelection(
+            RuntimeAccessPath.HOSTED, None, None, correction_only=waived
+        )
 
     if status.byok_turn_available and not byok_credential_ready:
         return AccessPathSelection(
@@ -112,6 +136,33 @@ def probe_byok_readiness(
             },
         )
         return None
+
+
+def probe_held_correction(
+    session_factory: sessionmaker[Session],
+    story_id: UUID,
+    log: logging.Logger = logger,
+) -> bool:
+    """Whether the story holds a sheet correction for the GameMaster, read
+    from its own event log and sheet, never from the client (CRD Issue 15d,
+    the ``correction_waiver`` input). A hold that cannot be read admits
+    nothing: the Turn is selected as any other.
+
+    Read in its own session, closed without commit, as the orchestrator's
+    loader reads it: resolving the sheet's binding may stage a write that
+    must not hold the database through the Turn."""
+    from afterworlds.services import rpg_sheet  # noqa: PLC0415
+
+    try:
+        now = datetime.now(UTC).isoformat()
+        with session_factory() as session:
+            return rpg_sheet.held_correction(session, story_id, now=now) is not None
+    except Exception as exc:  # noqa: BLE001
+        log.warning(
+            "held sheet correction could not be read for access selection",
+            extra={"story_id": str(story_id), "error_class": type(exc).__name__},
+        )
+        return False
 
 
 class NoServerCredentials:

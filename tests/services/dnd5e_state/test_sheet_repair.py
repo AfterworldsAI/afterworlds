@@ -1,6 +1,6 @@
 """CRD Issue 15d, AC2 -- the player's sheet review and repair
 (``rpg_sheet.review`` / ``rpg_sheet.repair`` and their API seam), on a real
-database with the recorded C13 successor's records behind the binding.
+database with the selected C14 successor's records behind the binding.
 
 What is proved: a repair takes Hit Point evidence only and computes the
 maximum itself; nothing else on the sheet can change; a preview, a refusal, a
@@ -24,6 +24,9 @@ from afterworlds.api import rpg_sheet as seam
 from afterworlds.api.dto import RpgHitPointEvidenceDTO, RpgSheetRepairRequest
 from afterworlds.api.errors import ApiErrorResponse
 from afterworlds.api.story_bootstrap import ensure_mode_session_state
+from afterworlds.ingestion.mechanical.representation import (
+    CharacterAdvancementRowFact,
+)
 from afterworlds.models.dnd5e_state import (
     DeathState,
     Dnd5eCharacterState,
@@ -505,6 +508,29 @@ def test_death_needs_a_round_and_an_unsettled_turn_writes_nothing(
     assert reloaded(table, sheet)[0] == 2
 
 
+@pytest.mark.parametrize("runtime", [True], ids=["migrated"], indirect=True)
+def test_terminal_disposal_removes_the_correction_log(
+    table: Table, srd_content: Seeder
+) -> None:
+    """A Story's terminal deletion removes its held and settled events through
+    the disposal registry, and the verification sweep finds none left. The
+    database is migrated, so every registered table exists whatever else was
+    collected."""
+    from afterworlds.operations.disposal import (
+        dispose_story_content,
+        remaining_story_content,
+    )
+
+    old = reduced(fighter((LEVEL_1, FIXED), 30, current=25), 25)
+    story, _, held = held_story(table, srd_content, old)
+    settle(table, held, "expired")
+    assert [e[0] for e in corrections(table, story)] == ["held", "settled"]
+    with table.factory() as s, s.begin():
+        dispose_story_content(s, [str(story)], [str(TURN)])
+        assert remaining_story_content(s, [str(story)], [str(TURN)]) == {}
+    assert corrections(table, story) == []
+
+
 @pytest.mark.parametrize(
     "timing", ["expired", "active_same_round", "active_later_round"]
 )
@@ -647,7 +673,15 @@ def test_a_repair_is_not_a_way_to_a_level(table: Table, srd_content: Seeder) -> 
     table_component = real_index().component(
         "character_creation.level_advancement", "character_advancement"
     )
-    assert table_component is not None and len(table_component.facts) == 20
+    assert table_component is not None
+    rows = sorted(
+        (f.fact.level, f.fact.experience_points, f.fact.proficiency_bonus)
+        for f in table_component.facts
+        if isinstance(f.fact, CharacterAdvancementRowFact)
+    )
+    assert len(rows) == len(table_component.facts)
+    assert [r[0] for r in rows] == list(range(1, 21))
+    assert rows[:2] == [(1, 0, 2), (2, 300, 2)]
     valid = fighter((LEVEL_1,), 11)
     story, sheet = in_story(table, srd_content, valid)
     (blocker,) = review(table, story).advancement_blockers

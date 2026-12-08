@@ -70,6 +70,7 @@ from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.config import AdjudicationConfig
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+from afterworlds.pipeline.safety.models import SafetyReport, SafetyResult, SafetyTarget
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.turn import RpgTurnHold
 from tests.pipeline.orchestrator.conftest import (
@@ -149,7 +150,12 @@ class Rig:
         )
 
 
-def rig(table: Table, story: UUID, gamemaster: GameMaster) -> Rig:
+def rig(
+    table: Table,
+    story: UUID,
+    gamemaster: GameMaster,
+    intent: IntentType = IntentType.IN_CHARACTER_ACTION,
+) -> Rig:
     route = EligibleModelRoute(
         provider_name="fake",
         model_identifier="fake:model",
@@ -171,11 +177,20 @@ def rig(table: Table, story: UUID, gamemaster: GameMaster) -> Rig:
         node = ensure_story_turn_anchor_node(s, story, StoryMode.RPG).node_id
     writer = FakeWriterService()
     orch = OrchestratorService(
-        intent_classifier=FakeIntentClassifier(
-            make_intent(IntentType.IN_CHARACTER_ACTION)
-        ),
+        intent_classifier=FakeIntentClassifier(make_intent(intent)),
         context_builder=FakeContextBuilder(),
-        safety_service=FakeSafetyService(),
+        # Priced like any provider pass, so a delivered Turn can be settled.
+        safety_service=FakeSafetyService(
+            *(
+                SafetyResult(
+                    report=SafetyReport(concerns=[]),
+                    target=target,
+                    input_token_count=10,
+                    output_token_count=2,
+                )
+                for target in (SafetyTarget.INPUT, SafetyTarget.OUTPUT)
+            )
+        ),
         planner_service=FakePlannerService(),
         writer_service=writer,
         extractor_service=FakeExtractorService(),
