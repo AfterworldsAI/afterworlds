@@ -116,6 +116,7 @@ __all__ = [
     "SCHEMA_24_VERSION",
     "SCHEMA_25_VERSION",
     "SCHEMA_26_VERSION",
+    "SCHEMA_27_VERSION",
     "UnsupportedSchemaVersionError",
     "validate_schema_binding",
 ]
@@ -654,6 +655,7 @@ SCHEMA_23_VERSION = "5d-representation-schema-23"
 SCHEMA_24_VERSION = "5d-representation-schema-24"
 SCHEMA_25_VERSION = "5d-representation-schema-25"
 SCHEMA_26_VERSION = "5d-representation-schema-26"
+SCHEMA_27_VERSION = "5d-representation-schema-27"
 
 
 class LegacySchemaPayloadError(ValueError):
@@ -1025,6 +1027,16 @@ _MERGED_COMPONENT_FIELDS: dict[str, frozenset[str]] = {
             "prose_retention_reason_code",
         }
     ),
+    # Schema 27 adds two fact families and no component key, likewise.
+    SCHEMA_27_VERSION: frozenset(
+        {
+            "applies_when",
+            "options",
+            "fact_qualifiers",
+            "recurs",
+            "prose_retention_reason_code",
+        }
+    ),
 }
 
 # Minting a new schema without giving it a row here would leave the current
@@ -1083,6 +1095,7 @@ _RECORD_OWNED_REFERENCE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_24_VERSION,
         SCHEMA_25_VERSION,
         SCHEMA_26_VERSION,
+        SCHEMA_27_VERSION,
     }
 )
 
@@ -1112,6 +1125,7 @@ _OPTION_SCOPED_PROSE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_24_VERSION,
         SCHEMA_25_VERSION,
         SCHEMA_26_VERSION,
+        SCHEMA_27_VERSION,
     }
 )
 
@@ -1137,6 +1151,7 @@ _RETENTION_REASON_PROSE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_24_VERSION,
         SCHEMA_25_VERSION,
         SCHEMA_26_VERSION,
+        SCHEMA_27_VERSION,
     }
 )
 
@@ -1155,6 +1170,7 @@ _REFERENCE_ALTERNATIVE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_24_VERSION,
         SCHEMA_25_VERSION,
         SCHEMA_26_VERSION,
+        SCHEMA_27_VERSION,
     }
 )
 

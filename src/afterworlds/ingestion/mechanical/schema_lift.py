@@ -129,6 +129,8 @@ __all__ = [
     "SCHEMA_25_VERSION",
     "SCHEMA_26_HASH",
     "SCHEMA_26_VERSION",
+    "SCHEMA_27_HASH",
+    "SCHEMA_27_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -194,6 +196,8 @@ SCHEMA_25_VERSION = "5d-representation-schema-25"
 SCHEMA_25_HASH = "caf9008415394e8aeb559e24a4f54a0da8308f2c44002a3542bccda94c57c99e"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_26_VERSION = "5d-representation-schema-26"
 SCHEMA_26_HASH = "af15dc5908b8ef2c076f4918112f175c067ccfca0264e3bb4617e1e7a2292948"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_27_VERSION = "5d-representation-schema-27"
+SCHEMA_27_HASH = "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -989,6 +993,29 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "element rather than asserting. A schema-25 declaration carrying "
             "the new family is refused by the introduction manifest, never "
             "flattened. The policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_26_VERSION, SCHEMA_26_HASH): SchemaLift(
+        lift_id="5d-lift-schema-26-to-27",
+        from_version=SCHEMA_26_VERSION,
+        from_hash=SCHEMA_26_HASH,
+        to_version=SCHEMA_27_VERSION,
+        to_hash=SCHEMA_27_HASH,
+        rationale=(
+            "Schema 27 admits two families for multiclass entry (CRD Issue 15d "
+            "C15): class_primary_ability, a class's printed Primary Ability "
+            "keeping its 'or' (any_of) or 'and' (all_of), and "
+            "multiclass_prerequisite, the least score entry requires in the "
+            "primary ability of the new class and of the current classes. It "
+            "mints no vocabulary and adds no field to any accepted family, no "
+            "value shape on an accepted family and no component key. Nothing "
+            "accepted moves. No accepted component states a fact of either "
+            "new family, so every accepted payload -- and its fact key and "
+            "provenance coordinate -- is byte-identical under both contracts, "
+            "which verify_lift proves element by element rather than "
+            "asserting. A schema-26 declaration carrying either new family is "
+            "refused by the introduction manifest, never flattened. The policy "
+            "contract does not move with it."
         ),
     ),
 }

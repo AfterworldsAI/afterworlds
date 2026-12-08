@@ -1,0 +1,59 @@
+{
+ "left_prose_bound": [
+  {
+   "file": "character-creation.md",
+   "lines": [
+    28
+   ],
+   "why": "the Class Overview table's Primary Ability column header; the column's cells are listed with it"
+  },
+  {
+   "file": "character-creation.md",
+   "lines": [
+    130,
+    351,
+    485
+   ],
+   "why": "character-creation advice that names the class's primary ability (choosing a background, assigning scores, the Ability Score Improvement). Player guidance with no fixed consequence; it reads the typed class_primary_ability and states nothing of its own"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "file": "equipment.md",
+   "lines": [
+    74
+   ],
+   "what": "the Heavy property's Strength or Dexterity 13",
+   "why": "already typed in the accepted package as ability_score_requirement on its weapon-property record; a different rule, unchanged here"
+  },
+  {
+   "file": "feats.md",
+   "lines": [
+    71
+   ],
+   "what": "Grappler's prerequisite, Strength or Dexterity 13+",
+   "why": "already typed in the accepted package as feat_prerequisite (AbilityMinimum any_of); a feat's prerequisite, not a class's, unchanged here"
+  },
+  {
+   "what": "what a multiclass entry grants",
+   "why": "already typed on the twelve classes.<class>.as_a_multiclass_character components (multiclass_proficiency_grant, multiclass_skill_proficiency_choice). Unchanged: no fact, claim or rule on them moves"
+  },
+  {
+   "what": "a prerequisite for a further level in a class the character already has, or for the initial class",
+   "why": "the source states the rule only for qualifying for a new class; nothing is typed for the other cases"
+  },
+  {
+   "what": "any delivered reader that checks multiclass entry",
+   "why": "no runtime or mapper code is added or changed; the facts are authority only"
+  }
+ ],
+ "readings_to_check": {
+  "and_is_both": "A row printed \"X and Y\" (Monk and Ranger: Dexterity and Wisdom; Paladin: Strength and Charisma) is all_of: both are the class's primary ability, so the prerequisite needs both at 13 or higher.",
+  "current_classes_are_every_class_held": "\"your current classes\" (plural) is every class the character already has a level in, the initial class included. of_current_classes is true.",
+  "example_stays_prose": "The rule's second sentence on character-creation.md:891 (the Barbarian who multiclasses into Druid) is an example. It agrees with the typed rule and the typed Barbarian and Druid rows; it is not typed separately.",
+  "new_class_only": "The rule is stated for qualifying for a new class. It says nothing about a further level in a class already held, and nothing is typed for that.",
+  "one_fact_per_class": "Each Core Traits table prints one Primary Ability row: 12 classes, 12 facts, each on its class's core_traits. One fact for the rule, on Multiclassing > Prerequisites, which moves from prose_bound to mixed.",
+  "or_is_a_choice": "SOURCE AMBIGUITY. A row printed \"X or Y\" (Fighter: Strength or Dexterity) is typed any_of, as printed. Read with the rule, a Fighter meets it with either score at 13 or higher. The rule's text (\"a score of at least 13 in the primary ability\") does not itself say how an \"or\" row is met, and its only example uses single-ability classes. The fact keeps the printed connective; the either-suffices reading is flagged for review, not decided by the shape.",
+  "overview_agrees": "The Class Overview table (character-creation.md) restates all twelve primary abilities with the same connectives; validate_c15.py asserts the two tables agree row by row."
+ }
+}

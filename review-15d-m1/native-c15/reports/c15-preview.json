@@ -1,0 +1,1044 @@
+{
+ "base": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c14.json",
+  "oracle_identity": "a05cedfb07604c3c728503ffa3dab04a7f555c3f50720e2e92602608df9a3210",
+  "schema": [
+   "5d-representation-schema-26",
+   "af15dc5908b8ef2c076f4918112f175c067ccfca0264e3bb4617e1e7a2292948"
+  ],
+  "sha256": "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e"
+ },
+ "base_code_revision": "88d13cbf",
+ "batches": {
+  "character-creation-foundations": {
+   "accepted_from_schema": "5d-representation-schema-26",
+   "accepted_proposal_identity": "019b80189ee7784ab3b4e8f23ba74a55ff4a9c57ca265261911a249849810a9e",
+   "accepted_proposal_legal_under_schema_27": true,
+   "accepted_rendered_sha256": "57d5c7a396780a8aa5176bf71126f8a9dde3b6af7701946452027f27580a1191",
+   "claimed_span": {
+    "character_creation.multiclassing/prerequisites": "76fd798c-37a5-5f00-b264-d71be048933c"
+   },
+   "claims_added": 1,
+   "components_touched": [
+    "character_creation.multiclassing/prerequisites"
+   ],
+   "expected_rules_added": 1,
+   "facts_added": 1,
+   "handling_changed": [
+    "character_creation.multiclassing/prerequisites"
+   ],
+   "proposal_identity": "af2a47b655c34aca1f916f4626eb5a41dd3a347f42a2a704db89e4f6fd5cfb80",
+   "rendered_proposal_bytes": 247605,
+   "rendered_proposal_sha256": "4aadfa18124bd4079c4d1b0dd82556c670ced1eaa4b800797a883ec1062611cf",
+   "review_units_given_rules": [
+    "character-creation-foundations/multiclassing"
+   ]
+  },
+  "classes": {
+   "accepted_from_schema": "5d-representation-schema-25",
+   "accepted_proposal_identity": "8755d637d7cd3faae5c6e09d642b4b3e22f0e70c07c73fc4026b500a3ea3225b",
+   "accepted_proposal_legal_under_schema_27": true,
+   "accepted_rendered_sha256": "99c619833937c0d871bead3668ee2c6646785945147099477e3bcc0b702baff8",
+   "claimed_span": {
+    "classes.barbarian/core_traits": "1b44dce7-3c45-59ff-a269-a042e0826857",
+    "classes.bard/core_traits": "73a15de1-87fe-504d-9fc1-8253175bfad7",
+    "classes.cleric/core_traits": "1b3e6f7f-bf6a-5b29-8bac-45808cafd3bc",
+    "classes.druid/core_traits": "5e29d7a9-14b0-5b46-984f-32941631b224",
+    "classes.fighter/core_traits": "5bae2240-b5c8-5e5e-8069-1c077312521f",
+    "classes.monk/core_traits": "ffecf855-ed96-5042-8654-49f86f398b6f",
+    "classes.paladin/core_traits": "4186658b-3701-57d4-b064-028906ee7375",
+    "classes.ranger/core_traits": "e357b4c1-dc21-545f-9c2b-dd3dc20b10e3",
+    "classes.rogue/core_traits": "e15857ee-0ac7-5b19-bf6d-ddd9069b70f0",
+    "classes.sorcerer/core_traits": "81821344-a26a-58b6-ab15-fd971182ab7b",
+    "classes.warlock/core_traits": "347f4f5f-2de3-5072-b4a6-e6809f51e0bd",
+    "classes.wizard/core_traits": "6b37ee42-7341-50da-ba0c-cf9778c8edf0"
+   },
+   "claims_added": 12,
+   "components_touched": [
+    "classes.barbarian/core_traits",
+    "classes.bard/core_traits",
+    "classes.cleric/core_traits",
+    "classes.druid/core_traits",
+    "classes.fighter/core_traits",
+    "classes.monk/core_traits",
+    "classes.paladin/core_traits",
+    "classes.ranger/core_traits",
+    "classes.rogue/core_traits",
+    "classes.sorcerer/core_traits",
+    "classes.warlock/core_traits",
+    "classes.wizard/core_traits"
+   ],
+   "expected_rules_added": 12,
+   "facts_added": 12,
+   "handling_changed": [],
+   "proposal_identity": "a1da46fa68ce12d89bf4cec2e76b3d5c088a0d12e5a971fed78040878c122581",
+   "rendered_proposal_bytes": 3037145,
+   "rendered_proposal_sha256": "52e9acde99a2107edd9956b0cfb13a95a8222fb7939ddccda5113866dfd0dbe7",
+   "review_units_given_rules": [
+    "classes/barbarian",
+    "classes/bard",
+    "classes/cleric",
+    "classes/druid",
+    "classes/fighter",
+    "classes/monk",
+    "classes/paladin",
+    "classes/ranger",
+    "classes/rogue",
+    "classes/sorcerer",
+    "classes/warlock",
+    "classes/wizard"
+   ]
+  }
+ },
+ "builder_sha256": "16eb65ce38466d3bcdbd820ce0fd58be62d63e998cfce7f5dd6910c34d41eb35",
+ "candidate_id": "15d-C15-multiclass-prerequisites",
+ "committed_oracle_files": {
+  "srd-5-2-1-corpus-3fe24ff6-4e3.json": "e6f5f36aa3af13807bbff721797d971dcf0d8e588a97483c7d769cf88cbd1308",
+  "srd-5-2-1-corpus-574662e9-0ef.json": "fc62c47cde83cd341f714b7e51660354a22b69dc59f214c0a6e5ec379dee5a62",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json": "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c7.json": "2853f30a832ca581c9d4169b82d0c360f3d6a2d78f0ad8980de9997eef51f373",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c8.json": "ead7fa9d4fde484098f71221ca5ef82dfb2c82229d8fca80ab5feeb4e4d62d0d",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c.json": "23e5d8e0fac60e3f5417b3a41e40e6f475366dd385856f38c42104f4dd264f69",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c10.json": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c11.json": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c12.json": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c13.json": "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c14.json": "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e",
+  "srd-5-2-1-corpus-8781d4e0-a3b-g1.json": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+  "srd-5-2-1-corpus-8781d4e0-a3b.json": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c"
+ },
+ "committed_oracle_files_unchanged_by_run": true,
+ "label": "SIMULATION - review-only native preview; not an Owner acceptance",
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25",
+  "5d-lift-schema-25-to-26",
+  "5d-lift-schema-26-to-27"
+ ],
+ "native": {
+  "c14_lifted_own_gate_passes": true,
+  "c14_lifted_payload_hash": "7835013af565d769e4cfb5f910416269c08a87567d2ed71cc090ee71d6d3f49d",
+  "c14_lifted_projection": "60ac9abe-8e38-5d53-8c03-1146d9749347",
+  "c14_lifted_reconstruction_clean": true,
+  "c14_lifted_refused_against_preview": true,
+  "entry_cases": {
+   "abilities_named": [
+    "charisma",
+    "dexterity",
+    "intelligence",
+    "strength",
+    "wisdom"
+   ],
+   "cases_depending_on_the_or_reading": [
+    "or_reading.fighter_dex13_str8_into_rogue",
+    "or_reading.fighter_str13_dex8_into_barbarian",
+    "or_reading.into_fighter_with_dex13_only"
+   ],
+   "constitution_is_no_class_primary_ability": true,
+   "every_case_as_expected": true,
+   "expected": {
+    "barbarian_str12_into_druid_wis13": false,
+    "exactly_13_passes.rogue_into_wizard": true,
+    "fighter_str12_dex12_into_rogue": false,
+    "into_monk.dex13_wis12": false,
+    "into_monk.dex13_wis13": true,
+    "into_paladin.str13_cha12": false,
+    "or_reading.fighter_dex13_str8_into_rogue": true,
+    "or_reading.fighter_str13_dex8_into_barbarian": true,
+    "or_reading.into_fighter_with_dex13_only": true,
+    "paladin_str12_cha15_into_bard": false,
+    "paladin_str13_cha15_into_bard": true,
+    "ranger_dex13_wis13_into_cleric": true,
+    "source_example.barbarian_str13_into_druid_wis12": false,
+    "source_example.barbarian_str13_into_druid_wis13": true,
+    "two_current.cleric_wis12": false,
+    "two_current.wizard_cleric_into_warlock_all_13": true,
+    "wizard_int12_into_rogue": false
+   },
+   "qualifies": {
+    "barbarian_str12_into_druid_wis13": false,
+    "exactly_13_passes.rogue_into_wizard": true,
+    "fighter_str12_dex12_into_rogue": false,
+    "into_monk.dex13_wis12": false,
+    "into_monk.dex13_wis13": true,
+    "into_paladin.str13_cha12": false,
+    "or_reading.fighter_dex13_str8_into_rogue": true,
+    "or_reading.fighter_str13_dex8_into_barbarian": true,
+    "or_reading.into_fighter_with_dex13_only": true,
+    "paladin_str12_cha15_into_bard": false,
+    "paladin_str13_cha15_into_bard": true,
+    "ranger_dex13_wis13_into_cleric": true,
+    "source_example.barbarian_str13_into_druid_wis12": false,
+    "source_example.barbarian_str13_into_druid_wis13": true,
+    "two_current.cleric_wis12": false,
+    "two_current.wizard_cleric_into_warlock_all_13": true,
+    "wizard_int12_into_rogue": false
+   },
+   "rule": {
+    "family": "multiclass_prerequisite",
+    "minimum_score": 13,
+    "of_current_classes": true,
+    "of_new_class": true
+   },
+   "stated": {
+    "classes.barbarian": {
+     "all_of": [
+      "strength"
+     ],
+     "any_of": []
+    },
+    "classes.bard": {
+     "all_of": [
+      "charisma"
+     ],
+     "any_of": []
+    },
+    "classes.cleric": {
+     "all_of": [
+      "wisdom"
+     ],
+     "any_of": []
+    },
+    "classes.druid": {
+     "all_of": [
+      "wisdom"
+     ],
+     "any_of": []
+    },
+    "classes.fighter": {
+     "all_of": [],
+     "any_of": [
+      "strength",
+      "dexterity"
+     ]
+    },
+    "classes.monk": {
+     "all_of": [
+      "dexterity",
+      "wisdom"
+     ],
+     "any_of": []
+    },
+    "classes.paladin": {
+     "all_of": [
+      "strength",
+      "charisma"
+     ],
+     "any_of": []
+    },
+    "classes.ranger": {
+     "all_of": [
+      "dexterity",
+      "wisdom"
+     ],
+     "any_of": []
+    },
+    "classes.rogue": {
+     "all_of": [
+      "dexterity"
+     ],
+     "any_of": []
+    },
+    "classes.sorcerer": {
+     "all_of": [
+      "charisma"
+     ],
+     "any_of": []
+    },
+    "classes.warlock": {
+     "all_of": [
+      "charisma"
+     ],
+     "any_of": []
+    },
+    "classes.wizard": {
+     "all_of": [
+      "intelligence"
+     ],
+     "any_of": []
+    }
+   },
+   "stated_equals_the_hand_transcribed_rows": true
+  },
+  "malformed_variants": {
+   "fighter_choice_of_one": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.fighter/core_traits: any_of offers at least two abilities; one is all_of",
+     "component classes.fighter/core_traits: any_of offers at least two abilities; one is all_of"
+    ]
+   },
+   "fighter_or_made_and": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/fighter: expected rule classes.fighter/core_traits requires fact family 'class_primary_ability' read from ['5bae2240-b5c8-5e5e-8069-1c077312521f'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.fighter', 'core_traits', '1ff7e3ee2bb91631']: claim for an undeclared element",
+     "fact ['classes.fighter', 'core_traits', '011e09445a9e03df']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "fighter_states_both_fields": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.fighter/core_traits: a primary ability states exactly one of ['any_of', 'all_of'], got ['any_of', 'all_of']",
+     "component classes.fighter/core_traits: a primary ability states exactly one of ['any_of', 'all_of'], got ['any_of', 'all_of']"
+    ]
+   },
+   "monk_and_made_or": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/monk: expected rule classes.monk/core_traits requires fact family 'class_primary_ability' read from ['ffecf855-ed96-5042-8654-49f86f398b6f'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.monk', 'core_traits', 'df520e66abe22ebb']: claim for an undeclared element",
+     "fact ['classes.monk', 'core_traits', '12c4451e185c97df']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "monk_primary_ability_without_its_claim": {
+    "findings": 2,
+    "refused_for": [
+     "review unit classes/monk: expected rule classes.monk/core_traits requires fact family 'class_primary_ability' read from ['ffecf855-ed96-5042-8654-49f86f398b6f'], and the component carries no fact of that family read from there",
+     "fact ['classes.monk', 'core_traits', 'df520e66abe22ebb']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "monk_states_a_second_primary_ability": {
+    "findings": 2,
+    "refused_for": [
+     "record classes.monk: states 2 class_primary_ability facts; a class has at most one"
+    ]
+   },
+   "paladin_charisma_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/paladin: expected rule classes.paladin/core_traits requires fact family 'class_primary_ability' read from ['4186658b-3701-57d4-b064-028906ee7375'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.paladin', 'core_traits', 'd18b862a18ae7ac0']: claim for an undeclared element",
+     "fact ['classes.paladin', 'core_traits', '70149452fb5d6a8e']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "prerequisite_for_no_class": {
+    "findings": 5,
+    "refused_for": [
+     "component character_creation.multiclassing/prerequisites: a multiclass prerequisite applies to the new or the current classes",
+     "component character_creation.multiclassing/prerequisites: a multiclass prerequisite applies to the new or the current classes"
+    ]
+   },
+   "prerequisite_score_0": {
+    "findings": 5,
+    "refused_for": [
+     "component character_creation.multiclassing/prerequisites: minimum_score 0 is below its least source-valid value 1",
+     "component character_creation.multiclassing/prerequisites: minimum_score 0 is below its least source-valid value 1"
+    ]
+   },
+   "prerequisite_score_12": {
+    "findings": 3,
+    "refused_for": [
+     "review unit character-creation-foundations/multiclassing: expected rule character_creation.multiclassing/prerequisites requires fact family 'multiclass_prerequisite' read from ['76fd798c-37a5-5f00-b264-d71be048933c'], and the component carries no fact of that family read from there",
+     "provenance fact['character_creation.multiclassing', 'prerequisites', '838bb0a5fcd89960']: claim for an undeclared element",
+     "fact ['character_creation.multiclassing', 'prerequisites', '7c27259515c8a248']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "prerequisite_stated_a_second_time": {
+    "findings": 2,
+    "refused_for": [
+     "multiclass_prerequisite: stated 2 times (['component character_creation.multiclassing/prerequisites', 'component character_creation.multiclassing/proficiencies']); a release states it at most once"
+    ]
+   },
+   "prerequisite_without_its_claim": {
+    "findings": 2,
+    "refused_for": [
+     "review unit character-creation-foundations/multiclassing: expected rule character_creation.multiclassing/prerequisites requires fact family 'multiclass_prerequisite' read from ['76fd798c-37a5-5f00-b264-d71be048933c'], and the component carries no fact of that family read from there",
+     "fact ['character_creation.multiclassing', 'prerequisites', '838bb0a5fcd89960']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "prerequisites_left_prose_bound_while_holding_the_rule": {
+    "findings": 1,
+    "refused_for": [
+     "component character_creation.multiclassing/prerequisites: prose_bound handling with typed facts"
+    ]
+   },
+   "primary_ability_on_the_multiclassing_record": {
+    "findings": 2,
+    "refused_for": [
+     "component character_creation.multiclassing/prerequisites: class_primary_ability sits only on a class record's core_traits"
+    ]
+   },
+   "ranger_wisdom_twice": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.ranger/core_traits: a primary ability names each ability at most once",
+     "component classes.ranger/core_traits: a primary ability names each ability at most once"
+    ]
+   },
+   "wizard_states_neither_field": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.wizard/core_traits: a primary ability states exactly one of ['any_of', 'all_of'], got []",
+     "component classes.wizard/core_traits: a primary ability states exactly one of ['any_of', 'all_of'], got []"
+    ]
+   }
+  },
+  "own_gate_failures": [],
+  "own_gate_passed": true,
+  "payload_hash": "c0abb944736bbbd5207babe6e74e108018f13a52190632ed0804694a080dc1d0",
+  "preview_reconstruction_clean": true,
+  "preview_refused_against_c14_lifted": true,
+  "projection": "82d3eacc-a0b8-5110-98eb-d747789e942b",
+  "schema_26_declaration": {
+   "every_new_fact_admitted_under_27": true,
+   "every_new_fact_refused_under_26": true,
+   "preview_declared_at_26_first": [
+    "components[2280].facts[1]: declares schema '5d-representation-schema-26', whose closed union has no 'class_primary_ability' family \u2014 that arrived with 5d-representation-schema-27; refusing to read authority the declared contract cannot state",
+    "components[2282].facts[1]: declares schema '5d-representation-schema-26', whose closed union has no 'class_primary_ability' family \u2014 that arrived with 5d-representation-schema-27; refusing to read authority the declared contract cannot state"
+   ],
+   "preview_declared_at_26_violations": 13,
+   "preview_declared_at_27_violations": 0,
+   "schema_27_family_facts": 13
+  },
+  "validate_candidate_findings": []
+ },
+ "older_schemas": {
+  "accepted_proposals_declared_schema": {
+   "character-creation-foundations": "5d-representation-schema-26",
+   "classes": "5d-representation-schema-25"
+  },
+  "anchored_schemas_and_their_lift_paths_to_27": {
+   "5d-representation-schema-15": [
+    "5d-lift-schema-15-to-16",
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27"
+   ],
+   "5d-representation-schema-16": [
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27"
+   ],
+   "5d-representation-schema-19": [
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27"
+   ],
+   "5d-representation-schema-20": [
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27"
+   ],
+   "5d-representation-schema-24": [
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27"
+   ],
+   "5d-representation-schema-25": [
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27"
+   ],
+   "5d-representation-schema-26": [
+    "5d-lift-schema-26-to-27"
+   ]
+  },
+  "c14_as_committed_is_legal_under_26_and_under_27": true,
+  "c14_lift_ids": [
+   "5d-lift-schema-26-to-27"
+  ],
+  "c14_lifted_representation_unchanged": true,
+  "verify_lift": {
+   "from": [
+    "5d-representation-schema-26",
+    "af15dc5908b8ef2c076f4918112f175c067ccfca0264e3bb4617e1e7a2292948"
+   ],
+   "lift_id": "5d-lift-schema-26-to-27",
+   "to": [
+    "5d-representation-schema-27",
+    "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c"
+   ],
+   "verified_collections": [
+    "components",
+    "prose_bindings",
+    "provenance",
+    "records",
+    "references",
+    "relationships"
+   ]
+  }
+ },
+ "oracle_identity": "817e97bfdb3fef1b5f75e162f5a45bb4a015f6235d16583cc5d225c1e45804d6",
+ "pins": {
+  ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+  ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
+  "docs/sources/community/dnd-5e-srd-markdown/character-creation.md": "1c8f477398cc7ca5721542698d67147f303e4dd5a5dacdad7cb7cec1119f7c42",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "review-15d-m1/candidate-c15/c15.json": "658afc8ef8c88f959a6006246c46b8699aabe8264bd02af549ed4788b265c318",
+  "review-15d-m1/recording-c13/recert/behaviour_matrix.py": "7080dd1d569bbbd5e8b4db6aadf35814eeb1a00ddaab46a9371bcdcbbbd94c68",
+  "review-15d-m1/recording-c14/recert/behaviour_matrix.py": "08bdc06acc8a3c5c9013e5e3e5ed4b2a7eb5e1babfa0e59c4837f8e106cc5022",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c14.json": "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e"
+ },
+ "pins_after": true,
+ "preservation": {
+  "acceptance.batches.character-creation-foundations": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.other_batches": 22,
+  "acceptance.batches.other_batches_identical_in_order": true,
+  "acceptance.records.character-creation-foundations": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    152,
+    152
+   ]
+  },
+  "acceptance.records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    1028,
+    1028
+   ]
+  },
+  "acceptance.records.other_batches": 22,
+  "acceptance.records.other_batches_identical_in_order": true,
+  "acceptance.review_unit_records.character-creation-foundations": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    11,
+    11
+   ]
+  },
+  "acceptance.review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    36,
+    36
+   ]
+  },
+  "acceptance.review_unit_records.other_batches": 22,
+  "acceptance.review_unit_records.other_batches_identical_in_order": true,
+  "acceptance.schema_anchors.character-creation-foundations": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.order_is_c14s_with_the_touched_moved_last": true,
+  "acceptance.schema_anchors.other_batches": 22,
+  "acceptance.schema_anchors.other_batches_identical_in_order": true,
+  "acceptance.touched_anchors": [
+   {
+    "batch_id": "classes",
+    "proposal_identity": "a1da46fa68ce12d89bf4cec2e76b3d5c088a0d12e5a971fed78040878c122581",
+    "schema_hash": "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c",
+    "schema_version": "5d-representation-schema-27"
+   },
+   {
+    "batch_id": "character-creation-foundations",
+    "proposal_identity": "af2a47b655c34aca1f916f4626eb5a41dd3a347f42a2a704db89e4f6fd5cfb80",
+    "schema_hash": "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c",
+    "schema_version": "5d-representation-schema-27"
+   }
+  ],
+  "file.acceptance_keys_differing": [
+   "batches",
+   "lifts",
+   "records",
+   "review_unit_records",
+   "schema_anchors"
+  ],
+  "file.components.a_dropped_fact_is_detected": true,
+  "file.components.changed": [
+   "character_creation.multiclassing/prerequisites",
+   "classes.barbarian/core_traits",
+   "classes.bard/core_traits",
+   "classes.cleric/core_traits",
+   "classes.druid/core_traits",
+   "classes.fighter/core_traits",
+   "classes.monk/core_traits",
+   "classes.paladin/core_traits",
+   "classes.ranger/core_traits",
+   "classes.rogue/core_traits",
+   "classes.sorcerer/core_traits",
+   "classes.warlock/core_traits",
+   "classes.wizard/core_traits"
+  ],
+  "file.components.changed_are_exactly_the_candidate_components": true,
+  "file.components.count_before_after": [
+   3956,
+   3956
+  ],
+  "file.components.each_changed_only_by_its_candidate_facts": true,
+  "file.components.facts_before_after": [
+   9279,
+   9292
+  ],
+  "file.components.handling_changes": [
+   [
+    "character_creation.multiclassing/prerequisites",
+    "prose_bound",
+    "mixed"
+   ]
+  ],
+  "file.lift_verified_collections": [
+   "components",
+   "prose_bindings",
+   "provenance",
+   "records",
+   "references",
+   "relationships"
+  ],
+  "file.lifts_are_c14s_plus_exactly_26_to_27": true,
+  "file.obligations.changed_records": [
+   "character_creation.multiclassing",
+   "classes.barbarian",
+   "classes.bard",
+   "classes.cleric",
+   "classes.druid",
+   "classes.fighter",
+   "classes.monk",
+   "classes.paladin",
+   "classes.ranger",
+   "classes.rogue",
+   "classes.sorcerer",
+   "classes.warlock",
+   "classes.wizard"
+  ],
+  "file.obligations.each_gains_only_its_new_family": true,
+  "file.obligations.prerequisites_still_listed_with_the_prose": true,
+  "file.provenance.added": 13,
+  "file.provenance.added_is_one_contextual_claim_per_candidate_fact": true,
+  "file.provenance.count_before_after": [
+   52027,
+   52040
+  ],
+  "file.provenance.removed": 0,
+  "file.reference_resolutions.identical": true,
+  "file.representation_keys_differing": [
+   "components",
+   "provenance"
+  ],
+  "file.representation_schema": {
+   "hash": "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c",
+   "version": "5d-representation-schema-27"
+  },
+  "file.representation_schema_is_schema_27": true,
+  "file.review_units.changed": [
+   "character-creation-foundations/multiclassing",
+   "classes/barbarian",
+   "classes/bard",
+   "classes/cleric",
+   "classes/druid",
+   "classes/fighter",
+   "classes/monk",
+   "classes/paladin",
+   "classes/ranger",
+   "classes/rogue",
+   "classes/sorcerer",
+   "classes/warlock",
+   "classes/wizard"
+  ],
+  "file.review_units.changed_only_by_added_rules": true,
+  "file.review_units.rules_added": 13,
+  "file.review_units.rules_added_are_one_per_component_family_and_span": true,
+  "file.spans.identical": true,
+  "file.top_level_keys_differing": [
+   "acceptance",
+   "obligations",
+   "representation",
+   "representation_schema",
+   "review_units"
+  ],
+  "named.entry_grant_claims_identical": true,
+  "named.entry_grant_components_identical": true,
+  "named.entry_grant_facts": true,
+  "named.unmoved_families_identical": true,
+  "named.unmoved_family_counts": {
+   "ability_score_requirement": 2,
+   "feat_prerequisite": 13,
+   "hit_point_die": 12,
+   "multiclass_hit_points": 1,
+   "multiclass_proficiency_grant": 12,
+   "multiclass_skill_proficiency_choice": 12,
+   "saving_throw_proficiency_grant": 14
+  },
+  "representation.components.removed_added": [
+   13,
+   13
+  ],
+  "representation.new_family_facts_after": {
+   "class_primary_ability": 12,
+   "multiclass_prerequisite": 1
+  },
+  "representation.new_family_facts_before": 0,
+  "representation.new_family_facts_equal_the_candidate": true,
+  "representation.prose_bindings.removed_added": [
+   0,
+   0
+  ],
+  "representation.provenance.removed_added": [
+   0,
+   13
+  ],
+  "representation.records.removed_added": [
+   0,
+   0
+  ],
+  "representation.references.removed_added": [
+   0,
+   0
+  ],
+  "representation.relationships.removed_added": [
+   0,
+   0
+  ]
+ },
+ "preview_bytes": 45603498,
+ "preview_file": "srd-5-2-1-corpus-8781d4e0-a3b-c15-PREVIEW.json",
+ "preview_sha256": "831dd70cc27987657bcfce01f020bf5851d2e360bfeecdf385a50eb0a8abdeb1",
+ "private_inputs": {
+  "accepted_proposals": {
+   "character-creation-foundations": {
+    "declared_schema": "5d-representation-schema-26",
+    "file": "character-creation-foundations-C14-PROPOSAL.json (the C14 packet's rendered output)",
+    "proposal_identity": "019b80189ee7784ab3b4e8f23ba74a55ff4a9c57ca265261911a249849810a9e",
+    "rendered_sha256": "57d5c7a396780a8aa5176bf71126f8a9dde3b6af7701946452027f27580a1191"
+   },
+   "classes": {
+    "declared_schema": "5d-representation-schema-25",
+    "file": "classes-C13-PROPOSAL.json (the C13 packet's rendered output)",
+    "proposal_identity": "8755d637d7cd3faae5c6e09d642b4b3e22f0e70c07c73fc4026b500a3ea3225b",
+    "rendered_sha256": "99c619833937c0d871bead3668ee2c6646785945147099477e3bcc0b702baff8"
+   }
+  },
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
+ },
+ "replay_control": {
+  "c14_lifted_oracle_identity": "2ff1db5cc007029f4d1727c4938b0dcbe3fdeff31d20071907efcf21eaafe4cb",
+  "everything_outside_acceptance_equals_c14_lifted": true,
+  "lifts": [
+   "5d-lift-schema-25-to-26",
+   "5d-lift-schema-26-to-27"
+  ],
+  "oracle_identity_equals_c14_lifted": true,
+  "replayed_oracle_identity": "2ff1db5cc007029f4d1727c4938b0dcbe3fdeff31d20071907efcf21eaafe4cb",
+  "representation_equals_recorded_c14": true
+ },
+ "reused_c14_matrix_sha256": "08bdc06acc8a3c5c9013e5e3e5ed4b2a7eb5e1babfa0e59c4837f8e106cc5022",
+ "schema": [
+  "5d-representation-schema-27",
+  "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c"
+ ],
+ "selection": {
+  "c14": {
+   "certify": {
+    "begin_turn": "certified",
+    "close_door": "certified",
+    "contest": "missing_authority",
+    "creature_attack": "certified",
+    "creature_move": "certified",
+    "creature_save_effect": "certified",
+    "creature_species": "certified",
+    "death_saving_throw": "certified",
+    "decline_reaction": "certified",
+    "difficulty_check": "certified",
+    "end_encounter": "certified",
+    "end_turn": "certified",
+    "fixed_dc_check": "certified",
+    "initiative": "certified",
+    "join_encounter": "certified",
+    "knockout_recovery": "certified",
+    "leave_encounter": "certified",
+    "ready": "certified",
+    "stabilize": "certified",
+    "stable_recovery": "certified",
+    "start_encounter": "certified",
+    "tool_check": "certified",
+    "weapon_attack": "certified"
+   },
+   "equals_certified_release": true,
+   "projection": "0c04114b-1e10-5eca-807c-176a5e0c124a"
+  },
+  "c14_is_the_only_unsuperseded_claimant": true,
+  "c14_not_superseded": true,
+  "certified_release": [
+   "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+   "5.2.1-corpus.8781d4e0-a3b",
+   "0c04114b-1e10-5eca-807c-176a5e0c124a"
+  ],
+  "fingerprints_moved": [],
+  "governing_components": {
+   "begin_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "close_door": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "contest": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_move": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_save_effect": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_species": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "death_saving_throw": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "decline_reaction": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "difficulty_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "fixed_dc_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "initiative": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "join_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "knockout_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "leave_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "ready": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stabilize": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stable_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "start_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "tool_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "weapon_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   }
+  },
+  "governing_sets_moved": [],
+  "preview": {
+   "certify": {
+    "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
+    "contest": "incompatible_certification",
+    "creature_attack": "incompatible_certification",
+    "creature_move": "incompatible_certification",
+    "creature_save_effect": "incompatible_certification",
+    "creature_species": "incompatible_certification",
+    "death_saving_throw": "incompatible_certification",
+    "decline_reaction": "incompatible_certification",
+    "difficulty_check": "incompatible_certification",
+    "end_encounter": "incompatible_certification",
+    "end_turn": "incompatible_certification",
+    "fixed_dc_check": "incompatible_certification",
+    "initiative": "incompatible_certification",
+    "join_encounter": "incompatible_certification",
+    "knockout_recovery": "incompatible_certification",
+    "leave_encounter": "incompatible_certification",
+    "ready": "incompatible_certification",
+    "stabilize": "incompatible_certification",
+    "stable_recovery": "incompatible_certification",
+    "start_encounter": "incompatible_certification",
+    "tool_check": "incompatible_certification",
+    "weapon_attack": "incompatible_certification"
+   },
+   "equals_certified_release": false,
+   "projection": "82d3eacc-a0b8-5110-98eb-d747789e942b"
+  },
+  "preview_not_in_committed_oracles": true,
+  "readers": {
+   "components_compared": 150,
+   "every_other_fact_on_the_touched_records_identical": true,
+   "hit_point_cases": 27,
+   "hit_point_cases_identical": true,
+   "hit_point_rules_equal": true
+  },
+  "records_with_changed_components": [
+   "character_creation.multiclassing",
+   "classes.barbarian",
+   "classes.bard",
+   "classes.cleric",
+   "classes.druid",
+   "classes.fighter",
+   "classes.monk",
+   "classes.paladin",
+   "classes.ranger",
+   "classes.rogue",
+   "classes.sorcerer",
+   "classes.warlock",
+   "classes.wizard"
+  ],
+  "selected_declares_schema_26_under_the_schema_27_build": true,
+  "selected_is_recorded_c14_byte_for_byte": true,
+  "selected_oracle_identity": "a05cedfb07604c3c728503ffa3dab04a7f555c3f50720e2e92602608df9a3210",
+  "selector_files_sha256": {
+   "MANIFEST.in": "d21a17c80ebeaafc16581eb743c586b7ac97ce57b7765e9a821e99e1803ec13f",
+   "pyproject.toml": "46c97a1f158e1298830ea8b6fdc77bbed2f1eb46e82d7caa07056baf02eec646",
+   "src/afterworlds/ingestion/mechanical/oracle.py": "b62cdd368cdf3d98cfae95c66428bb8e65a3b6a00b4917cb1e0bfff916182aed",
+   "src/afterworlds/pipeline/rpg/capability.py": "272cb9efabcc37e14d697d9fe315531c9da654a0c07940b9c465fe693ca794bf"
+  }
+ },
+ "selector_files_unchanged_by_run": true,
+ "simulated_evidence": {
+  "accepted_at": "2026-12-08T00:00:00Z",
+  "reviewer": "SIMULATION - not an Owner approval",
+  "rule": "SIMULATION ONLY - CRD Issue 15d C15 native preview; not an Owner acceptance or authorization"
+ },
+ "sweep": {
+  "class_overview_agrees_with_the_hand_transcribed_rows": true,
+  "class_overview_cells": 12,
+  "every_primary_ability_line_is_typed_or_left_prose": true,
+  "every_score_13_clause_is_the_rule_or_already_typed_elsewhere": true,
+  "primary_ability_lines": 17,
+  "primary_ability_rows_equal_the_candidates": true,
+  "primary_ability_rows_printed": 12,
+  "score_13_clauses": [
+   "character-creation.md:891",
+   "equipment.md:74",
+   "feats.md:71"
+  ]
+ },
+ "touched_batches": [
+  "classes",
+  "character-creation-foundations"
+ ]
+}

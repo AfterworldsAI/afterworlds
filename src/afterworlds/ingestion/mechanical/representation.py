@@ -3541,6 +3541,12 @@ class FactFamily(StrEnum):
     #: Advancement table: a level, the XP total that reaches it, and that
     #: level's Proficiency Bonus.
     CHARACTER_ADVANCEMENT_ROW = "character_advancement_row"
+    #: Schema 27, CRD Issue 15d C15. A class's printed Primary Ability: one
+    #: ability, a choice of abilities ("or") or several together ("and").
+    CLASS_PRIMARY_ABILITY = "class_primary_ability"
+    #: Schema 27, CRD Issue 15d C15. The score a multiclass entry requires in
+    #: the primary ability of the new class and of the current classes.
+    MULTICLASS_PREREQUISITE = "multiclass_prerequisite"
 
 
 # ---------------------------------------------------------------------------
@@ -7288,6 +7294,58 @@ class CharacterAdvancementRowFact:
     proficiency_bonus: int
 
 
+@dataclass(frozen=True, kw_only=True)
+class ClassPrimaryAbilityFact:
+    """Schema 27 (CRD Issue 15d C15): the Primary Ability row of a class's
+    Core Traits table (``classes.md``), as printed.
+
+    The source prints three shapes, and each keeps its connective: one
+    ability (*"Strength"*), a choice (*"Strength or Dexterity"*: ``any_of``)
+    and a conjunction (*"Dexterity and Wisdom"*: ``all_of``). Exactly one of
+    the two is stated. A single ability is ``all_of`` with one member, so
+    every printed row has one canonical form, and ``any_of`` always offers at
+    least two. Members keep the printed order.
+
+    **What this deliberately does not state.** What a primary ability is used
+    for. The multiclass entry rule reads it
+    (:class:`MulticlassPrerequisiteFact`); character-creation advice that
+    mentions it stays prose. That a class states it at most once and only on
+    its ``core_traits`` is relational and checked by the representation
+    validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CLASS_PRIMARY_ABILITY
+
+    any_of: tuple[AbilityScore, ...]
+    all_of: tuple[AbilityScore, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class MulticlassPrerequisiteFact:
+    """Schema 27 (CRD Issue 15d C15): Multiclassing > Prerequisites
+    (``character-creation.md``:891). *"To qualify for a new class, you must
+    have a score of at least 13 in the primary ability of the new class and
+    your current classes."*
+
+    ``minimum_score`` is the printed least score. ``of_new_class`` and
+    ``of_current_classes`` say whose primary ability it applies to; the source
+    names both. How each class's requirement is met follows that class's own
+    :class:`ClassPrimaryAbilityFact`, which keeps its printed "or" and "and".
+
+    **What this deliberately does not state.** Any prerequisite for a level
+    in a class the character already has, or for the initial class: the rule
+    is stated for qualifying for a new class only. Which class to take is the
+    player's choice. That a release states this rule at most once is
+    relational and checked by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.MULTICLASS_PREREQUISITE
+
+    minimum_score: int
+    of_new_class: bool
+    of_current_classes: bool
+
+
 @dataclass(frozen=True)
 class EffectTerminationFact:
     """The effect this component is about stops.
@@ -8463,6 +8521,8 @@ MechanicalFact = (
     | HitPointMaximumIncreaseFact
     | MulticlassHitPointsFact
     | CharacterAdvancementRowFact
+    | ClassPrimaryAbilityFact
+    | MulticlassPrerequisiteFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -12908,6 +12968,8 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
         "experience_points": 0,
         "proficiency_bonus": 1,
     },
+    # Schema 27 (CRD Issue 15d C15): a printed least ability score.
+    MulticlassPrerequisiteFact: {"minimum_score": 1},
 }
 
 
@@ -13257,6 +13319,24 @@ def _rule_hit_point_maximum_increase(fact: HitPointMaximumIncreaseFact) -> list[
     return findings
 
 
+def _rule_class_primary_ability(fact: ClassPrimaryAbilityFact) -> list[str]:
+    findings = _exactly_one(
+        ("any_of", "all_of"), (fact.any_of, fact.all_of), "a primary ability"
+    )
+    if len(fact.any_of) == 1:
+        findings.append("any_of offers at least two abilities; one is all_of")
+    stated = (*fact.any_of, *fact.all_of)
+    if len(set(stated)) != len(stated):
+        findings.append("a primary ability names each ability at most once")
+    return findings
+
+
+def _rule_multiclass_prerequisite(fact: MulticlassPrerequisiteFact) -> list[str]:
+    if not (fact.of_new_class or fact.of_current_classes):
+        return ["a multiclass prerequisite applies to the new or the current classes"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -13277,6 +13357,9 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATED_CREATURE_TURN: _rule_created_creature_turn,
     # Schema 25 (CRD Issue 15d C13), likewise.
     FactFamily.HIT_POINT_MAXIMUM_INCREASE: _rule_hit_point_maximum_increase,
+    # Schema 27 (CRD Issue 15d C15), likewise.
+    FactFamily.CLASS_PRIMARY_ABILITY: _rule_class_primary_ability,
+    FactFamily.MULTICLASS_PREREQUISITE: _rule_multiclass_prerequisite,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -13436,6 +13519,24 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_26_FACT_CLASSES}
+)
+
+#: The two families schema 27 admitted (CRD Issue 15d C15), on the same terms.
+_SCHEMA_27_FACT_CLASSES: tuple[type[Any], ...] = (
+    ClassPrimaryAbilityFact,
+    MulticlassPrerequisiteFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_27_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_27_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_27_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -13711,7 +13812,14 @@ assert (
 #: vocabulary, no field on any accepted family and no component key, so every
 #: accepted fact key and provenance coordinate has the same canonical form
 #: under 25 and 26.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-26"
+#:
+#: Version ``27`` admits two fact families for multiclass entry (CRD Issue 15d
+#: C15): :class:`ClassPrimaryAbilityFact`, a class's printed Primary Ability
+#: with its "or" or "and", and :class:`MulticlassPrerequisiteFact`, the score
+#: entry requires. No vocabulary, no field on any accepted family and no
+#: component key, so every accepted fact key and provenance coordinate has the
+#: same canonical form under 26 and 27.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-27"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -14366,6 +14474,11 @@ def _introductions() -> tuple[_Introduction, ...]:
     rows.extend(
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_26)
         for family in _SCHEMA_26_FAMILIES
+    )
+    # Schema 27 adds two families and no vocabulary.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_27)
+        for family in _SCHEMA_27_FAMILIES
     )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
@@ -15334,6 +15447,13 @@ _SCHEMA_26_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_26_FACT_CLASSES
 )
 
+SCHEMA_27 = "5d-representation-schema-27"
+
+#: The two families schema 27 admitted, CRD Issue 15d C15. No vocabulary.
+_SCHEMA_27_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_27_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -15420,6 +15540,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_24_FAMILIES, SCHEMA_24),
     (_SCHEMA_25_FAMILIES, SCHEMA_25),
     (_SCHEMA_26_FAMILIES, SCHEMA_26),
+    (_SCHEMA_27_FAMILIES, SCHEMA_27),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -15836,6 +15957,34 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_24,
             SCHEMA_25,
             SCHEMA_26,
+        }
+    ),
+    SCHEMA_27: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
         }
     ),
 }

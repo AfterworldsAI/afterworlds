@@ -1,0 +1,275 @@
+{
+ "bindings": {
+  "c14": "0c04114b-1e10-5eca-807c-176a5e0c124a",
+  "c15": "82d3eacc-a0b8-5110-98eb-d747789e942b"
+ },
+ "components_compared": 150,
+ "every_other_fact_on_the_touched_records_identical": true,
+ "hit_point_rules_equal": true,
+ "new_family_facts": {
+  "c14": {},
+  "c15": {
+   "character_creation.multiclassing/prerequisites": [
+    "{\"family\": \"multiclass_prerequisite\", \"minimum_score\": 13, \"of_current_classes\": true, \"of_new_class\": true}"
+   ],
+   "classes.barbarian/core_traits": [
+    "{\"all_of\": [\"strength\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.bard/core_traits": [
+    "{\"all_of\": [\"charisma\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.cleric/core_traits": [
+    "{\"all_of\": [\"wisdom\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.druid/core_traits": [
+    "{\"all_of\": [\"wisdom\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.fighter/core_traits": [
+    "{\"all_of\": [], \"any_of\": [\"strength\", \"dexterity\"], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.monk/core_traits": [
+    "{\"all_of\": [\"dexterity\", \"wisdom\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.paladin/core_traits": [
+    "{\"all_of\": [\"strength\", \"charisma\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.ranger/core_traits": [
+    "{\"all_of\": [\"dexterity\", \"wisdom\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.rogue/core_traits": [
+    "{\"all_of\": [\"dexterity\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.sorcerer/core_traits": [
+    "{\"all_of\": [\"charisma\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.warlock/core_traits": [
+    "{\"all_of\": [\"charisma\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ],
+   "classes.wizard/core_traits": [
+    "{\"all_of\": [\"intelligence\"], \"any_of\": [], \"family\": \"class_primary_ability\"}"
+   ]
+  }
+ },
+ "new_family_facts_equal_the_approved_packet": true,
+ "revision_of_fighter_1_maximum_11": {
+  "advance.fighter_1_to_2_fixed.invented_maximum_30": {
+   "c14": [
+    "inconsistent hit_points.maximum (record 18)"
+   ],
+   "c15": [
+    "inconsistent hit_points.maximum (record 18)"
+   ]
+  },
+  "advance.fighter_1_to_2_fixed.maximum_18": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "repair.maximum_changed_to_99": {
+   "c14": [
+    "inconsistent hit_points.maximum (record 11)"
+   ],
+   "c15": [
+    "inconsistent hit_points.maximum (record 11)"
+   ]
+  },
+  "unrelated.heroic_inspiration": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  }
+ },
+ "sheet": {
+  "draconic_resilience.sorcerer_1.maximum_7": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_2.maximum_12": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_2_fighter_3.maximum_33": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_3.maximum_20": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_3.omitted_maximum_17": {
+   "c14": [
+    "inconsistent hit_points.maximum (record 20)"
+   ],
+   "c15": [
+    "inconsistent hit_points.maximum (record 20)"
+   ]
+  },
+  "draconic_resilience.sorcerer_3_fighter_2_sorcerer_4.maximum_40": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_4.maximum_26": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_5.maximum_32": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "draconic_resilience.sorcerer_6.maximum_38": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "dwarven_toughness.fighter_1.maximum_12": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "dwarven_toughness.fighter_1.omitted_maximum_11": {
+   "c14": [
+    "inconsistent hit_points.maximum (record 12)"
+   ],
+   "c15": [
+    "inconsistent hit_points.maximum (record 12)"
+   ]
+  },
+  "dwarven_toughness.level_5_mixed.maximum_40": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "fighter_1.invented_maximum_99": {
+   "c14": [
+    "inconsistent hit_points.maximum (record 11)"
+   ],
+   "c15": [
+    "inconsistent hit_points.maximum (record 11)"
+   ]
+  },
+  "fighter_1.maximum_11": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "fighter_1.no_evidence": {
+   "c14": [
+    "missing_state hit_point_gains"
+   ],
+   "c15": [
+    "missing_state hit_point_gains"
+   ]
+  },
+  "fighter_2.rolled_11_on_a_d10": {
+   "c14": [
+    "bound_exceeded hit_point_gains[1]"
+   ],
+   "c15": [
+    "bound_exceeded hit_point_gains[1]"
+   ]
+  },
+  "fighter_3.rolled_7_then_fixed.maximum_26": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "floor.fixed_4_modifier_-4.maximum_2": {
+   "c14": [
+    "inconsistent hit_points.maximum (record 3)"
+   ],
+   "c15": [
+    "inconsistent hit_points.maximum (record 3)"
+   ]
+  },
+  "floor.fixed_4_modifier_-4.maximum_3": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "floor.rolled_1_modifier_-4.maximum_2": {
+   "c14": [
+    "inconsistent hit_points.maximum (record 3)"
+   ],
+   "c15": [
+    "inconsistent hit_points.maximum (record 3)"
+   ]
+  },
+  "floor.rolled_1_modifier_-4.maximum_3": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "multiclass.fighter_1_wizard_1.maximum_16": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  },
+  "multiclass.wizard_1_fighter_1.maximum_14": {
+   "c14": [
+    "legal"
+   ],
+   "c15": [
+    "legal"
+   ]
+  }
+ },
+ "src_modules_outside_ingestion_naming_the_new_fact_types": []
+}

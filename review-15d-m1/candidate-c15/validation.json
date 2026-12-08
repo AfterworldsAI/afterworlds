@@ -1,0 +1,37 @@
+{
+ "anchored_successor_is_the_pinned_c14": true,
+ "class_overview_agrees_with_every_core_traits_row": true,
+ "counts": {
+  "class_overview_cells": 12,
+  "left_prose_bound_lines": 16,
+  "primary_ability_lines": 17,
+  "score_13_clause_lines": [
+   "character-creation.md:891",
+   "equipment.md:74",
+   "feats.md:71"
+  ]
+ },
+ "every_class_typed_once": true,
+ "every_primary_ability_line_is_typed_or_left_prose": true,
+ "every_score_13_clause_is_typed_or_already_typed_elsewhere": true,
+ "fighter_is_a_choice_monk_ranger_paladin_are_conjunctions": true,
+ "pin:docs/sources/community/dnd-5e-srd-markdown/character-creation.md": true,
+ "pin:docs/sources/community/dnd-5e-srd-markdown/classes.md": true,
+ "pin:src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c14.json": true,
+ "primary_ability:Barbarian": true,
+ "primary_ability:Bard": true,
+ "primary_ability:Cleric": true,
+ "primary_ability:Druid": true,
+ "primary_ability:Fighter": true,
+ "primary_ability:Monk": true,
+ "primary_ability:Paladin": true,
+ "primary_ability:Ranger": true,
+ "primary_ability:Rogue": true,
+ "primary_ability:Sorcerer": true,
+ "primary_ability:Warlock": true,
+ "primary_ability:Wizard": true,
+ "rule_quotes_its_line_and_its_numbers_reread": true,
+ "the_example_agrees": true,
+ "the_source_prints_twelve_core_traits_tables": true,
+ "twelve_primary_abilities_and_one_rule": true
+}

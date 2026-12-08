@@ -290,12 +290,12 @@ def test_the_retired_release_has_no_artifact_and_is_refused() -> None:
     Step 5 of the Recorded Owner Decision of 21 September 2026; Git history
     retains it. Resolution must still refuse the release as quarantined rather
     than report it absent, because ``None`` is a releasable answer. Beside the
-    current accepted authority (the CRD Issue 15d C14 successor), the
-    directory holds the two superseded intermediates and the release's ten
+    current accepted authority (the CRD Issue 15d C15 successor), the
+    directory holds the two superseded intermediates and the release's eleven
     earlier artifacts (the original, the CRD Issue 2b G1 successor, the CRD
     Issue 15c native C5 successor, its C7 and C8 successors, the CRD Issue 15b
-    C9 successor, the #211 C10 successor and the CRD Issue 15d M1 C11, C12 and
-    C13 successors),
+    C9 successor, the #211 C10 successor and the CRD Issue 15d M1 C11, C12, C13
+    and C14 successors),
     each superseded by digest, kept for test and replay evidence.
     """
     assert sorted(p.name for p in COMMITTED_ORACLE_DIR.glob("*.json")) == [
@@ -310,6 +310,7 @@ def test_the_retired_release_has_no_artifact_and_is_refused() -> None:
         "srd-5-2-1-corpus-8781d4e0-a3b-c12.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-c13.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-c14.json",
+        "srd-5-2-1-corpus-8781d4e0-a3b-c15.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-g1.json",
         "srd-5-2-1-corpus-8781d4e0-a3b.json",
     ]

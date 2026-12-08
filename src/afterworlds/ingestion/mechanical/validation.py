@@ -46,6 +46,7 @@ from afterworlds.ingestion.mechanical.representation import (
     AmmunitionSupplyFact,
     CharacterAdvancementRowFact,
     ClassHitPointsFact,
+    ClassPrimaryAbilityFact,
     ComponentDraft,
     CreatedCreatureTurnFact,
     CreatureInitiativeFact,
@@ -58,6 +59,7 @@ from afterworlds.ingestion.mechanical.representation import (
     HitPointMaximumIncreaseFact,
     LevelHitPointGainFact,
     MulticlassHitPointsFact,
+    MulticlassPrerequisiteFact,
     ProseBindingDraft,
     ProvenanceRole,
     ProvenanceTargetKind,
@@ -1391,6 +1393,51 @@ def _validate_character_advancement_rows(draft: RepresentationDraft) -> list[str
     ]
 
 
+def _validate_multiclass_entry(draft: RepresentationDraft) -> list[str]:
+    """Schema 27 (CRD Issue 15d C15). ``class_primary_ability`` sits on a
+    ``class`` record's ``core_traits``, at most once per class;
+    ``multiclass_prerequisite`` is stated at most once in a release. Only
+    structurally admitted facts are read. That every class states its primary
+    ability is content, proven per release."""
+    kinds = {r.semantic_key: r.kind for r in draft.records}
+    findings: list[str] = []
+    abilities: dict[str, int] = {}
+    rules: list[str] = []
+    for component in draft.components:
+        where = f"component {component.record_key}/{component.semantic_key}"
+        for fact in (
+            *component.facts,
+            *(f for o in component.options for f in o.facts),
+        ):
+            if fact_invariant_violations(fact):
+                continue  # its own refusal is the finding
+            if type(fact) is ClassPrimaryAbilityFact:
+                key = component.record_key
+                abilities[key] = abilities.get(key, 0) + 1
+                if (
+                    kinds.get(key) is not RecordKind.CLASS
+                    or component.semantic_key != _CORE_TRAITS
+                ):
+                    findings.append(
+                        f"{where}: class_primary_ability sits only on a class "
+                        f"record's {_CORE_TRAITS}"
+                    )
+            elif type(fact) is MulticlassPrerequisiteFact:
+                rules.append(where)
+    findings.extend(
+        f"record {key}: states {n} class_primary_ability facts; a class has at "
+        "most one"
+        for key, n in sorted(abilities.items())
+        if n > 1
+    )
+    if len(rules) > 1:
+        findings.append(
+            f"multiclass_prerequisite: stated {len(rules)} times ({sorted(rules)}); "
+            "a release states it at most once"
+        )
+    return findings
+
+
 def validate_representation(
     draft: RepresentationDraft,
     ledger: ClassificationLedger,
@@ -1427,4 +1474,5 @@ def validate_representation(
     findings.extend(_validate_created_creature_turns(draft))
     findings.extend(_validate_hit_point_rules(draft))
     findings.extend(_validate_character_advancement_rows(draft))
+    findings.extend(_validate_multiclass_entry(draft))
     return tuple(findings)

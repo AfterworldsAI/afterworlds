@@ -17,7 +17,7 @@ from afterworlds.pipeline.rpg.movement import MovementRules, load_rules
 ORACLE = (
     Path(__file__).resolve().parents[3]
     / "src/afterworlds/ingestion/mechanical/oracles"
-    / "srd-5-2-1-corpus-8781d4e0-a3b-c14.json"
+    / "srd-5-2-1-corpus-8781d4e0-a3b-c15.json"
 )
 PROSE_DIR = (
     Path(__file__).resolve().parents[3] / "docs/sources/community/dnd-5e-srd-markdown"
