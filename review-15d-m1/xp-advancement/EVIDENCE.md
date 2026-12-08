@@ -171,3 +171,26 @@ full suite with coverage, `mypy src/` (no `src` change), `pip-audit`,
 session), run with `-o pythonpath="src . venv/Lib/site-packages"`, not
 through `scripts/run_focused_tests.py`. The `bounded_d20` run predates the
 final assertion edits, which touched only the new file.
+
+## Admitted cells and gained features in play (on `1f9eb87d`, 8 December 2026)
+
+`origin/main` is `78b6bf5e` (the PR #241 merge); its tree equals
+`d30c8fa2`, already merged here, so `git diff d30c8fa2 78b6bf5e` is empty.
+A `git merge origin/main` was not permitted in this session.
+
+Added to `test_sheet_advancement.py`, no production change:
+`test_every_admitted_cell_gains_a_valid_sheet` (Barbarian 2, Fighter 2 and
+5, Rogue 2 and 5 on the bound package) and
+`test_a_gained_level_brings_its_features_guards_into_play` (a Fighter's
+check and a Barbarian's Dexterity save work at level 1 and are refused,
+typed, after the gain, by Tactical Mind and Danger Sense). The other
+features' effect is read from code and recorded in the design doc, "What
+the gained features do in play".
+
+| Check | Result |
+|---|---|
+| `pytest --no-cov tests/services/dnd5e_state/test_sheet_advancement.py` | 35 passed |
+| `black --check`, `ruff check` on that file | clean |
+
+Same environment caveats (rtk-summarised Bash runs, `-o pythonpath`). Not
+run: the full suite with coverage, `pip-audit`, `detect-secrets`, frontend.
