@@ -1112,6 +1112,7 @@ def test_an_award_adds_to_the_total_once_per_turn(
                 "amount": 300,
                 "reason": "Drove off the ghouls",
                 "decided": "gamemaster",
+                "basis": "challenge",
                 "experience_points_before": 0,
                 "experience_points_after": 300,
             },

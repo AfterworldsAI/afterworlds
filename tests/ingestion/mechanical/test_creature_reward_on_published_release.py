@@ -19,7 +19,6 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-import sqlalchemy as sa
 
 from afterworlds.api.fake_pipeline import FakeProviderAdapter
 from afterworlds.api.pipeline_wiring import build_orchestrator

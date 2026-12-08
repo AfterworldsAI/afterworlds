@@ -380,3 +380,45 @@ Not run:
 * frontend checks;
 * `tests/pipeline/rpg` as a whole;
 * Graphify.
+
+## Solo creature reward on C16 (`crd-15d/solo-creature-xp`, on `f48b5f32`, 8 December 2026)
+
+What was built is in the architecture doc, under "The award" and "Unsupported
+legal cases". In brief, the GameMaster's `creatures` award names one creature
+and carries no amount. It pays the Wolf's bound printed 50 once. This happens
+only when the lone character's own delivered, visible weapon attack set that
+creature dead. That attack is a direct audit row, or a record in a completed
+sequence, on a roll or a decision. The award is recorded in
+`rpg_creature_rewards` (migration `0058`), in the same transaction as the
+award. Everything else is refused in one fixed text, and the reason is logged.
+
+| Check | Result |
+|---|---|
+| `test_creature_reward_on_published_release.py` (production orchestrator, published C16 release) | 13 passed |
+| Award turn, published-release XP, sheet advancement, correction cost, migrations 0057/0058, action-resolution head, disposal registry, remote isolation | 139 passed |
+| `tests/api/test_pipeline_wiring.py`, `test_rpg_sheet_routes.py` | 10 passed |
+| `tests/services/dnd5e_state` | 360 passed, 2 failed (`test_lease_recovery.py`, see below) |
+| `tests/operations`, `tests/pipeline/rpg`, `tests/persistence` and others | 1883 passed, 6 failed (`test_compaction.py`, see below) |
+| `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` | clean, clean, no issues |
+
+The 8 failures all start a child Python process. The ini `pythonpath`
+setting is not passed to that child, so it imports another checkout's
+`afterworlds`. None of the failing files touches this change. They were not
+re-run on the parent commit.
+
+Environment: the shared Python 3.12, with
+`-o pythonpath="src . <15d-xp-advancement venv site-packages>"`. Before
+that path was added, `tests/api` could not import `httpx2`.
+
+Not exercised:
+
+* a creature that prints 0 XP;
+* a template digest changed after the defeat;
+* a kill in a sequence that is checkpointed but not completed (held);
+* a true two-character story (only a sheet that is not the story's only
+  character was refused, at the reader);
+* an HTTP-route witness of the payment (the product path ran through
+  `build_orchestrator`).
+
+Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
+frontend checks, Graphify (refresh denied in this session).
