@@ -3537,6 +3537,10 @@ class FactFamily(StrEnum):
     HIT_POINT_MAXIMUM_INCREASE = "hit_point_maximum_increase"
     #: Schema 25, CRD Issue 15d C13. When a class's level 1 amount is gained.
     MULTICLASS_HIT_POINTS = "multiclass_hit_points"
+    #: Schema 26, CRD Issue 15d C14. One printed row of the Character
+    #: Advancement table: a level, the XP total that reaches it, and that
+    #: level's Proficiency Bonus.
+    CHARACTER_ADVANCEMENT_ROW = "character_advancement_row"
 
 
 # ---------------------------------------------------------------------------
@@ -7252,6 +7256,38 @@ class MulticlassHitPointsFact:
     level_1_hit_points_at_character_level: int
 
 
+@dataclass(frozen=True, kw_only=True)
+class CharacterAdvancementRowFact:
+    """Schema 26 (CRD Issue 15d C14): one printed row of the Character
+    Advancement table (``character-creation.md``:655).
+
+    ``level`` is the character's level: the table's own column, which the
+    Multiclassing section reads as total character level. ``experience_points``
+    is the printed Experience Points cell, and it is a threshold: *"When your
+    XP total equals or exceeds a number in the Experience Points column, you
+    reach the corresponding level."* ``proficiency_bonus`` is the printed
+    bonus *"for a character of that level"*.
+
+    One fact per printed row, all three cells together, because the source
+    prints them as one row. Neither accepted neighbour can state it:
+    :class:`ProficiencyBonusBandFact` is a band of the *Level or CR* table and
+    has no Experience Points, and :class:`ProgressionEntryFact` states an
+    entitlement, which a threshold is not.
+
+    **What this deliberately does not state.** Who awards Experience Points,
+    how many, or when: the glossary gives that to the Game Master and it stays
+    prose. Nothing here grants XP or a level. That a level is stated at most
+    once is relational and checked by the representation validator; that the
+    rows are levels 1 to 20 is content, proven per release.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CHARACTER_ADVANCEMENT_ROW
+
+    level: int
+    experience_points: int
+    proficiency_bonus: int
+
+
 @dataclass(frozen=True)
 class EffectTerminationFact:
     """The effect this component is about stops.
@@ -8426,6 +8462,7 @@ MechanicalFact = (
     | LevelHitPointGainFact
     | HitPointMaximumIncreaseFact
     | MulticlassHitPointsFact
+    | CharacterAdvancementRowFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -12864,6 +12901,13 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     LevelHitPointGainFact: {"minimum_total": 1},
     HitPointMaximumIncreaseFact: {"amount": 1},
     MulticlassHitPointsFact: {"level_1_hit_points_at_character_level": 1},
+    # Schema 26 (CRD Issue 15d C14): a printed level, its XP threshold (the
+    # level 1 row prints 0) and its Proficiency Bonus.
+    CharacterAdvancementRowFact: {
+        "level": 1,
+        "experience_points": 0,
+        "proficiency_bonus": 1,
+    },
 }
 
 
@@ -13379,6 +13423,21 @@ _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_25_FACT_CLASSES}
 )
 
+#: The family schema 26 admitted (CRD Issue 15d C14), on the same terms.
+_SCHEMA_26_FACT_CLASSES: tuple[type[Any], ...] = (CharacterAdvancementRowFact,)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_26_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_26_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_26_FACT_CLASSES}
+)
+
 #: Every family must declare a builder and an invariant checker. A family added
 #: to the union with neither is a family nothing validates and nothing can
 #: reconstruct — a silent hole rather than a visible omission, which is exactly
@@ -13646,7 +13705,13 @@ assert (
 #: with the three vocabularies minted with them. No field on any accepted
 #: family and no component key, so every accepted fact key and provenance
 #: coordinate has the same canonical form under 24 and 25.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-25"
+#:
+#: Version ``26`` admits one fact family, :class:`CharacterAdvancementRowFact`,
+#: a printed row of the Character Advancement table (CRD Issue 15d C14). No
+#: vocabulary, no field on any accepted family and no component key, so every
+#: accepted fact key and provenance coordinate has the same canonical form
+#: under 25 and 26.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-26"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -14297,6 +14362,11 @@ def _introductions() -> tuple[_Introduction, ...]:
             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_25)
             for member in members
         )
+    # Schema 26 adds one family and no vocabulary.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_26)
+        for family in _SCHEMA_26_FAMILIES
+    )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -15257,6 +15327,13 @@ _SCHEMA_25_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
     for member in members
 )
 
+SCHEMA_26 = "5d-representation-schema-26"
+
+#: The family schema 26 admitted, CRD Issue 15d C14. No vocabulary with it.
+_SCHEMA_26_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_26_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -15342,6 +15419,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_22_FAMILIES, SCHEMA_22),
     (_SCHEMA_24_FAMILIES, SCHEMA_24),
     (_SCHEMA_25_FAMILIES, SCHEMA_25),
+    (_SCHEMA_26_FAMILIES, SCHEMA_26),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -15731,6 +15809,33 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_23,
             SCHEMA_24,
             SCHEMA_25,
+        }
+    ),
+    SCHEMA_26: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
         }
     ),
 }
