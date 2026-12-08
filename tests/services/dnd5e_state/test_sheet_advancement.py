@@ -17,6 +17,7 @@ an open request or its die) writes nothing. No inventory row closes here.
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID
@@ -298,6 +299,38 @@ def test_an_unreviewed_species_is_refused(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(advancement, "SPECIES_LEVEL_GRANTS", reviewed)
     refusal = advancement.gain_refusal(index, state, FIGHTER)
     assert refusal is not None and "has not been reviewed" in refusal
+
+
+@pytest.mark.parametrize(
+    ("touched", "named"),
+    [
+        (FIGHTER, "fighter"),
+        ("classes.fighter.action_surge", "action surge"),
+        (ORC, "species"),
+    ],
+)
+def test_an_override_on_a_reviewed_record_is_refused(touched: str, named: str) -> None:
+    """The reviewed rosters are the source records' meaning: an applied
+    override on the class, a reviewed feature of the level gained, or the
+    species refuses the gain, before any die."""
+    index = real_index()
+    state = as_orc(complete_character(index, FIGHTER, 1))
+    assert advancement.gain_refusal(index, state, FIGHTER) is None
+    changed = dataclasses.replace(index, overridden=frozenset({touched}))
+    refusal = advancement.gain_refusal(changed, state, FIGHTER)
+    assert refusal is not None and "override" in refusal and named in refusal
+
+
+def test_an_unrelated_override_does_not_block_a_gain() -> None:
+    """Positive control: overrides on another class, another level's feature,
+    another species and a shared rule leave the Orc Fighter's level 2 gain
+    admitted."""
+    index = real_index()
+    state = as_orc(complete_character(index, FIGHTER, 1))
+    unrelated = {ROGUE, "classes.fighter.extra_attack", ELF, "play.d20_tests"}
+    assert all(index.record(k) is not None for k in unrelated)
+    changed = dataclasses.replace(index, overridden=frozenset(unrelated))
+    assert advancement.gain_refusal(changed, state, FIGHTER) is None
 
 
 # ---------------------------------------------------------------------------

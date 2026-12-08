@@ -27,7 +27,9 @@ refused with the entitlements that need what this path cannot record. A
 first level in a new class (multiclassing) is refused: its prerequisite and
 the proficiencies it grants are not typed. A level is also refused when the
 character level it reaches brings a species grant the sheet cannot record
-(:data:`SPECIES_LEVEL_GRANTS`).
+(:data:`SPECIES_LEVEL_GRANTS`). Both tables were reviewed against the source
+records, so a level is refused when an applied override touched the class,
+a reviewed feature record of that level, or the character's species.
 """
 
 from __future__ import annotations
@@ -194,8 +196,24 @@ def gain_refusal(
             f"{', '.join(_name(k) for k in grown)}, which this sheet cannot "
             "record yet."
         )
+    # The rosters were reviewed against the source records; an override on a
+    # record they rest on is not that authority (``AuthorityIndex.overridden``
+    # is per record, so any part touched refuses). Other overrides do not.
+    touched = sorted(k for k in (class_key, *reviewed) if k in index.overridden)
+    if touched:
+        return (
+            f"Level {level} in this class rests on "
+            f"{', '.join(_name(k) for k in touched)}, which an override in this "
+            "Rules Package changed, so this sheet cannot record it yet."
+        )
     character_level = sum(c.level for c in held.values()) + 1
     species = state.species.record_key if state.species is not None else None
+    if species in index.overridden:
+        return (
+            f"What this character's species grants at character level "
+            f"{character_level} was changed by an override in this Rules "
+            "Package, so this sheet cannot record it yet."
+        )
     granted = SPECIES_LEVEL_GRANTS.get(species or "")
     if granted is None:
         return (
