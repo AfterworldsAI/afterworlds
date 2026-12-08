@@ -28,9 +28,13 @@ from afterworlds.ingestion.mechanical.representation import DieSize
 from afterworlds.models.dnd5e_state import (
     ClassLevel,
     Dnd5eCharacterState,
+    GrantSource,
     HitPointDicePool,
     HitPointGain,
     HitPoints,
+    OriginSelection,
+    SenseGrant,
+    VocabularyChoice,
 )
 from afterworlds.models.enums import DiceHandling
 from afterworlds.models.rpg import DiceResult
@@ -48,7 +52,7 @@ from afterworlds.services.dnd5e_state.errors import (
     InvalidStateError,
     StaleRevisionError,
 )
-from tests.services.dnd5e_state.builders import complete_character, real_index
+from tests.services.dnd5e_state.builders import ELF, complete_character, real_index
 from tests.services.dnd5e_state.conftest import (
     NOW,
     Table,
@@ -66,6 +70,8 @@ from tests.services.dnd5e_state.test_sheet_revision import (
 
 Seeder = Callable[..., None]
 ROGUE = "classes.rogue"
+ORC = "character_origins.orc"
+CREATION = GrantSource(record_key="character_creation.character_creation")
 TURN = UUID("33333333-3333-3333-3333-333333333333")
 
 
@@ -85,6 +91,34 @@ class Dice:
 
 def with_xp(state: Dnd5eCharacterState, xp: int) -> Dnd5eCharacterState:
     return state.model_copy(update={"experience_points": xp})
+
+
+def as_orc(state: Dnd5eCharacterState) -> Dnd5eCharacterState:
+    """*state* (an Elf from the builders) as an Orc: its species, Speed and
+    Darkvision re-sourced, the Elven Lineage choice dropped."""
+    orc = GrantSource(record_key=ORC)
+    return state.model_copy(
+        update={
+            "species": OriginSelection(record_key=ORC),
+            "choices": (),
+            "languages": tuple(
+                g.model_copy(update={"source": CREATION}) for g in state.languages or ()
+            ),
+            "speeds": tuple(
+                g.model_copy(
+                    update={"source": orc.model_copy(update={"component_key": "speed"})}
+                )
+                for g in state.speeds or ()
+            ),
+            "senses": (
+                SenseGrant(
+                    sense_record_key="glossary.darkvision",
+                    range_feet=120,
+                    source=orc.model_copy(update={"component_key": "darkvision"}),
+                ),
+            ),
+        }
+    )
 
 
 def advance(
@@ -175,10 +209,11 @@ def test_thresholds_are_the_bound_tables() -> None:
 def test_only_reviewed_class_levels_are_gained(class_key: str) -> None:
     """The whole membership check, levels 2 to 5 of every class: a level is
     admitted exactly when it is reviewed and the bound package states the
-    reviewed entitlements; everything else is refused with a reason."""
+    reviewed entitlements; everything else is refused with a reason. (An Orc,
+    whose species grants nothing at these character levels.)"""
     index = real_index()
     for level in range(2, 6):
-        state = complete_character(index, class_key, level - 1)
+        state = as_orc(complete_character(index, class_key, level - 1))
         refusal = advancement.gain_refusal(index, state, class_key)
         admitted = (class_key, level) in advancement.REVIEWED_LEVELS
         assert (refusal is None) == admitted, (class_key, level, refusal)
@@ -195,6 +230,74 @@ def test_an_unreviewed_entitlement_is_refused(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(advancement, "REVIEWED_LEVELS", reviewed)
     refusal = advancement.gain_refusal(index, state, FIGHTER)
     assert refusal is not None and "action surge" in refusal
+
+
+def _levels(
+    state: Dnd5eCharacterState, fighter_level: int, rogue_level: int
+) -> Dnd5eCharacterState:
+    classes = [
+        ClassLevel(class_record_key=FIGHTER, level=fighter_level, hit_die=DieSize.D10)
+    ]
+    if rogue_level:
+        classes.append(
+            ClassLevel(class_record_key=ROGUE, level=rogue_level, hit_die=DieSize.D8)
+        )
+    return state.model_copy(update={"classes": tuple(classes)})
+
+
+#: Reviewed class levels reaching each character level 2 to 5: (Fighter,
+#: Rogue) held, and the class gained.
+_REACHING = {
+    2: (1, 0, FIGHTER),
+    3: (1, 1, FIGHTER),
+    4: (2, 1, ROGUE),
+    5: (4, 0, FIGHTER),
+}
+
+
+@pytest.mark.parametrize(
+    "species",
+    sorted(k for k, r in real_index().records.items() if r.kind.value == "species"),
+)
+def test_a_species_grant_at_the_character_level_reached_is_refused(
+    species: str,
+) -> None:
+    """Every species the bound package states is reviewed, and a class level
+    that is otherwise admitted is refused exactly when the character level it
+    reaches brings a species grant (character-origins.md: Elven Lineage and
+    Fiendish Legacy at 3 and 5, Draconic Flight and Large Form at 5)."""
+    index = real_index()
+    assert species in advancement.SPECIES_LEVEL_GRANTS
+    base = complete_character(index, FIGHTER).model_copy(
+        update={"species": OriginSelection(record_key=species)}
+    )
+    for total, (fighter_level, rogue_level, gained) in _REACHING.items():
+        state = _levels(base, fighter_level, rogue_level)
+        refusal = advancement.gain_refusal(index, state, gained)
+        granted = advancement.SPECIES_LEVEL_GRANTS[species].get(total)
+        if granted is None:
+            assert refusal is None, (species, total, refusal)
+        else:
+            assert refusal == (
+                f"Character level {total} brings {granted} from this "
+                "character's species, which this sheet cannot record yet."
+            )
+    assert {
+        s for s, grants in advancement.SPECIES_LEVEL_GRANTS.items() if 3 in grants
+    } == {ELF, "character_origins.tiefling"}
+
+
+def test_an_unreviewed_species_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Negative control: a species the review does not list is refused at
+    every character level, not admitted by default."""
+    index = real_index()
+    state = as_orc(complete_character(index, FIGHTER, 1))
+    assert advancement.gain_refusal(index, state, FIGHTER) is None
+    reviewed = dict(advancement.SPECIES_LEVEL_GRANTS)
+    del reviewed[ORC]
+    monkeypatch.setattr(advancement, "SPECIES_LEVEL_GRANTS", reviewed)
+    refusal = advancement.gain_refusal(index, state, FIGHTER)
+    assert refusal is not None and "has not been reviewed" in refusal
 
 
 # ---------------------------------------------------------------------------
@@ -453,10 +556,46 @@ def _fighter_rogue() -> Dnd5eCharacterState:
     )
 
 
+@pytest.mark.parametrize("dice_handling", list(DiceHandling))
+def test_a_high_elf_reaching_character_level_3_is_refused_before_any_die(
+    table: Table, srd_content: Seeder, dice_handling: DiceHandling
+) -> None:
+    """The reproduced defect: a High Elf Fighter 1 / Rogue 1 gaining Rogue 2
+    reaches character level 3, where Elven Lineage teaches Detect Magic with a
+    free cast per Long Rest. The sheet cannot record that, so every class's
+    offer says so, and no die is rolled or requested and nothing is written."""
+    old = _fighter_rogue()
+    assert old.species == OriginSelection(record_key=ELF, choice_ids=("elf-lineage",))
+    assert old.choices is not None and old.choices[0].selected[0] == VocabularyChoice(
+        vocabulary="elven_lineage", value="high_elf"
+    )
+    story, sheet = in_story(table, srd_content, old)
+    set_dice(table, story, dice_handling)
+    found = review(table, story)
+    assert found.problems == () and found.advancement_blockers == ()
+    reason = (
+        "Character level 3 brings an Elven Lineage spell from this character's "
+        "species, which this sheet cannot record yet."
+    )
+    assert [(o.class_record_key, o.refusal) for o in found.offers] == [
+        (FIGHTER, reason),
+        (ROGUE, reason),
+    ]
+    dice = Dice(5)
+    for class_key in (FIGHTER, ROGUE):
+        assert refused(table, story, class_key, "rolled", dice=dice) == reason
+        assert refused(table, story, class_key, dice=dice) == reason
+    assert dice.asked == [] and events(table, story) == []
+    assert reloaded(table, sheet) == (1, old)
+    assert review(table, story).die_request is None
+
+
 def test_a_level_in_either_class_of_a_multiclass_sheet(
     table: Table, srd_content: Seeder
 ) -> None:
-    story, sheet = in_story(table, srd_content, _fighter_rogue())
+    """An Orc, whose species grants nothing at character level 3: the gain is
+    legal and is kept."""
+    story, sheet = in_story(table, srd_content, as_orc(_fighter_rogue()))
     found = review(table, story)
     assert found.problems == () and found.advancement_blockers == ()
     assert [
@@ -480,6 +619,7 @@ def test_a_level_in_either_class_of_a_multiclass_sheet(
         HitPointDicePool(die=DieSize.D10, total=1, expended=0),
         HitPointDicePool(die=DieSize.D8, total=2, expended=0),
     )
+    assert state.species == OriginSelection(record_key=ORC)
     # Level 3 (900 XP) was spent on the Rogue; the Fighter level waits for 2,700.
     assert "Level 4 needs 2700" in review(table, story).advancement_blockers[0]
 

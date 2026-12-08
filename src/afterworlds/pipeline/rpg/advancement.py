@@ -25,7 +25,9 @@ against the source text, *and* the bound package states exactly the reviewed
 entitlements at that level with no known-count increase. Everything else is
 refused with the entitlements that need what this path cannot record. A
 first level in a new class (multiclassing) is refused: its prerequisite and
-the proficiencies it grants are not typed.
+the proficiencies it grants are not typed. A level is also refused when the
+character level it reaches brings a species grant the sheet cannot record
+(:data:`SPECIES_LEVEL_GRANTS`).
 """
 
 from __future__ import annotations
@@ -48,6 +50,7 @@ from afterworlds.services.dnd5e_state.validation import KNOWN_COUNT_ENTITLEMENTS
 __all__ = [
     "LEVEL_ADVANCEMENT",
     "REVIEWED_LEVELS",
+    "SPECIES_LEVEL_GRANTS",
     "gain_refusal",
     "gained_state",
     "reached_level",
@@ -97,6 +100,33 @@ REVIEWED_LEVELS: Mapping[tuple[str, int], frozenset[str]] = {
     ("classes.rogue", 5): frozenset(
         {"classes.rogue.cunning_strike", "classes.rogue.uncanny_dodge"}
     ),
+}
+
+#: What each species grants when the *character* level (every class
+#: together) reaches a level, reviewed against
+#: ``docs/sources/community/dnd-5e-srd-markdown/character-origins.md``
+#: (December 2026). The bound package states these traits only in prose.
+#: Elven Lineage and Fiendish Legacy teach a spell at 3 and 5, always
+#: prepared and castable once per Long Rest without a slot; Draconic Flight
+#: and Large Form are once-per-Long-Rest uses from 5. The sheet records no
+#: species spell or species use, so reaching one of these levels is refused
+#: whichever class takes it. Dwarven Toughness is applied per level by
+#: ``sheet_legality.stated_maximum``; Breath Weapon's damage (5, 11, 17) and
+#: Proficiency Bonus uses change no recorded field and are applied in play,
+#: if at all, from the level. A species not listed is refused at every level.
+SPECIES_LEVEL_GRANTS: Mapping[str, Mapping[int, str]] = {
+    "character_origins.dragonborn": {5: "Draconic Flight"},
+    "character_origins.dwarf": {},
+    "character_origins.elf": {3: "an Elven Lineage spell", 5: "an Elven Lineage spell"},
+    "character_origins.gnome": {},
+    "character_origins.goliath": {5: "Large Form"},
+    "character_origins.halfling": {},
+    "character_origins.human": {},
+    "character_origins.orc": {},
+    "character_origins.tiefling": {
+        3: "a Fiendish Legacy spell",
+        5: "a Fiendish Legacy spell",
+    },
 }
 
 
@@ -163,6 +193,21 @@ def gain_refusal(
             f"Level {level} in this class adds a choice of "
             f"{', '.join(_name(k) for k in grown)}, which this sheet cannot "
             "record yet."
+        )
+    character_level = sum(c.level for c in held.values()) + 1
+    species = state.species.record_key if state.species is not None else None
+    granted = SPECIES_LEVEL_GRANTS.get(species or "")
+    if granted is None:
+        return (
+            f"What this character's species grants at character level "
+            f"{character_level} has not been reviewed, so this sheet cannot "
+            "record it yet."
+        )
+    if character_level in granted:
+        return (
+            f"Character level {character_level} brings "
+            f"{granted[character_level]} from this character's species, which "
+            "this sheet cannot record yet."
         )
     return None
 
