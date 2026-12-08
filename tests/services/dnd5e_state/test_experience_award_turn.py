@@ -196,7 +196,7 @@ def test_an_unusable_award_fails_the_turn_and_writes_nothing(
     if part.tool_input["experience_award"].get("basis") == "creatures":
         assert (result.pipeline_error_summary or "").endswith(
             "[unsupported_capability] a creature's Experience Points are fixed "
-            "by its stat block, which these rules do not yet state, so none "
+            "by its stat block, which the engine does not yet pay, so none "
             "are paid"
         )
 

@@ -1,7 +1,8 @@
 """CRD Issue 15d, AC2 -- Experience Points awarded and a level gained
 (``rpg_sheet.award_experience`` / ``rpg_sheet.advance``), on a real database
-with the recorded C15 successor's records behind the binding (C14's table and
-C13's Hit Point facts carried unchanged).
+with the selected package's records behind the binding (the recorded C16
+successor; C15's prerequisite, C14's table and C13's Hit Point facts carried
+unchanged).
 
 What is proved: eligibility comes from the bound Character Advancement table
 (no threshold in code); the GameMaster's award adds to the total once per

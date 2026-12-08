@@ -1783,13 +1783,14 @@ class RpgAdjudicationPassService:
         claimed = tool_parts[0].tool_input.get("experience_award")
         if isinstance(claimed, dict) and claimed.get("basis") == "creatures":
             # monsters.md "Experience Points": a creature's stat block fixes
-            # its reward, which the bound package does not state as data, so
-            # no amount is paid for it. Refused before schema validation, in
-            # fixed text, so no creature the claim names is echoed.
+            # its reward. C16 types the printed value, but no delivered path
+            # pays it yet, so no amount is paid. Refused before schema
+            # validation, in fixed text, so no creature the claim names is
+            # echoed.
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 "a creature's Experience Points are fixed by its stat block, "
-                "which these rules do not yet state, so none are paid",
+                "which the engine does not yet pay, so none are paid",
             )
         try:
             output = AdjudicationProposalOutput.model_validate(tool_parts[0].tool_input)

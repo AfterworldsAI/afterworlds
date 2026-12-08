@@ -325,3 +325,58 @@ frontend checks (no `node_modules` here; the only frontend change is the
 `RpgLevelOfferDTO` description in `schema.ts`), Graphify. The level-up
 panel now lists one refused line per other class; no frontend test covers
 that view.
+
+## C16 successor compatibility check (#231 follow-on, 8 December 2026)
+
+Branch `crd-15d/c16-advancement-check`: the recorded C16 data (`44b61de6`)
+merged with PR #244 `d4cf9f0d` (`5dc8d1a4`). PR #244 is unchanged. The C15
+results above stay as historical evidence. This section records the re-run
+on C16 (projection `ef142713-f553-5673-8cc7-8317c0947081`).
+
+On the merge, before any edit, the advancement, award-turn and
+published-release XP files gave 76 passed and 3 failed. All three failures
+were the published-release test's C15 projection pin (`82d3eacc-…`). The
+store now binds C16. No behaviour assertion failed. This covers the Fighter
+2 gain, the Monk entry, the unmet prerequisite, every refusal, no-mutation
+and the grant checks.
+
+Changed:
+
+* The projection pin is now `C16_PROJECTION`, and the comment keeps the C14
+  and C15 history.
+* The creature-reward refusal text was "…fixed by its stat block, which
+  these rules do not yet state, so none are paid". That is false on C16,
+  which types each creature's printed XP. It now reads "…fixed by its stat
+  block, which the engine does not yet pay, so none are paid". The new text
+  is also true of a story still bound to C15. The kind
+  (`unsupported_capability`), the timing (before schema validation) and the
+  fixed, creature-free text are unchanged. No payout was implemented.
+* The prompt's matching clause is now v26. Only the wording changed, and
+  every refusal instruction is kept verbatim.
+* The architecture doc's three statements that the package does not type
+  creature XP now point to the C16 section.
+
+The refusal-text assertion was run against the new code before the test was
+updated. It failed on the old text (2 failed), which proves this checkout's
+`src` was imported. It was then updated.
+
+| Check | Result |
+|---|---|
+| Merge, before edits: the published-release XP file, `test_experience_award_turn.py`, `test_sheet_advancement.py` | 76 passed, 3 failed (the C15 pin) |
+| Negative control: the `creatures` cases against the new text, old assertion | 2 failed, as expected |
+| Final: those three files with `test_adjudication_service.py`, `test_sunlight_determination.py`, `test_rpg_sheet_routes.py` and `test_correction_turn_cost.py` | 156 passed |
+| `black --check`, `ruff check` (the changed Python files), `mypy src/` | clean, clean, no issues |
+
+Environment: the shared interpreter, with `-o pythonpath` set to this
+checkout's absolute `src`, its root and the 15d-xp-advancement venv's
+site-packages. Env-var prefixes (`PYTHONPATH=…`) were denied in this
+session. No subprocess fixture is on these test paths. Runs were
+rtk-summarised.
+
+Not run:
+
+* the full suite with coverage;
+* `pip-audit` and `detect-secrets`;
+* frontend checks;
+* `tests/pipeline/rpg` as a whole;
+* Graphify.
