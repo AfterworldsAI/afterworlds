@@ -52,7 +52,6 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.models.enums import DiceHandling
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
 from afterworlds.persistence.orm.dnd5e_state import (
-    Dnd5eCreatureORM,
     RpgSheetAdvancementORM,
     RpgSheetCorrectionORM,
 )
@@ -264,22 +263,11 @@ class LevelGain:
 @dataclass(frozen=True)
 class ExperienceAward:
     """The GameMaster's award of Experience Points, as a Turn carries it to
-    its delivery. Never the player's.
+    its delivery. Never the player's."""
 
-    ``challenge`` is the GameMaster's own amount for a challenge overcome or
-    an adventure completed (``rules-glossary.md`` "Experience Points").
-    ``creatures`` claims the reward for the stored creatures named: the
-    source fixes that value from each stat block (``monsters.md``
-    "Experience Points"), which the bound package keeps as prose, so the
-    claim is held and the total does not move; the GameMaster never states
-    its amount."""
-
-    #: ``None`` for a ``creatures`` claim.
-    amount: int | None
+    amount: int
     #: Why, in the GameMaster's words. Kept with the event.
     reason: str
-    basis: Literal["challenge", "creatures"] = "challenge"
-    creature_ids: tuple[UUID, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -817,30 +805,6 @@ def _dice_handling(session: Session, story_id: UUID) -> DiceHandling:
     return rpg.dice_handling
 
 
-def _story_creatures(session: Session, story_id: UUID) -> dict[str, bool]:
-    """This story's stored creatures, each with whether it is dead."""
-    rows = session.execute(
-        sa.select(Dnd5eCreatureORM.creature_id, Dnd5eCreatureORM.document).where(
-            Dnd5eCreatureORM.story_id == str(story_id)
-        )
-    ).all()
-    return {
-        key: bool((document.get("death_state") or {}).get("dead"))
-        for key, document in rows
-    }
-
-
-def _claimed_creatures(session: Session, story_id: UUID) -> set[str]:
-    """Creatures already named by a ``held`` creature reward."""
-    payloads = session.execute(
-        sa.select(RpgSheetAdvancementORM.payload).where(
-            RpgSheetAdvancementORM.story_id == str(story_id),
-            RpgSheetAdvancementORM.kind == "held",
-        )
-    ).scalars()
-    return {c for p in payloads for c in p.get("creature_ids", ())}
-
-
 def award_experience(
     session: Session,
     story_id: UUID,
@@ -859,83 +823,11 @@ def award_experience(
     sheet moved since the Turn read it, when the amount is not a positive
     whole number, when the sheet records no total, or when this Turn has
     already awarded (the event is unique per Turn). Nothing else changes: a
-    level is gained only by the player's own confirmed :func:`advance`.
-
-    A ``creatures`` claim writes a ``held`` event and no sheet field: each
-    creature must be one of this story's, named in no earlier claim (one
-    settlement per defeat), and the value stays unwritten until the package
-    states it. A ``challenge`` award is refused, unwritten, while a creature
-    of this story is dead (its stored ``death_state``) and unclaimed, so a
-    defeat is never paid through the GameMaster's own amount."""
+    level is gained only by the player's own confirmed :func:`advance`."""
     stored, _ = _load(session, story_id, now=now)
     if stored.revision != expected_revision:
         raise StaleRevisionError(
             f"the sheet is at revision {stored.revision}, not {expected_revision}"
-        )
-    claimed = _claimed_creatures(session, story_id)
-    if award.basis == "creatures":
-        ours = _story_creatures(session, story_id)
-        bad = [
-            str(c)
-            for c in award.creature_ids
-            if str(c) not in ours or str(c) in claimed
-        ]
-        if (
-            not award.creature_ids
-            or len(set(award.creature_ids)) != len(award.creature_ids)
-            or award.amount is not None
-            or bad
-        ):
-            raise InvalidStateError(
-                (
-                    StateFailure(
-                        FailureCode.INCONSISTENT,
-                        "experience_points",
-                        "a creature reward names this story's creatures, each "
-                        "once and never claimed before, and states no amount"
-                        + (f" (not claimable: {', '.join(bad)})" if bad else ""),
-                    ),
-                )
-            )
-        _append(
-            session,
-            story_id,
-            stored,
-            "held",
-            {
-                "basis": "creatures",
-                "creature_ids": [str(c) for c in award.creature_ids],
-                "defeated": [str(c) for c in award.creature_ids if ours[str(c)]],
-                "reason": award.reason,
-                "decided": "gamemaster",
-                "held_because": (
-                    "a creature's Experience Points are fixed by its stat block "
-                    "(monsters.md 'Experience Points'), which the bound rules "
-                    "package does not state as data"
-                ),
-                "experience_points": stored.state.experience_points,
-            },
-            turn_id=turn_id,
-            now=now,
-            log=RpgSheetAdvancementORM,
-        )
-        return stored
-    unclaimed = sorted(
-        c
-        for c, dead in _story_creatures(session, story_id).items()
-        if dead and c not in claimed
-    )
-    if unclaimed:
-        raise InvalidStateError(
-            (
-                StateFailure(
-                    FailureCode.INCONSISTENT,
-                    "experience_points",
-                    "a defeated creature's reward is fixed by its stat block, "
-                    "not the GameMaster's amount; claim it as a creature reward "
-                    f"first (unclaimed: {', '.join(unclaimed)})",
-                ),
-            )
         )
     before = stored.state.experience_points
     if (
@@ -964,7 +856,6 @@ def award_experience(
         stored,
         "awarded",
         {
-            "basis": "challenge",
             "amount": award.amount,
             "reason": award.reason,
             "decided": "gamemaster",

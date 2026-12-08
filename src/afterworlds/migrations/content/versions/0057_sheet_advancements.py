@@ -2,9 +2,7 @@
 
 Creates ``rpg_sheet_advancements``, append-only and sequenced per story: the
 GameMaster's award of Experience Points, written with the delivered Turn that
-made it (``awarded``, one per Turn at most), a creature reward the
-GameMaster claimed in a Turn and the engine holds unwritten (``held``, the
-creatures named, one per Turn and none claimed twice), the player's committed request
+made it (``awarded``, one per Turn at most), the player's committed request
 to roll their own Hit Point Die for the next level (``pending``, under
 ``player_rolls``), and the player's confirmed gain of a level (``advanced``),
 each with the sheet revision it was made against and what it changed, so a
@@ -48,11 +46,11 @@ def upgrade() -> None:
         ),
         sa.UniqueConstraint("turn_id", name="uq_rpg_sheet_advancements_turn"),
         sa.CheckConstraint(
-            "kind IN ('awarded', 'held', 'pending', 'advanced')",
+            "kind IN ('awarded', 'pending', 'advanced')",
             name="ck_rpg_sheet_advancements_kind",
         ),
         sa.CheckConstraint(
-            "(kind IN ('awarded', 'held')) = (turn_id IS NOT NULL)",
+            "(kind = 'awarded') = (turn_id IS NOT NULL)",
             name="ck_rpg_sheet_advancements_turn",
         ),
     )

@@ -408,10 +408,7 @@ class RpgSheetAdvancementORM(Base):
     ``awarded`` is written by the delivered Turn (``turn_id``, unique, so a
     Turn awards at most once) in which the GameMaster awarded Experience
     Points; its ``payload`` holds the amount, the GameMaster's reason and the
-    total before and after. ``held`` (also one per Turn) is a creature reward
-    the GameMaster claimed, held with no sheet change because the bound
-    package does not state its value; its ``payload`` names the creatures,
-    each claimable once. ``pending`` is the player's committed request to
+    total before and after. ``pending`` is the player's committed request to
     roll their own Hit Point Die for the next level (``player_rolls``): the
     class, level and die, open until that level is gained. ``advanced`` is
     the player's confirmed gain of a level; its ``payload`` holds the class,
@@ -428,11 +425,11 @@ class RpgSheetAdvancementORM(Base):
         ),
         sa.UniqueConstraint("turn_id", name="uq_rpg_sheet_advancements_turn"),
         sa.CheckConstraint(
-            "kind IN ('awarded', 'held', 'pending', 'advanced')",
+            "kind IN ('awarded', 'pending', 'advanced')",
             name="ck_rpg_sheet_advancements_kind",
         ),
         sa.CheckConstraint(
-            "(kind IN ('awarded', 'held')) = (turn_id IS NOT NULL)",
+            "(kind = 'awarded') = (turn_id IS NOT NULL)",
             name="ck_rpg_sheet_advancements_turn",
         ),
     )

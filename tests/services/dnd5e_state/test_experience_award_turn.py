@@ -7,12 +7,12 @@ scripted (``test_sheet_correction_turn.rig``). What is proved: an award in a
 Turn with no roll is written with the delivered Turn, once, with its event,
 and the Writer is told the amount and total but not the reason; a Turn that
 fails after the award rolls back whole and the next Turn's award is the only
-one; an award beside a roll, or an unusable one (including a creature
-reward stating an amount, or naming a creature not of this story), fails the
-Turn and writes nothing; and the level the award reaches is gained through
-the player's seam, not by the award. A defeated creature's reward held, and
-a challenge award refused while a defeat is unclaimed, are proved over HTTP
-in ``test_xp_advancement_on_published_release``.
+one; an award beside a roll, or an unusable one (including any creature
+reward, refused typed whatever amount it states), fails the Turn and writes
+nothing; and the level the award reaches is gained through the player's
+seam, not by the award. That no creature of the story blocks a challenge
+award, and that a refusal names none, is proved over HTTP in
+``test_xp_advancement_on_published_release``.
 """
 
 from __future__ import annotations
@@ -161,16 +161,12 @@ ROLL = {
         proposals(experience_award={"basis": "challenge", "amount": 300}),
         proposals(experience_award={"amount": 300, "reason": REASON}),
         proposals(experience_award={"basis": "challenge", "reason": REASON}),
-        # A creature reward is fixed by the stat block: no amount, ever.
-        proposals(
-            experience_award={
-                "basis": "creatures",
-                "amount": 450,
-                "creature_ids": [str(UUID(int=7))],
-                "reason": REASON,
-            }
-        ),
+        # A creature reward is fixed by the stat block: refused, typed, with
+        # or without an amount of the GameMaster's.
         proposals(experience_award={"basis": "creatures", "reason": REASON}),
+        proposals(
+            experience_award={"basis": "creatures", "amount": 450, "reason": REASON}
+        ),
     ],
     ids=[
         "beside_a_roll",
@@ -180,8 +176,8 @@ ROLL = {
         "missing_reason",
         "no_basis",
         "challenge_without_amount",
+        "creatures",
         "creatures_with_amount",
-        "creatures_unnamed",
     ],
 )
 def test_an_unusable_award_fails_the_turn_and_writes_nothing(
@@ -196,24 +192,9 @@ def test_an_unusable_award_fails_the_turn_and_writes_nothing(
     assert result.disposition is PipelineDisposition.PIPELINE_ERROR
     assert reloaded(table, sheet) == (1, OLD) and events(table, story) == []
     assert r.writer.calls == []
-
-
-def test_a_claim_for_a_creature_not_of_this_story_fails_at_delivery(
-    table: Table, srd_content: Seeder
-) -> None:
-    """Checked against the stored creatures with the delivery: the Turn
-    fails and nothing is written."""
-    story, sheet = playing(table, srd_content)
-    claim = {
-        "basis": "creatures",
-        "creature_ids": [str(UUID(int=7))],
-        "reason": REASON,
-    }
-    r = rig(table, story, GameMaster([proposals(experience_award=claim)]))
-    try:
-        result = r.turn()
-    finally:
-        r.orch.close()
-    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-    assert "not claimable" in (result.pipeline_error_summary or "")
-    assert reloaded(table, sheet) == (1, OLD) and events(table, story) == []
+    if part.tool_input["experience_award"].get("basis") == "creatures":
+        assert (result.pipeline_error_summary or "").endswith(
+            "[unsupported_capability] a creature's Experience Points are fixed "
+            "by its stat block, which these rules do not yet state, so none "
+            "are paid"
+        )

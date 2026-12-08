@@ -44,16 +44,13 @@ def test_0057_creates_the_log_as_the_orm_states_it(tmp_path: Path) -> None:
         _event(1, "awarded", "'t1'"),
         _event(2, "pending"),
         _event(3, "advanced"),
-        _event(4, "held", "'t4'"),
     )
     for bad in (
-        _event(5, "levelled"),  # not an event of advancement
-        _event(5, "held"),  # a held creature reward is a delivered Turn's
-        _event(5, "held", "'t1'"),  # and shares the Turn's one award
-        _event(5, "awarded"),  # an award is a delivered Turn's
-        _event(5, "advanced", "'t2'"),  # a level gained is not
-        _event(5, "pending", "'t3'"),  # nor a requested Hit Point Die
-        _event(5, "awarded", "'t1'"),  # a Turn awards at most once
+        _event(4, "levelled"),  # not an event of advancement
+        _event(4, "awarded"),  # an award is a delivered Turn's
+        _event(4, "advanced", "'t2'"),  # a level gained is not
+        _event(4, "pending", "'t3'"),  # nor a requested Hit Point Die
+        _event(4, "awarded", "'t1'"),  # a Turn awards at most once
         _event(3, "advanced"),  # one event per place in the story's order
     ):
         with pytest.raises(sa.exc.IntegrityError):
