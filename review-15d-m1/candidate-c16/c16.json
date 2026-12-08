@@ -1,0 +1,7115 @@
+{
+ "anchored_successor_sha256": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595",
+ "baseline": {
+  "code_revision": "b26fd11d",
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c15.json",
+  "projection": "82d3eacc-a0b8-5110-98eb-d747789e942b",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-27",
+  "successor": "C15"
+ },
+ "candidate_id": "15d-C16-creature-experience-points",
+ "counts": {
+  "by_batch": {
+   "animals": 95,
+   "magic-items": 2,
+   "monsters": 235,
+   "spell-descriptions": 4
+  },
+  "facts": 336,
+  "readings": {
+   "cr_0_table_offers_0_or_10": 30,
+   "in_lair_alternative": 27,
+   "no_challenge_rating": 5,
+   "printed_value_before_xp": 4,
+   "printed_xp_differs_from_the_cr_table": 1
+  }
+ },
+ "facts": [
+  {
+   "batch": "animals",
+   "component_key": "allosaurus",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.allosaurus",
+   "source": {
+    "file": "animals.md",
+    "line": 63,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "ankylosaurus",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.ankylosaurus",
+   "source": {
+    "file": "animals.md",
+    "line": 132,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "ape",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.ape",
+   "source": {
+    "file": "animals.md",
+    "line": 202,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "archelon",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.archelon",
+   "source": {
+    "file": "animals.md",
+    "line": 274,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "baboon",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.baboon",
+   "source": {
+    "file": "animals.md",
+    "line": 349,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "badger",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.badger",
+   "source": {
+    "file": "animals.md",
+    "line": 424,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "bat",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.bat",
+   "source": {
+    "file": "animals.md",
+    "line": 491,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "black_bear",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.black_bear",
+   "source": {
+    "file": "animals.md",
+    "line": 559,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "blood_hawk",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.blood_hawk",
+   "source": {
+    "file": "animals.md",
+    "line": 629,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "boar",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.boar",
+   "source": {
+    "file": "animals.md",
+    "line": 702,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "brown_bear",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.brown_bear",
+   "source": {
+    "file": "animals.md",
+    "line": 776,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "camel",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.camel",
+   "source": {
+    "file": "animals.md",
+    "line": 847,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "cat",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.cat",
+   "source": {
+    "file": "animals.md",
+    "line": 915,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "constrictor_snake",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.constrictor_snake",
+   "source": {
+    "file": "animals.md",
+    "line": 989,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "crab",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.crab",
+   "source": {
+    "file": "animals.md",
+    "line": 1059,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "crocodile",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.crocodile",
+   "source": {
+    "file": "animals.md",
+    "line": 1133,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "deer",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.deer",
+   "source": {
+    "file": "animals.md",
+    "line": 1207,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "dire_wolf",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.dire_wolf",
+   "source": {
+    "file": "animals.md",
+    "line": 1281,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "draft_horse",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.draft_horse",
+   "source": {
+    "file": "animals.md",
+    "line": 1354,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "eagle",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.eagle",
+   "source": {
+    "file": "animals.md",
+    "line": 1422,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "elephant",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.elephant",
+   "source": {
+    "file": "animals.md",
+    "line": 1489,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "elk",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.elk",
+   "source": {
+    "file": "animals.md",
+    "line": 1565,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "flying_snake",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.flying_snake",
+   "source": {
+    "file": "animals.md",
+    "line": 1632,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "frog",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.frog",
+   "source": {
+    "file": "animals.md",
+    "line": 1706,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_ape",
+   "fact": {
+    "experience_points": 2900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "7",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "animals.giant_ape",
+   "source": {
+    "file": "animals.md",
+    "line": 1782,
+    "quote": "**CR** 7 (XP 2,900; PB +3)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_badger",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_badger",
+   "source": {
+    "file": "animals.md",
+    "line": 1861,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_bat",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_bat",
+   "source": {
+    "file": "animals.md",
+    "line": 1928,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_boar",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_boar",
+   "source": {
+    "file": "animals.md",
+    "line": 1995,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_centipede",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_centipede",
+   "source": {
+    "file": "animals.md",
+    "line": 2068,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_constrictor_snake",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_constrictor_snake",
+   "source": {
+    "file": "animals.md",
+    "line": 2136,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_crab",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_crab",
+   "source": {
+    "file": "animals.md",
+    "line": 2208,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_crocodile",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "animals.giant_crocodile",
+   "source": {
+    "file": "animals.md",
+    "line": 2282,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_eagle",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_eagle",
+   "source": {
+    "file": "animals.md",
+    "line": 2361,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_elk",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_elk",
+   "source": {
+    "file": "animals.md",
+    "line": 2432,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_fire_beetle",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.giant_fire_beetle",
+   "source": {
+    "file": "animals.md",
+    "line": 2500,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_frog",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_frog",
+   "source": {
+    "file": "animals.md",
+    "line": 2574,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_goat",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_goat",
+   "source": {
+    "file": "animals.md",
+    "line": 2653,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_hyena",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_hyena",
+   "source": {
+    "file": "animals.md",
+    "line": 2721,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_lizard",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_lizard",
+   "source": {
+    "file": "animals.md",
+    "line": 2794,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_octopus",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_octopus",
+   "source": {
+    "file": "animals.md",
+    "line": 2868,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_owl",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_owl",
+   "source": {
+    "file": "animals.md",
+    "line": 2949,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_rat",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_rat",
+   "source": {
+    "file": "animals.md",
+    "line": 3027,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_scorpion",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_scorpion",
+   "source": {
+    "file": "animals.md",
+    "line": 3100,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_seahorse",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_seahorse",
+   "source": {
+    "file": "animals.md",
+    "line": 3171,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_shark",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "animals.giant_shark",
+   "source": {
+    "file": "animals.md",
+    "line": 3251,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_spider",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_spider",
+   "source": {
+    "file": "animals.md",
+    "line": 3327,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_toad",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_toad",
+   "source": {
+    "file": "animals.md",
+    "line": 3404,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_venomous_snake",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_venomous_snake",
+   "source": {
+    "file": "animals.md",
+    "line": 3483,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_vulture",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_vulture",
+   "source": {
+    "file": "animals.md",
+    "line": 3552,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_wasp",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_wasp",
+   "source": {
+    "file": "animals.md",
+    "line": 3625,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_weasel",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_weasel",
+   "source": {
+    "file": "animals.md",
+    "line": 3699,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "giant_wolf_spider",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.giant_wolf_spider",
+   "source": {
+    "file": "animals.md",
+    "line": 3767,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "goat",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.goat",
+   "source": {
+    "file": "animals.md",
+    "line": 3841,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "hawk",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.hawk",
+   "source": {
+    "file": "animals.md",
+    "line": 3909,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "hippopotamus",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.hippopotamus",
+   "source": {
+    "file": "animals.md",
+    "line": 3977,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "hunter_shark",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.hunter_shark",
+   "source": {
+    "file": "animals.md",
+    "line": 4053,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "hyena",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.hyena",
+   "source": {
+    "file": "animals.md",
+    "line": 4127,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "jackal",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.jackal",
+   "source": {
+    "file": "animals.md",
+    "line": 4201,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "killer_whale",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.killer_whale",
+   "source": {
+    "file": "animals.md",
+    "line": 4269,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "lion",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.lion",
+   "source": {
+    "file": "animals.md",
+    "line": 4343,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "lizard",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.lizard",
+   "source": {
+    "file": "animals.md",
+    "line": 4422,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "mammoth",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "animals.mammoth",
+   "source": {
+    "file": "animals.md",
+    "line": 4495,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "mastiff",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.mastiff",
+   "source": {
+    "file": "animals.md",
+    "line": 4571,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "mule",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.mule",
+   "source": {
+    "file": "animals.md",
+    "line": 4638,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "octopus",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.octopus",
+   "source": {
+    "file": "animals.md",
+    "line": 4712,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "owl",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.owl",
+   "source": {
+    "file": "animals.md",
+    "line": 4794,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "panther",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.panther",
+   "source": {
+    "file": "animals.md",
+    "line": 4868,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "piranha",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.piranha",
+   "source": {
+    "file": "animals.md",
+    "line": 4941,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "plesiosaurus",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.plesiosaurus",
+   "source": {
+    "file": "animals.md",
+    "line": 5015,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "polar_bear",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.polar_bear",
+   "source": {
+    "file": "animals.md",
+    "line": 5090,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "pony",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.pony",
+   "source": {
+    "file": "animals.md",
+    "line": 5159,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "pteranodon",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.pteranodon",
+   "source": {
+    "file": "animals.md",
+    "line": 5227,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "rat",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.rat",
+   "source": {
+    "file": "animals.md",
+    "line": 5301,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "raven",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.raven",
+   "source": {
+    "file": "animals.md",
+    "line": 5375,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "reef_shark",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.reef_shark",
+   "source": {
+    "file": "animals.md",
+    "line": 5449,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "rhinoceros",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.rhinoceros",
+   "source": {
+    "file": "animals.md",
+    "line": 5524,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "riding_horse",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.riding_horse",
+   "source": {
+    "file": "animals.md",
+    "line": 5591,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "saber_toothed_tiger",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.saber_toothed_tiger",
+   "source": {
+    "file": "animals.md",
+    "line": 5659,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "scorpion",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.scorpion",
+   "source": {
+    "file": "animals.md",
+    "line": 5740,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "seahorse",
+   "fact": {
+    "experience_points": 0,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.seahorse",
+   "source": {
+    "file": "animals.md",
+    "line": 5808,
+    "quote": "**CR** 0 (XP 0; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "spider",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.spider",
+   "source": {
+    "file": "animals.md",
+    "line": 5882,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "swarm_of_bats",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.swarm_of_bats",
+   "source": {
+    "file": "animals.md",
+    "line": 5959,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "swarm_of_insects",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.swarm_of_insects",
+   "source": {
+    "file": "animals.md",
+    "line": 6034,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "swarm_of_piranhas",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.swarm_of_piranhas",
+   "source": {
+    "file": "animals.md",
+    "line": 6111,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "swarm_of_rats",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.swarm_of_rats",
+   "source": {
+    "file": "animals.md",
+    "line": 6188,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "swarm_of_ravens",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.swarm_of_ravens",
+   "source": {
+    "file": "animals.md",
+    "line": 6264,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "swarm_of_venomous_snakes",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.swarm_of_venomous_snakes",
+   "source": {
+    "file": "animals.md",
+    "line": 6341,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "tiger",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.tiger",
+   "source": {
+    "file": "animals.md",
+    "line": 6415,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "triceratops",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "animals.triceratops",
+   "source": {
+    "file": "animals.md",
+    "line": 6488,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "tyrannosaurus_rex",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "animals.tyrannosaurus_rex",
+   "source": {
+    "file": "animals.md",
+    "line": 6558,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "venomous_snake",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.venomous_snake",
+   "source": {
+    "file": "animals.md",
+    "line": 6629,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "vulture",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.vulture",
+   "source": {
+    "file": "animals.md",
+    "line": 6697,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "warhorse",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.warhorse",
+   "source": {
+    "file": "animals.md",
+    "line": 6770,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "weasel",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "animals.weasel",
+   "source": {
+    "file": "animals.md",
+    "line": 6838,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "animals",
+   "component_key": "wolf",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "animals.wolf",
+   "source": {
+    "file": "animals.md",
+    "line": 6906,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "magic-items",
+   "component_key": "giant_fly",
+   "fact": {
+    "experience_points": 0,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "magic_items.figurine_of_wondrous_power.giant_fly",
+   "source": {
+    "file": "magic-items.md",
+    "line": 2183,
+    "quote": "**CR** 0 (XP 0; PB +2)"
+   }
+  },
+  {
+   "batch": "magic-items",
+   "component_key": "avatar_of_death",
+   "fact": {
+    "experience_points": 0,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "None",
+    "proficiency_bonus": "equals its summoner's"
+   },
+   "readings": [
+    "no_challenge_rating"
+   ],
+   "record_key": "magic_items.mysterious_deck.avatar_of_death",
+   "source": {
+    "file": "magic-items.md",
+    "line": 3009,
+    "quote": "**CR** None (XP 0; PB equals its summoner's)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "aboleth",
+   "fact": {
+    "experience_points": 5900,
+    "family": "creature_experience_points",
+    "in_lair": 7200
+   },
+   "printed": {
+    "challenge_rating": "10",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.aboleth.aboleth",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 65,
+    "quote": "**CR** 10 (XP 5,900, or 7,200 in lair; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "air_elemental",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.air_elemental.air_elemental",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 169,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "animated_armor",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.animated_objects.animated_armor",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 249,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "animated_flying_sword",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.animated_objects.animated_flying_sword",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 319,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "animated_rug_of_smothering",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.animated_objects.animated_rug_of_smothering",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 387,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ankheg",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.ankheg.ankheg",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 457,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "assassin",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.assassin.assassin",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 537,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "awakened_shrub",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "monsters.awakened_plants.awakened_shrub",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 624,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "awakened_tree",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.awakened_plants.awakened_tree",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 693,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "axe_beak",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.axe_beak.axe_beak",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 762,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "azer_sentinel",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.azer.azer_sentinel",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 832,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "balor",
+   "fact": {
+    "experience_points": 22000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "19",
+    "proficiency_bonus": "+6"
+   },
+   "readings": [],
+   "record_key": "monsters.balor.balor",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 912,
+    "quote": "**CR** 19 (XP 22,000; PB +6)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "bandit",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.bandits.bandit",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1004,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "bandit_captain",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.bandits.bandit_captain",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1075,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "barbed_devil",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.barbed_devil.barbed_devil",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1157,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "basilisk",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.basilisk.basilisk",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1242,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "bearded_devil",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.bearded_devil.bearded_devil",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1319,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "behir",
+   "fact": {
+    "experience_points": 7200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "11",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.behir.behir",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1400,
+    "quote": "**CR** 11 (XP 7,200; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "berserker",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.berserker.berserker",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1483,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_black_dragon",
+   "fact": {
+    "experience_points": 11500,
+    "family": "creature_experience_points",
+    "in_lair": 13000
+   },
+   "printed": {
+    "challenge_rating": "14",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.black_dragons.adult_black_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1718,
+    "quote": "**CR** 14 (XP 11,500, or 13,000 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_black_dragon",
+   "fact": {
+    "experience_points": 33000,
+    "family": "creature_experience_points",
+    "in_lair": 41000
+   },
+   "printed": {
+    "challenge_rating": "21",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.black_dragons.ancient_black_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1815,
+    "quote": "**CR** 21 (XP 33,000, or 41,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "black_dragon_wyrmling",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.black_dragons.black_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1560,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_black_dragon",
+   "fact": {
+    "experience_points": 2900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "7",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.black_dragons.young_black_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1639,
+    "quote": "**CR** 7 (XP 2,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "black_pudding",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.black_pudding.black_pudding",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 1913,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "blink_dog",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.blink_dog.blink_dog",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2000,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_blue_dragon",
+   "fact": {
+    "experience_points": 15000,
+    "family": "creature_experience_points",
+    "in_lair": 18000
+   },
+   "printed": {
+    "challenge_rating": "16",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.blue_dragons.adult_blue_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2223,
+    "quote": "**CR** 16 (XP 15,000, or 18,000 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_blue_dragon",
+   "fact": {
+    "experience_points": 50000,
+    "family": "creature_experience_points",
+    "in_lair": 62000
+   },
+   "printed": {
+    "challenge_rating": "23",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.blue_dragons.ancient_blue_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2318,
+    "quote": "**CR** 23 (XP 50,000, or 62,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "blue_dragon_wyrmling",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.blue_dragons.blue_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2077,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_blue_dragon",
+   "fact": {
+    "experience_points": 5000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "9",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.blue_dragons.young_blue_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2150,
+    "quote": "**CR** 9 (XP 5,000; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "bone_devil",
+   "fact": {
+    "experience_points": 5000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "9",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.bone_devil.bone_devil",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2416,
+    "quote": "**CR** 9 (XP 5,000; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_brass_dragon",
+   "fact": {
+    "experience_points": 10000,
+    "family": "creature_experience_points",
+    "in_lair": 11500
+   },
+   "printed": {
+    "challenge_rating": "13",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.brass_dragons.adult_brass_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2647,
+    "quote": "**CR** 13 (XP 10,000, or 11,500 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_brass_dragon",
+   "fact": {
+    "experience_points": 25000,
+    "family": "creature_experience_points",
+    "in_lair": 33000
+   },
+   "printed": {
+    "challenge_rating": "20",
+    "proficiency_bonus": "+6"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.brass_dragons.ancient_brass_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2744,
+    "quote": "**CR** 20 (XP 25,000, or 33,000 in lair; PB +6)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "brass_dragon_wyrmling",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.brass_dragons.brass_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2499,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_brass_dragon",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.brass_dragons.young_brass_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2572,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_bronze_dragon",
+   "fact": {
+    "experience_points": 13000,
+    "family": "creature_experience_points",
+    "in_lair": 15000
+   },
+   "printed": {
+    "challenge_rating": "15",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.bronze_dragons.adult_bronze_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3005,
+    "quote": "**CR** 15 (XP 13,000, or 15,000 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_bronze_dragon",
+   "fact": {
+    "experience_points": 41000,
+    "family": "creature_experience_points",
+    "in_lair": 50000
+   },
+   "printed": {
+    "challenge_rating": "22",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.bronze_dragons.ancient_bronze_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3105,
+    "quote": "**CR** 22 (XP 41,000, or 50,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "bronze_dragon_wyrmling",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.bronze_dragons.bronze_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2843,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_bronze_dragon",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.bronze_dragons.young_bronze_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 2924,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "bugbear_stalker",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.bugbears.bugbear_stalker",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3206,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "bugbear_warrior",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.bugbears.bugbear_warrior",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3291,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "bulette",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.bulette.bulette",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3369,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "centaur_trooper",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.centaur.centaur_trooper",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3450,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "chain_devil",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.chain_devil.chain_devil",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3531,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "chimera",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.chimera.chimera",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3619,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "chuul",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.chuul.chuul",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3698,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "clay_golem",
+   "fact": {
+    "experience_points": 5000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "9",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.clay_golem.clay_golem",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3781,
+    "quote": "**CR** 9 (XP 5,000; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "cloaker",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.cloaker.cloaker",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3872,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "cloud_giant",
+   "fact": {
+    "experience_points": 5000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "9",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.cloud_giant.cloud_giant",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 3961,
+    "quote": "**CR** 9 (XP 5,000; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "cockatrice",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.cockatrice.cockatrice",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4045,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "commoner",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "monsters.commoner.commoner",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4115,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_copper_dragon",
+   "fact": {
+    "experience_points": 11500,
+    "family": "creature_experience_points",
+    "in_lair": 13000
+   },
+   "printed": {
+    "challenge_rating": "14",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.copper_dragons.adult_copper_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4340,
+    "quote": "**CR** 14 (XP 11,500, or 13,000 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_copper_dragon",
+   "fact": {
+    "experience_points": 33000,
+    "family": "creature_experience_points",
+    "in_lair": 41000
+   },
+   "printed": {
+    "challenge_rating": "21",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.copper_dragons.ancient_copper_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4437,
+    "quote": "**CR** 21 (XP 33,000, or 41,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "copper_dragon_wyrmling",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.copper_dragons.copper_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4192,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_copper_dragon",
+   "fact": {
+    "experience_points": 2900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "7",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.copper_dragons.young_copper_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4265,
+    "quote": "**CR** 7 (XP 2,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "couatl",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.couatl.couatl",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4536,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "swarm_of_crawling_claws",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.crawling_claw.swarm_of_crawling_claws",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4625,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "cultist",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.cultists.cultist",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4702,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "cultist_fanatic",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.cultists.cultist_fanatic",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4771,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "darkmantle",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.darkmantle.darkmantle",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4852,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "death_dog",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.death_dog.death_dog",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 4927,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "deva",
+   "fact": {
+    "experience_points": 5900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "10",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.deva.deva",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5001,
+    "quote": "**CR** 10 (XP 5,900; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "djinni",
+   "fact": {
+    "experience_points": 7200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "11",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.djinni.djinni",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5091,
+    "quote": "**CR** 11 (XP 7,200; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "doppelganger",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.doppelganger.doppelganger",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5184,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "dragon_turtle",
+   "fact": {
+    "experience_points": 18000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "17",
+    "proficiency_bonus": "+6"
+   },
+   "readings": [],
+   "record_key": "monsters.dragon_turtle.dragon_turtle",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5266,
+    "quote": "**CR** 17 (XP 18,000; PB +6)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "dretch",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.dretch.dretch",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5349,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "drider",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.drider.drider",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5421,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "druid",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.druid.druid",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5512,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "dryad",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.dryad.dryad",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5591,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "earth_elemental",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.earth_elemental.earth_elemental",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5684,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "efreeti",
+   "fact": {
+    "experience_points": 7200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "11",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.efreeti.efreeti",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5766,
+    "quote": "**CR** 11 (XP 7,200; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "erinyes",
+   "fact": {
+    "experience_points": 8400,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "12",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.erinyes.erinyes",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5856,
+    "quote": "**CR** 12 (XP 8,400; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ettercap",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.ettercap.ettercap",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 5946,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ettin",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.ettin.ettin",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6038,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "fire_elemental",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.fire_elemental.fire_elemental",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6113,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "fire_giant",
+   "fact": {
+    "experience_points": 5000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "9",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.fire_giant.fire_giant",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6198,
+    "quote": "**CR** 9 (XP 5,000; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "flesh_golem",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.flesh_golem.flesh_golem",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6272,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "frost_giant",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.frost_giant.frost_giant",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6360,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "shrieker_fungus",
+   "fact": {
+    "experience_points": 0,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "monsters.fungi.shrieker_fungus",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6440,
+    "quote": "**CR** 0 (XP 0; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "violet_fungus",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.fungi.violet_fungus",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6508,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "gargoyle",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.gargoyle.gargoyle",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6581,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "gelatinous_cube",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.gelatinous_cube.gelatinous_cube",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6659,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ghast",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.ghast.ghast",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6742,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ghost",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.ghost.ghost",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6821,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ghoul",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.ghoul.ghoul",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6909,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "gibbering_mouther",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.gibbering_mouther.gibbering_mouther",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 6983,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "glabrezu",
+   "fact": {
+    "experience_points": 5000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "9",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.glabrezu.glabrezu",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7068,
+    "quote": "**CR** 9 (XP 5,000; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "gladiator",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.gladiator.gladiator",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7155,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "gnoll_warrior",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.gnoll.gnoll_warrior",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7234,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "goblin_boss",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.goblins.goblin_boss",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7465,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "goblin_minion",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.goblins.goblin_minion",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7313,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "goblin_warrior",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.goblins.goblin_warrior",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7388,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_gold_dragon",
+   "fact": {
+    "experience_points": 18000,
+    "family": "creature_experience_points",
+    "in_lair": 20000
+   },
+   "printed": {
+    "challenge_rating": "17",
+    "proficiency_bonus": "+6"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.gold_dragons.adult_gold_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7714,
+    "quote": "**CR** 17 (XP 18,000, or 20,000 in lair; PB +6)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_gold_dragon",
+   "fact": {
+    "experience_points": 62000,
+    "family": "creature_experience_points",
+    "in_lair": 75000
+   },
+   "printed": {
+    "challenge_rating": "24",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.gold_dragons.ancient_gold_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7813,
+    "quote": "**CR** 24 (XP 62,000, or 75,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "gold_dragon_wyrmling",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "printed_value_before_xp"
+   ],
+   "record_key": "monsters.gold_dragons.gold_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7552,
+    "quote": "**CR** 3 (700 XP; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_gold_dragon",
+   "fact": {
+    "experience_points": 5900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "10",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.gold_dragons.young_gold_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7633,
+    "quote": "**CR** 10 (XP 5,900; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "gorgon",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.gorgon.gorgon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7914,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "gray_ooze",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.gray_ooze.gray_ooze",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 7994,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_green_dragon",
+   "fact": {
+    "experience_points": 13000,
+    "family": "creature_experience_points",
+    "in_lair": 15000
+   },
+   "printed": {
+    "challenge_rating": "15",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.green_dragons.adult_green_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8232,
+    "quote": "**CR** 15 (XP 13,000, or 15,000 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_green_dragon",
+   "fact": {
+    "experience_points": 41000,
+    "family": "creature_experience_points",
+    "in_lair": 50000
+   },
+   "printed": {
+    "challenge_rating": "22",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.green_dragons.ancient_green_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8329,
+    "quote": "**CR** 22 (XP 41,000, or 50,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "green_dragon_wyrmling",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.green_dragons.green_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8074,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_green_dragon",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.green_dragons.young_green_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8153,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "green_hag",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.green_hag.green_hag",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8427,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "grick",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.grick.grick",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8512,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "griffon",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.griffon.griffon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8586,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "grimlock",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.grimlock.grimlock",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8658,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "guardian_naga",
+   "fact": {
+    "experience_points": 5900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "10",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.guardian_naga.guardian_naga",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8729,
+    "quote": "**CR** 10 (XP 5,900; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "guard",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.guards.guard",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8814,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "guard_captain",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.guards.guard_captain",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8883,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "half_dragon",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.half_dragon.half_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 8958,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "harpy",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.harpy.harpy",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9043,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "hell_hound",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.hell_hound.hell_hound",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9116,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "hezrou",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.hezrou.hezrou",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9197,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "hill_giant",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.hill_giant.hill_giant",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9285,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "hippogriff",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.hippogriff.hippogriff",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9359,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "hobgoblin_captain",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.hobgoblins.hobgoblin_captain",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9513,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "hobgoblin_warrior",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.hobgoblins.hobgoblin_warrior",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9437,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "homunculus",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "monsters.homunculus.homunculus",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9593,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "horned_devil",
+   "fact": {
+    "experience_points": 7200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "11",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.horned_devil.horned_devil",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9670,
+    "quote": "**CR** 11 (XP 7,200; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "hydra",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.hydra.hydra",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9755,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ice_devil",
+   "fact": {
+    "experience_points": 11500,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "14",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [],
+   "record_key": "monsters.ice_devil.ice_devil",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9838,
+    "quote": "**CR** 14 (XP 11,500; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "imp",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.imp.imp",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 9924,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "incubus",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.incubus.incubus",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10005,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "invisible_stalker",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.invisible_stalker.invisible_stalker",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10095,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "iron_golem",
+   "fact": {
+    "experience_points": 15000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "16",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [],
+   "record_key": "monsters.iron_golem.iron_golem",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10177,
+    "quote": "**CR** 16 (XP 15,000; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "knight",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.knight.knight",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10264,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "kobold_warrior",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.kobold.kobold_warrior",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10344,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "kraken",
+   "fact": {
+    "experience_points": 50000,
+    "family": "creature_experience_points",
+    "in_lair": 62000
+   },
+   "printed": {
+    "challenge_rating": "23",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.kraken.kraken",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10423,
+    "quote": "**CR** 23 (XP 50,000, or 62,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "lamia",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.lamia.lamia",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10522,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "lemure",
+   "fact": {
+    "experience_points": 10,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "0",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "cr_0_table_offers_0_or_10"
+   ],
+   "record_key": "monsters.lemure.lemure",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10607,
+    "quote": "**CR** 0 (XP 10; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "lich",
+   "fact": {
+    "experience_points": 33000,
+    "family": "creature_experience_points",
+    "in_lair": 41000
+   },
+   "printed": {
+    "challenge_rating": "21",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.lich.lich",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10686,
+    "quote": "**CR** 21 (XP 33,000, or 41,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "archmage",
+   "fact": {
+    "experience_points": 8000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "12",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [
+    "printed_xp_differs_from_the_cr_table"
+   ],
+   "record_key": "monsters.mages.archmage",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10881,
+    "quote": "**CR** 12 (XP 8,000; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "mage",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.mages.mage",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10792,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "magmin",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.magmin.magmin",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 10976,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "manticore",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.manticore.manticore",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11057,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "marilith",
+   "fact": {
+    "experience_points": 15000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "16",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [],
+   "record_key": "monsters.marilith.marilith",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11133,
+    "quote": "**CR** 16 (XP 15,000; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "medusa",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.medusa.medusa",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11229,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "dust_mephit",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.mephits.dust_mephit",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11309,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ice_mephit",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.mephits.ice_mephit",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11389,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "magma_mephit",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.mephits.magma_mephit",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11469,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "steam_mephit",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.mephits.steam_mephit",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11546,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "merfolk_skirmisher",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.merfolk.merfolk_skirmisher",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11625,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "merrow",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.merrow.merrow",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11700,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "mimic",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.mimic.mimic",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11783,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "minotaur_of_baphomet",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.minotaur_of_baphomet.minotaur_of_baphomet",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11867,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "mummy",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.mummies.mummy",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 11940,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "mummy_lord",
+   "fact": {
+    "experience_points": 13000,
+    "family": "creature_experience_points",
+    "in_lair": 15000
+   },
+   "printed": {
+    "challenge_rating": "15",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.mummies.mummy_lord",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12014,
+    "quote": "**CR** 15 (XP 13,000, or 15,000 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "nalfeshnee",
+   "fact": {
+    "experience_points": 10000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "13",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [],
+   "record_key": "monsters.nalfeshnee.nalfeshnee",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12123,
+    "quote": "**CR** 13 (XP 10,000; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "night_hag",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.night_hag.night_hag",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12220,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "nightmare",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.nightmare.nightmare",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12316,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "noble",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.noble.noble",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12397,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ochre_jelly",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.ochre_jelly.ochre_jelly",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12474,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ogre",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.ogre.ogre",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12558,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "oni",
+   "fact": {
+    "experience_points": 2900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "7",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.oni.oni",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12631,
+    "quote": "**CR** 7 (XP 2,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "otyugh",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.otyugh.otyugh",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12721,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "owlbear",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.owlbear.owlbear",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12797,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "pegasus",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.pegasus.pegasus",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12869,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "phase_spider",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.phase_spider.phase_spider",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 12939,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "pirate",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.pirates.pirate",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13027,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "pirate_captain",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.pirates.pirate_captain",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13100,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "pit_fiend",
+   "fact": {
+    "experience_points": 25000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "20",
+    "proficiency_bonus": "+6"
+   },
+   "readings": [],
+   "record_key": "monsters.pit_fiend.pit_fiend",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13188,
+    "quote": "**CR** 20 (XP 25,000; PB +6)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "planetar",
+   "fact": {
+    "experience_points": 15000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "16",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [],
+   "record_key": "monsters.planetar.planetar",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13280,
+    "quote": "**CR** 16 (XP 15,000; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "priest",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.priests.priest",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13455,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "priest_acolyte",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.priests.priest_acolyte",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13375,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "pseudodragon",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.pseudodragon.pseudodragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13539,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "purple_worm",
+   "fact": {
+    "experience_points": 13000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "15",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [],
+   "record_key": "monsters.purple_worm.purple_worm",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13618,
+    "quote": "**CR** 15 (XP 13,000; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "quasit",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.quasit.quasit",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13707,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "rakshasa",
+   "fact": {
+    "experience_points": 10000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "13",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [],
+   "record_key": "monsters.rakshasa.rakshasa",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13791,
+    "quote": "**CR** 13 (XP 10,000; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_red_dragon",
+   "fact": {
+    "experience_points": 18000,
+    "family": "creature_experience_points",
+    "in_lair": 20000
+   },
+   "printed": {
+    "challenge_rating": "17",
+    "proficiency_bonus": "+6"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.red_dragons.adult_red_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14024,
+    "quote": "**CR** 17 (XP 18,000, or 20,000 in lair; PB +6)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_red_dragon",
+   "fact": {
+    "experience_points": 62000,
+    "family": "creature_experience_points",
+    "in_lair": 75000
+   },
+   "printed": {
+    "challenge_rating": "24",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.red_dragons.ancient_red_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14119,
+    "quote": "**CR** 24 (XP 62,000, or 75,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "red_dragon_wyrmling",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.red_dragons.red_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13878,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_red_dragon",
+   "fact": {
+    "experience_points": 5900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "10",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.red_dragons.young_red_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 13951,
+    "quote": "**CR** 10 (XP 5,900; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "remorhaz",
+   "fact": {
+    "experience_points": 7200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "11",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.remorhaz.remorhaz",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14215,
+    "quote": "**CR** 11 (XP 7,200; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "roc",
+   "fact": {
+    "experience_points": 7200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "11",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.roc.roc",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14298,
+    "quote": "**CR** 11 (XP 7,200; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "roper",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.roper.roper",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14378,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "rust_monster",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.rust_monster.rust_monster",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14460,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "sahuagin_warrior",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.sahuagin.sahuagin_warrior",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14549,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "salamander",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.salamander.salamander",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14638,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "satyr",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.satyr.satyr",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14718,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "scout",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.scout.scout",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14797,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "sea_hag",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.sea_hag.sea_hag",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14870,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "shadow",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.shadow.shadow",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 14957,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "shambling_mound",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.shambling_mound.shambling_mound",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15043,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "shield_guardian",
+   "fact": {
+    "experience_points": 2900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "7",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.shield_guardian.shield_guardian",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15123,
+    "quote": "**CR** 7 (XP 2,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_silver_dragon",
+   "fact": {
+    "experience_points": 15000,
+    "family": "creature_experience_points",
+    "in_lair": 18000
+   },
+   "printed": {
+    "challenge_rating": "16",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.silver_dragons.adult_silver_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15362,
+    "quote": "**CR** 16 (XP 15,000, or 18,000 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_silver_dragon",
+   "fact": {
+    "experience_points": 50000,
+    "family": "creature_experience_points",
+    "in_lair": 62000
+   },
+   "printed": {
+    "challenge_rating": "23",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.silver_dragons.ancient_silver_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15459,
+    "quote": "**CR** 23 (XP 50,000, or 62,000 in lair; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "silver_dragon_wyrmling",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "printed_value_before_xp"
+   ],
+   "record_key": "monsters.silver_dragons.silver_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15212,
+    "quote": "**CR** 2 (450 XP; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_silver_dragon",
+   "fact": {
+    "experience_points": 5000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "9",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.silver_dragons.young_silver_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15287,
+    "quote": "**CR** 9 (XP 5,000; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "minotaur_skeleton",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.skeletons.minotaur_skeleton",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15699,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "skeleton",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.skeletons.skeleton",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15559,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "warhorse_skeleton",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.skeletons.warhorse_skeleton",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15630,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "solar",
+   "fact": {
+    "experience_points": 33000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "21",
+    "proficiency_bonus": "+7"
+   },
+   "readings": [],
+   "record_key": "monsters.solar.solar",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15772,
+    "quote": "**CR** 21 (XP 33,000; PB +7)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "specter",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.specter.specter",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15879,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "sphinx_of_lore",
+   "fact": {
+    "experience_points": 7200,
+    "family": "creature_experience_points",
+    "in_lair": 8400
+   },
+   "printed": {
+    "challenge_rating": "11",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.sphinxes.sphinx_of_lore",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16040,
+    "quote": "**CR** 11 (XP 7,200, or 8,400 in lair; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "sphinx_of_valor",
+   "fact": {
+    "experience_points": 18000,
+    "family": "creature_experience_points",
+    "in_lair": 20000
+   },
+   "printed": {
+    "challenge_rating": "17",
+    "proficiency_bonus": "+6"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.sphinxes.sphinx_of_valor",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16136,
+    "quote": "**CR** 17 (XP 18,000, or 20,000 in lair; PB +6)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "sphinx_of_wonder",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.sphinxes.sphinx_of_wonder",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 15958,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "spirit_naga",
+   "fact": {
+    "experience_points": 3900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "8",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.spirit_naga.spirit_naga",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16238,
+    "quote": "**CR** 8 (XP 3,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "sprite",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.sprite.sprite",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16322,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "spy",
+   "fact": {
+    "experience_points": 200,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.spy.spy",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16399,
+    "quote": "**CR** 1 (XP 200; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "stirge",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.stirge.stirge",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16476,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "stone_giant",
+   "fact": {
+    "experience_points": 2900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "7",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.stone_giant.stone_giant",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16547,
+    "quote": "**CR** 7 (XP 2,900; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "stone_golem",
+   "fact": {
+    "experience_points": 5900,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "10",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.stone_golem.stone_golem",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16627,
+    "quote": "**CR** 10 (XP 5,900; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "storm_giant",
+   "fact": {
+    "experience_points": 10000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "13",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [],
+   "record_key": "monsters.storm_giant.storm_giant",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16717,
+    "quote": "**CR** 13 (XP 10,000; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "succubus",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.succubus.succubus",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16804,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "tarrasque",
+   "fact": {
+    "experience_points": 155000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "30",
+    "proficiency_bonus": "+9"
+   },
+   "readings": [],
+   "record_key": "monsters.tarrasque.tarrasque",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 16894,
+    "quote": "**CR** 30 (XP 155,000; PB +9)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "tough",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.toughs.tough",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17001,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "tough_boss",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.toughs.tough_boss",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17077,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "treant",
+   "fact": {
+    "experience_points": 5000,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "9",
+    "proficiency_bonus": "+4"
+   },
+   "readings": [],
+   "record_key": "monsters.treant.treant",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17158,
+    "quote": "**CR** 9 (XP 5,000; PB +4)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "troll",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.troll.troll",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17240,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "troll_limb",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.troll.troll_limb",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17323,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "unicorn",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.unicorn.unicorn",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17401,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "vampire",
+   "fact": {
+    "experience_points": 10000,
+    "family": "creature_experience_points",
+    "in_lair": 11500
+   },
+   "printed": {
+    "challenge_rating": "13",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.vampires.vampire",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17685,
+    "quote": "**CR** 13 (XP 10,000, or 11,500 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "vampire_familiar",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.vampires.vampire_familiar",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17507,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "vampire_spawn",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.vampires.vampire_spawn",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17590,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "vrock",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.vrock.vrock",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17801,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "veteran_warrior",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.warriors.veteran_warrior",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17960,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "warrior_infantry",
+   "fact": {
+    "experience_points": 25,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/8",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.warriors.warrior_infantry",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 17885,
+    "quote": "**CR** 1/8 (XP 25; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "water_elemental",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.water_elemental.water_elemental",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18041,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "werebear",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.werebear.werebear",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18124,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "wereboar",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.wereboar.wereboar",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18207,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "wererat",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.wererat.wererat",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18290,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "weretiger",
+   "fact": {
+    "experience_points": 1100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.weretiger.weretiger",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18373,
+    "quote": "**CR** 4 (XP 1,100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "werewolf",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.werewolf.werewolf",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18458,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "adult_white_dragon",
+   "fact": {
+    "experience_points": 10000,
+    "family": "creature_experience_points",
+    "in_lair": 11500
+   },
+   "printed": {
+    "challenge_rating": "13",
+    "proficiency_bonus": "+5"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.white_dragons.adult_white_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18705,
+    "quote": "**CR** 13 (XP 10,000, or 11,500 in lair; PB +5)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ancient_white_dragon",
+   "fact": {
+    "experience_points": 25000,
+    "family": "creature_experience_points",
+    "in_lair": 33000
+   },
+   "printed": {
+    "challenge_rating": "20",
+    "proficiency_bonus": "+6"
+   },
+   "readings": [
+    "in_lair_alternative"
+   ],
+   "record_key": "monsters.white_dragons.ancient_white_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18798,
+    "quote": "**CR** 20 (XP 25,000, or 33,000 in lair; PB +6)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "white_dragon_wyrmling",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [
+    "printed_value_before_xp"
+   ],
+   "record_key": "monsters.white_dragons.white_dragon_wyrmling",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18547,
+    "quote": "**CR** 2 (450 XP; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "young_white_dragon",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [
+    "printed_value_before_xp"
+   ],
+   "record_key": "monsters.white_dragons.young_white_dragon",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18626,
+    "quote": "**CR** 6 (2,300 XP; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "wight",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.wight.wight",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18895,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "will_o_wisp",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.will_o_wisp.will_o_wisp",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 18983,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "winter_wolf",
+   "fact": {
+    "experience_points": 700,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "3",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.winter_wolf.winter_wolf",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 19076,
+    "quote": "**CR** 3 (XP 700; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "worg",
+   "fact": {
+    "experience_points": 100,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.worg.worg",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 19157,
+    "quote": "**CR** 1/2 (XP 100; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "wraith",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.wraith.wraith",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 19232,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "wyvern",
+   "fact": {
+    "experience_points": 2300,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "6",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.wyvern.wyvern",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 19312,
+    "quote": "**CR** 6 (XP 2,300; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "xorn",
+   "fact": {
+    "experience_points": 1800,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "5",
+    "proficiency_bonus": "+3"
+   },
+   "readings": [],
+   "record_key": "monsters.xorn.xorn",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 19387,
+    "quote": "**CR** 5 (XP 1,800; PB +3)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "ogre_zombie",
+   "fact": {
+    "experience_points": 450,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "2",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.zombies.ogre_zombie",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 19549,
+    "quote": "**CR** 2 (XP 450; PB +2)"
+   }
+  },
+  {
+   "batch": "monsters",
+   "component_key": "zombie",
+   "fact": {
+    "experience_points": 50,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "1/4",
+    "proficiency_bonus": "+2"
+   },
+   "readings": [],
+   "record_key": "monsters.zombies.zombie",
+   "source": {
+    "file": "monsters-A-Z.md",
+    "line": 19475,
+    "quote": "**CR** 1/4 (XP 50; PB +2)"
+   }
+  },
+  {
+   "batch": "spell-descriptions",
+   "component_key": "animated_object",
+   "fact": {
+    "experience_points": 0,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "None",
+    "proficiency_bonus": "equals your Proficiency Bonus"
+   },
+   "readings": [
+    "no_challenge_rating"
+   ],
+   "record_key": "spells.animate_objects.animated_object",
+   "source": {
+    "file": "spells.md",
+    "line": 470,
+    "quote": "**CR** None (XP 0; PB equals your Proficiency Bonus)"
+   }
+  },
+  {
+   "batch": "spell-descriptions",
+   "component_key": "otherworldly_steed",
+   "fact": {
+    "experience_points": 0,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "None",
+    "proficiency_bonus": "equals your Proficiency Bonus"
+   },
+   "readings": [
+    "no_challenge_rating"
+   ],
+   "record_key": "spells.find_steed.otherworldly_steed",
+   "source": {
+    "file": "spells.md",
+    "line": 2378,
+    "quote": "**CR** None (XP 0; PB equals your Proficiency Bonus)"
+   }
+  },
+  {
+   "batch": "spell-descriptions",
+   "component_key": "giant_insect",
+   "fact": {
+    "experience_points": 0,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "None",
+    "proficiency_bonus": "equals your Proficiency Bonus"
+   },
+   "readings": [
+    "no_challenge_rating"
+   ],
+   "record_key": "spells.giant_insect.giant_insect",
+   "source": {
+    "file": "spells.md",
+    "line": 2812,
+    "quote": "**CR** None (XP 0; PB equals your Proficiency Bonus)"
+   }
+  },
+  {
+   "batch": "spell-descriptions",
+   "component_key": "draconic_spirit",
+   "fact": {
+    "experience_points": 0,
+    "family": "creature_experience_points",
+    "in_lair": null
+   },
+   "printed": {
+    "challenge_rating": "None",
+    "proficiency_bonus": "equals your Proficiency Bonus"
+   },
+   "readings": [
+    "no_challenge_rating"
+   ],
+   "record_key": "spells.summon_dragon.draconic_spirit",
+   "source": {
+    "file": "spells.md",
+    "line": 5338,
+    "quote": "**CR** None (XP 0; PB equals your Proficiency Bonus)"
+   }
+  }
+ ],
+ "handling_moves": [],
+ "known_missing_authority": [
+  {
+   "what": "'in lair'",
+   "why": "27 stat blocks print an in-lair XP alternative. Each value is printed and typed as in_lair. The SRD defines no lair and no rule for when a creature is in it (outside the CR and 'in Lair' usage lines, 'lair' appears only as a place in two traits, the Lich's Spirit Jar and the Mummy's Undead Restoration, and in an unrelated example in Find the Path). The same undefined condition already qualifies legendary uses (creature_entry_usage in_lair, refused at runtime). Which value applies is not decidable from SRD authority alone"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "monsters.md",
+   "lines": [
+    203,
+    205,
+    209,
+    215,
+    217
+   ],
+   "why": "Monsters > Experience Points and its Experience Points by Challenge Rating table. Every stat block prints its own XP, which is what is typed; the table is the independent cross-check (validate_c16.py and the builder compare every printed value with it) and stays prose. Its CR 0 cell prints '0 or 10', which is not a function of CR, and it prints no in-lair rule. The award clause on :205 ('XP is awarded for defeating the monster in combat or otherwise neutralizing it') decides when an award happens; that is the Game Master's and the world state's, outside this packet"
+  },
+  {
+   "file": "monsters.md",
+   "lines": [
+    207
+   ],
+   "why": "'Unless a rule says otherwise, a monster summoned by a spell or another magical ability is worth the XP noted in its stat block.' It sends a summoned creature to its stat block's printed value, which is the typed fact. A sweep of every SRD source finds no rule that says otherwise (every XP line outside the rule chapters is a stat block's CR line)"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    130,
+    786,
+    788,
+    1364
+   ],
+   "why": "The XP abbreviation, the Experience Points entry ('awarded by the Game Master', already gamemaster_latitude in C15) and the Stat Block entry's CR paragraph ('Some creatures that are created by magic have no CR'). Definitions and award authority; no fixed amount"
+  },
+  {
+   "file": "gameplay-toolbox.md",
+   "lines": [
+    824,
+    826,
+    828,
+    965,
+    967,
+    969,
+    970,
+    971,
+    973,
+    975,
+    976,
+    977,
+    979,
+    995
+   ],
+   "why": "Combat Encounters > XP budget: Game Master encounter-building guidance, its budget table and worked examples, and the advice to use CR 0 creatures sparingly. Not a reward. The examples' per-creature XP are checked against the typed facts by validate_c16.py and are not typed separately"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "file": "character-creation.md",
+   "lines": [
+    110,
+    112,
+    651,
+    653,
+    661,
+    839,
+    843,
+    893,
+    895
+   ],
+   "why": "Character XP totals, level thresholds and the Epic Boon option. The Character Advancement table's Experience Points column is already typed (character_advancement_row, C14); the rest is character state and GM options, unchanged"
+  },
+  {
+   "what": "CreatureChallengeFact (creature_challenge)",
+   "why": "An accepted family with no instance in C15. It needs a Rational CR and an integer PB; five stat blocks print 'CR None' and a PB that 'equals your Proficiency Bonus' or 'its summoner's'. Neither CR nor PB is needed for a printed reward amount, so neither is typed here"
+  }
+ ],
+ "outside_this_packet": [
+  "computing Game Master discretionary XP for non-combat challenges",
+  "deciding that a creature was defeated or neutralized, and recording it in world state",
+  "party credit, division of XP among characters, and adding XP to a character",
+  "deciding whether a creature is 'in lair'",
+  "any runtime, mapper or player-facing reader of these facts"
+ ],
+ "pins": {
+  ".claude/review-notes/issue-211-creature-speed/candidate-c10/correspondence.json": "5a238253a09e32849a2398bc1e23bce126e2caebbcdedf83cbcb88092d98210c",
+  "docs/sources/community/dnd-5e-srd-markdown/animals.md": "c42082103eb868c5b8b2f6c0cbdcc8146545c149cfc7af32524f9938eed658f9",
+  "docs/sources/community/dnd-5e-srd-markdown/magic-items.md": "3b5ca6f44a15f9cfda7be876c94de7c63cfcbe633c3680db8c076843d6c5283e",
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "docs/sources/community/dnd-5e-srd-markdown/monsters.md": "784a7e14a1f667b5c187b1fee5ef09bf88316f7174e81b2f74d54742bab813d3",
+  "docs/sources/community/dnd-5e-srd-markdown/spells.md": "767d50542d8f26a9fff4a0c101ab48df4845a055d70734fee6e9e37d2e821aeb",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c15.json": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595"
+ },
+ "readings_to_check": [
+  "CR 0: the table prints '0 or 10'. Each CR 0 stat block prints one of them; the typed value is that stat block's own (27 print 10, 3 print 0)",
+  "CR None: five stat blocks of creatures made by magic (four spells, one magic item) print 'XP 0'; typed as 0 with no in-lair value",
+  "Four official lines print the value before 'XP' ('(700 XP; PB +2)'); the value is unambiguous and typed as printed",
+  "Every in-lair alternative equals the table's XP for the next CR row. This is observed and checked, not typed as a rule"
+ ],
+ "schema_delta": {
+  "new_families": [
+   "creature_experience_points"
+  ],
+  "to": "5d-representation-schema-28"
+ },
+ "source_conflicts_for_owner": [
+  {
+   "candidate_types": "8000, the stat block's printed value, labelled printed_xp_differs_from_the_cr_table",
+   "file": "monsters-A-Z.md",
+   "line": 10881,
+   "official_pdf": "page 305 prints 'CR 12 (XP 8,000; PB +4)'",
+   "outcomes": {
+    "stat_block": 8000,
+    "table": 8400
+   },
+   "printed": "**CR** 12 (XP 8,000; PB +4)",
+   "record_key": "monsters.mages.archmage",
+   "status": "undecided; an Owner ruling is needed before any reward reads this value. The candidate records what the stat block prints and does not decide which governs",
+   "table": "monsters.md Experience Points by Challenge Rating: CR 12 is 8,400"
+  }
+ ],
+ "status": "RAW CANDIDATE: not accepted, minted, recorded or published",
+ "xp_table": {
+  "file": "monsters.md",
+  "rows": {
+   "0": [
+    0,
+    10
+   ],
+   "1": [
+    200
+   ],
+   "1/2": [
+    100
+   ],
+   "1/4": [
+    50
+   ],
+   "1/8": [
+    25
+   ],
+   "10": [
+    5900
+   ],
+   "11": [
+    7200
+   ],
+   "12": [
+    8400
+   ],
+   "13": [
+    10000
+   ],
+   "14": [
+    11500
+   ],
+   "15": [
+    13000
+   ],
+   "16": [
+    15000
+   ],
+   "17": [
+    18000
+   ],
+   "18": [
+    20000
+   ],
+   "19": [
+    22000
+   ],
+   "2": [
+    450
+   ],
+   "20": [
+    25000
+   ],
+   "21": [
+    33000
+   ],
+   "22": [
+    41000
+   ],
+   "23": [
+    50000
+   ],
+   "24": [
+    62000
+   ],
+   "25": [
+    75000
+   ],
+   "26": [
+    90000
+   ],
+   "27": [
+    105000
+   ],
+   "28": [
+    120000
+   ],
+   "29": [
+    135000
+   ],
+   "3": [
+    700
+   ],
+   "30": [
+    155000
+   ],
+   "4": [
+    1100
+   ],
+   "5": [
+    1800
+   ],
+   "6": [
+    2300
+   ],
+   "7": [
+    2900
+   ],
+   "8": [
+    3900
+   ],
+   "9": [
+    5000
+   ]
+  }
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "left_prose_bound": [
+  {
+   "file": "monsters.md",
+   "lines": [203, 205, 209, 215, 217],
+   "why": "Monsters > Experience Points and its Experience Points by Challenge Rating table. Every stat block prints its own XP, which is what is typed; the table is the independent cross-check (validate_c16.py and the builder compare every printed value with it) and stays prose. Its CR 0 cell prints '0 or 10', which is not a function of CR, and it prints no in-lair rule. The award clause on :205 ('XP is awarded for defeating the monster in combat or otherwise neutralizing it') decides when an award happens; that is the Game Master's and the world state's, outside this packet"
+  },
+  {
+   "file": "monsters.md",
+   "lines": [207],
+   "why": "'Unless a rule says otherwise, a monster summoned by a spell or another magical ability is worth the XP noted in its stat block.' It sends a summoned creature to its stat block's printed value, which is the typed fact. A sweep of every SRD source finds no rule that says otherwise (every XP line outside the rule chapters is a stat block's CR line)"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [130, 786, 788, 1364],
+   "why": "The XP abbreviation, the Experience Points entry ('awarded by the Game Master', already gamemaster_latitude in C15) and the Stat Block entry's CR paragraph ('Some creatures that are created by magic have no CR'). Definitions and award authority; no fixed amount"
+  },
+  {
+   "file": "gameplay-toolbox.md",
+   "lines": [824, 826, 828, 965, 967, 969, 970, 971, 973, 975, 976, 977, 979, 995],
+   "why": "Combat Encounters > XP budget: Game Master encounter-building guidance, its budget table and worked examples, and the advice to use CR 0 creatures sparingly. Not a reward. The examples' per-creature XP are checked against the typed facts by validate_c16.py and are not typed separately"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "file": "character-creation.md",
+   "lines": [110, 112, 651, 653, 661, 839, 843, 893, 895],
+   "why": "Character XP totals, level thresholds and the Epic Boon option. The Character Advancement table's Experience Points column is already typed (character_advancement_row, C14); the rest is character state and GM options, unchanged"
+  },
+  {
+   "what": "CreatureChallengeFact (creature_challenge)",
+   "why": "An accepted family with no instance in C15. It needs a Rational CR and an integer PB; five stat blocks print 'CR None' and a PB that 'equals your Proficiency Bonus' or 'its summoner's'. Neither CR nor PB is needed for a printed reward amount, so neither is typed here"
+  }
+ ],
+ "outside_this_packet": [
+  "computing Game Master discretionary XP for non-combat challenges",
+  "deciding that a creature was defeated or neutralized, and recording it in world state",
+  "party credit, division of XP among characters, and adding XP to a character",
+  "deciding whether a creature is 'in lair'",
+  "any runtime, mapper or player-facing reader of these facts"
+ ],
+ "source_conflicts_for_owner": [
+  {
+   "record_key": "monsters.mages.archmage",
+   "file": "monsters-A-Z.md",
+   "line": 10881,
+   "printed": "**CR** 12 (XP 8,000; PB +4)",
+   "official_pdf": "page 305 prints 'CR 12 (XP 8,000; PB +4)'",
+   "table": "monsters.md Experience Points by Challenge Rating: CR 12 is 8,400",
+   "candidate_types": "8000, the stat block's printed value, labelled printed_xp_differs_from_the_cr_table",
+   "outcomes": {
+    "stat_block": 8000,
+    "table": 8400
+   },
+   "status": "undecided; an Owner ruling is needed before any reward reads this value. The candidate records what the stat block prints and does not decide which governs"
+  }
+ ],
+ "known_missing_authority": [
+  {
+   "what": "'in lair'",
+   "why": "27 stat blocks print an in-lair XP alternative. Each value is printed and typed as in_lair. The SRD defines no lair and no rule for when a creature is in it (outside the CR and 'in Lair' usage lines, 'lair' appears only as a place in two traits, the Lich's Spirit Jar and the Mummy's Undead Restoration, and in an unrelated example in Find the Path). The same undefined condition already qualifies legendary uses (creature_entry_usage in_lair, refused at runtime). Which value applies is not decidable from SRD authority alone"
+  }
+ ],
+ "readings_to_check": [
+  "CR 0: the table prints '0 or 10'. Each CR 0 stat block prints one of them; the typed value is that stat block's own (27 print 10, 3 print 0)",
+  "CR None: five stat blocks of creatures made by magic (four spells, one magic item) print 'XP 0'; typed as 0 with no in-lair value",
+  "Four official lines print the value before 'XP' ('(700 XP; PB +2)'); the value is unambiguous and typed as printed",
+  "Every in-lair alternative equals the table's XP for the next CR row. This is observed and checked, not typed as a rule"
+ ]
+}
