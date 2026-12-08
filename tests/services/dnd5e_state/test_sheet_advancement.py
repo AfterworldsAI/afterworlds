@@ -1,6 +1,7 @@
 """CRD Issue 15d, AC2 -- Experience Points awarded and a level gained
 (``rpg_sheet.award_experience`` / ``rpg_sheet.advance``), on a real database
-with the recorded C14 successor's records behind the binding.
+with the recorded C15 successor's records behind the binding (C14's table and
+C13's Hit Point facts carried unchanged).
 
 What is proved: eligibility comes from the bound Character Advancement table
 (no threshold in code); the GameMaster's award adds to the total once per
@@ -9,8 +10,11 @@ die the server rolls only on confirmation, or under ``player_rolls`` a die
 the player rolls against a request stored before the result; a maximum from
 the C13 rules (minimum 1 after Constitution), one more Hit Point Die and the
 counters the class states; a level in either class of a multiclass sheet;
+a first level in a new class under the bound C15 prerequisite (Monk, the one
+class whose entry grants and level 1 features need nothing unrecordable);
 no die result is rolled or accepted twice on a retry; every refusal (below
-the threshold, a level this path cannot record, a new class, an illegal
+the threshold, a level this path cannot record, an unmet prerequisite or an
+unrecordable new-class grant, an illegal
 maximum, a stale or repeated request, a turn in progress, a result outside
 an open request or its die) writes nothing. No inventory row closes here.
 """
@@ -25,7 +29,12 @@ from uuid import UUID
 import pytest
 import sqlalchemy as sa
 
-from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize
+from afterworlds.ingestion.mechanical.representation import (
+    AbilityScore,
+    ClassPrimaryAbilityFact,
+    DieSize,
+    MulticlassPrerequisiteFact,
+)
 from afterworlds.models.dnd5e_state import (
     ClassLevel,
     Dnd5eCharacterState,
@@ -44,10 +53,11 @@ from afterworlds.persistence.crud.session_state import (
     update_rpg_session_state,
 )
 from afterworlds.persistence.orm.dnd5e_state import RpgSheetAdvancementORM
-from afterworlds.pipeline.rpg import advancement, checks, saves
+from afterworlds.pipeline.rpg import advancement, checks, defense, saves
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state import validation
+from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.errors import (
     AffectedEventsPendingError,
     FailureCode,
@@ -160,6 +170,11 @@ def refused(table: Table, story: UUID, *args: object, **kwargs: object) -> str:
     with pytest.raises(InvalidStateError) as caught:
         advance(table, story, *args, **kwargs)  # type: ignore[arg-type]
     return " ".join(f.detail for f in caught.value.failures)
+
+
+def held(offers: tuple[rpg_sheet.LevelOffer, ...]) -> list[rpg_sheet.LevelOffer]:
+    """The offers of a further level in a class held (a new class is level 1)."""
+    return [o for o in offers if o.class_level > 1]
 
 
 def events(table: Table, story: UUID) -> list[tuple[str, int, str | None, dict]]:  # type: ignore[type-arg]
@@ -387,7 +402,7 @@ def test_a_fighter_gains_level_2_with_the_fixed_value(
     assert found.advancement_blockers == () and found.reached_level == 2
     assert [
         (o.class_record_key, o.class_level, o.die, o.fixed_allowed, o.refusal)
-        for o in found.offers
+        for o in held(found.offers)
     ] == [(FIGHTER, 2, "d10", True, None)]
     dice = Dice(10)
     preview = advance(table, story, confirm=False, dice=dice)
@@ -500,7 +515,7 @@ def test_a_player_rolled_die_is_requested_first_and_used_once(
     old = with_xp(fighter((LEVEL_1,), 11, current=9), 300)
     story, sheet = in_story(table, srd_content, old)
     set_dice(table, story, DiceHandling.PLAYER_ROLLS)
-    (offer,) = review(table, story).offers
+    (offer,) = held(review(table, story).offers)
     assert (offer.fixed_allowed, offer.rolled_by) == (True, "player")
     dice = Dice(10)
     # A result before any request is refused; so is one in a preview.
@@ -570,7 +585,7 @@ def test_several_levels_are_gained_one_at_a_time_until_one_needs_a_choice(
     advance(table, story)
     found = review(table, story)
     assert found.advancement_blockers == () and found.next_level_at == 900
-    (offer,) = found.offers
+    (offer,) = held(found.offers)
     assert offer.class_level == 3 and offer.refusal is not None
     assert "fighter subclass" in offer.refusal
     assert "fighter subclass" in refused(table, story, revision=2)
@@ -619,7 +634,7 @@ def test_a_high_elf_reaching_character_level_3_is_refused_before_any_die(
         "Character level 3 brings an Elven Lineage spell from this character's "
         "species, which this sheet cannot record yet."
     )
-    assert [(o.class_record_key, o.refusal) for o in found.offers] == [
+    assert [(o.class_record_key, o.refusal) for o in held(found.offers)] == [
         (FIGHTER, reason),
         (ROGUE, reason),
     ]
@@ -641,13 +656,16 @@ def test_a_level_in_either_class_of_a_multiclass_sheet(
     found = review(table, story)
     assert found.problems == () and found.advancement_blockers == ()
     assert [
-        (o.class_record_key, o.class_level, o.die, o.refusal) for o in found.offers
+        (o.class_record_key, o.class_level, o.die, o.refusal)
+        for o in held(found.offers)
     ] == [
         (FIGHTER, 2, "d10", None),
         (ROGUE, 2, "d8", None),
     ]
-    # The multiclassing rule's new class is refused, not invented.
-    assert "multiclassing" in refused(table, story, "classes.wizard")
+    # A Wizard's first level qualifies (Intelligence 15) but brings spells,
+    # which this path cannot record: refused, not invented.
+    assert "Level 1 in this class brings" in refused(table, story, "classes.wizard")
+    assert "cantrips" in refused(table, story, "classes.wizard")
     advance(table, story, ROGUE)
     revision, state = reloaded(table, sheet)
     assert revision == 2 and state.hit_points is not None
@@ -688,7 +706,11 @@ def _at(class_key: str, level: int) -> Dnd5eCharacterState:
     )
 
 
-@pytest.mark.parametrize(("class_key", "level"), sorted(advancement.REVIEWED_LEVELS))
+@pytest.mark.parametrize(
+    ("class_key", "level"),
+    # Monk 1, a first level in a new class only, is the multiclass tests'.
+    sorted(k for k in advancement.REVIEWED_LEVELS if k[1] > 1),
+)
 def test_every_admitted_cell_gains_a_valid_sheet(class_key: str, level: int) -> None:
     """Each admitted cell on the bound package, not only Fighter 2: the gained
     sheet validates, holds the class's counters at the new level (a spent use
@@ -770,6 +792,245 @@ def test_a_turn_in_progress_and_a_stale_revision_are_refused(
         complete_sequence(s, sequence)
     advance(table, story)
     assert reloaded(table, sheet)[0] == 2
+
+
+# ---------------------------------------------------------------------------
+# A first level in a new class (multiclassing, C15)
+# ---------------------------------------------------------------------------
+
+MONK = "classes.monk"
+
+
+def scored(state: Dnd5eCharacterState, **scores: int) -> Dnd5eCharacterState:
+    assert state.ability_scores is not None
+    return state.model_copy(
+        update={"ability_scores": state.ability_scores.model_copy(update=scores)}
+    )
+
+
+def restated(
+    index: AuthorityIndex, record_key: str, kind: type[object], **changes: object
+) -> AuthorityIndex:
+    """*index* with *record_key*'s facts of *kind* changed, as a binding
+    stating them otherwise would carry them."""
+    record = index.records[record_key]
+    components = tuple(
+        dataclasses.replace(
+            c,
+            facts=tuple(
+                (
+                    dataclasses.replace(f, fact=dataclasses.replace(f.fact, **changes))
+                    if isinstance(f.fact, kind)
+                    else f
+                )
+                for f in c.facts
+            ),
+        )
+        for c in record.components
+    )
+    records = {
+        **index.records,
+        record_key: dataclasses.replace(record, components=components),
+    }
+    return dataclasses.replace(index, records=records)
+
+
+def test_a_new_class_needs_the_bound_prerequisite_for_every_class() -> None:
+    """character-creation.md "Multiclassing" > "Prerequisites", as C15 types
+    it: the least score in the primary ability of the new class and of each
+    current class, a printed "or" met by one and an "and" by all. A further
+    level in a class already held has no prerequisite."""
+    index = real_index()
+    # The builders' Fighter: Strength 8, Dexterity 14, Wisdom 12.
+    fighter_1 = as_orc(complete_character(index, FIGHTER, 1))
+    # Monk is Dexterity and Wisdom: Wisdom 12 falls short.
+    assert advancement.gain_refusal(index, fighter_1, MONK) == (
+        "A first level in Monk needs a score of at least 13 in the primary "
+        "ability of the new class and of each current class; this character "
+        "falls short for Monk (Dexterity and Wisdom)."
+    )
+    # Wisdom 13: Monk met, and Fighter's "Strength or Dexterity" by Dexterity
+    # alone (Strength 8).
+    assert advancement.gain_refusal(index, scored(fighter_1, wisdom=13), MONK) is None
+    # A current class short too: a Barbarian (Strength) with Strength 12.
+    barbarian = scored(
+        as_orc(complete_character(index, BARBARIAN, 1, hit_die=DieSize.D12)),
+        strength=12,
+        wisdom=13,
+    )
+    refusal = advancement.gain_refusal(index, barbarian, MONK)
+    assert refusal is not None and refusal.endswith(
+        "falls short for Barbarian (Strength)."
+    )
+    # Neither Fighter ability at 13: Fighter named with its printed "or".
+    low = scored(fighter_1, dexterity=12, wisdom=13)
+    refusal = advancement.gain_refusal(index, low, MONK)
+    assert refusal is not None and refusal.endswith(
+        "Monk (Dexterity and Wisdom), Fighter (Strength or Dexterity)."
+    )
+    # A further Fighter level has no prerequisite: Strength 8, Dexterity 8.
+    weak = scored(fighter_1, dexterity=8)
+    assert advancement.gain_refusal(index, weak, FIGHTER) is None
+    # Read from the binding, not the code: a least score of 15, or Monk
+    # printed as "Dexterity or Wisdom", changes the answer.
+    harder = restated(
+        index,
+        advancement.MULTICLASSING,
+        MulticlassPrerequisiteFact,
+        minimum_score=15,
+    )
+    refusal = advancement.gain_refusal(harder, scored(fighter_1, wisdom=13), MONK)
+    assert refusal is not None and "at least 15" in refusal
+    either = restated(
+        index,
+        MONK,
+        ClassPrimaryAbilityFact,
+        any_of=(AbilityScore.DEXTERITY, AbilityScore.WISDOM),
+        all_of=(),
+    )
+    assert advancement.gain_refusal(either, fighter_1, MONK) is None
+    # Unstated, it is refused rather than assumed.
+    unstated = dataclasses.replace(
+        index,
+        records={
+            k: r for k, r in index.records.items() if k != advancement.MULTICLASSING
+        },
+    )
+    refusal = advancement.gain_refusal(unstated, scored(fighter_1, wisdom=13), MONK)
+    assert refusal is not None and "does not state" in refusal
+
+
+def test_each_other_class_is_refused_for_its_own_reason() -> None:
+    """With every score at 13, each class's first level is refused for what
+    its ``as_a_multiclass_character`` record grants and its level 1 features
+    need, both named, except Monk's, which grants only its Hit Point Die and
+    brings neither a choice nor a recorded field."""
+    index = real_index()
+    thirteen = {a.value: 13 for a in AbilityScore}
+    state = scored(as_orc(complete_character(index, FIGHTER, 1)), **thirteen)
+    classes = sorted(k for k, r in index.records.items() if r.kind.value == "class")
+    refusals = {
+        k: advancement.gain_refusal(index, state, k) for k in classes if k != FIGHTER
+    }
+    assert [k for k, r in refusals.items() if r is None] == [MONK]
+    rogue = refusals[ROGUE]
+    assert rogue is not None
+    assert (
+        "grants a multiclass character armor training, tool proficiencies, a "
+        "skill proficiency choice" in rogue
+    )
+    assert "expertise" in rogue and "weapon mastery" in rogue
+    barbarian = refusals[BARBARIAN]
+    assert barbarian is not None
+    assert "weapon proficiencies, Shield training" in barbarian
+    assert "weapon mastery" in barbarian
+    wizard = refusals["classes.wizard"]
+    assert wizard is not None and "grants a multiclass" not in wizard
+    assert "cantrips" in wizard
+    # A Barbarian's Unarmored Defense and a Monk's: one at a time, a choice.
+    barbarian_1 = scored(
+        as_orc(complete_character(index, BARBARIAN, 1, hit_die=DieSize.D12)),
+        **thirteen,
+    )
+    assert advancement.gain_refusal(index, barbarian_1, MONK) == (
+        "A first level in Monk brings another way to calculate Armor Class "
+        "beside unarmored defense; only one applies at a time, a choice this "
+        "sheet cannot record yet."
+    )
+    # An override on the entry record the review rests on refuses.
+    entry = f"{MONK}.as_a_multiclass_character"
+    changed = dataclasses.replace(index, overridden=frozenset({entry}))
+    refusal = advancement.gain_refusal(changed, state, MONK)
+    assert refusal is not None and "override" in refusal
+    # Not a class at all, and the species rule at the character level reached
+    # (the builders' Elf, Fighter 2, would reach 3: Elven Lineage).
+    assert advancement.gain_refusal(index, state, "animals.wolf") == (
+        "That is not a class in this story's Rules Package."
+    )
+    elf = scored(complete_character(index, FIGHTER, 2), **thirteen)
+    assert "Elven Lineage" in (advancement.gain_refusal(index, elf, MONK) or "")
+
+
+def test_a_fighter_enters_monk_through_the_sheet_offer(
+    table: Table, srd_content: Seeder
+) -> None:
+    """The legal entry, offered on the sheet and confirmed: Monk level 1 with
+    the Hit Points for a level after the first (Monk's fixed 5, Constitution
+    +1), a separate d8 pool, no proficiency or other grant, and nothing else
+    moved. Its Unarmored Defense is then refused in play by the Armor Class
+    guard, as for any Monk."""
+    old = scored(with_xp(fighter((LEVEL_1,), 11), 300), wisdom=13)
+    story, sheet = in_story(table, srd_content, old)
+    found = review(table, story)
+    assert found.problems == () and found.advancement_blockers == ()
+    offers = {o.class_record_key: o for o in found.offers}
+    assert offers[FIGHTER].class_level == 2 and offers[FIGHTER].refusal is None
+    monk = offers[MONK]
+    assert (monk.class_level, monk.die, monk.fixed_allowed, monk.refusal) == (
+        1,
+        "d8",
+        True,
+        None,
+    )
+    assert [k for k, o in offers.items() if o.refusal is None] == [FIGHTER, MONK]
+    dice = Dice(8)
+    preview = advance(table, story, MONK, confirm=False, dice=dice)
+    assert (preview.class_level, preview.maximum_to) == (1, 17)
+    assert reloaded(table, sheet) == (1, old)
+    advance(table, story, MONK, dice=dice)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and dice.asked == []
+    assert state.classes == (
+        ClassLevel(class_record_key=FIGHTER, level=1, hit_die=DieSize.D10),
+        ClassLevel(class_record_key=MONK, level=1, hit_die=DieSize.D8),
+    )
+    assert state.level_history == (FIGHTER, MONK)
+    assert state.hit_point_gains == (LEVEL_1, FIXED)
+    assert state.hit_points is not None and state.hit_points.maximum == 17
+    assert state.hit_point_dice == (
+        HitPointDicePool(die=DieSize.D10, total=1, expended=0),
+        HitPointDicePool(die=DieSize.D8, total=1, expended=0),
+    )
+    index = real_index()
+    assert validation.validate_character(index, state) == ()
+    assert validation.character_readiness(index, state) == ()
+    # No starting proficiency, equipment, currency or counter was added.
+    moved = {"classes", "level_history", "hit_point_gains", "hit_points"}
+    moved |= {"hit_point_dice"}
+    assert state.model_dump(exclude=moved) == old.model_dump(exclude=moved)
+    ((kind, _, _, payload),) = events(table, story)
+    assert (kind, payload["class_record_key"], payload["class_level"]) == (
+        "advanced",
+        MONK,
+        1,
+    )
+    # In play, Monk's Unarmored Defense is an unexecuted Armor Class source.
+    defense.armor_class(srd_character(old))
+    with pytest.raises(AdjudicationRefusal) as caught:
+        defense.armor_class(srd_character(state))
+    assert "unarmored_defense" in caught.value.detail
+
+
+def test_an_ineligible_new_class_leaves_the_sheet_intact(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Wisdom 12: the Monk offer carries the prerequisite's sentence, and
+    confirming it (fixed or rolled, under either dice mode) writes, rolls
+    and requests nothing."""
+    old = with_xp(fighter((LEVEL_1,), 11), 300)
+    story, sheet = in_story(table, srd_content, old)
+    reason = next(
+        o.refusal for o in review(table, story).offers if o.class_record_key == MONK
+    )
+    assert reason is not None and "falls short for Monk" in reason
+    dice = Dice(8)
+    for handling in DiceHandling:
+        set_dice(table, story, handling)
+        for method in ("fixed", "rolled"):
+            assert refused(table, story, MONK, method, dice=dice) == reason
+    assert "not a class" in refused(table, story, "animals.wolf")
+    assert dice.asked == [] and events(table, story) == []
+    assert reloaded(table, sheet) == (1, old)
 
 
 # ---------------------------------------------------------------------------
@@ -872,7 +1133,7 @@ def test_a_level_is_gained_over_http(
     }
     with TestClient(app) as client:
         app.state.rpg_sheet = RpgSheet(table.factory, Dice(6))
-        (offer,) = client.get(url).json()["offers"]
+        (offer,) = [o for o in client.get(url).json()["offers"] if o["class_level"] > 1]
         player = dice_handling is DiceHandling.PLAYER_ROLLS
         assert offer["rolled_by"] == ("player" if player else "server")
         preview = client.post(f"{url}/advance", json=body).json()["level_gain"]

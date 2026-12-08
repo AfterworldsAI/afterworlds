@@ -790,8 +790,9 @@ class RpgSheetRepairProposalDTO(BaseModel):
 
 
 class RpgLevelOfferDTO(BaseModel):
-    """The next level in one class held. With ``refusal`` it cannot be
-    gained here, and the sentence says why."""
+    """The next level in one class held, or a first level in another
+    class (``class_level`` 1). With ``refusal`` it cannot be gained here,
+    and the sentence says why."""
 
     model_config = {"extra": "forbid"}
 
@@ -868,7 +869,8 @@ class RpgSheetViewDTO(BaseModel):
     #: The level the Experience Point total reaches (one level is gained per
     #: request, so this can be several above ``level``).
     reached_level: int | None = None
-    #: When a level is available: the next level in each class held.
+    #: When a level is available: the next level in each class held, then a
+    #: first level in each other class.
     offers: list[RpgLevelOfferDTO] = Field(default_factory=list)
     #: The player's open Hit Point Die request, awaiting its result.
     die_request: RpgDieRequestDTO | None = None

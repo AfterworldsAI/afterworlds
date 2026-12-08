@@ -26,8 +26,10 @@ Advancement (the source's only rule, ``character-creation.md`` "Level
 Advancement"): the GameMaster awards Experience Points in a delivered Turn
 (:func:`award_experience`), and when their total reaches the bound Character
 Advancement table's next number the player may gain a level
-(:func:`advance`), one per confirmed request, in a class the sheet holds and
-at a class level :mod:`~afterworlds.pipeline.rpg.advancement` admits, with
+(:func:`advance`), one per confirmed request, in a class the sheet holds or,
+qualifying under the bound Multiclassing prerequisite, a first level in a
+new one, at a class level :mod:`~afterworlds.pipeline.rpg.advancement` admits,
+with
 its Hit Point Die rolled by the server or, under ``player_rolls``, by the
 player against a stored request (:class:`DieRequest`). All are appended to
 ``rpg_sheet_advancements``. Why a level cannot be gained now
@@ -44,6 +46,7 @@ from uuid import UUID, uuid4
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from afterworlds.ingestion.mechanical.representation import RecordKind
 from afterworlds.models.dnd5e_state import (
     DeathState,
     Dnd5eCharacterState,
@@ -210,8 +213,9 @@ class CorrectionRuling:
 
 @dataclass(frozen=True)
 class LevelOffer:
-    """The next level in one class the character holds, and how its Hit
-    Points may be gained; or, with ``refusal``, why it cannot be gained here."""
+    """The next level in one class the character holds, or (``class_level``
+    1) a first level in another class, and how its Hit Points may be gained;
+    or, with ``refusal``, why it cannot be gained here."""
 
     class_record_key: str
     #: The level the character would reach in this class.
@@ -288,7 +292,8 @@ class SheetReview:
     next_level_at: int | None = None
     #: The level the Experience Point total reaches under the bound table.
     reached_level: int | None = None
-    #: One offer per class held, when a level can be gained.
+    #: One offer per class held, then one per other class of the binding,
+    #: when a level can be gained.
     offers: tuple[LevelOffer, ...] = ()
     #: The player's open Hit Point Die request, awaiting its result.
     die_request: DieRequest | None = None
@@ -371,17 +376,26 @@ def _offers(
 ) -> tuple[LevelOffer, ...]:
     rules = sheet_legality.hit_point_rules(index)
     assert rules is not None  # noqa: S101 -- no Hit Point problems implies rules
-    return tuple(
-        LevelOffer(
-            class_record_key=c.class_record_key,
-            class_level=c.level + 1,
-            die=rules.dice[c.class_record_key].value,
-            fixed_allowed=c.class_record_key in rules.fixed,
-            rolled_by="server" if dice is DiceHandling.AI_ROLLS else "player",
-            refusal=advancement.gain_refusal(index, state, c.class_record_key),
-        )
-        for c in state.classes or ()
+    held = {c.class_record_key: c.level for c in state.classes or ()}
+    # Each class held, then a first level in each other class of the binding.
+    new = sorted(
+        k for k in index.records if index.kind(k) is RecordKind.CLASS and k not in held
     )
+    offers = []
+    for key, level in (*held.items(), *((k, 0) for k in new)):
+        die = rules.dice.get(key)
+        offers.append(
+            LevelOffer(
+                class_record_key=key,
+                class_level=level + 1,
+                die=die.value if die is not None else None,
+                fixed_allowed=key in rules.fixed,
+                rolled_by="server" if dice is DiceHandling.AI_ROLLS else "player",
+                refusal=advancement.gain_refusal(index, state, key)
+                or (None if die is not None else "This class states no Hit Point Die."),
+            )
+        )
+    return tuple(offers)
 
 
 def _open_die_request(

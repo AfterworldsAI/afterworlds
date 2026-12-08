@@ -3081,8 +3081,9 @@ export interface components {
         };
         /**
          * RpgLevelOfferDTO
-         * @description The next level in one class held. With ``refusal`` it cannot be
-         *     gained here, and the sentence says why.
+         * @description The next level in one class held, or a first level in another
+         *     class (``class_level`` 1). With ``refusal`` it cannot be gained here,
+         *     and the sentence says why.
          */
         RpgLevelOfferDTO: {
             /** Class Record Key */

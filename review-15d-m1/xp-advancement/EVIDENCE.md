@@ -248,3 +248,63 @@ Not run:
 * `tests/pipeline/orchestrator`;
 * a negative control of the new HTTP test against the old guard;
 * Graphify (this continues PR #244).
+
+## On C15 (`crd-15d/advancement-on-c15`, merge `e47590b5` of PR #244's head with C15 PR #243 at `7b431e10`, 8 December 2026)
+
+Local only: no PR, no push, no merge. Focused diagnostics, not acceptance or
+full-gate evidence. The sections above are kept as they were; the C14
+projection they name (`0c04114b-…`) is that run's binding.
+
+**The HTTP witness on C15.** At the merge,
+`test_an_award_to_300_is_gained_as_level_2_once_over_http` failed only on its
+binding assertion: the stored character was bound to
+`82d3eacc-a0b8-5110-98eb-d747789e942b`, the C15 projection pinned in
+`tests/pipeline/rpg/test_certification.py`. The assertion now expects that
+projection, before the award and again after the confirmed gain; the rest of
+the witness passed unchanged.
+
+**A first level in a new class.** See the design doc, "Gaining a level" >
+"A first level in a new class". Admitted: Monk 1, the one class whose
+`as_a_multiclass_character` record grants nothing and whose level 1 features
+need no choice or recorded field. Every other class is refused by name for its
+entry grants and level 1 features. New tests:
+
+* `test_sheet_advancement.py`:
+  `test_a_new_class_needs_the_bound_prerequisite_for_every_class` (Monk
+  "and", Fighter "or" by Dexterity alone, a short current Barbarian, both
+  named, no prerequisite for a further held level, the least score and the
+  connective restated in the binding change the answer, an unstated
+  prerequisite refuses);
+  `test_each_other_class_is_refused_for_its_own_reason` (all scores 13: only
+  Monk admitted; Rogue, Barbarian and Wizard reasons; Barbarian to Monk is
+  the Armor Class choice; an override on the entry record; a non-class key;
+  the Elf's character level 3);
+  `test_a_fighter_enters_monk_through_the_sheet_offer` (offer, preview,
+  confirm: Fighter 1 / Monk 1, maximum 11 + 5 + 1 = 17, d10 and d8 pools,
+  validator and readiness clean, nothing else on the sheet moved, one
+  `advanced` event at class level 1; Armor Class then refused in play for
+  `unarmored_defense`);
+  `test_an_ineligible_new_class_leaves_the_sheet_intact` (Wisdom 12: fixed
+  and rolled under both dice modes refused with the offer's sentence, no die,
+  no event, sheet unchanged).
+* `test_xp_advancement_on_published_release.py` (over HTTP on the published
+  C15 release): Monk 1 offered beside Fighter 2 and gained (maximum 17,
+  still bound to C15); Wisdom 12 refused `422` with the offer's sentence, a
+  non-class key `422`, nothing written.
+* Existing tests that took the single offer now select the held class's.
+
+| Check | Result |
+|---|---|
+| `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` | 844 unchanged, clean, no issues |
+| `pytest --no-cov tests/services/dnd5e_state`, sheet routes, remote isolation and fencing, migration 0057, XP and bounded d20 on the published release | 432 passed, 2 failed: the two `test_lease_recovery` child-process tests (environment, above) |
+| `pytest --no-cov` on `test_certification`, `test_sheet_effects`, `tests/pipeline/orchestrator/test_service.py`, migration 0056, disposal registry | 474 passed |
+
+Environment: the shared interpreter with
+`-o pythonpath="src . <15d-xp-advancement venv site-packages>"` (this
+worktree has no venv; that one supplies `httpx2`). Exact refusal-text
+assertions passed against this tree's code. Runs were rtk-summarised.
+
+Not run: the full suite with coverage, the rest of `tests/pipeline/rpg`,
+`pip-audit`, `detect-secrets`, frontend checks (no `node_modules` here; the
+only frontend change is the `RpgLevelOfferDTO` description in `schema.ts`,
+edited by hand to match `dto.py`), Graphify.

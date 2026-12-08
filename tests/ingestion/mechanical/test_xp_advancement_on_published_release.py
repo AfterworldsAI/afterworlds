@@ -2,7 +2,7 @@
 ordinary Turn reaches level 2, and the player gains it from the sheet routes.
 
 ``create_app`` on a private copy of the published-release store (the
-recorded C14 successor), the fake provider and an entitled Sojourner (the
+recorded C15 successor), the fake provider and an entitled Sojourner (the
 15c ``client`` fixture). Only the GameMaster's adjudication output is
 scripted; the Turn, the award, the sheet read and the level gain are the
 production ones, over HTTP, on real persistence.
@@ -34,8 +34,10 @@ from tests.services.dnd5e_state.test_sheet_revision import FIXED, LEVEL_1, fight
 
 __all__ = ["client", "g1_store", "gm"]  # fixtures used by pytest
 
-#: The recorded C14 successor's projection (``tests/pipeline/rpg/test_certification``).
-C14_PROJECTION = UUID("0c04114b-1e10-5eca-807c-176a5e0c124a")
+#: The recorded C15 successor's projection, pinned independently in
+#: ``tests/pipeline/rpg/test_certification`` (``C15_PROJECTION``). This witness
+#: first ran on C14 (``0c04114b-…``, see EVIDENCE.md "In-play HTTP proof").
+C15_PROJECTION = UUID("82d3eacc-a0b8-5110-98eb-d747789e942b")
 REASON = "Recovered the stolen reliquary and returned it to the shrine"
 
 
@@ -176,7 +178,7 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C14_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C15_PROJECTION
         service.update_character(
             s,
             rpg.character_sheet_id,
@@ -201,7 +203,7 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
     assert (view["level"], view["experience_points"]) == (1, 300)
     assert (view["advancement_available"], view["reached_level"]) == (True, 2)
     assert (view["maximum_hp"], view["problems"], view["asks"]) == (11, [], [])
-    [offer] = view["offers"]
+    [offer] = [o for o in view["offers"] if o["class_level"] > 1]
     assert (offer["class_record_key"], offer["class_level"], offer["refusal"]) == (
         "classes.fighter",
         2,
@@ -234,6 +236,11 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
     revision, state = _stored(client, story)
     assert state.hit_point_gains == (LEVEL_1, FIXED)
     assert (state.hit_points.maximum, state.experience_points) == (18, 300)
+    with client.app.state.session_factory() as s:  # still bound to C15
+        rpg = get_rpg_session_state_by_story(s, UUID(story))
+        assert rpg is not None
+        found = service.read_character(s, rpg.character_sheet_id)
+        assert found.binding.mechanical_projection_uuid == C15_PROJECTION
 
     # Repeating the confirmed request gains nothing more.
     again = client.post(
@@ -255,3 +262,109 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
     )
     assert _stored(client, story) == (revision, state)
     assert [e[0] for e in _events(client, story)] == ["awarded", "advanced"]
+
+
+MONK = "classes.monk"
+
+
+def _fighter_at_300(client: TestClient, story: str, wisdom: int) -> None:
+    """The seeded wizard as a level 1 Fighter at 300 XP with *wisdom*."""
+    with client.app.state.session_factory() as s:
+        rpg = get_rpg_session_state_by_story(s, UUID(story))
+        assert rpg is not None
+        found = service.read_character(s, rpg.character_sheet_id)
+        assert found.binding.mechanical_projection_uuid == C15_PROJECTION
+        state = fighter((LEVEL_1,), 11)
+        assert state.ability_scores is not None
+        scores = state.ability_scores.model_copy(update={"wisdom": wisdom})
+        service.update_character(
+            s,
+            rpg.character_sheet_id,
+            state.model_copy(
+                update={"experience_points": 300, "ability_scores": scores}
+            ),
+            expected_revision=found.revision,
+            now=NOW,
+        )
+        s.commit()
+
+
+def _offer(view: dict[str, Any], class_key: str) -> dict[str, Any]:
+    (offer,) = [o for o in view["offers"] if o["class_record_key"] == class_key]
+    return offer
+
+
+def test_a_first_level_in_monk_is_offered_and_gained_over_http(
+    client: TestClient,
+) -> None:
+    """On the published C15 release: a Fighter (Dexterity 14, Wisdom 13)
+    sees Monk level 1 offered beside Fighter 2 and gains it with the fixed
+    value; the reread sheet is Fighter 1 / Monk 1, maximum 11 + 5 + 1."""
+    story = _rpg_story(client)
+    _fighter_at_300(client, story, wisdom=13)
+    view = _sheet(client, story)
+    offer = _offer(view, MONK)
+    assert (offer["class_level"], offer["die"], offer["refusal"]) == (1, "d8", None)
+    assert [o["class_record_key"] for o in view["offers"] if not o["refusal"]] == [
+        "classes.fighter",
+        MONK,
+    ]
+    url = f"/api/stories/{story}/rpg/sheet/advance"
+    advance = {
+        "expected_sheet_revision": view["sheet_revision"],
+        "class_record_key": MONK,
+        "method": "fixed",
+        "confirm": True,
+    }
+    done = client.post(url, json=advance)
+    assert done.status_code == 200, done.text
+    assert (done.json()["level"], done.json()["maximum_hp"]) == (2, 17)
+    reread = _sheet(client, story)
+    assert (reread["problems"], reread["asks"]) == ([], [])
+    revision, state = _stored(client, story)
+    assert revision == view["sheet_revision"] + 1
+    assert [(c.class_record_key, c.level) for c in state.classes or ()] == [
+        ("classes.fighter", 1),
+        (MONK, 1),
+    ]
+    assert state.level_history == ("classes.fighter", MONK)
+    assert state.hit_point_gains == (LEVEL_1, FIXED)
+    with client.app.state.session_factory() as s:
+        rpg = get_rpg_session_state_by_story(s, UUID(story))
+        assert rpg is not None
+        found = service.read_character(s, rpg.character_sheet_id)
+        assert found.binding.mechanical_projection_uuid == C15_PROJECTION
+    assert [e[0] for e in _events(client, story)] == ["advanced"]
+
+
+def test_an_ineligible_first_level_is_refused_over_http_and_writes_nothing(
+    client: TestClient,
+) -> None:
+    """Wisdom 12: the Monk offer states the prerequisite it fails, the
+    confirmed request is ``422`` with that sentence, and a key that names
+    no class is ``422`` too; the sheet and the log are unchanged."""
+    story = _rpg_story(client)
+    _fighter_at_300(client, story, wisdom=12)
+    view = _sheet(client, story)
+    reason = _offer(view, MONK)["refusal"]
+    assert reason is not None and "falls short for Monk" in reason
+    before = _stored(client, story)
+    url = f"/api/stories/{story}/rpg/sheet/advance"
+    for key, expected in ((MONK, reason), ("animals.wolf", None)):
+        resp = client.post(
+            url,
+            json={
+                "expected_sheet_revision": view["sheet_revision"],
+                "class_record_key": key,
+                "method": "fixed",
+                "confirm": True,
+            },
+        )
+        assert (resp.status_code, resp.json()["error_code"]) == (
+            422,
+            "validation_failed",
+        )
+        detail = resp.json()["detail"]["problems"]
+        assert detail == expected if expected else "not a class" in detail
+    assert _stored(client, story) == before
+    assert _events(client, story) == []
