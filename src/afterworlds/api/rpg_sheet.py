@@ -20,7 +20,11 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
 from afterworlds.api.dto import (
+    RpgDieRequestDTO,
     RpgHitPointAskDTO,
+    RpgLevelGainDTO,
+    RpgLevelOfferDTO,
+    RpgSheetAdvanceRequest,
     RpgSheetProblemDTO,
     RpgSheetRepairProposalDTO,
     RpgSheetRepairRequest,
@@ -29,6 +33,7 @@ from afterworlds.api.dto import (
 from afterworlds.api.errors import ApiErrorCode, ApiErrorResponse
 from afterworlds.api.rpg_setup import now, require_rpg_story
 from afterworlds.models.dnd5e_state import HitPointGain
+from afterworlds.pipeline.rpg.dice import DiceService, SystemRandomDiceService
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state.errors import (
     AffectedEventsPendingError,
@@ -76,7 +81,9 @@ def _refusal(exc: StateServiceError) -> ApiErrorResponse:
 
 
 def _view(
-    review: rpg_sheet.SheetReview, proposal: rpg_sheet.RepairProposal | None
+    review: rpg_sheet.SheetReview,
+    proposal: rpg_sheet.RepairProposal | None,
+    gain: rpg_sheet.LevelGain | None = None,
 ) -> RpgSheetViewDTO:
     state = review.stored.state
     hit_points = state.hit_points
@@ -97,6 +104,15 @@ def _view(
         correction_held=review.correction_held,
         advancement_available=not review.advancement_blockers,
         advancement_blockers=list(review.advancement_blockers),
+        next_level_at=review.next_level_at,
+        reached_level=review.reached_level,
+        offers=[RpgLevelOfferDTO(**vars(o)) for o in review.offers],
+        die_request=(
+            None
+            if review.die_request is None
+            else RpgDieRequestDTO(**vars(review.die_request))
+        ),
+        level_gain=None if gain is None else RpgLevelGainDTO(**vars(gain)),
     )
 
 
@@ -168,15 +184,56 @@ def run_sheet_repair(
         return _view(review, proposal)
 
 
+def run_sheet_advance(
+    session_factory: sessionmaker[Session],
+    story_id: UUID,
+    body: RpgSheetAdvanceRequest,
+    dice: DiceService | None = None,
+) -> RpgSheetViewDTO:
+    """Preview, request a player's die for, or gain one level in its own
+    transaction. A server die is rolled only when confirming, inside that
+    transaction, and returned only after the commit: a refusal or failure
+    rolls back with it unseen, and a repeated request is stale."""
+    with session_factory() as session:
+        require_rpg_story(session, story_id)
+        try:
+            gain = rpg_sheet.advance(
+                session,
+                story_id,
+                body.class_record_key,
+                body.method,
+                expected_revision=body.expected_sheet_revision,
+                confirm=body.confirm,
+                dice=dice or SystemRandomDiceService(),
+                now=now(),
+                roll=body.roll,
+            )
+            review = rpg_sheet.review(session, story_id, now=now())
+        except StateServiceError as exc:
+            session.rollback()
+            raise _refusal(exc) from exc
+        except Exception:
+            session.rollback()
+            raise
+        session.commit()
+        return _view(review, None, gain)
+
+
 class RpgSheet:
     """The routes' view of the sheet revision owner, Story first so the
     remote ``ScopedSeam`` can check the caller's scope against it."""
 
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self, session_factory: sessionmaker[Session], dice: DiceService | None = None
+    ) -> None:
         self._factory = session_factory
+        self._dice = dice
 
     def view(self, story_id: UUID) -> RpgSheetViewDTO:
         return read_sheet_view(self._factory, story_id)
 
     def repair(self, story_id: UUID, body: RpgSheetRepairRequest) -> RpgSheetViewDTO:
         return run_sheet_repair(self._factory, story_id, body)
+
+    def advance(self, story_id: UUID, body: RpgSheetAdvanceRequest) -> RpgSheetViewDTO:
+        return run_sheet_advance(self._factory, story_id, body, self._dice)

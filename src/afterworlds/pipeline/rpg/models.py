@@ -65,6 +65,10 @@ class AdjudicationPassResult(BaseModel):
     #: correction (``services.rpg_sheet.CorrectionRuling``), the only thing
     #: this Turn resolved. The orchestrator settles it with the delivery.
     sheet_correction: Any = None
+    #: CRD Issue 15d: the GameMaster's award of Experience Points this Turn
+    #: (``services.rpg_sheet.ExperienceAward``), in a Turn that resolved no
+    #: roll. The orchestrator writes it with the delivery, once per Turn.
+    experience_award: Any = None
 
     provider: str | None = None
     model_identifier: str | None = None

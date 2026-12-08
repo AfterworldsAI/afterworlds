@@ -646,11 +646,11 @@ The revision service checks affected changes before writing, including changes t
 
 Remaining AC2 evidence includes the ordinary product path for the twelve class core-trait components, initial and later HP gains, Constitution increases, multiclass HP, Dwarven Toughness and Draconic Resilience.
 
-### Player sheet repair, and why no level can be gained yet
+### Player sheet repair and gaining a level
 
-Local on `crd-15d/repair-review` (base `1378b1dd`; `crd-15d/player-advancement` at `cae846ef` re-applied by hand). Nothing is merged, published or activated. No inventory row changes disposition.
+The repair is PR #241 (`crd-15d/repair-review`), not merged at this writing. Gaining a level is local on `crd-15d/xp-advancement`, which carries that branch and the recorded C14 (PR #242, merged). Nothing is published or activated. No inventory row changes disposition.
 
-**What the player can do.** In an RPG story in play, the sidebar's Sheet panel (`frontend/src/RpgSheetPanel.tsx`) reads `GET /api/stories/{id}/rpg/sheet` and shows the level, Experience Points, whether the stored Hit Point maximum is the one the build states, and why no level can be gained. When the maximum is illegal or not established it offers a repair through `POST /api/stories/{id}/rpg/sheet/repair`:
+**What the player can do.** In an RPG story in play, the sidebar's Sheet panel (`frontend/src/RpgSheetPanel.tsx`) reads `GET /api/stories/{id}/rpg/sheet` and shows the level, Experience Points, whether the stored Hit Point maximum is the one the build states, the next level's threshold, and either the levels that can be gained or why none can (below). When the maximum is illegal or not established it offers a repair through `POST /api/stories/{id}/rpg/sheet/repair`:
 
 * **Evidence only.** The request carries the reviewed sheet revision, `confirm`, and, for a sheet that records no Hit Point evidence, one entry per level: `level_1`, `fixed`, or `rolled` with the die result. Any other field is refused by the contract. `services/rpg_sheet.repair` rebuilds the state from the stored sheet inside the transaction, computes the maximum with `sheet_legality.stated_maximum` and changes `hit_point_gains` and `hit_points` only. `revise_character` (whole-state replacement, judged for Hit Points alone) is not reachable from any route.
 * **Review, then confirm.** `confirm: false` writes nothing and returns the change (maximum and current Hit Points, before and after). Confirming sends the same evidence at the same revision. Current Hit Points move only when they exceed the corrected maximum less any recorded `maximum_reduction` (`rules-glossary.md` "Hit Points"; the effective maximum `pipeline/rpg/damage.py` already reads): stored 30 with a reduction of 10 and 25 current, corrected to 18, leaves 8, and the preview states the reduction. Temporary Hit Points, the reduction itself and every other field are untouched. A request that would change neither the maximum nor the evidence is refused, so the repair never moves current Hit Points alone.
@@ -674,25 +674,30 @@ Local on `crd-15d/repair-review` (base `1378b1dd`; `crd-15d/player-advancement` 
 
 **What a repair leaves behind.** The supplied evidence stays on the sheet (`hit_point_gains`) and the revision counter moves. A held correction is reconstructable from `rpg_sheet_corrections` (migration `0056`): append-only `held`, `settled` and `deferred` events per story, each with the sheet revision, and for a settlement the Turn, the timing, the basis and the Hit Point values before and after. An ordinary repair still has no event: the 2b store keeps the current document only, and the seam writes an application log line. See "Surfaced for the Owner".
 
-**Why no level can be gained.** The source has one rule: the GameMaster awards Experience Points, and a level is reached when the total equals or exceeds the Character Advancement table's number (`rules-glossary.md:788`, `character-creation.md:653`; multiclassing uses the same table, `:895`). The pinned SRD has no milestone or other level award. Neither half exists here:
+**Gaining a level (C14, this branch).** The source has one rule: the GameMaster awards Experience Points, and a level is reached when the total equals or exceeds the Character Advancement table's number (`rules-glossary.md:788`, `character-creation.md:653`; multiclassing uses the same table, `:895`). Both halves are now built; the section below supersedes the earlier "why no level can be gained" (C13 had no table and no award).
 
-* `character_creation.level_advancement/character_advancement` (the table) is `prose_bound` with no facts in C13, so code cannot check a total without restating rule values outside the Rules Package (invariant 8, AC5), the problem C13 solved for Hit Points;
-* nothing writes `experience_points` after setup: the GameMaster has no award operation.
-
-A player never awards their own level. `rpg_sheet.advancement_blockers` states both reasons, the view carries them (`advancement_available: false`), the panel shows them, and the API has no advancement write (`test_the_product_has_no_advancement_write`). The Hit Point die for a level gained in play (who rolls it under `dice_handling`, and how a result is kept from being re-rolled) is therefore not built.
+* *The award.* The adjudication tool (`pipeline/rpg/caller.py`, prompt v25 "Awarding Experience Points") admits `experience_award {amount ≥ 1, reason}` only in a Turn that proposes no roll and no trigger; anything else is a typed `INVALID_SELECTION` and the Turn writes nothing. The orchestrator writes it at delivery through `rpg_sheet.award_experience` against the sheet revision, with an `awarded` event in `rpg_sheet_advancements` (migration `0057`, append-only, unique per Turn), so a Turn retried after a failed delivery awards once (tested), and a second award for a Turn that already has one is refused (tested at the service). Replay of a delivered Turn is not separately tested. The Writer is told the amount and the new total, not the reason. No route lets a player award anything (`test_the_player_gains_a_level_and_never_awards_experience`).
+* *Eligibility.* `pipeline/rpg/advancement.thresholds` reads the bound C14 rows (all twenty, contiguous, strictly rising, or it refuses as `MISSING_AUTHORITY`); the view carries `next_level_at`, `reached_level`, the blockers and one `offer` per class held. Levels are gained one at a time; with enough Experience Points for several, each is its own reviewed gain.
+* *The gain.* `POST /api/stories/{id}/rpg/sheet/advance` (`class_record_key`, `method`, `confirm`, against the revision, and `roll` only against a stored die request, below; no amount or level accepted) previews, then writes one revision through `rpg_sheet.advance`: class level, level history, the Hit Point gain under C13 (`stated_maximum`, Constitution modifier, minimum 1), the class's Hit Point Dice pool, and usage-counter maxima from the class progression, with an `advanced` event holding the before and after values. The validator and readiness checks must pass on the result or nothing is written. Current Hit Points do not move.
+* *The die.* The method is chosen before any result exists, and no result is replaced on a retry. Each offer says who rolls (`rolled_by`).
+  * Under `ai_rolls` the server rolls the Hit Point Die only on confirmation, in the write's transaction, and the result reaches the player only with the commit. A preview rolls nothing; a failure after the roll rolls back unseen (tested); the same request again is stale (`409`), so a seen result is never rolled again.
+  * Under `player_rolls` confirming `rolled` stores the request (a `pending` event: class, level, die; the sheet does not change) before the player rolls, and the view carries it as `die_request`. Retrying returns the same request with no new event. While it is open the fixed value, another class and a result outside the die are refused; a result sent before the request, or in a preview, is refused. The player then sends one result (`roll`), rolled in the browser (secure randomness, sent as soon as it is drawn) or reported from a physical die, as `player_rolls` already allows for any roll (ADR-015b 15b-16 puts anti-cheat out of scope). The level is written with `rolled_by: "player"`; the request is closed, and the same or a different result sent again is stale. A request stays the player's if the story's dice later change hands.
+  * Why not the action-resolution `pending_roll_requests` (15b): a pending roll there is a step of an active narration sequence with a non-null originating Turn, consumed by advancing that sequence toward narration, with a closed `RollPurpose` vocabulary; it would also be one of the `blocking_events` that refuse a sheet change. A level gained between Turns has none of those, so reuse would change the 15b contract. The request is kept in the advancement log instead.
+* *Admitted cells, fail closed.* A level brings whatever the class progression lists, and the typed facts do not say which of those need a player choice (Fighting Style, a subclass, Metamagic) or change a sheet field the product cannot yet write (speed, Unarmored Movement). `advancement.REVIEWED_LEVELS` names the cells reviewed against the SRD text as needing neither: Barbarian 2, Fighter 2 (adds the Action Surge counter), Fighter 5, Rogue 2, Rogue 5. At run time the binding's entitlements at that level must equal the reviewed set and no known count may rise, or the gain is refused with the features named. A first level in a new class (multiclassing) is refused: its prerequisites and granted proficiencies are not typed.
+* *Deletion.* `rpg_sheet_advancements` is in the terminal disposal registry (`operations/disposal.py`, CRD Issue 22), so a deleted Story's awards, die requests and levels are removed and the verification sweep finds none (`test_terminal_disposal_removes_the_advancement_log`, with a negative control run by hand). The sheet-correction log's registration is PR #241's.
 
 **Remote boundary (ADR-021 D6/D8).** The routes reach the owner through `api/rpg_sheet.RpgSheet` on `app.state`, wrapped remotely in the same `ScopedSeam` as the orchestrator and RPG action seams: a direct call with no trusted scope, another account's scope or a scope bound to another Story is refused before a sheet is read or written, and the call holds the account fence (`test_owning_service_seams_refuse_unscoped_and_cross_account_calls`). No policy is added. The RPG setup seam (`api/rpg_setup.py`) is reached only through the Story guard and has no such wrapper; it is not changed here.
 
-**Evidence.** `tests/services/dnd5e_state/test_sheet_repair.py` (real database, the recorded C13 records behind the binding: evidence supplied, previewed and confirmed; every other field byte-equal; a lowered maximum and its current Hit Points; each refusal unwritten; the pending-sequence hold; a binding with no rule; the adoption path; the closed advancement; the API seam's views and error envelope), `tests/api/test_rpg_sheet_routes.py` (over HTTP: the contract refuses any field but evidence; a story with no accepted character; other stories; the route list), `tests/api/test_remote_isolation.py` (both routes in the foreign-story probes), `frontend/src/RpgSheetPanel.test.tsx`. For the held correction: `test_sheet_repair.py` (the hold writes one event and no sheet field; each timing's settlement; death needs a round; dead and 0 Hit Points preserved; a revised sheet lapses; no outcome field), `tests/services/dnd5e_state/test_sheet_correction_turn.py` (the real orchestrator and adjudication pass with a scripted provider: the next Turn asks and settles; failure, refusal and a malformed answer write nothing; deferral; rollback and re-ask; a dead character stays dead), `tests/persistence/test_migration_0056_sheet_corrections.py`.
+**Evidence.** `tests/services/dnd5e_state/test_sheet_repair.py` (real database, the recorded C13 records behind the binding: evidence supplied, previewed and confirmed; every other field byte-equal; a lowered maximum and its current Hit Points; each refusal unwritten; the pending-sequence hold; a binding with no rule; the adoption path; the closed advancement; the API seam's views and error envelope), `tests/api/test_rpg_sheet_routes.py` (over HTTP: the contract refuses any field but evidence; a story with no accepted character; other stories; the route list), `tests/api/test_remote_isolation.py` (both routes in the foreign-story probes), `frontend/src/RpgSheetPanel.test.tsx`. For the held correction: `test_sheet_repair.py` (the hold writes one event and no sheet field; each timing's settlement; death needs a round; dead and 0 Hit Points preserved; a revised sheet lapses; no outcome field), `tests/services/dnd5e_state/test_sheet_correction_turn.py` (the real orchestrator and adjudication pass with a scripted provider: the next Turn asks and settles; failure, refusal and a malformed answer write nothing; deferral; rollback and re-ask; a dead character stays dead), `tests/persistence/test_migration_0056_sheet_corrections.py`. For a level: `tests/services/dnd5e_state/test_sheet_advancement.py` (the table read from the binding; the roster checked against every class's progression at levels 2 to 5, with a negative control; below the threshold; no table; Fighter 2 fixed and server-rolled with the 1 Hit Point minimum; a server die lost with its transaction; the player's die requested first, retried, refused while open in every other form, used once and stale after; a request kept when the dice change hands; several levels until a choice; a Fighter/Rogue multiclass gain; an illegal result refused; stale and repeated requests; an award once per Turn; a level gained over HTTP through the real routes under both dice modes, with the sheet seam on the seeded store), `tests/services/dnd5e_state/test_experience_award_turn.py` (the real orchestrator: an award delivered and then a level gained from the sheet; a Writer failure rolls back and the retry awards once; unusable awards write nothing), `tests/persistence/test_migration_0057_sheet_advancements.py` (the log as the ORM states it, its constraints, and terminal disposal), the route and remote-boundary tests above (the advance route), `frontend/src/RpgSheetPanel.test.tsx` (server and player dice; not run in this worktree: no frontend toolchain).
 
 **Unsupported legal cases (rows stay open).**
 
-* Gaining a level, by any class, at any level, including multiclassing: `character_creation.level_advancement/character_advancement`, `/choose_class`, `/class_features`, `/proficiency_bonus`, the later-level half of `/hit_points_and_hit_point_dice` and `/ability_modifiers`, and `character_creation.multiclassing/*`. Refused before any write.
+* Gaining a level outside the admitted cells above: every level that brings a choice (Fighting Style, subclass, Ability Score Improvement, spells or other known counts, Metamagic, Expertise), every level that changes a sheet field the product cannot yet write, every class not reviewed, and a first level in a new class (`character_creation.multiclassing/*`, `/choose_class`, `/class_features`). Each is refused with its reason before any write. A gain is exercised end to end only for Fighter 2 and for Rogue 2 on a Fighter (multiclass); Barbarian 2, Fighter 5 and Rogue 5 are checked by the roster test against the binding's progression but have no gain test. The rows stay `open`.
 * A sheet whose level was raised to the gain minimum and whose Constitution later increased (`MISSING_STATE` on the level): no evidence field records when an increase was gained, so the repair refuses it.
 * A sheet with an illegal maximum on a binding that states no Hit Point rule (C12 and earlier): not judged, no repair offered.
 * Repair of anything but the Hit Point maximum and its evidence: Speed, Armor Class, resistances, proficiencies, Hit Point Dice, omitted or invented grants (AC2 fields not started, below).
 * Correction of recorded evidence (C13 decision D3), and adoption from the product.
-* Not exercised: the repair route end to end on a published release over HTTP (the seam is driven on a real database; the HTTP tests cover the contract and the empty case), and a browser test.
+* Not exercised: a level gained on a published release (the HTTP test seeds the recorded records into a test store, not a release), the repair route end to end on a published release over HTTP (the seam is driven on a real database; the HTTP tests cover the contract and the empty case), and a browser test.
 
 * AC2 fields not started: Speed, Armor Class, resistances, proficiencies and
   other derived fields; the number of Hit Point Dice and multiclass pooling;
@@ -703,34 +708,39 @@ A player never awards their own level. `rpg_sheet.advancement_blockers` states b
 
 The [C14 recording](../../review-15d-m1/recording-c14/README.md) applies the Owner's December 7 acceptance of the native preview at `ee894b31`. The recorded package (selected; schema 26) adds the SRD Character Advancement table as 20 typed rows on `character_creation.level_advancement` › `character_advancement`: the Experience Point total that reaches each level 1 to 20 and its Proficiency Bonus. C14 carries C13's Hit Point facts unchanged.
 
-No delivered code reads the rows yet. Recertification found no governing set moved and no behaviour changed: every operation certifies on C14, the Proficiency Bonus reader returns the same twenty values (equal to the rows'), and all 27 Hit Point cases answer as on C13 ([behaviour matrix](../../review-15d-m1/recording-c14/recert/behaviour-matrix.json)). Awarding XP stays the Game Master's act (prose, `gamemaster_latitude`); nothing typed grants XP or a level. A product path that reads the thresholds is open.
+At recording no delivered code read the rows; the advancement flow above now does (`advancement.thresholds`). Recertification found no governing set moved and no behaviour changed: every operation certifies on C14, the Proficiency Bonus reader returns the same twenty values (equal to the rows'), and all 27 Hit Point cases answer as on C13 ([behaviour matrix](../../review-15d-m1/recording-c14/recert/behaviour-matrix.json)). Awarding XP stays the Game Master's act (prose, `gamemaster_latitude`); nothing typed grants XP or a level.
 
 ## Surfaced for the Owner
 
-* **Gaining a level (decisions needed; advancement is closed until then).**
-  Evidence is under "Player sheet repair, and why no level can be gained
-  yet". Under the current sources this is blocked, not ambiguous: the SRD
-  authorizes a level by Experience Points the GameMaster awards.
-  1. **The table.** Authorize a successor that types the Character
-     Advancement table (level, Experience Points, Proficiency Bonus), as C13
-     did for Hit Points. Recommended. Without it code cannot check
-     eligibility from the Rules Package.
-  2. **The award.** Who grants Experience Points in play, and how much.
-     (a) A GameMaster operation that awards an amount, recorded as an event
-     and applied through the sheet service; the stat blocks' printed XP
-     values can bound a combat award, and other awards are the GameMaster's
-     judgment. Recommended: it is the source's rule. (b) An Afterworlds
-     ruling that the GameMaster grants a level directly (milestone), which
-     the pinned SRD does not state. (c) The player declares the level. Not
-     recommended: it is a self-award.
-  3. **The Hit Point die of a level gained in play** (C13 D2, still open).
-     A browser-rolled die is lost on reload before it is submitted
-     (ADR-015b 15b-16 puts anti-cheat out of scope), so a low result could
-     be re-rolled. Recommended: the method (roll or fixed) is committed
-     first; under `ai_rolls` the server rolls in the same transaction as
-     the level; under `player_rolls` the die is a stored pending request
-     like any other player roll, with physical self-report as that mode
-     already allows.
+* **Gaining a level (built on this branch; three choices to confirm).**
+  The table is C14 (recorded) and the award is the GameMaster's operation
+  (the earlier recommendation 2a); see "Gaining a level (C14, this
+  branch)". The Hit Point Die under `player_rolls` (C13 D2's in-play half)
+  is built as the earlier recommendation, a stored request before the
+  roll, on the instruction of 8 December 2026 ("Finish the normal player
+  roll path using stored pending rolls where supported, confirm no reroll
+  on retries"); the request is kept in the advancement log because the
+  15b pending-roll table does not support a roll outside a Turn (see "The
+  die"). That instruction is recorded as engineering direction, not as a
+  wider Owner Decision on C13 D2. Choices the sources do not settle, each
+  with the delivered one first:
+  1. **Current Hit Points on a level.** The SRD says the maximum rises; it
+     does not say current Hit Points do. (a) Unchanged, as delivered;
+     (b) raised by the same gain.
+  2. **The size of an award.** (a) Any positive amount, the GameMaster's
+     judgment, as delivered; (b) a cap, for example the printed XP of the
+     creatures defeated for a combat award.
+  3. **A Sojourner who asks for Experience Points.** The prompt says a
+     request is not a reason to award; no code rail can tell a deserved
+     award from an asked-for one (the same precedent as the held
+     correction). (a) Prompt only, as delivered; (b) a further rail, which
+     needs a typed reason vocabulary.
+  The roster of admitted cells (`REVIEWED_LEVELS`) widens only by review
+  against the SRD text or by typed facts that mark a choice.
+  The adjudication tool gains a field (prompt v25) without moving
+  `ADAPTER_VERSION`, following the held correction, which added its tool
+  field the same way: the version covers the d20 operations and their
+  certification, and an award is not an operation. Confirm, or bump it.
 * **A repair under a reduction that leaves no maximum (decided 7 December
   2026; built).** The Owner chose the held correction: see "A correction a
   recorded reduction would leave with no maximum". Still open under it:
@@ -755,12 +765,14 @@ No delivered code reads the rows yet. Recertification found no governing set mov
   `rpg_sheet` (merged with C13, and now reachable by a player's repair)
   keeps no before-image and no record of who changed what. A repair can
   lower current Hit Points between turns. A held correction is the
-  exception: it has its own event log (`rpg_sheet_corrections`).
+  exception: it has its own event log (`rpg_sheet_corrections`), and so
+  are an award and a level gained (`rpg_sheet_advancements`, with
+  before and after values).
   Alternatives for the rest: (a) as delivered,
   with the application log line; (b) an append-only sheet-revision event
   (a migration and a 2b store change) written in the repair's transaction.
-  Recommended before advancement ships: (b), since a level gained will
-  need the same record.
+  Recommended: (b). Advancement does not wait on it: a level gained has
+  its own record.
 * **Hit Point legality (decisions needed).** Evidence and options are in
   `review-15d-m1/candidate-c13/DECISION-EVIDENCE.md`:
   D1 authorize the native preview of C13 (until a successor is recorded,

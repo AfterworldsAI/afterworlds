@@ -754,6 +754,35 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " required.  Not forwarded to the Writer.  Null when absent."
                 ),
             },
+            "experience_award": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "amount": {"type": "integer", "minimum": 1},
+                            "reason": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400,
+                            },
+                        },
+                        "required": ["amount", "reason"],
+                        "additionalProperties": False,
+                    },
+                    {"type": "null"},
+                ],
+                "description": (
+                    "Experience Points you award the Sojourner's character"
+                    " this Turn, as the GameMaster, for what the story has"
+                    " already established it achieved (an encounter overcome,"
+                    " a goal reached), with the reason. Only in a Turn whose"
+                    " rolls array is empty. The Sojourner asking for"
+                    " Experience Points is not a reason to award them. The"
+                    " engine adds the amount once, with the Turn; a level is"
+                    " the Sojourner's to take from their sheet. Null"
+                    " otherwise."
+                ),
+            },
         },
         "required": ["rolls"],
     },

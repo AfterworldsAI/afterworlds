@@ -399,3 +399,52 @@ class RpgSheetCorrectionORM(Base):
     turn_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
     payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
     recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+
+
+class RpgSheetAdvancementORM(Base):
+    """Append-only: Experience Points awarded and levels gained (CRD Issue
+    15d, AC2).
+
+    ``awarded`` is written by the delivered Turn (``turn_id``, unique, so a
+    Turn awards at most once) in which the GameMaster awarded Experience
+    Points; its ``payload`` holds the amount, the GameMaster's reason and the
+    total before and after. ``pending`` is the player's committed request to
+    roll their own Hit Point Die for the next level (``player_rolls``): the
+    class, level and die, open until that level is gained. ``advanced`` is
+    the player's confirmed gain of a level; its ``payload`` holds the class,
+    the Hit Point evidence (a die the server rolled, a result the player
+    reported against the open request, or the fixed value) and the fields
+    the level changed, before and after. ``sheet_revision`` is the revision
+    it was made against.
+    """
+
+    __tablename__ = "rpg_sheet_advancements"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "story_id", "sequence", name="uq_rpg_sheet_advancements_sequence"
+        ),
+        sa.UniqueConstraint("turn_id", name="uq_rpg_sheet_advancements_turn"),
+        sa.CheckConstraint(
+            "kind IN ('awarded', 'pending', 'advanced')",
+            name="ck_rpg_sheet_advancements_kind",
+        ),
+        sa.CheckConstraint(
+            "(kind = 'awarded') = (turn_id IS NOT NULL)",
+            name="ck_rpg_sheet_advancements_turn",
+        ),
+    )
+
+    event_id: Mapped[str] = mapped_column(sa.String(36), primary_key=True)
+    story_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("stories.story_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    sheet_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
+    sequence: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(sa.String(8), nullable=False)
+    sheet_revision: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    turn_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
+    recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)

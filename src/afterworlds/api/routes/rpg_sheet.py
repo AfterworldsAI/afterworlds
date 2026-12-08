@@ -1,11 +1,12 @@
-"""RPG sheet review and repair in play (CRD Issue 15d, AC2).
+"""RPG sheet review, repair and advancement in play (CRD Issue 15d, AC2).
 
 The player reads their character's revision, what is wrong with its Hit
-Point maximum and why no level can be gained; and supplies missing Hit Point
-evidence against the reviewed revision. The repair runs under the story's
-turn lock (a held lock is ``409 turn_in_flight``), makes no provider call
-and settles nothing. There is no advancement route: see
-``services.rpg_sheet.advancement_blockers``.
+Point maximum, their Experience Points against the next level, and the next
+level in each class held; supplies missing Hit Point evidence; and gains a
+level the GameMaster's awards have reached, against the reviewed revision.
+Repair and advancement run under the story's turn lock (a held lock is
+``409 turn_in_flight``) and make no provider call. No route awards
+Experience Points: that is the GameMaster's, in a delivered Turn.
 """
 
 from __future__ import annotations
@@ -21,7 +22,11 @@ from afterworlds.api.deps import (
     run_admitted_worker,
     run_under_story_lock,
 )
-from afterworlds.api.dto import RpgSheetRepairRequest, RpgSheetViewDTO
+from afterworlds.api.dto import (
+    RpgSheetAdvanceRequest,
+    RpgSheetRepairRequest,
+    RpgSheetViewDTO,
+)
 from afterworlds.api.errors import API_ERROR_RESPONSES
 
 router = APIRouter(
@@ -52,4 +57,20 @@ async def repair_rpg_sheet(
 ) -> RpgSheetViewDTO:
     return await run_under_story_lock(
         lock, request.app.state.rpg_sheet.repair, story_id, body
+    )
+
+
+@router.post(
+    "/{story_id}/rpg/sheet/advance",
+    response_model=RpgSheetViewDTO,
+    responses=API_ERROR_RESPONSES,
+)
+async def advance_rpg_sheet(
+    story_id: UUID,
+    body: RpgSheetAdvanceRequest,
+    request: Request,
+    lock: asyncio.Lock = Depends(get_story_lock),
+) -> RpgSheetViewDTO:
+    return await run_under_story_lock(
+        lock, request.app.state.rpg_sheet.advance, story_id, body
     )

@@ -22,13 +22,22 @@ story's next Turn (:func:`held_correction`, :func:`settled_state`,
 GameMaster defers: the sheet stands, the hold is released, and the player may
 ask again. Every event is appended to ``rpg_sheet_corrections``.
 
-No level can be gained yet: see :func:`advancement_blockers`.
+Advancement (the source's only rule, ``character-creation.md`` "Level
+Advancement"): the GameMaster awards Experience Points in a delivered Turn
+(:func:`award_experience`), and when their total reaches the bound Character
+Advancement table's next number the player may gain a level
+(:func:`advance`), one per confirmed request, in a class the sheet holds and
+at a class level :mod:`~afterworlds.pipeline.rpg.advancement` admits, with
+its Hit Point Die rolled by the server or, under ``player_rolls``, by the
+player against a stored request (:class:`DieRequest`). All are appended to
+``rpg_sheet_advancements``. Why a level cannot be gained now
+is :func:`advancement_blockers`.
 """
 
 from __future__ import annotations
 
 import contextlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, get_args
 from uuid import UUID, uuid4
 
@@ -40,10 +49,16 @@ from afterworlds.models.dnd5e_state import (
     Dnd5eCharacterState,
     HitPointGain,
 )
+from afterworlds.models.enums import DiceHandling
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
-from afterworlds.persistence.orm.dnd5e_state import RpgSheetCorrectionORM
-from afterworlds.pipeline.rpg import sheet_legality
+from afterworlds.persistence.orm.dnd5e_state import (
+    RpgSheetAdvancementORM,
+    RpgSheetCorrectionORM,
+)
+from afterworlds.pipeline.rpg import advancement, sheet_legality
+from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.services.dnd5e_state import service as character_service
+from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.authority import (
     AuthorityIndex,
     authority_index,
@@ -64,12 +79,18 @@ __all__ = [
     "REDUCTION_TIMINGS",
     "UNRESOLVED",
     "CorrectionRuling",
+    "DieRequest",
     "EvidenceAsk",
+    "ExperienceAward",
     "HeldCorrection",
+    "LevelGain",
+    "LevelOffer",
     "ReductionTiming",
     "RepairProposal",
     "SheetReview",
+    "advance",
     "advancement_blockers",
+    "award_experience",
     "held_correction",
     "hit_point_problems",
     "repair",
@@ -87,8 +108,6 @@ REDUCTION_TIMINGS: tuple[str, ...] = get_args(ReductionTiming)
 #: timing. Kept out of ``ReductionTiming`` so it can never reach
 #: :func:`settled_state`, whose remaining branch is death.
 UNRESOLVED: Literal["unresolved"] = "unresolved"
-
-_LEVEL_ADVANCEMENT = ("character_creation.level_advancement", "character_advancement")
 
 
 def hit_point_problems(
@@ -189,6 +208,68 @@ class CorrectionRuling:
 
 
 @dataclass(frozen=True)
+class LevelOffer:
+    """The next level in one class the character holds, and how its Hit
+    Points may be gained; or, with ``refusal``, why it cannot be gained here."""
+
+    class_record_key: str
+    #: The level the character would reach in this class.
+    class_level: int
+    die: str | None
+    #: The bound rules permit the fixed value instead of a roll.
+    fixed_allowed: bool
+    #: Who rolls the Hit Point Die: the server under ``ai_rolls``; under
+    #: ``player_rolls`` the player, against a stored request (:class:`DieRequest`).
+    rolled_by: Literal["server", "player"]
+    refusal: str | None = None
+
+
+@dataclass(frozen=True)
+class DieRequest:
+    """The player's committed request to roll their own Hit Point Die for
+    the next level (``player_rolls``), stored as a ``pending`` event before
+    any result exists. Open until that level is gained with a result: while
+    open, no other class or method is accepted and no second request is
+    made, so a result cannot be swapped for the fixed value or asked again."""
+
+    class_record_key: str
+    class_level: int
+    #: The character level the result is for.
+    level: int
+    die: str
+
+
+@dataclass(frozen=True)
+class LevelGain:
+    """What a gained level changes (``confirm`` false: would change)."""
+
+    class_record_key: str
+    #: The character level reached.
+    level: int
+    class_level: int
+    method: Literal["fixed", "rolled"]
+    #: The die result (the server's, or the player's against their request);
+    #: ``None`` for the fixed value, and for a roll not yet made (a preview
+    #: never rolls, and a committed request waits for the player's result).
+    roll: int | None
+    maximum_from: int
+    #: ``None`` in a preview of a roll: it depends on the die.
+    maximum_to: int | None
+    #: Current Hit Points, which gaining a level does not move.
+    current_hp: int
+
+
+@dataclass(frozen=True)
+class ExperienceAward:
+    """The GameMaster's award of Experience Points, as a Turn carries it to
+    its delivery. Never the player's."""
+
+    amount: int
+    #: Why, in the GameMaster's words. Kept with the event.
+    reason: str
+
+
+@dataclass(frozen=True)
 class SheetReview:
     stored: StoredCharacter
     #: Why the stored maximum is illegal or not established; empty when legal.
@@ -201,32 +282,127 @@ class SheetReview:
     advancement_blockers: tuple[str, ...]
     #: A confirmed repair is waiting for the GameMaster; none other is offered.
     correction_held: bool = False
+    #: The Experience Points that reach the next level, from the bound table;
+    #: ``None`` with no table or at its last level.
+    next_level_at: int | None = None
+    #: The level the Experience Point total reaches under the bound table.
+    reached_level: int | None = None
+    #: One offer per class held, when a level can be gained.
+    offers: tuple[LevelOffer, ...] = ()
+    #: The player's open Hit Point Die request, awaiting its result.
+    die_request: DieRequest | None = None
 
 
-def advancement_blockers(index: AuthorityIndex) -> tuple[str, ...]:
-    """Why a character cannot gain a level under *index*. Never empty yet.
+def _blocking(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    problems: tuple[StateFailure, ...],
+    held: bool,
+) -> tuple[StateFailure, ...]:
+    """Why *state* cannot gain a level now, before a class is chosen."""
 
-    The source's only rule: the GameMaster awards Experience Points, and a
-    level is reached when their total equals or exceeds the Character
-    Advancement table's number (``rules-glossary.md`` "Experience Points",
-    ``character-creation.md`` "Level Advancement"). Neither half exists here:
-    the table is prose in every recorded successor, and no operation awards
-    Experience Points. A player never awards their own level, so advancement
-    stays closed until both exist (CRD Issue 15d, Surfaced for the Owner).
-    """
-    table = index.component(*_LEVEL_ADVANCEMENT)
-    reasons = []
-    if table is None or not table.facts:
-        reasons.append(
+    def fail(code: FailureCode, path: str, detail: str) -> tuple[StateFailure, ...]:
+        return (StateFailure(code, path, detail),)
+
+    table = advancement.thresholds(index)
+    if table is None:
+        return fail(
+            FailureCode.MISSING_AUTHORITY,
+            "experience_points",
             "A level is gained when Experience Points reach the Character "
-            "Advancement table's total. This story's Rules Package states "
-            "that table only as text, so the game cannot check it."
+            "Advancement table's total. This story's Rules Package does not "
+            "state that table in full, so the game cannot check it.",
         )
-    reasons.append(
-        "Experience Points are awarded by the GameMaster, and nothing in play "
-        "awards them yet. A player cannot award their own level."
+    if state.experience_points is None or not state.level_history:
+        return fail(
+            FailureCode.MISSING_STATE,
+            "experience_points",
+            "This sheet records no Experience Points or levels.",
+        )
+    level = len(state.level_history)
+    if level >= len(table):
+        return fail(
+            FailureCode.BOUND_EXCEEDED,
+            "level_history",
+            f"Level {level} is the last level the Character Advancement table "
+            "states.",
+        )
+    if state.experience_points < table[level]:
+        return fail(
+            FailureCode.BOUND_EXCEEDED,
+            "experience_points",
+            f"Level {level + 1} needs {table[level]} Experience Points; this "
+            f"character has {state.experience_points}. Experience Points are "
+            "awarded by the GameMaster in play.",
+        )
+    if held:
+        return fail(
+            FailureCode.INCONSISTENT,
+            "hit_points.maximum",
+            "A correction of this sheet is waiting for the GameMaster; a level "
+            "can be gained once it is settled.",
+        )
+    if problems:
+        return fail(
+            FailureCode.INCONSISTENT,
+            "hit_points.maximum",
+            "The Hit Point maximum must match this build before a level is "
+            "gained: repair it first.",
+        )
+    return ()
+
+
+def advancement_blockers(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    problems: tuple[StateFailure, ...] = (),
+    held: bool = False,
+) -> tuple[str, ...]:
+    """Why *state* cannot gain a level under *index* now; empty when the
+    Experience Point total reaches the next level of the bound Character
+    Advancement table (``character-creation.md`` "Level Advancement") and
+    the sheet is in order. Which class may take it is :func:`_offers`'."""
+    return tuple(f.detail for f in _blocking(index, state, problems, held))
+
+
+def _offers(
+    index: AuthorityIndex, state: Dnd5eCharacterState, dice: DiceHandling
+) -> tuple[LevelOffer, ...]:
+    rules = sheet_legality.hit_point_rules(index)
+    assert rules is not None  # noqa: S101 -- no Hit Point problems implies rules
+    return tuple(
+        LevelOffer(
+            class_record_key=c.class_record_key,
+            class_level=c.level + 1,
+            die=rules.dice[c.class_record_key].value,
+            fixed_allowed=c.class_record_key in rules.fixed,
+            rolled_by="server" if dice is DiceHandling.AI_ROLLS else "player",
+            refusal=advancement.gain_refusal(index, state, c.class_record_key),
+        )
+        for c in state.classes or ()
     )
-    return tuple(reasons)
+
+
+def _open_die_request(
+    session: Session, story_id: UUID, stored: StoredCharacter
+) -> DieRequest | None:
+    """The story's open :class:`DieRequest`: its last ``pending`` or
+    ``advanced`` event is a ``pending`` one, for this sheet's next level."""
+    last = session.execute(
+        sa.select(RpgSheetAdvancementORM)
+        .where(
+            RpgSheetAdvancementORM.story_id == str(story_id),
+            RpgSheetAdvancementORM.kind.in_(("pending", "advanced")),
+        )
+        .order_by(RpgSheetAdvancementORM.sequence.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if last is None or last.kind != "pending" or last.sheet_id != str(stored.sheet_id):
+        return None
+    request = DieRequest(**last.payload)
+    if request.level != len(stored.state.level_history or ()) + 1:
+        return None
+    return request
 
 
 def _load(
@@ -368,14 +544,13 @@ def _append(
     *,
     turn_id: UUID | None = None,
     now: str,
+    log: type[RpgSheetCorrectionORM | RpgSheetAdvancementORM] = RpgSheetCorrectionORM,
 ) -> None:
     last = session.execute(
-        sa.select(sa.func.max(RpgSheetCorrectionORM.sequence)).where(
-            RpgSheetCorrectionORM.story_id == str(story_id)
-        )
+        sa.select(sa.func.max(log.sequence)).where(log.story_id == str(story_id))
     ).scalar()
     session.add(
-        RpgSheetCorrectionORM(
+        log(
             event_id=str(uuid4()),
             story_id=str(story_id),
             sheet_id=str(stored.sheet_id),
@@ -390,9 +565,10 @@ def _append(
     try:
         session.flush()
     except sa.exc.IntegrityError as exc:
-        # Another request appended first: this one read a stale log.
+        # Another request appended first (or this Turn already awarded):
+        # this one read a stale log.
         raise StaleRevisionError(
-            f"story {story_id}'s sheet corrections changed"
+            f"story {story_id}'s {log.__tablename__} changed"
         ) from exc
 
 
@@ -570,22 +746,314 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     """The story's character as its player may revise it: what is wrong with
     the Hit Point maximum, the evidence to supply, and the repair on offer."""
     stored, index = _load(session, story_id, now=now)
-    problems = sheet_legality.hit_point_failures(index, stored.state)
+    state = stored.state
+    problems = sheet_legality.hit_point_failures(index, state)
     waiting = _held_event(session, story_id, stored) is not None
     proposal = None
-    if problems and stored.state.hit_point_gains is not None and not waiting:
+    if problems and state.hit_point_gains is not None and not waiting:
         # Not established: ``problems`` says why already.
         with contextlib.suppress(InvalidStateError):
-            proposal = _proposal(stored.state, *_repaired(index, stored.state, None))
+            proposal = _proposal(state, *_repaired(index, state, None))
+    blockers = advancement_blockers(index, state, problems, waiting)
+    table = advancement.thresholds(index)
+    level = len(state.level_history or ())
+    reached = (
+        None
+        if table is None or state.experience_points is None
+        else advancement.reached_level(table, state.experience_points)
+    )
     return SheetReview(
         stored=stored,
         problems=problems,
         # Nothing more is asked of the player while the GameMaster's ruling waits.
-        asks=() if waiting else _asks(index, stored.state),
+        asks=() if waiting else _asks(index, state),
         proposal=proposal,
-        advancement_blockers=advancement_blockers(index),
+        advancement_blockers=blockers,
         correction_held=waiting,
+        next_level_at=(
+            table[level] if table is not None and 0 < level < len(table) else None
+        ),
+        reached_level=reached,
+        offers=(
+            () if blockers else _offers(index, state, _dice_handling(session, story_id))
+        ),
+        die_request=_open_die_request(session, story_id, stored),
     )
+
+
+def _dice_handling(session: Session, story_id: UUID) -> DiceHandling:
+    rpg = get_rpg_session_state_by_story(session, story_id)
+    assert rpg is not None  # noqa: S101 -- ``_load`` read it
+    return rpg.dice_handling
+
+
+def award_experience(
+    session: Session,
+    story_id: UUID,
+    award: ExperienceAward,
+    *,
+    turn_id: UUID,
+    expected_revision: int,
+    now: str,
+) -> StoredCharacter:
+    """Add the GameMaster's award to the story's character, in the caller's
+    (the delivered Turn's) transaction, with its ``awarded`` event.
+
+    The award is the GameMaster's act (``rules-glossary.md`` "Experience
+    Points"): it reaches here only from the adjudication pass's tool call,
+    and no route takes one from the player. Refused, unwritten, when the
+    sheet moved since the Turn read it, when the amount is not a positive
+    whole number, when the sheet records no total, or when this Turn has
+    already awarded (the event is unique per Turn). Nothing else changes: a
+    level is gained only by the player's own confirmed :func:`advance`."""
+    stored, _ = _load(session, story_id, now=now)
+    if stored.revision != expected_revision:
+        raise StaleRevisionError(
+            f"the sheet is at revision {stored.revision}, not {expected_revision}"
+        )
+    before = stored.state.experience_points
+    if (
+        isinstance(award.amount, bool)
+        or not isinstance(award.amount, int)
+        or award.amount < 1
+        or before is None
+    ):
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "experience_points",
+                    "an award is a positive whole number of Experience Points "
+                    "added to a sheet that records its total",
+                ),
+            )
+        )
+    after = stored.state.model_copy(update={"experience_points": before + award.amount})
+    revised = revise_character(
+        session, stored.sheet_id, after, expected_revision=expected_revision, now=now
+    )
+    _append(
+        session,
+        story_id,
+        stored,
+        "awarded",
+        {
+            "amount": award.amount,
+            "reason": award.reason,
+            "decided": "gamemaster",
+            "experience_points_before": before,
+            "experience_points_after": before + award.amount,
+        },
+        turn_id=turn_id,
+        now=now,
+        log=RpgSheetAdvancementORM,
+    )
+    return revised
+
+
+def advance(
+    session: Session,
+    story_id: UUID,
+    class_record_key: str,
+    method: Literal["fixed", "rolled"],
+    *,
+    expected_revision: int,
+    confirm: bool,
+    dice: DiceService,
+    now: str,
+    roll: int | None = None,
+) -> LevelGain:
+    """Gain the next level in *class_record_key* (``character-creation.md``
+    "Gaining a Level"), one level per confirmed request. With *confirm*
+    false nothing is written and nothing is rolled.
+
+    The Hit Points are the class's fixed value or its Hit Point Die, and
+    no die result is ever replaced:
+
+    * ``ai_rolls``: the server rolls, in this transaction, only on
+      confirmation. Its raw result is stored as the level's evidence and in
+      the ``advanced`` event; the result is returned only with the commit,
+      and the same request repeated is stale.
+    * ``player_rolls``: confirming ``rolled`` without *roll* stores the
+      player's :class:`DieRequest` (a ``pending`` event; the sheet does not
+      change) before any result exists; repeating it returns the same
+      request. Confirming with *roll* (the face the player rolled, 1 to the
+      die's size) gains the level against that request. While it is open,
+      the fixed value, another class and a new request are refused, so the
+      method cannot change after the die is cast; once used, the request is
+      closed and the same result submitted again is stale.
+
+    The maximum is :func:`sheet_legality.stated_maximum`'s (the gain's
+    minimum and the Constitution modifier); current Hit Points do not move.
+
+    Refused, with nothing written or rolled: a revision other than the one
+    reviewed; a roll or turn still in progress; anything
+    :func:`advancement_blockers` names; a class not held or a class level not
+    admitted (:func:`advancement.gain_refusal`); the fixed value where the
+    rules state none; anything the open request excludes; a *roll* with no
+    open request, in a preview, or outside the die; or a level the 2b
+    validator would refuse.
+    """
+    stored, index = _load(session, story_id, now=now)
+    if stored.revision != expected_revision:
+        raise StaleRevisionError(
+            f"the sheet is at revision {stored.revision}, not {expected_revision}"
+        )
+    if blocking_events(session, {str(story_id)}):
+        raise AffectedEventsPendingError(
+            "finish the roll or turn in progress before changing the sheet"
+        )
+    state = stored.state
+    problems = sheet_legality.hit_point_failures(index, state)
+    held = _held_event(session, story_id, stored) is not None
+    blocking = _blocking(index, state, problems, held)
+    if blocking:
+        raise InvalidStateError(blocking)
+    offer = next(
+        (
+            o
+            for o in _offers(index, state, _dice_handling(session, story_id))
+            if o.class_record_key == class_record_key
+        ),
+        None,
+    )
+    refusal = (
+        advancement.gain_refusal(index, state, class_record_key)
+        if offer is None
+        else offer.refusal
+    )
+    request = _open_die_request(session, story_id, stored)
+    if refusal is None and offer is not None:
+        if request is not None and (class_record_key, method) != (
+            request.class_record_key,
+            "rolled",
+        ):
+            refusal = (
+                f"A {request.die} roll is requested for level {request.level} in "
+                f"{request.class_record_key.rsplit('.', 1)[-1].title()}: enter "
+                "the result you rolled."
+            )
+        elif method == "fixed" and not offer.fixed_allowed:
+            refusal = "The bound rules state no fixed value for this class."
+        elif roll is not None and (request is None or not confirm):
+            refusal = (
+                "A die result is accepted only on confirmation, for a roll "
+                "requested first."
+            )
+    if refusal is not None or offer is None:
+        raise InvalidStateError(
+            (StateFailure(FailureCode.INCONSISTENT, "level_history", str(refusal)),)
+        )
+    assert state.hit_points is not None and offer.die is not None
+    level = len(state.level_history or ()) + 1
+    # An open request was made under ``player_rolls``: its result stays the
+    # player's even if the story's dice have changed hands since.
+    rolled_by = (
+        None
+        if method == "fixed"
+        else "player" if request is not None else offer.rolled_by
+    )
+    preview = LevelGain(
+        class_record_key=class_record_key,
+        level=level,
+        class_level=offer.class_level,
+        method=method,
+        roll=None,
+        maximum_from=state.hit_points.maximum,
+        maximum_to=None,
+        current_hp=state.hit_points.current,
+    )
+    if method == "rolled" and not confirm:
+        return preview
+    if rolled_by == "player" and roll is None:
+        if request is None:
+            _append(
+                session,
+                story_id,
+                stored,
+                "pending",
+                {
+                    "class_record_key": class_record_key,
+                    "class_level": offer.class_level,
+                    "level": level,
+                    "die": offer.die,
+                },
+                now=now,
+                log=RpgSheetAdvancementORM,
+            )
+        return preview
+    if rolled_by == "player":
+        sides = int(offer.die.removeprefix("d"))
+        if type(roll) is not int or not 1 <= roll <= sides:
+            raise InvalidStateError(
+                (
+                    StateFailure(
+                        FailureCode.INCONSISTENT,
+                        "hit_point_gains",
+                        f"A {offer.die} shows a whole number from 1 to {sides}.",
+                    ),
+                )
+            )
+        gain = HitPointGain(method="rolled", roll=roll)
+    elif rolled_by == "server":
+        gain = HitPointGain(method="rolled", roll=dice.roll(f"1{offer.die}").chosen)
+    else:
+        gain = HitPointGain(method="fixed")
+    after = advancement.gained_state(index, state, class_record_key, gain)
+    maximum, failures = sheet_legality.stated_maximum(index, after)
+    if maximum is None:
+        raise InvalidStateError(failures)
+    after = after.model_copy(
+        update={"hit_points": state.hit_points.model_copy(update={"maximum": maximum})}
+    )
+    # A gained level must leave nothing the 2b validator refuses that the
+    # sheet did not already carry (a counter, a dice pool, a class level).
+    new = set(
+        validation.validate_character(index, after)
+        + validation.character_readiness(index, after)
+    ) - set(
+        validation.validate_character(index, state)
+        + validation.character_readiness(index, state)
+    )
+    if new:
+        raise InvalidStateError(tuple(sorted(new, key=str)))
+    result = replace(preview, roll=gain.roll, maximum_to=maximum)
+    if not confirm:
+        return result
+    revise_character(
+        session, stored.sheet_id, after, expected_revision=expected_revision, now=now
+    )
+    _append(
+        session,
+        story_id,
+        stored,
+        "advanced",
+        {
+            "class_record_key": class_record_key,
+            "level": level,
+            "class_level": offer.class_level,
+            "hit_point_gain": gain.model_dump(mode="json"),
+            "rolled_by": rolled_by,
+            "experience_points": state.experience_points,
+            "before": {
+                "hit_points": _hit_points_json(state),
+                "hit_point_dice": _dump(state.hit_point_dice),
+                "usage_counters": _dump(state.usage_counters),
+            },
+            "after": {
+                "hit_points": _hit_points_json(after),
+                "hit_point_dice": _dump(after.hit_point_dice),
+                "usage_counters": _dump(after.usage_counters),
+            },
+        },
+        now=now,
+        log=RpgSheetAdvancementORM,
+    )
+    return result
+
+
+def _dump(values: tuple[Any, ...] | None) -> list[Any] | None:
+    return None if values is None else [v.model_dump(mode="json") for v in values]
 
 
 def repair(

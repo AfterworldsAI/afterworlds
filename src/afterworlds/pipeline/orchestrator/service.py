@@ -3124,6 +3124,39 @@ class OrchestratorService:
                         rpg_adjudication_result=adj_result,
                         branching_pass_result=branching_pass_result,
                     )
+            if adj_result.experience_award is not None:
+                # CRD Issue 15d: the GameMaster's award is written with the
+                # Turn, by compare-and-swap on the revision the Turn read,
+                # with its ``awarded`` event (unique per Turn).
+                from dataclasses import replace as _awarded
+                from datetime import UTC, datetime
+
+                from afterworlds.services import rpg_sheet as _sheet_owner
+
+                try:
+                    rpg_sheet = _awarded(
+                        rpg_sheet,
+                        stored=_sheet_owner.award_experience(
+                            session,
+                            story_id,
+                            adj_result.experience_award,
+                            turn_id=writer_result.turn_id,
+                            expected_revision=rpg_sheet.stored.revision,
+                            now=datetime.now(tz=UTC).isoformat(),
+                        ),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    return _error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        f"Experience Points could not be awarded: {exc}",
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                        writer_result=writer_result,
+                        rpg_adjudication_result=adj_result,
+                        branching_pass_result=branching_pass_result,
+                    )
             if item_effects:
                 try:
                     self._apply_item_effects(

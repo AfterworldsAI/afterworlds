@@ -534,6 +534,18 @@ class RollProposal(BaseModel):
         return () if value is None else value
 
 
+class ExperienceAwardProposal(BaseModel):
+    """The GameMaster's award of Experience Points to the Sojourner's
+    character (CRD Issue 15d; ``rules-glossary.md`` "Experience Points"). The
+    amount is the GameMaster's judgment; code adds it to the stored total
+    with the delivered Turn, once."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    amount: StrictInt = Field(ge=1)
+    reason: str = Field(min_length=1, max_length=400)
+
+
 class AdjudicationProposalOutput(BaseModel):
     """Structured output from the RPG_ADJUDICATION model pass.
 
@@ -546,6 +558,9 @@ class AdjudicationProposalOutput(BaseModel):
 
     rolls: list[RollProposal]
     reasoning_note: str | None = None
+    #: CRD Issue 15d: Experience Points the GameMaster awards this Turn. Only
+    #: in a Turn that proposes no roll.
+    experience_award: ExperienceAwardProposal | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -1609,6 +1624,7 @@ __all__ = [
     "ActionResolutionEvent",
     "ActionResolutionSequence",
     "AdjudicationProposalOutput",
+    "ExperienceAwardProposal",
     "AdjustmentEventPayload",
     "ContestLinkage",
     "ContestParticipant",

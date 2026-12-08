@@ -1660,6 +1660,40 @@ class RpgAdjudicationPassService:
         session_state: RpgSessionState,
         sheet: TurnCharacter,
         dice_service: DiceService,
+        **options: Any,
+    ) -> AdjudicationPassResult:
+        """:meth:`_adjudicate`, and the Writer's view of an award of
+        Experience Points the GameMaster made in the Turn (CRD Issue 15d).
+
+        An award is made only in a Turn that proposes no roll (refused
+        otherwise, before anything is checked), so the Turn neither pauses
+        nor resolves an operation, and its delivery writes the award once
+        (``services.rpg_sheet.award_experience``). The view states the amount
+        and the total; the GameMaster's reason stays with the event."""
+        result = self._adjudicate(
+            built_context, session_state, sheet, dice_service, **options
+        )
+        award = result.experience_award
+        if award is None:
+            return result
+        total = (sheet.stored.state.experience_points or 0) + award.amount
+        view = WriterAdjudicationView(
+            check_label="Experience Points",
+            visibility=RollVisibility.SHOWN,
+            player_facing_summary=(
+                f"The GameMaster awards the character {award.amount} Experience "
+                f"Points, for a total of {total}. Gaining a level is the "
+                "Sojourner's choice, made from their sheet."
+            ),
+        )
+        return result.model_copy(update={"writer_views": (*result.writer_views, view)})
+
+    def _adjudicate(
+        self,
+        built_context: AssembledContext,
+        session_state: RpgSessionState,
+        sheet: TurnCharacter,
+        dice_service: DiceService,
         *,
         provider: ProviderAdapter,
         story_id: UUID,
@@ -1784,9 +1818,22 @@ class RpgAdjudicationPassService:
                 "a contest is recorded on the action-resolution event ledger, "
                 "and none can be persisted here",
             )
+        award = output.experience_award
+        if award is not None and (output.rolls or triggers):
+            # Kept apart from every operation: an award rides a Turn that
+            # can neither pause nor fail after a die.
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                "Experience Points are awarded in a Turn that proposes no roll",
+            )
         usage = AdjudicationPassResult(
             proposals=(),
             writer_views=(),
+            experience_award=(
+                None
+                if award is None
+                else rpg_sheet.ExperienceAward(amount=award.amount, reason=award.reason)
+            ),
             provider=result.provider_name,
             model_identifier=result.model_identifier,
             model_tier=result.model_tier.value,
