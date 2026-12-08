@@ -63,6 +63,7 @@ from afterworlds.models.rpg import (
     CreatureMoveRef,
     DiceResult,
     EncounterEvent,
+    ExperienceAwardProposal,
     ReactionRef,
     ReadySelection,
     ResolvedAdjudicationRecord,
@@ -93,6 +94,7 @@ from afterworlds.pipeline.rpg import (
     committed,
     creature_attacks,
     creature_effects,
+    creature_rewards,
     economy,
     encounters,
     reactions,
@@ -1384,8 +1386,15 @@ class RpgAdjudicationPassService:
         discovery_reader: (
             Callable[[UUID], frozenset[tuple[str, str, int]]] | None
         ) = None,
+        reward_reader: (
+            Callable[[UUID, UUID, UUID], creature_rewards.CreatureReward] | None
+        ) = None,
     ) -> None:
         self._adapter = adapter
+        #: Proves a creature's defeat and reads its printed reward (story,
+        #: sheet, creature), or refuses (CRD Issue 15d C16). Without one a
+        #: creature reward is refused.
+        self._reward_reader = reward_reader
         self._config = config or AdjudicationConfig.from_env()
         #: Reads a character or creature of a story, refusing one of another
         #: story or under a non-current binding (CRD Issue 15c).
@@ -1780,20 +1789,18 @@ class RpgAdjudicationPassService:
                 f"expected {PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME!r}"
             )
 
-        claimed = tool_parts[0].tool_input.get("experience_award")
+        tool_input = tool_parts[0].tool_input
+        claimed = tool_input.get("experience_award")
+        creature_award = None
         if isinstance(claimed, dict) and claimed.get("basis") == "creatures":
             # monsters.md "Experience Points": a creature's stat block fixes
-            # its reward. C16 types the printed value, but no delivered path
-            # pays it yet, so no amount is paid. Refused before schema
-            # validation, in fixed text, so no creature the claim names is
-            # echoed.
-            raise AdjudicationRefusal(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                "a creature's Experience Points are fixed by its stat block, "
-                "which the engine does not yet pay, so none are paid",
-            )
+            # its reward (C16). Proved and priced before schema validation,
+            # refused in one fixed text, so no creature the claim names is
+            # echoed and none is told apart from another.
+            creature_award = self._creature_award(story_id, sheet, claimed)
+            tool_input = {**tool_input, "experience_award": None}
         try:
-            output = AdjudicationProposalOutput.model_validate(tool_parts[0].tool_input)
+            output = AdjudicationProposalOutput.model_validate(tool_input)
         except Exception as exc:
             # The error echoes the proposal's GameMaster-only content: neither
             # the player's message nor the routine log carries it (CRD22 #206).
@@ -1844,7 +1851,9 @@ class RpgAdjudicationPassService:
                 "and none can be persisted here",
             )
         award = output.experience_award
-        if award is not None and (output.rolls or triggers):
+        if (award is not None or creature_award is not None) and (
+            output.rolls or triggers
+        ):
             # Kept apart from every operation: an award rides a Turn that
             # can neither pause nor fail after a die.
             raise AdjudicationRefusal(
@@ -1855,7 +1864,7 @@ class RpgAdjudicationPassService:
             proposals=(),
             writer_views=(),
             experience_award=(
-                None
+                creature_award
                 if award is None or award.amount is None
                 else rpg_sheet.ExperienceAward(amount=award.amount, reason=award.reason)
             ),
@@ -3174,6 +3183,28 @@ class RpgAdjudicationPassService:
                     f"story: {exc}",
                 ) from exc
         return subjects
+
+    def _creature_award(
+        self, story_id: UUID, sheet: TurnCharacter, claimed: dict[str, Any]
+    ) -> rpg_sheet.ExperienceAward:
+        """The GameMaster's creature reward, priced by the reader from the
+        proven defeat; any malformed claim, a stated amount or no reader
+        refuses in the reader's one fixed text."""
+        refused = AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY, creature_rewards.REFUSAL
+        )
+        try:
+            proposal = ExperienceAwardProposal.model_validate(claimed)
+        except ValidationError:
+            raise refused from None
+        if self._reward_reader is None or proposal.creature is None:
+            raise refused
+        reward = self._reward_reader(
+            story_id, sheet.sheet_id, proposal.creature.subject_id
+        )
+        return rpg_sheet.ExperienceAward(
+            amount=reward.experience_points, reason=proposal.reason, creature=reward
+        )
 
     def _exists(self, story_id: UUID, ref: SubjectRef) -> bool:
         """Whether *ref* already names a subject of the story."""

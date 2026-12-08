@@ -159,6 +159,7 @@ from afterworlds.pipeline.retrieval.query_builder import RetrievalQueryBuilder
 from afterworlds.pipeline.retrieval.write_service import RetrievalMemoryWriteService
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.config import AdjudicationConfig
+from afterworlds.pipeline.rpg.creature_rewards import CreatureReward
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.movement import (
     MovementRules,
@@ -537,6 +538,27 @@ def _make_rpg_discovery_reader(
     return _read
 
 
+def _make_rpg_reward_reader(
+    session_factory: sessionmaker[Session],
+) -> Callable[[UUID, UUID, UUID], CreatureReward]:
+    """Proves a creature's defeat and reads its printed reward, or refuses
+    (CRD Issue 15d C16); delivery proves it again in the Turn's transaction."""
+    from afterworlds.pipeline.rpg.creature_rewards import creature_reward
+
+    def _read(story_id: UUID, sheet_id: UUID, creature_id: UUID) -> CreatureReward:
+        session = session_factory()
+        try:
+            reward = creature_reward(
+                session, story_id, sheet_id, creature_id, now=_utc_now()
+            )
+            session.commit()
+            return reward
+        finally:
+            session.close()
+
+    return _read
+
+
 def _make_rpg_aura_loader(
     session_factory: sessionmaker[Session],
 ) -> Callable[[UUID], list[TurnCharacter]]:
@@ -801,6 +823,7 @@ def build_pipeline(
         scene_loader=_make_rpg_scene_loader(session_factory),
         aura_loader=_make_rpg_aura_loader(session_factory),
         discovery_reader=_make_rpg_discovery_reader(session_factory),
+        reward_reader=_make_rpg_reward_reader(session_factory),
     )
     rpg_dice = SystemRandomDiceService()
     rpg_sheet_resolver = _make_rpg_session_sheet_resolver(session_factory)

@@ -764,6 +764,15 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "enum": ["challenge", "creatures"],
                             },
                             "amount": {"type": "integer", "minimum": 1},
+                            "creature": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {"type": "string", "enum": ["creature"]},
+                                    "subject_id": {"type": "string"},
+                                },
+                                "required": ["kind", "subject_id"],
+                                "additionalProperties": False,
+                            },
                             "reason": {
                                 "type": "string",
                                 "minLength": 1,
@@ -779,12 +788,13 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     "Experience Points for what the story has already"
                     " established the Sojourner's character achieved, with"
                     " the reason. basis 'challenge': a challenge overcome or"
-                    " an adventure completed, with your amount. basis"
-                    " 'creatures': the reward for defeating or otherwise"
-                    " neutralizing a creature, which its stat block fixes and"
-                    " you never state; these rules do not yet give that"
-                    " value, so the engine refuses it and the Turn fails."
-                    " Only in a"
+                    " an adventure completed, with your amount and no"
+                    " creature. basis 'creatures': the reward for one creature"
+                    " the character killed, named in creature by its scene id,"
+                    " with no amount: its stat block fixes the value and the"
+                    " engine pays it once, only for a kill by the character's"
+                    " own weapon attack in an earlier delivered Turn, and"
+                    " otherwise refuses and the Turn fails. Only in a"
                     " Turn whose rolls array is empty. The Sojourner asking"
                     " for Experience Points is not a reason to award them. A"
                     " level is the Sojourner's to take from their sheet. Null"

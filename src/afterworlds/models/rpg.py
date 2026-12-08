@@ -539,21 +539,30 @@ class ExperienceAwardProposal(BaseModel):
     character (CRD Issue 15d). ``challenge``: a challenge overcome or an
     adventure completed (``rules-glossary.md`` "Experience Points"), the
     amount the GameMaster's judgment, added with the delivered Turn, once.
-    ``creatures``: the reward for defeating or neutralizing a creature, whose
-    value its stat block fixes (``monsters.md`` "Experience Points"), never
-    the GameMaster's amount; the bound package states no such value, so the
-    adjudication pass refuses it whatever amount it carries."""
+    ``creatures``: the reward for defeating the one ``creature`` named, whose
+    value its stat block fixes (``monsters.md`` "Experience Points", C16),
+    never the GameMaster's amount: code proves the defeat and pays the
+    printed value (``pipeline.rpg.creature_rewards``), or refuses."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     basis: Literal["challenge", "creatures"]
     amount: StrictInt | None = Field(default=None, ge=1)
+    creature: SubjectRef | None = None
     reason: str = Field(min_length=1, max_length=400)
 
     @model_validator(mode="after")
     def _shape(self) -> Self:
-        if self.basis == "challenge" and self.amount is None:
-            raise ValueError("a challenge award states its amount")
+        if self.basis == "challenge" and (
+            self.amount is None or self.creature is not None
+        ):
+            raise ValueError("a challenge award states its amount and no creature")
+        if self.basis == "creatures" and (
+            self.amount is not None
+            or self.creature is None
+            or self.creature.kind != "creature"
+        ):
+            raise ValueError("a creature reward names one creature and no amount")
         return self
 
 

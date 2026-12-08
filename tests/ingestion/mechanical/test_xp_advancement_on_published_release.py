@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
 from afterworlds.persistence.orm.dnd5e_state import RpgSheetAdvancementORM
+from afterworlds.pipeline.rpg.creature_rewards import REFUSAL
 from afterworlds.services.dnd5e_state import service
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     NOW,
@@ -129,18 +130,32 @@ def test_a_challenge_award_is_not_blocked_by_any_creature_of_the_story(
 
 @pytest.mark.parametrize(
     ("amount", "named"),
-    [(None, False), (450, False), (None, True), (450, True)],
-    ids=["no_amount", "an_amount", "naming_creatures", "naming_with_amount"],
+    [
+        (None, None),
+        (450, None),
+        (None, "creature_ids"),
+        (None, "hidden"),
+        (450, "hidden"),
+        (None, "living"),
+    ],
+    ids=[
+        "no_creature",
+        "an_amount",
+        "an_unoffered_field",
+        "a_dead_creature_no_attack_killed",
+        "the_dead_one_with_an_amount",
+        "a_living_neutralized_creature",
+    ],
 )
-def test_a_creature_reward_is_refused_typed_and_pays_nothing(
-    client: TestClient, gm: list[Any], amount: int | None, named: bool
+def test_a_creature_reward_without_a_proven_defeat_pays_nothing(
+    client: TestClient, gm: list[Any], amount: int | None, named: str | None
 ) -> None:
     """monsters.md "Experience Points": a creature's XP is its printed
-    stat-block value, which C16 types but no delivered path pays. A creature
-    reward, with or without an amount of the GameMaster's, is refused before
-    anything is written, in fixed text naming no creature, whether the
-    creature is dead or living and neutralized, and even when the claim
-    names them (a field the tool does not offer)."""
+    stat-block value (C16), paid only for a defeat a delivered record proves.
+    A Wolf stored dead with no attack behind it, a living one that yielded
+    (other neutralization is held), a claim with the GameMaster's amount or
+    in a field the tool does not offer: each is refused before anything is
+    written, in one fixed text naming no creature."""
     story = _rpg_story(client)
     hidden = _creature(client, story, "Crypt Wolf", dead=True)
     living = _creature(client, story, "Yielded Wolf", dead=False)
@@ -149,14 +164,19 @@ def test_a_creature_reward_is_refused_typed_and_pays_nothing(
     claim = _award(basis="creatures")
     if amount is not None:
         claim["experience_award"]["amount"] = amount
-    if named:
+    if named == "creature_ids":
         claim["experience_award"]["creature_ids"] = [hidden, living]
+    elif named is not None:
+        chosen = hidden if named == "hidden" else living
+        claim["experience_award"]["creature"] = {
+            "kind": "creature",
+            "subject_id": chosen,
+        }
     gm.append(claim)
     body = _turn(client, story, "The wolf lies still; the other yields.")
     assert body["disposition"] != "delivered", body
     summary = body["pipeline_error_summary"]
-    assert "[unsupported_capability]" in summary
-    assert "fixed by its stat block" in summary
+    assert summary.endswith(f"[unsupported_capability] {REFUSAL}")
     seen = json.dumps(body)
     for leaked in (hidden, living, "Crypt Wolf", "Yielded Wolf", REASON):
         assert leaked not in seen
