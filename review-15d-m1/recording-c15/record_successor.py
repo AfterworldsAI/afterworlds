@@ -106,7 +106,7 @@ REPO_PINS = {
     **b.PINS,  # C14 successor, raw C15, matrices, native scripts, SRD sources
     c.G1_PATH: c.G1_SHA256,
     c.PREDECESSOR_PATH: c.PREDECESSOR_SHA256,
-    RECEIPT: "dda8c07195d4717487dcb7cfa57f7c2e2a65c3538faaae75e22966c2df010c93",  # pragma: allowlist secret  # noqa: E501
+    RECEIPT: "8a91e6b9206f719ea6275223d03a2920807a0e91e234a18b4f919dd47960702a",  # pragma: allowlist secret  # noqa: E501
     PACKET: "504b3568d1017d6f81972e79681f6f29152e4c1a0bdc75d47ebce7e0854240fa",  # pragma: allowlist secret  # noqa: E501
     DELTA: "3716a37c76ab79df9c893ff4e75bc23569d4121c9dc5457cd6e4aff7a5d1ea79",  # pragma: allowlist secret  # noqa: E501
     BUILDER: "16eb65ce38466d3bcdbd820ce0fd58be62d63e998cfce7f5dd6910c34d41eb35",  # pragma: allowlist secret  # noqa: E501

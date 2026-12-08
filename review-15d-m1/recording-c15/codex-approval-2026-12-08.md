@@ -14,12 +14,12 @@ The rest of the handoff is Codex's implementation instruction, not the Owner's w
 
 Approved: commit `7fa8d9561ddfe0e76c77f1aa85a2b862de2d9215`, on the preview branch `crd-15d/multiclass-prerequisites` and the head of the recording branch `crd-15d/c15-recording` when this recording began. The later preview-branch commit `39a217bc` is not part of the approval. The approved commit holds the schema-27 code (`f62b744f`), the raw candidate `review-15d-m1/candidate-c15/c15.json`, the native SIMULATED packet builder `review-15d-m1/native-c15/build_c15_preview.py`, the independent delta check `review-15d-m1/native-c15/delta_check.py`, and the pinned reports `review-15d-m1/native-c15/reports/`.
 
-This approves the 13 facts of raw candidate C15 as its `c15.json` states them, in two batches:
+What the approved commit contains (Claude Code's description, not Codex's words): the 13 facts of raw candidate C15 as its `c15.json` states them, in two batches:
 
 - `classes`: 12 `class_primary_ability` facts, one on each `classes.<class>` › `core_traits`;
 - `character-creation-foundations`: 1 `multiclass_prerequisite` fact on `character_creation.multiclassing` › `prerequisites`, which moves `prose_bound` → `mixed`.
 
-It also approves the readings the candidate states, without deciding them as product policy: the printed "or" kept as `any_of` and flagged as a reading (`or_reading` cases), "and" rows as `all_of`, and "current classes" as every class already held. Representation schema moves from 26 to 27; the verified lift `5d-lift-schema-26-to-27` is recorded.
+The candidate README lists source readings as "not decided here": how a printed "or" row meets the rule (kept as `any_of`; the preview's `or_reading` cases), "and" rows as `all_of`, and the scope of "current classes". Recording types the printed connectives only and decides none of these readings. Representation schema moves from 26 to 27; the verified lift `5d-lift-schema-26-to-27` is recorded.
 
 Exact approved identities:
 

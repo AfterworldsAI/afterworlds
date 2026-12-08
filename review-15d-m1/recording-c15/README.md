@@ -4,7 +4,7 @@
 
 ## Approval
 
-`codex-approval-2026-12-08.md` (`dda8c071…0c93`) and `codex-approval.json` record the approval. **Codex is the approver, not the Owner.** Codex acted under the Owner's standing delegation (*"You can approve future recordings of verified SRD data."*, the Owner's own words of 2026-12-07). The receipt quotes Codex's approval sentence exactly. It does not present the Codex handoff as the Owner's words.
+`codex-approval-2026-12-08.md` (`8a91e6b9…702a`) and `codex-approval.json` record the approval. **Codex is the approver, not the Owner.** Codex acted under the Owner's standing delegation (*"You can approve future recordings of verified SRD data."*, the Owner's own words of 2026-12-07). The receipt quotes Codex's approval sentence exactly. It does not present the Codex handoff as the Owner's words.
 
 The approval covers `7fa8d956` under schema 27, preview SHA-256 `831dd70c…deb1`. Before writing the receipt, these were checked against the committed packet at that head:
 

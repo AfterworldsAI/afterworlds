@@ -7,7 +7,7 @@
   "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
   "approved_on": "2026-12-08",
   "receipt": "review-15d-m1/recording-c15/codex-approval-2026-12-08.md",
-  "receipt_sha256": "dda8c07195d4717487dcb7cfa57f7c2e2a65c3538faaae75e22966c2df010c93",
+  "receipt_sha256": "8a91e6b9206f719ea6275223d03a2920807a0e91e234a18b4f919dd47960702a",
   "approved_commit": "7fa8d9561ddfe0e76c77f1aa85a2b862de2d9215",
   "approved_branch": "crd-15d/multiclass-prerequisites",
   "approved_branch_excludes": "later commit 39a217bc",
@@ -33,7 +33,7 @@
     "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c"
   ],
   "lift": "5d-lift-schema-26-to-27",
-  "readings_approved_not_decided_as_policy": [
+  "source_readings_left_undecided_per_candidate_readme": [
     "a printed 'or' row is kept as any_of; qualifying by either score is a reading (or_reading cases)",
     "a printed 'and' row is all_of",
     "'current classes' is every class already held; nothing is typed for a further level in a class already held"
