@@ -1006,8 +1006,9 @@ NESTED_TUPLE_FIELDS = [
 ]
 
 
-#: Every nested tuple field the accepted CRD Issue 15c schemas (19-21) added
-#: below the round-10 boundary, by ``Class.field``: written out, not derived,
+#: Every nested tuple field the accepted CRD Issue 15c schemas (19-21) and
+#: later accepted schemas (e.g. 15d's schema 27) added below the round-10
+#: boundary, by ``Class.field``: written out, not derived,
 #: so the inventory assertion compares the declarations against an audited
 #: list. Each is witnessed by a real container -- see
 #: :func:`_source_backed_container` -- not by its name.
@@ -1023,6 +1024,8 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "ArmorTrainingPenaltyFact.abilities",
     "ArmorTrainingPenaltyFact.applies_to",
     "AttackAbilityOptionFact.abilities",
+    "ClassPrimaryAbilityFact.all_of",
+    "ClassPrimaryAbilityFact.any_of",
     "ClauseAreaOriginPointFact.duration_of_effects",
     "ClauseAreaOriginPointFact.ends_effects",
     "ClauseAreaOriginPointFact.under_predicates",
@@ -1270,6 +1273,9 @@ _ACCEPTED_SOURCES = (
     ("monsters.vrock.vrock", "actions"),
     ("monsters.parts_of_a_stat_block", "limited_usage"),
     ("classes.rogue.as_a_multiclass_character", "as_a_multiclass_character"),
+    # Schema 27's primary ability: the Rogue's core traits (above) fill
+    # ``all_of``; the Fighter's "Strength or Dexterity" fills ``any_of``.
+    ("classes.fighter", "core_traits"),
 )
 _ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c15.json"
 
