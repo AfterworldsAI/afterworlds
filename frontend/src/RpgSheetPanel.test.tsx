@@ -109,7 +109,10 @@ function refusal(status: number, code: string, message: string, problems = "") {
 }
 
 describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+  });
   afterEach(cleanup);
 
   it("says why no level can be gained and offers no way to gain one", async () => {
@@ -221,6 +224,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       class_level: 2,
       level: 2,
       die: "d10",
+      event_id: "pending-1",
       schema_version: 1 as const,
     };
     const gain = {
@@ -290,6 +294,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       class_level: 2,
       level: 2,
       die: "d10",
+      event_id: "pending-1",
       schema_version: 1 as const,
     };
     const waiting = {
@@ -366,12 +371,165 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     random.mockRestore();
   });
 
+  describe("a digital face kept through a reload", () => {
+    const D10 = {
+      class_record_key: "classes.fighter",
+      class_level: 2,
+      level: 2,
+      die: "d10",
+      event_id: "pending-1",
+      schema_version: 1 as const,
+    };
+    const GAINED = view({
+      sheet_revision: 3,
+      level_gain: {
+        class_record_key: "classes.fighter",
+        level: 2,
+        class_level: 2,
+        method: "rolled",
+        roll: 6,
+        maximum_from: 11,
+        maximum_to: 18,
+        current_hp: 11,
+        schema_version: 1,
+      },
+    });
+    // Face 6 on the first draw; any later draw would land on 3.
+    function rng() {
+      return vi
+        .spyOn(globalThis.crypto, "getRandomValues")
+        .mockImplementationOnce(<T extends ArrayBufferView | null>(a: T): T => {
+          (a as unknown as Uint32Array)[0] = 5;
+          return a;
+        })
+        .mockImplementation(<T extends ArrayBufferView | null>(a: T): T => {
+          (a as unknown as Uint32Array)[0] = 2;
+          return a;
+        });
+    }
+    async function drawAndFail() {
+      mocks.getRpgSheet.mockResolvedValue(view({ die_request: D10 }));
+      mocks.advanceRpgSheet.mockRejectedValueOnce(new Error("Network down"));
+      renderPanel();
+      fireEvent.click(await screen.findByRole("button", { name: "Roll d10" }));
+      await screen.findByRole("button", { name: "Send the 6 rolled again" });
+      await waitFor(() => expect(mocks.getRpgSheet).toHaveBeenCalledTimes(2));
+      cleanup();
+    }
+
+    it("sends the original face after a failed send and a remount, with no second draw", async () => {
+      const random = rng();
+      await drawAndFail();
+      // The same request at a later revision (an unrelated sheet change).
+      mocks.getRpgSheet.mockResolvedValue(
+        view({ sheet_revision: 2, die_request: D10 }),
+      );
+      mocks.advanceRpgSheet.mockResolvedValueOnce(GAINED);
+      renderPanel();
+      const retry = await screen.findByRole("button", {
+        name: "Send the 6 rolled again",
+      });
+      // No fresh draw and no manual substitute is offered.
+      expect(screen.queryByRole("button", { name: "Roll d10" })).toBeNull();
+      expect(
+        screen.queryByLabelText("Or the face you rolled with a physical d10"),
+      ).toBeNull();
+      fireEvent.click(retry);
+      await screen.findByText(/Level 2 gained. The die rolled 6/);
+      expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+        expected_sheet_revision: 2,
+        class_record_key: "classes.fighter",
+        method: "rolled",
+        confirm: true,
+        roll: 6,
+      });
+      expect(random).toHaveBeenCalledTimes(1);
+      // Consumed: nothing of it is left behind.
+      await waitFor(() => expect(sessionStorage.length).toBe(0));
+      random.mockRestore();
+    });
+
+    it("never sends a kept face for another request with the same class, level and die", async () => {
+      const random = rng();
+      await drawAndFail();
+      // A replacement request (e.g. on a replacement sheet): alike in every
+      // field but its stored event.
+      const replacement = { ...D10, event_id: "pending-2" };
+      mocks.getRpgSheet.mockResolvedValue(view({ die_request: replacement }));
+      mocks.advanceRpgSheet.mockResolvedValueOnce(GAINED);
+      renderPanel();
+      const roll = await screen.findByRole("button", { name: "Roll d10" });
+      expect(
+        screen.queryByRole("button", { name: "Send the 6 rolled again" }),
+      ).toBeNull();
+      expect(
+        screen.getByLabelText("Or the face you rolled with a physical d10"),
+      ).toBeTruthy();
+      await waitFor(() => expect(sessionStorage.length).toBe(0));
+      // Its own roll is a fresh draw (3), never the earlier request's 6.
+      fireEvent.click(roll);
+      await waitFor(() =>
+        expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+          expected_sheet_revision: 1,
+          class_record_key: "classes.fighter",
+          method: "rolled",
+          confirm: true,
+          roll: 3,
+        }),
+      );
+      expect(random).toHaveBeenCalledTimes(2);
+      random.mockRestore();
+    });
+
+    it("keeps each story's face apart", async () => {
+      const random = rng();
+      await drawAndFail();
+      const other = "22222222-2222-2222-2222-222222222222";
+      mocks.getRpgSheet.mockResolvedValue(view({ die_request: D10 }));
+      render(
+        <RpgSheetPanel
+          storyId={other}
+          refreshKey={0}
+          disabled={false}
+          onSheetChanged={vi.fn()}
+        />,
+      );
+      expect(
+        await screen.findByRole("button", { name: "Roll d10" }),
+      ).toBeTruthy();
+      // The first story's face is still kept for its own request.
+      expect(sessionStorage.length).toBe(1);
+      random.mockRestore();
+    });
+
+    it("refuses a digital roll it cannot keep, sending nothing", async () => {
+      const store = vi.spyOn(Storage.prototype, "setItem");
+      store.mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+      mocks.getRpgSheet.mockResolvedValue(view({ die_request: D10 }));
+      renderPanel();
+      fireEvent.click(await screen.findByRole("button", { name: "Roll d10" }));
+      expect((await screen.findByRole("alert")).textContent).toMatch(
+        /cannot keep a digital roll/,
+      );
+      expect(mocks.advanceRpgSheet).not.toHaveBeenCalled();
+      // No face was shown; the physical entry stays open.
+      expect(screen.getByRole("button", { name: "Roll d10" })).toBeTruthy();
+      expect(
+        screen.getByLabelText("Or the face you rolled with a physical d10"),
+      ).toBeTruthy();
+      store.mockRestore();
+    });
+  });
+
   it("keeps an open held-correction review when a die send fails", async () => {
     const request = {
       class_record_key: "classes.fighter",
       class_level: 2,
       level: 2,
       die: "d10",
+      event_id: "pending-1",
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(

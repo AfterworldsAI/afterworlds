@@ -2998,6 +2998,8 @@ export interface components {
             level: number;
             /** Die */
             die: string;
+            /** Event Id */
+            event_id: string;
             /**
              * Schema Version
              * @default 1
