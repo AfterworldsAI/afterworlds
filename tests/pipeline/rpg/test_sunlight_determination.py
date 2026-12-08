@@ -396,6 +396,20 @@ def test_a_malformed_answer_is_the_passs_failure_and_is_asked_only_once(
     assert len(provider.requests) == 1
 
 
+def test_an_ill_formed_call_does_not_echo_the_answer_in_the_failure() -> None:
+    """The failure's message reaches the player; the answer is the GameMaster's."""
+    marker = "gm-only-fixture-marker-7f3a"
+    call = {"request": 0, "subjects": [], "exposure": "sunlight", "basis": marker}
+    provider = _Provider(
+        ProviderToolCallPart(
+            tool_name="determine_sunlight", tool_input={"sunlight": [call]}
+        )
+    )
+    with pytest.raises(AdjudicationPassError) as failed:
+        _ask(provider, [])
+    assert str(failed.value) == "Sunlight clarification failed schema validation"
+
+
 def test_a_failed_or_refused_clarification_is_the_passs_typed_failure() -> None:
     with pytest.raises(AdjudicationPassError):
         _ask(_Provider(fails=RuntimeError("down")), [])

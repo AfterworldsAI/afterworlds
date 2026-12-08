@@ -19,6 +19,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+import sqlalchemy as sa
 
 from afterworlds.api import rpg_sheet as seam
 from afterworlds.api.dto import RpgSheetAdvanceRequest
@@ -166,3 +167,39 @@ def test_an_unusable_award_fails_the_turn_and_writes_nothing(
     assert result.disposition is PipelineDisposition.PIPELINE_ERROR
     assert reloaded(table, sheet) == (1, OLD) and events(table, story) == []
     assert r.writer.calls == []
+
+
+MARKER = "gm-only-fixture-marker-7f3a"
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        # Pydantic echoes the whole award (its GameMaster-only reason) on a
+        # missing field, and an extra field's value on extra_forbidden.
+        proposals(experience_award={"reason": MARKER}),
+        proposals(experience_award={"amount": 300, "reason": REASON, "x": MARKER}),
+    ],
+    ids=["missing_amount", "extra_field"],
+)
+def test_a_malformed_proposal_never_shows_its_content_to_the_player(
+    table: Table, srd_content: Seeder, part: ProviderToolCallPart
+) -> None:
+    story, sheet = playing(table, srd_content)
+    r = rig(table, story, GameMaster([part]))
+    try:
+        result = r.turn()
+    finally:
+        r.orch.close()
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert result.pipeline_error_summary == (
+        "adjudication pass failed: Adjudication tool input failed schema validation"
+    )
+    assert MARKER not in result.model_dump_json()
+    assert reloaded(table, sheet) == (1, OLD) and events(table, story) == []
+    # Nothing stored anywhere carries it either.
+    metadata = sa.MetaData()
+    metadata.reflect(table.runtime.engine)
+    with table.runtime.engine.connect() as c:
+        for t in metadata.sorted_tables:
+            assert MARKER not in repr(c.execute(sa.select(t)).all()), t.name

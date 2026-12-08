@@ -33,6 +33,7 @@ Architectural invariants enforced here:
 from __future__ import annotations
 
 import json
+import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager, nullcontext
@@ -40,6 +41,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
+
+from pydantic import ValidationError
 
 from afterworlds.entitlement.enums import PipelinePassId
 from afterworlds.ingestion.mechanical.representation import ConditionKind
@@ -161,6 +164,8 @@ if TYPE_CHECKING:
         CreatureMovePlanner,
     )
     from afterworlds.pipeline.rpg.dice import DiceService
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Prompt loading
@@ -1778,8 +1783,11 @@ class RpgAdjudicationPassService:
         try:
             output = AdjudicationProposalOutput.model_validate(tool_parts[0].tool_input)
         except Exception as exc:
+            # The error echoes the proposal's GameMaster-only content, and the
+            # message reaches the player: the detail goes to the log only.
+            logger.warning("Adjudication tool input failed schema validation: %s", exc)
             raise AdjudicationPassError(
-                f"Adjudication tool input failed schema validation: {exc}"
+                "Adjudication tool input failed schema validation"
             ) from exc
 
         # CRD Issue 15c: proposals beyond the per-turn bound are refused, never
@@ -2260,6 +2268,12 @@ class RpgAdjudicationPassService:
                 rest = {k: v for k, v in raw.items() if k != "request"}
                 calls.append((raw["request"], SunlightCall.model_validate(rest)))
             return calls, usage
+        except ValidationError as exc:
+            # Echoes the GameMaster's answer; the message reaches the player.
+            logger.warning("Sunlight clarification failed schema validation: %s", exc)
+            raise AdjudicationPassError(
+                "Sunlight clarification failed schema validation"
+            ) from exc
         except ValueError as exc:
             raise AdjudicationPassError(
                 f"Sunlight clarification failed schema validation: {exc}"
