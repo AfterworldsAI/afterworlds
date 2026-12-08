@@ -231,8 +231,8 @@ export default function RpgSheetPanel({
       {view.correction_held && (
         <p className="rpg-sheet-held">
           A correction of this sheet is waiting for the GameMaster. Your next
-          turn settles it before anything else, so send that turn without a
-          move on the map. Nothing on the sheet changes until then.
+          turn settles it before anything else, so send that turn without a move
+          on the map. Nothing on the sheet changes until then.
         </p>
       )}
 
@@ -245,16 +245,16 @@ export default function RpgSheetPanel({
               review.proposal.maximum_to,
             )}{" "}
             An effect has reduced this character&apos;s maximum by{" "}
-            {review.proposal.maximum_reduction}, which would leave the
-            corrected maximum with nothing.
+            {review.proposal.maximum_reduction}, which would leave the corrected
+            maximum with nothing.
           </p>
           <p>
-            That is for the GameMaster to settle, not you. On your next turn
-            the GameMaster checks whether that effect has ended. If it has, it
-            is cleared and the repair is finished. If it still applies, the
-            rules decide what follows, and that can be the character&apos;s
-            death. If the story does not settle it, nothing changes and you
-            can ask again later. You cannot choose or preview the outcome.
+            That is for the GameMaster to settle, not you. On your next turn the
+            GameMaster checks whether that effect has ended. If it has, it is
+            cleared and the repair is finished. If it still applies, the rules
+            decide what follows, and that can be the character&apos;s death. If
+            the story does not settle it, nothing changes and you can ask again
+            later. You cannot choose or preview the outcome.
           </p>
           {review.evidence && (
             <p>

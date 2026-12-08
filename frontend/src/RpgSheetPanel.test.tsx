@@ -204,9 +204,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     );
     // Reviewing recorded evidence needs no request; nothing is written yet.
     expect(screen.getByText(/Hit Point maximum: 30 becomes 18\./)).toBeTruthy();
-    expect(
-      screen.getByText(/Current Hit Points: 25 becomes 8\./),
-    ).toBeTruthy();
+    expect(screen.getByText(/Current Hit Points: 25 becomes 8\./)).toBeTruthy();
     expect(
       screen.getByText(
         /reduced this character's maximum by 10, so they can have at most 8 Hit Points until it ends\./,
