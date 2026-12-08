@@ -1783,9 +1783,14 @@ class RpgAdjudicationPassService:
         try:
             output = AdjudicationProposalOutput.model_validate(tool_parts[0].tool_input)
         except Exception as exc:
-            # The error echoes the proposal's GameMaster-only content, and the
-            # message reaches the player: the detail goes to the log only.
-            logger.warning("Adjudication tool input failed schema validation: %s", exc)
+            # The error echoes the proposal's GameMaster-only content: neither
+            # the player's message nor the routine log carries it (CRD22 #206).
+            logger.warning(
+                "Adjudication tool input failed AdjudicationProposalOutput "
+                "validation: %s, errors=%s",
+                type(exc).__name__,
+                exc.error_count() if isinstance(exc, ValidationError) else None,
+            )
             raise AdjudicationPassError(
                 "Adjudication tool input failed schema validation"
             ) from exc
@@ -2269,8 +2274,12 @@ class RpgAdjudicationPassService:
                 calls.append((raw["request"], SunlightCall.model_validate(rest)))
             return calls, usage
         except ValidationError as exc:
-            # Echoes the GameMaster's answer; the message reaches the player.
-            logger.warning("Sunlight clarification failed schema validation: %s", exc)
+            # Echoes the GameMaster's answer: kept out of the player's message
+            # and the routine log (CRD22 #206).
+            logger.warning(
+                "Sunlight clarification failed SunlightCall validation: errors=%d",
+                exc.error_count(),
+            )
             raise AdjudicationPassError(
                 "Sunlight clarification failed schema validation"
             ) from exc
