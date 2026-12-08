@@ -27,7 +27,6 @@ from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     g1_store,
     gm,
 )
-from tests.services.dnd5e_state.builders import real_index
 from tests.services.dnd5e_state.test_sheet_revision import FIXED, LEVEL_1, fighter
 
 __all__ = ["client", "g1_store", "gm"]  # fixtures used by pytest
@@ -65,13 +64,13 @@ def _sheet(client: TestClient, story: str) -> dict[str, Any]:
 def test_an_award_to_300_is_gained_as_level_2_once_over_http(
     client: TestClient, gm: list[Any]
 ) -> None:
-    assert real_index().binding.mechanical_projection_uuid == C14_PROJECTION
     story = _rpg_story(client)
     # The seeded wizard becomes a level 1 Fighter one point short of level 2.
     with client.app.state.session_factory() as s:
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
+        assert found.binding.mechanical_projection_uuid == C14_PROJECTION
         service.update_character(
             s,
             rpg.character_sheet_id,
@@ -145,5 +144,8 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
     # 300 Experience Points do not reach level 3: refused as an illegal change.
     assert reread["advancement_blockers"]
     assert (fresh.status_code, fresh.json()["error_code"]) == (422, "validation_failed")
+    assert fresh.json()["detail"]["problems"] == "; ".join(
+        reread["advancement_blockers"]
+    )
     assert _stored(client, story) == (revision, state)
     assert [e[0] for e in _events(client, story)] == ["awarded", "advanced"]

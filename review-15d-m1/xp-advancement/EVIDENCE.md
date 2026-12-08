@@ -141,7 +141,8 @@ Completes the unstaged `digitalFace` edit named above (uncommitted).
 
 `tests/ingestion/mechanical/test_xp_advancement_on_published_release.py`:
 `create_app` on a private copy of the published-release store (the recorded
-C14 successor, projection `0c04114b-…`, asserted), fake provider, entitled
+C14 successor; the stored character's own binding is asserted on projection
+`0c04114b-…`), fake provider, entitled
 Sojourner (the 15c `client` fixture). Only the GameMaster's adjudication
 output is scripted (the `gm` fixture now also takes a whole proposal dict;
 lists still mean rolls). A level 1 Fighter at 299 XP reads as not eligible
@@ -151,17 +152,22 @@ Fighter offer; the advance preview writes nothing; the confirmed fixed gain
 gives level 2 and maximum 18; the reread shows no problems or asks and the
 stored `hit_point_gains` are `(level_1, fixed)`. Repeating the request is
 `409 sheet_revision_stale`; repeating at the new revision is
-`422 validation_failed` (300 does not reach level 3), with the sheet and
+`422 validation_failed` whose detail equals the sheet's own
+`advancement_blockers` (300 does not reach level 3), with the sheet and
 events (`awarded`, `advanced`) unchanged. No production code changed;
 correction-only billing (PR #241) is not touched.
 
 | Check | Result |
 |---|---|
-| `pytest --no-cov` on the new test | 1 passed |
+| `pytest --no-cov` on the new test (final version, binding and blocker assertions included) | 1 passed |
 | `pytest --no-cov` on `test_bounded_d20_on_published_release.py` (its `gm` fixture changed) | 24 passed |
 | `black`, `ruff` on both test files | clean |
 
 Not run: the other modules importing `gm` (`test_rpg_actions_…`,
 `test_sunlight_at_entry_…` and siblings; list scripts are unchanged), the
 full suite with coverage, `mypy src/` (no `src` change), `pip-audit`,
-`detect-secrets`, frontend checks.
+`detect-secrets`, frontend checks. Both pytest counts are rtk-summarised
+(Bash tool; the PowerShell tool and `RTK_DISABLED` were denied in this
+session), run with `-o pythonpath="src . venv/Lib/site-packages"`, not
+through `scripts/run_focused_tests.py`. The `bounded_d20` run predates the
+final assertion edits, which touched only the new file.
