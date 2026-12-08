@@ -239,6 +239,9 @@ from tests.ingestion.mechanical.conftest import (
 from tests.ingestion.mechanical.test_character_advancement_facts import (
     ROWS as CHARACTER_ADVANCEMENT_ROWS,
 )
+from tests.ingestion.mechanical.test_creature_experience_points_facts import (
+    RED as CREATURE_EXPERIENCE_POINTS_RED,
+)
 from tests.ingestion.mechanical.test_hit_point_facts import ROWS as HIT_POINT_ROWS
 from tests.ingestion.mechanical.test_multiclass_entry_facts import (
     ROWS as MULTICLASS_ENTRY_ROWS,
@@ -782,6 +785,13 @@ for _row in MULTICLASS_ENTRY_ROWS:
     EXEMPLARS.setdefault(
         FactFamily(_row["fact"]["family"]), fact_from_payload(_row["fact"])
     )
+
+#: Schema 28 (CRD Issue 15d C16): the Adult Red Dragon's printed XP and
+#: in-lair XP, read from the raw candidate at its pinned digest.
+EXEMPLARS.setdefault(
+    FactFamily.CREATURE_EXPERIENCE_POINTS,
+    fact_from_payload(CREATURE_EXPERIENCE_POINTS_RED),
+)
 
 FAMILY_IDS = [f.value for f in EXEMPLARS]
 

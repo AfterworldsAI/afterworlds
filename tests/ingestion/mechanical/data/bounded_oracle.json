@@ -381,6 +381,21 @@
           "references",
           "relationships"
         ]
+      },
+      {
+        "from_hash": "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c",
+        "from_version": "5d-representation-schema-27",
+        "lift_id": "5d-lift-schema-27-to-28",
+        "to_hash": "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d",
+        "to_version": "5d-representation-schema-28",
+        "verified_collections": [
+          "components",
+          "prose_bindings",
+          "provenance",
+          "records",
+          "references",
+          "relationships"
+        ]
       }
     ],
     "records": [
@@ -543,8 +558,8 @@
     ]
   },
   "representation_schema": {
-    "hash": "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c",
-    "version": "5d-representation-schema-27"
+    "hash": "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d",
+    "version": "5d-representation-schema-28"
   },
   "semantic_policy_hash": "da63b8940c5b3997b44d53e02941389b68e2a2ba35250e73194d38bb1d74cde7",
   "semantic_policy_version": "5d-semantic-policy-2",
