@@ -651,6 +651,12 @@ Remaining AC2 evidence includes the ordinary product path for the twelve class c
   omitted or invented grants other than a Hit Point increase; subclass
   gain-level and activation.
 
+## Character Advancement table (C14)
+
+The [C14 recording](../../review-15d-m1/recording-c14/README.md) applies the Owner's December 7 acceptance of the native preview at `ee894b31`. The recorded package (selected; schema 26) adds the SRD Character Advancement table as 20 typed rows on `character_creation.level_advancement` › `character_advancement`: the Experience Point total that reaches each level 1 to 20 and its Proficiency Bonus. C14 carries C13's Hit Point facts unchanged.
+
+No delivered code reads the rows yet. Recertification found no governing set moved and no behaviour changed: every operation certifies on C14, the Proficiency Bonus reader returns the same twenty values (equal to the rows'), and all 27 Hit Point cases answer as on C13 ([behaviour matrix](../../review-15d-m1/recording-c14/recert/behaviour-matrix.json)). Awarding XP stays the Game Master's act (prose, `gamemaster_latitude`); nothing typed grants XP or a level. A product path that reads the thresholds is open.
+
 ## Surfaced for the Owner
 
 * **Hit Point legality (decisions needed).** Evidence and options are in

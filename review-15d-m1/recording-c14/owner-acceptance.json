@@ -1,0 +1,65 @@
+{
+  "owner": "Ravenlok (Owner)",
+  "exact_user_message": "Have Claude Code CLI record C14 at ee894b31 under schema 26 and recertify the affected behavior. You can approve future recordings of verified SRD data. Keep reviewing 15d and stop only for a genuine Owner Decision or a merge-ready PR.",
+  "accepted_on": "2026-12-07",
+  "receipt": "review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "receipt_source": "Recorded by Claude Code from the Owner's exact message, supplied by the Owner in the 2026-12-07 provenance correction",
+  "receipt_sha256": "e6220ee435dab6ca754f22ce81f05010fbe06a32f1959ed2f7b86969f5cf083c",
+  "corrects": {
+    "misattributed_message": "Implement and commit the approved CRD 15d #231 C14 recording from ee894b31 under schema 26, preview hash 94154f5d68e5209ea795897c0cebac303de90adf5d013e1389273f30f71a2f16.",
+    "misattributed_message_source": "Codex implementation handoff, not the Owner's words",
+    "superseded_receipt_sha256": "a8c354ac51b0779d61eac1397b4ceb813775409a858ce20766ff82d0b9489ea0",
+    "superseded_successor_sha256": "f1e0f53ee1c87e47b5323f0973cc51e1f70046ec67610cb7c68bc8fcd76e54ae",
+    "superseded_accepted_branch": "crd-15d/c14-recording"
+  },
+  "accepted_branch": "crd-15d/advancement-authority",
+  "accepted_branch_ref": "origin/crd-15d/advancement-authority",
+  "accepted_branch_excludes": "later local commits from c0aea24f on",
+  "recording_branch": "crd-15d/c14-recording",
+  "accepted_commit": "ee894b31d10fc38fd664576d0a4285e5b62129c1",
+  "accepted_packet": "review-15d-m1/native-c14/",
+  "accepted_packet_report_sha256": "61c62df0d199534e2f1fd69341b9b83ad9b0cd2363f2b337a43c34d46cea18ae",
+  "accepted_delta_report_sha256": "bfdc17e48669d3593fbd8b6c009e35f23c4fbf4a91405846229d22507663b3b2",
+  "accepted_builder_sha256": "7cff82ef5d82a24cf05205519b933bb5271662cb0dac729b0ebe566b35daca7d",
+  "c14_sha256": "225ba4b0821a2e522a9c4fe13d5a5d5be7bdaaafa48c72c6c1966575ec17749d",
+  "reviewed_preview_sha256": "94154f5d68e5209ea795897c0cebac303de90adf5d013e1389273f30f71a2f16",
+  "proposals": {
+    "character-creation-foundations": {
+      "proposal_identity": "019b80189ee7784ab3b4e8f23ba74a55ff4a9c57ca265261911a249849810a9e",
+      "rendered_sha256": "57d5c7a396780a8aa5176bf71126f8a9dde3b6af7701946452027f27580a1191"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-26",
+    "af15dc5908b8ef2c076f4918112f175c067ccfca0264e3bb4617e1e7a2292948"
+  ],
+  "lift": "5d-lift-schema-25-to-26",
+  "scope_choices_accepted": [
+    "the Game Master's award authority stays prose (glossary.experience_points, gamemaster_latitude)",
+    "level is total character level; the Multiclassing sentences stay prose"
+  ],
+  "oracle_identity": "a05cedfb07604c3c728503ffa3dab04a7f555c3f50720e2e92602608df9a3210",
+  "projection": "0c04114b-1e10-5eca-807c-176a5e0c124a",
+  "projection_payload_hash": "a902c8738f06efc6b96be63c7345b1c0d5de0f3f50b03394f2f71f2d7f9fc867",
+  "post_acceptance_rerun": null,
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c13.json",
+  "prior_oracle_sha256": "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c14.json",
+  "permits": [
+    "recording the C14 successor on the unchanged C13 successor under schema 26",
+    "selecting the recorded C14 successor",
+    "recertifying the affected behaviour"
+  ],
+  "does_not_permit": [
+    "pushing",
+    "merging",
+    "publication",
+    "activation",
+    "live deployment",
+    "shared-runtime changes",
+    "recording S1",
+    "new product policy (a runtime reader of the rows, any XP award)",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview on the one touched batch, so the recorded file has its own digest, reported separately. Not publication or activation; no merge or shared-runtime change. Gameplay credit stays subject to #231's proof and playtest requirements."
+}
