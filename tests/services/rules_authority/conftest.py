@@ -764,15 +764,26 @@ def _publish_bounded_projection(
 
 
 @pytest.fixture()
-def runtime(tmp_path) -> Iterator[RuntimeFixture]:  # type: ignore[no-untyped-def]
+def runtime(request, tmp_path) -> Iterator[RuntimeFixture]:  # type: ignore[no-untyped-def]
     """A published release, an activated projection, and a rival package.
 
     Per-test rather than session-scoped: publication commits, and these tests
     author, edit, and delete override rows, so a shared database would let one
     test's override state decide another's binding identity.
+
+    Indirectly parametrized with ``True``, the database is the migrated
+    production schema (every table and trigger) rather than ``create_all``
+    over whichever ORM modules the collected tests happened to import.
     """
-    engine = create_engine(f"sqlite:///{tmp_path / 'runtime.db'}")
-    Base.metadata.create_all(engine)
+    migrated = getattr(request, "param", False)
+    url = f"sqlite:///{(tmp_path / 'runtime.db').as_posix()}"
+    if migrated:
+        from afterworlds.api.db_bootstrap import upgrade_to_head
+
+        upgrade_to_head(url)
+    engine = create_engine(url)
+    if not migrated:
+        Base.metadata.create_all(engine)
     with create_session_factory(engine)() as session:
         bundle_root_hash = _seed_release(session, PACKAGE_UUID, RELEASE_VERSION)
         rival_root = _seed_release(
@@ -789,7 +800,8 @@ def runtime(tmp_path) -> Iterator[RuntimeFixture]:  # type: ignore[no-untyped-de
             prefix="bare-",
             package_name=BARE_PACKAGE_NAME,
         )
-        install_append_only_triggers(session)
+        if not migrated:  # the migrations installed them already
+            install_append_only_triggers(session)
         yield RuntimeFixture(
             session=session,
             engine=engine,

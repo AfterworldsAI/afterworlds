@@ -507,11 +507,14 @@ def test_death_needs_a_round_and_an_unsettled_turn_writes_nothing(
     assert reloaded(table, sheet)[0] == 2
 
 
+@pytest.mark.parametrize("runtime", [True], ids=["migrated"], indirect=True)
 def test_terminal_disposal_removes_the_correction_log(
     table: Table, srd_content: Seeder
 ) -> None:
     """A Story's terminal deletion removes its held and settled events through
-    the disposal registry, and the verification sweep finds none left."""
+    the disposal registry, and the verification sweep finds none left. The
+    database is migrated, so every registered table exists whatever else was
+    collected."""
     from afterworlds.operations.disposal import (
         dispose_story_content,
         remaining_story_content,

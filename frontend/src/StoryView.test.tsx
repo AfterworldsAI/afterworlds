@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiRequestError } from "./api/client";
 import type {
   RpgSetupView,
+  RpgSheetView,
   StoryDetail,
   TurnSubmissionResponse,
   VisibleState,
@@ -131,7 +132,7 @@ const mocks = vi.hoisted(() => ({
   submitTurn: vi.fn(),
   getScene: vi.fn(() => Promise.resolve(null)),
   // The sheet panel has its own tests; here its read never settles.
-  getRpgSheet: vi.fn(() => new Promise<never>(() => undefined)),
+  getRpgSheet: vi.fn((): Promise<RpgSheetView> => new Promise(() => undefined)),
   submitSetup: vi.fn(),
   listPersonas: vi.fn(),
   getPendingInteraction: vi.fn(),
@@ -1305,4 +1306,86 @@ describe("StoryView map in a Branching story (issue #211 M4)", () => {
       screen.queryByRole("button", { name: /send move/i }),
     ).not.toBeInTheDocument();
   });
+});
+
+describe("StoryView held sheet correction (CRD Issue 15d)", () => {
+  const sheet = (held: boolean): RpgSheetView => ({
+    sheet_revision: 1,
+    level: 2,
+    experience_points: 0,
+    maximum_hp: 18,
+    current_hp: 18,
+    problems: [],
+    asks: [],
+    proposal: null,
+    correction_held: held,
+    advancement_available: false,
+    advancement_blockers: [],
+    schema_version: 1,
+  });
+  const SETTLE = "Send turn for the GameMaster's ruling";
+
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.submitTurn.mockReset();
+    mocks.getStory.mockResolvedValue({ ...baseStory, mode: "rpg" });
+    mocks.getLatestTranscript.mockResolvedValue([]);
+    mocks.getVisibleState.mockResolvedValue(null);
+    mocks.getSetupState.mockResolvedValue(null);
+    mocks.getPendingInteraction.mockResolvedValue(null);
+    mocks.getScene.mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    mocks.getRpgSheet.mockImplementation(
+      () => new Promise<never>(() => undefined),
+    );
+  });
+
+  // A terminal ruling (death) and a deferral both release the hold.
+  it.each(["settled", "deferred"])(
+    "sends a correction-only turn without the typed action, and keeps it once the ruling is %s",
+    async () => {
+      mocks.getRpgSheet
+        .mockResolvedValueOnce(sheet(true))
+        .mockResolvedValue(sheet(false));
+      mocks.submitTurn.mockResolvedValue({
+        ...deliveredResponse(),
+        // A new visible state is what re-reads the sheet after a turn.
+        visible_state: branchingVisibleState(),
+      });
+      render(<StoryView storyId={baseStory.story_id} />);
+
+      const settle = await screen.findByRole("button", { name: SETTLE });
+      const textarea = screen.getByPlaceholderText("What do you do?");
+      fireEvent.change(textarea, { target: { value: "I attack the ogre." } });
+      // The typed action cannot be sent as the correction turn.
+      expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+      fireEvent.submit(textarea.closest("form") as HTMLFormElement);
+      expect(mocks.submitTurn).not.toHaveBeenCalled();
+
+      fireEvent.click(settle);
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("button", { name: SETTLE }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(mocks.submitTurn).toHaveBeenCalledTimes(1);
+      expect(mocks.submitTurn).toHaveBeenCalledWith(
+        baseStory.story_id,
+        "I pause for a moment.",
+        undefined,
+      );
+      // The action is still there to review, and now goes as its own turn.
+      expect(textarea).toHaveValue("I attack the ogre.");
+      fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+      await waitFor(() =>
+        expect(mocks.submitTurn).toHaveBeenLastCalledWith(
+          baseStory.story_id,
+          "I attack the ogre.",
+          undefined,
+        ),
+      );
+    },
+  );
 });
