@@ -259,7 +259,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_24_VERSION,
     SCHEMA_25_HASH,
     SCHEMA_25_VERSION,
+    SCHEMA_26_HASH,
     SCHEMA_26_VERSION,
+    SCHEMA_27_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -1071,6 +1073,32 @@ SCHEMA_26_ONLY = [
     )
 ]
 
+#: Schema 27 (CRD Issue 15d C15): the two multiclass entry families, as the
+#: candidate types the Fighter's row and the rule. They mint no vocabulary.
+SCHEMA_27_ONLY = [
+    pytest.param(
+        fact_from_payload(
+            {
+                "family": "class_primary_ability",
+                "any_of": ["strength", "dexterity"],
+                "all_of": [],
+            }
+        ),
+        id="schema-27-0",
+    ),
+    pytest.param(
+        fact_from_payload(
+            {
+                "family": "multiclass_prerequisite",
+                "minimum_score": 13,
+                "of_new_class": True,
+                "of_current_classes": True,
+            }
+        ),
+        id="schema-27-1",
+    ),
+]
+
 
 # ---------------------------------------------------------------------------
 # The contract, driven from the manifest rather than from a hand-written list
@@ -1106,6 +1134,7 @@ def test_every_manifest_row_has_an_exemplar_here() -> None:
         *SCHEMA_24_ONLY,
         *SCHEMA_25_ONLY,
         *SCHEMA_26_ONLY,
+        *SCHEMA_27_ONLY,
     ):
         (obj,) = param.values
         exercised |= _groups_exercised_by(obj)
@@ -1474,6 +1503,18 @@ def test_schema_25_refuses_the_schema_26_only_family(obj: object) -> None:
 @pytest.mark.parametrize("obj", [*SCHEMA_26_ONLY, *SCHEMA_25_ONLY, *SCHEMA_24_ONLY])
 def test_schema_26_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
     assert post_schema_3_violations(obj, SCHEMA_26_VERSION) == []
+
+
+@pytest.mark.parametrize("obj", SCHEMA_27_ONLY)
+def test_schema_26_refuses_the_schema_27_only_families(obj: object) -> None:
+    """Schema 26 cannot state a primary ability or the multiclass rule (CRD
+    Issue 15d C15)."""
+    assert post_schema_3_violations(obj, SCHEMA_26_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_27_ONLY, *SCHEMA_26_ONLY, *SCHEMA_25_ONLY])
+def test_schema_27_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_27_VERSION) == []
 
 
 def test_schema_16_leaves_every_pre_existing_relationship_kind_readable() -> None:
@@ -1991,6 +2032,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_24_VERSION, SCHEMA_24_HASH),
         # ... and schema 25 at schema 26.
         (SCHEMA_25_VERSION, SCHEMA_25_HASH),
+        # ... and schema 26 at schema 27.
+        (SCHEMA_26_VERSION, SCHEMA_26_HASH),
     }
 
 

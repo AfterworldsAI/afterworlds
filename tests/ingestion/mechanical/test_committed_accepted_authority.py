@@ -53,6 +53,7 @@ from tests.ingestion.mechanical.test_oracle_succession import (
     _ACCEPTED_C12_PROPOSALS,
     _ACCEPTED_C13_PROPOSALS,
     _ACCEPTED_C14_PROPOSALS,
+    _ACCEPTED_C15_PROPOSALS,
 )
 
 #: The retired original release, refused rather than resolved.
@@ -86,6 +87,11 @@ C13_RECEIPT = (
 #: The Owner's recorded CRD Issue 15d C14 acceptance receipt.
 C14_RECEIPT = (
     NOTES.parents[1] / "review-15d-m1" / "recording-c14" / "owner-acceptance.json"
+)
+#: The recorded CRD Issue 15d C15 approval receipt: Codex approved it under the
+#: Owner's standing delegation; the Owner did not approve it personally.
+C15_RECEIPT = (
+    NOTES.parents[1] / "review-15d-m1" / "recording-c15" / "codex-approval.json"
 )
 CONDITIONS_PILOT_PROPOSAL = proposal_path("conditions-pilot")
 ACTIONS_PILOT_PROPOSAL = proposal_path("actions-pilot")
@@ -259,6 +265,10 @@ def test_no_refused_candidate_is_selectable() -> None:
         # Owner accepted (2026-12-07) with the native C14 packet at
         # ``ee894b31``.
         *_ACCEPTED_C14_PROPOSALS.values(),
+        # The same-release CRD Issue 15d C15 successor: the two proposals Codex
+        # approved (2026-12-08, under the Owner's standing delegation) with the
+        # native C15 packet at ``7fa8d956``.
+        *_ACCEPTED_C15_PROPOSALS.values(),
     }
     assert proposal_identity(load_proposal(G1_PROPOSAL)) == G1_PROPOSAL_IDENTITY
     # The identity is the one the Owner's recorded receipt accepted.
@@ -292,3 +302,12 @@ def test_no_refused_candidate_is_selectable() -> None:
         batch: entry["proposal_identity"]
         for batch, entry in c14_receipt["proposals"].items()
     } == _ACCEPTED_C14_PROPOSALS
+    # And the C15 identities the ones the recorded C15 receipt approved, with
+    # Codex, not the Owner, as the approver.
+    c15_receipt = json.loads(C15_RECEIPT.read_text("utf-8"))
+    assert c15_receipt["approved_commit"].startswith("7fa8d956")
+    assert c15_receipt["approver_is_owner"] is False
+    assert {
+        batch: entry["proposal_identity"]
+        for batch, entry in c15_receipt["proposals"].items()
+    } == _ACCEPTED_C15_PROPOSALS

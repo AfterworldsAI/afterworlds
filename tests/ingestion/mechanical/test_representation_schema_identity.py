@@ -630,7 +630,11 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: Restamped at schema 26 the same way: the one Character Advancement row
 #: family of raw candidate C14 (CRD Issue 15d, preview only). Schema 25
 #: (``SCHEMA_25_HASH``) stays its historical anchor in ``schema_lift``.
-EXPECTED_SCHEMA_HASH = "af15dc5908b8ef2c076f4918112f175c067ccfca0264e3bb4617e1e7a2292948"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 27 the same way: the two multiclass entry families of
+#: raw candidate C15 (CRD Issue 15d, preview only). Schema 26
+#: (``SCHEMA_26_HASH``) stays its historical anchor in ``schema_lift``.
+EXPECTED_SCHEMA_HASH = "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

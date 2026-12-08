@@ -240,6 +240,9 @@ from tests.ingestion.mechanical.test_character_advancement_facts import (
     ROWS as CHARACTER_ADVANCEMENT_ROWS,
 )
 from tests.ingestion.mechanical.test_hit_point_facts import ROWS as HIT_POINT_ROWS
+from tests.ingestion.mechanical.test_multiclass_entry_facts import (
+    ROWS as MULTICLASS_ENTRY_ROWS,
+)
 
 #: One honest exemplar per family, each annotated with the production-corpus
 #: text it represents. ``EXEMPLARS`` is asserted to cover the whole union below,
@@ -771,6 +774,14 @@ EXEMPLARS.setdefault(
     FactFamily.CHARACTER_ADVANCEMENT_ROW,
     fact_from_payload(CHARACTER_ADVANCEMENT_ROWS[0]["fact"]),
 )
+
+#: Schema 27 (CRD Issue 15d C15): the first fact of each multiclass entry
+#: family, read from the raw candidate at its pinned digest
+#: (``test_multiclass_entry_facts.ROWS``), not retyped.
+for _row in MULTICLASS_ENTRY_ROWS:
+    EXEMPLARS.setdefault(
+        FactFamily(_row["fact"]["family"]), fact_from_payload(_row["fact"])
+    )
 
 FAMILY_IDS = [f.value for f in EXEMPLARS]
 

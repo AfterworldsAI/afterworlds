@@ -1,7 +1,7 @@
 """The Hit Point rules of the recorded C13 successor, for sheet-legality tests.
 
 ``sheet_legality.hit_point_rules`` reads them from the selected binding
-(``real_index``, now the recorded C14, which carries C13's Hit Point facts
+(``real_index``, now the recorded C15, which carries C13's Hit Point facts
 unchanged). The ``c13`` fixture returns exactly that,
 after checking it against raw candidate C13 (``candidate_rules``), so the
 tests run on the binding's own facts and nothing is stood in.

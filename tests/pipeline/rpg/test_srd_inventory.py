@@ -156,10 +156,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e"
+        "sha256:f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595"
     )
-    assert header["projection_uuid"] == "0c04114b-1e10-5eca-807c-176a5e0c124a"
-    assert header["representation_schema"] == "5d-representation-schema-26"
+    assert header["projection_uuid"] == "82d3eacc-a0b8-5110-98eb-d747789e942b"
+    assert header["representation_schema"] == "5d-representation-schema-27"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)

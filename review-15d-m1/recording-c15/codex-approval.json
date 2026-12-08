@@ -1,0 +1,66 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "Codex approves C15 at 7fa8d9561ddfe0e76c77f1aa85a2b862de2d9215 for recording under schema 27, preview SHA-256 831dd70cc27987657bcfce01f020bf5851d2e360bfeecdf385a50eb0a8abdeb1.",
+  "approval_sentence_source": "Codex handoff of 2026-12-08; Codex's words, not the Owner's",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-08",
+  "receipt": "review-15d-m1/recording-c15/codex-approval-2026-12-08.md",
+  "receipt_sha256": "8a91e6b9206f719ea6275223d03a2920807a0e91e234a18b4f919dd47960702a",
+  "approved_commit": "7fa8d9561ddfe0e76c77f1aa85a2b862de2d9215",
+  "approved_branch": "crd-15d/multiclass-prerequisites",
+  "approved_branch_excludes": "later commit 39a217bc",
+  "recording_branch": "crd-15d/c15-recording",
+  "approved_packet": "review-15d-m1/native-c15/",
+  "approved_packet_report_sha256": "504b3568d1017d6f81972e79681f6f29152e4c1a0bdc75d47ebce7e0854240fa",
+  "approved_delta_report_sha256": "3716a37c76ab79df9c893ff4e75bc23569d4121c9dc5457cd6e4aff7a5d1ea79",
+  "approved_builder_sha256": "16eb65ce38466d3bcdbd820ce0fd58be62d63e998cfce7f5dd6910c34d41eb35",
+  "c15_sha256": "658afc8ef8c88f959a6006246c46b8699aabe8264bd02af549ed4788b265c318",
+  "reviewed_preview_sha256": "831dd70cc27987657bcfce01f020bf5851d2e360bfeecdf385a50eb0a8abdeb1",
+  "proposals": {
+    "classes": {
+      "proposal_identity": "a1da46fa68ce12d89bf4cec2e76b3d5c088a0d12e5a971fed78040878c122581",
+      "rendered_sha256": "52e9acde99a2107edd9956b0cfb13a95a8222fb7939ddccda5113866dfd0dbe7"
+    },
+    "character-creation-foundations": {
+      "proposal_identity": "af2a47b655c34aca1f916f4626eb5a41dd3a347f42a2a704db89e4f6fd5cfb80",
+      "rendered_sha256": "4aadfa18124bd4079c4d1b0dd82556c670ced1eaa4b800797a883ec1062611cf"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-27",
+    "66c262b0cb9b9ddcb1135c48c521279e0b00f3a5b0666ab1b920f5210072bf9c"
+  ],
+  "lift": "5d-lift-schema-26-to-27",
+  "source_readings_left_undecided_per_candidate_readme": [
+    "a printed 'or' row is kept as any_of; qualifying by either score is a reading (or_reading cases)",
+    "a printed 'and' row is all_of",
+    "'current classes' is every class already held; nothing is typed for a further level in a class already held"
+  ],
+  "oracle_identity": "817e97bfdb3fef1b5f75e162f5a45bb4a015f6235d16583cc5d225c1e45804d6",
+  "projection": "82d3eacc-a0b8-5110-98eb-d747789e942b",
+  "projection_payload_hash": "c0abb944736bbbd5207babe6e74e108018f13a52190632ed0804694a080dc1d0",
+  "post_approval_rerun": null,
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c14.json",
+  "prior_oracle_sha256": "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c15.json",
+  "permits": [
+    "recording the C15 successor on the unchanged C14 successor under schema 27",
+    "selecting the recorded C15 successor",
+    "recertifying the affected behaviour"
+  ],
+  "does_not_permit": [
+    "pushing",
+    "merging",
+    "publication",
+    "activation",
+    "live deployment",
+    "shared-runtime changes",
+    "recording S1",
+    "player or mapper runtime feature changes (any reader of these facts)",
+    "deciding the or_reading as product policy",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the two touched batches, so the recorded file has its own digest, reported separately. Not publication or activation; no merge or shared-runtime change. Gameplay credit stays subject to #231's proof and playtest requirements."
+}

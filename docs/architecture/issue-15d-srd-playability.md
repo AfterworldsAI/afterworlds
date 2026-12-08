@@ -702,9 +702,15 @@ A player never awards their own level. `rpg_sheet.advancement_blockers` states t
 
 ## Character Advancement table (C14)
 
-The [C14 recording](../../review-15d-m1/recording-c14/README.md) applies the Owner's December 7 acceptance of the native preview at `ee894b31`. The recorded package (selected; schema 26) adds the SRD Character Advancement table as 20 typed rows on `character_creation.level_advancement` › `character_advancement`: the Experience Point total that reaches each level 1 to 20 and its Proficiency Bonus. C14 carries C13's Hit Point facts unchanged.
+The [C14 recording](../../review-15d-m1/recording-c14/README.md) applies the Owner's December 7 acceptance of the native preview at `ee894b31`. The C14 package (schema 26, superseded by C15) adds the SRD Character Advancement table as 20 typed rows on `character_creation.level_advancement` › `character_advancement`: the Experience Point total that reaches each level 1 to 20 and its Proficiency Bonus. C14 carries C13's Hit Point facts unchanged.
 
 No delivered code reads the row values yet; `rpg_sheet.advancement_blockers` checks only that the rows exist, so on C14 it reports the missing award alone. Recertification found no governing set moved and no behaviour changed: every operation certifies on C14, the Proficiency Bonus reader returns the same twenty values (equal to the rows'), and all 27 Hit Point cases answer as on C13 ([behaviour matrix](../../review-15d-m1/recording-c14/recert/behaviour-matrix.json)). Awarding XP stays the Game Master's act (prose, `gamemaster_latitude`); nothing typed grants XP or a level. A product path that reads the thresholds is open.
+
+## Multiclass entry prerequisites (C15)
+
+The [C15 recording](../../review-15d-m1/recording-c15/README.md) applies Codex's December 8 approval of the native preview at `7fa8d956`, given under the Owner's standing delegation to approve recordings of verified SRD data (the Owner did not approve C15 personally). The recorded package (selected; schema 27) types each class's Primary Ability on its `core_traits` (`class_primary_ability`, keeping the printed "or"/"and" as `any_of`/`all_of`) and the Multiclassing prerequisite (`multiclass_prerequisite`: at least 13 in the primary ability of the new class and of the current classes). C15 carries C14's facts unchanged.
+
+No delivered code reads the new facts yet. Recertification found no governing set moved and no behaviour changed: every operation certifies on C15, and all 27 Hit Point cases and every other fact on the touched records answer as on C14 ([behaviour matrix](../../review-15d-m1/recording-c15/recert/behaviour-matrix.json)). How a printed "or" row meets the rule is a source reading the candidate leaves open, not product policy. A product path that checks multiclass entry is open.
 
 ## Surfaced for the Owner
 
