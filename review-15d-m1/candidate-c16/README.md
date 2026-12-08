@@ -35,9 +35,15 @@ Every number is parsed from the CR line the fact quotes (`derive_c16.py`). The s
 
 **Why `in_lair` as a value.** It mirrors the accepted `creature_entry_usage.in_lair` convention for the same printed qualifier ("3/Day, or 4/Day in Lair"). The fact keeps both printed values; it does not choose between them.
 
-## Source conflict (for the Owner, not decided here)
+## Source discrepancy (resolved by the source; see `../native-c16/ARCHMAGE-XP-ADDENDUM.md`)
 
-- **Archmage** (`monsters-A-Z.md`:10881) prints `CR 12 (XP 8,000; PB +4)`. The Experience Points by Challenge Rating table gives CR 12 as **8,400**. The official PDF (p. 305) prints 8,000 too, so this is not a transcription error. The candidate types the stat block's printed 8,000 and labels it `printed_xp_differs_from_the_cr_table`. Which value governs a reward is undecided. An Owner ruling is needed before any reward reads it. It is the only one of the 331 rated stat blocks whose XP differs from the table.
+- **Archmage** (`monsters-A-Z.md`:10881) prints `CR 12 (XP 8,000; PB +4)`. The Experience Points by Challenge Rating table gives CR 12 as **8,400**. The official PDF (p. 305) prints 8,000 too, so this is not a transcription error. The candidate types the stat block's printed 8,000 and labels it `printed_xp_differs_from_the_cr_table`. It is the only one of the 331 rated stat blocks whose XP differs from the table.
+- **The printed 8,000 governs. No Owner ruling is needed** (corrected after a Codex review finding):
+  - the stat block's CR line gives "the Experience Points characters receive for defeating a monster" (`rules-glossary.md`:1364);
+  - as a monster-specific statement it supersedes the general table (`playing-the-game.md`:105–109; `monsters.md`:205–207);
+  - the encounter budget spends the stat block's XP (`gameplay-toolbox.md`:965).
+
+  The table's 8,400 stays recorded as the genuine discrepancy. The "undecided" status inside `reviewed.json` and `c16.json` is frozen under the candidate's pin and superseded by the addendum.
 
 ## Known missing authority (not a source ambiguity)
 

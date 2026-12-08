@@ -104,7 +104,7 @@ These are read from the preview's own bytes. Each value is `(experience_points, 
 | Cat (CR 0) | 10 | CR 0 prints 10 |
 | Seahorse, Shrieker Fungus, Figurine's Giant Fly (CR 0) | 0 | CR 0 prints 0 |
 | Draconic Spirit, Avatar of Death (no CR) | 0 | no challenge rating |
-| Archmage | 8,000 | **conflict** (see below) |
+| Archmage | 8,000 | **conflict** (the report's label for the table discrepancy; the printed 8,000 governs, see below) |
 
 `in_lair` is a printed alternative. The fact never chooses between the two values.
 
@@ -137,9 +137,14 @@ These are read from the preview's own bytes. Each value is `(experience_points, 
 - **Readers:** no runtime or mapper file is edited, and nothing reads the new facts. On all 336 touched records, every other fact (1,005 components) is identical.
 - **For a later recording:** no governing set or fingerprint moves. The 336 creature records have a changed component, so a recording would move `CERTIFIED_RELEASE` and those records' template digests, and must recompute them on its own head.
 
-## Source conflict (for the Owner, not decided here)
+## Source discrepancy (resolved by the source; see `ARCHMAGE-XP-ADDENDUM.md`)
 
-- **Archmage** prints `CR 12 (XP 8,000; PB +4)` (`monsters-A-Z.md`:10881, and the official PDF p. 305). The CR/XP table gives 8,400 for CR 12. This is a genuine conflict inside the source, not a transcription error. The fact types the stat block's printed 8,000. Which value governs a reward needs an Owner ruling before any reader uses it. It is the only one of the 331 rated stat blocks that differs from the table.
+- **Archmage** prints `CR 12 (XP 8,000; PB +4)` (`monsters-A-Z.md`:10881, and the official PDF p. 305). The CR/XP table gives 8,400 for CR 12. This is a genuine discrepancy inside the source, not a transcription error, and both printed values are kept. The fact types the stat block's printed 8,000, and that is the Archmage's reward:
+  - the stat block's CR line gives "the Experience Points characters receive for defeating a monster" (`rules-glossary.md`:1364);
+  - that specific statement supersedes the general CR table (`playing-the-game.md`:105–109, `monsters.md`:205–207);
+  - the Gameplay Toolbox's encounter budget also spends the stat block's XP (`gameplay-toolbox.md`:965).
+
+  No Owner ruling is needed. This corrects an earlier claim, following a Codex review finding. The frozen "undecided" text in `c16.json` and `reviewed.json` is superseded by the addendum, not edited. It is the only one of the 331 rated stat blocks that differs from the table.
 
 ## Known missing authority (not a source ambiguity)
 

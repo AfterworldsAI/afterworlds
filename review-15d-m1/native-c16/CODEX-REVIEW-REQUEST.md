@@ -36,6 +36,7 @@ Compare against the visible source, not only against this packet's own checks.
 ## Decisions this review cannot make
 
 - **Archmage, a source conflict for the Owner.** The stat block prints XP 8,000 (markdown :10881 and PDF p. 305). The CR 12 table cell is 8,400. The fact types the printed 8,000 and decides nothing.
+  - *Correction, 8 December 2026 (Codex review finding).* This was not a decision for the Owner. The stat block's CR line gives "the Experience Points characters receive for defeating a monster" (`rules-glossary.md`:1364). That specific statement supersedes the general table (`playing-the-game.md`:105–109, `monsters.md`:205–207, `gameplay-toolbox.md`:965). So the printed 8,000 governs, and the table's 8,400 remains a recorded discrepancy. See `ARCHMAGE-XP-ADDENDUM.md`. No pin changes.
 - **"In lair", known missing authority.** SRD 5.2.1 does not define a lair. Both printed values are typed, and neither is chosen.
 
 Reply with findings against the pins above. Any finding that changes `c16.json` changes every downstream digest, and the preview must be rebuilt.
