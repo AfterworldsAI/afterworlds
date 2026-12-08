@@ -504,6 +504,26 @@ def test_death_needs_a_round_and_an_unsettled_turn_writes_nothing(
     assert reloaded(table, sheet)[0] == 2
 
 
+def test_terminal_disposal_removes_the_correction_log(
+    table: Table, srd_content: Seeder
+) -> None:
+    """A Story's terminal deletion removes its held and settled events through
+    the disposal registry, and the verification sweep finds none left."""
+    from afterworlds.operations.disposal import (
+        dispose_story_content,
+        remaining_story_content,
+    )
+
+    old = reduced(fighter((LEVEL_1, FIXED), 30, current=25), 25)
+    story, _, held = held_story(table, srd_content, old)
+    settle(table, held, "expired")
+    assert [e[0] for e in corrections(table, story)] == ["held", "settled"]
+    with table.factory() as s, s.begin():
+        dispose_story_content(s, [str(story)], [str(TURN)])
+        assert remaining_story_content(s, [str(story)], [str(TURN)]) == {}
+    assert corrections(table, story) == []
+
+
 @pytest.mark.parametrize(
     "timing", ["expired", "active_same_round", "active_later_round"]
 )
