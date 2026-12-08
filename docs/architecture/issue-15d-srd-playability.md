@@ -674,16 +674,16 @@ Local on `crd-15d/repair-review` (base `1378b1dd`; `crd-15d/player-advancement` 
 
 **What a repair leaves behind.** The supplied evidence stays on the sheet (`hit_point_gains`) and the revision counter moves. A held correction is reconstructable from `rpg_sheet_corrections` (migration `0056`): append-only `held`, `settled` and `deferred` events per story, each with the sheet revision, and for a settlement the Turn, the timing, the basis and the Hit Point values before and after. An ordinary repair still has no event: the 2b store keeps the current document only, and the seam writes an application log line. See "Surfaced for the Owner".
 
-**Why no level can be gained.** The source has one rule: the GameMaster awards Experience Points, and a level is reached when the total equals or exceeds the Character Advancement table's number (`rules-glossary.md:788`, `character-creation.md:653`; multiclassing uses the same table, `:895`). The pinned SRD has no milestone or other level award. Neither half exists here:
+**Why no level can be gained.** The source has one rule: the GameMaster awards Experience Points, and a level is reached when the total equals or exceeds the Character Advancement table's number (`rules-glossary.md:788`, `character-creation.md:653`; multiclassing uses the same table, `:895`). The pinned SRD has no milestone or other level award. Only the first half exists here:
 
-* `character_creation.level_advancement/character_advancement` (the table) is `prose_bound` with no facts in C13, so code cannot check a total without restating rule values outside the Rules Package (invariant 8, AC5), the problem C13 solved for Hit Points;
-* nothing writes `experience_points` after setup: the GameMaster has no award operation.
+* `character_creation.level_advancement/character_advancement` (the table) has 20 typed rows in the selected C14 successor (see "Character Advancement table (C14)"). A binding still on C13 or earlier has it `prose_bound` with no facts, and code cannot check a total there without restating rule values outside the Rules Package (invariant 8, AC5);
+* nothing writes `experience_points` after setup: the GameMaster has no in-play award operation.
 
-A player never awards their own level. `rpg_sheet.advancement_blockers` states both reasons, the view carries them (`advancement_available: false`), the panel shows them, and the API has no advancement write (`test_the_product_has_no_advancement_write`). The Hit Point die for a level gained in play (who rolls it under `dice_handling`, and how a result is kept from being re-rolled) is therefore not built.
+A player never awards their own level. `rpg_sheet.advancement_blockers` states the missing award, plus the prose-only table on a binding without C14's rows, the view carries them (`advancement_available: false`), the panel shows them, and the API has no advancement write (`test_the_product_has_no_advancement_write`). The Hit Point die for a level gained in play (who rolls it under `dice_handling`, and how a result is kept from being re-rolled) is therefore not built.
 
 **Remote boundary (ADR-021 D6/D8).** The routes reach the owner through `api/rpg_sheet.RpgSheet` on `app.state`, wrapped remotely in the same `ScopedSeam` as the orchestrator and RPG action seams: a direct call with no trusted scope, another account's scope or a scope bound to another Story is refused before a sheet is read or written, and the call holds the account fence (`test_owning_service_seams_refuse_unscoped_and_cross_account_calls`). No policy is added. The RPG setup seam (`api/rpg_setup.py`) is reached only through the Story guard and has no such wrapper; it is not changed here.
 
-**Evidence.** `tests/services/dnd5e_state/test_sheet_repair.py` (real database, the recorded C13 records behind the binding: evidence supplied, previewed and confirmed; every other field byte-equal; a lowered maximum and its current Hit Points; each refusal unwritten; the pending-sequence hold; a binding with no rule; the adoption path; the closed advancement; the API seam's views and error envelope), `tests/api/test_rpg_sheet_routes.py` (over HTTP: the contract refuses any field but evidence; a story with no accepted character; other stories; the route list), `tests/api/test_remote_isolation.py` (both routes in the foreign-story probes), `frontend/src/RpgSheetPanel.test.tsx`. For the held correction: `test_sheet_repair.py` (the hold writes one event and no sheet field; each timing's settlement; death needs a round; dead and 0 Hit Points preserved; a revised sheet lapses; no outcome field), `tests/services/dnd5e_state/test_sheet_correction_turn.py` (the real orchestrator and adjudication pass with a scripted provider: the next Turn asks and settles; failure, refusal and a malformed answer write nothing; deferral; rollback and re-ask; a dead character stays dead), `tests/persistence/test_migration_0056_sheet_corrections.py`.
+**Evidence.** `tests/services/dnd5e_state/test_sheet_repair.py` (real database, the selected C14 records behind the binding: evidence supplied, previewed and confirmed; every other field byte-equal; a lowered maximum and its current Hit Points; each refusal unwritten; the pending-sequence hold; a binding with no rule; the adoption path; the closed advancement; the API seam's views and error envelope), `tests/api/test_rpg_sheet_routes.py` (over HTTP: the contract refuses any field but evidence; a story with no accepted character; other stories; the route list), `tests/api/test_remote_isolation.py` (both routes in the foreign-story probes), `frontend/src/RpgSheetPanel.test.tsx`. For the held correction: `test_sheet_repair.py` (the hold writes one event and no sheet field; each timing's settlement; death needs a round; dead and 0 Hit Points preserved; a revised sheet lapses; no outcome field), `tests/services/dnd5e_state/test_sheet_correction_turn.py` (the real orchestrator and adjudication pass with a scripted provider: the next Turn asks and settles; failure, refusal and a malformed answer write nothing; deferral; rollback and re-ask; a dead character stays dead), `tests/persistence/test_migration_0056_sheet_corrections.py`.
 
 **Unsupported legal cases (rows stay open).**
 
@@ -703,7 +703,7 @@ A player never awards their own level. `rpg_sheet.advancement_blockers` states b
 
 The [C14 recording](../../review-15d-m1/recording-c14/README.md) applies the Owner's December 7 acceptance of the native preview at `ee894b31`. The recorded package (selected; schema 26) adds the SRD Character Advancement table as 20 typed rows on `character_creation.level_advancement` › `character_advancement`: the Experience Point total that reaches each level 1 to 20 and its Proficiency Bonus. C14 carries C13's Hit Point facts unchanged.
 
-No delivered code reads the rows yet. Recertification found no governing set moved and no behaviour changed: every operation certifies on C14, the Proficiency Bonus reader returns the same twenty values (equal to the rows'), and all 27 Hit Point cases answer as on C13 ([behaviour matrix](../../review-15d-m1/recording-c14/recert/behaviour-matrix.json)). Awarding XP stays the Game Master's act (prose, `gamemaster_latitude`); nothing typed grants XP or a level. A product path that reads the thresholds is open.
+No delivered code reads the row values yet; `rpg_sheet.advancement_blockers` checks only that the rows exist, so on C14 it reports the missing award alone. Recertification found no governing set moved and no behaviour changed: every operation certifies on C14, the Proficiency Bonus reader returns the same twenty values (equal to the rows'), and all 27 Hit Point cases answer as on C13 ([behaviour matrix](../../review-15d-m1/recording-c14/recert/behaviour-matrix.json)). Awarding XP stays the Game Master's act (prose, `gamemaster_latitude`); nothing typed grants XP or a level. A product path that reads the thresholds is open.
 
 ## Surfaced for the Owner
 
@@ -711,10 +711,9 @@ No delivered code reads the rows yet. Recertification found no governing set mov
   Evidence is under "Player sheet repair, and why no level can be gained
   yet". Under the current sources this is blocked, not ambiguous: the SRD
   authorizes a level by Experience Points the GameMaster awards.
-  1. **The table.** Authorize a successor that types the Character
-     Advancement table (level, Experience Points, Proficiency Bonus), as C13
-     did for Hit Points. Recommended. Without it code cannot check
-     eligibility from the Rules Package.
+  1. **The table.** Done: C14 types the Character Advancement table (level,
+     Experience Points, Proficiency Bonus); see "Character Advancement table
+     (C14)".
   2. **The award.** Who grants Experience Points in play, and how much.
      (a) A GameMaster operation that awards an amount, recorded as an event
      and applied through the sheet service; the stat blocks' printed XP

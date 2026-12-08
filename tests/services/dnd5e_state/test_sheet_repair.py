@@ -1,6 +1,6 @@
 """CRD Issue 15d, AC2 -- the player's sheet review and repair
 (``rpg_sheet.review`` / ``rpg_sheet.repair`` and their API seam), on a real
-database with the recorded C13 successor's records behind the binding.
+database with the selected C14 successor's records behind the binding.
 
 What is proved: a repair takes Hit Point evidence only and computes the
 maximum itself; nothing else on the sheet can change; a preview, a refusal, a
@@ -23,6 +23,9 @@ from afterworlds.api import rpg_sheet as seam
 from afterworlds.api.dto import RpgHitPointEvidenceDTO, RpgSheetRepairRequest
 from afterworlds.api.errors import ApiErrorResponse
 from afterworlds.api.story_bootstrap import ensure_mode_session_state
+from afterworlds.ingestion.mechanical.representation import (
+    CharacterAdvancementRowFact,
+)
 from afterworlds.models.dnd5e_state import (
     DeathState,
     Dnd5eCharacterState,
@@ -660,19 +663,28 @@ def test_a_sheet_adopted_onto_a_binding_with_the_rule_is_repaired_there(
 
 def test_no_level_can_be_gained(table: Table, srd_content: Seeder) -> None:
     """The source's rule needs the Character Advancement table and an award
-    of Experience Points by the GameMaster. The recorded successor states the
-    table as prose and nothing awards Experience Points, so advancement is
-    closed, and no path here adds a level."""
+    of Experience Points by the GameMaster. The selected successor (C14)
+    types the table, but nothing in play awards Experience Points, so
+    advancement stays closed, and no path here adds a level."""
     table_component = real_index().component(
         "character_creation.level_advancement", "character_advancement"
     )
-    assert table_component is not None and table_component.facts == ()
+    assert table_component is not None
+    facts = [f.fact for f in table_component.facts]
+    assert all(isinstance(f, CharacterAdvancementRowFact) for f in facts)
+    rows = sorted(
+        (f.level, f.experience_points, f.proficiency_bonus)
+        for f in facts
+        if isinstance(f, CharacterAdvancementRowFact)
+    )
+    assert [r[0] for r in rows] == list(range(1, 21))
+    assert rows[:2] == [(1, 0, 2), (2, 300, 2)]
+    assert [r[1] for r in rows] == sorted({r[1] for r in rows})
     valid = fighter((LEVEL_1,), 11)
     story, sheet = in_story(table, srd_content, valid)
-    blockers = review(table, story).advancement_blockers
-    assert len(blockers) == 2
-    assert "Character Advancement table" in blockers[0]
-    assert "cannot award their own level" in blockers[1]
+    (blocker,) = review(table, story).advancement_blockers
+    assert "Character Advancement table" not in blocker
+    assert "cannot award their own level" in blocker
     # Evidence for a level the sheet has not gained is not a way in.
     assert refused(table, story, (LEVEL_1, FIXED)) == [
         (FailureCode.INCONSISTENT, "hit_point_gains")

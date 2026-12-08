@@ -23,6 +23,7 @@ vi.mock("./api/client", async () => {
 });
 
 const STORY = "11111111-1111-1111-1111-111111111111";
+// Both reasons, as on a binding without C14's typed table; on C14 only the award reason remains.
 const BLOCKERS = [
   "A level is gained when Experience Points reach the table's total.",
   "A player cannot award their own level.",

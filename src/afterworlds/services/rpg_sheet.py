@@ -209,10 +209,10 @@ def advancement_blockers(index: AuthorityIndex) -> tuple[str, ...]:
     The source's only rule: the GameMaster awards Experience Points, and a
     level is reached when their total equals or exceeds the Character
     Advancement table's number (``rules-glossary.md`` "Experience Points",
-    ``character-creation.md`` "Level Advancement"). Neither half exists here:
-    the table is prose in every recorded successor, and no operation awards
-    Experience Points. A player never awards their own level, so advancement
-    stays closed until both exist (CRD Issue 15d, Surfaced for the Owner).
+    ``character-creation.md`` "Level Advancement"). C14 types the table; a
+    binding without its rows (C13 and earlier) still gets the table reason.
+    No operation awards Experience Points, and a player never awards their
+    own level, so advancement stays closed (CRD Issue 15d).
     """
     table = index.component(*_LEVEL_ADVANCEMENT)
     reasons = []
