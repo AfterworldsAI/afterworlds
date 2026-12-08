@@ -317,6 +317,24 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  // A level in a class held. A "rolled" die is the server's, rolled only on
+  // confirm; or, under player_rolls, confirming stores the request and
+  // `roll` later sends the player's result against it.
+  advanceRpgSheet: (
+    storyId: string,
+    body: {
+      expected_sheet_revision: number;
+      class_record_key: string;
+      method: "fixed" | "rolled";
+      confirm: boolean;
+      roll?: number;
+    },
+  ) =>
+    request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/advance`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
   getPendingInteraction: (storyId: string) =>
     request<components["schemas"]["PendingInteractionResponse"]>(
       `/api/stories/${storyId}/rpg/pending-interaction`,

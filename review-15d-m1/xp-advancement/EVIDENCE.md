@@ -1,0 +1,327 @@
+# CRD Issue 15d (#231) — Experience award and level gain: verification evidence
+
+Branch `crd-15d/xp-advancement` (carries sheet repair PR #241, unmerged, and
+recorded C14 PR #242, merged), working tree on 8 December 2026. Design and
+unsupported cases: `docs/architecture/issue-15d-srd-playability.md`, "Player
+sheet repair and gaining a level" and "Surfaced for the Owner". This is
+focused evidence, not acceptance or full-gate evidence.
+
+## Environment caveats
+
+* The shared `python` imports another checkout's `afterworlds`; tests ran with
+  `-o pythonpath="src . ..."` so this tree's code was imported. Child
+  processes a test spawns (`sys.executable -c ...`) do not inherit that, so
+  `tests/operations/test_compaction.py` (6) and two
+  `tests/services/dnd5e_state/test_lease_recovery.py` tests fail here by
+  importing the other checkout. Neither module is touched by this change.
+* `tests/api` needs `httpx2`, which is not installed here. An out-of-repo
+  shim (`%TEMP%/aw_httpx2_shim/httpx2.py`, aliasing `httpx`) was put on the
+  path. Not part of the change.
+* No frontend toolchain: `npm ci` was denied in this session, so `vitest`,
+  `tsc`, `eslint`, `prettier` and `openapi-typescript` could not run.
+
+## Run (final tree)
+
+| Check | Result |
+|---|---|
+| `python -m black --check src/ tests/` | 841 files unchanged |
+| `python -m ruff check src/ tests/` | all checks passed |
+| `python -m mypy src/` | no issues |
+| `pytest --no-cov` on `tests/services/dnd5e_state`, `tests/persistence`, `tests/api/test_rpg_sheet_routes.py`, `test_remote_isolation.py`, `test_remote_fencing.py`, `tests/operations/test_disposal_registry.py` | 581 passed, 3 failed: the two lease-recovery child-process tests (environment, above) and `test_every_story_or_turn_bearing_table_is_registered` on `rpg_sheet_corrections` only, which PR #241's `c273d066` registers (left to that PR) |
+| Disposal negative control | with the `rpg_sheet_advancements` registry line removed, `test_terminal_disposal_removes_the_advancement_log` fails (3 rows left); restored, it passes |
+| `pytest --no-cov` on `tests/pipeline/rpg`, `tests/pipeline/orchestrator`, `tests/models` | see "Wider suite" |
+
+## Schema
+
+`frontend/src/api/schema.ts` is **not regenerated** with
+`npm run generate-api-types` (npm denied). The current app's OpenAPI was
+dumped with `scripts/dump_openapi_schema.py` (which imports this tree's
+`src`), and `schema.ts` was edited by hand to match: `RpgDieRequestDTO`,
+`RpgLevelOfferDTO.rolled_by` (replacing `rolled_allowed`),
+`RpgSheetAdvanceRequest.roll`, `RpgSheetViewDTO.die_request`. A scripted
+comparison found every OpenAPI path and schema name in `schema.ts`, and the
+same property names on all 121 object schemas. Types and ordering were not
+compared by tool; run `npm run check-api-types-drift` before review.
+
+## Wider suite
+
+| Run | Result |
+|---|---|
+| `pytest --no-cov tests/pipeline/rpg` | 1509 passed |
+| `pytest --no-cov tests/pipeline/orchestrator tests/models` | 801 passed, 1 skipped |
+
+A first attempt running all three directories at once was stopped at the
+20-minute background limit with no result, and was rerun in two parts.
+
+## Not run
+
+* Full `pytest` with coverage (the 80% gate), `pip-audit`, `detect-secrets`.
+* Frontend `vitest`, `tsc`, `eslint`, `prettier`, schema drift check.
+* Graphify refresh.
+
+## Integration of PR #241 at `d30c8fa2` (8 December 2026)
+
+Merge of `crd-15d/repair-review` (`d30c8fa2`, dedicated correction-only
+hosted billing) into this branch at `aeb0a9dd`. Focused diagnostics only,
+not acceptance or full-gate evidence. The sections above describe the tree
+before this merge and are kept as they were.
+
+**Conflicts.** `services/rpg_sheet.py` and `test_sheet_repair.py` take this
+branch's XP runtime (`advancement_blockers` reads the bound C14 table and the
+Experience Point total); PR #241's closed-advancement version is superseded.
+Its C14 row checks (levels 1–20, levels 1 and 2 at 0 and 300 XP) are kept in
+`test_a_repair_is_not_a_way_to_a_level`. The design doc keeps this branch's
+"Gaining a level" and "Surfaced for the Owner" and adds PR #241's "who pays"
+evidence. Both terminal-disposal entries are present
+(`rpg_sheet_corrections`, migration `0056`; `rpg_sheet_advancements`, `0057`;
+`0057` revises `0056`).
+
+**Added.** `test_a_correction_only_turn_never_awards_experience`
+(`test_correction_turn_cost.py`): a waiver-admitted Turn that settles or
+defers writes no `rpg_sheet_advancements` row and leaves XP unchanged; an
+`experience_award` smuggled into the `determine_reduction` answer is an
+unusable ruling, so nothing is written or charged and the hold stays.
+`settle_correction` builds its result without an award, so no orchestrator
+guard was added.
+
+**Environment.** A worktree-local `venv` was created and the project
+installed into it (`pip --python venv/Scripts/python.exe install -e .[dev]`),
+which supplies `httpx2`; the shim above was not used. Tests ran with the
+shared interpreter and `-o pythonpath="src . venv/Lib/site-packages"`; a
+run-time check confirmed `afterworlds` was imported from this tree's `src`.
+
+| Check | Result |
+|---|---|
+| `python -m black --check src/ tests/` | 842 files unchanged |
+| `python -m ruff check src/ tests/` | all checks passed |
+| `python -m mypy src/` | no issues |
+| `pytest --no-cov tests/pipeline/orchestrator` | 641 passed, 1 skipped |
+| `pytest --no-cov` on `test_sheet_repair`, `test_sheet_correction_turn`, `test_correction_turn_cost`, `test_sheet_advancement`, `test_experience_award_turn`, both migration tests (`0056`, `0057`), `tests/api/test_rpg_sheet_routes.py`, `test_turns.py`, `test_access_path.py`, `test_remote_isolation.py` | 171 passed |
+| `pytest --no-cov` on `tests/operations/test_disposal_registry.py` and `test_correction_turn_cost.py` (rerun after an import reorder) | 28 passed; the earlier `rpg_sheet_corrections` registry failure is resolved |
+| `schema.ts` regenerated (OpenAPI dumped by `scripts/dump_openapi_schema.py` against this tree's `src`, then `openapi-typescript` 7.13.0) | identical to the merged file |
+| `tsc --noEmit` | **fails**: `RpgSheetPanel.tsx` lines 378 and 396, in an unstaged, unfinished `digitalFace` edit (one digital face kept per die request) that is not part of the merge |
+| `vitest run` (excluding `RpgSheetPanel.test.tsx`) | 88 passed; 5 files (`App`, `AccountPanel`, `SignIn`, `StoryView`, `RpgPendingInteraction`) fail to load because they import the panel |
+| `eslint . --max-warnings=0`, excluding `RpgSheetPanel.tsx` | passed |
+
+Reported, not observed in this session: before the merge, the 12
+`RpgSheetPanel` tests and TypeScript passed independently.
+
+Not run after the merge, or not loaded: `RpgSheetPanel.test.tsx`,
+`StoryView.test.tsx`, `App.test.tsx`, `AccountPanel.test.tsx`,
+`SignIn.test.tsx`, `RpgPendingInteraction.test.tsx` (the merge touched the
+first two, so player drafts, the held-correction play view and the level-up
+panel have **no post-merge frontend test evidence**); `prettier`;
+`tests/pipeline/rpg` and `tests/models`; the full Python suite with
+coverage; `pip-audit`; `detect-secrets`. The merged `StoryView.tsx`,
+`RpgSheetPanel.tsx` and `api/client.ts` were read, not tested: the
+correction-held controls, the kept draft and the `sheet_correction` flag sit
+beside the level-up UI without overlap, and the backend refuses a level while
+a correction is held.
+
+## Digital Hit Point die retry (`RpgSheetPanel`, on `21b29cdd`)
+
+Completes the unstaged `digitalFace` edit named above (uncommitted).
+
+* The unclosed `{digitalFace === null && (` is closed: the physical-die input
+  and "Send result" are one fragment, hidden while a digital face is held.
+* The face is held as `{ level, face }` and used only while the shown die
+  request has that level; a failed send is retried with it ("Send the N
+  rolled again"), never redrawn, and it clears on a successful send.
+* A failed die send no longer clears an open repair review
+  (`refused(err, true)`); the re-read still drops one whose revision moved.
+  Drafts were already untouched by that path.
+* Tests added in `RpgSheetPanel.test.tsx`: a failed digital send then retry
+  sends `roll: 6` twice with one draw, keeps the repair draft and the held
+  notice, and hides the physical entry; a failed physical send keeps an open
+  held-correction review.
+
+**Integration verification.** After the merge with PR #241, the frontend type check, ESLint and the full Prettier check passed. All 202 Vitest tests across 19 files passed, including the two browser-roll retry cases. Tests used the locked dependencies from `npm ci`.
+
+## In-play HTTP proof of AC2 (on `8337a643`)
+
+`tests/ingestion/mechanical/test_xp_advancement_on_published_release.py`:
+`create_app` on a private copy of the published-release store (the recorded
+C14 successor; the stored character's own binding is asserted on projection
+`0c04114b-…`), fake provider, entitled
+Sojourner (the 15c `client` fixture). Only the GameMaster's adjudication
+output is scripted (the `gm` fixture now also takes a whole proposal dict;
+lists still mean rolls). A level 1 Fighter at 299 XP reads as not eligible
+(`next_level_at` 300); `POST /turns` delivers a 1 XP award (one `awarded`
+event on that Turn); `GET /rpg/sheet` shows 300 XP, level 2 reached and the
+Fighter offer; the advance preview writes nothing; the confirmed fixed gain
+gives level 2 and maximum 18; the reread shows no problems or asks and the
+stored `hit_point_gains` are `(level_1, fixed)`. Repeating the request is
+`409 sheet_revision_stale`; repeating at the new revision is
+`422 validation_failed` whose detail equals the sheet's own
+`advancement_blockers` (300 does not reach level 3), with the sheet and
+events (`awarded`, `advanced`) unchanged. No production code changed;
+correction-only billing (PR #241) is not touched.
+
+| Check | Result |
+|---|---|
+| `pytest --no-cov` on the new test (final version, binding and blocker assertions included) | 1 passed |
+| `pytest --no-cov` on `test_bounded_d20_on_published_release.py` (its `gm` fixture changed) | 24 passed |
+| `black`, `ruff` on both test files | clean |
+
+Not run: the other modules importing `gm` (`test_rpg_actions_…`,
+`test_sunlight_at_entry_…` and siblings; list scripts are unchanged), the
+full suite with coverage, `mypy src/` (no `src` change), `pip-audit`,
+`detect-secrets`, frontend checks. Both pytest counts are rtk-summarised
+(Bash tool; the PowerShell tool and `RTK_DISABLED` were denied in this
+session), run with `-o pythonpath="src . venv/Lib/site-packages"`, not
+through `scripts/run_focused_tests.py`. The `bounded_d20` run predates the
+final assertion edits, which touched only the new file.
+
+## Admitted cells and gained features in play (on `1f9eb87d`, 8 December 2026)
+
+`origin/main` is `78b6bf5e` (the PR #241 merge); its tree equals
+`d30c8fa2`, already merged here, so `git diff d30c8fa2 78b6bf5e` is empty.
+A `git merge origin/main` was not permitted in this session.
+
+Added to `test_sheet_advancement.py`, no production change:
+`test_every_admitted_cell_gains_a_valid_sheet` (Barbarian 2, Fighter 2 and
+5, Rogue 2 and 5 on the bound package) and
+`test_a_gained_level_brings_its_features_guards_into_play` (a Fighter's
+check and a Barbarian's Dexterity save work at level 1 and are refused,
+typed, after the gain, by Tactical Mind and Danger Sense). The other
+features' effect is read from code and recorded in the design doc, "What
+the gained features do in play".
+
+| Check | Result |
+|---|---|
+| `pytest --no-cov tests/services/dnd5e_state/test_sheet_advancement.py` | 35 passed |
+| `black --check`, `ruff check` on that file | clean |
+
+Same environment caveats (rtk-summarised Bash runs, `-o pythonpath`). Not
+run: the full suite with coverage, `pip-audit`, `detect-secrets`, frontend.
+
+## XP award review correction (on `fb31a0e4`, 8 December 2026)
+
+Repairs `fb31a0e4`'s creature-reward handling to the settled boundary. A
+challenge award is the GameMaster's discretion (`rules-glossary.md:788`). A
+creature's XP is the printed stat-block value (`monsters.md:203-207`,
+`rules-glossary.md:1364`), which the selected package does not type. So a
+`basis: "creatures"` award is refused by the adjudication pass as a typed
+`unsupported_capability`, whatever amount it carries, in fixed text that names
+no creature. The Turn fails, and no sheet field or event is written.
+
+Removed:
+
+* the story-wide guard that refused a challenge award while any stored
+  creature was dead and unclaimed (it listed creature ids in
+  `pipeline_error_summary` and blocked unrelated awards);
+* the `held` advancement event, from migration `0057`, the ORM and its test;
+* `creature_ids` and the creature lookups in `rpg_sheet`;
+* the held Writer view;
+* the unfinished debug HTTP test;
+* the doc's invented Owner-choice lists.
+
+A Turn retried after a failed delivery still awards a challenge once, which
+the existing award-turn and advancement tests cover.
+
+| Check | Result |
+|---|---|
+| Baseline at `fb31a0e4` (award turn, XP HTTP, migration 0057) | 15 passed, 1 failed (the debug HTTP test) |
+| `pytest --no-cov` on every test file this branch touches: remote fencing and isolation, sheet routes, bounded d20 and XP on the published release, migrations 0056 and 0057, action-resolution migration, correction turn cost, experience award turn, sheet advancement, sheet repair, sheet correction turn | 217 passed |
+| `pytest --no-cov tests/pipeline/rpg tests/models` | 1669 passed |
+| `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` | clean, clean, no issues |
+
+New HTTP proofs (`test_xp_advancement_on_published_release.py`):
+
+* A challenge award delivers beside a hidden dead creature and a living one,
+  and the response names neither.
+* A creature reward, with and without an amount, is refused typed. It pays
+  nothing and names neither creature nor the reason, and the next challenge
+  award then delivers.
+
+The new assertion on the refusal's exact text passed against this tree's
+code, which shows the tree's `src` was imported.
+
+What still stops a creature's defeat being paid as a challenge amount is the
+prompt alone.
+
+Not run:
+
+* the full suite with coverage;
+* `pip-audit` and `detect-secrets`;
+* frontend checks;
+* `tests/pipeline/orchestrator`;
+* a negative control of the new HTTP test against the old guard;
+* Graphify (this continues PR #244).
+
+## On C15 (`crd-15d/advancement-on-c15`, merge `e47590b5` of PR #244's head with C15 PR #243 at `7b431e10`, 8 December 2026)
+
+Local only: no PR, no push, no merge. Focused diagnostics, not acceptance or
+full-gate evidence. The sections above are kept as they were; the C14
+projection they name (`0c04114b-…`) is that run's binding.
+
+**The HTTP witness on C15.** At the merge,
+`test_an_award_to_300_is_gained_as_level_2_once_over_http` failed only on its
+binding assertion: the stored character was bound to
+`82d3eacc-a0b8-5110-98eb-d747789e942b`, the C15 projection pinned in
+`tests/pipeline/rpg/test_certification.py`. The assertion now expects that
+projection, before the award and again after the confirmed gain; the rest of
+the witness passed unchanged.
+
+**A first level in a new class.** See the design doc, "Gaining a level" >
+"A first level in a new class". Admitted: Monk 1, the one class whose
+`as_a_multiclass_character` record grants nothing and whose level 1 features
+need no choice or recorded field. Every other class is refused by name for its
+entry grants and level 1 features. New tests:
+
+* `test_sheet_advancement.py`:
+  `test_a_new_class_needs_the_bound_prerequisite_for_every_class` (Monk
+  "and", Fighter "or" by Dexterity alone, a short current Barbarian, both
+  named, no prerequisite for a further held level, the least score and the
+  connective restated in the binding change the answer, an unstated
+  prerequisite refuses);
+  `test_each_other_class_is_refused_for_its_own_reason` (all scores 13: only
+  Monk admitted; Rogue, Barbarian and Wizard reasons; Barbarian to Monk is
+  the Armor Class choice; an override on the entry record; a non-class key;
+  the Elf's character level 3);
+  `test_a_fighter_enters_monk_through_the_sheet_offer` (offer, preview,
+  confirm: Fighter 1 / Monk 1, maximum 11 + 5 + 1 = 17, d10 and d8 pools,
+  validator and readiness clean, nothing else on the sheet moved, one
+  `advanced` event at class level 1; Armor Class then refused in play for
+  `unarmored_defense`);
+  `test_an_ineligible_new_class_leaves_the_sheet_intact` (Wisdom 12: fixed
+  and rolled under both dice modes refused with the offer's sentence, no die,
+  no event, sheet unchanged).
+* `test_xp_advancement_on_published_release.py` (over HTTP on the published
+  C15 release): Monk 1 offered beside Fighter 2 and gained (maximum 17,
+  still bound to C15); Wisdom 12 refused `422` with the offer's sentence, a
+  non-class key `422`, nothing written.
+* Existing tests that took the single offer now select the held class's.
+
+| Check | Result |
+|---|---|
+| `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` | 844 unchanged, clean, no issues |
+| `pytest --no-cov tests/services/dnd5e_state`, sheet routes, remote isolation and fencing, migration 0057, XP and bounded d20 on the published release | 432 passed, 2 failed: the two `test_lease_recovery` child-process tests (environment, above) |
+| `pytest --no-cov` on `test_certification`, `test_sheet_effects`, `tests/pipeline/orchestrator/test_service.py`, migration 0056, disposal registry | 474 passed |
+
+Environment: the shared interpreter with
+`-o pythonpath="src . <15d-xp-advancement venv site-packages>"` (this
+worktree has no venv; that one supplies `httpx2`). Exact refusal-text
+assertions passed against this tree's code. Runs were rtk-summarised.
+
+**Follow-up (review).** Added `test_monks_entry_record_states_only_the_two_reviewed_facts`
+(the entry component holds exactly the empty grant and the count-0 skill
+choice, no option) and `test_a_rolled_first_level_uses_the_new_classs_die`
+(`ai_rolls`: the server rolls `1d8` on confirmation, maximum 11 + 7 + 1;
+`player_rolls`: the request is stored for Monk class level 1 at character
+level 2 before any result, a 9 is refused "1 to 8", the 7 is used once and
+then stale). An empty primary-ability row now refuses rather than passing.
+The `RpgLevelOfferDTO` description from `model_json_schema()` was compared
+with `schema.ts` by script and matches.
+
+| Check | Result |
+|---|---|
+| `pytest --no-cov` on `test_sheet_advancement.py`, the published-release XP file, `test_rpg_sheet_routes.py` (final code) | 71 passed |
+| `pytest --no-cov tests/pipeline/rpg` (final code) | 1535 passed |
+| `black --check`, `ruff check` (`src/`, `tests/`), `mypy src/` | clean |
+
+Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
+frontend checks (no `node_modules` here; the only frontend change is the
+`RpgLevelOfferDTO` description in `schema.ts`), Graphify. The level-up
+panel now lists one refused line per other class; no frontend test covers
+that view.

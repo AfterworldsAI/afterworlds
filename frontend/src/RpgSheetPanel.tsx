@@ -2,16 +2,21 @@ import { useEffect, useState } from "react";
 
 import { api, ApiRequestError } from "./api/client";
 import type { RpgSheetEvidence, RpgSheetView } from "./api/client";
+import { browserRandomSource } from "./browserRandom";
+import { drawFace } from "./dice-core";
 
 /**
- * The player's own character sheet in play (CRD Issue 15d, AC2): why no
- * level can be gained yet, and the repair of a Hit Point maximum the bound
- * rules do not support.
+ * The player's own character sheet in play (CRD Issue 15d, AC2): the next
+ * level's threshold, gaining a level the GameMaster's awards have reached
+ * (or why not), and the repair of a Hit Point maximum the bound rules do
+ * not support.
  *
  * The server owns every number. This panel sends only the evidence a level
  * lacks (the fixed value, or the die result the player rolled) against the
  * revision it displayed; the server computes the maximum, previews the
- * change, and writes it only on confirmation. A refusal or a sheet that
+ * change, and writes it only on confirmation. A new level's die is the
+ * server's, or under the player's dice a request the server stores on
+ * confirmation, before the player rolls; the result is sent once against it. A refusal or a sheet that
  * changed elsewhere re-reads the authoritative view and replays nothing.
  *
  * When an effect's recorded reduction would leave the corrected maximum with
@@ -24,6 +29,17 @@ type Review = {
   revision: number;
   evidence: RpgSheetEvidence[] | null;
   proposal: NonNullable<RpgSheetView["proposal"]>;
+};
+type Method = "fixed" | "rolled";
+type RolledBy = "server" | "player";
+// A digital face drawn for the die request of this character level.
+type HeldFace = { level: number; face: number };
+type GainReview = {
+  revision: number;
+  class_record_key: string;
+  method: Method;
+  rolledBy: RolledBy;
+  gain: NonNullable<RpgSheetView["level_gain"]>;
 };
 
 function className(recordKey: string): string {
@@ -60,6 +76,10 @@ export default function RpgSheetPanel({
   const [view, setView] = useState<RpgSheetView | null>(null);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [review, setReview] = useState<Review | null>(null);
+  const [methods, setMethods] = useState<Record<string, Method>>({});
+  const [gainReview, setGainReview] = useState<GainReview | null>(null);
+  const [dieResult, setDieResult] = useState("");
+  const [digitalFace, setDigitalFace] = useState<HeldFace | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +91,7 @@ export default function RpgSheetPanel({
     setView(next);
     // A review belongs to the revision it was made against.
     setReview((r) => (r && r.revision === next.sheet_revision ? r : null));
+    setGainReview((r) => (r && r.revision === next.sheet_revision ? r : null));
   }
 
   useEffect(() => {
@@ -98,7 +119,9 @@ export default function RpgSheetPanel({
       });
   }, [storyId, refreshKey]);
 
-  function refused(err: unknown) {
+  // keepReviews: a failed die send is not the reviews' own refusal, so a
+  // repair review stays unless the re-read shows its revision has moved.
+  function refused(err: unknown, keepReviews = false) {
     const problems =
       err instanceof ApiRequestError
         ? err.apiError.detail?.problems
@@ -107,7 +130,10 @@ export default function RpgSheetPanel({
       (err instanceof Error ? err.message : "The sheet was not changed.") +
         (problems ? ` (${problems})` : ""),
     );
-    setReview(null);
+    if (!keepReviews) {
+      setReview(null);
+      setGainReview(null);
+    }
     // The displayed revision may be stale: re-read the authoritative view.
     api
       .getRpgSheet(storyId)
@@ -197,7 +223,132 @@ export default function RpgSheetPanel({
     }
   }
 
+  // A preview rolls nothing. On confirmation the server rolls, or (player's
+  // dice) stores the request the player's result is then sent against.
+  async function previewLevel(
+    classKey: string,
+    method: Method,
+    rolledBy: RolledBy,
+  ) {
+    if (view === null || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = await api.advanceRpgSheet(storyId, {
+        expected_sheet_revision: view.sheet_revision,
+        class_record_key: classKey,
+        method,
+        confirm: false,
+      });
+      setView(next);
+      if (next.level_gain) {
+        setGainReview({
+          revision: next.sheet_revision,
+          class_record_key: classKey,
+          method,
+          rolledBy,
+          gain: next.level_gain,
+        });
+      }
+    } catch (err) {
+      refused(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmLevel() {
+    if (gainReview === null || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await api.advanceRpgSheet(storyId, {
+        expected_sheet_revision: gainReview.revision,
+        class_record_key: gainReview.class_record_key,
+        method: gainReview.method,
+        confirm: true,
+      });
+      setGainReview(null);
+      setMethods({});
+      setView(next);
+      if (next.die_request) {
+        // player_rolls: the request is stored; the level waits for the die.
+        setNotice(`Roll your ${next.die_request.die} and send the result.`);
+        return;
+      }
+      gained(next);
+    } catch (err) {
+      refused(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function gained(next: RpgSheetView) {
+    const gain = next.level_gain;
+    setNotice(
+      gain
+        ? `Level ${gain.level} gained.` +
+            (gain.roll !== null ? ` The die rolled ${gain.roll}.` : "") +
+            ` Hit Point maximum is now ${gain.maximum_to}.`
+        : "Level gained.",
+    );
+    onSheetChanged();
+  }
+
+  // The player's own die against the stored request: sent once; the server
+  // checks the face and refuses a second result for the same level.
+  async function sendDie(roll: number) {
+    const request = view?.die_request;
+    if (view == null || request == null || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = await api.advanceRpgSheet(storyId, {
+        expected_sheet_revision: view.sheet_revision,
+        class_record_key: request.class_record_key,
+        method: "rolled",
+        confirm: true,
+        roll,
+      });
+      setDieResult("");
+      setDigitalFace(null);
+      setView(next);
+      gained(next);
+    } catch (err) {
+      refused(err, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // One digital face per request: a failed send is retried with the same
+  // face, never a fresh draw (as RpgPendingInteraction keeps its candidate).
+  // The face is keyed to its request's level, so a re-read showing another
+  // request never sends a face drawn for an earlier one.
+  function rollDigital(request: { level: number; die: string }) {
+    if (digitalFace?.level === request.level) {
+      void sendDie(digitalFace.face);
+      return;
+    }
+    const source = browserRandomSource();
+    if (!source) {
+      setError(
+        "Secure browser randomness is unavailable. Enter the face you rolled instead.",
+      );
+      return;
+    }
+    const face = drawFace(source, faces(request.die));
+    setDigitalFace({ level: request.level, face });
+    void sendDie(face);
+  }
+
   const locked = disabled || busy;
+  const request = view.die_request ?? null;
+  const heldFace =
+    request && digitalFace?.level === request.level ? digitalFace.face : null;
   return (
     <section className="rpg-sheet" aria-label="Character sheet">
       <h3>Sheet</h3>
@@ -207,9 +358,151 @@ export default function RpgSheetPanel({
           `, ${view.experience_points} Experience Points`}
       </p>
 
+      {view.next_level_at != null && (
+        <p>
+          Level {view.level + 1} at {view.next_level_at} Experience Points.
+        </p>
+      )}
+
       <h4>Level up</h4>
-      {view.advancement_available ? (
-        <p>A level can be gained.</p>
+      {request ? (
+        <div className="rpg-sheet-review">
+          <p>
+            Level {request.level}: {className(request.class_record_key)} level{" "}
+            {request.class_level}. Your {request.die} roll is requested; the Hit
+            Point maximum rises by it, plus your Constitution modifier (at least
+            1).
+          </p>
+          <button
+            type="button"
+            disabled={locked}
+            onClick={() => rollDigital(request)}
+          >
+            {heldFace === null
+              ? `Roll ${request.die}`
+              : `Send the ${heldFace} rolled again`}
+          </button>
+          {heldFace === null && (
+            <>
+              <label>
+                Or the face you rolled with a physical {request.die}
+                <input
+                  type="number"
+                  min={1}
+                  max={faces(request.die)}
+                  value={dieResult}
+                  disabled={locked}
+                  onChange={(e) => setDieResult(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={locked || dieResult === ""}
+                onClick={() => void sendDie(Number(dieResult))}
+              >
+                Send result
+              </button>
+            </>
+          )}
+        </div>
+      ) : gainReview ? (
+        <div className="rpg-sheet-review">
+          <p>
+            Level {gainReview.gain.level}:{" "}
+            {className(gainReview.class_record_key)} level{" "}
+            {gainReview.gain.class_level}.{" "}
+            {gainReview.gain.maximum_to === null
+              ? `Hit Point maximum ${gainReview.gain.maximum_from} rises by ${
+                  gainReview.rolledBy === "player"
+                    ? "the die you roll after confirming"
+                    : "the die the server rolls when you confirm"
+                }, plus your Constitution modifier (at least 1).`
+              : change(
+                  "Hit Point maximum",
+                  gainReview.gain.maximum_from,
+                  gainReview.gain.maximum_to,
+                )}{" "}
+            Current Hit Points stay {gainReview.gain.current_hp}.
+          </p>
+          <p>
+            {gainReview.rolledBy === "player" && gainReview.method === "rolled"
+              ? "Once confirmed, the roll is requested and the method cannot be changed."
+              : "Once saved, the level cannot be undone."}
+          </p>
+          <button type="button" disabled={locked} onClick={confirmLevel}>
+            Confirm level
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setGainReview(null)}
+          >
+            Back
+          </button>
+        </div>
+      ) : view.advancement_available ? (
+        <>
+          {view.reached_level != null &&
+            view.reached_level > view.level + 1 && (
+              <p>
+                Experience Points reach level {view.reached_level}. Levels are
+                gained one at a time.
+              </p>
+            )}
+          {(view.offers ?? []).map((offer) => {
+            const label = `${className(offer.class_record_key)} level ${offer.class_level}`;
+            if (offer.refusal) {
+              return (
+                <p key={offer.class_record_key}>
+                  {label}: {offer.refusal}
+                </p>
+              );
+            }
+            const method =
+              methods[offer.class_record_key] ??
+              (offer.fixed_allowed ? "fixed" : "rolled");
+            const pick = (next: Method) =>
+              setMethods((m) => ({ ...m, [offer.class_record_key]: next }));
+            return (
+              <fieldset key={offer.class_record_key} disabled={locked}>
+                <legend>{label}</legend>
+                {offer.fixed_allowed && (
+                  <label>
+                    <input
+                      type="radio"
+                      name={`level-${offer.class_record_key}`}
+                      checked={method === "fixed"}
+                      onChange={() => pick("fixed")}
+                    />
+                    Fixed value
+                  </label>
+                )}
+                <label>
+                  <input
+                    type="radio"
+                    name={`level-${offer.class_record_key}`}
+                    checked={method === "rolled"}
+                    onChange={() => pick("rolled")}
+                  />
+                  Roll {offer.die}
+                  {offer.rolled_by === "player" && " yourself"}
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void previewLevel(
+                      offer.class_record_key,
+                      method,
+                      offer.rolled_by,
+                    )
+                  }
+                >
+                  Review {label}
+                </button>
+              </fieldset>
+            );
+          })}
+        </>
       ) : (
         <>
           <p>Not available yet.</p>

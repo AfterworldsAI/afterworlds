@@ -4,7 +4,8 @@ database with the selected C14 successor's records behind the binding.
 
 What is proved: a repair takes Hit Point evidence only and computes the
 maximum itself; nothing else on the sheet can change; a preview, a refusal, a
-stale or repeated request write nothing; and no level can be gained. The
+stale or repeated request write nothing; and a repair is not a way to a level
+(gaining one is ``test_sheet_advancement.py``'s). The
 sheet that needs repair arrives the way production allows: created under a
 binding that states no Hit Point rule, then adopted (CRD Issue 2b) onto one
 that does. No inventory row closes here.
@@ -664,30 +665,27 @@ def test_a_sheet_adopted_onto_a_binding_with_the_rule_is_repaired_there(
     assert review(table, story).problems == ()
 
 
-def test_no_level_can_be_gained(table: Table, srd_content: Seeder) -> None:
-    """The source's rule needs the Character Advancement table and an award
-    of Experience Points by the GameMaster. The selected successor (C14)
-    types the table, but nothing in play awards Experience Points, so
-    advancement stays closed, and no path here adds a level."""
+def test_a_repair_is_not_a_way_to_a_level(table: Table, srd_content: Seeder) -> None:
+    """The recorded C14 successor types the Character Advancement table (20
+    rows), so the level is decided by the Experience Points the GameMaster
+    awards (``test_sheet_advancement.py``). A character with none is below
+    level 2's total, and evidence for a level it has not gained is refused."""
     table_component = real_index().component(
         "character_creation.level_advancement", "character_advancement"
     )
     assert table_component is not None
-    facts = [f.fact for f in table_component.facts]
-    assert all(isinstance(f, CharacterAdvancementRowFact) for f in facts)
     rows = sorted(
-        (f.level, f.experience_points, f.proficiency_bonus)
-        for f in facts
-        if isinstance(f, CharacterAdvancementRowFact)
+        (f.fact.level, f.fact.experience_points, f.fact.proficiency_bonus)
+        for f in table_component.facts
+        if isinstance(f.fact, CharacterAdvancementRowFact)
     )
+    assert len(rows) == len(table_component.facts)
     assert [r[0] for r in rows] == list(range(1, 21))
     assert rows[:2] == [(1, 0, 2), (2, 300, 2)]
-    assert [r[1] for r in rows] == sorted({r[1] for r in rows})
     valid = fighter((LEVEL_1,), 11)
     story, sheet = in_story(table, srd_content, valid)
     (blocker,) = review(table, story).advancement_blockers
-    assert "Character Advancement table" not in blocker
-    assert "cannot award their own level" in blocker
+    assert "Level 2 needs 300 Experience Points" in blocker
     # Evidence for a level the sheet has not gained is not a way in.
     assert refused(table, story, (LEVEL_1, FIXED)) == [
         (FailureCode.INCONSISTENT, "hit_point_gains")

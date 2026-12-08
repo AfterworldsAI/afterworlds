@@ -789,6 +789,56 @@ class RpgSheetRepairProposalDTO(BaseModel):
     schema_version: Literal[1] = 1
 
 
+class RpgLevelOfferDTO(BaseModel):
+    """The next level in one class held, or a first level in another
+    class (``class_level`` 1). With ``refusal`` it cannot be gained here,
+    and the sentence says why."""
+
+    model_config = {"extra": "forbid"}
+
+    class_record_key: str
+    class_level: int
+    die: str | None
+    fixed_allowed: bool
+    #: Who rolls the Hit Point Die: the server (``ai_rolls``), or the player
+    #: against a stored request (``player_rolls``).
+    rolled_by: Literal["server", "player"]
+    refusal: str | None = None
+    schema_version: Literal[1] = 1
+
+
+class RpgDieRequestDTO(BaseModel):
+    """The player's open request to roll their own Hit Point Die for the next
+    level, stored before any result: only its result is accepted now."""
+
+    model_config = {"extra": "forbid"}
+
+    class_record_key: str
+    class_level: int
+    level: int
+    die: str
+    schema_version: Literal[1] = 1
+
+
+class RpgLevelGainDTO(BaseModel):
+    """What gaining a level changes. Current Hit Points do not move."""
+
+    model_config = {"extra": "forbid"}
+
+    class_record_key: str
+    level: int
+    class_level: int
+    method: Literal["fixed", "rolled"]
+    #: The die result (the server's, or the player's); null for the fixed
+    #: value, a preview, or a request awaiting the player's result.
+    roll: int | None
+    maximum_from: int
+    #: Null in a preview of a roll: it depends on the die.
+    maximum_to: int | None
+    current_hp: int
+    schema_version: Literal[1] = 1
+
+
 class RpgSheetViewDTO(BaseModel):
     """The player's own character as it may be revised, at its revision."""
 
@@ -813,6 +863,19 @@ class RpgSheetViewDTO(BaseModel):
     correction_held: bool = False
     advancement_available: bool
     advancement_blockers: list[str]
+    #: The Experience Points that reach the next level under the bound
+    #: Character Advancement table; null with no table or at its last level.
+    next_level_at: int | None = None
+    #: The level the Experience Point total reaches (one level is gained per
+    #: request, so this can be several above ``level``).
+    reached_level: int | None = None
+    #: When a level is available: the next level in each class held, then a
+    #: first level in each other class.
+    offers: list[RpgLevelOfferDTO] = Field(default_factory=list)
+    #: The player's open Hit Point Die request, awaiting its result.
+    die_request: RpgDieRequestDTO | None = None
+    #: On an advance response: what that request does (or did, confirmed).
+    level_gain: RpgLevelGainDTO | None = None
     schema_version: Literal[1] = 1
 
 
@@ -836,6 +899,25 @@ class RpgSheetRepairRequest(BaseModel):
         default=None, max_length=20
     )
     confirm: StrictBool
+    schema_version: Literal[1] = 1
+
+
+class RpgSheetAdvanceRequest(BaseModel):
+    """Gain the next level in a class the character holds, against the
+    reviewed revision: the class, and whether its Hit Points are the fixed
+    value or the Hit Point Die. ``confirm`` false previews and rolls
+    nothing. Under ``ai_rolls`` the server rolls on confirmation. Under
+    ``player_rolls`` confirming ``rolled`` stores the request first, and
+    ``roll`` (the face the player rolled) is accepted only against that open
+    request. No amount or level is accepted."""
+
+    model_config = {"extra": "forbid"}
+
+    expected_sheet_revision: StrictInt
+    class_record_key: str = Field(min_length=1, max_length=200)
+    method: Literal["fixed", "rolled"]
+    confirm: StrictBool
+    roll: StrictInt | None = None
     schema_version: Literal[1] = 1
 
 

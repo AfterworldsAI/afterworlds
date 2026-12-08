@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from afterworlds.api.dto import RpgSheetRepairRequest
+from afterworlds.api.dto import RpgSheetAdvanceRequest, RpgSheetRepairRequest
 from afterworlds.api.errors import ApiErrorResponse
 from afterworlds.api.fake_pipeline import FakeProviderAdapter
 from afterworlds.api.story_bootstrap import ensure_story_turn_anchor_node
@@ -205,6 +205,12 @@ def test_owning_service_seams_refuse_unscoped_and_cross_account_calls(
         a.post("/api/stories", json={"title": "R", "mode": "rpg"}).json()["story_id"]
     )
     repair = RpgSheetRepairRequest(expected_sheet_revision=1, confirm=True)
+    advance = RpgSheetAdvanceRequest(
+        expected_sheet_revision=1,
+        class_record_key="classes.fighter",
+        method="fixed",
+        confirm=True,
+    )
     # Over HTTP the owner's request scope and fence lease reach the seam in
     # its worker thread: the answer is the owner's, not a denial.
     for resp in (
@@ -212,6 +218,10 @@ def test_owning_service_seams_refuse_unscoped_and_cross_account_calls(
         a.post(
             f"/api/stories/{rpg}/rpg/sheet/repair",
             json={"expected_sheet_revision": 1, "confirm": True},
+        ),
+        a.post(
+            f"/api/stories/{rpg}/rpg/sheet/advance",
+            json=advance.model_dump(exclude={"schema_version"}),
         ),
     ):
         assert (resp.status_code, resp.json()["error_code"]) == (
@@ -225,6 +235,8 @@ def test_owning_service_seams_refuse_unscoped_and_cross_account_calls(
         lambda: sheet.view(rpg),
         lambda: sheet.repair(rpg, repair),
         lambda: sheet.repair(story_id=rpg, body=repair),
+        lambda: sheet.advance(rpg, advance),
+        lambda: sheet.advance(story_id=rpg, body=advance),
     ):
         with pytest.raises(StoryAccessDenied):
             call()  # no trusted scope

@@ -52,6 +52,7 @@ from afterworlds.persistence.crud.session_state import (
     get_rpg_session_state_by_story,
     update_rpg_session_state,
 )
+from afterworlds.persistence.orm.dnd5e_state import RpgSheetAdvancementORM
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.provider._models import ProviderToolCallPart
 from tests.services.dnd5e_state.conftest import Table
@@ -310,6 +311,53 @@ def test_a_waiver_admitted_turn_that_would_do_something_else_is_not_delivered(
     assert r.gamemaster.requests == [] and r.writer.calls == []
     assert reloaded(table, sheet) == (1, OLD) and waiting(table, story) is not None
     assert turn_events(table) == [] and balance(table) == 0
+
+
+def advancement_log(table: Table, story: UUID) -> list[str]:
+    with table.factory() as s:
+        return list(
+            s.scalars(
+                sa.select(RpgSheetAdvancementORM.kind).where(
+                    RpgSheetAdvancementORM.story_id == str(story)
+                )
+            )
+        )
+
+
+AWARD = {"basis": "challenge", "amount": 300, "reason": "settled the correction"}
+
+
+@pytest.mark.parametrize(
+    ("part", "delivered"),
+    [
+        (answer("expired"), True),
+        (answer("unresolved"), True),
+        (answer("expired", experience_award=AWARD), False),
+    ],
+    ids=["settled", "deferred", "award_attempted"],
+)
+def test_a_correction_only_turn_never_awards_experience(
+    table: Table, srd_content: Seeder, part: ProviderToolCallPart, delivered: bool
+) -> None:
+    """A waiver-admitted Turn is the correction's own: ``settle_correction``
+    asks only ``determine_reduction``, whose result has no award, and one
+    smuggled into the answer is an unusable ruling, so the Turn writes
+    nothing, charges nothing and the hold stays."""
+    story, sheet = held_story(table, srd_content, OLD)
+    account(table, "0")
+    r = rig(table, story, GameMaster([part]))
+    try:
+        response = submit(table, r)
+    finally:
+        r.orch.close()
+    assert (
+        response.disposition is PipelineDisposition.DELIVERED
+    ) is delivered, response.pipeline_error_summary
+    assert advancement_log(table, story) == []
+    assert reloaded(table, sheet)[1].experience_points == OLD.experience_points
+    assert balance(table) == 0
+    if not delivered:
+        assert turn_events(table) == [] and waiting(table, story) is not None
 
 
 def test_with_credits_an_ooc_turn_beside_a_hold_is_charged(
