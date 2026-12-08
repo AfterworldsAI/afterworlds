@@ -13,7 +13,24 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c13.json`** (SHA-256 `61dd5661…b433`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c14.json`** (SHA-256 `dfbf56ea…015e`)
+— the CRD Issue 15d C14 successor for the same official-order release at
+representation schema 26 (`af15dc59…2948`, registered lift
+`5d-lift-schema-25-to-26`), oracle identity `a05cedfb…3210`, projection
+`0c04114b-1e10-5eca-807c-176a5e0c124a`. On 7 December 2026 the Owner accepted
+C14 for recording (the native packet at `ee894b31`).
+`review-15d-m1/recording-c14/record_successor.py` recorded it natively on the
+C13 successor: the one touched batch (character-creation-foundations) was
+excised and its exact accepted C14 proposal accepted in its place, adding the
+20 Character Advancement rows (`character_advancement_row`, levels 1 to 20 with
+their Experience Point thresholds and Proficiency Bonus) on one component,
+which moves from `prose_bound` to `mixed`. Only that batch's reviewer, time
+and rule differ from the reviewed preview (`94154f5d…`, a simulation,
+preserved); the other twenty-three batches' rows equal C13's. Record:
+`review-15d-m1/recording-c14/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c13.json`** (SHA-256
+`61dd5661…b433`). What follows describes it as it was accepted
 — the CRD Issue 15d C13 successor for the same official-order release at
 representation schema 25 (`caf90084…c99e`, registered lift
 `5d-lift-schema-24-to-25`), oracle identity `f3bd8e5a…776c`, projection

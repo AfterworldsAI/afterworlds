@@ -1,0 +1,80 @@
+{
+ "left_prose_bound": [
+  {
+   "file": "character-creation.md",
+   "lines": [110, 112],
+   "why": "sheet-writing steps: a character typically starts at level 1 and records its XP; \"A level 1 character has 0 XP\" restates the table's level 1 row, which is typed"
+  },
+  {
+   "file": "character-creation.md",
+   "lines": [651, 653, 661],
+   "why": "the sentences and header that introduce the Character Advancement table. The threshold reading (\"equals or exceeds\") is carried by the row family's own definition; the table's rows are typed"
+  },
+  {
+   "file": "character-creation.md",
+   "lines": [839],
+   "why": "starting at a higher level: the GM sets the starting level and the character begins with that level's minimum XP. It reads the typed rows; the choice of starting level is the GM's"
+  },
+  {
+   "file": "character-creation.md",
+   "lines": [843],
+   "why": "an optional GM approach beyond level 20 (a feat per 30,000 XP above 355,000). GM latitude; no level is gained and nothing is typed"
+  },
+  {
+   "file": "character-creation.md",
+   "lines": [893, 895],
+   "why": "Multiclassing: the XP cost follows total character level, not class level. It says which level the typed rows are read at; see readings_to_check.total_character_level"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [786, 788],
+   "why": "the Experience Points entry: XP is \"awarded by the Game Master\". Accepted C13 already holds it as prose_bound with reason gamemaster_latitude, in another batch; unchanged here"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [130, 1364],
+   "why": "an abbreviation table row and the stat-block CR entry; neither states a character threshold"
+  },
+  {
+   "file": "monsters.md",
+   "lines": [203, 205, 207, 209, 215, 217],
+   "why": "what a monster is worth by Challenge Rating and when it is awarded; an award input for the GM, not a character threshold"
+  },
+  {
+   "file": "gameplay-toolbox.md",
+   "lines": [824, 826, 828, 965, 967, 969, 970, 971, 973, 975, 976, 977, 979, 995],
+   "why": "encounter building for the GM (XP budgets); not a character threshold"
+  }
+ ],
+ "stat_block_lines": {
+  "pattern": "^\\*\\*CR\\*\\* \\S+ \\((?:XP [\\d,]+(?:, or [\\d,]+ in lair)?|[\\d,]+ XP); PB (?:\\+\\d+|equals .+)\\)$",
+  "why": "a creature's printed Challenge Rating line: the XP it is worth and its own Proficiency Bonus (four entries print the number first, \"700 XP\"). Counted by file in validation.json, not listed line by line"
+ },
+ "not_in_this_candidate": [
+  {
+   "what": "who awards Experience Points, how many and when",
+   "file": "rules-glossary.md",
+   "lines": [788],
+   "why": "the source gives the award to the Game Master. No typed fact grants XP, and none is added"
+  },
+  {
+   "what": "any way to gain a level without Experience Points",
+   "why": "the SRD sources contain no such rule (the word \"milestone\" does not occur), so none is typed"
+  },
+  {
+   "what": "what a character gains at a new level",
+   "why": "already typed where the accepted package states it (class progression, Hit Points); the other Gaining a Level steps stay prose"
+  },
+  {
+   "what": "levels above 20 and the Experience Points by Challenge Rating table",
+   "why": "the Character Advancement table prints levels 1 to 20 only; the monster table is a different rule"
+  }
+ ],
+ "readings_to_check": {
+  "one_fact_per_row": "Each printed row is one fact holding its three cells: level, Experience Points and Proficiency Bonus. 20 rows, 20 facts.",
+  "threshold": "\"When your XP total equals or exceeds a number in the Experience Points column, you reach the corresponding level\": experience_points is the least XP total at which the level is reached. A character's level by XP is the highest row whose threshold its total equals or exceeds.",
+  "total_character_level": "The table's Level column is read as total character level. The Multiclassing section says so for both columns (character-creation.md:895 and :905); those sentences stay prose.",
+  "proficiency_bonus_stated_twice": "Accepted C13 already types the Proficiency Bonus by \"Level or CR\" band on play.proficiency.proficiency_bonus (2 up to 4, 3 for 5-8, ...). The row's bonus is the same number for every level 1 to 20; validate_c14.py asserts it, and that all twelve class tables agree. The existing reader (checks.proficiency_bonus) is not changed and keeps reading the bands.",
+  "no_award": "The rows say when a level is reached, never that XP is gained. XP reaches a character only by a Game Master award, which stays prose."
+ }
+}

@@ -257,7 +257,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_23_VERSION,
     SCHEMA_24_HASH,
     SCHEMA_24_VERSION,
+    SCHEMA_25_HASH,
     SCHEMA_25_VERSION,
+    SCHEMA_26_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -1053,6 +1055,22 @@ SCHEMA_25_ONLY = [
     )
 ]
 
+#: Schema 26 (CRD Issue 15d C14): the one Character Advancement row family,
+#: as the candidate types its level 5 row. It mints no vocabulary.
+SCHEMA_26_ONLY = [
+    pytest.param(
+        fact_from_payload(
+            {
+                "family": "character_advancement_row",
+                "level": 5,
+                "experience_points": 6500,
+                "proficiency_bonus": 3,
+            }
+        ),
+        id="schema-26-0",
+    )
+]
+
 
 # ---------------------------------------------------------------------------
 # The contract, driven from the manifest rather than from a hand-written list
@@ -1087,6 +1105,7 @@ def test_every_manifest_row_has_an_exemplar_here() -> None:
         *SCHEMA_22_ONLY,
         *SCHEMA_24_ONLY,
         *SCHEMA_25_ONLY,
+        *SCHEMA_26_ONLY,
     ):
         (obj,) = param.values
         exercised |= _groups_exercised_by(obj)
@@ -1444,6 +1463,17 @@ def test_schema_24_refuses_every_schema_25_only_family(obj: object) -> None:
 @pytest.mark.parametrize("obj", [*SCHEMA_25_ONLY, *SCHEMA_24_ONLY, *SCHEMA_23_ONLY])
 def test_schema_25_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
     assert post_schema_3_violations(obj, SCHEMA_25_VERSION) == []
+
+
+@pytest.mark.parametrize("obj", SCHEMA_26_ONLY)
+def test_schema_25_refuses_the_schema_26_only_family(obj: object) -> None:
+    """Schema 25 cannot state a Character Advancement row (CRD Issue 15d C14)."""
+    assert post_schema_3_violations(obj, SCHEMA_25_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_26_ONLY, *SCHEMA_25_ONLY, *SCHEMA_24_ONLY])
+def test_schema_26_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_26_VERSION) == []
 
 
 def test_schema_16_leaves_every_pre_existing_relationship_kind_readable() -> None:
@@ -1959,6 +1989,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_23_VERSION, SCHEMA_23_HASH),
         # ... and schema 24 at schema 25.
         (SCHEMA_24_VERSION, SCHEMA_24_HASH),
+        # ... and schema 25 at schema 26.
+        (SCHEMA_25_VERSION, SCHEMA_25_HASH),
     }
 
 

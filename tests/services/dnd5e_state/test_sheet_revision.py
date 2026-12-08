@@ -3,12 +3,13 @@ real database: setup's candidate validation, and the advancement and repair
 owner (``rpg_sheet``). Failed writes, reload, and current Hit Points kept
 apart from the maximum.
 
-The binding's content is the selected release's, the recorded C13 successor
-(``srd_content``), whose own Hit Point facts the paths read; ``c13`` checks
-them against the raw candidate. ``NO_RULE`` drops the record that states the
-gain rule, to model a binding that states no Hit Point rule, as C12 and
-earlier do (``tests/pipeline/rpg/test_sheet_legality.py`` proves that on C12
-itself). No inventory row closes here.
+The binding's content is the selected release's, the recorded C14 successor
+(``srd_content``, holding C13's Hit Point facts unchanged), whose own Hit
+Point facts the paths read; ``c13`` checks them against the raw candidate.
+``NO_RULE`` drops the record that states the gain rule, to model a binding
+that states no Hit Point rule, as C12 and earlier do
+(``tests/pipeline/rpg/test_sheet_legality.py`` proves that on C12 itself).
+No inventory row closes here.
 """
 
 # ruff: noqa: F811 - the c13 fixture is imported, then requested by name

@@ -23,6 +23,7 @@ from afterworlds.ingestion.mechanical.oracle import (
 )
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
+    CharacterAdvancementRowFact,
     ContributorStated,
     CreatedCreatureTurn,
     CreatedCreatureTurnFact,
@@ -43,6 +44,8 @@ C11_SHA256 = "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af" 
 C12_SHA256 = "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8"  # noqa: E501  # pragma: allowlist secret
 #: The recorded CRD Issue 15d C13 successor (2026-12-07 UTC).
 C13_SHA256 = "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433"  # noqa: E501  # pragma: allowlist secret
+#: The recorded CRD Issue 15d C14 successor (2026-12-08 UTC).
+C14_SHA256 = "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e"  # noqa: E501  # pragma: allowlist secret
 
 
 def _accepted(tmp_path: Path, name: str, reviewer: str) -> Path:
@@ -92,11 +95,11 @@ def test_superseding_the_only_claimant_resolves_nothing(
     assert _resolve_committed_inputs(PACKAGE_UUID, RELEASE_VERSION, tmp_path) is None
 
 
-def test_only_the_predecessor_g1_c5_and_c7_to_c12_are_superseded_by_digest() -> None:
+def test_only_the_predecessor_g1_c5_and_c7_to_c13_are_superseded_by_digest() -> None:
     """The original artifact, its CRD Issue 2b G1 successor, the CRD Issue 15c
     native C5, C7 and C8 successors, the CRD Issue 15b C9 successor, the #211
-    C10 successor and the CRD Issue 15d M1 C11 and C12 successors, each kept
-    byte for byte; the CRD Issue 15d C13 successor is the one claimant."""
+    C10 successor and the CRD Issue 15d M1 C11, C12 and C13 successors, each
+    kept byte for byte; the CRD Issue 15d C14 successor is the one claimant."""
     directory = oracle.COMMITTED_ORACLE_DIR
     prior = directory / "srd-5-2-1-corpus-8781d4e0-a3b.json"
     g1 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-g1.json"
@@ -107,6 +110,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c12_are_superseded_by_digest() -> 
     c10 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c10.json"
     c11 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c11.json"
     c12 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c12.json"
+    c13 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c13.json"
     assert {
         _digest(prior),
         _digest(g1),
@@ -117,6 +121,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c12_are_superseded_by_digest() -> 
         _digest(c10),
         _digest(c11),
         _digest(c12),
+        _digest(c13),
     } == oracle.SUPERSEDED_ORACLE_SHA256
     assert _digest(g1) == (
         "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258"  # noqa: E501  # pragma: allowlist secret
@@ -138,7 +143,8 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c12_are_superseded_by_digest() -> 
     )
     assert _digest(c11) == C11_SHA256
     assert _digest(c12) == C12_SHA256
-    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c13.json") == C13_SHA256
+    assert _digest(c13) == C13_SHA256
+    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c14.json") == C14_SHA256
 
 
 #: The eleven proposals the Owner accepted with the exact native C5 packet
@@ -251,13 +257,22 @@ _ACCEPTED_C13_PROPOSALS = {
 }
 
 
-def test_the_committed_release_resolves_to_the_recorded_c13_successor() -> None:
-    """The C13 successor: C5's eleven accepted proposals, two replaced by C7's,
+#: The one proposal the Owner accepted with the native C14 packet
+#: (``review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md``).
+_ACCEPTED_C14_PROPOSALS = {
+    "character-creation-foundations": (
+        "019b80189ee7784ab3b4e8f23ba74a55ff4a9c57ca265261911a249849810a9e"  # noqa: E501  # pragma: allowlist secret
+    ),
+}
+
+
+def test_the_committed_release_resolves_to_the_recorded_c14_successor() -> None:
+    """The C14 successor: C5's eleven accepted proposals, two replaced by C7's,
     five (one of them C7's) by C8's, four of C8's by C9's, those four by
     C10's, those four and the 15c classes proposal by C11's, C11's
-    ``monsters`` by C12's, and Foundations, C8's ``character-origins-feats``
-    and C11's ``classes`` by C13's, at the accepted oracle identity and
-    schema 25 (C13 records the 24 -> 25 lift)."""
+    ``monsters`` by C12's, Foundations, C8's ``character-origins-feats``
+    and C11's ``classes`` by C13's, and C13's Foundations by C14's, at the
+    accepted oracle identity and schema 26 (C14 records the 25 -> 26 lift)."""
     inputs = oracle.committed_inputs_for(
         "1299484e-c72d-509b-bd8d-d0169ee1f8d2", "5.2.1-corpus.8781d4e0-a3b"
     )
@@ -272,17 +287,35 @@ def test_the_committed_release_resolves_to_the_recorded_c13_successor() -> None:
         **_ACCEPTED_C11_PROPOSALS,
         **_ACCEPTED_C12_PROPOSALS,
         **_ACCEPTED_C13_PROPOSALS,
+        **_ACCEPTED_C14_PROPOSALS,
     }
     assert {k: identities[k] for k in expected} == expected
     assert oracle.oracle_identity(inputs.oracle) == (
-        "f3bd8e5ac42bdc5682348cdbc92ac37ee2ffb9f824b674a349724c96e824776c"  # noqa: E501  # pragma: allowlist secret
+        "a05cedfb07604c3c728503ffa3dab04a7f555c3f50720e2e92602608df9a3210"  # noqa: E501  # pragma: allowlist secret
     )
-    assert inputs.oracle.schema_version == "5d-representation-schema-25"
+    assert inputs.oracle.schema_version == "5d-representation-schema-26"
     assert [lf.lift_id for lf in inputs.lifts][-3:] == [
-        "5d-lift-schema-22-to-23",
         "5d-lift-schema-23-to-24",
         "5d-lift-schema-24-to-25",
+        "5d-lift-schema-25-to-26",
     ]
+    # C14: the Character Advancement table, one row per level, on one
+    # component.
+    advancement = {
+        (c.record_key, c.semantic_key): [
+            (f.level, f.experience_points, f.proficiency_bonus)
+            for f in c.facts
+            if isinstance(f, CharacterAdvancementRowFact)
+        ]
+        for c in inputs.oracle.representation.components
+        if any(isinstance(f, CharacterAdvancementRowFact) for f in c.facts)
+    }
+    assert list(advancement) == [
+        ("character_creation.level_advancement", "character_advancement")
+    ]
+    (table,) = advancement.values()
+    assert sorted(r[0] for r in table) == list(range(1, 21))
+    assert (5, 6_500, 3) in table and (20, 355_000, 6) in table
     # C13: the 43 Hit Point maximum facts, in the five schema-25 families.
     hit_points = Counter(
         type(f).FAMILY.value

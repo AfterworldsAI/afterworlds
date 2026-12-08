@@ -1,0 +1,535 @@
+{
+ "anchored_successor_sha256": "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433",
+ "baseline": {
+  "code_revision": "1378b1dd",
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c13.json",
+  "projection": "9b87c94e-e818-5e4f-9e2a-04f0271c427f",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-25",
+  "successor": "C13"
+ },
+ "candidate_id": "15d-C14-character-advancement",
+ "facts": [
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 0,
+    "family": "character_advancement_row",
+    "level": 1,
+    "proficiency_bonus": 2
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 667,
+    "quotes": [
+     "      <td>1</td>",
+     "      <td>0</td>",
+     "      <td>+2</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 300,
+    "family": "character_advancement_row",
+    "level": 2,
+    "proficiency_bonus": 2
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 672,
+    "quotes": [
+     "      <td>2</td>",
+     "      <td>300</td>",
+     "      <td>+2</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 900,
+    "family": "character_advancement_row",
+    "level": 3,
+    "proficiency_bonus": 2
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 677,
+    "quotes": [
+     "      <td>3</td>",
+     "      <td>900</td>",
+     "      <td>+2</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 2700,
+    "family": "character_advancement_row",
+    "level": 4,
+    "proficiency_bonus": 2
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 682,
+    "quotes": [
+     "      <td>4</td>",
+     "      <td>2,700</td>",
+     "      <td>+2</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 6500,
+    "family": "character_advancement_row",
+    "level": 5,
+    "proficiency_bonus": 3
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 687,
+    "quotes": [
+     "      <td>5</td>",
+     "      <td>6,500</td>",
+     "      <td>+3</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 14000,
+    "family": "character_advancement_row",
+    "level": 6,
+    "proficiency_bonus": 3
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 692,
+    "quotes": [
+     "      <td>6</td>",
+     "      <td>14,000</td>",
+     "      <td>+3</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 23000,
+    "family": "character_advancement_row",
+    "level": 7,
+    "proficiency_bonus": 3
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 697,
+    "quotes": [
+     "      <td>7</td>",
+     "      <td>23,000</td>",
+     "      <td>+3</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 34000,
+    "family": "character_advancement_row",
+    "level": 8,
+    "proficiency_bonus": 3
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 702,
+    "quotes": [
+     "      <td>8</td>",
+     "      <td>34,000</td>",
+     "      <td>+3</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 48000,
+    "family": "character_advancement_row",
+    "level": 9,
+    "proficiency_bonus": 4
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 707,
+    "quotes": [
+     "      <td>9</td>",
+     "      <td>48,000</td>",
+     "      <td>+4</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 64000,
+    "family": "character_advancement_row",
+    "level": 10,
+    "proficiency_bonus": 4
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 712,
+    "quotes": [
+     "      <td>10</td>",
+     "      <td>64,000</td>",
+     "      <td>+4</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 85000,
+    "family": "character_advancement_row",
+    "level": 11,
+    "proficiency_bonus": 4
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 717,
+    "quotes": [
+     "      <td>11</td>",
+     "      <td>85,000</td>",
+     "      <td>+4</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 100000,
+    "family": "character_advancement_row",
+    "level": 12,
+    "proficiency_bonus": 4
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 722,
+    "quotes": [
+     "      <td>12</td>",
+     "      <td>100,000</td>",
+     "      <td>+4</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 120000,
+    "family": "character_advancement_row",
+    "level": 13,
+    "proficiency_bonus": 5
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 727,
+    "quotes": [
+     "      <td>13</td>",
+     "      <td>120,000</td>",
+     "      <td>+5</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 140000,
+    "family": "character_advancement_row",
+    "level": 14,
+    "proficiency_bonus": 5
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 732,
+    "quotes": [
+     "      <td>14</td>",
+     "      <td>140,000</td>",
+     "      <td>+5</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 165000,
+    "family": "character_advancement_row",
+    "level": 15,
+    "proficiency_bonus": 5
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 737,
+    "quotes": [
+     "      <td>15</td>",
+     "      <td>165,000</td>",
+     "      <td>+5</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 195000,
+    "family": "character_advancement_row",
+    "level": 16,
+    "proficiency_bonus": 5
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 742,
+    "quotes": [
+     "      <td>16</td>",
+     "      <td>195,000</td>",
+     "      <td>+5</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 225000,
+    "family": "character_advancement_row",
+    "level": 17,
+    "proficiency_bonus": 6
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 747,
+    "quotes": [
+     "      <td>17</td>",
+     "      <td>225,000</td>",
+     "      <td>+6</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 265000,
+    "family": "character_advancement_row",
+    "level": 18,
+    "proficiency_bonus": 6
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 752,
+    "quotes": [
+     "      <td>18</td>",
+     "      <td>265,000</td>",
+     "      <td>+6</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 305000,
+    "family": "character_advancement_row",
+    "level": 19,
+    "proficiency_bonus": 6
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 757,
+    "quotes": [
+     "      <td>19</td>",
+     "      <td>305,000</td>",
+     "      <td>+6</td>"
+    ]
+   }
+  },
+  {
+   "component_key": "character_advancement",
+   "fact": {
+    "experience_points": 355000,
+    "family": "character_advancement_row",
+    "level": 20,
+    "proficiency_bonus": 6
+   },
+   "record_key": "character_creation.level_advancement",
+   "source": {
+    "file": "character-creation.md",
+    "line": 762,
+    "quotes": [
+     "      <td>20</td>",
+     "      <td>355,000</td>",
+     "      <td>+6</td>"
+    ]
+   }
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "character_advancement",
+   "from": "prose_bound",
+   "record_key": "character_creation.level_advancement",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "character-creation.md",
+   "lines": [
+    110,
+    112
+   ],
+   "why": "sheet-writing steps: a character typically starts at level 1 and records its XP; \"A level 1 character has 0 XP\" restates the table's level 1 row, which is typed"
+  },
+  {
+   "file": "character-creation.md",
+   "lines": [
+    651,
+    653,
+    661
+   ],
+   "why": "the sentences and header that introduce the Character Advancement table. The threshold reading (\"equals or exceeds\") is carried by the row family's own definition; the table's rows are typed"
+  },
+  {
+   "file": "character-creation.md",
+   "lines": [
+    839
+   ],
+   "why": "starting at a higher level: the GM sets the starting level and the character begins with that level's minimum XP. It reads the typed rows; the choice of starting level is the GM's"
+  },
+  {
+   "file": "character-creation.md",
+   "lines": [
+    843
+   ],
+   "why": "an optional GM approach beyond level 20 (a feat per 30,000 XP above 355,000). GM latitude; no level is gained and nothing is typed"
+  },
+  {
+   "file": "character-creation.md",
+   "lines": [
+    893,
+    895
+   ],
+   "why": "Multiclassing: the XP cost follows total character level, not class level. It says which level the typed rows are read at; see readings_to_check.total_character_level"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    786,
+    788
+   ],
+   "why": "the Experience Points entry: XP is \"awarded by the Game Master\". Accepted C13 already holds it as prose_bound with reason gamemaster_latitude, in another batch; unchanged here"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    130,
+    1364
+   ],
+   "why": "an abbreviation table row and the stat-block CR entry; neither states a character threshold"
+  },
+  {
+   "file": "monsters.md",
+   "lines": [
+    203,
+    205,
+    207,
+    209,
+    215,
+    217
+   ],
+   "why": "what a monster is worth by Challenge Rating and when it is awarded; an award input for the GM, not a character threshold"
+  },
+  {
+   "file": "gameplay-toolbox.md",
+   "lines": [
+    824,
+    826,
+    828,
+    965,
+    967,
+    969,
+    970,
+    971,
+    973,
+    975,
+    976,
+    977,
+    979,
+    995
+   ],
+   "why": "encounter building for the GM (XP budgets); not a character threshold"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    788
+   ],
+   "what": "who awards Experience Points, how many and when",
+   "why": "the source gives the award to the Game Master. No typed fact grants XP, and none is added"
+  },
+  {
+   "what": "any way to gain a level without Experience Points",
+   "why": "the SRD sources contain no such rule (the word \"milestone\" does not occur), so none is typed"
+  },
+  {
+   "what": "what a character gains at a new level",
+   "why": "already typed where the accepted package states it (class progression, Hit Points); the other Gaining a Level steps stay prose"
+  },
+  {
+   "what": "levels above 20 and the Experience Points by Challenge Rating table",
+   "why": "the Character Advancement table prints levels 1 to 20 only; the monster table is a different rule"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/character-creation.md": "1c8f477398cc7ca5721542698d67147f303e4dd5a5dacdad7cb7cec1119f7c42",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c13.json": "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433"
+ },
+ "readings_to_check": {
+  "no_award": "The rows say when a level is reached, never that XP is gained. XP reaches a character only by a Game Master award, which stays prose.",
+  "one_fact_per_row": "Each printed row is one fact holding its three cells: level, Experience Points and Proficiency Bonus. 20 rows, 20 facts.",
+  "proficiency_bonus_stated_twice": "Accepted C13 already types the Proficiency Bonus by \"Level or CR\" band on play.proficiency.proficiency_bonus (2 up to 4, 3 for 5-8, ...). The row's bonus is the same number for every level 1 to 20; validate_c14.py asserts it, and that all twelve class tables agree. The existing reader (checks.proficiency_bonus) is not changed and keeps reading the bands.",
+  "threshold": "\"When your XP total equals or exceeds a number in the Experience Points column, you reach the corresponding level\": experience_points is the least XP total at which the level is reached. A character's level by XP is the highest row whose threshold its total equals or exceeds.",
+  "total_character_level": "The table's Level column is read as total character level. The Multiclassing section says so for both columns (character-creation.md:895 and :905); those sentences stay prose."
+ },
+ "schema_delta": {
+  "new_families": [
+   "character_advancement_row"
+  ],
+  "to": "5d-representation-schema-26"
+ },
+ "stat_block_lines": {
+  "pattern": "^\\*\\*CR\\*\\* \\S+ \\((?:XP [\\d,]+(?:, or [\\d,]+ in lair)?|[\\d,]+ XP); PB (?:\\+\\d+|equals .+)\\)$",
+  "why": "a creature's printed Challenge Rating line: the XP it is worth and its own Proficiency Bonus (four entries print the number first, \"700 XP\"). Counted by file in validation.json, not listed line by line"
+ },
+ "status": "RAW CANDIDATE: not accepted, minted, recorded or published"
+}
