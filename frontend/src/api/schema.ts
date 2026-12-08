@@ -817,6 +817,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stories/{story_id}/rpg/sheet/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advance Rpg Sheet */
+        post: operations["advance_rpg_sheet_api_stories__story_id__rpg_sheet_advance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/personas": {
         parameters: {
             query?: never;
@@ -2968,6 +2985,29 @@ export interface components {
             schema_version: 1;
         };
         /**
+         * RpgDieRequestDTO
+         * @description The player's open request to roll their own Hit Point Die for the next
+         *     level, stored before any result: only its result is accepted now.
+         */
+        RpgDieRequestDTO: {
+            /** Class Record Key */
+            class_record_key: string;
+            /** Class Level */
+            class_level: number;
+            /** Level */
+            level: number;
+            /** Die */
+            die: string;
+            /** Event Id */
+            event_id: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
          * RpgHitPointAskDTO
          * @description The evidence one level needs. ``die`` is null for the level that takes
          *     the class's level 1 amount.
@@ -3010,6 +3050,66 @@ export interface components {
          * @enum {string}
          */
         RpgInteractionPhase: "pending_roll" | "pending_mechanical_decision" | "ready_for_narration";
+        /**
+         * RpgLevelGainDTO
+         * @description What gaining a level changes. Current Hit Points do not move.
+         */
+        RpgLevelGainDTO: {
+            /** Class Record Key */
+            class_record_key: string;
+            /** Level */
+            level: number;
+            /** Class Level */
+            class_level: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "fixed" | "rolled";
+            /** Roll */
+            roll: number | null;
+            /** Maximum From */
+            maximum_from: number;
+            /** Maximum To */
+            maximum_to: number | null;
+            /** Current Hp */
+            current_hp: number;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgLevelOfferDTO
+         * @description The next level in one class held, or a first level in another
+         *     class (``class_level`` 1). With ``refusal`` it cannot be gained here,
+         *     and the sentence says why.
+         */
+        RpgLevelOfferDTO: {
+            /** Class Record Key */
+            class_record_key: string;
+            /** Class Level */
+            class_level: number;
+            /** Die */
+            die: string | null;
+            /** Fixed Allowed */
+            fixed_allowed: boolean;
+            /**
+             * Rolled By
+             * @enum {string}
+             */
+            rolled_by: "server" | "player";
+            /** Refusal */
+            refusal?: string | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
         /** RpgRulesPackageOptionDTO */
         RpgRulesPackageOptionDTO: {
             /**
@@ -3174,6 +3274,37 @@ export interface components {
             schema_version: 1;
         };
         /**
+         * RpgSheetAdvanceRequest
+         * @description Gain the next level in a class the character holds, against the
+         *     reviewed revision: the class, and whether its Hit Points are the fixed
+         *     value or the Hit Point Die. ``confirm`` false previews and rolls
+         *     nothing. Under ``ai_rolls`` the server rolls on confirmation. Under
+         *     ``player_rolls`` confirming ``rolled`` stores the request first, and
+         *     ``roll`` (the face the player rolled) is accepted only against that open
+         *     request. No amount or level is accepted.
+         */
+        RpgSheetAdvanceRequest: {
+            /** Expected Sheet Revision */
+            expected_sheet_revision: number;
+            /** Class Record Key */
+            class_record_key: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "fixed" | "rolled";
+            /** Confirm */
+            confirm: boolean;
+            /** Roll */
+            roll?: number | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
          * RpgSheetProblemDTO
          * @description Why the stored Hit Point maximum is illegal or not established.
          */
@@ -3283,6 +3414,14 @@ export interface components {
             advancement_available: boolean;
             /** Advancement Blockers */
             advancement_blockers: string[];
+            /** Next Level At */
+            next_level_at?: number | null;
+            /** Reached Level */
+            reached_level?: number | null;
+            /** Offers */
+            offers?: components["schemas"]["RpgLevelOfferDTO"][];
+            die_request?: components["schemas"]["RpgDieRequestDTO"] | null;
+            level_gain?: components["schemas"]["RpgLevelGainDTO"] | null;
             /**
              * Schema Version
              * @default 1
@@ -7113,6 +7252,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RpgSheetRepairRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RpgSheetViewDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    advance_rpg_sheet_api_stories__story_id__rpg_sheet_advance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RpgSheetAdvanceRequest"];
             };
         };
         responses: {

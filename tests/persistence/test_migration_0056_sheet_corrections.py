@@ -31,7 +31,7 @@ def _event(sequence: int, kind: str, turn: str = "NULL") -> str:
 
 def test_0056_creates_the_log_as_the_orm_states_it(tmp_path: Path) -> None:
     db = tmp_path / "store.db"
-    command.upgrade(_cfg(db), "head")
+    command.upgrade(_cfg(db), "0056")
     assert _execute(db, "SELECT version_num FROM alembic_version") == [("0056",)]
     assert _columns(db, _TABLE) == sorted(
         c.name for c in Base.metadata.tables[_TABLE].columns

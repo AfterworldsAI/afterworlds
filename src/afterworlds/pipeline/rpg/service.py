@@ -33,6 +33,7 @@ Architectural invariants enforced here:
 from __future__ import annotations
 
 import json
+import logging
 from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager, nullcontext
@@ -40,6 +41,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
+
+from pydantic import ValidationError
 
 from afterworlds.entitlement.enums import PipelinePassId
 from afterworlds.ingestion.mechanical.representation import ConditionKind
@@ -161,6 +164,8 @@ if TYPE_CHECKING:
         CreatureMovePlanner,
     )
     from afterworlds.pipeline.rpg.dice import DiceService
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Prompt loading
@@ -1660,6 +1665,40 @@ class RpgAdjudicationPassService:
         session_state: RpgSessionState,
         sheet: TurnCharacter,
         dice_service: DiceService,
+        **options: Any,
+    ) -> AdjudicationPassResult:
+        """:meth:`_adjudicate`, and the Writer's view of an award of
+        Experience Points the GameMaster made in the Turn (CRD Issue 15d).
+
+        An award is made only in a Turn that proposes no roll (refused
+        otherwise, before anything is checked), so the Turn neither pauses
+        nor resolves an operation, and its delivery writes the award once
+        (``services.rpg_sheet.award_experience``). The view states the amount
+        and the total; the GameMaster's reason stays with the event."""
+        result = self._adjudicate(
+            built_context, session_state, sheet, dice_service, **options
+        )
+        award = result.experience_award
+        if award is None:
+            return result
+        total = (sheet.stored.state.experience_points or 0) + award.amount
+        view = WriterAdjudicationView(
+            check_label="Experience Points",
+            visibility=RollVisibility.SHOWN,
+            player_facing_summary=(
+                f"The GameMaster awards the character {award.amount} Experience "
+                f"Points, for a total of {total}. Gaining a level is the "
+                "Sojourner's choice, made from their sheet."
+            ),
+        )
+        return result.model_copy(update={"writer_views": (*result.writer_views, view)})
+
+    def _adjudicate(
+        self,
+        built_context: AssembledContext,
+        session_state: RpgSessionState,
+        sheet: TurnCharacter,
+        dice_service: DiceService,
         *,
         provider: ProviderAdapter,
         story_id: UUID,
@@ -1741,11 +1780,30 @@ class RpgAdjudicationPassService:
                 f"expected {PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME!r}"
             )
 
+        claimed = tool_parts[0].tool_input.get("experience_award")
+        if isinstance(claimed, dict) and claimed.get("basis") == "creatures":
+            # monsters.md "Experience Points": a creature's stat block fixes
+            # its reward, which the bound package does not state as data, so
+            # no amount is paid for it. Refused before schema validation, in
+            # fixed text, so no creature the claim names is echoed.
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                "a creature's Experience Points are fixed by its stat block, "
+                "which these rules do not yet state, so none are paid",
+            )
         try:
             output = AdjudicationProposalOutput.model_validate(tool_parts[0].tool_input)
         except Exception as exc:
+            # The error echoes the proposal's GameMaster-only content: neither
+            # the player's message nor the routine log carries it (CRD22 #206).
+            logger.warning(
+                "Adjudication tool input failed AdjudicationProposalOutput "
+                "validation: %s, errors=%s",
+                type(exc).__name__,
+                exc.error_count() if isinstance(exc, ValidationError) else None,
+            )
             raise AdjudicationPassError(
-                f"Adjudication tool input failed schema validation: {exc}"
+                "Adjudication tool input failed schema validation"
             ) from exc
 
         # CRD Issue 15c: proposals beyond the per-turn bound are refused, never
@@ -1784,9 +1842,22 @@ class RpgAdjudicationPassService:
                 "a contest is recorded on the action-resolution event ledger, "
                 "and none can be persisted here",
             )
+        award = output.experience_award
+        if award is not None and (output.rolls or triggers):
+            # Kept apart from every operation: an award rides a Turn that
+            # can neither pause nor fail after a die.
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                "Experience Points are awarded in a Turn that proposes no roll",
+            )
         usage = AdjudicationPassResult(
             proposals=(),
             writer_views=(),
+            experience_award=(
+                None
+                if award is None or award.amount is None
+                else rpg_sheet.ExperienceAward(amount=award.amount, reason=award.reason)
+            ),
             provider=result.provider_name,
             model_identifier=result.model_identifier,
             model_tier=result.model_tier.value,
@@ -2213,6 +2284,16 @@ class RpgAdjudicationPassService:
                 rest = {k: v for k, v in raw.items() if k != "request"}
                 calls.append((raw["request"], SunlightCall.model_validate(rest)))
             return calls, usage
+        except ValidationError as exc:
+            # Echoes the GameMaster's answer: kept out of the player's message
+            # and the routine log (CRD22 #206).
+            logger.warning(
+                "Sunlight clarification failed SunlightCall validation: errors=%d",
+                exc.error_count(),
+            )
+            raise AdjudicationPassError(
+                "Sunlight clarification failed schema validation"
+            ) from exc
         except ValueError as exc:
             raise AdjudicationPassError(
                 f"Sunlight clarification failed schema validation: {exc}"

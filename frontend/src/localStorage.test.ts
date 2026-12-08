@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { localStorageState } from "./localStorage";
 
+const STORAGE = /\b(local|session)Storage\./;
+
 function listSourceFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
@@ -28,8 +30,33 @@ describe("permitted-localStorage allowlist", () => {
           !f.endsWith(".test.ts") &&
           !f.endsWith(".test.tsx"),
       )
-      .filter((f) => readFileSync(f, "utf-8").includes("localStorage."));
+      .filter((f) => STORAGE.test(readFileSync(f, "utf-8")));
     expect(offenders).toEqual([]);
+  });
+
+  it("keeps a die face per story and request, and forgets it on sign-out", () => {
+    const d10 = {
+      class_record_key: "classes.fighter",
+      class_level: 2,
+      level: 2,
+      die: "d10",
+      event_id: "pending-1",
+      schema_version: 1 as const,
+    };
+    expect(localStorageState.setDieFace("story-1", d10, 6)).toBe(true);
+    expect(localStorageState.getDieFace("story-1", d10)).toBe(6);
+    expect(localStorageState.getDieFace("story-2", d10)).toBeNull();
+    // Another stored request, however alike, is not this one.
+    expect(
+      localStorageState.getDieFace("story-1", {
+        ...d10,
+        event_id: "pending-2",
+      }),
+    ).toBeNull();
+    localStorageState.releaseDieFace("story-1", d10);
+    expect(localStorageState.getDieFace("story-1", d10)).toBe(6);
+    localStorageState.clearAccountState();
+    expect(localStorageState.getDieFace("story-1", d10)).toBeNull();
   });
 
   it("round-trips draft text per story", () => {

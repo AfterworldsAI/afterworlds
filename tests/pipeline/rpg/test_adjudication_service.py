@@ -40,6 +40,7 @@ from afterworlds.pipeline.provider._models import (
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.caller import PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.models import AdjudicationPassError
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 from tests.rpg_characters import srd_character
@@ -278,6 +279,19 @@ def test_proposals_beyond_the_bound_are_refused_not_dropped() -> None:
         RefusalKind.UNSUPPORTED_CAPABILITY,
         [_proposal_dict(f"Climb {n}", RollVisibility.SHOWN) for n in range(6)],
     )
+
+
+def test_a_malformed_proposal_stays_out_of_the_failure_and_the_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """CRD22 #206 behavior 6: routine logs carry no GameMaster-only content."""
+    marker = "gm-only-fixture-marker-7f3a"
+    proposal = _proposal_dict(marker, RollVisibility.SHOWN) | {marker: marker}
+    with caplog.at_level("DEBUG"), pytest.raises(AdjudicationPassError) as failed:
+        _adjudicate([proposal])
+    assert str(failed.value) == "Adjudication tool input failed schema validation"
+    assert caplog.records and marker not in caplog.text
+    assert "check_label" not in caplog.text
 
 
 def test_an_empty_proposal_list_is_a_non_mechanical_turn() -> None:

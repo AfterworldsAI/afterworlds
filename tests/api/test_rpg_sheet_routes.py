@@ -56,13 +56,48 @@ def test_other_stories_are_refused(client) -> None:  # type: ignore[no-untyped-d
     assert branching.status_code == 409
 
 
-def test_the_product_has_no_advancement_write(client) -> None:  # type: ignore[no-untyped-def]
-    """No level can be gained yet (``rpg_sheet.advancement_blockers``), so the
-    API offers a sheet read and an evidence-only repair and nothing else."""
+def test_the_player_gains_a_level_and_never_awards_experience(client) -> None:  # type: ignore[no-untyped-def]
+    """The sheet routes are a read, an evidence-only repair and a level gain.
+    Experience Points are the GameMaster's to award, in a delivered Turn: no
+    route writes them."""
     paths = client.get("/openapi.json").json()["paths"]
     sheet = {p: sorted(ops) for p, ops in paths.items() if "/rpg/sheet" in p}
     assert sheet == {
         "/api/stories/{story_id}/rpg/sheet": ["get"],
+        "/api/stories/{story_id}/rpg/sheet/advance": ["post"],
         "/api/stories/{story_id}/rpg/sheet/repair": ["post"],
     }
-    assert not [p for p in paths if "advanc" in p or "level" in p]
+    assert not [p for p in paths if "experience" in p or "award" in p]
+
+
+def test_the_advance_body_admits_a_class_and_a_method_only(client) -> None:  # type: ignore[no-untyped-def]
+    """No level, amount or Experience Points are accepted: the server decides
+    them. A die result is a whole number (checked against a stored request by
+    the service). A story with no character has nothing to advance."""
+    sid = _story(client)
+    base = {
+        "expected_sheet_revision": 1,
+        "class_record_key": "classes.fighter",
+        "method": "fixed",
+        "confirm": True,
+    }
+    for extra in (
+        {"level": 2},
+        {"experience_points": 300},
+        {"roll": "10"},
+        {"roll": True},
+        {"roll": 2.5},
+        {"hit_points": {"maximum": 99}},
+        {"method": "level_1"},
+        {"method": "average"},
+        {"confirm": "yes"},
+        {"expected_sheet_revision": "1"},
+        {"class_record_key": ""},
+    ):
+        resp = client.post(
+            f"/api/stories/{sid}/rpg/sheet/advance", json={**base, **extra}
+        )
+        assert resp.status_code == 422, extra
+        assert resp.json()["error_code"] == "validation_failed"
+    resp = client.post(f"/api/stories/{sid}/rpg/sheet/advance", json=base)
+    assert (resp.status_code, resp.json()["error_code"]) == (409, "setup_required")

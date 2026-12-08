@@ -534,6 +534,29 @@ class RollProposal(BaseModel):
         return () if value is None else value
 
 
+class ExperienceAwardProposal(BaseModel):
+    """The GameMaster's award of Experience Points to the Sojourner's
+    character (CRD Issue 15d). ``challenge``: a challenge overcome or an
+    adventure completed (``rules-glossary.md`` "Experience Points"), the
+    amount the GameMaster's judgment, added with the delivered Turn, once.
+    ``creatures``: the reward for defeating or neutralizing a creature, whose
+    value its stat block fixes (``monsters.md`` "Experience Points"), never
+    the GameMaster's amount; the bound package states no such value, so the
+    adjudication pass refuses it whatever amount it carries."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    basis: Literal["challenge", "creatures"]
+    amount: StrictInt | None = Field(default=None, ge=1)
+    reason: str = Field(min_length=1, max_length=400)
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        if self.basis == "challenge" and self.amount is None:
+            raise ValueError("a challenge award states its amount")
+        return self
+
+
 class AdjudicationProposalOutput(BaseModel):
     """Structured output from the RPG_ADJUDICATION model pass.
 
@@ -546,6 +569,9 @@ class AdjudicationProposalOutput(BaseModel):
 
     rolls: list[RollProposal]
     reasoning_note: str | None = None
+    #: CRD Issue 15d: Experience Points the GameMaster awards this Turn. Only
+    #: in a Turn that proposes no roll.
+    experience_award: ExperienceAwardProposal | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -1609,6 +1635,7 @@ __all__ = [
     "ActionResolutionEvent",
     "ActionResolutionSequence",
     "AdjudicationProposalOutput",
+    "ExperienceAwardProposal",
     "AdjustmentEventPayload",
     "ContestLinkage",
     "ContestParticipant",
