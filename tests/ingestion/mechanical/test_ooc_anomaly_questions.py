@@ -68,13 +68,12 @@ from tests.ingestion.mechanical.test_creature_reward_on_published_release import
 __all__ = ["g1_store", "gm", "play", "stack"]  # fixtures used by pytest
 
 # The delivered texts of the fixed replies.
-ERROR, HIDDEN, NO_AWARD, UNAVAILABLE, UNVERIFIED = (
+ERROR, HIDDEN, NO_AWARD, UNVERIFIED = (
     a.text
     for a in (
         ooc_outcomes.ERROR,
         ooc_outcomes.HIDDEN,
         ooc_outcomes.NO_AWARD,
-        ooc_outcomes.UNAVAILABLE,
         ooc_outcomes.UNVERIFIED,
     )
 )
@@ -420,16 +419,15 @@ def test_a_follow_up_guess_reaches_the_writer_with_no_outcome_status(
             assert status not in told, status
 
 
-def test_records_that_cannot_be_read_get_a_safe_reply_not_the_writer(
+def test_an_ordinary_question_never_reads_the_records(
     play: Stack, ask: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A broken check does not touch an ordinary question (a raised check is
+    a pipeline error: ``test_ooc_diagnostic_billing``)."""
+
     def broken(*_: Any) -> str:
         raise RuntimeError("store unavailable")
 
     monkeypatch.setattr(ooc_outcomes, "reply", broken)
     story = play.story(DiceHandling.AI_ROLLS)
-    reply, passes = ask(play, story, "[OOC] Why did I get only 25 XP?")
-    assert reply == UNAVAILABLE
-    code_owned(passes)
-    # An ordinary question never reads the records at all.
     assert "writer" in ask(play, story, "[OOC] How does XP work?")[1]

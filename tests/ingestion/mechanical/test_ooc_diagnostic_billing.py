@@ -17,7 +17,8 @@ credits or at zero balance; intended, inconclusive, ordinary and spoofed
 questions are charged, an unrelated error included; a repeat is its own
 waived Turn and one Turn settles once; at zero balance anything else is
 blocked before any provider call, and an admitted Turn that does anything
-else is not delivered and costs nothing; BYOK records no hosted cost.
+else is not delivered and costs nothing; a check that raises is a pipeline
+error, never delivered, charged or waived; BYOK records no hosted cost.
 """
 
 from __future__ import annotations
@@ -56,6 +57,7 @@ from afterworlds.entitlement.replay import rebuild_entitlement_state
 from afterworlds.entitlement.service import EntitlementService
 from afterworlds.models.enums import DiceHandling, OocVerdict
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
+from afterworlds.pipeline.rpg import ooc_outcomes
 from afterworlds.pipeline.rpg.ooc_outcomes import ERROR, UNVERIFIED
 from tests.ingestion.mechanical.sequence_stack import Stack, Story_, stack
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
@@ -421,6 +423,41 @@ def test_an_admitted_question_whose_error_is_gone_is_not_delivered(
     assert response.disposition is PipelineDisposition.PIPELINE_ERROR
     assert play.turns() == turns
     assert turn_events(play) == [] and balance(play) == 0
+
+
+@pytest.mark.parametrize("path", ["hosted", "zero", "byok"])
+def test_a_check_that_raises_is_a_pipeline_error_never_delivered_or_charged(
+    play: Stack, gm: GM, ooc: list[str], monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    """The real checker raises while reading the records. With credits on
+    the normal hosted route (and on BYOK) the Turn is a pipeline error with
+    the safe message: no completed diagnostic Turn, no deduction, no waiver.
+    At zero balance the failed read admits nothing: blocked before work."""
+    story = awards(play, gm)
+    account(play, "0" if path == "zero" else "50", byok=path == "byok")
+    ooc.append("ooc")
+
+    def broken(*_: Any) -> Any:
+        raise RuntimeError("records store went away")
+
+    monkeypatch.setattr(ooc_outcomes, "reply", broken)
+    turns = play.turns()
+    text = "[OOC] Why did I only get 25 XP?"
+    if path == "zero":
+        with pytest.raises(ApiErrorResponse) as blocked:
+            submit(play, story, text)
+        assert blocked.value.error.error_code is ApiErrorCode.ENTITLEMENT_BLOCKED
+    else:
+        REQUESTS.clear()
+        response = submit(play, story, text, byok_ready=path == "byok")
+        assert "writer" not in [r.pass_id.value for r in REQUESTS]
+        assert response.disposition is PipelineDisposition.PIPELINE_ERROR
+        assert response.pipeline_error_summary == ooc_outcomes.UNAVAILABLE
+        assert response.delivered_output is None and response.turn_id is None
+        assert response.settlement_warning is None
+    assert play.turns() == turns
+    assert turn_events(play) == []
+    assert balance(play) == (0 if path == "zero" else 50)
 
 
 def test_byok_records_no_hosted_cost_for_a_confirmed_error(

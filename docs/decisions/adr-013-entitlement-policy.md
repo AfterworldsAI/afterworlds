@@ -54,8 +54,9 @@ actual correction-only outcome; usage stays auditable.
   holds a correction (read by the server from the story's event log and sheet), the subscription is
   active and the only obstacle is `credits_exhausted`, `select_access_path` selects hosted with
   `correction_only`. The orchestrator then delivers the Turn only if it settles or defers that
-  correction; an out-of-character Turn, a story with nothing held, or any other outcome is a
-  pipeline error with nothing written or charged. No subscription, an inactive one, RPG resume,
+  correction; an out-of-character Turn (unless the next amendment's confirmed-error waiver also
+  admitted it), a story with nothing held, or any other outcome is a pipeline error with nothing
+  written or charged. No subscription, an inactive one, RPG resume,
   Branching begin and any Turn with a move keep the ordinary block.
 * Decision 4 is unchanged: runnable BYOK keeps precedence and records no hosted cost. A licensed
   BYOK with no usable credentials does not prevent the hosted correction Turn.
@@ -72,13 +73,17 @@ the correction again, so repeated deferrals are repeated waived Turns; no cap is
 OOC diagnostic billing policy") gives the policy as: "Owner: AW pays when the OOC check confirms an
 AW error. Ordinary OOC billing applies if intended or inconclusive." It also directs that when a
 verified error is identifiable by a bounded read-only server check before provider work, access is
-permitted for that diagnostic under normal entitlement authorization. The approving statement itself
-is not on #231 at the time of writing; this quotes the assignment, not the Owner.
+permitted for that diagnostic under normal entitlement authorization. This quotes the assignment, not
+the Owner; whether the approving statement itself is recorded on #231 was not checked when this was
+written.
 
 **The check.** An RPG out-of-character question about one unexpected outcome is answered by code from
 the story's records (`pipeline/rpg/ooc_outcomes`, no model). Its typed verdict (`OocVerdict`) is one
 of `public`, `hidden` (intended), `error` (the records contradict each other), `unverified`,
-`clarify`, `no_record` or `unavailable`. Only `error` is an Afterworlds error.
+`clarify` or `no_record`. Only `error` is an Afterworlds error. A check that raises while reading
+the records completes no diagnostic and has no verdict: the Turn is an existing `PIPELINE_ERROR`
+whose summary is the safe "couldn't check this story's records" message (never the exception text),
+with no Turn written, nothing delivered, deducted or waived, as for any failed pipeline.
 
 **Changes to Decisions 1 and 3, and to the held-correction amendment's "every other billable Turn".**
 
@@ -110,14 +115,20 @@ Safety) pass at Afterworlds' cost and charges the player nothing. Asking again i
 own check, so repeated questions about the same recorded error are repeated waived Turns; no cap is
 set.
 
-**Open product spending questions (not decided here).** Questions that cannot be verified before
-costly work keep ordinary billing and the ordinary block, pending a decision: (a) at zero balance, an
-anomaly question whose pre-check is `unverified`, `clarify` or `unavailable` is blocked (alternative:
-Afterworlds fronts the Turn and charges or waives by its outcome); (b) an ordinary OOC question about
-a suspected error that the check does not recognize is answered by the Writer and charged, since no
-code verdict exists (alternative: route such questions to the check or to support); (c) repeated
-waived questions about one recorded error are uncapped (alternatives: waive only the first Turn per
-story and error, or a per-story cap).
+**Billing settled by the stated policy and existing rules.** Earlier drafts listed these billing
+questions as open; each follows from the policy above and ADR-013 as it stands. Whether a suspected
+error the check does not recognize should instead be routed to the check or to support is a routing
+question, not decided here.
+
+* Intended or inconclusive (`public`, `hidden`, `unverified`, `clarify`, `no_record`) is ordinary
+  OOC billing and passes the normal access gates, so at zero balance such a question is blocked
+  before work like any other Turn.
+* An OOC question the check does not recognize has no code verdict; the OOC Writer answers it and it
+  is ordinary OOC billing (Decision 1).
+* Every delivered Turn whose own check confirms `error` is waived; repeats are their own waived Turns,
+  uncapped.
+* A check that raises is a failed pipeline (`PIPELINE_ERROR`), which is never billable: nothing is
+  charged or waived, at any balance. At zero balance the failed pre-check admits nothing.
 
 ## Architecture Notes — `MANUAL_CREDIT_ADJUSTMENT` and the Issue 13 / Issue 22 Boundary
 

@@ -37,7 +37,6 @@ class OocVerdict(StrEnum):
     UNVERIFIED = "unverified"
     CLARIFY = "clarify"
     NO_RECORD = "no_record"
-    UNAVAILABLE = "unavailable"
 
 
 # ---------------------------------------------------------------------------

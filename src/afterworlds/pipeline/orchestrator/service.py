@@ -4816,12 +4816,18 @@ class OrchestratorService:
                     code_reply = self._rpg_ooc_outcomes(
                         story_id, ctx.volatile_suffix.current_input
                     )
-                except Exception as exc:  # noqa: BLE001 -- never the Writer
+                except Exception:  # noqa: BLE001 -- never the Writer
+                    # No completed diagnostic: a pipeline error, so nothing is
+                    # delivered, charged or waived (ADR-013); the summary is
+                    # the safe message, never the exception text.
+                    logger.exception("rpg ooc anomaly check failed")
+                    from afterworlds.pipeline.rpg import ooc_outcomes  # noqa: PLC0415
+
                     return self._pipeline_error(
                         intent_result,
                         latency,
                         turn_start,
-                        f"rpg ooc anomaly check failed: {exc}",
+                        ooc_outcomes.UNAVAILABLE,
                         input_safety_result=input_safety,
                     )
         elif story_mode is StoryMode.WRITING and pre_writing_state is not None:

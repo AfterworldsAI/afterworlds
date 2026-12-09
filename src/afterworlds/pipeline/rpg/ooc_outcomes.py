@@ -39,7 +39,6 @@ the public rolls of the story's latest Turn that recorded one, judged by
 
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -56,8 +55,6 @@ from afterworlds.pipeline.rpg.roll_evidence import (
     RollEvidenceState,
     read_turn_roll_evidence,
 )
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -94,10 +91,11 @@ CLARIFY = Answer(
     "More than one recent result fits that. Which one do you mean? Tell me "
     "the number you saw and whether it hit or missed.",
 )
-UNAVAILABLE = Answer(
-    OocVerdict.UNAVAILABLE,
+#: Not a verdict: the safe message of the pipeline error a check that raised
+#: becomes (ADR-013: a failed pipeline is never delivered or charged).
+UNAVAILABLE = (
     "I couldn't check this story's records just now, so I can't verify that "
-    "result. Please ask again in a moment.",
+    "result. Please ask again in a moment."
 )
 NO_AWARD = Answer(
     OocVerdict.NO_RECORD,
@@ -572,13 +570,10 @@ def _roll_reply(evidence: RollEvidence) -> Answer:
 
 def answer(session: Session, story_id: UUID, text: str) -> Answer | None:
     """The verdict and fixed reply to *text*, or ``None`` when it is not an
-    anomaly question. A failure to read the records is :data:`UNAVAILABLE`,
-    never a guess and never the ordinary handler."""
+    anomaly question. A failure to read the records raises: the caller
+    makes it a pipeline error (:data:`UNAVAILABLE`), never a guess, a
+    delivered Turn or the ordinary handler."""
     question = anomaly(text)
     if question is None:
         return None
-    try:
-        return reply(session, story_id, question)
-    except Exception:  # noqa: BLE001 -- the Sojourner still gets a safe reply
-        logger.exception("rpg ooc anomaly check failed")
-        return UNAVAILABLE
+    return reply(session, story_id, question)
