@@ -42,6 +42,7 @@ the public rolls of the story's latest Turn that recorded one, judged by
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -58,6 +59,8 @@ from afterworlds.pipeline.rpg.roll_evidence import (
     RollEvidenceState,
     read_turn_roll_evidence,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
