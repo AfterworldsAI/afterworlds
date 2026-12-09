@@ -29,6 +29,9 @@ from afterworlds.pipeline.orchestrator.models import PipelineDisposition
 from afterworlds.pipeline.provider._models import ProviderCallRequest
 from afterworlds.pipeline.rpg.creature_rewards import REFUSAL
 from tests.ingestion.mechanical.sequence_stack import Stack, Story_, wire
+from tests.ingestion.mechanical.test_action_resolution_on_published_release import (
+    begin,
+)
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     _request_text,
 )
@@ -49,10 +52,26 @@ from tests.ingestion.mechanical.test_creature_reward_on_published_release import
     refused,
     sheet,
     stack,
+    thrown_dagger,
 )
 from tests.services.dnd5e_state.test_sheet_revision import LEVEL_1, fighter
 
 __all__ = ["_log", "g1_store", "gm", "play", "stack"]  # fixtures used by pytest
+
+
+def dagger_kill(stack: Stack, gm: GM, story: Story_, creature: UUID) -> None:
+    """On the character's turn, a shown thrown Dagger that drops *creature*
+    (2 Hit Points) to 0 (the club misses the higher Armor Classes)."""
+    gm.append([begin(story), thrown_dagger(stack, story, creature, "shown")])
+    result = stack.turn(story, "I throw my dagger.")
+    assert result.disposition is PipelineDisposition.DELIVERED, result
+    assert stack.hp(creature)[1] == 0
+
+
+def battle(
+    stack: Stack, gm: GM, mp: pytest.MonkeyPatch, story: Story_, b: UUID
+) -> None:
+    fight(stack, gm, mp, story, (b,), kill=dagger_kill)
 
 
 def solo(story: Story_, beast: UUID) -> dict[str, Any]:
@@ -74,7 +93,7 @@ def test_a_kill_pays_the_printed_value_at_each_challenge_rating(
 ) -> None:
     story = play.story(DiceHandling.AI_ROLLS)
     beast = play.creature(story, template=template, hp=2, name="Beast")
-    fight(play, gm, monkeypatch, story, (beast,))
+    battle(play, gm, monkeypatch, story, beast)
     before = sheet(play, story)
     gm.append(solo(story, beast))
     assert play.turn(story).disposition is PipelineDisposition.DELIVERED
@@ -116,7 +135,7 @@ def test_a_held_template_kill_pays_nothing(
     refused and nothing is written."""
     story = play.story(DiceHandling.AI_ROLLS)
     beast = play.creature(story, template=template, hp=2, name="Beast")
-    fight(play, gm, monkeypatch, story, (beast,))
+    battle(play, gm, monkeypatch, story, beast)
     assert play.hp(beast)[1] == 0
     why = "a defeat is not proved (template not reviewed)"
     refused(play, gm, story, solo(story, beast), caplog, why)
@@ -136,7 +155,7 @@ def test_a_kill_that_reaches_a_level_survives_retry_and_reload_and_advances(
     )
     gm.append(challenge(100))
     assert play.turn(story).disposition is PipelineDisposition.DELIVERED
-    fight(play, gm, monkeypatch, story, (dog,))
+    battle(play, gm, monkeypatch, story, dog)
     below = seam.read_sheet_view(play.factory, story.story_id)
     assert (below.experience_points, below.advancement_available) == (100, False)
     before = sheet(play, story)

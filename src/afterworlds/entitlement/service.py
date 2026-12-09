@@ -22,7 +22,6 @@ import json
 from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -58,6 +57,7 @@ from afterworlds.entitlement.payloads import (
     ManualCreditAdjustmentPayload,
     SubscriptionCreditGrantPayload,
     TopUpCreditGrantPayload,
+    WaiverReason,
 )
 from afterworlds.entitlement.policy import TurnCostPolicy
 from afterworlds.entitlement.time_utils import to_utc_naive
@@ -238,24 +238,36 @@ class EntitlementService:
         result: object,
         *,
         policy: TurnCostPolicy,
-        reason: Literal["sheet_correction_settled", "sheet_correction_deferred"],
+        reason: WaiverReason,
     ) -> EntitlementEvent:
         """Record that Afterworlds covers a delivered hosted Turn's provider
-        cost (CRD Issue 15d, Owner decision of 2026-12-08: a Turn that only
-        settled or deferred a held sheet correction). The caller establishes
-        the reason from the Turn's own correction event; this records the
-        cost ``policy`` computes and moves no balance. Idempotent per Turn;
-        a Turn already charged cannot be waived."""
+        cost (CRD Issue 15d, ADR-013): a ``DELIVERED`` Turn that only settled
+        or deferred a held sheet correction (Owner decision of 2026-12-08),
+        or an ``OOC_HANDLED`` Turn whose own OOC check confirmed an
+        Afterworlds error (#231). The caller establishes the reason from the
+        Turn's own server-owned record; this records the cost ``policy``
+        computes and moves no balance. Idempotent per Turn; a Turn already
+        charged cannot be waived."""
+        from afterworlds.models.enums import OocVerdict  # noqa: PLC0415
         from afterworlds.pipeline.orchestrator.models import (  # noqa: PLC0415
             OrchestrationResult,
             PipelineDisposition,
         )
 
-        if (
-            not isinstance(result, OrchestrationResult)
-            or result.disposition is not PipelineDisposition.DELIVERED
-            or result.turn_id is None
-        ):
+        if not isinstance(result, OrchestrationResult) or result.turn_id is None:
+            raise EntitlementSettlementError(
+                "only a delivered Turn with a turn_id can be waived"
+            )
+        if reason == "ooc_platform_error_confirmed":
+            if (
+                result.disposition is not PipelineDisposition.OOC_HANDLED
+                or result.ooc_verdict is not OocVerdict.ERROR
+            ):
+                raise EntitlementSettlementError(
+                    "only an OOC Turn whose check confirmed an error can be"
+                    " waived for it"
+                )
+        elif result.disposition is not PipelineDisposition.DELIVERED:
             raise EntitlementSettlementError(
                 "only a delivered Turn with a turn_id can be waived"
             )

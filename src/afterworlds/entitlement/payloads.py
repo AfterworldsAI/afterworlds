@@ -170,6 +170,13 @@ class ManualCreditAdjustmentPayload(BaseModel):
         return self
 
 
+WaiverReason = Literal[
+    "sheet_correction_settled",
+    "sheet_correction_deferred",
+    "ooc_platform_error_confirmed",
+]
+
+
 class HostedTurnCostWaivedPayload(BaseModel):
     """The provider cost Afterworlds covered for one hosted Turn, in credits
     as ``TurnCostPolicy`` computes them. Changes no balance."""
@@ -177,8 +184,9 @@ class HostedTurnCostWaivedPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     schema_version: Literal[1] = 1
     waived_credits: Decimal
-    #: Which ``rpg_sheet_corrections`` event the Turn wrote.
-    reason: Literal["sheet_correction_settled", "sheet_correction_deferred"]
+    #: Which ``rpg_sheet_corrections`` event the Turn wrote, or that the
+    #: Turn's own RPG OOC check confirmed an Afterworlds error (ADR-013).
+    reason: WaiverReason
 
     @field_validator("waived_credits")
     @classmethod

@@ -103,55 +103,41 @@ Self-healing actions are refused by the roster, not skipped:
 
 ## Boundaries (not decided here)
 
-* The reward trusts the delivered attack record. Defensive reactions and
-  contributors on the attack path (Parry, Redirect Attack, Deflect Missile,
-  Evasion and others) belong to the attack family's own guards and rows.
-* Party division and qualifying recipients: SRD 5.2.1 has no rule. The
-  competing policies and their source lines are in
-  `docs/architecture/issue-15d-srd-playability.md`, "Surfaced for the Owner".
-* Neutralization other than a kill (knockout, surrender, capture) remains
-  held.
+* The reward trusts the delivered death record, whoever caused it.
+  Defensive reactions and contributors on the attack path (Parry, Redirect
+  Attack, Deflect Missile, Evasion and others) belong to the attack
+  family's own guards and rows.
 * The held lifecycle creatures' deaths are themselves open rows in the
   damage family. These are the Zombie and Troll priority findings, and
-  Death Burst is not executed either. This branch does not touch the damage
+  Death Burst is not executed either. This family does not touch the damage
   path.
 
-## Handoff to `crd-15d/visible-creature-reward` (via Codex)
+## Integration into `crd-15d/encounter-xp-pool` (8 December 2026)
 
-When first checked, the branch had no commits ahead of this one. At handoff
-it had two: `2cd5eed4` and `188901c3`. Together they change
-`creature_rewards.py` (the `SceneSeen` stamp, with `_killed` now requiring
-`observed`), the orchestrator, `sequence`, `service` and `steps`, and add
-about 240 lines to `test_creature_reward_on_published_release.py`.
+This family (`crd-15d/solo-creature-xp` at `4dc13601`) was integrated into
+the encounter settlement, not merged as a git merge: the merge command was
+not available in that session, so each file was taken from `4dc13601`
+byte for byte and the overlaps were resolved by hand.
 
-What integration needs:
+* `creature_rewards.py`: this family's `REVIEWED_TEMPLATES` (259) and
+  `printed_experience_points` are kept. The proof around them is the
+  settlement's: party division and the Owner's decisions relayed in
+  `docs/architecture/issue-15d-srd-playability.md` ("Encounter
+  settlement"). There is no visibility predicate or character-only kill any
+  more; a defeat is any delivered record that set the creature dead within
+  its encounter, or a GameMaster-determined neutralization. Refusals inside
+  the module raise `Unproved`; the settlement logs one reason.
+* `crd-15d/visible-creature-reward` (the observed-kill stamp) is obsolete
+  under the Owner's decision that payment has no observation or
+  roll-visibility prerequisite, and is not merged.
+* `test_creature_reward_family_on_published_release.py`: each witness now
+  fights a tracked encounter (a club kill) and settles it. The CR spread,
+  the held-class kills and the Fighter 1 threshold path keep their
+  assertions.
+* `test_creature_reward_family.py`: unchanged except that the value check
+  raises `Unproved` instead of logging.
+* `admitted.txt` stays deleted (as at `adcc7184`); `admitted.py` prints the
+  list.
 
-* `creature_rewards.py`: their docstring bullet and imports sit near this
-  batch's docstring paragraph and the `REVIEWED_TEMPLATES` / helper edits.
-  Expect adjacent hunks and keep both.
-* `test_creature_reward_family_on_published_release.py` kills creatures in
-  stories with no scene. Under their rule, those kills are never stamped
-  `observed`. The CR-spread and threshold tests would then refuse unless
-  they adopt the observation branch's scene setup. The held-class tests
-  refuse either way, but on "template not reviewed" before the
-  observation check, so their logged reason is unchanged.
-
-The merge was not dry-run here, because `git merge-tree` was denied in this
-session.
-
-This batch changes only:
-
-* `src/afterworlds/pipeline/rpg/creature_rewards.py`. `REVIEWED_TEMPLATES`
-  is widened, and `printed_experience_points` is extracted from
-  `creature_reward`. A missing index now logs "authority not resolved".
-  `_killed` and `_defeats`, the visibility predicate included, are
-  unchanged.
-* tests: `tests/pipeline/rpg/test_creature_reward_family.py` and
-  `tests/ingestion/mechanical/test_creature_reward_family_on_published_release.py`
-  (both new). In `test_creature_reward_on_published_release.py`, only one
-  parameter changed: the held-template example moved from Ape to Zombie;
-* docs and evidence: `docs/architecture/issue-15d-srd-playability.md`,
-  `review-15d-m1/xp-advancement/EVIDENCE.md` and this directory.
-
-It does not change any view, route, the frontend, the Writer's text or the
-player-visible surface.
+The same 259/77 split gates a `neutralized` defeat, although most lifecycle
+holds concern a death.

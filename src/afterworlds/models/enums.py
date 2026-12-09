@@ -24,6 +24,22 @@ class IntentType(StrEnum):
     OOC = "ooc"
 
 
+class OocVerdict(StrEnum):
+    """What the RPG OOC anomaly check (``pipeline.rpg.ooc_outcomes``) proved
+    about the one outcome a question names (CRD Issue 15d, #231). Only
+    ``ERROR`` (the records contradict each other: an Afterworlds error) moves
+    the Turn's hosted cost to Afterworlds; every other verdict is ordinary
+    OOC billing."""
+
+    PUBLIC = "public"
+    HIDDEN = "hidden"
+    ERROR = "error"
+    UNVERIFIED = "unverified"
+    CLARIFY = "clarify"
+    NO_RECORD = "no_record"
+    UNAVAILABLE = "unavailable"
+
+
 # ---------------------------------------------------------------------------
 # Legacy persistence compatibility
 # ---------------------------------------------------------------------------

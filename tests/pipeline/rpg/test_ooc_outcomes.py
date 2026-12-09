@@ -11,7 +11,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
-from afterworlds.models.enums import ResolvedStepKind
+from afterworlds.models.enums import OocVerdict, ResolvedStepKind
 from afterworlds.models.rpg import ExperienceAwardProposal
 from afterworlds.pipeline.rpg import encounter_rewards
 from afterworlds.pipeline.rpg.ooc_outcomes import (
@@ -81,7 +81,8 @@ def test_public_rolls_answer_one_and_ask_which_when_several_fit(
     _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, values=(9,), dc=15)
     _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, values=(9,), dc=5)
     one = reply(session, story.story_id, Question("roll", 9, "failure"))
-    assert one.startswith("Your total of 9 against DC 15 failed.")
+    assert one.text.startswith("Your total of 9 against DC 15 failed.")
+    assert one.verdict is OocVerdict.PUBLIC
     assert reply(session, story.story_id, Question("roll", 9)) == CLARIFY
     assert reply(session, story.story_id, Question("roll", 4)) == UNVERIFIED
 

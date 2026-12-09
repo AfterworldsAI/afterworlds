@@ -11,12 +11,14 @@ and for a roll whether it hit or missed. Guesses are never read, so a right
 guess and a wrong one about the same outcome get byte-identical replies.
 
 :func:`reply` resolves that one outcome among the public outcomes and returns
-a fixed reply chosen by what the records prove:
+an :class:`Answer`: the typed :class:`OocVerdict` the records prove and its
+fixed reply:
 
 * public, explained from allowlisted facts only, saying what the check can
   and cannot prove;
 * a verified hidden cause: :data:`HIDDEN`, the same text for every outcome;
-* records that contradict each other: :data:`ERROR`;
+* records that contradict each other: :data:`ERROR`, an Afterworlds error
+  (the only verdict whose Turn Afterworlds pays for, ADR-013);
 * not proved either way: :data:`UNVERIFIED`, never called intended;
 * more than one public outcome fits: :data:`CLARIFY`.
 
@@ -47,6 +49,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from afterworlds.models.enums import OocVerdict
 from afterworlds.pipeline.rpg.roll_evidence import (
     EvidenceBasis,
     RollEvidence,
@@ -56,31 +59,50 @@ from afterworlds.pipeline.rpg.roll_evidence import (
 
 logger = logging.getLogger(__name__)
 
-HIDDEN = (
+
+@dataclass(frozen=True)
+class Answer:
+    """The check's verdict on one outcome and the fixed reply for it."""
+
+    verdict: OocVerdict
+    text: str
+
+
+def _public(text: str) -> Answer:
+    return Answer(OocVerdict.PUBLIC, text)
+
+
+HIDDEN = Answer(
+    OocVerdict.HIDDEN,
     "That result is intended, and this story's records agree with it. "
     "Explaining why would reveal story information your character doesn't "
-    "know, so I can't say more about it."
+    "know, so I can't say more about it.",
 )
-ERROR = (
+ERROR = Answer(
+    OocVerdict.ERROR,
     "This story's records for that result disagree with each other, so it "
     "looks like a platform error rather than something intended. Please "
-    "report it; I can't change the result from here."
+    "report it; I can't change the result from here.",
 )
-UNVERIFIED = (
+UNVERIFIED = Answer(
+    OocVerdict.UNVERIFIED,
     "I can't verify that result against this story's records, so I can't "
-    "say why it came out that way."
+    "say why it came out that way.",
 )
-CLARIFY = (
+CLARIFY = Answer(
+    OocVerdict.CLARIFY,
     "More than one recent result fits that. Which one do you mean? Tell me "
-    "the number you saw and whether it hit or missed."
+    "the number you saw and whether it hit or missed.",
 )
-UNAVAILABLE = (
+UNAVAILABLE = Answer(
+    OocVerdict.UNAVAILABLE,
     "I couldn't check this story's records just now, so I can't verify that "
-    "result. Please ask again in a moment."
+    "result. Please ask again in a moment.",
 )
-NO_AWARD = (
+NO_AWARD = Answer(
+    OocVerdict.NO_RECORD,
     "No Experience Point award is recorded in this story yet, so there is "
-    "nothing for me to check."
+    "nothing for me to check.",
 )
 _LIMIT = (
     " This confirms the arithmetic and the recorded result only: it doesn't "
@@ -149,8 +171,8 @@ def anomaly(text: str) -> Question | None:
     )
 
 
-def reply(session: Session, story_id: UUID, question: Question) -> str:
-    """The fixed reply for *question* (module docstring)."""
+def reply(session: Session, story_id: UUID, question: Question) -> Answer:
+    """The verdict and fixed reply for *question* (module docstring)."""
     if question.kind == "xp":
         return _xp(session, story_id, question.number)
     return _roll(session, story_id, question)
@@ -276,7 +298,7 @@ def _settlement_agrees(
     return (None if None in printed else True), shares
 
 
-def _cause(settlement: Any, agrees: bool | None, amount: int, public: str) -> str:
+def _cause(settlement: Any, agrees: bool | None, amount: int, public: str) -> Answer:
     """The reply a consistent settlement allows: explained only when the
     GameMaster judged every part of its cause known to the character and
     every amount was read again; secret only when judged so."""
@@ -286,21 +308,22 @@ def _cause(settlement: Any, agrees: bool | None, amount: int, public: str) -> st
     if disclosure == "hidden":
         return HIDDEN
     if disclosure == "known":
-        return public + _XP_LIMIT
+        return _public(public + _XP_LIMIT)
     return _unverified_cause(amount)
 
 
-def _unverified_cause(amount: int) -> str:
-    return (
+def _unverified_cause(amount: int) -> Answer:
+    return Answer(
+        OocVerdict.UNVERIFIED,
         f"Your {amount} Experience Points are recorded and match your sheet, "
         "but this story's records can't verify why the award came out that "
-        "way, so I can't explain it."
+        "way, so I can't explain it.",
     )
 
 
 def _award(
     session: Session, event: Any, previous: Any, settlements: dict[str, Any]
-) -> str:
+) -> Answer:
     """The reply for one ``awarded`` event (*previous*: the award before it)."""
     from afterworlds.persistence.orm.dnd5e_state import RpgCreatureRewardORM
 
@@ -324,7 +347,7 @@ def _award(
     ):
         return ERROR
     if p.get("basis") == "challenge" and "amount_from" not in p:
-        return (
+        return _public(
             f"Your {amount} Experience Points were the GameMaster's award for a "
             "challenge overcome. The rules leave the size of that award to the "
             "GameMaster, and the records match your sheet."
@@ -371,7 +394,7 @@ def _award(
     )
 
 
-def _unpaid(session: Session, settlement: Any, sheet_id: str) -> str:
+def _unpaid(session: Session, settlement: Any, sheet_id: str) -> Answer:
     """A settlement that gave the character nothing."""
     agrees, shares = _settlement_agrees(session, settlement, sheet_id)
     mine = [s for s in shares if s.sheet_id == sheet_id]
@@ -393,7 +416,7 @@ def _unpaid(session: Session, settlement: Any, sheet_id: str) -> str:
     )
 
 
-def _xp(session: Session, story_id: UUID, number: int | None) -> str:
+def _xp(session: Session, story_id: UUID, number: int | None) -> Answer:
     from afterworlds.persistence.crud.session_state import (
         get_rpg_session_state_by_story,
     )
@@ -494,7 +517,7 @@ def _fits(evidence: RollEvidence, question: Question) -> bool:
     return facts.outcome.endswith(question.outcome)
 
 
-def _roll(session: Session, story_id: UUID, question: Question) -> str:
+def _roll(session: Session, story_id: UUID, question: Question) -> Answer:
     # shortcut: only the latest Turn with a public roll is searched, the one
     # an ordinary "why did my 17 miss?" names; widen if players ask about
     # older Turns.
@@ -511,7 +534,7 @@ def _roll(session: Session, story_id: UUID, question: Question) -> str:
     return replies.pop() if len(replies) == 1 else CLARIFY
 
 
-def _roll_reply(evidence: RollEvidence) -> str:
+def _roll_reply(evidence: RollEvidence) -> Answer:
     if evidence.state is RollEvidenceState.INTENDED_HIDDEN:
         return HIDDEN
     if evidence.state is RollEvidenceState.CONFIRMED_INCONSISTENCY:
@@ -521,25 +544,25 @@ def _roll_reply(evidence: RollEvidence) -> str:
         return UNVERIFIED
     result = _WORDS.get(facts.outcome, "came out as recorded")
     if evidence.basis is EvidenceBasis.NO_TARGET:
-        return (
+        return _public(
             "That roll had no target number to beat, so it has no pass or "
             "fail; the records match it." + _LIMIT
         )
     if evidence.basis is EvidenceBasis.NATURAL_FACE:
-        return (
+        return _public(
             f"That roll {result} on the die's natural face, which the rules "
             "decide whatever the total; the records match it." + _LIMIT
         )
     if facts.total is None:  # a roll the GameMaster made and showed you
         target = f" against DC {facts.dc}" if facts.dc is not None else ""
-        return f"That roll {result}{target}; the records match it." + _LIMIT
+        return _public(f"That roll {result}{target}; the records match it." + _LIMIT)
     if facts.dc is not None:
-        return (
+        return _public(
             f"Your total of {facts.total} against DC {facts.dc} {result}. Your "
             f"dice and the modifiers you were shown make {facts.total}, and "
             f"that total against DC {facts.dc} gives this result." + _LIMIT
         )
-    return (
+    return _public(
         f"Your attack total of {facts.total} {result} against the target's "
         f"Armor Class. Your dice and the modifiers you were shown make "
         f"{facts.total}, and the recorded result follows from that total "
@@ -547,10 +570,10 @@ def _roll_reply(evidence: RollEvidence) -> str:
     )
 
 
-def answer(session: Session, story_id: UUID, text: str) -> str | None:
-    """The fixed reply to *text*, or ``None`` when it is not an anomaly
-    question. A failure to read the records is :data:`UNAVAILABLE`, never a
-    guess and never the ordinary handler."""
+def answer(session: Session, story_id: UUID, text: str) -> Answer | None:
+    """The verdict and fixed reply to *text*, or ``None`` when it is not an
+    anomaly question. A failure to read the records is :data:`UNAVAILABLE`,
+    never a guess and never the ordinary handler."""
     question = anomaly(text)
     if question is None:
         return None

@@ -466,6 +466,70 @@ Not exercised:
 Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
 frontend checks, Graphify (refresh denied in this session).
 
+## Merge of `crd-15d/c16-advancement-check` and the reviewed family (8 December 2026)
+
+**Merge.** Merge `e5f08f6` has two parents: `1d3b8e90` and `789ca9bb`. The
+only commit unique to the incoming branch was `06d2179f`, which said "does
+not yet pay". The paying text was kept in three places: the `caller.py`
+tool description, the `models/rpg.py` docstring, and prompt v27 (already
+merged). This file keeps both evidence sets. Before any further edit, the
+focused set ran on `e5f08f6`: the published-release reward and XP files,
+the award turn, sheet advancement, migrations 0057/0058 and the
+adjudication service gave **116 passed**. `afterworlds.__file__` was this
+checkout's `src`, and the Alembic chain is single to `0058`.
+
+**Family.** `creature_rewards.REVIEWED_TEMPLATES` widens from the Wolf to
+259 of the 336 C16 profiles. The other 77 are held. The first commit,
+`60eb7764`, admitted 260. A follow-up screen of always-on defensive traits
+then held the Invisible Stalker: the attack path reads only recorded
+conditions. The same commit moved the end-to-end additions into their own
+file. The source review, the
+classes and the borderline names are in
+`review-15d-m1/creature-xp-family/FAMILY.md`. `printed_experience_points`
+was extracted from the reader so the family test can call it. The
+visibility predicate (`_killed`, `_defeats`) is unchanged.
+
+| Check | Result |
+|---|---|
+| `test_creature_reward_family.py`, final: pin, held reasons, 259 admitted blocks, each paying on the bound index, sub-heading pin, negative control, missing fact | 267 passed (earlier runs caught two test-side faults, both fixed: a "Lesser Restoration" false positive and the caplog level) |
+| `test_creature_reward_on_published_release.py` (the Wolf tests, Zombie as the held example) plus `test_creature_reward_family_on_published_release.py` (Rat 10, Giant Rat 25, Ogre 450, T-rex 3,900; one real kill per held trait class refused, Invisible Stalker included; the Fighter 1 threshold path) | in the run below |
+| Final: those three files with the published-release XP file, award turn, sheet advancement, migrations 0057/0058, the initiative and creature rosters, `tests/api/test_pipeline_wiring.py` | 391 passed |
+| `tests/pipeline/rpg` as a whole, on `60eb7764` (260 admitted; before the Stalker hold) | 1826 passed. Not re-run on the final head: the final head changes only the family file (re-run above) and one module entry |
+| `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` (final) | clean, clean, no issues |
+
+The threshold path ran on the production orchestrator with the published
+C16 store:
+
+1. A Fighter 1 already has a delivered challenge award of 100.
+2. A shown thrown Dagger kills a Death Dog (CR 1). The view then shows 100
+   XP and no advancement.
+3. The creature award's Writer fails once. Nothing is written: no sheet
+   change and no reward row.
+4. The retry pays 200 once, for a total of exactly 300.
+5. A fresh engine on the same store refuses a repeat claim in the fixed
+   text. The sheet view
+   shows level 1, 300 XP, `reached_level` 2 and `advancement_available`.
+6. `api.rpg_sheet.run_sheet_advance` gains Fighter 2.
+7. The log reads `challenge`, `creatures`, `advanced`, and there is one
+   reward row.
+
+Environment: as above, with `-o pythonpath`; rtk-summarised.
+
+Not exercised:
+
+* A creature on a real pre-C16 binding. The test store publishes C16 only.
+  Missing authority is witnessed at the reader with the authority read
+  stubbed to return no fact.
+* A party or a true two-character story. Division is held; the competing
+  policies are under "Surfaced for the Owner".
+* Melee kills of non-Wolf templates (the CR spread used thrown Daggers),
+  and `player_rolls` for non-Wolf templates.
+* An HTTP-route witness of the award. The advance ran through the API seam
+  function, not over HTTP.
+
+Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
+frontend checks, Graphify (refresh denied in this session).
+
 ## Encounter settlement, #231 policy B (`crd-15d/encounter-xp-pool`, 8 December 2026)
 
 **Authority.** This slice's assignment of 8 December 2026 states that #231
@@ -550,3 +614,123 @@ between its encounter's start and end.
 Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
 frontend checks, Graphify (refresh denied in this session), CI, Codex
 review. Local commits only: no push, PR or merge.
+
+## Integration: the reviewed family and the Owner's settlement decisions (`crd-15d/encounter-xp-pool`, 8 December 2026)
+
+**Authority.** The integration assignment of 8 December 2026 relays the
+Owner's decisions on #231 policy B (quoted in the architecture doc,
+"Encounter settlement"). It is not on #231 or PR #244 at the time of
+writing; record it there before relying on it as an Owner Decision. The
+visibility-stamp branch (`crd-15d/visible-creature-reward`) is obsolete
+under it and is not merged.
+
+**Family.** `crd-15d/solo-creature-xp` at `4dc13601` (259 admitted, 77
+held) was taken file by file, byte for byte (blob hashes checked), because
+`git merge` was not available in this session. Overlaps were resolved by
+hand: see `review-15d-m1/creature-xp-family/FAMILY.md`, "Integration".
+
+**What changed in behaviour.**
+
+* The claim names every defeated creature (`killed` or `neutralized`, with
+  a rationale) and every helper (with a contribution). Prompt v29.
+* A kill is any delivered record that set the creature dead, by any actor
+  and at any visibility, delivered within the encounter's Turns. The
+  character-only and not-hidden conditions are gone.
+* A `neutralized` creature must be alive; the GameMaster determines the
+  rest.
+* A companion (an open association) is refused as a defeated creature. A
+  dead creature helper must have died within the encounter, and not to the
+  character's own weapon.
+* Any ended, unsettled encounter can be settled, newest first, so an older
+  one is not stranded.
+* The Writer is told only the character's own amount and total; nothing
+  when the share is 0. The `awarded` event no longer carries the
+  encounter, pool or helper count; it carries `settlement_id`.
+* The private record is the settlement row's `payload` (below). No
+  migration.
+
+### Private settlement record (for the out-of-character reviewer)
+
+A separate worker can verify each settlement after the fact. Nothing here
+reaches the player: the only player-facing trace is the character's own
+amount and total (the Writer's one sentence, and the sheet).
+
+**Durable references.** `rpg_xp_settlements.settlement_id` is the
+reference. It is reachable three ways:
+
+* from the delivered Turn: `rpg_xp_settlements.turn_id` (unique);
+* from the character's sheet event: the `awarded` row in
+  `rpg_sheet_advancements` carries `settlement_id` in its payload, and the
+  character's `rpg_xp_shares` row names that event's `event_id`;
+* from a creature: `rpg_xp_settlement_creatures.creature_id` (primary key)
+  names its `settlement_id`.
+
+The rows are written once, in the Turn's transaction, and only ever
+inserted by `services/rpg_sheet._settle`. That is a convention: migration
+`0059` adds no update or delete trigger (unlike the roll audit). Its
+downgrade refuses while a settlement exists; terminal disposal removes
+them with the story.
+
+**`rpg_xp_settlements` columns.** `story_id`, `encounter_id`, `turn_id`,
+`pool`, `helpers` (the count), `share`, `recorded_at` and `payload`.
+
+**`payload` (schema 1).** Every field is deterministic, which is what lets
+delivery compare it to the priced settlement.
+
+| Field | Meaning | Checked by code? |
+|---|---|---|
+| `schema` | `1` | — |
+| `decided` | `"gamemaster"` | — |
+| `reason` | the GameMaster's reason for the award | no (GameMaster's words) |
+| `character_sheet_id` | the story's character | yes |
+| `encounter.encounter_id` | the settled encounter | yes: ended, unsettled, newest in which the claim proves |
+| `encounter.start_turn_id`, `end_turn_id` | the Turns that logged its `start_encounter` and `end_encounter` | yes |
+| `encounter.start_edge_sequence`, `end_edge_sequence` | those edges' per-story `rpg_turn_edges.sequence` | yes |
+| `encounter.roster` | every combatant in its start and join orders, leavers included | yes |
+| `defeated[]` | `kind`, `subject_id`, `outcome` (`killed` / `neutralized`), `rationale` (the GameMaster's), `template`, `experience_points` (printed), `evidence` | see below |
+| `defeated[].evidence.records[]` | each delivered record that set it dead: `source` (`rpg_roll_audit` with `audit_sequence`, or `action_resolution_events` with `sequence_id` and `event_id`), `turn_ids` (the delivering Turns), `operation`, `actor` (the acting subject when the record names one, such as a creature attack's attacker; otherwise null, and a `weapon_attack` is always the character's), `target`, `visibility`, `digest` | yes: dead now, at least one record, every record within the window, digest unchanged. Empty for `neutralized` |
+| `defeated[].evidence.template_digest`, `projection_uuid`, `override_set_uuid` | the binding the printed value was read under | yes |
+| `helpers[]` | `kind`, `subject_id`, `contribution` (the GameMaster's), `companion` (an open association with the story's character or party), `dead` | partly: on the roster, named once, not a defeated creature; a dead creature helper died within the window and not to the character's `weapon_attack` |
+| `unnamed[]` | combatants on the roster the GameMaster named neither defeated nor helper | — (for completeness review) |
+| `pool`, `divisor`, `share`, `remainder` | sum of printed values; number of helpers; `pool // divisor`; what rounding dropped | yes |
+
+**What the reviewer is there to judge (code does not).** Whether each
+helper materially helped (`contribution`). Whether each `neutralized`
+creature's threat was genuinely ended under the SRD (`rationale`; code
+checks only that it is alive). Whether each `killed` creature was a foe:
+code refuses only an associated companion. Whether the lists are complete:
+`unnamed` shows who was left out, and an unnamed defeat can never be paid
+later. Whether the `reason` matches the story.
+
+**Per-creature and per-recipient rows.** `rpg_xp_settlement_creatures`
+holds `experience_points` and `evidence`: the `defeated[].evidence` above
+plus `template` and `outcome`. `rpg_xp_shares` has one row per helper, with
+exactly one of `sheet_id` / `creature_id`, its `experience_points`, and
+`event_id` for the character's `awarded` event (null for a creature, and
+for a character share of 0). A companion's share is durable there by its
+identity; nothing reads it to change its stat block.
+
+### Runs (this integration, final tree)
+
+| Check | Result |
+|---|---|
+| `test_creature_reward_on_published_release.py` (rewritten: settlement, hidden and companion kills, neutralization, older encounter, companion target, dead roster entries, private record, Writer leak checks) | 22 passed, 1 failed (a roster fixture lacking `recorded_at`); after the fix that test passed alone |
+| `test_creature_reward_family_on_published_release.py` (ported to encounters; thrown-Dagger kills, since the club misses the Shield Guardian and the Invisible Stalker) | 10 passed (an earlier club-kill run gave the same 8 and 2 misses) |
+| Award turn, published-release XP, migration 0059, sunlight at entry, bounded checks (with the earlier family run) | 227 passed |
+| `test_creature_reward_family.py` | 267 passed |
+| `tests/pipeline/rpg`, the award turn, migration 0059, `tests/operations` | 1867 passed, 6 failed (`test_compaction.py`: a child Python process imports the other checkout; not verified here) |
+| `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` | clean, clean, no issues |
+
+Environment: the shared Python 3.12 with `-o pythonpath="src ."`. The family
+unit test uses `creature_rewards.Unproved`, which exists only in this
+checkout, so the worktree's code was imported.
+
+Not exercised: a live model filling the v29 claim; a companion that joins
+mid-fight named end to end (the `join` roster is unit-tested on an edge
+log); a creature killed by a spell or another path that writes no death
+record (refused by construction); an HTTP-route witness of the settlement.
+
+Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
+frontend checks, `tests/services/dnd5e_state` and `tests/persistence` as a
+whole, Graphify (refresh needed approval this session), CI, Codex review.
+Local commit only: no push, PR or merge.
