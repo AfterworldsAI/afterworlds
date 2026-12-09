@@ -562,6 +562,27 @@ def _make_rpg_reward_reader(
     return _read
 
 
+def _make_rpg_ooc_outcomes(
+    session_factory: sessionmaker[Session],
+) -> Callable[[UUID, str], str | None]:
+    """The code-owned reply to an RPG OOC anomaly question, or ``None`` for
+    any other question (CRD Issue 15d). Reads only: rolled back, never
+    committed; no session is opened for an ordinary question."""
+    from afterworlds.pipeline.rpg import ooc_outcomes
+
+    def _read(story_id: UUID, text: str) -> str | None:
+        if ooc_outcomes.anomaly(text) is None:
+            return None
+        session = session_factory()
+        try:
+            return ooc_outcomes.answer(session, story_id, text)
+        finally:
+            session.rollback()
+            session.close()
+
+    return _read
+
+
 def _make_rpg_aura_loader(
     session_factory: sessionmaker[Session],
 ) -> Callable[[UUID], list[TurnCharacter]]:
@@ -866,6 +887,7 @@ def build_pipeline(
         rpg_sequence_service=rpg_sequences,
         rpg_turn_hold=RpgTurnHold(session_factory, _utc_now),
         rpg_correction_loader=_make_rpg_correction_loader(session_factory),
+        rpg_ooc_outcomes=_make_rpg_ooc_outcomes(session_factory),
         rpg_session_resolver=_make_rpg_session_resolver(session_factory),
         branching_session_resolver=_make_branching_session_resolver(session_factory),
         # CRD Issue 21 Prerequisite A (ADR-016b): the owning Branching pass

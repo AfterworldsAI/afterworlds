@@ -30,6 +30,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StrictBool,
     StrictInt,
     field_validator,
     model_validator,
@@ -534,6 +535,20 @@ class RollProposal(BaseModel):
         return () if value is None else value
 
 
+class CharacterKnowledge(BaseModel):
+    """The GameMaster's judgment whether the Sojourner's character knows of a
+    defeat or a helper's part in it, with ``anchor``: where in the story it
+    was learned, or why it is still secret. Nothing seen or unseen at
+    Initiative settles it. Private; it decides only how an out-of-character
+    question about the award is answered (``encounter_rewards``
+    "Disclosure")."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    known: StrictBool
+    anchor: str = Field(min_length=1, max_length=400)
+
+
 class EncounterHelper(BaseModel):
     """A party member the GameMaster determined materially helped win an
     encounter (#231 policy B): the character or a creature (a companion, or
@@ -545,6 +560,7 @@ class EncounterHelper(BaseModel):
     kind: Literal["character", "creature"]
     subject_id: UUID
     contribution: str = Field(min_length=1, max_length=400)
+    knowledge: CharacterKnowledge | None = None
 
 
 class EncounterDefeat(BaseModel):
@@ -564,6 +580,7 @@ class EncounterDefeat(BaseModel):
     outcome: Literal["killed", "neutralized"]
     rationale: str = Field(min_length=1, max_length=400)
     renewed: str | None = Field(default=None, min_length=1, max_length=400)
+    knowledge: CharacterKnowledge | None = None
 
 
 class ExperienceAwardProposal(BaseModel):

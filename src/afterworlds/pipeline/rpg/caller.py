@@ -54,6 +54,17 @@ _SUNLIGHT_CALL_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 _LIGHT = ["bright", "dim", "darkness", "magical_darkness", "heavily_obscured"]
+#: The GameMaster's judgment whether the character knows of a defeat or a
+#: helper's part (``models.rpg.CharacterKnowledge``).
+_KNOWLEDGE = {
+    "type": "object",
+    "properties": {
+        "known": {"type": "boolean"},
+        "anchor": {"type": "string", "minLength": 1, "maxLength": 400},
+    },
+    "required": ["known", "anchor"],
+    "additionalProperties": False,
+}
 _CREATURE_ATTACK_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -780,6 +791,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "minLength": 1,
                                             "maxLength": 400,
                                         },
+                                        "knowledge": _KNOWLEDGE,
                                     },
                                     "required": ["kind", "subject_id", "contribution"],
                                     "additionalProperties": False,
@@ -810,6 +822,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "minLength": 1,
                                             "maxLength": 400,
                                         },
+                                        "knowledge": _KNOWLEDGE,
                                     },
                                     "required": [
                                         "kind",
@@ -846,7 +859,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " since); and in helpers every party member"
                     " (the character, a companion or another ally) who"
                     " materially helped, support included, with their"
-                    " contribution. Both rationales are private. The engine"
+                    " contribution. Both rationales are private. Optionally,"
+                    " on each defeat and each helper but the character,"
+                    " knowledge: whether the character knows of it, anchored"
+                    " in the story (otherwise it is unknown). The engine"
                     " finds the ended encounter they fought in, pools the"
                     " creatures' stat-block values, divides them equally among"
                     " the helpers, rounded down, once per encounter and once"

@@ -33,6 +33,20 @@ player.
 
 Every refusal is :data:`creature_rewards.REFUSAL`, naming no creature; the
 reason is logged for the operator only.
+
+**Disclosure** (CRD Issue 15d, anomaly questions). Whether the character
+knows the settlement's material cause (who was defeated, who helped) is
+recorded with it as ``disclosure``, so an out-of-character question about the
+award is answered without guessing. Nothing seen or unseen at Initiative
+proves it: what was secret when it happened may since have been revealed,
+and the reverse. It is read only from the GameMaster's explicit
+``knowledge`` judgment on each defeat and on each helper other than the
+character, anchored in the story:
+
+* ``hidden``: the GameMaster judged at least one of them unknown to the
+  character;
+* ``known``: every one of them is judged known;
+* ``unknown``: any other case (a judgment left out). Never read as either.
 """
 
 from __future__ import annotations
@@ -47,13 +61,14 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from afterworlds.models.rpg import ExperienceAwardProposal
+from afterworlds.models.rpg import CharacterKnowledge, ExperienceAwardProposal
 from afterworlds.pipeline.rpg import creature_rewards
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 
 logger = logging.getLogger(__name__)
 
 Recipient = tuple[Literal["character", "creature"], UUID]
+Disclosure = Literal["known", "hidden", "unknown"]
 
 
 @dataclass(frozen=True)
@@ -280,6 +295,7 @@ def _settle_in(
                 "contribution": helper.contribution,
                 "companion": helper.subject_id in companions,
                 "dead": dead,
+                "knowledge": _knowledge(helper.knowledge),
             }
         )
     ordered = tuple(sorted(((h.kind, h.subject_id) for h in claim.helpers), key=_key))
@@ -288,7 +304,7 @@ def _settle_in(
     named = {(h.kind, h.subject_id) for h in claim.helpers} | {
         (d.kind, d.subject_id) for d in claim.defeated
     }
-    rationale = {d.subject_id: d.rationale for d in claim.defeated}
+    by_id = {d.subject_id: d for d in claim.defeated}
     record = {
         "schema": 1,
         "decided": "gamemaster",
@@ -311,7 +327,8 @@ def _settle_in(
                 "subject_id": str(r.creature_id),
                 "outcome": r.outcome,
                 "occurrence": r.occurrence,
-                "rationale": rationale[r.creature_id],
+                "rationale": by_id[r.creature_id].rationale,
+                "knowledge": _knowledge(by_id[r.creature_id].knowledge),
                 "template": r.template,
                 "experience_points": r.experience_points,
                 "evidence": r.evidence,
@@ -327,6 +344,7 @@ def _settle_in(
         "divisor": len(ordered),
         "share": share,
         "remainder": pool - share * len(ordered),
+        "disclosure": disclosure(claim),
     }
     return EncounterSettlement(
         encounter_id=encounter.encounter_id,
@@ -339,8 +357,24 @@ def _settle_in(
     )
 
 
+def _knowledge(knowledge: CharacterKnowledge | None) -> dict[str, Any] | None:
+    return None if knowledge is None else knowledge.model_dump()
+
+
 def _key(recipient: Recipient) -> tuple[str, str]:
     return recipient[0], str(recipient[1])
+
+
+def disclosure(claim: ExperienceAwardProposal) -> Disclosure:
+    """Whether the character knows the settlement's cause, from the
+    GameMaster's ``knowledge`` judgments only (module docstring). The
+    character's own help is its own to know."""
+    judged = [d.knowledge for d in claim.defeated] + [
+        h.knowledge for h in claim.helpers if h.kind != "character"
+    ]
+    if any(k is not None and not k.known for k in judged):
+        return "hidden"
+    return "known" if all(k is not None for k in judged) else "unknown"
 
 
 def encounter_settlement(

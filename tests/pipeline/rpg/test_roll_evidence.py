@@ -1,0 +1,670 @@
+"""The historical roll evidence reader (CRD Issue 15d, #231).
+
+Rows are written as production writes them: the ledger event through its own
+model, the delivered audit row through ``sequence.audit_rows``. Foreign keys
+are not enforced (plain SQLite engine): the reader reads evidence rows only.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import pkgutil
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+import afterworlds.persistence.orm as orm_pkg
+from afterworlds.models.enums import (
+    DiceSelectionRule,
+    ModifierVisibility,
+    ResolvedStepKind,
+    RollPurpose,
+    RollSubmissionSource,
+)
+from afterworlds.models.rpg import (
+    ActionResolutionEvent,
+    ContestLinkage,
+    DiceResult,
+    NaturalOutcome,
+    RollInstructionSnapshot,
+    RollModifierComponent,
+    RollTerm,
+    SubjectRef,
+)
+from afterworlds.persistence.orm.base import Base
+from afterworlds.persistence.orm.rpg import (
+    ActionResolutionEventORM,
+    ActionResolutionSequenceORM,
+    RpgRollAuditORM,
+)
+from afterworlds.pipeline.rpg import dice
+from afterworlds.pipeline.rpg.roll_evidence import (
+    EvidenceBasis,
+    RollEvidenceState,
+    read_turn_roll_evidence,
+)
+from afterworlds.pipeline.rpg.sequence import _roll_payload, audit_rows
+from afterworlds.pipeline.rpg.steps import AcceptedRoll
+
+for _m in pkgutil.iter_modules(orm_pkg.__path__):
+    importlib.import_module(f"{orm_pkg.__name__}.{_m.name}")
+
+_NOW = datetime(2026, 12, 8, tzinfo=UTC)
+_HIDDEN_LABEL = "Cursed ground (secret)"
+
+
+@pytest.fixture()
+def session() -> Iterator[Session]:
+    engine = sa.create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        yield s
+    engine.dispose()
+
+
+class _Story:
+    def __init__(self) -> None:
+        self.story_id = uuid4()
+        self.session_id = uuid4()
+        self.character_id = uuid4()
+        self.turn_id = uuid4()
+
+
+def _mod(value: int, *, hidden: bool = False) -> RollModifierComponent:
+    return RollModifierComponent(
+        modifier_id=uuid4(),
+        label=_HIDDEN_LABEL if hidden else "Dexterity",
+        value=value,
+        visibility=(
+            ModifierVisibility.HIDDEN if hidden else ModifierVisibility.PLAYER_VISIBLE
+        ),
+        source_kind="test",
+    )
+
+
+def _write(
+    s: Session,
+    story: _Story,
+    *,
+    kind: ResolvedStepKind = ResolvedStepKind.AI_ROLL,
+    values: tuple[int, ...] | None = (12,),
+    aggregate: int | None = None,
+    count: int = 1,
+    rule: DiceSelectionRule = DiceSelectionRule.SUM_ALL,
+    keep: int | None = None,
+    mods: tuple[RollModifierComponent, ...] = (),
+    dc: int | None = 15,
+    purpose: RollPurpose = RollPurpose.SKILL_CHECK,
+    naturals: tuple[NaturalOutcome, ...] = (),
+    total_delta: int = 0,
+    outcome: str | None = None,
+    contest: ContestLinkage | None = None,
+    status: str = "completed",
+    delivered_through: int | None = None,
+    event_story: UUID | None = None,
+    audit_edit: dict[str, Any] | None = None,
+    write_event: bool = True,
+    corrupt_payload: bool = False,
+) -> None:
+    """One delivered roll: a sequence row, its ledger event and the audit row
+    production derives from that event."""
+    sequence_id, step_id = uuid4(), uuid4()
+    term = RollTerm(
+        term_id=uuid4(),
+        count=count,
+        sides=20,
+        selection_rule=rule,
+        keep_count=keep,
+    )
+    snapshot = RollInstructionSnapshot(
+        instruction_id=uuid4(),
+        instruction_revision=1,
+        purpose=purpose,
+        terms=(term,),
+        modifier_components=mods,
+        display_expression=f"{count}d20",
+        display_label="Stealth",
+        dc=dc,
+        source_rule_refs=(),
+        sequence_id=sequence_id,
+        step_id=step_id,
+        roller=SubjectRef(kind="character", subject_id=story.character_id),
+        operation_index=0,
+        die_index=0,
+        natural_outcomes=naturals,
+        contest=contest,
+    )
+    # The payload is production's own (``sequence._roll_payload``), so the
+    # reader is checked against the arithmetic delivery actually records.
+    player = kind is ResolvedStepKind.PLAYER_ROLL
+    if aggregate is not None:
+        accepted = AcceptedRoll(
+            snapshot,
+            DiceResult(expression=f"{count}d20", raw_rolls=(), chosen=aggregate),
+            kind,
+            pending_roll_request_id=uuid4(),
+            reported_aggregate=aggregate,
+            source=RollSubmissionSource.PHYSICAL_SELF_REPORT.value,
+        )
+    else:
+        assert values is not None
+        chosen = dice.derive(snapshot, {term.term_id: values})[
+            0
+        ].contribution_applied_subtotal
+        result = DiceResult(expression=f"{count}d20", raw_rolls=values, chosen=chosen)
+        accepted = (
+            AcceptedRoll(
+                snapshot,
+                result,
+                kind,
+                pending_roll_request_id=uuid4(),
+                raw_values={str(term.term_id): list(values)},
+                source=RollSubmissionSource.INLINE_UI.value,
+            )
+            if player
+            else AcceptedRoll(snapshot, result, kind)
+        )
+    payload = _roll_payload(accepted, gm_cheating=False)
+    tamper: dict[str, Any] = {}
+    if total_delta:
+        tamper["total"] = payload.total + total_delta
+    if outcome is not None:
+        tamper["outcome"] = outcome
+    payload = payload.model_copy(update=tamper)
+    event = ActionResolutionEvent(
+        event_id=uuid4(),
+        sequence_id=sequence_id,
+        step_id=step_id,
+        story_id=story.story_id,
+        session_id=story.session_id,
+        character_id=story.character_id,
+        event_order=1,
+        kind=kind,
+        mechanical_provenance="{}",
+        provisional_effects_json="[]",
+        created_at=_NOW,
+        payload=payload,
+    )
+    s.add(
+        ActionResolutionSequenceORM(
+            sequence_id=str(sequence_id),
+            story_id=str(story.story_id),
+            session_id=str(story.session_id),
+            node_id=str(uuid4()),
+            character_id=str(story.character_id),
+            originating_turn_id=str(story.turn_id),
+            status=status,
+            current_interaction_kind="none",
+            plan_json="{}",
+            reads_json="{}",
+            records_json="[]",
+            unattached_json="[]",
+            resolved_steps_json="[]",
+            projected_state_json="{}",
+            provisional_effects_json="[]",
+            revision=1,
+            delivered_through=delivered_through,
+            created_at=_NOW.isoformat(),
+            updated_at=_NOW.isoformat(),
+        )
+    )
+    if write_event:
+        s.add(
+            ActionResolutionEventORM(
+                event_id=str(event.event_id),
+                sequence_id=str(sequence_id),
+                step_id=str(step_id),
+                story_id=str(event_story or story.story_id),
+                session_id=str(story.session_id),
+                character_id=str(story.character_id),
+                event_order=1,
+                kind=kind.value,
+                mechanical_provenance="{}",
+                provisional_effects_json="[]",
+                created_at=_NOW.isoformat(),
+                payload_json=(
+                    "{not json" if corrupt_payload else payload.model_dump_json()
+                ),
+            )
+        )
+    (row,) = audit_rows((event,), story.turn_id)
+    for column, value in (audit_edit or {}).items():
+        setattr(row, column, value)
+    s.add(row)
+    s.flush()
+
+
+def _read(s: Session, story: _Story) -> Any:
+    return read_turn_roll_evidence(s, story_id=story.story_id, turn_id=story.turn_id)
+
+
+# --- shown and player rolls -------------------------------------------------
+
+
+def test_shown_roll_reconciles_publicly_with_outcome_and_target_only(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(session, story, values=(12,), mods=(_mod(4),), dc=15)
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.roller == "shown"
+    assert evidence.public_index == 1
+    assert evidence.state is RollEvidenceState.PUBLIC
+    assert evidence.basis is EvidenceBasis.TOTAL_AGAINST_TARGET
+    assert evidence.facts is not None
+    assert evidence.facts.outcome == "success"
+    assert evidence.facts.dc == 15
+    # A shown roll's dice and total are not part of the allowlist.
+    assert evidence.facts.player_dice is None
+    assert evidence.facts.total is None
+
+
+def test_player_roll_reconciles_from_own_dice_and_visible_modifiers(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        values=(9, 14),
+        count=2,
+        rule=DiceSelectionRule.KEEP_HIGHEST,
+        keep=1,
+        mods=(_mod(2),),
+        dc=17,
+    )
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.roller == "player"
+    assert evidence.state is RollEvidenceState.PUBLIC
+    assert evidence.facts is not None
+    assert evidence.facts.player_dice == (9, 14)
+    assert evidence.facts.total == 16
+    assert evidence.facts.outcome == "failure"
+
+
+def test_natural_face_is_the_public_basis_and_an_attack_target_is_withheld(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        values=(1,),
+        mods=(_mod(30),),
+        dc=12,
+        purpose=RollPurpose.ATTACK,
+        naturals=(NaturalOutcome(face=1, outcome="critical_failure"),),
+    )
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.PUBLIC
+    assert evidence.basis is EvidenceBasis.NATURAL_FACE
+    assert evidence.facts is not None
+    assert evidence.facts.outcome == "critical_failure"
+    assert evidence.facts.dc is None
+
+
+def test_aggregate_self_report_proves_total_and_outcome_not_dice(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        values=None,
+        aggregate=18,
+        mods=(_mod(3),),
+        dc=18,
+    )
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.PUBLIC
+    assert evidence.facts is not None
+    assert evidence.facts.player_dice is None
+    assert evidence.facts.total == 18
+    assert evidence.facts.outcome == "success"
+
+
+# --- concealed context ------------------------------------------------------
+
+
+def test_hidden_modifier_under_a_public_result_is_intended_and_leaks_nothing(
+    session: Session,
+) -> None:
+    story = _Story()
+    hidden = _mod(-5, hidden=True)
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        values=(16,),
+        mods=(_mod(2), hidden),
+        dc=15,
+    )
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.INTENDED_HIDDEN
+    assert evidence.basis is EvidenceBasis.CONCEALED_CONTEXT
+    assert evidence.facts is not None
+    assert evidence.facts.outcome == "failure"
+    assert evidence.facts.player_dice == (16,)
+    # The total the player saw (16 + 2), never the delivered one or the
+    # target: either would let the hidden value be subtracted.
+    assert evidence.facts.total == 18
+    assert evidence.facts.dc is None
+    dumped = evidence.model_dump_json()
+    assert _HIDDEN_LABEL not in dumped
+    assert str(hidden.modifier_id) not in dumped
+    # Neither the hidden value nor the total it makes (16 + 2 - 5).
+    assert evidence.facts.model_dump() == {
+        "outcome": "failure",
+        "player_dice": (16,),
+        "total": 18,
+        "dc": None,
+    }
+
+
+def test_hidden_roll_never_selects_evidence_or_shifts_the_public_index(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.HIDDEN_ROLL, values=(20,))
+    _write(session, story, values=(3,), dc=10)
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.public_index == 1
+    assert evidence.roller == "shown"
+    assert evidence.facts is not None
+    assert evidence.facts.outcome == "failure"
+
+
+def test_turn_with_only_hidden_rolls_reads_as_no_public_roll(session: Session) -> None:
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.HIDDEN_ROLL, values=(20,))
+
+    assert _read(session, story) == ()
+
+
+# --- confirmed inconsistencies ---------------------------------------------
+
+
+def test_recorded_total_that_its_dice_cannot_make_is_an_inconsistency(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        values=(10,),
+        mods=(_mod(1),),
+        total_delta=4,
+    )
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.CONFIRMED_INCONSISTENCY
+    assert evidence.basis is EvidenceBasis.ARITHMETIC
+    assert evidence.facts is not None
+    assert evidence.facts.total is None
+    assert evidence.facts.player_dice == (10,)
+
+
+def test_impossible_die_face_is_an_inconsistency(session: Session) -> None:
+    story = _Story()
+    _write(session, story, values=(21,), dc=None)
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.CONFIRMED_INCONSISTENCY
+    assert evidence.basis is EvidenceBasis.ARITHMETIC
+
+
+def test_outcome_the_bound_rule_does_not_give_is_an_inconsistency(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(session, story, values=(19,), dc=10, outcome="failure")
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.CONFIRMED_INCONSISTENCY
+    assert evidence.basis is EvidenceBasis.OUTCOME
+
+
+def test_audit_row_disagreeing_with_its_ledger_event_withholds_facts(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(session, story, values=(5,), audit_edit={"total": 25, "outcome": "success"})
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.CONFIRMED_INCONSISTENCY
+    assert evidence.basis is EvidenceBasis.LEDGER_MISMATCH
+    assert evidence.facts is None
+
+
+def test_hidden_event_under_a_row_claiming_shown_is_never_disclosed(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.HIDDEN_ROLL,
+        values=(7,),
+        audit_edit={"visibility": "shown", "source": "ai"},
+    )
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.basis is EvidenceBasis.LEDGER_MISMATCH
+    assert evidence.facts is None
+
+
+def test_aggregate_report_outside_its_dice_range_is_an_inconsistency(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        values=None,
+        aggregate=40,
+        mods=(_mod(3),),
+        dc=18,
+    )
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.CONFIRMED_INCONSISTENCY
+    assert evidence.basis is EvidenceBasis.ARITHMETIC
+
+
+# --- unverified: missing, corrupt, provisional, unprovable ------------------
+
+
+def test_two_ledger_events_for_one_delivered_roll_are_ambiguous(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(session, story, values=(19,), dc=10)
+    event = session.execute(sa.select(ActionResolutionEventORM)).scalar_one()
+    session.add(
+        ActionResolutionEventORM(
+            **{
+                c.name: getattr(event, c.key)
+                for c in ActionResolutionEventORM.__table__.columns
+                if c.name not in ("event_id", "event_order")
+            },
+            event_id=str(uuid4()),
+            event_order=2,
+        )
+    )
+    session.flush()
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.basis is EvidenceBasis.AMBIGUOUS_RECORD
+    assert evidence.facts is None
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "basis"),
+    [
+        ({"write_event": False}, EvidenceBasis.MISSING_RECORD),
+        ({"corrupt_payload": True}, EvidenceBasis.CORRUPT_RECORD),
+        ({"status": "active"}, EvidenceBasis.PROVISIONAL_RECORD),
+        (
+            {"status": "active", "delivered_through": 0},
+            EvidenceBasis.PROVISIONAL_RECORD,
+        ),
+    ],
+)
+def test_missing_corrupt_and_provisional_records_prove_nothing(
+    session: Session, kwargs: dict[str, Any], basis: EvidenceBasis
+) -> None:
+    story = _Story()
+    _write(session, story, values=(19,), dc=10, **kwargs)
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.basis is basis
+    assert evidence.facts is None
+
+
+def test_checkpoint_delivered_event_of_an_active_sequence_is_proved(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(session, story, values=(19,), dc=10, status="active", delivered_through=1)
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.PUBLIC
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("raw_input_json", '[{"term_id": "x"}]'),
+        ("derived_selections_json", '[{"term_id": "x"}]'),
+    ],
+)
+def test_corrupt_dice_record_is_unverified_not_inconsistent(
+    session: Session, field: str, value: str
+) -> None:
+    story = _Story()
+    _write(session, story, values=(19,), dc=10)
+    event = session.execute(sa.select(ActionResolutionEventORM)).scalar_one()
+    payload = json.loads(event.payload_json)
+    payload[field] = value
+    event.payload_json = json.dumps(payload)
+    session.flush()
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.basis is EvidenceBasis.CORRUPT_RECORD
+
+
+def _sequence_less_row(session: Session, story: _Story) -> None:
+    session.add(
+        RpgRollAuditORM(
+            turn_id=str(story.turn_id),
+            story_id=str(story.story_id),
+            session_id=str(story.session_id),
+            character_id=str(story.character_id),
+            check_label="Longsword attack",
+            visibility="shown",
+            expression="1d20",
+            raw_rolls_json="[20]",
+            modifiers_json='{"operation": "weapon_attack"}',
+            total=25,
+            dc=14,
+            outcome="critical_success",
+            source="ai",
+            gm_cheating_at_roll=False,
+            sheet_effects_json="[]",
+            created_at=_NOW.isoformat(),
+        )
+    )
+    session.flush()
+
+
+def test_sequence_less_row_is_unverified(session: Session) -> None:
+    story = _Story()
+    _sequence_less_row(session, story)
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.basis is EvidenceBasis.UNPROVABLE_SHAPE
+    assert evidence.facts is None
+
+
+def test_unperceived_contest_reads_exactly_like_a_sequence_less_roll(
+    session: Session,
+) -> None:
+    story, plain = _Story(), _Story()
+    plain.turn_id = story.turn_id
+    _sequence_less_row(session, plain)
+    linkage = ContestLinkage(
+        contest_id=uuid4(),
+        participant=SubjectRef(kind="character", subject_id=story.character_id),
+        counterpart=SubjectRef(kind="creature", subject_id=uuid4()),
+        counterpart_perceived=False,
+        certificate={},
+    )
+    _write(session, story, values=(12,), dc=None, contest=linkage)
+
+    (contest,) = _read(session, story)
+    (sequence_less,) = _read(session, plain)
+
+    # Nothing distinguishes the contest: not its linkage, not its counterpart.
+    assert contest == sequence_less
+    assert contest.basis is EvidenceBasis.UNPROVABLE_SHAPE
+
+
+# --- story scope ------------------------------------------------------------
+
+
+def test_another_storys_turn_reads_as_no_public_roll(session: Session) -> None:
+    story, other = _Story(), _Story()
+    _write(session, story, values=(12,))
+
+    assert (
+        read_turn_roll_evidence(session, story_id=other.story_id, turn_id=story.turn_id)
+        == ()
+    )
+
+
+def test_ledger_event_of_another_story_is_never_read(session: Session) -> None:
+    story = _Story()
+    _write(session, story, values=(12,), event_story=uuid4())
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.basis is EvidenceBasis.MISSING_RECORD

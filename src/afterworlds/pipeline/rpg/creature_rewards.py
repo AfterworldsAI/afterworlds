@@ -615,6 +615,10 @@ def creature_reward(
         evidence={
             "records": records,
             "template_digest": digest,
+            # The whole binding, so the printed value can be read again
+            # under it later (``ooc_outcomes``).
+            "package_uuid": str(binding.package_uuid),
+            "release_version": binding.release_version,
             "projection_uuid": str(binding.mechanical_projection_uuid),
             "override_set_uuid": str(binding.override_set_uuid),
             **renews,
