@@ -552,7 +552,10 @@ class EncounterDefeat(BaseModel):
     proves its death within the encounter), or ``neutralized`` while alive
     (knocked out, surrendered, captured), which the GameMaster determines
     under the SRD. ``rationale`` is the GameMaster's private account, kept
-    for review."""
+    for review. ``renewed``: the GameMaster's determination, also private,
+    that a creature whose earlier defeat was already paid became a threat
+    again before this encounter; required for such a creature, refused for
+    any other."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -560,6 +563,7 @@ class EncounterDefeat(BaseModel):
     subject_id: UUID
     outcome: Literal["killed", "neutralized"]
     rationale: str = Field(min_length=1, max_length=400)
+    renewed: str | None = Field(default=None, min_length=1, max_length=400)
 
 
 class ExperienceAwardProposal(BaseModel):

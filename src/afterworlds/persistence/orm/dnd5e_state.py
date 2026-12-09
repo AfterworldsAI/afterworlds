@@ -453,7 +453,9 @@ class RpgSheetAdvancementORM(Base):
 class RpgCreatureRewardORM(Base):
     """Append-only: each creature whose printed Experience Points were paid
     (CRD Issue 15d C16), keyed by the creature, so a defeat pays once and a
-    second payment fails here. Written with the ``awarded`` event
+    second payment fails here. No longer written: a row is that creature's
+    first paid defeat (occurrence 0); a renewed threat after it is paid in
+    ``rpg_xp_settlement_creatures``. Written with the ``awarded`` event
     (``event_id``) of the delivered Turn that paid it; ``evidence`` names the
     delivered record that proved the defeat, the template and its digest,
     and the binding the value was read under."""
@@ -511,16 +513,24 @@ class RpgXpSettlementORM(Base):
 
 
 class RpgXpSettlementCreatureORM(Base):
-    """Append-only: each creature an encounter settlement paid for, keyed by
-    the creature, so a defeat pays once whichever settlement claims it;
-    ``evidence`` names the delivered record that proved the defeat and the
-    binding its printed value was read under."""
+    """Append-only: each defeat an encounter settlement paid for, keyed by
+    the creature and its ``occurrence`` (0 for its first paid defeat, one
+    more for each renewed threat after it; migration ``0060``), so a defeat
+    pays once whichever settlement claims it; ``evidence`` names the
+    delivered record that proved the defeat, the binding its printed value
+    was read under and, for a renewal, the earlier defeat it follows."""
 
     __tablename__ = "rpg_xp_settlement_creatures"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "settlement_id", "creature_id", name="uq_rpg_xp_settlement_creatures_one"
+        ),
+    )
 
     creature_id: Mapped[str] = mapped_column(
         sa.String(36), sa.ForeignKey("dnd5e_creatures.creature_id"), primary_key=True
     )
+    occurrence: Mapped[int] = mapped_column(sa.Integer, primary_key=True)
     settlement_id: Mapped[str] = mapped_column(
         sa.String(36),
         sa.ForeignKey("rpg_xp_settlements.settlement_id"),

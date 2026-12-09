@@ -855,8 +855,8 @@ def award_experience(
     An encounter settlement (CRD Issue 15d, #231 policy B) is proved again
     here, in this transaction, and must pay what the Turn was told. It is
     written whole or not at all: the settlement (one per encounter), each
-    creature paid for (keyed by the creature, so a defeat pays once whatever
-    Turn claims it again) and every helper's share by identity, the
+    defeat paid for (keyed by the creature and its occurrence, so a defeat
+    pays once whatever Turn claims it again) and every helper's share by identity, the
     character's with its ``awarded`` event. A character outside the helpers,
     or a share of 0, leaves the sheet as it is. The ``awarded`` event names
     only the character's own amount and the settlement's id; the encounter,
@@ -971,6 +971,7 @@ def _settle(
         session.add(
             RpgXpSettlementCreatureORM(
                 creature_id=str(reward.creature_id),
+                occurrence=reward.occurrence,
                 settlement_id=settlement_id,
                 story_id=str(story_id),
                 experience_points=reward.experience_points,

@@ -691,6 +691,192 @@ def test_an_older_ended_encounter_is_not_abandoned_by_a_newer_one(
 
 
 # ---------------------------------------------------------------------------
+# A recurring foe: each defeat paid once, a renewed threat again
+# ---------------------------------------------------------------------------
+
+RETURNS = "freed by the cult, it came back hunting the party"
+
+
+def renewed(defeat: dict[str, Any], how: str = RETURNS) -> dict[str, Any]:
+    return {**defeat, "renewed": how}
+
+
+def defeats(stack: Stack) -> list[tuple[str, int, str, dict[str, Any]]]:
+    """Every paid defeat: creature, occurrence, settlement, evidence."""
+    return [
+        (r.creature_id, r.occurrence, r.settlement_id, loaded(r.evidence))
+        for r in stack.rows(
+            "SELECT creature_id, occurrence, settlement_id, evidence"
+            " FROM rpg_xp_settlement_creatures ORDER BY creature_id, occurrence"
+        )
+    ]
+
+
+def solo_paid(stack: Stack, story: Story_, creature: UUID, turn: UUID) -> None:
+    """Record *creature* as paid by the C16 individual reward (no longer
+    written) in the Turn *turn*."""
+    from afterworlds.persistence.orm.dnd5e_state import (
+        RpgCreatureRewardORM,
+        RpgSheetAdvancementORM,
+    )
+
+    event = str(uuid4())
+    with stack.factory() as s:
+        s.add(
+            RpgSheetAdvancementORM(
+                event_id=event,
+                story_id=str(story.story_id),
+                sheet_id=str(story.sheet_id),
+                sequence=99,
+                kind="awarded",
+                sheet_revision=1,
+                turn_id=str(turn),
+                payload={},
+                recorded_at=NOW,
+            )
+        )
+        s.flush()
+        s.add(
+            RpgCreatureRewardORM(
+                creature_id=str(creature),
+                story_id=str(story.story_id),
+                event_id=event,
+                turn_id=str(turn),
+                experience_points=50,
+                evidence={},
+                recorded_at=NOW,
+            )
+        )
+        s.commit()
+
+
+def test_a_renewed_threat_is_a_new_defeat_paid_once_in_a_later_encounter(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    """The SRD pays for defeating or otherwise neutralizing a monster. Grey
+    yields in the first fight and is paid. Freed, it hunts the party again
+    and the character kills it in a second fight: named without the
+    GameMaster's renewal it is the first defeat again and is refused; with
+    it, the second defeat pays once, anchored to the first. A renewal for a
+    creature never paid is refused, and the settled fights are not paid
+    again."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
+    white = play.creature(story, hp=2, name="White")
+    you = [helper(hero(story))]
+    first = fight(play, gm, monkeypatch, story, (black,), (grey,))
+    gm.append(award([killed(black), neutralized(grey)], you))
+    delivered(play, story)
+    second = fight(play, gm, monkeypatch, story, (grey,), (white,))
+    refused(
+        play,
+        gm,
+        story,
+        award([killed(grey)], you),
+        caplog,
+        "a defeat is not proved (already paid)",
+    )
+    refused(
+        play,
+        gm,
+        story,
+        award([renewed(killed(grey)), renewed(neutralized(white))], you),
+        caplog,
+        "a defeat is not proved (a renewal with no earlier paid defeat)",
+    )
+    before = sheet(play, story)
+    claim = award([renewed(killed(grey))], you)
+    gm.append(claim)
+    delivered(play, story)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 50)
+    initial, renewal = settlements(play)
+    assert renewal.encounter_id == str(second)
+    ((creature, occurrence, settlement, evidence),) = [
+        d for d in defeats(play) if d[0] == str(grey) and d[1] == 1
+    ]
+    assert settlement == renewal.settlement_id
+    assert evidence["renews"] == {
+        "source": "rpg_xp_settlement_creatures",
+        "occurrence": 0,
+        "settlement_id": initial.settlement_id,
+        "encounter_id": str(first),
+        "end_edge_sequence": loaded(initial.payload)["encounter"]["end_edge_sequence"],
+        "determination": RETURNS,
+    }
+    assert [
+        (d["occurrence"], d["outcome"]) for d in loaded(renewal.payload)["defeated"]
+    ] == [(1, "killed")]
+    refused(play, gm, story, claim, caplog, NOT_IN_ANY)  # each fight settles once
+
+
+def test_a_renewal_must_follow_the_defeat_it_renews(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    """Grey yields in two fights that both end before any reward. The newer
+    settles first and pays Grey; Grey named renewed in the older fight is
+    that defeat relabelled, not a later threat, and is refused; the older
+    fight's own kill still pays."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
+    you = [helper(hero(story))]
+    fight(play, gm, monkeypatch, story, (black,), (grey,))
+    fight(play, gm, monkeypatch, story, (), (grey,))
+    gm.append(award([neutralized(grey)], you))
+    delivered(play, story)
+    refused(
+        play,
+        gm,
+        story,
+        award([killed(black), renewed(neutralized(grey))], you),
+        caplog,
+        "a defeat is not proved (a renewal not after its earlier paid defeat)",
+    )
+    gm.append(award([killed(black)], you))
+    delivered(play, story)
+    assert sorted((d[0], d[1]) for d in defeats(play)) == sorted(
+        [(str(grey), 0), (str(black), 0)]
+    )
+
+
+def test_a_creature_the_former_solo_reward_paid_can_return_as_a_renewed_threat(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    """A former individual receipt is that creature's first paid defeat,
+    anchored to the Turn that paid it: a fight that began after it may pay a
+    renewed threat, once; one anchored to an unknown Turn may not."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
+    paid_in = delivered(play, story).turn_id
+    solo_paid(play, story, grey, paid_in)
+    solo_paid(play, story, black, uuid4())
+    fight(play, gm, monkeypatch, story, (), (grey, black))
+    you = [helper(hero(story))]
+    refused(
+        play,
+        gm,
+        story,
+        award([renewed(neutralized(black))], you),
+        caplog,
+        "a defeat is not proved (a renewal not after its earlier paid defeat)",
+    )
+    before = sheet(play, story)
+    gm.append(award([renewed(neutralized(grey))], you))
+    delivered(play, story)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 50)
+    ((_, occurrence, _, evidence),) = defeats(play)
+    assert occurrence == 1
+    assert evidence["renews"] == {
+        "source": "rpg_creature_rewards",
+        "occurrence": 0,
+        "turn_id": str(paid_in),
+        "determination": RETURNS,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Refused settlements: nothing written, one fixed text
 # ---------------------------------------------------------------------------
 
@@ -846,43 +1032,11 @@ def test_a_defeat_the_earlier_solo_reward_paid_is_not_pooled_again(
     """A wolf recorded in ``rpg_creature_rewards`` (the C16 individual
     reward, no longer written) is refused if named again: only the other
     wolf pays."""
-    from afterworlds.persistence.orm.dnd5e_state import (
-        RpgCreatureRewardORM,
-        RpgSheetAdvancementORM,
-    )
-
     story = play.story(DiceHandling.AI_ROLLS)
     grey = play.creature(story, hp=2, name="Grey")
     black = play.creature(story, hp=2, name="Black")
     fight(play, gm, monkeypatch, story, (grey, black))
-    event = str(uuid4())
-    with play.factory() as s:
-        s.add(
-            RpgSheetAdvancementORM(
-                event_id=event,
-                story_id=str(story.story_id),
-                sheet_id=str(story.sheet_id),
-                sequence=99,
-                kind="awarded",
-                sheet_revision=1,
-                turn_id=str(uuid4()),
-                payload={},
-                recorded_at=NOW,
-            )
-        )
-        s.flush()
-        s.add(
-            RpgCreatureRewardORM(
-                creature_id=str(grey),
-                story_id=str(story.story_id),
-                event_id=event,
-                turn_id=str(uuid4()),
-                experience_points=50,
-                evidence={},
-                recorded_at=NOW,
-            )
-        )
-        s.commit()
+    solo_paid(play, story, grey, uuid4())
     you = [helper(hero(story))]
     why = "a defeat is not proved (already paid)"
     refused(play, gm, story, award([killed(grey), killed(black)], you), caplog, why)

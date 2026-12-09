@@ -31,11 +31,15 @@ def _settlement(sid: str, encounter: str, turn: str) -> str:
     )
 
 
-def _creature(creature: str, sid: str) -> str:
+def _creature(creature: str, sid: str, occurrence: int | None = None) -> str:
+    """At 0059 (*occurrence* ``None``) or at 0060 and later."""
+    column, value = (
+        ("", "") if occurrence is None else (", occurrence", f", {occurrence}")
+    )
     return (
         "INSERT INTO rpg_xp_settlement_creatures (creature_id, settlement_id,"
-        f" story_id, experience_points, evidence) VALUES ('{creature}', '{sid}',"
-        " 's1', 50, '{}')"
+        f" story_id, experience_points, evidence{column}) VALUES ('{creature}',"
+        f" '{sid}', 's1', 50, '{{}}'{value})"
     )
 
 
@@ -49,11 +53,13 @@ def _share(share: str, sheet: str, creature: str, xp: int = 33) -> str:
 
 def test_0059_creates_the_tables_as_the_orm_states_them(tmp_path: Path) -> None:
     db = tmp_path / "store.db"
-    command.upgrade(_cfg(db), "head")
+    command.upgrade(_cfg(db), "0059")
     assert _execute(db, "SELECT version_num FROM alembic_version") == [("0059",)]
     for table in _TABLES:
         assert _columns(db, table) == sorted(
-            c.name for c in Base.metadata.tables[table].columns
+            c.name
+            for c in Base.metadata.tables[table].columns
+            if c.name != "occurrence"  # added by 0060
         )
     _execute(
         db,
@@ -96,7 +102,7 @@ def test_terminal_disposal_removes_the_settlements(tmp_path: Path) -> None:
         db,
         _STORY,
         _settlement("x1", "enc-a", "t1"),
-        _creature("wolf-a", "x1"),
+        _creature("wolf-a", "x1", 0),
         _share("h1", "NULL", "'guard'"),
     )
     engine = sa.create_engine(f"sqlite:///{db.as_posix()}")

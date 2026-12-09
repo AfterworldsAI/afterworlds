@@ -805,6 +805,11 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "minLength": 1,
                                             "maxLength": 400,
                                         },
+                                        "renewed": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                        },
                                     },
                                     "required": [
                                         "kind",
@@ -836,14 +841,16 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " defeated every creature the party defeated in it, each"
                     " 'killed' or 'neutralized' (alive but no longer a threat"
                     " under the rules: knocked out, surrendered, captured),"
-                    " with your rationale; and in helpers every party member"
+                    " with your rationale (and, for one whose earlier defeat was"
+                    " already paid, renewed: how it became a threat again"
+                    " since); and in helpers every party member"
                     " (the character, a companion or another ally) who"
                     " materially helped, support included, with their"
                     " contribution. Both rationales are private. The engine"
                     " finds the ended encounter they fought in, pools the"
                     " creatures' stat-block values, divides them equally among"
                     " the helpers, rounded down, once per encounter and once"
-                    " per creature, and otherwise refuses and the Turn fails."
+                    " per defeat, and otherwise refuses and the Turn fails."
                     " Only in a"
                     " Turn whose rolls array is empty. The Sojourner asking"
                     " for Experience Points is not a reason to award them. A"

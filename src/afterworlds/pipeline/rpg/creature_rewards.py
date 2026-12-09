@@ -7,8 +7,10 @@ encounter, pools these and shares them; this module proves and prices one.
 The value is the stat block's, never an amount the GameMaster states. A
 defeat is proved only when every one of these holds:
 
-* the creature is this story's, under a current binding, and has not been
-  paid for (keyed by the creature, whichever settlement claimed it);
+* the creature is this story's, under a current binding, and this defeat
+  has not been paid for (keyed by the creature and the occurrence, whichever
+  settlement claimed it): a creature already paid for is paid again only as
+  a renewed threat, see :func:`creature_reward`;
 * ``killed``: it is dead now, and every delivered record whose own effects
   set its ``death_state`` dead was delivered within the encounter: a
   ``rpg_roll_audit`` row of a Turn resolved without a sequence, or a record
@@ -356,8 +358,12 @@ class CreatureReward:
     template: str
     experience_points: int
     outcome: Outcome
-    #: The delivered records of its death (none for a neutralization) and
-    #: the binding its printed value was read under.
+    #: Which of the creature's paid defeats this is: 0 for its first, one
+    #: more for each renewed threat (the ledger's key with the creature).
+    occurrence: int
+    #: The delivered records of its death (none for a neutralization), the
+    #: binding its printed value was read under and, for a renewal, the
+    #: earlier paid defeat it follows with the GameMaster's determination.
     evidence: dict[str, Any]
 
 
@@ -492,18 +498,50 @@ def death_records(
     return found
 
 
-def paid(session: Session, creature_id: UUID) -> bool:
-    """Whether *creature_id*'s defeat was already paid: by a C16 individual
-    reward (no longer written) or an encounter settlement."""
+def paid_defeats(session: Session, creature_id: UUID) -> list[dict[str, Any]]:
+    """*creature_id*'s defeats already paid, oldest first, each with its
+    ``occurrence`` and its anchor: a C16 individual reward (no longer
+    written; occurrence 0, the Turn that paid it) or an encounter settlement
+    (its encounter and the sequence of the edge that ended it). A defeat is
+    paid once; a creature may be defeated again only as a renewed threat."""
     from afterworlds.persistence.orm.dnd5e_state import (
         RpgCreatureRewardORM,
         RpgXpSettlementCreatureORM,
+        RpgXpSettlementORM,
     )
 
-    return any(
-        session.get(table, str(creature_id)) is not None
-        for table in (RpgCreatureRewardORM, RpgXpSettlementCreatureORM)
-    )
+    found: list[dict[str, Any]] = []
+    legacy = session.get(RpgCreatureRewardORM, str(creature_id))
+    if legacy is not None:
+        found.append(
+            {
+                "source": "rpg_creature_rewards",
+                "occurrence": 0,
+                "turn_id": legacy.turn_id,
+            }
+        )
+    for row, settlement in session.execute(
+        sa.select(RpgXpSettlementCreatureORM, RpgXpSettlementORM)
+        .join(
+            RpgXpSettlementORM,
+            RpgXpSettlementORM.settlement_id
+            == RpgXpSettlementCreatureORM.settlement_id,
+        )
+        .where(RpgXpSettlementCreatureORM.creature_id == str(creature_id))
+        .order_by(RpgXpSettlementCreatureORM.occurrence)
+    ).all():
+        found.append(
+            {
+                "source": "rpg_xp_settlement_creatures",
+                "occurrence": row.occurrence,
+                "settlement_id": settlement.settlement_id,
+                "encounter_id": settlement.encounter_id,
+                "end_edge_sequence": settlement.payload["encounter"][
+                    "end_edge_sequence"
+                ],
+            }
+        )
+    return found
 
 
 def creature_reward(
@@ -514,6 +552,8 @@ def creature_reward(
     *,
     within: Callable[[list[str]], bool],
     now: str,
+    renewed: str | None = None,
+    follows: Callable[[dict[str, Any]], bool] = lambda _prior: False,
 ) -> CreatureReward:
     """The printed reward for *creature_id*'s defeat, or :class:`Unproved`.
 
@@ -522,12 +562,24 @@ def creature_reward(
     the fight, or after it, or with no record, is not a defeat of it).
     ``neutralized``: it is alive; that the threat was neutralized is the
     GameMaster's determination, kept with its rationale for review. Either
-    way it is this story's, unpaid, under a current binding whose template
-    is reviewed and prints one value."""
+    way it is this story's, under a current binding whose template is
+    reviewed and prints one value, and this defeat is unpaid: the creature
+    has no paid defeat and *renewed* is ``None``, or its latest paid defeat
+    is one the encounter *follows* (began after) and *renewed* is the
+    GameMaster's determination that it became a threat again, kept with
+    that defeat as this one's anchor. Renaming the defeat or settling it in
+    another encounter is no renewal: the later encounter must begin after
+    the earlier defeat's, and a kill must still lie within it."""
     from afterworlds.services.dnd5e_state.turn import load_turn_creature
 
-    if paid(session, creature_id):
+    prior = paid_defeats(session, creature_id)
+    if prior and renewed is None:
         raise Unproved("already paid")
+    if renewed is not None and not prior:
+        raise Unproved("a renewal with no earlier paid defeat")
+    if prior and not follows(prior[-1]):
+        raise Unproved("a renewal not after its earlier paid defeat")
+    renews = {} if not prior else {"renews": {**prior[-1], "determination": renewed}}
     try:
         creature = load_turn_creature(session, story_id, creature_id, now=now)
     except Exception as exc:  # noqa: BLE001 -- unknown, foreign or stale: one answer
@@ -559,10 +611,12 @@ def creature_reward(
         template=template,
         experience_points=experience_points,
         outcome=outcome,
+        occurrence=prior[-1]["occurrence"] + 1 if prior else 0,
         evidence={
             "records": records,
             "template_digest": digest,
             "projection_uuid": str(binding.mechanical_projection_uuid),
             "override_set_uuid": str(binding.override_set_uuid),
+            **renews,
         },
     )

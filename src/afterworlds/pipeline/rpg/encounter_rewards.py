@@ -18,7 +18,9 @@ delivered records only:
 * a defeat is proved and priced by :func:`creature_rewards.creature_reward`:
   a death delivered within the encounter's Turns (whoever caused it, however
   the roll was shown), or the GameMaster's determination that a living
-  creature was neutralized;
+  creature was neutralized. A creature whose earlier defeat was paid is
+  defeated again only as a threat the GameMaster determines was renewed
+  (``renewed``), in an encounter that began after that defeat's;
 * a creature helper that is dead died within the encounter (a dead roster
   entry earns nothing) and not to the character's own weapon (that is a
   foe);
@@ -149,23 +151,45 @@ def _within(session: Session, encounter: Encounter) -> Callable[[list[str]], boo
     started it and at or before the Turn that ended it, by the delivered
     Turns' timestamps (the order the repository reads a story's Turns in).
     An unknown Turn is not within it."""
-    from afterworlds.persistence.orm.node import TurnORM
-
-    def stamp(turn_id: str) -> datetime | None:
-        found = session.execute(
-            sa.select(TurnORM.timestamp).where(TurnORM.turn_id == turn_id)
-        ).scalar_one_or_none()
-        return None if found is None else datetime.fromisoformat(found)
-
-    start, end = stamp(encounter.start_turn_id), stamp(encounter.end_turn_id)
+    start, end = _stamp(session, encounter.start_turn_id), _stamp(
+        session, encounter.end_turn_id
+    )
 
     def within(turn_ids: list[str]) -> bool:
         if start is None or end is None:
             return False
-        stamps = [stamp(t) for t in turn_ids]
+        stamps = [_stamp(session, t) for t in turn_ids]
         return bool(stamps) and all(s is not None and start <= s <= end for s in stamps)
 
     return within
+
+
+def _stamp(session: Session, turn_id: str) -> datetime | None:
+    from afterworlds.persistence.orm.node import TurnORM
+
+    found = session.execute(
+        sa.select(TurnORM.timestamp).where(TurnORM.turn_id == turn_id)
+    ).scalar_one_or_none()
+    return None if found is None else datetime.fromisoformat(found)
+
+
+def _follows(
+    session: Session, encounter: Encounter
+) -> Callable[[dict[str, Any]], bool]:
+    """Whether *encounter* began after an earlier paid defeat
+    (:func:`creature_rewards.paid_defeats`): after the edge that ended that
+    defeat's encounter, or, for a former individual reward, after the Turn
+    that paid it. A renewed threat is a new defeat in a later encounter,
+    never the earlier one again."""
+
+    def follows(prior: dict[str, Any]) -> bool:
+        if "end_edge_sequence" in prior:
+            return bool(encounter.start_sequence > prior["end_edge_sequence"])
+        paid_at = _stamp(session, prior["turn_id"])
+        start = _stamp(session, encounter.start_turn_id)
+        return paid_at is not None and start is not None and paid_at < start
+
+    return follows
 
 
 def _companions(session: Session, story_id: UUID) -> frozenset[UUID]:
@@ -217,6 +241,7 @@ def _settle_in(
     from afterworlds.services.dnd5e_state import service
 
     within = _within(session, encounter)
+    follows = _follows(session, encounter)
     rewards = []
     for defeat in sorted(claim.defeated, key=lambda d: str(d.subject_id)):
         try:
@@ -228,6 +253,8 @@ def _settle_in(
                     defeat.outcome,
                     within=within,
                     now=now,
+                    renewed=defeat.renewed,
+                    follows=follows,
                 )
             )
         except creature_rewards.Unproved as exc:
@@ -283,6 +310,7 @@ def _settle_in(
                 "kind": "creature",
                 "subject_id": str(r.creature_id),
                 "outcome": r.outcome,
+                "occurrence": r.occurrence,
                 "rationale": rationale[r.creature_id],
                 "template": r.template,
                 "experience_points": r.experience_points,
