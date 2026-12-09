@@ -20,15 +20,30 @@ companion alike. Code does the rest, from delivered records only:
 
 Every refusal is :data:`creature_rewards.REFUSAL`, naming no creature; the
 reason is logged for the operator only.
+
+**Disclosure** (CRD Issue 15d, anomaly questions). Whether the settlement's
+cause is public to the Sojourner is decided here, from delivered records,
+and stored with it, so an out-of-character question about the award can be
+answered without guessing from the number of helpers:
+
+* ``hidden``: a pooled creature or a helper other than the character
+  entered the fight unseen (its Initiative group's code-owned ``unseen``,
+  set from the map's hidden token), or the character's killing attack
+  recorded the Invisible condition against it;
+* ``public``: every one of them is on a delivered entry record of this
+  encounter and none of the above holds;
+* ``unrecorded``: any of them has no entry record. Never read as either.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from afterworlds.pipeline.rpg import creature_rewards
@@ -37,6 +52,8 @@ from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 logger = logging.getLogger(__name__)
 
 Recipient = tuple[Literal["character", "creature"], UUID]
+Disclosure = Literal["public", "hidden", "unrecorded"]
+_ENTRY = ("start_encounter", "join_encounter")
 
 
 @dataclass(frozen=True)
@@ -50,6 +67,8 @@ class EncounterSettlement:
     helpers: tuple[Recipient, ...]
     pool: int
     share: int
+    #: Whether its cause is public to the Sojourner (module docstring).
+    disclosure: Disclosure = "unrecorded"
 
     @property
     def remainder(self) -> int:
@@ -85,6 +104,73 @@ def last_ended_encounter(
         elif edge.kind == "end_encounter" and current is not None:
             ended, current = (current[0], frozenset(current[1])), None
     return ended
+
+
+def _sightings(
+    session: Session, story_id: UUID, encounter_id: UUID
+) -> dict[tuple[str, UUID], bool]:
+    """Every combatant on a delivered start or join record of the encounter,
+    and whether the party saw it enter (an Initiative group's ``unseen``)."""
+    from afterworlds.models.enums import ActionResolutionStatus
+    from afterworlds.models.rpg import ResolvedAdjudicationRecord
+    from afterworlds.persistence.orm.rpg import (
+        ActionResolutionEventORM,
+        ActionResolutionSequenceORM,
+        RpgRollAuditORM,
+    )
+
+    key = str(encounter_id)
+    provenances: list[dict[str, Any]] = [
+        json.loads(m)
+        for (m,) in session.execute(
+            sa.select(RpgRollAuditORM.modifiers_json).where(
+                RpgRollAuditORM.story_id == str(story_id),
+                RpgRollAuditORM.sequence_id.is_(None),
+                RpgRollAuditORM.modifiers_json.contains(key),
+            )
+        )
+    ]
+    completed = sa.select(ActionResolutionSequenceORM.sequence_id).where(
+        ActionResolutionSequenceORM.story_id == str(story_id),
+        ActionResolutionSequenceORM.status == ActionResolutionStatus.COMPLETED.value,
+    )
+    for (provenance,) in session.execute(
+        sa.select(ActionResolutionEventORM.mechanical_provenance).where(
+            ActionResolutionEventORM.sequence_id.in_(completed),
+            ActionResolutionEventORM.mechanical_provenance.contains(key),
+        )
+    ):
+        for item in json.loads(provenance).get("records", []):
+            record = ResolvedAdjudicationRecord.model_validate(item["record"])
+            provenances.append(json.loads(record.modifiers_json))
+    seen: dict[tuple[str, UUID], bool] = {}
+    for p in provenances:
+        if p.get("operation") not in _ENTRY or p.get("encounter_id") != key:
+            continue
+        for group in p.get("rolls", ()):
+            for m in group["members"]:
+                who = (m["kind"], UUID(m["subject_id"]))
+                seen[who] = seen.get(who, True) and not group["unseen"]
+    return seen
+
+
+def disclosure(
+    session: Session,
+    story_id: UUID,
+    encounter_id: UUID,
+    rewards: tuple[creature_rewards.CreatureReward, ...],
+    helpers: tuple[Recipient, ...],
+) -> Disclosure:
+    """Whether the settlement's cause is public (module docstring)."""
+    seen = _sightings(session, story_id, encounter_id)
+    others = {h for h in helpers if h[0] != "character"} | {
+        ("creature", r.creature_id) for r in rewards
+    }
+    if any(seen.get(o) is False for o in others) or any(
+        r.evidence.get("target_invisible") for r in rewards
+    ):
+        return "hidden"
+    return "public" if all(o in seen for o in others) else "unrecorded"
 
 
 def encounter_settlement(
@@ -145,4 +231,5 @@ def encounter_settlement(
         helpers=ordered,
         pool=pool,
         share=pool // len(ordered),
+        disclosure=disclosure(session, story_id, encounter_id, tuple(rewards), ordered),
     )

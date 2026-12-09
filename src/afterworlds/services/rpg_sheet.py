@@ -961,6 +961,9 @@ def _settle(
                 "reason": reason,
                 "decided": "gamemaster",
                 "remainder": settlement.remainder,
+                # Whether its cause is public, for an OOC question about it
+                # (``encounter_rewards`` "Disclosure"); names nothing.
+                "disclosure": settlement.disclosure,
                 "creatures": [str(r.creature_id) for r in settlement.rewards],
                 "helpers": [
                     {"kind": kind, "subject_id": str(subject)}

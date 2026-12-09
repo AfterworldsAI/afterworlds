@@ -347,11 +347,14 @@ def _prove(
     )
     if player and public_sum != payload.total:
         # The Sojourner's own dice and visible modifiers do not make the
-        # delivered total: a hidden modifier does. Nothing of it is emitted.
+        # delivered total: a hidden modifier does. ``total`` is what they saw
+        # (so "my 17" names this roll), never the delivered total or a target.
         return (
             RollEvidenceState.INTENDED_HIDDEN,
             EvidenceBasis.CONCEALED_CONTEXT,
-            PublicRollFacts(outcome=payload.outcome, player_dice=player_dice),
+            PublicRollFacts(
+                outcome=payload.outcome, player_dice=player_dice, total=public_sum
+            ),
         )
     return (
         RollEvidenceState.PUBLIC,

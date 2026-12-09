@@ -1,26 +1,50 @@
 """CRD Issue 15d, Owner decision on anomaly questions: an out-of-character
-question about an unexpected Experience Point outcome is answered from what
-code verified against the story's records.
+question about one unexpected outcome is answered by code from the story's
+records, through the actual OOC chat entry.
 
 Each question is an ordinary Turn through the production ``build_orchestrator``
 wiring (``sequence_stack``), classified ``ooc`` by the scripted provider, so
-it reaches ``_run_ooc`` and the RPG OOC handler as a player's would. What the
-handler's Writer is given is read from its provider request.
+it reaches ``_run_ooc`` as a player's would. An anomaly question gets the
+code-owned reply as its delivered OOC Turn, with no Writer call (no model with
+the hidden Story Bible composes it) and the ordinary Safety passes; any other
+OOC question reaches the RPG OOC Writer with no outcome status at all.
+
+An unseen combatant is one the map hides from the party: ``encounters.mint``
+stamps it ``unseen`` on the entry record from the map's hidden tokens, and
+here the map's answer (``encounters._unseen``) is scripted so no map needs
+drawing; everything after it, the settlement included, is production code.
 """
 
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
+from uuid import UUID
 
 import pytest
+import sqlalchemy as sa
 
 from afterworlds.api import fake_pipeline
 from afterworlds.models.enums import DiceHandling
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
-from afterworlds.pipeline.rpg import ooc_outcomes
-from tests.ingestion.mechanical.sequence_stack import Stack, Story_, stack
+from afterworlds.pipeline.rpg import encounters, ooc_outcomes
+from afterworlds.pipeline.rpg.ooc_outcomes import (
+    ERROR,
+    HIDDEN,
+    NO_AWARD,
+    UNAVAILABLE,
+    UNVERIFIED,
+)
+from tests.ingestion.mechanical.sequence_stack import (
+    Stack,
+    Story_,
+    no_backend_dice,
+    stack,
+)
+from tests.ingestion.mechanical.test_action_resolution_on_published_release import (
+    begin,
+    club_attack,
+)
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     REQUESTS,
     _request_text,
@@ -36,21 +60,22 @@ from tests.ingestion.mechanical.test_creature_reward_on_published_release import
     delivered,
     fight,
     hero,
+    loaded,
     play,
     ref,
+    settlements,
     written,
 )
 
 __all__ = ["g1_store", "gm", "play", "stack"]  # fixtures used by pytest
 
 GM = list[Any]
-BLOCK = re.compile(r"## Outcome Checks\n(?:Checked|The records)[^\n]*(?:\n- [^\n]*)*")
 
 
 @pytest.fixture()
 def ask(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Send *text* as the Sojourner's OOC Turn; returns the result and the
-    ``Outcome Checks`` block the OOC Writer was given (``None`` if absent)."""
+    """Send *text* as the Sojourner's OOC Turn; returns what was delivered
+    and the pass ids the Turn called."""
     asking: list[bool] = []
     real = fake_pipeline.fake_intent_model_caller
 
@@ -68,7 +93,7 @@ def ask(monkeypatch: pytest.MonkeyPatch) -> Any:
 
     monkeypatch.setattr(fake_pipeline, "fake_intent_model_caller", classify)
 
-    def _ask(stack_: Stack, story: Story_, text: str) -> tuple[Any, str | None]:
+    def _ask(stack_: Stack, story: Story_, text: str) -> tuple[str, list[str]]:
         REQUESTS.clear()
         asking.append(True)
         try:
@@ -76,146 +101,284 @@ def ask(monkeypatch: pytest.MonkeyPatch) -> Any:
         finally:
             asking.clear()
         assert result.disposition is PipelineDisposition.OOC_HANDLED, result
-        found = BLOCK.search(_request_text("writer"))
-        return result, None if found is None else found.group(0).strip()
+        (stored,) = stack_.rows(
+            "SELECT assistant_output FROM turns WHERE turn_id = :t",
+            t=str(result.turn_id),
+        )[0]
+        assert stored == result.delivered_output
+        return result.delivered_output, [r.pass_id.value for r in REQUESTS]
 
     return _ask
 
 
-def test_a_share_with_hidden_helpers_is_intended_and_reveals_nothing(
-    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
+def code_owned(passes: list[str]) -> None:
+    """No Writer composed the reply."""
+    assert "writer" not in passes
+
+
+def seen_fight(
+    play: Stack,
+    gm: GM,
+    monkeypatch: pytest.MonkeyPatch,
+    story: Story_,
+    foes: tuple[UUID, ...],
+    allies: tuple[UUID, ...] = (),
+    hidden: tuple[UUID, ...] = (),
 ) -> None:
-    """Two Wolves (50 each) shared by the character, a Guard and a Mastiff:
-    33 each. Asked why, with a right guess and a wrong one, the handler is
-    told the same thing: intended, cause hidden. It never sees an id, a name,
-    the helper count, the pool or the GameMaster's reason, and asking writes
-    nothing."""
+    """``fight``, with the map hiding *hidden* from the party: ``mint`` stamps
+    each one ``unseen`` on the entry record, as it does for a hidden token."""
+    with monkeypatch.context() as m:
+        m.setattr(
+            encounters,
+            "_unseen",
+            lambda selection, _tokens: tuple(
+                r for r in selection.combatants if r.subject_id in hidden
+            ),
+        )
+        fight(play, gm, monkeypatch, story, foes, allies)
+
+
+def disclosure(stack_: Stack) -> str | None:
+    (settlement,) = settlements(stack_)
+    return loaded(settlement.payload).get("disclosure")
+
+
+def shared_fight(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, hidden_guard: bool = False
+) -> Any:
+    """Two Wolves (50 each) beside a Guard and a Mastiff; the Guard unseen
+    when *hidden_guard*."""
     story = play.story(DiceHandling.AI_ROLLS)
     grey = play.creature(story, hp=2, name="Grey")
     black = play.creature(story, hp=2, name="Black")
     guard = play.creature(story, template=GUARD, hp=11, name="Guard")
     mastiff = play.creature(story, template=MASTIFF, hp=5, name="Mastiff")
-    fight(play, gm, monkeypatch, story, (grey, black), (guard, mastiff))
-    gm.append(award(hero(story), ref(guard), ref(mastiff)))
-    delivered(play, story, "We catch our breath.")
-    before = written(play, story)
-
-    _, right = ask(play, story, "[OOC] Did the guard and the dog take my XP?")
-    _, wrong = ask(play, story, "[OOC] Why only 33 XP? Did a ghost steal it?")
-    assert right == wrong
-    assert right is not None
-    assert "+33 (total 0 -> 33). Verdict: intended_hidden." in right
-    assert "Sheet total: 33 XP, matching the recorded awards." in right
-    for secret in (grey, black, guard, mastiff, story.sheet_id):
-        assert str(secret) not in right
-    for secret in ("Grey", "Black", "Guard", "Mastiff", "100", " 3 ", REASON):
-        assert secret not in right
-    assert written(play, story) == before
-    # Only the fake Writer's prose is in history here. A real narrative Writer
-    # is told the helper count at delivery (pipeline/rpg/service.py) and may
-    # narrate it into the history this Writer reads: surfaced, not fixed here.
-    assert "3 party members" not in _request_text("writer")
+    seen_fight(
+        play,
+        gm,
+        monkeypatch,
+        story,
+        (grey, black),
+        (guard, mastiff),
+        (guard,) if hidden_guard else (),
+    )
+    return story, (grey, black, guard, mastiff)
 
 
-def test_a_share_the_character_alone_earned_is_public(
+# --- Experience Points ------------------------------------------------------
+
+
+def test_a_share_with_an_unseen_helper_is_intended_whatever_the_guess(
     play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
 ) -> None:
-    """The character alone helped against one Wolf: all 50 are its own, and
-    a later challenge award is the GameMaster's to size. Both are public."""
+    """The Guard entered the fight unseen; the GameMaster names it among the
+    helpers, so 100 XP split three ways is 33. The settlement records its
+    cause as hidden, the narration is not told the helper count, and a right
+    guess and a wrong one get the same fixed reply, naming nothing."""
+    story, (grey, black, guard, mastiff) = shared_fight(play, gm, monkeypatch, True)
+    gm.append(award(hero(story), ref(guard), ref(mastiff)))
+    delivered(play, story, "We catch our breath.")
+    assert disclosure(play) == "hidden"
+    narration = _request_text("writer")
+    assert "awards the character 33 Experience Points" in narration
+    assert "3 party members" not in narration
+    before = written(play, story)
+
+    right, passes = ask(
+        play, story, "[OOC] Why did I get only 33 XP? Did the guard and the dog help?"
+    )
+    wrong, _ = ask(play, story, "[OOC] Why only 33 XP? Did a ghost steal it?")
+    assert right == wrong == HIDDEN
+    code_owned(passes)
+    for secret in (grey, black, guard, mastiff, story.sheet_id):
+        assert str(secret) not in right
+    assert written(play, story) == before
+
+
+def test_a_share_everyone_saw_is_explained_without_names_or_counts(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
+) -> None:
+    """The same shared award with every combatant seen is ordinary and
+    public: no hidden warning, and still no guess confirmed or denied."""
+    story, (_, _, guard, mastiff) = shared_fight(play, gm, monkeypatch)
+    gm.append(award(hero(story), ref(guard), ref(mastiff)))
+    delivered(play, story, "We catch our breath.")
+    assert disclosure(play) == "public"
+    assert "divided equally among the 3 party members" in _request_text("writer")
+
+    right, passes = ask(
+        play, story, "[OOC] Why did I get only 33 XP? Was someone helping the wolf?"
+    )
+    wrong, _ = ask(play, story, "[OOC] Why only 33 XP? Was it the innkeeper?")
+    assert right == wrong
+    assert right.startswith("Your 33 Experience Points are your share")
+    assert "rounded down" in right
+    assert right != HIDDEN and "intended" not in right
+    for leak in (" 3 ", "100", "Guard", "Mastiff", "Grey", REASON):
+        assert leak not in right
+    code_owned(passes)
+
+
+def test_an_unseen_foe_in_a_solo_award_is_not_public(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
+) -> None:
+    """The character alone helped against one Wolf it never saw enter: all 50
+    are its own, but the cause is hidden, not assumed public."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    wolf = play.creature(story, hp=2)
+    seen_fight(play, gm, monkeypatch, story, (wolf,), hidden=(wolf,))
+    gm.append(award(hero(story)))
+    delivered(play, story)
+    assert disclosure(play) == "hidden"
+    assert "party members" not in _request_text("writer")
+
+    reply, passes = ask(play, story, "[OOC] Why did I get 50 XP?")
+    assert reply == HIDDEN
+    code_owned(passes)
+
+
+def test_a_settlement_without_a_recorded_disclosure_is_unverified(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
+) -> None:
+    """A settlement recorded before disclosure was kept, or whose disclosure
+    is lost, is neither public nor hidden: the amount is confirmed, the
+    cause is unverified, and it is never called intended."""
     story = play.story(DiceHandling.AI_ROLLS)
     wolf = play.creature(story, hp=2)
     fight(play, gm, monkeypatch, story, (wolf,))
     gm.append(award(hero(story)))
     delivered(play, story)
-    gm.append(challenge(25))
-    delivered(play, story)
-
-    _, block = ask(play, story, "[OOC] Where did my XP come from?")
-    assert block is not None
-    assert (
-        "+50 (total 0 -> 50). Verdict: public. Basis: the printed Experience "
-        "Points of the creatures your character defeated in that fight, all "
-        "of them yours." in block
-    )
-    assert "+25 (total 50 -> 75). Verdict: public." in block
-    assert "Sheet total: 75 XP, matching the recorded awards." in block
-    assert REASON not in block
-
-
-def test_records_that_disagree_are_an_error_without_hidden_detail(
-    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
-) -> None:
-    """A settlement whose share no longer follows the pool, and a sheet total
-    the ledger does not reach, are reported as errors, naming only the
-    character's own numbers."""
-    story = play.story(DiceHandling.AI_ROLLS)
-    wolf = play.creature(story, hp=2)
-    guard = play.creature(story, template=GUARD, hp=11, name="Guard")
-    fight(play, gm, monkeypatch, story, (wolf,), (guard,))
-    gm.append(award(hero(story), ref(guard)))
-    delivered(play, story)
     with play.factory() as s:
-        import sqlalchemy as sa
-
-        s.execute(sa.text("UPDATE rpg_xp_settlements SET share = 30"))
         s.execute(
             sa.text(
-                "UPDATE dnd5e_character_states SET document = json_set(document,"
-                " '$.experience_points', 99) WHERE sheet_id = :s"
-            ),
-            {"s": str(story.sheet_id)},
+                "UPDATE rpg_xp_settlements SET payload = json_remove(payload,"
+                " '$.disclosure')"
+            )
         )
         s.commit()
 
-    _, block = ask(play, story, "[OOC] My XP looks wrong.")
-    assert block is not None
-    assert (
-        "+25 (total 0 -> 25). Verdict: error. Basis: this encounter reward's "
-        "records disagree." in block
-    )
-    assert (
-        "your sheet shows 99 XP, but the recorded awards do not add up to it. "
-        "Verdict: error." in block
-    )
-    for secret in (str(guard), "Guard", "50", "30"):
-        assert secret not in block
+    reply, passes = ask(play, story, "[OOC] Why did I only get 50 XP?")
+    assert reply.startswith("Your 50 Experience Points are recorded")
+    assert "can't verify why" in reply and "intended" not in reply
+    code_owned(passes)
 
 
-def test_without_a_record_the_answer_is_no_record(
+def test_records_that_disagree_are_an_error_naming_nothing(
     play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
 ) -> None:
-    """No award yet, then a fight that ended with no reward recorded: each is
-    ``no_record``, never intended."""
+    """A settlement whose share no longer follows its pool is a platform
+    error, whatever the question guesses."""
+    story, (_, _, guard, mastiff) = shared_fight(play, gm, monkeypatch)
+    gm.append(award(hero(story), ref(guard), ref(mastiff)))
+    delivered(play, story)
+    with play.factory() as s:
+        s.execute(sa.text("UPDATE rpg_xp_settlements SET share = 30"))
+        s.commit()
+
+    reply, passes = ask(play, story, "[OOC] My XP looks wrong, why only 33 XP?")
+    assert reply == ERROR
+    code_owned(passes)
+
+
+def test_awards_are_found_by_the_amount_named_or_said_to_be_missing(
+    play: Stack, gm: GM, ask: Any
+) -> None:
+    """No award yet; then a challenge award, which is public; an amount that
+    matches no award is unverified, never explained or called intended."""
     story = play.story(DiceHandling.AI_ROLLS)
-    _, block = ask(play, story, "[OOC] Why haven't I got any XP?")
-    assert block is not None
-    assert "No Experience Point award is recorded in this story." in block
-    assert "intended" not in block
+    assert ask(play, story, "[OOC] Why haven't I got any XP?")[0] == NO_AWARD
 
-    wolf = play.creature(story, hp=2)
-    fight(play, gm, monkeypatch, story, (wolf,))
-    _, block = ask(play, story, "[OOC] I killed the wolf, where is my XP?")
-    assert block is not None
-    assert (
-        "The most recently ended fight has no Experience Point reward "
-        "recorded yet. Verdict: no_record." in block
-    )
-    assert "intended" not in block
+    gm.append(challenge(25))
+    delivered(play, story)
+    reply, passes = ask(play, story, "Why did I get only 25 XP for that?")
+    assert reply.startswith("Your 25 Experience Points were the GameMaster's")
+    code_owned(passes)
+    assert ask(play, story, "Why did I only get 40 XP?")[0] == UNVERIFIED
 
 
-def test_a_failed_check_still_answers_the_question(
+# --- rolls ------------------------------------------------------------------
+
+
+def missed(stack_: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch) -> Story_:
+    """The Sojourner rolls a 3 to hit a Wolf with a Club (1d20 + 1) and
+    misses; the sequence is narrated."""
+    no_backend_dice(monkeypatch)
+    story = stack_.story(DiceHandling.PLAYER_ROLLS)
+    wolf = stack_.creature(story)
+    gm.append([begin(story), club_attack(stack_, story, wolf)])
+    stack_.turn(story, "I swing at the wolf.")
+    view = stack_.sequences.current(story.story_id)
+    assert view is not None and view.pending_roll is not None
+    stack_.roll(view.pending_roll, 3)
+    assert stack_.resume(story).disposition is PipelineDisposition.DELIVERED
+    return story
+
+
+def test_why_did_my_roll_miss_is_checked_against_the_delivered_roll(
+    stack: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
+) -> None:
+    """The delivered roll's arithmetic is proved from the ledger and the
+    reply says what that proves and what it cannot (the target's Armor
+    Class is not public). A claim that it hit is not confirmed."""
+    story = missed(stack, gm, monkeypatch)
+
+    reply, passes = ask(stack, story, "[OOC] Why did my 3 miss? Was its AC 20?")
+    assert reply.startswith("Your attack total of 4 failed against the target's")
+    assert "isn't shown to players" in reply
+    assert "doesn't re-judge" in reply and "can't change the outcome" in reply
+    code_owned(passes)
+    same, _ = ask(stack, story, "Why did my 3 miss? Was its AC 12?")
+    assert same == reply
+    assert ask(stack, story, "Why did my 3 hit?")[0] == UNVERIFIED
+
+
+def test_the_code_owned_reply_still_passes_both_safety_passes(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
+) -> None:
+    """Where the Safety policy requires them (this fake route may skip
+    them), the preflight checks the question and the output audit checks
+    the code-owned reply, as for any OOC Turn."""
+    policy = play.orchestrator._safety_policy  # noqa: SLF001
+    monkeypatch.setattr(policy, "should_run_input_preflight", lambda _ctx: True)
+    monkeypatch.setattr(policy, "should_run_output_audit", lambda _ctx: True)
+    story = play.story(DiceHandling.AI_ROLLS)
+    gm.append(challenge(25))
+    delivered(play, story)
+    reply, passes = ask(play, story, "Why did I get only 25 XP?")
+    assert reply.startswith("Your 25 Experience Points")
+    assert "input_safety" in passes and "output_safety" in passes
+    code_owned(passes)
+
+
+# --- ordinary OOC and failures ----------------------------------------------
+
+
+def test_an_ordinary_question_reaches_the_writer_with_no_outcome_status(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, ask: Any
+) -> None:
+    """A rules question after a hidden-cause award is ordinary OOC: the
+    Writer answers it and is told nothing about any outcome's status."""
+    story, (_, _, guard, mastiff) = shared_fight(play, gm, monkeypatch, True)
+    gm.append(award(hero(story), ref(guard), ref(mastiff)))
+    delivered(play, story)
+
+    reply, passes = ask(play, story, "[OOC] How do saving throws work?")
+    assert "writer" in passes and reply != HIDDEN
+    told = _request_text("writer")
+    for status in ("Outcome Checks", "Verdict", "intended", "disclosure"):
+        assert status not in told
+
+
+def test_records_that_cannot_be_read_get_a_safe_reply_not_the_writer(
     play: Stack, ask: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """If the records cannot be read, ordinary OOC still answers, told the
-    outcome could not be checked."""
-
     def broken(*_: Any) -> str:
         raise RuntimeError("store unavailable")
 
-    monkeypatch.setattr(ooc_outcomes, "xp_outcomes", broken)
+    monkeypatch.setattr(ooc_outcomes, "reply", broken)
     story = play.story(DiceHandling.AI_ROLLS)
-    _, block = ask(play, story, "[OOC] How do saving throws work?")
-    assert block == (
-        "## Outcome Checks\nThe records could not be checked this turn. "
-        "Verdict: no_record."
-    )
+    reply, passes = ask(play, story, "[OOC] Why did I get only 25 XP?")
+    assert reply == UNAVAILABLE
+    code_owned(passes)
+    # An ordinary question never reads the records at all.
+    assert "writer" in ask(play, story, "[OOC] How does XP work?")[1]

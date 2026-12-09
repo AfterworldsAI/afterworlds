@@ -1696,12 +1696,19 @@ class RpgAdjudicationPassService:
         if award is None:
             return result
         total = (sheet.stored.state.experience_points or 0) + award.amount
+        # The helper count is told only when everyone counted was seen: an
+        # unseen helper or foe must not reach the narration (anomaly
+        # questions, ``encounter_rewards`` "Disclosure").
+        settled = award.settlement
         shared = (
             ""
-            if award.settlement is None
+            if settled is None
             else (
                 f"The encounter's Experience Points are divided equally among "
-                f"the {len(award.settlement.helpers)} party members who helped. "
+                f"the {len(settled.helpers)} party members who helped. "
+                if settled.disclosure == "public"
+                else "This is the character's share of the encounter's "
+                "Experience Points. "
             )
         )
         view = WriterAdjudicationView(

@@ -112,6 +112,16 @@ def _killed(
     )
 
 
+def _target_invisible(provenance: dict[str, Any]) -> bool:
+    """Whether the attack recorded the Invisible condition against its roll:
+    on the attacker's own side it is Advantage, so a Disadvantage source is
+    the target's (``attacks.py`` condition sources)."""
+    return any(
+        str(s).startswith("glossary.invisible/")
+        for s in provenance.get("disadvantage_sources", ())
+    )
+
+
 def _defeats(
     session: Session, story_id: UUID, sheet_id: UUID, creature_id: UUID
 ) -> list[dict[str, Any]]:
@@ -147,6 +157,7 @@ def _defeats(
                     "digest": (provenance.get("templates") or {}).get(
                         f"creature:{key}"
                     ),
+                    "target_invisible": _target_invisible(provenance),
                 }
             )
     # A completed sequence: each operation's record is on the event that
@@ -181,6 +192,7 @@ def _defeats(
                         "digest": (provenance.get("templates") or {}).get(
                             f"creature:{key}"
                         ),
+                        "target_invisible": _target_invisible(provenance),
                     }
                 )
     return found

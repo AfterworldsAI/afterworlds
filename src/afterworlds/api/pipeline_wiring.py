@@ -564,16 +564,18 @@ def _make_rpg_reward_reader(
 
 def _make_rpg_ooc_outcomes(
     session_factory: sessionmaker[Session],
-) -> Callable[[UUID], str | None]:
-    """The story's code-checked outcome verdicts for an RPG OOC question
-    (CRD Issue 15d, anomaly questions). Reads only: rolled back, never
-    committed."""
+) -> Callable[[UUID, str], str | None]:
+    """The code-owned reply to an RPG OOC anomaly question, or ``None`` for
+    any other question (CRD Issue 15d). Reads only: rolled back, never
+    committed; no session is opened for an ordinary question."""
     from afterworlds.pipeline.rpg import ooc_outcomes
 
-    def _read(story_id: UUID) -> str | None:
+    def _read(story_id: UUID, text: str) -> str | None:
+        if ooc_outcomes.anomaly(text) is None:
+            return None
         session = session_factory()
         try:
-            return ooc_outcomes.xp_outcomes(session, story_id)
+            return ooc_outcomes.answer(session, story_id, text)
         finally:
             session.rollback()
             session.close()

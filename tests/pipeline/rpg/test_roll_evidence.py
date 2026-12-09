@@ -364,8 +364,9 @@ def test_hidden_modifier_under_a_public_result_is_intended_and_leaks_nothing(
     assert evidence.facts is not None
     assert evidence.facts.outcome == "failure"
     assert evidence.facts.player_dice == (16,)
-    # No total or target: either would let the hidden value be subtracted.
-    assert evidence.facts.total is None
+    # The total the player saw (16 + 2), never the delivered one or the
+    # target: either would let the hidden value be subtracted.
+    assert evidence.facts.total == 18
     assert evidence.facts.dc is None
     dumped = evidence.model_dump_json()
     assert _HIDDEN_LABEL not in dumped
@@ -374,7 +375,7 @@ def test_hidden_modifier_under_a_public_result_is_intended_and_leaks_nothing(
     assert evidence.facts.model_dump() == {
         "outcome": "failure",
         "player_dice": (16,),
-        "total": None,
+        "total": 18,
         "dc": None,
     }
 
