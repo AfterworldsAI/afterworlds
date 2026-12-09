@@ -28,13 +28,6 @@ from afterworlds.api import fake_pipeline
 from afterworlds.models.enums import DiceHandling
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
 from afterworlds.pipeline.rpg import encounters, ooc_outcomes
-from afterworlds.pipeline.rpg.ooc_outcomes import (
-    ERROR,
-    HIDDEN,
-    NO_AWARD,
-    UNAVAILABLE,
-    UNVERIFIED,
-)
 from tests.ingestion.mechanical.sequence_stack import (
     Stack,
     Story_,
@@ -68,6 +61,18 @@ from tests.ingestion.mechanical.test_creature_reward_on_published_release import
 )
 
 __all__ = ["g1_store", "gm", "play", "stack"]  # fixtures used by pytest
+
+# The delivered texts of the fixed replies.
+ERROR, HIDDEN, NO_AWARD, UNAVAILABLE, UNVERIFIED = (
+    a.text
+    for a in (
+        ooc_outcomes.ERROR,
+        ooc_outcomes.HIDDEN,
+        ooc_outcomes.NO_AWARD,
+        ooc_outcomes.UNAVAILABLE,
+        ooc_outcomes.UNVERIFIED,
+    )
+)
 
 GM = list[Any]
 

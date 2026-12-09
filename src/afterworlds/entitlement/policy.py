@@ -285,7 +285,13 @@ class TurnCostPolicy:
                     )
                 )
 
-        if result.writer_result is not None and result.branching_pass_result is None:
+        # A code-owned reply (CRD Issue 15d OOC anomaly answer) made no
+        # provider call; the Turn's other passes are still settled.
+        if (
+            result.writer_result is not None
+            and result.branching_pass_result is None
+            and not result.writer_result.code_owned
+        ):
             wr = result.writer_result
             snapshots.append(
                 _require_tokens(

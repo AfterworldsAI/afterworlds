@@ -49,6 +49,10 @@ class AccessPathSelection:
     #: Hosted was runnable only by the held-correction waiver: the Turn may
     #: be delivered only as that correction's own.
     correction_only: bool = False
+    #: Hosted was runnable only because the Turn's OOC question names a
+    #: result whose records disagree: it may be delivered only as that
+    #: question's OOC Turn, confirming the error.
+    ooc_error_only: bool = False
 
 
 def select_access_path(
@@ -56,6 +60,7 @@ def select_access_path(
     byok_credential_ready: bool,
     *,
     correction_waiver: bool = False,
+    ooc_error_waiver: bool = False,
 ) -> AccessPathSelection:
     """Apply the DoR-E runnable-path matrix. Pure function -- no I/O.
 
@@ -63,10 +68,15 @@ def select_access_path(
     caller has read a held sheet correction for the Turn's story, so an
     active hosted subscription whose only obstacle is an exhausted balance is
     runnable; Afterworlds covers that Turn and it may do nothing else. No
-    subscription, an inactive one, and BYOK precedence are unchanged."""
+    subscription, an inactive one, and BYOK precedence are unchanged.
+
+    ``ooc_error_waiver`` (CRD Issue 15d, #231, ADR-013): the caller's
+    read-only OOC check found the Turn's question names a result whose
+    records disagree, an Afterworlds error, so the same exhausted balance
+    alone does not block that diagnostic Turn."""
     byok_runnable = status.byok_turn_available and byok_credential_ready
     waived = (
-        correction_waiver
+        (correction_waiver or ooc_error_waiver)
         and not status.hosted_turn_available
         and status.hosted_unavailable_reason
         is HostedUnavailableReason.CREDITS_EXHAUSTED
@@ -77,7 +87,11 @@ def select_access_path(
         return AccessPathSelection(RuntimeAccessPath.BYOK, None, None)
     if hosted_runnable:
         return AccessPathSelection(
-            RuntimeAccessPath.HOSTED, None, None, correction_only=waived
+            RuntimeAccessPath.HOSTED,
+            None,
+            None,
+            correction_only=waived and correction_waiver,
+            ooc_error_only=waived and ooc_error_waiver,
         )
 
     if status.byok_turn_available and not byok_credential_ready:
@@ -163,6 +177,41 @@ def probe_held_correction(
             extra={"story_id": str(story_id), "error_class": type(exc).__name__},
         )
         return False
+
+
+def probe_ooc_error(
+    session_factory: sessionmaker[Session],
+    story_id: UUID,
+    text: str,
+    log: logging.Logger = logger,
+) -> bool:
+    """Whether *text* is an RPG OOC anomaly question whose one outcome the
+    story's records contradict (CRD Issue 15d, #231, the ``ooc_error_waiver``
+    input): the same code-only check the OOC Turn runs, before any provider
+    call. Reads only, rolled back; no session is opened for any other text.
+    A check that cannot be read admits nothing.
+
+    Only access depends on it: the Turn's own check decides the bill."""
+    from afterworlds.models.enums import OocVerdict  # noqa: PLC0415
+    from afterworlds.pipeline.rpg import ooc_outcomes  # noqa: PLC0415
+
+    question = ooc_outcomes.anomaly(text)
+    if question is None:
+        return False
+    try:
+        session = session_factory()
+        try:
+            found = ooc_outcomes.reply(session, story_id, question)
+        finally:
+            session.rollback()
+            session.close()
+    except Exception as exc:  # noqa: BLE001
+        log.warning(
+            "ooc anomaly check could not be read for access selection",
+            extra={"story_id": str(story_id), "error_class": type(exc).__name__},
+        )
+        return False
+    return found.verdict is OocVerdict.ERROR
 
 
 class NoServerCredentials:

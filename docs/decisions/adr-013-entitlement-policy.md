@@ -48,7 +48,8 @@ actual correction-only outcome; usage stays auditable.
   `sheet_correction_deferred`). It goes through `receive_entitlement_event`, changes no balance,
   replays as a no-op, is idempotent per Turn (`idempotency_key`), and a Turn cannot be both waived
   and charged. Every other billable Turn, an `OOC_HANDLED` one beside a held correction included,
-  is charged as Decision 1 says.
+  is charged as Decision 1 says, except an `OOC_HANDLED` Turn whose own check confirms an
+  Afterworlds error (next amendment).
 * Decision 3's block has one exception. When ordinary Turn submission carries no move, the story
   holds a correction (read by the server from the story's event log and sheet), the subscription is
   active and the only obstacle is `credits_exhausted`, `select_access_path` selects hosted with
@@ -64,6 +65,59 @@ pool order and replay. A refused misuse still spends the provider passes that ra
 (intent classification, and for a non-OOC Turn the Input Safety and Planner passes) at Afterworlds'
 cost; nothing is charged to the player for it. A deferral releases the hold and the player may send
 the correction again, so repeated deferrals are repeated waived Turns; no cap is set.
+
+## Amendment — the OOC diagnostic Turn that confirms an Afterworlds error (CRD Issue 15d, #231)
+
+**Authority.** The CRD Issue 15d assignment of 8 December 2026 ("Engineer the approved #231 hosted
+OOC diagnostic billing policy") gives the policy as: "Owner: AW pays when the OOC check confirms an
+AW error. Ordinary OOC billing applies if intended or inconclusive." It also directs that when a
+verified error is identifiable by a bounded read-only server check before provider work, access is
+permitted for that diagnostic under normal entitlement authorization. The approving statement itself
+is not on #231 at the time of writing; this quotes the assignment, not the Owner.
+
+**The check.** An RPG out-of-character question about one unexpected outcome is answered by code from
+the story's records (`pipeline/rpg/ooc_outcomes`, no model). Its typed verdict (`OocVerdict`) is one
+of `public`, `hidden` (intended), `error` (the records contradict each other), `unverified`,
+`clarify`, `no_record` or `unavailable`. Only `error` is an Afterworlds error.
+
+**Changes to Decisions 1 and 3, and to the held-correction amendment's "every other billable Turn".**
+
+* A hosted `OOC_HANDLED` Turn whose own check returned `error` deducts nothing. The orchestrator
+  carries the verdict of the check whose reply the Turn delivered on its result (`ooc_verdict`, only
+  on `OOC_HANDLED`); the turn route records `HOSTED_TURN_COST_WAIVED` with `turn_id`, the cost
+  `TurnCostPolicy` computes as `waived_credits` (intent classification and any Safety passes; the
+  code-owned reply has no provider usage) and the reason `ooc_platform_error_confirmed`, through
+  `receive_entitlement_event`, idempotent per Turn, never both waived and charged. The waiver path
+  itself refuses that reason for any Turn that is not `OOC_HANDLED` with an `error` verdict.
+* Every other verdict, and every OOC question the check does not recognize (answered by the OOC
+  Writer), is ordinary OOC billing as Decision 1 says. The verdict is never taken from the client
+  (the request has no such field), the question's wording (guesses are not read), a comparison of
+  output text, or another outcome's error in the same story.
+* Decision 3's block has a second exception. When an ordinary Turn without a move is submitted for
+  an RPG story, the subscription is active and the only obstacle is `credits_exhausted`, the route
+  runs the same check read-only on the submitted text before any provider call
+  (`api/access_path.probe_ooc_error`). If it returns `error`, `select_access_path` selects hosted
+  with `ooc_error_only`. The orchestrator then delivers the Turn only if it is classified OOC and its
+  own check returns `error`; anything else is a pipeline error with nothing written or charged.
+  Intended, inconclusive and unrecognized questions, no subscription, an inactive one, RPG resume,
+  Branching begin and any Turn with a move keep the ordinary block. With both a held correction and
+  such a question, an in-character Turn follows the correction rule and an OOC Turn this one.
+* Decision 4 is unchanged: runnable BYOK keeps precedence and records no hosted cost.
+
+**Preserved and accepted cost.** A Turn admitted at zero balance that the classifier calls
+in-character, or whose own check no longer returns `error`, spends its classification (and any Input
+Safety) pass at Afterworlds' cost and charges the player nothing. Asking again is a new Turn with its
+own check, so repeated questions about the same recorded error are repeated waived Turns; no cap is
+set.
+
+**Open product spending questions (not decided here).** Questions that cannot be verified before
+costly work keep ordinary billing and the ordinary block, pending a decision: (a) at zero balance, an
+anomaly question whose pre-check is `unverified`, `clarify` or `unavailable` is blocked (alternative:
+Afterworlds fronts the Turn and charges or waives by its outcome); (b) an ordinary OOC question about
+a suspected error that the check does not recognize is answered by the Writer and charged, since no
+code verdict exists (alternative: route such questions to the check or to support); (c) repeated
+waived questions about one recorded error are uncapped (alternatives: waive only the first Turn per
+story and error, or a per-story cap).
 
 ## Architecture Notes — `MANUAL_CREDIT_ADJUSTMENT` and the Issue 13 / Issue 22 Boundary
 

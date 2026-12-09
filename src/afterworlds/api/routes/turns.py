@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from afterworlds.api.access_path import (
     probe_byok_readiness,
     probe_held_correction,
+    probe_ooc_error,
     select_access_path,
 )
 from afterworlds.api.deps import (
@@ -56,7 +57,7 @@ from afterworlds.api.story_bootstrap import (
     require_released_mode,
 )
 from afterworlds.api.visible_state import build_visible_state
-from afterworlds.entitlement.enums import RuntimeAccessPath
+from afterworlds.entitlement.enums import HostedUnavailableReason, RuntimeAccessPath
 from afterworlds.entitlement.errors import (
     EntitlementConcurrencyError,
     EntitlementIdempotencyConflictError,
@@ -65,7 +66,7 @@ from afterworlds.entitlement.errors import (
 )
 from afterworlds.entitlement.policy import TurnCostPolicy
 from afterworlds.entitlement.service import EntitlementService
-from afterworlds.models.enums import BranchingPlayStatus, StoryMode
+from afterworlds.models.enums import BranchingPlayStatus, OocVerdict, StoryMode
 from afterworlds.models.story import Story
 from afterworlds.operations.anomalies import (
     SETTLEMENT_SINK,
@@ -114,10 +115,12 @@ CORRECTION_TURN_INPUT = "I pause for a moment."
 
 
 #: Runs the orchestrator for one turn: (session, story, current canonical
-#: node, selected access path, correction_only) -> result. ``correction_only``
-#: is True only for a Turn admitted by the held-correction waiver.
+#: node, selected access path, correction_only, ooc_error_only) -> result.
+#: ``correction_only`` is True only for a Turn admitted by the held-correction
+#: waiver, ``ooc_error_only`` only for one admitted by a confirmed-error OOC
+#: question (CRD Issue 15d).
 _Orchestrate = Callable[
-    [Session, Story, UUID, RuntimeAccessPath, bool], OrchestrationResult
+    [Session, Story, UUID, RuntimeAccessPath, bool, bool], OrchestrationResult
 ]
 
 
@@ -149,6 +152,7 @@ def _submit_turn_sync(
         node_id: UUID,
         access_path: RuntimeAccessPath,
         correction_only: bool,
+        ooc_error_only: bool,
     ) -> OrchestrationResult:
         if drawn is not None:
             precheck_route(orchestrator, story, drawn)
@@ -173,6 +177,7 @@ def _submit_turn_sync(
             correction_only=correction_only,
             # Validated against the story's hold before access selection.
             correction_request=sheet_correction,
+            ooc_error_only=ooc_error_only,
         )
 
     return _run_turn_sync(
@@ -184,6 +189,11 @@ def _submit_turn_sync(
         # A held correction is settled in a Turn without a move.
         correction_waiver_eligible=move_path is None,
         correction_request=sheet_correction,
+        # The words an OOC question is checked against; a correction
+        # request's are the server's, so it is never such a question.
+        ooc_question=(
+            None if sheet_correction or move_path is not None else user_input
+        ),
     )
 
 
@@ -213,8 +223,10 @@ def _resume_sync(
         node_id: UUID,
         access_path: RuntimeAccessPath,
         correction_only: bool,
+        ooc_error_only: bool,
     ) -> OrchestrationResult:
-        assert not correction_only  # resume is never waiver-admitted
+        # resume is never waiver-admitted
+        assert not correction_only and not ooc_error_only
         # CRD Issue 15b (15b-21, 15b-23): the orchestrator's own resume entry,
         # given the current canonical node exactly as an ordinary turn is.
         # Its typed refusals (not found, not ready, another node, already
@@ -294,8 +306,10 @@ def _begin_sync(
         node_id: UUID,
         access_path: RuntimeAccessPath,
         correction_only: bool,
+        ooc_error_only: bool,
     ) -> OrchestrationResult:
-        assert not correction_only  # begin is never waiver-admitted
+        # begin is never waiver-admitted
+        assert not correction_only and not ooc_error_only
         return orchestrator.orchestrate_branching_start(
             story.story_id, node_id, sojourner_id, access_path
         )
@@ -323,6 +337,7 @@ def _run_turn_sync(
     before_access_block: Callable[[Session, Story], None] | None = None,
     correction_waiver_eligible: bool = False,
     correction_request: bool = False,
+    ooc_question: str | None = None,
 ) -> TurnSubmissionResponse:
     """Runs entirely in one worker thread (Binding Decision 8): opens and
     closes its own session so a slow turn never pins the event loop or a
@@ -340,6 +355,14 @@ def _run_turn_sync(
     Turn at any balance. Without a held correction it is refused here,
     before access selection, so no provider call or charge happens. The
     request never decides a waiver: the hold and the Turn's own ruling do.
+
+    CRD Issue 15d (#231, ADR-013): a hosted ``OOC_HANDLED`` Turn whose own
+    RPG OOC check confirmed an Afterworlds error (``ooc_verdict`` ``ERROR``)
+    is not charged; its cost is recorded as waived. Every other verdict is
+    ordinary OOC billing. When the subscription's only obstacle is an
+    exhausted balance, the same check run read-only on ``ooc_question``
+    before any provider call admits that Turn, which the orchestrator then
+    delivers only if its own check confirms the error.
     """
     session = session_factory()
     try:
@@ -374,7 +397,17 @@ def _run_turn_sync(
             )
             is True
         )
-        selection = select_access_path(status, byok_ready, correction_waiver=held)
+        # Read only when it could admit: an RPG question, credits exhausted.
+        ooc_error = (
+            ooc_question is not None
+            and story.mode is StoryMode.RPG
+            and status.hosted_unavailable_reason
+            is HostedUnavailableReason.CREDITS_EXHAUSTED
+            and probe_ooc_error(session_factory, story_id, ooc_question, log=logger)
+        )
+        selection = select_access_path(
+            status, byok_ready, correction_waiver=held, ooc_error_waiver=ooc_error
+        )
 
         if selection.access_path is None:
             assert selection.blocked_error_code is not None
@@ -416,6 +449,7 @@ def _run_turn_sync(
             anchor.node_id,
             selection.access_path,
             selection.correction_only,
+            selection.ooc_error_only,
         )
 
         settlement_warning: str | None = None
@@ -439,7 +473,15 @@ def _run_turn_sync(
                         "the Turn's sheet-correction ruling could not be read;"
                         " its cost was not settled"
                     ) from exc
-                if ruling is not None:
+                if result.ooc_verdict is OocVerdict.ERROR:
+                    # The Turn's own check confirmed an Afterworlds error.
+                    entitlement_service.waive_hosted_turn_cost(
+                        sojourner_id,
+                        result,
+                        policy=TurnCostPolicy(),
+                        reason="ooc_platform_error_confirmed",
+                    )
+                elif ruling is not None:
                     entitlement_service.waive_hosted_turn_cost(
                         sojourner_id,
                         result,

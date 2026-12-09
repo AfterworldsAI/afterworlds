@@ -25,7 +25,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from afterworlds.entitlement.enums import ModelTier, PipelinePassId
-from afterworlds.models.enums import InteractionRejectionReason
+from afterworlds.models.enums import InteractionRejectionReason, OocVerdict
 from afterworlds.models.intent_classification import IntentClassificationResult
 from afterworlds.models.rpg import RpgVisibleState
 from afterworlds.pipeline._refusal import ProviderRefusal
@@ -217,6 +217,11 @@ class OrchestrationResult(BaseModel):
     # with a DELIVERED turn; kept on PIPELINE_ERROR for audit only.
     rolling_summary_result: Any | None = None
 
+    # CRD Issue 15d (#231 diagnostic billing): the verdict of the RPG OOC
+    # anomaly check whose code-owned reply this OOC_HANDLED Turn delivered.
+    # Server-owned; the turn route waives the hosted cost only for ``ERROR``.
+    ooc_verdict: OocVerdict | None = None
+
     @model_validator(mode="after")
     def _enforce_disposition_invariants(self) -> OrchestrationResult:
         """Enforce the per-disposition required / forbidden field matrix.
@@ -258,6 +263,10 @@ class OrchestrationResult(BaseModel):
             self._forbid(
                 "action_sequence_error only on PIPELINE_ERROR",
                 self.action_sequence_error is not None,
+            )
+        if d is not PipelineDisposition.OOC_HANDLED:
+            self._forbid(
+                "ooc_verdict only on OOC_HANDLED", self.ooc_verdict is not None
             )
         if d not in (
             PipelineDisposition.DELIVERED,

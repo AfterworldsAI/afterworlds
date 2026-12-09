@@ -100,11 +100,14 @@ import json
 import os
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, sessionmaker
+
+if TYPE_CHECKING:
+    from afterworlds.pipeline.rpg.ooc_outcomes import Answer
 
 from afterworlds.api.access_path import NoServerCredentials
 from afterworlds.api.fake_pipeline import FakeProviderResolver
@@ -564,13 +567,13 @@ def _make_rpg_reward_reader(
 
 def _make_rpg_ooc_outcomes(
     session_factory: sessionmaker[Session],
-) -> Callable[[UUID, str], str | None]:
-    """The code-owned reply to an RPG OOC anomaly question, or ``None`` for
-    any other question (CRD Issue 15d). Reads only: rolled back, never
-    committed; no session is opened for an ordinary question."""
+) -> Callable[[UUID, str], Answer | None]:
+    """The code-owned verdict and reply to an RPG OOC anomaly question, or
+    ``None`` for any other question (CRD Issue 15d). Reads only: rolled back,
+    never committed; no session is opened for an ordinary question."""
     from afterworlds.pipeline.rpg import ooc_outcomes
 
-    def _read(story_id: UUID, text: str) -> str | None:
+    def _read(story_id: UUID, text: str) -> Answer | None:
         if ooc_outcomes.anomaly(text) is None:
             return None
         session = session_factory()

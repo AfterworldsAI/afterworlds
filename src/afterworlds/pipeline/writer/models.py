@@ -42,6 +42,10 @@ class WriterResult(BaseModel):
     provider: str | None = None
     model_tier: str | None = None  # ModelTier value as str to avoid circular import
 
+    #: CRD Issue 15d: the Turn's text was written by code (an RPG OOC anomaly
+    #: reply), with no provider call, so it carries no usage to settle.
+    code_owned: bool = False
+
 
 class WriterPassError(Exception):
     """Raised when the Writer pass cannot produce a usable result.

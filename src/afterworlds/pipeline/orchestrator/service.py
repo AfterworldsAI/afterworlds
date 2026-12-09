@@ -62,6 +62,7 @@ from afterworlds.models.enums import (
     IntentType,
     InteractionRejectionReason,
     InteractionStyle,
+    OocVerdict,
     RpgPlayStatus,
     StoryMode,
     WritingCanonEligibility,
@@ -122,6 +123,7 @@ if TYPE_CHECKING:
     )
     from afterworlds.pipeline.rpg.creature_moves import CreatureMovePlanner
     from afterworlds.pipeline.rpg.dice import DiceService
+    from afterworlds.pipeline.rpg.ooc_outcomes import Answer
     from afterworlds.pipeline.rpg.sequence import ActionResolutionService, Delivery
     from afterworlds.pipeline.rpg.service import (
         ChargeReader,
@@ -240,6 +242,11 @@ _ADJUDICATING_INTENT_TYPES: frozenset[IntentType] = frozenset(
 _CORRECTION_ONLY_REFUSAL = (
     "this turn was admitted without credits only to settle the sheet correction"
     " waiting for the GameMaster, and it would have done something else"
+)
+_OOC_ERROR_ONLY_REFUSAL = (
+    "this turn was admitted without credits only to answer an out-of-character"
+    " question about a result whose records disagree, and it would have done"
+    " something else"
 )
 
 
@@ -483,7 +490,7 @@ class OrchestratorService:
         #: question (``pipeline.rpg.ooc_outcomes``). A reply is delivered
         #: instead of the OOC Writer's, so no model with the hidden Story
         #: Bible composes it.
-        rpg_ooc_outcomes: Callable[[UUID, str], str | None] | None = None,
+        rpg_ooc_outcomes: Callable[[UUID, str], Answer | None] | None = None,
     ) -> None:
         self._intent_classifier = intent_classifier
         self._context_builder = context_builder
@@ -594,6 +601,7 @@ class OrchestratorService:
         drawn_route: DrawnRoute | None = None,
         correction_only: bool = False,
         correction_request: bool = False,
+        ooc_error_only: bool = False,
     ) -> OrchestrationResult:
         """Run one full Sojourn Turn, bracketed by the RPG turn lease.
 
@@ -601,6 +609,14 @@ class OrchestratorService:
         the Turn was admitted only because the story holds a sheet
         correction. It is delivered only if it settles or defers that
         correction; any other outcome is a pipeline error, nothing written.
+
+        ``ooc_error_only`` (CRD Issue 15d, #231 diagnostic billing): the Turn
+        was admitted only because the route's read-only OOC check found the
+        question names an outcome whose records contradict each other. It
+        is delivered only as an RPG OOC Turn whose own check confirms that
+        error; any other outcome is a pipeline error, nothing written. With
+        ``correction_only`` too, an in-character Turn follows the correction
+        rule and an OOC one this rule.
 
         ``correction_request``: the route validated the play view's explicit
         correction request against a held correction. It implies
@@ -638,6 +654,7 @@ class OrchestratorService:
                 drawn_route=drawn_route,
                 correction_only=correction_only or correction_request,
                 correction_request=correction_request,
+                ooc_error_only=ooc_error_only and not correction_request,
             )
         finally:
             if lease is not None:
@@ -657,6 +674,7 @@ class OrchestratorService:
         drawn_route: DrawnRoute | None = None,
         correction_only: bool = False,
         correction_request: bool = False,
+        ooc_error_only: bool = False,
     ) -> OrchestrationResult:
         """Run one full Sojourn Turn end-to-end.
 
@@ -935,14 +953,24 @@ class OrchestratorService:
                 except Exception:  # noqa: BLE001
                     pass  # best-effort; IN_PLAY persona was already validated above
 
-        if correction_only and (
+        is_ooc = intent_result.intent_type is IntentType.OOC
+        if (correction_only or ooc_error_only) and (
             story_mode is not StoryMode.RPG
-            or intent_result.intent_type is IntentType.OOC
+            or (is_ooc and not ooc_error_only)
+            or (not is_ooc and not correction_only)
         ):
-            # CRD Issue 15d: the waiver admits the held correction's Turn,
-            # which only the RPG narrative path settles.
+            # CRD Issue 15d: the held-correction waiver admits that
+            # correction's Turn, which only the RPG narrative path settles;
+            # the confirmed-error waiver admits only an RPG OOC Turn.
             return self._pipeline_error(
-                intent_result, latency, turn_start, _CORRECTION_ONLY_REFUSAL
+                intent_result,
+                latency,
+                turn_start,
+                (
+                    _CORRECTION_ONLY_REFUSAL
+                    if correction_only
+                    else _OOC_ERROR_ONLY_REFUSAL
+                ),
             )
 
         # OOC short-circuit owns its own pipeline shape.
@@ -962,6 +990,7 @@ class OrchestratorService:
                     request_risk_signal,
                     story_mode=story_mode,
                     pre_writing_state=pre_writing_state,
+                    ooc_error_only=ooc_error_only,
                 )
             )
 
@@ -4715,6 +4744,7 @@ class OrchestratorService:
         *,
         story_mode: StoryMode,
         pre_writing_state: WritingSessionState | None = None,
+        ooc_error_only: bool = False,
     ) -> OrchestrationResult:
         input_safety: SafetyResult | None = None
         preflight_ctx = SafetyPolicyContext(
@@ -4768,7 +4798,7 @@ class OrchestratorService:
             ooc_prompt = self._ooc_handler_prompt
         ooc_ctx = _swap_system_prompt(ctx, ooc_prompt)
 
-        code_reply: str | None = None
+        code_reply: Answer | None = None
         if story_mode is StoryMode.RPG:
             try:
                 rpg_ooc_state = self._build_rpg_ooc_state(story_id)
@@ -4803,7 +4833,20 @@ class OrchestratorService:
             if _writing_ooc_block:
                 ooc_ctx.pass_forward_ledger.add("writing_ooc_state", _writing_ooc_block)
 
-        return self._run_with_transaction(
+        if ooc_error_only and (
+            code_reply is None or code_reply.verdict is not OocVerdict.ERROR
+        ):
+            # This Turn's own check must confirm the error it was admitted
+            # for (CRD Issue 15d, #231); nothing is written or charged.
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                _OOC_ERROR_ONLY_REFUSAL,
+                input_safety_result=input_safety,
+            )
+
+        result = self._run_with_transaction(
             lambda session: self._ooc_persist(
                 session,
                 ooc_ctx,
@@ -4818,7 +4861,7 @@ class OrchestratorService:
                 turn_start,
                 story_mode=story_mode,
                 writing_session_state=pre_writing_state,
-                code_reply=code_reply,
+                code_reply=None if code_reply is None else code_reply.text,
             ),
             intent_result,
             latency,
@@ -4827,6 +4870,13 @@ class OrchestratorService:
             pre_transaction_fn=binding.pre_transaction_fn,
             post_transaction_fn=binding.post_transaction_fn,
         )
+        if code_reply is not None and result.disposition is (
+            PipelineDisposition.OOC_HANDLED
+        ):
+            # The verdict of the check whose reply this Turn delivered: what
+            # the route bills by (ADR-013, #231 diagnostic billing).
+            result = result.model_copy(update={"ooc_verdict": code_reply.verdict})
+        return result
 
     def _ooc_persist(
         self,
@@ -6901,6 +6951,7 @@ def _code_owned_ooc_turn(
         output_token_count=None,
         cache_read_token_count=None,
         cache_creation_token_count=None,
+        code_owned=True,
     )
 
 
