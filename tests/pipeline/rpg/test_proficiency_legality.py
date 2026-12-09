@@ -711,6 +711,21 @@ def test_primal_knowledge_judges_another_source_by_when_it_was_gained() -> None:
     ((pick, other),) = pl.report(index, later).overlaps
     assert (pick.source.record_key, other.source) == (entry, PRIMAL)
     assert grants.skill_proficiency(index, later, Skill.INTIMIDATION) == (1, None)
+    # The Rogue's later Expertise in it rests on that proficiency, gives none.
+    expert = pl.with_grants(
+        later,
+        (
+            SkillGrant(
+                skill=Skill.INTIMIDATION,
+                expertise=True,
+                source=GrantSource(
+                    record_key=f"{ROGUE}.expertise", component_key="expertise"
+                ),
+            ),
+        ),
+    )
+    found = pl.report(index, expert)
+    assert (found.invented, found.undated) == ((), ())
     # Picking it is offered on the later choice; the earlier is barred from it.
     open_later = _without(
         later, "skill_proficiencies", lambda g: g.source.record_key != entry

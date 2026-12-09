@@ -800,13 +800,15 @@ def _later(at: frozenset[int] | None, primal: int | None) -> bool:
 def _givers(
     found_invented: list[Grant | None], recorded: list[Grant], missing: list[Grant]
 ) -> list[SkillGrant]:
-    """The skill grants the character holds: those recorded and standing, and
-    the fixed grants its sources state but the sheet omits."""
+    """The skill proficiencies the character holds: those recorded and
+    standing, and the fixed grants its sources state but the sheet omits.
+    Expertise is not one: it rests on a proficiency and gives none."""
     refused = {id(g) for g in found_invented}
     return [
         g
         for g in [*recorded, *missing]
         if isinstance(g, SkillGrant)
+        and not g.expertise
         and id(g) not in refused
         and (g.source.record_key, g.source.component_key) != _NEW_SKILL[:2]
     ]
