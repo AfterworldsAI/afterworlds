@@ -712,7 +712,23 @@ def defeats(stack: Stack) -> list[tuple[str, int, str, dict[str, Any]]]:
     ]
 
 
-def solo_paid(stack: Stack, story: Story_, creature: UUID, turn: UUID) -> None:
+def standoff(
+    stack: Stack,
+    gm: GM,
+    monkeypatch: pytest.MonkeyPatch,
+    story: Story_,
+    others: tuple[UUID, ...],
+) -> None:
+    """A tracked encounter with the character and *others* that ends with no
+    blow struck (they yield)."""
+    start(stack, gm, monkeypatch, story, [hero(story), *(ref(c) for c in others)])
+    gm.append([end_encounter(story)])
+    delivered(stack, story, "They yield.")
+
+
+def solo_paid(
+    stack: Stack, story: Story_, creature: UUID, turn: UUID, sequence: int = 99
+) -> None:
     """Record *creature* as paid by the C16 individual reward (no longer
     written) in the Turn *turn*."""
     from afterworlds.persistence.orm.dnd5e_state import (
@@ -727,7 +743,7 @@ def solo_paid(stack: Stack, story: Story_, creature: UUID, turn: UUID) -> None:
                 event_id=event,
                 story_id=str(story.story_id),
                 sheet_id=str(story.sheet_id),
-                sequence=99,
+                sequence=sequence,
                 kind="awarded",
                 sheet_revision=1,
                 turn_id=str(turn),
@@ -815,14 +831,15 @@ def test_a_renewal_must_follow_the_defeat_it_renews(
 ) -> None:
     """Grey yields in two fights that both end before any reward. The newer
     settles first and pays Grey; Grey named renewed in the older fight is
-    that defeat relabelled, not a later threat, and is refused; the older
-    fight's own kill still pays."""
+    refused, since that fight did not begin after the paid defeat (a held
+    case: the older yielding is no longer payable); the older fight's own
+    kill still pays."""
     story = play.story(DiceHandling.AI_ROLLS)
     grey = play.creature(story, hp=2, name="Grey")
     black = play.creature(story, hp=2, name="Black")
     you = [helper(hero(story))]
     fight(play, gm, monkeypatch, story, (black,), (grey,))
-    fight(play, gm, monkeypatch, story, (), (grey,))
+    standoff(play, gm, monkeypatch, story, (grey,))
     gm.append(award([neutralized(grey)], you))
     delivered(play, story)
     refused(
@@ -851,8 +868,8 @@ def test_a_creature_the_former_solo_reward_paid_can_return_as_a_renewed_threat(
     black = play.creature(story, hp=2, name="Black")
     paid_in = delivered(play, story).turn_id
     solo_paid(play, story, grey, paid_in)
-    solo_paid(play, story, black, uuid4())
-    fight(play, gm, monkeypatch, story, (), (grey, black))
+    solo_paid(play, story, black, uuid4(), sequence=98)
+    standoff(play, gm, monkeypatch, story, (grey, black))
     you = [helper(hero(story))]
     refused(
         play,
