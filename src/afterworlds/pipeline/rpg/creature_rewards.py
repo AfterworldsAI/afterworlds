@@ -13,8 +13,8 @@ defeat is proved only when every one of these holds:
   a renewed threat, see :func:`creature_reward`;
 * ``killed``: it is dead now, and every delivered record whose own effects
   set its ``death_state`` dead ran within the encounter (the encounter
-  bound to it when it was resolved; a record older than that binding, by
-  its delivering Turns): a
+  bound to it when it was resolved; a record older than that binding, only
+  by delivering Turns strictly inside its start and end Turns): a
   ``rpg_roll_audit`` row of a Turn resolved without a sequence, or a record
   on the event ledger of a *completed* action-resolution sequence. Whoever
   caused it (the character, a companion, another creature) and the roll's

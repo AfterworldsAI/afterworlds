@@ -702,8 +702,9 @@ def test_a_kill_after_the_end_or_before_the_start_in_the_same_turn_is_outside(
     operation is bound to the encounter it ran in. A Wolf killed before
     ``start_encounter`` in the Turn that starts the fight, and one killed
     after ``end_encounter`` in the Turn that ends it (through a sequence
-    resumed after the Sojourner's knockout decision), are outside it; an
-    older record with no binding is still read by its Turns."""
+    resumed after the Sojourner's knockout decision), are outside it. An
+    older record with no binding, delivered in either boundary Turn, cannot
+    be ordered against the edge and is outside it too."""
     story = play.story(DiceHandling.AI_ROLLS)
     early = play.creature(story, hp=2, name="Early")
     late = play.creature(story, hp=2, name="Late")
@@ -732,13 +733,36 @@ def test_a_kill_after_the_end_or_before_the_start_in_the_same_turn_is_outside(
         refused(play, gm, story, award([killed(wolf)], you), caplog, outside)
         [death] = reader(play, story, wolf).evidence["records"]
         assert (death["source"], death["in_encounter"]) == (source, None)
-    [death] = reader(play, story, early).evidence["records"]
+    deaths = [reader(play, story, w).evidence["records"][0] for w in (early, late)]
     with play.factory() as s:
         [fought] = encounter_rewards.ended_encounters(s, story.story_id)
         within = encounter_rewards._within(s, fought)
-        assert within({**death, "in_encounter": str(fought.encounter_id)})
-        legacy = {k: v for k, v in death.items() if k != "in_encounter"}
-        assert within(legacy)  # unbound: the Turns' old reading
+        for death in deaths:  # the start Turn's, then the end Turn's
+            assert within({**death, "in_encounter": str(fought.encounter_id)})
+            legacy = {k: v for k, v in death.items() if k != "in_encounter"}
+            assert not within(legacy)  # unbound in a boundary Turn: uncertain
+
+
+def test_an_unbound_older_kill_counts_only_in_interior_turns(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A record older than the encounter binding is within it when every
+    Turn that delivered it lies strictly between the start and end Turns;
+    one Turn at either edge makes it uncertain, so it is not."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    wolf = play.creature(story, hp=2)
+    fight(play, gm, monkeypatch, story, (wolf,))
+    [death] = reader(play, story, wolf).evidence["records"]
+    legacy = {k: v for k, v in death.items() if k != "in_encounter"}
+    with play.factory() as s:
+        [fought] = encounter_rewards.ended_encounters(s, story.story_id)
+        within = encounter_rewards._within(s, fought)
+        assert fought.start_turn_id not in legacy["turn_ids"]
+        assert fought.end_turn_id not in legacy["turn_ids"]
+        assert within(legacy)  # interior Turns only
+        for edge_turn in (fought.start_turn_id, fought.end_turn_id):
+            assert not within({**legacy, "turn_ids": [edge_turn]})
+            assert not within({**legacy, "turn_ids": [*legacy["turn_ids"], edge_turn]})
 
 
 def test_a_kill_before_the_end_in_the_same_turn_pays(

@@ -17,7 +17,8 @@ delivered records only:
   character or party): an ally's death earns no one anything;
 * a defeat is proved and priced by :func:`creature_rewards.creature_reward`:
   a death whose operation ran within the encounter (bound to it when
-  resolved; an older record, by its Turns), whoever caused it, however
+  resolved; an older record, only by Turns strictly inside its start and
+  end Turns), whoever caused it, however
   the roll was shown, or the GameMaster's determination that a living
   creature was neutralized. A creature whose earlier defeat was paid is
   defeated again only as a threat the GameMaster determines was renewed
@@ -171,9 +172,13 @@ def _within(session: Session, encounter: Encounter) -> Callable[[dict[str, Any]]
     """Whether a death record (:func:`creature_rewards.death_records`) ran
     within *encounter*: the encounter its operation was bound to when it was
     resolved. A record older than that binding is placed by its delivering
-    Turns: at or after the Turn that started it and at or before the Turn
-    that ended it, by their timestamps (the order the repository reads a
-    story's Turns in). An unknown Turn is not within it."""
+    Turns only where that is certain: every one strictly after the Turn that
+    started it and strictly before the Turn that ended it, by their
+    timestamps (the order the repository reads a story's Turns in). The
+    start and end Turns themselves cannot order an unbound operation
+    against the edge (it may have run before the start or after the end),
+    so a record delivered in either is not within it, and an unknown Turn
+    is not either."""
     start, end = _stamp(session, encounter.start_turn_id), _stamp(
         session, encounter.end_turn_id
     )
@@ -184,7 +189,7 @@ def _within(session: Session, encounter: Encounter) -> Callable[[dict[str, Any]]
         if start is None or end is None:
             return False
         stamps = [_stamp(session, t) for t in record["turn_ids"]]
-        return bool(stamps) and all(s is not None and start <= s <= end for s in stamps)
+        return bool(stamps) and all(s is not None and start < s < end for s in stamps)
 
     return within
 
