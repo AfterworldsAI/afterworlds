@@ -20,7 +20,10 @@ fixed reply:
 * records that contradict each other: :data:`ERROR`, an Afterworlds error
   (the only verdict whose Turn Afterworlds pays for, ADR-013);
 * not proved either way: :data:`UNVERIFIED`, never called intended;
-* more than one public outcome fits: :data:`CLARIFY`.
+* more than one public outcome fits: :data:`CLARIFY`; for an award, also an
+  award question that names no amount, or an amount several awards gave
+  with no "latest"/"first" to pick one: :data:`WHICH_AWARD`, answered by a
+  short follow-up (:func:`question`).
 
 Supported evidence: Experience Point awards (``rpg_sheet_advancements``) and
 encounter settlements (``rpg_xp_settlements`` and its creature and share
@@ -91,6 +94,14 @@ CLARIFY = Answer(
     "More than one recent result fits that. Which one do you mean? Tell me "
     "the number you saw and whether it hit or missed.",
 )
+#: An award question that names no award, or an amount more than one award
+#: gave with no timing to pick one: never another award's verdict.
+WHICH_AWARD = Answer(
+    OocVerdict.CLARIFY,
+    "Which award do you mean? Tell me how many Experience Points it gave you "
+    "(0 if it gave you none) and, if more than one gave you that many, "
+    "whether you mean the latest or the first.",
+)
 #: Not a verdict: the safe message of the pipeline error a check that raised
 #: becomes (ADR-013: a failed pipeline is never delivered or charged).
 UNAVAILABLE = (
@@ -123,6 +134,8 @@ class Question:
     number: int | None = None
     #: For a roll: ``success`` (hit, passed) or ``failure`` (missed, failed).
     outcome: Literal["success", "failure"] | None = None
+    #: For an award: which of several with the amount named.
+    when: Literal["latest", "first"] | None = None
 
 
 _WHY = r"why|how come|how did|what happened|should(?:n'?t| have|'ve)"
@@ -140,6 +153,22 @@ _HIT = re.compile(r"\b(hit|succeed|succeeded|passed)\b")
 _SELF = re.compile(r"\b(i|my)\b")
 _NUM = re.compile(r"(?<![\d.])(\d{1,6})(?![\d.])")
 _XP_NUM = re.compile(r"(?<![\d.])(\d{1,6})\s*(?:xp|exp|experience)\b")
+_LATEST = re.compile(r"\b(last|latest|most recent|newest)\b")
+_FIRST = re.compile(r"\b(first|earliest|oldest)\b")
+_NONE = re.compile(r"\b(none|nothing|zero)\b")
+
+
+def _when(low: str) -> Literal["latest", "first"] | None:
+    if _LATEST.search(low):
+        return "latest"
+    return "first" if _FIRST.search(low) else None
+
+
+def _amount(low: str) -> int | None:
+    found = _XP_NUM.search(low) or _NUM.search(low)
+    if found:
+        return int(found.group(1))
+    return 0 if _NONE.search(low) else None
 
 
 def anomaly(text: str) -> Question | None:
@@ -150,7 +179,7 @@ def anomaly(text: str) -> Question | None:
         return None
     if _XP.search(low):
         found = _XP_NUM.search(low) or _NUM.search(low)
-        return Question("xp", int(found.group(1)) if found else None)
+        return Question("xp", int(found.group(1)) if found else None, when=_when(low))
     fail, hit = _FAIL.search(low), _HIT.search(low)
     first = _NUM.search(low)
     if (
@@ -169,10 +198,46 @@ def anomaly(text: str) -> Question | None:
     )
 
 
+def _may_follow_up(low: str) -> bool:
+    # shortcut: a follow-up is a short answer to WHICH_AWARD; a longer one is
+    # left ordinary OOC. Widen if players answer in longer sentences.
+    return len(low) <= 80 and (_amount(low) is not None or _when(low) is not None)
+
+
+def may_ask(text: str) -> bool:
+    """Whether *text* could be an anomaly question or a follow-up naming the
+    award one asked about. Pure: an ordinary question opens no session."""
+    return anomaly(text) is not None or _may_follow_up(text.lower())
+
+
+def question(session: Session, story_id: UUID, text: str) -> Question | None:
+    """The outcome *text* asks about: :func:`anomaly`, or, when the story's
+    latest Turn was :data:`WHICH_AWARD`, the award a short follow-up names
+    from that visible exchange (an amount, "none", "the latest"). Reads only
+    the story's own transcript, never a hidden record."""
+    from afterworlds.persistence.crud.node import list_turns_by_story
+
+    found = anomaly(text)
+    low = text.lower()
+    named = found is not None and (found.kind != "xp" or found.number is not None)
+    if named or not _may_follow_up(low):
+        return found
+    previous = list_turns_by_story(session, story_id, limit=1, newest_first=True)
+    if not previous or previous[0].assistant_output != WHICH_AWARD.text:
+        return found
+    # "The latest one" keeps the amount the Sojourner named before.
+    number = _amount(low)
+    if number is None:
+        number = _amount(previous[0].user_input.lower())
+    if number is None:
+        return found
+    return Question("xp", number, when=_when(low))
+
+
 def reply(session: Session, story_id: UUID, question: Question) -> Answer:
     """The verdict and fixed reply for *question* (module docstring)."""
     if question.kind == "xp":
-        return _xp(session, story_id, question.number)
+        return _xp(session, story_id, question.number, question.when)
     return _roll(session, story_id, question)
 
 
@@ -311,11 +376,15 @@ def _cause(settlement: Any, agrees: bool | None, amount: int, public: str) -> An
 
 
 def _unverified_cause(amount: int) -> Answer:
+    what = (
+        f"Your {amount} Experience Points are recorded"
+        if amount
+        else "That fight's reward is recorded"
+    )
     return Answer(
         OocVerdict.UNVERIFIED,
-        f"Your {amount} Experience Points are recorded and match your sheet, "
-        "but this story's records can't verify why the award came out that "
-        "way, so I can't explain it.",
+        f"{what} and the records agree, but they can't verify why it came "
+        "out that way, so I can't explain it.",
     )
 
 
@@ -348,7 +417,7 @@ def _award(
         return _public(
             f"Your {amount} Experience Points were the GameMaster's award for a "
             "challenge overcome. The rules leave the size of that award to the "
-            "GameMaster, and the records match your sheet."
+            "GameMaster, and the records agree."
         )
     if p.get("basis") != "creatures":
         return UNVERIFIED
@@ -387,8 +456,8 @@ def _award(
         f"Your {amount} Experience Points are your share of that fight's "
         "reward: the Experience Points printed for each creature defeated "
         "there, added together and divided equally among everyone who helped, "
-        "rounded down. The recorded amounts match those printed values, that "
-        "arithmetic and your sheet.",
+        "rounded down. The recorded amounts match those printed values and "
+        "that arithmetic.",
     )
 
 
@@ -396,7 +465,12 @@ def _unpaid(session: Session, settlement: Any, sheet_id: str) -> Answer:
     """A settlement that gave the character nothing."""
     agrees, shares = _settlement_agrees(session, settlement, sheet_id)
     mine = [s for s in shares if s.sheet_id == sheet_id]
-    if agrees is False or any(s.event_id is not None for s in mine):
+    if (
+        agrees is False
+        or any(s.event_id is not None for s in mine)
+        # A positive share named for the character but never credited.
+        or (mine and settlement.share > 0)
+    ):
         return ERROR
     return _cause(
         settlement,
@@ -414,7 +488,12 @@ def _unpaid(session: Session, settlement: Any, sheet_id: str) -> Answer:
     )
 
 
-def _xp(session: Session, story_id: UUID, number: int | None) -> Answer:
+def _xp(
+    session: Session,
+    story_id: UUID,
+    number: int | None,
+    when: Literal["latest", "first"] | None = None,
+) -> Answer:
     from afterworlds.persistence.crud.session_state import (
         get_rpg_session_state_by_story,
     )
@@ -458,14 +537,23 @@ def _xp(session: Session, story_id: UUID, number: int | None) -> Answer:
         if settlement.turn_id not in paid_turns:
             candidates.append((settlement.recorded_at, 0, settlement))
     candidates.sort(key=lambda c: c[0])
-    if number is not None:
-        # The latest award of the amount the Sojourner names.
-        candidates = [c for c in candidates if c[1] == number]
-        if not candidates:
-            return UNVERIFIED
     if not candidates:
         return NO_AWARD
-    found = candidates[-1][2]
+    if number is None:
+        # Never another award's verdict for an unnamed one ("where is my XP
+        # for the wolf?" may name a fight with no award at all).
+        return WHICH_AWARD
+    candidates = [c for c in candidates if c[1] == number]
+    if not candidates:
+        return UNVERIFIED
+    picked = candidates[-1 if when == "latest" else 0]
+    if len(candidates) > 1 and (
+        when is None or sum(c[0] == picked[0] for c in candidates) > 1
+    ):
+        # The same amount twice, and no timing that picks one: no verdict
+        # until the Sojourner says which.
+        return WHICH_AWARD
+    found = picked[2]
     if not isinstance(found, tuple):
         return _unpaid(session, found, sheet_id)
     i, event = found
@@ -573,7 +661,7 @@ def answer(session: Session, story_id: UUID, text: str) -> Answer | None:
     anomaly question. A failure to read the records raises: the caller
     makes it a pipeline error (:data:`UNAVAILABLE`), never a guess, a
     delivered Turn or the ordinary handler."""
-    question = anomaly(text)
-    if question is None:
+    found = question(session, story_id, text)
+    if found is None:
         return None
-    return reply(session, story_id, question)
+    return reply(session, story_id, found)

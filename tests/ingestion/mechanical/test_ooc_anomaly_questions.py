@@ -68,13 +68,14 @@ from tests.ingestion.mechanical.test_creature_reward_on_published_release import
 __all__ = ["g1_store", "gm", "play", "stack"]  # fixtures used by pytest
 
 # The delivered texts of the fixed replies.
-ERROR, HIDDEN, NO_AWARD, UNVERIFIED = (
+ERROR, HIDDEN, NO_AWARD, UNVERIFIED, WHICH_AWARD = (
     a.text
     for a in (
         ooc_outcomes.ERROR,
         ooc_outcomes.HIDDEN,
         ooc_outcomes.NO_AWARD,
         ooc_outcomes.UNVERIFIED,
+        ooc_outcomes.WHICH_AWARD,
     )
 )
 
@@ -222,11 +223,17 @@ def test_a_share_the_gamemaster_judges_secret_gets_one_reply_whatever_the_guess(
         play, story, "[OOC] Why did I get only 33 XP? Did the guard and the dog help?"
     )
     wrong, _ = ask(play, story, "[OOC] Why only 33 XP? Did 3 ghosts steal it?")
-    vague, _ = ask(play, story, "[OOC] Where is the rest of my XP?")
-    assert right == wrong == vague == HIDDEN
+    assert right == wrong == HIDDEN
     code_owned(passes)
     for leak in private(story, ids):
         assert leak not in right
+    # An award it does not name never gets this one's verdict; a short
+    # follow-up naming it from that exchange gets the same fixed reply.
+    for unnamed in ("[OOC] Where is the rest of my XP?", "[OOC] Where is my XP?"):
+        assert ask(play, story, unnamed)[0] == WHICH_AWARD
+    follow_up, passes = ask(play, story, "[OOC] 33")
+    assert follow_up == HIDDEN
+    code_owned(passes)
     assert written(play, story) == before
 
 

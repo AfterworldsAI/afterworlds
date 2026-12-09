@@ -58,7 +58,7 @@ from afterworlds.entitlement.service import EntitlementService
 from afterworlds.models.enums import DiceHandling, OocVerdict
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
 from afterworlds.pipeline.rpg import ooc_outcomes
-from afterworlds.pipeline.rpg.ooc_outcomes import ERROR, UNVERIFIED
+from afterworlds.pipeline.rpg.ooc_outcomes import ERROR, UNVERIFIED, WHICH_AWARD
 from tests.ingestion.mechanical.sequence_stack import Stack, Story_, stack
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     REQUESTS,
@@ -458,6 +458,58 @@ def test_a_check_that_raises_is_a_pipeline_error_never_delivered_or_charged(
     assert play.turns() == turns
     assert turn_events(play) == []
     assert balance(play) == (0 if path == "zero" else 50)
+
+
+def repeated(play_: Stack, gm_: GM) -> Story_:
+    """Two 25 XP challenge awards, the first one's record broken."""
+    story = play_.story(DiceHandling.AI_ROLLS)
+    for _ in range(2):
+        gm_.append(challenge(25))
+        delivered(play_, story)
+    with play_.factory() as s:
+        s.execute(
+            sa.text(
+                "UPDATE rpg_sheet_advancements SET payload = json_set(payload,"
+                " '$.decided', 'client') WHERE sequence = (SELECT MIN(sequence)"
+                " FROM rpg_sheet_advancements)"
+            )
+        )
+        s.commit()
+    return story
+
+
+def test_a_repeated_amount_is_no_free_turn_until_timing_picks_the_error(
+    play: Stack, gm: GM, ooc: list[str]
+) -> None:
+    """A bare "25 XP" could be either award: no verdict, so at zero balance
+    it is blocked; naming the first one is the confirmed error, waived."""
+    story = repeated(play, gm)
+    account(play, "0")
+    ooc.append("ooc")
+    with pytest.raises(ApiErrorResponse) as blocked:
+        submit(play, story, "[OOC] Why did I only get 25 XP?")
+    assert blocked.value.error.error_code is ApiErrorCode.ENTITLEMENT_BLOCKED
+    waived(play, submit(play, story, "[OOC] Why only 25 XP the first time?"), "0")
+
+
+def test_a_follow_up_to_the_clarifying_reply_settles_the_award_it_names(
+    play: Stack, gm: GM, ooc: list[str]
+) -> None:
+    """The clarifying reply is ordinary OOC and charged; the follow-up
+    picking the broken award from that exchange is waived."""
+    story = repeated(play, gm)
+    account(play, "50")
+    ooc.append("ooc")
+    asked = submit(play, story, "[OOC] Why did I only get 25 XP?")
+    assert asked.delivered_output == WHICH_AWARD.text
+    assert [(k, t) for k, t, _ in turn_events(play)] == [
+        ("credit_deduction", asked.turn_id)
+    ]
+    follow_up = submit(play, story, "[OOC] The first one")
+    assert follow_up.delivered_output == ERROR.text
+    assert turn_events(play)[-1][:2] == ("hosted_turn_cost_waived", follow_up.turn_id)
+    latest = submit(play, story, "[OOC] Why only 25 XP the last time?")
+    assert (latest.delivered_output or "").startswith("Your 25 Experience Points")
 
 
 def test_byok_records_no_hosted_cost_for_a_confirmed_error(

@@ -5,6 +5,7 @@ evidence reader's own ``_write``). The production chat entry is covered in
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
@@ -13,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from afterworlds.models.enums import OocVerdict, ResolvedStepKind
 from afterworlds.models.rpg import ExperienceAwardProposal
-from afterworlds.pipeline.rpg import encounter_rewards
+from afterworlds.pipeline.rpg import encounter_rewards, ooc_outcomes
 from afterworlds.pipeline.rpg.ooc_outcomes import (
     CLARIFY,
     ERROR,
@@ -34,6 +35,8 @@ __all__ = ["session"]  # fixture used by pytest
         ("Why did I get only 25 XP? Was someone helping the wolf?", Question("xp", 25)),
         ("[OOC] Why only 33 XP? Did 3 ghosts steal it?", Question("xp", 33)),
         ("I killed the wolf, where is my XP?", Question("xp", None)),
+        ("Why only 25 XP the last time?", Question("xp", 25, when="latest")),
+        ("Why only 25 XP the first time?", Question("xp", 25, when="first")),
         ("Why did my 17 miss?", Question("roll", 17, "failure")),
         ("why did I fail that save", Question("roll", None, "failure")),
         ("How come my 12 hit when it missed before?", Question("roll", 12, "success")),
@@ -47,6 +50,26 @@ def test_ordinary_wording_names_one_public_outcome(
     text: str, expected: Question | None
 ) -> None:
     assert anomaly(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("share", "agrees", "expected"),
+    [
+        (0, True, "Your character's share"),
+        (16, True, ERROR.text),
+        (16, None, ERROR.text),  # an unreadable printed amount excuses nothing
+    ],
+)
+def test_a_share_named_for_the_character_but_never_credited_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, share: int, agrees: bool | None, expected: str
+) -> None:
+    """A share rounded to nothing is explained; a positive one the
+    character was named for and never awarded contradicts its ledger."""
+    mine = SimpleNamespace(sheet_id="sheet", event_id=None)
+    monkeypatch.setattr(ooc_outcomes, "_settlement_agrees", lambda *_: (agrees, [mine]))
+    settled = SimpleNamespace(share=share, payload={"disclosure": "known"})
+    found = ooc_outcomes._unpaid(None, settled, "sheet")  # type: ignore[arg-type]
+    assert found.text.startswith(expected)
 
 
 def test_a_hidden_modifier_gets_the_fixed_reply_for_any_guess(

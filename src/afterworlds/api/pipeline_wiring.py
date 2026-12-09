@@ -574,7 +574,7 @@ def _make_rpg_ooc_outcomes(
     from afterworlds.pipeline.rpg import ooc_outcomes
 
     def _read(story_id: UUID, text: str) -> Answer | None:
-        if ooc_outcomes.anomaly(text) is None:
+        if not ooc_outcomes.may_ask(text):
             return None
         session = session_factory()
         try:

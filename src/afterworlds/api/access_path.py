@@ -195,13 +195,12 @@ def probe_ooc_error(
     from afterworlds.models.enums import OocVerdict  # noqa: PLC0415
     from afterworlds.pipeline.rpg import ooc_outcomes  # noqa: PLC0415
 
-    question = ooc_outcomes.anomaly(text)
-    if question is None:
+    if not ooc_outcomes.may_ask(text):
         return False
     try:
         session = session_factory()
         try:
-            found = ooc_outcomes.reply(session, story_id, question)
+            found = ooc_outcomes.answer(session, story_id, text)
         finally:
             session.rollback()
             session.close()
@@ -211,7 +210,7 @@ def probe_ooc_error(
             extra={"story_id": str(story_id), "error_class": type(exc).__name__},
         )
         return False
-    return found.verdict is OocVerdict.ERROR
+    return found is not None and found.verdict is OocVerdict.ERROR
 
 
 class NoServerCredentials:
