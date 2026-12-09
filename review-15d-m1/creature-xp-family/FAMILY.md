@@ -117,7 +117,9 @@ Self-healing actions are refused by the roster, not skipped:
 This family (`crd-15d/solo-creature-xp` at `4dc13601`) was integrated into
 the encounter settlement, not merged as a git merge: the merge command was
 not available in that session, so each file was taken from `4dc13601`
-byte for byte and the overlaps were resolved by hand.
+(`git diff --stat 4dc13601 HEAD` shows only the edits below) and the
+overlaps were resolved by hand. `4dc13601` is therefore not an ancestor of
+this branch: do not merge `crd-15d/solo-creature-xp` again.
 
 * `creature_rewards.py`: this family's `REVIEWED_TEMPLATES` (259) and
   `printed_experience_points` are kept. The proof around them is the

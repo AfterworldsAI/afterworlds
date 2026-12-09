@@ -620,12 +620,12 @@ review. Local commits only: no push, PR or merge.
 **Authority.** The integration assignment of 8 December 2026 relays the
 Owner's decisions on #231 policy B (quoted in the architecture doc,
 "Encounter settlement"). It is not on #231 or PR #244 at the time of
-writing; record it there before relying on it as an Owner Decision. The
+writing as far as known (#231 was not re-read this session: `gh` needed approval); record it there before relying on it as an Owner Decision. The
 visibility-stamp branch (`crd-15d/visible-creature-reward`) is obsolete
 under it and is not merged.
 
 **Family.** `crd-15d/solo-creature-xp` at `4dc13601` (259 admitted, 77
-held) was taken file by file, byte for byte (blob hashes checked), because
+held) was taken file by file from `4dc13601` (one blob hash checked; `git diff --stat 4dc13601 HEAD` over the family directory and its unit test shows only the intended FAMILY.md and `Unproved` edits), because
 `git merge` was not available in this session. Overlaps were resolved by
 hand: see `review-15d-m1/creature-xp-family/FAMILY.md`, "Integration".
 
@@ -716,8 +716,9 @@ identity; nothing reads it to change its stat block.
 |---|---|
 | `test_creature_reward_on_published_release.py` (rewritten: settlement, hidden and companion kills, neutralization, older encounter, companion target, dead roster entries, private record, Writer leak checks) | 22 passed, 1 failed (a roster fixture lacking `recorded_at`); after the fix that test passed alone |
 | `test_creature_reward_family_on_published_release.py` (ported to encounters; thrown-Dagger kills, since the club misses the Shield Guardian and the Invisible Stalker) | 10 passed (an earlier club-kill run gave the same 8 and 2 misses) |
-| Award turn, published-release XP, migration 0059, sunlight at entry, bounded checks (with the earlier family run) | 227 passed |
+| Award turn, published-release XP, migration 0059, sunlight at entry, bounded checks (with the earlier family run) | 227 passed, 2 failed (club misses, fixed by the Dagger kill) |
 | `test_creature_reward_family.py` | 267 passed |
+| Added after review: a dead Wolf carried onto a newer roster settles in the older encounter it died in (the newest-first fall-through), with `test_sheet_advancement.py` and migration 0059 | 61 passed |
 | `tests/pipeline/rpg`, the award turn, migration 0059, `tests/operations` | 1867 passed, 6 failed (`test_compaction.py`: a child Python process imports the other checkout; not verified here) |
 | `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` | clean, clean, no issues |
 

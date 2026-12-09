@@ -690,6 +690,22 @@ def test_an_older_ended_encounter_is_not_abandoned_by_a_newer_one(
     assert [r.encounter_id for r in settlements(play)] == [str(first), str(second)]
 
 
+def test_a_defeat_on_two_rosters_settles_in_the_encounter_it_died_in(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Wolf killed in the first fight is carried, dead, onto the second
+    fight's roster. The newest candidate cannot prove its death, so the
+    claim falls through to the older encounter it died in."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
+    first = fight(play, gm, monkeypatch, story, (grey,))
+    fight(play, gm, monkeypatch, story, (black,), (grey,))
+    gm.append(award([killed(grey)], [helper(hero(story))]))
+    delivered(play, story)
+    assert [r.encounter_id for r in settlements(play)] == [str(first)]
+
+
 # ---------------------------------------------------------------------------
 # A recurring foe: each defeat paid once, a renewed threat again
 # ---------------------------------------------------------------------------

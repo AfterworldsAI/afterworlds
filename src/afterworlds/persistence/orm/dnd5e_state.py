@@ -484,10 +484,14 @@ class RpgCreatureRewardORM(Base):
 class RpgXpSettlementORM(Base):
     """Append-only: an encounter's Experience Points, pooled and divided
     (CRD Issue 15d, #231 policy B). One per encounter and one per delivered
-    Turn. ``pool`` is the printed XP of every creature defeated in it,
-    ``helpers`` the party members the GameMaster named, ``share`` the pool
-    divided equally and rounded down once; ``payload`` holds the GameMaster's
-    reason, the recipients and the remainder."""
+    Turn. ``pool`` is the printed XP of the creatures the GameMaster named
+    defeated and code proved, ``helpers`` the number of party members named,
+    ``share`` the pool divided equally and rounded down once. ``payload`` is
+    the private settlement record (schema 1, built by
+    ``pipeline.rpg.encounter_rewards``): the reason, the encounter's edges and
+    roster, each defeat with its outcome, rationale and evidence, each helper
+    with its contribution, the unnamed combatants and the arithmetic. Never
+    published to the player."""
 
     __tablename__ = "rpg_xp_settlements"
     __table_args__ = (
