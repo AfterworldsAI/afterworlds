@@ -465,3 +465,88 @@ Not exercised:
 
 Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
 frontend checks, Graphify (refresh denied in this session).
+
+## Encounter settlement, #231 policy B (`crd-15d/encounter-xp-pool`, 8 December 2026)
+
+**Authority.** This slice's assignment of 8 December 2026 states that #231
+policy B is approved and gives it as: "GM identifies party members who
+materially helped, including nondamaging support; pool encounter XP, divide
+it equally among identified helpers and round down once. Two Wolves worth 50
+each shared by three give 33 apiece. Include NPC companions where the GM
+identifies them." The approving statement is not on #231 or PR #244 when
+this was written. This quotes the assignment, not the Owner; record the
+ruling on #231 before relying on it as an Owner Decision. SRD 5.2.1 states
+no division rule, so this is Afterworlds' policy, not a source reading.
+
+**What changed.** It is on top of `e5f08f62` (the solo reward above), and
+the solo payment is replaced. The `creatures` award now names `helpers` and
+neither a creature nor an amount. It settles the story's latest **ended**
+encounter once, read from `rpg_turn_edges`. The pool is every dead,
+unpaid combatant creature that is not a helper, each proved by the
+unchanged `creature_rewards.creature_reward`. One unprovable dead combatant
+refuses the whole settlement. The share is the pool divided by the helpers,
+rounded down once. Delivery writes the following all or nothing: the
+settlement, each creature (keyed, so it pays once), one share per helper by
+identity, and the character's sheet with its `awarded` event when the
+character is named. A companion's share is recorded and moves nothing on
+its stat block. What XP then does for it is surfaced for the Owner in the
+architecture doc and not decided in code. Migration `0059`, prompt v28.
+
+**Seams.** No sibling roster or attack-observation branch was found, judged
+from `git worktree list` and the 25 most recently committed local and remote
+refs. The roster is read from the logged encounter edges
+(`encounter_rewards.last_ended_encounter`). `REVIEWED_TEMPLATES`,
+`_killed` and `_defeats` in `creature_rewards` are untouched, and settlement
+only calls them, so widening attack observation widens what can be pooled
+without touching settlement. The only edit to `creature_rewards` is its
+paid check, which now also reads `rpg_xp_settlement_creatures`.
+
+**Review follow-ups (after `205f15b9`).** A creature the character is
+recorded as killing is refused as a helper (it is a foe). An unreachable
+"character helper is not the story's" branch was removed; the roster check
+already refuses it. A test was added for a defeat the earlier solo reward
+paid, which is left out of the pool. Prompt v28 now says that a dead
+companion not named is counted as a foe, so it holds the settlement.
+After `end_encounter` the GameMaster's scene lists every story subject by
+id and name, but not the ended roster. A wrong helper is refused without
+saying which. This is not exercised with a live model.
+
+Re-run on the final tree: the settlement file (21 tests), migrations
+0059/0058, the action-resolution head, the disposal registry, sheet
+advancement, correction cost, the award Turn, published-release XP and
+`tests/api/test_pipeline_wiring.py` gave 148 passed. `black --check`,
+`ruff check src/ tests/` and `mypy src/` were clean. `tests/pipeline/rpg`
+was not re-run after the follow-ups, which touch only `encounter_rewards.py`,
+the prompt text and the settlement tests.
+
+| Check | Result |
+|---|---|
+| `test_creature_reward_on_published_release.py` (rewritten: production orchestrator, published C16 release) | 18 passed, then a roster unit test added: 1 passed |
+| Migrations 0059/0058, action-resolution head, disposal registry | 15 passed |
+| Sheet advancement, correction cost, award turn, published-release XP | 108 passed |
+| Bounded checks, sunlight at entry, migration 0057, mapper store | 200 passed |
+| `tests/services/dnd5e_state`, `tests/persistence`, `tests/operations`, API wiring, sheet routes, remote isolation | 656 passed, 8 failed (the child-process cases below) |
+| `tests/pipeline/rpg` (on `205f15b9`, kept attached to completion) | 1559 passed |
+| `black --check src/ tests/`, `ruff check src/ tests/`, `mypy src/` | clean, clean, no issues |
+
+The 8 failures (`test_lease_recovery.py` 2, `test_compaction.py` 6) start a
+child Python process, which does not inherit the ini `pythonpath` and so
+imports the other checkout. Re-running them with an inherited `PYTHONPATH`,
+as was done above, was not possible here: environment-variable prefixes are
+denied in this session. They are not verified on this branch.
+
+Environment: the shared Python 3.12 with `-o pythonpath="src ."` (plus the
+`15d-xp-advancement` venv's site-packages for `tests/api`). A migration test
+asserting head `0059`, which exists only in this checkout, passed, so the
+worktree's code was the one imported.
+
+Not exercised: a companion that joins mid-fight being named a helper end to
+end (the roster's `join` handling is unit-tested on a synthetic edge log);
+a creature that prints 0 XP; a share that rounds to 0 for the character
+through the orchestrator (the 0-share row is covered at the schema only);
+an HTTP-route witness. Not checked in code: that a pooled kill happened
+between its encounter's start and end.
+
+Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
+frontend checks, Graphify (refresh denied in this session), CI, Codex
+review. Local commits only: no push, PR or merge.
