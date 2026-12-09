@@ -3,14 +3,15 @@ defeated, its printed Experience Points (``monsters.md`` "Experience Points":
 *"XP is awarded for defeating the monster in combat or otherwise neutralizing
 it"*, the Game Master awarding it).
 
-The GameMaster decides to award it and names the creature; code proves the
-defeat and pays the stat block's value, never an amount the GameMaster
-states. Paid only when every one of these holds, read from what was
+The GameMaster decides to award it; code proves the defeat and prices it at
+the stat block's value, never an amount the GameMaster states. Proved only
+when every one of these holds, read from what was
 delivered, never from the creature's dead state, the story's prose or the
 GameMaster's claim:
 
-* the story has exactly one character, the beneficiary (dividing a reward
-  among several is not built: held);
+* the story has exactly one character, the killer (the reward itself is
+  pooled per encounter and divided among the GameMaster's helpers by
+  :mod:`.encounter_rewards`, which calls this for each defeat);
 * the creature is this story's, under a current binding, dead now, and has
   not been paid for;
 * a delivered ``weapon_attack`` record of that character, aimed at that
@@ -185,15 +186,26 @@ def _defeats(
     return found
 
 
+def paid(session: Session, creature_id: UUID) -> bool:
+    """Whether *creature_id*'s defeat was already paid: by a C16 individual
+    reward (no longer written) or an encounter settlement."""
+    from afterworlds.persistence.orm.dnd5e_state import (
+        RpgCreatureRewardORM,
+        RpgXpSettlementCreatureORM,
+    )
+
+    return any(
+        session.get(table, str(creature_id)) is not None
+        for table in (RpgCreatureRewardORM, RpgXpSettlementCreatureORM)
+    )
+
+
 def creature_reward(
     session: Session, story_id: UUID, sheet_id: UUID, creature_id: UUID, *, now: str
 ) -> CreatureReward:
     """The reward *creature_id*'s defeat pays *sheet_id*'s character, or the
     fixed refusal (see the module docstring for what is proved)."""
-    from afterworlds.persistence.orm.dnd5e_state import (
-        Dnd5eCharacterStateORM,
-        RpgCreatureRewardORM,
-    )
+    from afterworlds.persistence.orm.dnd5e_state import Dnd5eCharacterStateORM
     from afterworlds.services.dnd5e_state.turn import load_turn_creature
 
     characters = session.execute(
@@ -203,7 +215,7 @@ def creature_reward(
     ).all()
     if [c for (c,) in characters] != [str(sheet_id)]:
         raise _refuse("not a single-character story")
-    if session.get(RpgCreatureRewardORM, str(creature_id)) is not None:
+    if paid(session, creature_id):
         raise _refuse("already paid")
     try:
         creature = load_turn_creature(session, story_id, creature_id, now=now)

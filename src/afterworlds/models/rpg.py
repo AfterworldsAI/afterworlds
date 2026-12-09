@@ -539,30 +539,27 @@ class ExperienceAwardProposal(BaseModel):
     character (CRD Issue 15d). ``challenge``: a challenge overcome or an
     adventure completed (``rules-glossary.md`` "Experience Points"), the
     amount the GameMaster's judgment, added with the delivered Turn, once.
-    ``creatures``: the reward for defeating the one ``creature`` named, whose
-    value its stat block fixes (``monsters.md`` "Experience Points", C16),
-    never the GameMaster's amount: code proves the defeat and pays the
-    printed value (``pipeline.rpg.creature_rewards``), or refuses."""
+    ``creatures``: the encounter's reward for the creatures defeated in it,
+    whose values their stat blocks fix (``monsters.md`` "Experience Points",
+    C16), never the GameMaster's amount. The GameMaster names the
+    ``helpers``, the party members who materially helped (#231 policy B);
+    code pools the proven defeats of the last ended encounter and divides
+    them equally among the helpers, rounded down once
+    (``pipeline.rpg.encounter_rewards``), or refuses."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     basis: Literal["challenge", "creatures"]
     amount: StrictInt | None = Field(default=None, ge=1)
-    creature: SubjectRef | None = None
+    helpers: tuple[SubjectRef, ...] = ()
     reason: str = Field(min_length=1, max_length=400)
 
     @model_validator(mode="after")
     def _shape(self) -> Self:
-        if self.basis == "challenge" and (
-            self.amount is None or self.creature is not None
-        ):
-            raise ValueError("a challenge award states its amount and no creature")
-        if self.basis == "creatures" and (
-            self.amount is not None
-            or self.creature is None
-            or self.creature.kind != "creature"
-        ):
-            raise ValueError("a creature reward names one creature and no amount")
+        if self.basis == "challenge" and (self.amount is None or self.helpers):
+            raise ValueError("a challenge award states its amount and no helpers")
+        if self.basis == "creatures" and (self.amount is not None or not self.helpers):
+            raise ValueError("an encounter reward names its helpers and no amount")
         return self
 
 

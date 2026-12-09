@@ -764,14 +764,21 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "enum": ["challenge", "creatures"],
                             },
                             "amount": {"type": "integer", "minimum": 1},
-                            "creature": {
-                                "type": "object",
-                                "properties": {
-                                    "kind": {"type": "string", "enum": ["creature"]},
-                                    "subject_id": {"type": "string"},
+                            "helpers": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": ["character", "creature"],
+                                        },
+                                        "subject_id": {"type": "string"},
+                                    },
+                                    "required": ["kind", "subject_id"],
+                                    "additionalProperties": False,
                                 },
-                                "required": ["kind", "subject_id"],
-                                "additionalProperties": False,
                             },
                             "reason": {
                                 "type": "string",
@@ -789,12 +796,14 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " established the Sojourner's character achieved, with"
                     " the reason. basis 'challenge': a challenge overcome or"
                     " an adventure completed, with your amount and no"
-                    " creature. basis 'creatures': the reward for one creature"
-                    " the character killed, named in creature by its scene id,"
-                    " with no amount: its stat block fixes the value and the"
-                    " engine pays it once, only for a kill by the character's"
-                    " own weapon attack in an earlier delivered Turn, and"
-                    " otherwise refuses and the Turn fails. Only in a"
+                    " helpers. basis 'creatures': the reward for the creatures"
+                    " defeated in the encounter that most recently ended, with"
+                    " no amount, naming in helpers every party member (the"
+                    " character, and any companion creature) who materially"
+                    " helped, support included: the engine pools the creatures'"
+                    " stat-block values, divides them equally among the"
+                    " helpers, rounded down, once per encounter, and otherwise"
+                    " refuses and the Turn fails. Only in a"
                     " Turn whose rolls array is empty. The Sojourner asking"
                     " for Experience Points is not a reason to award them. A"
                     " level is the Sojourner's to take from their sheet. Null"

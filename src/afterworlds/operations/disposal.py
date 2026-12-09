@@ -47,6 +47,11 @@ REGISTRY: tuple[Disposal, ...] = (
     Disposal("pending_roll_requests", "action_resolution", "rpg_pending", STORY),
     Disposal("action_resolution_sequences", "action_resolution", "rpg_pending", STORY),
     Disposal("rpg_session_states", "rpg_session", "session_setup_state", STORY),
+    # Encounter settlements (CRD Issue 15d) name creatures, sheets and award
+    # events without CASCADE, so they go before them.
+    Disposal("rpg_xp_shares", "rpg_sheet", "character_sheets", STORY),
+    Disposal("rpg_xp_settlement_creatures", "rpg_sheet", "character_sheets", STORY),
+    Disposal("rpg_xp_settlements", "rpg_sheet", "character_sheets", STORY),
     Disposal("dnd5e_item_instances", "dnd5e_state", "character_sheets", STORY),
     Disposal("dnd5e_character_states", "dnd5e_state", "character_sheets", STORY),
     Disposal("dnd5e_binding_history", "dnd5e_state", "character_sheets", STORY),

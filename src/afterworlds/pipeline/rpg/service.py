@@ -96,6 +96,7 @@ from afterworlds.pipeline.rpg import (
     creature_effects,
     creature_rewards,
     economy,
+    encounter_rewards,
     encounters,
     reactions,
 )
@@ -1387,13 +1388,17 @@ class RpgAdjudicationPassService:
             Callable[[UUID], frozenset[tuple[str, str, int]]] | None
         ) = None,
         reward_reader: (
-            Callable[[UUID, UUID, UUID], creature_rewards.CreatureReward] | None
+            Callable[
+                [UUID, UUID, tuple[encounter_rewards.Recipient, ...]],
+                encounter_rewards.EncounterSettlement,
+            ]
+            | None
         ) = None,
     ) -> None:
         self._adapter = adapter
-        #: Proves a creature's defeat and reads its printed reward (story,
-        #: sheet, creature), or refuses (CRD Issue 15d C16). Without one a
-        #: creature reward is refused.
+        #: Settles the story's last ended encounter among the named helpers
+        #: (story, sheet, helpers), or refuses (CRD Issue 15d, #231 policy
+        #: B). Without one a creature reward is refused.
         self._reward_reader = reward_reader
         self._config = config or AdjudicationConfig.from_env()
         #: Reads a character or creature of a story, refusing one of another
@@ -1691,13 +1696,21 @@ class RpgAdjudicationPassService:
         if award is None:
             return result
         total = (sheet.stored.state.experience_points or 0) + award.amount
+        shared = (
+            ""
+            if award.settlement is None
+            else (
+                f"The encounter's Experience Points are divided equally among "
+                f"the {len(award.settlement.helpers)} party members who helped. "
+            )
+        )
         view = WriterAdjudicationView(
             check_label="Experience Points",
             visibility=RollVisibility.SHOWN,
             player_facing_summary=(
-                f"The GameMaster awards the character {award.amount} Experience "
-                f"Points, for a total of {total}. Gaining a level is the "
-                "Sojourner's choice, made from their sheet."
+                f"{shared}The GameMaster awards the character {award.amount} "
+                f"Experience Points, for a total of {total}. Gaining a level is "
+                "the Sojourner's choice, made from their sheet."
             ),
         )
         return result.model_copy(update={"writer_views": (*result.writer_views, view)})
@@ -3187,8 +3200,9 @@ class RpgAdjudicationPassService:
     def _creature_award(
         self, story_id: UUID, sheet: TurnCharacter, claimed: dict[str, Any]
     ) -> rpg_sheet.ExperienceAward:
-        """The GameMaster's creature reward, priced by the reader from the
-        proven defeat; any malformed claim, a stated amount or no reader
+        """The GameMaster's encounter reward, settled by the reader from the
+        proven defeats and the named helpers (#231 policy B); any malformed
+        claim (an amount, or the earlier one-creature shape) or no reader
         refuses in the reader's one fixed text."""
         refused = AdjudicationRefusal(
             RefusalKind.UNSUPPORTED_CAPABILITY, creature_rewards.REFUSAL
@@ -3197,13 +3211,17 @@ class RpgAdjudicationPassService:
             proposal = ExperienceAwardProposal.model_validate(claimed)
         except ValidationError:
             raise refused from None
-        if self._reward_reader is None or proposal.creature is None:
+        if self._reward_reader is None:
             raise refused
-        reward = self._reward_reader(
-            story_id, sheet.sheet_id, proposal.creature.subject_id
+        settlement = self._reward_reader(
+            story_id,
+            sheet.sheet_id,
+            tuple((h.kind, h.subject_id) for h in proposal.helpers),
         )
         return rpg_sheet.ExperienceAward(
-            amount=reward.experience_points, reason=proposal.reason, creature=reward
+            amount=rpg_sheet.character_share(settlement, sheet.sheet_id),
+            reason=proposal.reason,
+            settlement=settlement,
         )
 
     def _exists(self, story_id: UUID, ref: SubjectRef) -> bool:

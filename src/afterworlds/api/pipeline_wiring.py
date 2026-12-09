@@ -159,8 +159,8 @@ from afterworlds.pipeline.retrieval.query_builder import RetrievalQueryBuilder
 from afterworlds.pipeline.retrieval.write_service import RetrievalMemoryWriteService
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.config import AdjudicationConfig
-from afterworlds.pipeline.rpg.creature_rewards import CreatureReward
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
+from afterworlds.pipeline.rpg.encounter_rewards import EncounterSettlement, Recipient
 from afterworlds.pipeline.rpg.movement import (
     MovementRules,
     MoverProfile,
@@ -540,19 +540,22 @@ def _make_rpg_discovery_reader(
 
 def _make_rpg_reward_reader(
     session_factory: sessionmaker[Session],
-) -> Callable[[UUID, UUID, UUID], CreatureReward]:
-    """Proves a creature's defeat and reads its printed reward, or refuses
-    (CRD Issue 15d C16); delivery proves it again in the Turn's transaction."""
-    from afterworlds.pipeline.rpg.creature_rewards import creature_reward
+) -> Callable[[UUID, UUID, tuple[Recipient, ...]], EncounterSettlement]:
+    """Settles the story's last ended encounter among the GameMaster's
+    helpers, or refuses (CRD Issue 15d, #231 policy B); delivery settles it
+    again in the Turn's transaction."""
+    from afterworlds.pipeline.rpg.encounter_rewards import encounter_settlement
 
-    def _read(story_id: UUID, sheet_id: UUID, creature_id: UUID) -> CreatureReward:
+    def _read(
+        story_id: UUID, sheet_id: UUID, helpers: tuple[Recipient, ...]
+    ) -> EncounterSettlement:
         session = session_factory()
         try:
-            reward = creature_reward(
-                session, story_id, sheet_id, creature_id, now=_utc_now()
+            settled = encounter_settlement(
+                session, story_id, sheet_id, helpers, now=_utc_now()
             )
             session.commit()
-            return reward
+            return settled
         finally:
             session.close()
 
