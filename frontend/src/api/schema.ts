@@ -3342,6 +3342,8 @@ export interface components {
              * @default false
              */
             held: boolean;
+            /** Grants */
+            grants?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3402,6 +3404,8 @@ export interface components {
             current_hp: number | null;
             /** Problems */
             problems: components["schemas"]["RpgSheetProblemDTO"][];
+            /** Grant Problems */
+            grant_problems?: components["schemas"]["RpgSheetProblemDTO"][];
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;

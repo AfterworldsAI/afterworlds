@@ -158,6 +158,7 @@ def test_missing_evidence_is_supplied_and_only_hit_points_change(
         "current_to": 7,
         "maximum_reduction": 0,
         "held": False,
+        "grants": (),
     }
     assert reloaded(table, sheet) == (1, old)
     # Confirming the same request does exactly that.
@@ -206,6 +207,7 @@ def test_a_maximum_the_build_does_not_state_is_corrected(
         "current_to": 18,
         "maximum_reduction": 0,
         "held": False,
+        "grants": (),
     }
     assert repair(table, story, None) == found.proposal
     revision, state = reloaded(table, sheet)
@@ -250,6 +252,7 @@ def test_a_recorded_reduction_caps_current_at_the_effective_maximum(
         "current_to": 8,
         "maximum_reduction": 10,
         "held": False,
+        "grants": (),
     }
     if evidence is None:
         offered = review(table, story).proposal
@@ -260,7 +263,10 @@ def test_a_recorded_reduction_caps_current_at_the_effective_maximum(
         table.factory, story, request(1, *sent, confirm=False)
     )
     assert preview.proposal is not None
-    assert preview.proposal.model_dump(exclude={"schema_version"}) == expected
+    assert preview.proposal.model_dump(exclude={"schema_version"}) == {
+        **expected,
+        "grants": [],
+    }
     assert (preview.sheet_revision, preview.maximum_hp, preview.current_hp) == (
         1,
         30,
@@ -343,6 +349,7 @@ def test_a_reduction_that_leaves_no_maximum_holds_the_repair_for_the_gamemaster(
         "current_to": 25,  # the outcome is not the player's to preview
         "maximum_reduction": reduction,
         "held": True,
+        "grants": (),
     }
     found = review(table, story)
     assert found.correction_held is False
@@ -353,7 +360,10 @@ def test_a_reduction_that_leaves_no_maximum_holds_the_repair_for_the_gamemaster(
         table.factory, story, request(1, *sent, confirm=False)
     )
     assert preview.proposal is not None
-    assert preview.proposal.model_dump(exclude={"schema_version"}) == expected
+    assert preview.proposal.model_dump(exclude={"schema_version"}) == {
+        **expected,
+        "grants": [],
+    }
     assert preview.correction_held is False
     assert (reloaded(table, sheet), corrections(table, story)) == ((1, old), [])
     assert waiting(table, story) is None

@@ -97,6 +97,10 @@ def _view(
             RpgSheetProblemDTO(code=f.code.value, path=f.path, detail=f.detail)
             for f in review.problems
         ],
+        grant_problems=[
+            RpgSheetProblemDTO(code=f.code.value, path=f.path, detail=f.detail)
+            for f in review.grant_problems
+        ],
         asks=[RpgHitPointAskDTO(**vars(a)) for a in review.asks],
         proposal=(
             None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))

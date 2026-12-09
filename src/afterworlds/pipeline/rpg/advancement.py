@@ -36,8 +36,9 @@ package: the C15 prerequisite (:class:`MulticlassPrerequisiteFact`: the
 stated least score in each class's :class:`ClassPrimaryAbilityFact`, one of
 an ``any_of`` row or all of an ``all_of`` row, for the new class and every
 current one); what the class's ``as_a_multiclass_character`` record grants
-(only some of its starting proficiencies, never the level 1 set; any grant
-is refused, as the sheet cannot yet record one); and a second way to
+(only some of its starting proficiencies, never the level 1 set: its fixed
+grants are recorded with that record as their source, and one that needs a
+choice is refused, as a gain takes no selection yet); and a second way to
 calculate Armor Class (:data:`ALTERNATIVE_BASE_AC`), which is a choice. The
 class level 1 roster must then be reviewed like any other. The Hit Points are
 those for a level after 1 (:class:`MulticlassHitPointsFact`, applied by
@@ -54,8 +55,6 @@ from afterworlds.ingestion.mechanical.representation import (
     ClassPrimaryAbilityFact,
     HitPointDieFact,
     MulticlassPrerequisiteFact,
-    MulticlassProficiencyGrantFact,
-    MulticlassSkillProficiencyChoiceFact,
     RecordKind,
 )
 from afterworlds.models.dnd5e_state import (
@@ -66,7 +65,7 @@ from afterworlds.models.dnd5e_state import (
     HitPointGain,
     UsageCounter,
 )
-from afterworlds.pipeline.rpg import grants
+from afterworlds.pipeline.rpg import grants, proficiency_legality
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.validation import KNOWN_COUNT_ENTITLEMENTS
@@ -372,38 +371,24 @@ def _entry_refusal(
 
 
 def _entry_grants(index: AuthorityIndex, class_key: str) -> str | None:
-    """What a first level in *class_key* grants besides its Hit Point Die
-    and level 1 features (``as_a_multiclass_character``), as a refusal:
-    the sheet cannot record a grant made at a gain yet."""
-    entry = f"{class_key}.as_a_multiclass_character"
-    proficiencies = _facts(index, entry, MulticlassProficiencyGrantFact)
-    skills = _facts(index, entry, MulticlassSkillProficiencyChoiceFact)
+    """Why what a first level in *class_key* grants besides its Hit Point
+    Die and level 1 features (``as_a_multiclass_character``) cannot be
+    recorded here: it is unstated, or it includes a choice (a level gain
+    takes no selection yet). Its fixed grants are recorded by
+    :func:`gained_state`."""
     title = _title(class_key)
-    if len(proficiencies) != 1 or len(skills) != 1:
+    stated = proficiency_legality.entry_grants(index, class_key)
+    if stated is None:
         return (
             f"What a first level in {title} grants a multiclass character is "
             "not stated in this story's Rules Package."
         )
-    grant, skill = proficiencies[0], skills[0]
-    needs = [
-        what
-        for what, present in (
-            ("saving throw proficiencies", grant.saving_throws),
-            ("weapon proficiencies", grant.weapons.categories),
-            ("armor training", grant.armor_training.armor),
-            ("Shield training", grant.armor_training.shields),
-            ("a tool proficiency choice", grant.tool_choice),
-            ("tool proficiencies", grant.tool_grant),
-            ("a skill proficiency choice", skill.count),
-        )
-        if present
-    ]
-    if not needs:
+    _, choices = stated
+    if not choices:
         return None
     return (
         f"A first level in {title} grants a multiclass character "
-        f"{', '.join(needs)}, which this sheet cannot record at a level gain "
-        "yet."
+        f"{' and '.join(choices)}, which a level gain cannot take yet."
     )
 
 
@@ -430,12 +415,19 @@ def gained_state(
 ) -> Dnd5eCharacterState:
     """*state* one level higher in *class_key* (admitted by
     :func:`gain_refusal`; a class not held is entered at level 1 with its
-    bound Hit Point Die), with *gain* as that level's Hit Point evidence.
+    bound Hit Point Die and the fixed grants of its multiclass traits,
+    sourced to them), with *gain* as that level's Hit Point evidence.
     The Hit Point maximum is left for the caller to take from
     ``sheet_legality.stated_maximum``; current Hit Points are not moved."""
     assert state.classes is not None and state.level_history is not None
     assert state.hit_point_gains is not None
+    entered: tuple[proficiency_legality.Grant, ...] = ()
     if all(c.class_record_key != class_key for c in state.classes):
+        # Only the multiclass traits, never the level 1 set; their choices
+        # were refused by ``gain_refusal``.
+        stated = proficiency_legality.entry_grants(index, class_key)
+        assert stated is not None and not stated[1]
+        entered = stated[0]
         (die,) = _facts(index, class_key, HitPointDieFact)
         classes = (
             *state.classes,
@@ -483,7 +475,7 @@ def gained_state(
                     expended=0,
                 )
             )
-    return state.model_copy(
+    gained_level = state.model_copy(
         update={
             "classes": classes,
             "level_history": (*state.level_history, class_key),
@@ -496,3 +488,4 @@ def gained_state(
             ),
         }
     )
+    return proficiency_legality.with_grants(gained_level, entered)

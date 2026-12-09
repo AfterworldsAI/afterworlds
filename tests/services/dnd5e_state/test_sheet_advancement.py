@@ -917,10 +917,12 @@ def test_a_new_class_needs_the_bound_prerequisite_for_every_class() -> None:
 
 
 def test_each_other_class_is_refused_for_its_own_reason() -> None:
-    """With every score at 13, each class's first level is refused for what
-    its ``as_a_multiclass_character`` record grants and its level 1 features
-    need, both named, except Monk's, which grants only its Hit Point Die and
-    brings neither a choice nor a recorded field."""
+    """With every score at 13, each class's first level is refused for its
+    level 1 features, and also for its ``as_a_multiclass_character`` choice
+    where it has one (Bard, Ranger, Rogue), both named, except Monk's, which
+    grants only its Hit Point Die and brings neither a choice nor a recorded
+    field. Fixed multiclass grants are no longer a reason: a gain records
+    them (``tests/pipeline/rpg/test_proficiency_legality.py``)."""
     index = real_index()
     thirteen = {a.value: 13 for a in AbilityScore}
     state = scored(as_orc(complete_character(index, FIGHTER, 1)), **thirteen)
@@ -932,13 +934,13 @@ def test_each_other_class_is_refused_for_its_own_reason() -> None:
     rogue = refusals[ROGUE]
     assert rogue is not None
     assert (
-        "grants a multiclass character armor training, tool proficiencies, a "
-        "skill proficiency choice" in rogue
+        "A first level in Rogue grants a multiclass character 1 skill "
+        "proficiency choice(s), which a level gain cannot take yet." in rogue
     )
     assert "expertise" in rogue and "weapon mastery" in rogue
     barbarian = refusals[BARBARIAN]
     assert barbarian is not None
-    assert "weapon proficiencies, Shield training" in barbarian
+    assert "grants a multiclass" not in barbarian
     assert "weapon mastery" in barbarian
     wizard = refusals["classes.wizard"]
     assert wizard is not None and "grants a multiclass" not in wizard

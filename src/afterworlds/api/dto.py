@@ -786,6 +786,10 @@ class RpgSheetRepairProposalDTO(BaseModel):
     #: and sends the correction to the GameMaster, who verifies the reduction
     #: in the story's next turn. ``current_to`` is then ``current_from``.
     held: bool = False
+    #: Proficiencies and training the sheet's own sources determine, put
+    #: right by the same repair (a lost source restored, a missing fixed
+    #: grant added). Never a choice.
+    grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -854,6 +858,9 @@ class RpgSheetViewDTO(BaseModel):
     current_hp: int | None
     #: Empty when the stored maximum is the one the build states.
     problems: list[RpgSheetProblemDTO]
+    #: Empty when the recorded proficiencies and training are the ones the
+    #: character's sources state. They do not block a level.
+    grant_problems: list[RpgSheetProblemDTO] = Field(default_factory=list)
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a

@@ -1,0 +1,292 @@
+"""CRD Issue 15d, AC2 -- proficiencies and training through the owning
+paths, on a real database with the recorded C16 records behind the binding:
+setup's candidate validation (what Accept re-runs before it writes), the
+player's sheet view and repair through the API seam, the revision gate, and
+a level gained on a sheet stored before this check.
+
+What is proved: a candidate's omitted, invented, unchosen and repeated grants
+are each named before anything is written, a multiclass candidate is judged
+by its initial class's starting traits and the later class's multiclass
+traits; a stored sheet's lost provenance and omitted fixed grants are put
+right through the player's repair, previewed first, with nothing else moved
+and its choices left to the player; and a sheet that carried faults before
+is not refused for them when it gains a level. No inventory row closes here.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import pytest
+
+from afterworlds.api import rpg_sheet as seam
+from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize, Skill
+from afterworlds.models.dnd5e_state import (
+    ArmorTrainingGrant,
+    ClassLevel,
+    Dnd5eCharacterState,
+    GrantSource,
+    HitPointGain,
+    SkillGrant,
+)
+from afterworlds.models.dnd5e_vocabulary import ArmorCategory
+from afterworlds.pipeline.rpg import proficiency_legality as pl
+from afterworlds.services.dnd5e_state.errors import FailureCode, InvalidStateError
+from tests.services.dnd5e_state.builders import (
+    complete_character,
+    legal_character,
+    real_index,
+    with_legal_grants,
+)
+from tests.services.dnd5e_state.conftest import Table
+from tests.services.dnd5e_state.test_sheet_advancement import advance, with_xp
+from tests.services.dnd5e_state.test_sheet_repair import (
+    in_story,
+    reloaded,
+    repair,
+    request,
+    review,
+)
+from tests.services.dnd5e_state.test_sheet_revision import (
+    FIGHTER,
+    LEVEL_1,
+    candidate_problems,
+    fighter,
+    refused,
+    seeded,
+    stored,
+)
+
+Seeder = Callable[..., None]
+ROGUE = "classes.rogue"
+CORE = GrantSource(record_key=FIGHTER, component_key="core_traits")
+
+
+def _fighter_rogue() -> Dnd5eCharacterState:
+    """A Fighter 1 / Rogue 1 with Constitution 13 and its legal cohort."""
+    base = legal_character(real_index(), FIGHTER, 1, hit_die=DieSize.D10)
+    state = base.model_copy(
+        update={
+            "classes": (
+                *(base.classes or ()),
+                ClassLevel(class_record_key=ROGUE, level=1, hit_die=DieSize.D8),
+            ),
+            "level_history": (FIGHTER, ROGUE),
+            "hit_point_gains": (LEVEL_1, HitPointGain(method="fixed")),
+        }
+    )
+    state = with_legal_grants(real_index(), with_xp(state, 300))
+    assert state.hit_points is not None
+    return state.model_copy(
+        update={
+            "hit_points": state.hit_points.model_copy(
+                update={"current": 17, "maximum": 17}
+            )
+        }
+    )
+
+
+def test_setup_names_every_grant_fault_before_accepting(
+    table: Table, srd_content: Seeder
+) -> None:
+    seeded(table, srd_content)
+    legal = fighter((LEVEL_1,), 11)
+    assert candidate_problems(table, legal) == []
+    no_heavy = legal.model_copy(
+        update={
+            "armor_training": tuple(
+                g
+                for g in legal.armor_training or ()
+                if g.category is not ArmorCategory.HEAVY
+            )
+        }
+    )
+    assert candidate_problems(table, no_heavy) == [
+        "missing_state at armor_training: classes.fighter/core_traits grants heavy "
+        "training, which is not recorded"
+    ]
+    invented = pl.with_grants(
+        legal,
+        (
+            SkillGrant(
+                skill=Skill.ARCANA,
+                expertise=False,
+                source=GrantSource(record_key=ROGUE, component_key="core_traits"),
+            ),
+        ),
+    )
+    (problem,) = candidate_problems(table, invented)
+    assert problem.startswith("inconsistent at skill_proficiencies")
+    picks = [g for g in legal.skill_proficiencies or () if g.source == CORE]
+    unchosen = legal.model_copy(
+        update={
+            "skill_proficiencies": tuple(
+                g for g in legal.skill_proficiencies or () if g != picks[0]
+            )
+        }
+    )
+    assert candidate_problems(table, unchosen) == [
+        "missing_state at skill_proficiencies: classes.fighter/core_traits offers 2 "
+        "skill choice(s); 1 recorded, choose 1 more"
+    ]
+    # Sage gives History; the Fighter's list offers it again: held, not judged.
+    repeated = pl.with_grants(
+        unchosen, (SkillGrant(skill=Skill.HISTORY, expertise=False, source=CORE),)
+    )
+    (held,) = candidate_problems(table, repeated)
+    assert held.startswith("missing_authority at skill_proficiencies")
+    assert "until that is ruled" in held
+
+
+def test_setup_judges_a_multiclass_candidate_by_both_sets_of_traits(
+    table: Table, srd_content: Seeder
+) -> None:
+    seeded(table, srd_content)
+    state = _fighter_rogue()
+    assert candidate_problems(table, state) == []
+    entry = GrantSource(
+        record_key=f"{ROGUE}.as_a_multiclass_character",
+        component_key="as_a_multiclass_character",
+    )
+    # The Rogue's starting four skills are its initial class's only.
+    starting = pl.with_grants(
+        state,
+        (
+            SkillGrant(
+                skill=Skill.STEALTH,
+                expertise=False,
+                source=GrantSource(record_key=ROGUE, component_key="core_traits"),
+            ),
+        ),
+    )
+    assert any(
+        "granted to a level-1 classes.rogue only" in p
+        for p in candidate_problems(table, starting)
+    )
+    no_light = state.model_copy(
+        update={
+            "armor_training": tuple(
+                g for g in state.armor_training or () if g.source != entry
+            )
+        }
+    )
+    assert candidate_problems(table, no_light) == [
+        "missing_state at armor_training: classes.rogue.as_a_multiclass_character/"
+        "as_a_multiclass_character grants light training, which is not recorded"
+    ]
+
+
+def _old_fighter() -> Dnd5eCharacterState:
+    """A Fighter stored before this check: the Strength save's source lost,
+    Heavy armor and Shield training omitted, one skill choice not made, and an
+    Intelligence save no source gives. Its Hit Points are legal."""
+    legal = fighter((LEVEL_1,), 11)
+    picks = [g for g in legal.skill_proficiencies or () if g.source == CORE]
+    lost = GrantSource(record_key=FIGHTER)
+    return legal.model_copy(
+        update={
+            "saving_throw_proficiencies": (
+                *(
+                    (
+                        g.model_copy(update={"source": lost})
+                        if g.ability is AbilityScore.STRENGTH
+                        else g
+                    )
+                    for g in legal.saving_throw_proficiencies or ()
+                ),
+                complete_character(real_index(), FIGHTER).saving_throw_proficiencies[0],  # type: ignore[index]
+            ),
+            "armor_training": tuple(
+                g
+                for g in legal.armor_training or ()
+                if g.category not in (ArmorCategory.HEAVY, ArmorCategory.SHIELD)
+            ),
+            "skill_proficiencies": tuple(
+                g for g in legal.skill_proficiencies or () if g != picks[0]
+            ),
+        }
+    )
+
+
+def test_a_stored_sheet_is_repaired_through_the_players_path(
+    table: Table, srd_content: Seeder
+) -> None:
+    old = _old_fighter()
+    story, sheet = in_story(table, srd_content, old)
+    found = review(table, story)
+    assert found.problems == ()  # the Hit Point maximum is legal
+    assert {(f.code, f.path) for f in found.grant_problems} == {
+        (FailureCode.INCONSISTENT, "saving_throw_proficiencies"),
+        (FailureCode.MISSING_STATE, "saving_throw_proficiencies"),
+        (FailureCode.MISSING_STATE, "armor_training"),
+        (FailureCode.MISSING_STATE, "skill_proficiencies"),
+    }
+    expected = (
+        "strength saving throw proficiency: source classes.fighter/- -> "
+        "classes.fighter/core_traits",
+        "heavy training from classes.fighter/core_traits added",
+        "shield training from classes.fighter/core_traits added",
+    )
+    assert found.proposal is not None and found.proposal.grants == expected
+    assert (found.proposal.maximum_from, found.proposal.maximum_to) == (11, 11)
+    # Previewed over the seam: shown, nothing written.
+    preview = seam.run_sheet_repair(table.factory, story, request(1, confirm=False))
+    assert preview.proposal is not None and preview.proposal.grants == list(expected)
+    assert {p.path for p in preview.grant_problems} >= {"armor_training"}
+    assert reloaded(table, sheet) == (1, old)
+    # Confirmed: those grants and nothing else.
+    done = seam.run_sheet_repair(table.factory, story, request(1))
+    assert done.sheet_revision == 2
+    revision, state = reloaded(table, sheet)
+    assert revision == 2
+    changed = {
+        k
+        for k in Dnd5eCharacterState.model_fields
+        if getattr(state, k) != getattr(old, k)
+    }
+    assert changed == {"saving_throw_proficiencies", "armor_training"}
+    assert {g.category for g in state.armor_training or ()} == set(ArmorCategory)
+    # What the sources do not determine is left, and still named: the choice
+    # is the player's, the Intelligence save the GameMaster's or the player's.
+    left = review(table, story)
+    assert {(f.code, f.path) for f in left.grant_problems} == {
+        (FailureCode.INCONSISTENT, "saving_throw_proficiencies"),
+        (FailureCode.MISSING_STATE, "skill_proficiencies"),
+    }
+    assert left.proposal is None
+    with pytest.raises(InvalidStateError):
+        repair(table, story, None, revision=2)
+    assert reloaded(table, sheet)[0] == 2
+
+
+def test_a_sheet_stored_with_faults_still_gains_a_level(
+    table: Table, srd_content: Seeder
+) -> None:
+    """No regression: the faults a sheet already carried do not block a
+    level, and the level adds none."""
+    old = with_xp(_old_fighter(), 300)
+    story, sheet = in_story(table, srd_content, old)
+    before = pl.grant_failures(real_index(), old)
+    advance(table, story)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and len(state.level_history or ()) == 2
+    assert set(pl.grant_failures(real_index(), state)) == set(before)
+
+
+def test_a_revision_that_adds_a_grant_fault_is_refused_unwritten(
+    table: Table, srd_content: Seeder
+) -> None:
+    legal = fighter((LEVEL_1,), 11)
+    sheet = stored(table, srd_content, legal)
+    invented = pl.with_grants(
+        legal,
+        (
+            ArmorTrainingGrant(
+                category=ArmorCategory.HEAVY,
+                source=GrantSource(record_key=ROGUE, component_key="core_traits"),
+            ),
+        ),
+    )
+    (failure,) = refused(table, sheet, invented).failures
+    assert (failure.code, failure.path) == (FailureCode.INCONSISTENT, "armor_training")
+    assert reloaded(table, sheet) == (1, legal)

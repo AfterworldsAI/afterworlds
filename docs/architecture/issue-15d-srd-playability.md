@@ -712,14 +712,37 @@ The repair is PR #241 (`crd-15d/repair-review`), merged at `78b6bf5e`. Gaining a
 * **Creature rewards.** Paid only as "Encounter settlement" describes: per ended encounter, for the creatures the GameMaster names defeated and code proves, under a reviewed template (259 profiles), divided among the GameMaster's helpers. Held (typed refusal in the same fixed text, unwritten): the 77 held templates (see "Creature Experience Points (C16)"), a lair variant, a creature named killed whose death no delivered record sets (a path that writes none) or whose death record lies outside the encounter, a death in a sequence that is checkpointed but not completed, a companion named defeated, a kill outside any tracked encounter, and a second settlement of an encounter or creature. Limits of what is built: a creature left unnamed when its encounter is settled cannot be paid later, since the encounter settles once; "within the encounter" is by Turn timestamp only for records resolved before operations were bound to their encounter (there a record in the Turn that started or ended it counts whatever its order inside that Turn); a left-out kill is enforced only when the party dealt it (a kill by an unnamed non-companion ally can still be omitted, and the character's kill of a non-companion ally must be named or the encounter does not settle); a companion is recognized only by an open association, so an ally with none is the GameMaster's judgment, kept with its rationale for review; a `neutralized` defeat is checked only as alive, its genuineness being the GameMaster's determination for the reviewer; a helper's material contribution is never code-checked. That a challenge award does not pay a creature's defeat stays prompt-bound.
 * A sheet whose level was raised to the gain minimum and whose Constitution later increased (`MISSING_STATE` on the level): no evidence field records when an increase was gained, so the repair refuses it.
 * A sheet with an illegal maximum on a binding that states no Hit Point rule (C12 and earlier): not judged, no repair offered.
-* Repair of anything but the Hit Point maximum and its evidence: Speed, Armor Class, resistances, proficiencies, Hit Point Dice, omitted or invented grants (AC2 fields not started, below).
+* Repair of anything but the Hit Point maximum, its evidence and the proficiency and training grants the sheet's sources fix (see "Sheet legality: proficiencies and training"): Speed, Armor Class, resistances, Hit Point Dice, a choice not made, an invented grant (AC2 fields not started, below).
 * Correction of recorded evidence (C13 decision D3), and adoption from the product.
 * Not exercised: a level gained on a published release (the HTTP test seeds the recorded records into a test store, not a release), the repair route end to end on a published release over HTTP (the seam is driven on a real database; the HTTP tests cover the contract and the empty case), and a browser test.
 
-* AC2 fields not started: Speed, Armor Class, resistances, proficiencies and
-  other derived fields; the number of Hit Point Dice and multiclass pooling;
-  omitted or invented grants other than a Hit Point increase; subclass
-  gain-level and activation.
+* AC2 fields not started: Speed, Armor Class, resistances and other derived
+  fields; the number of Hit Point Dice and multiclass pooling; omitted or
+  invented grants other than a Hit Point increase and the proficiency and
+  training grants below; subclass gain-level and activation.
+
+## Sheet legality: proficiencies and training (AC2, local batch on `crd-15d/proficiency-legality`)
+
+Built locally on top of #245's head (`638d2266`), uncommitted to any PR, unpublished. `pipeline/rpg/proficiency_legality.py` reconciles the five grant fields (saving throws, skills, weapons, armor training, tools) against the typed C16 facts on the bound package, and the three owning paths use it.
+
+*What a sheet must record.* The initial class's level-1 Core Traits (`core_traits`, context `level_1_character`); each later class's "As a Multiclass Character" traits (`<class>.as_a_multiclass_character`), never its starting set; the background's and species' origin grants; feats' grants, once per selection; and class features gained (Primal Knowledge, Disciplined Survivor, Slippery Mind by their gain level, College of Lore Bonus Proficiencies by its eligibility). A qualified weapon grant ("Martial weapons that have the Light property") is recorded per weapon, expanded from `WeaponCategoryFact`/`WeaponPropertyFact` (Monk: hand crossbow, scimitar, shortsword; Rogue: those and rapier, whip). Fixed grants that overlap between sources (Fighter then Paladin Martial weapons; a Criminal Rogue's Thieves' Tools) are each recorded with their own source. The judge runs only where the initial class states a typed level-1 saving-throw grant (C16 does; older bindings are not judged). C16 states no override of any grant.
+
+*Checked against the SRD, not the facts alone.* `tests/pipeline/rpg/test_proficiency_legality.py` transcribes each class's Core Traits and multiclass lines (`classes.md`) and the origin grants (`character-origins.md`) by hand and checks a legal cohort for all twelve classes at levels 1, 3 and 15 against them; the transcription and the C16 facts agree everywhere.
+
+*Paths.*
+* **Setup.** `validate_candidate` names, before Accept writes: a fixed grant omitted (`missing_state`), a grant no held source gives or a starting grant on a later class (`inconsistent`), a choice not fully made (`missing_state`, "offers N skill choice(s); M recorded, choose K more"), too many picks or one pick twice (`inconsistent`). Proved on a real database by `test_sheet_proficiencies.py`. The CRD Issue 21 setup flow test was extended (an omitted Wisdom save refused at proposal and at Accept, 422) but could not be run here (`httpx2` is not installed in the available interpreter).
+* **Repair.** The sheet review lists `grant_problems`; repair restores a lost source when exactly one missing fixed grant has the same value, and adds the remaining omitted fixed grants. It is previewed first (`proposal.grants`), confirmed through the same owner route and revision check as the Hit Point repair, and changes nothing else. It never makes a choice and never removes a grant: both are left and named. A held Hit Point correction gets no grant repair until it is settled. Proved through the API seam on a real database: preview writes nothing, confirmation writes revision 2 with only the two grant fields changed, the remaining choice and invented save are still named, and no proposal repeats.
+* **Revision and advancement.** `revise_character` refuses a revision that adds a grant failure the stored sheet did not have; failures the sheet already carried do not block it. A Fighter stored with lost provenance, omitted training, an unmade choice and an invented save still gains level 2 with the same failures and no new ones (no regression of a valid old binding). The `advanced` event records each grant field a gain changed.
+* **First level in a new class.** `_entry_grants` no longer refuses every entry: the entry record's fixed grants are written by `gained_state` and the event records them. An entry whose multiclass traits include a choice (Bard: a skill and a musical instrument; Ranger, Rogue: a skill) is refused by name, since the level request takes no selection. **Not product-reachable:** every first level but Monk is still refused by `REVIEWED_LEVELS` for its level-1 features, and Monk's entry grants nothing, so the grant write is proved only with a patched roster (Fighter → Rogue).
+* **Frontend.** `RpgSheetPanel` lists the grant problems and the grants a repair puts right; `schema.ts` was edited by hand to the two new DTO fields (not regenerated; the worktree has no `node_modules`, so neither the panel test added nor the generator ran).
+
+*Sibling defect fixed.* `grants._skill_grant_count` required a choice's record to be in a class progression before checking its subclass eligibility, so College of Lore's Bonus Proficiencies (a subclass record) were refused for every Lore Bard 3+, in setup and in play. Defect family: a held-source check that ignores subclass eligibility. Inspected: the skill, tool, save, weapon, armor and feat checks in `grants.py`; the skill choice path was the only one that reaches a subclass record (patched, with a regression test); the other paths hold sources through class progression or origin records only (already safe on the SRD 5.2.1 subclass text, where Lore's Bonus Proficiencies is the only subclass proficiency grant; not confirmed by a scan of the C16 facts).
+
+*Held, not decided in code.*
+* A choice that repeats a proficiency the character already has (below, "Overlapping proficiencies"): `missing_authority`, "choose another until that is ruled".
+* Grants from chosen options (Divine Order Protector, Primal Order Warden, `WeaponAndArmorGrantFact`): not judged, since the sheet does not record the option chosen.
+* Tool Expertise: `missing_authority`; skill Expertise counts are judged by the existing `grants` rule.
+* Feat-granted picks (Skilled) are judged at setup by selection count; a feat taken at a level gain is not reachable.
 
 ## Character Advancement table (C14)
 
@@ -832,8 +855,34 @@ The source review is `review-15d-m1/creature-xp-family/FAMILY.md`. The damage pa
   `as_a_multiclass_character` traits, never the level 1 starting set
   (`character-creation.md` "Proficiencies"); its Hit Points are a level
   after 1 (`:899`). Only Monk is admitted; every other class's entry needs a
-  grant or a level 1 choice the sheet cannot record at a gain, and is
-  refused by name. A level-up view now lists one line per other class.
+  level 1 choice the sheet cannot record at a gain, and is refused by name.
+  The entry's fixed proficiency grants are now written (local batch,
+  "Sheet legality: proficiencies and training"); Bard, Ranger and Rogue
+  entry also needs a proficiency choice and is refused for it. A level-up
+  view now lists one line per other class.
+* **Overlapping proficiencies (open; found in the AC2 proficiency batch).**
+  The SRD states how a choice is made ("Choose 2: Acrobatics, Animal
+  Handling, Athletics, History, Insight, Intimidation, Persuasion,
+  Perception, or Survival", `classes.md:4524`) and that the bonus is not
+  doubled ("Your Proficiency Bonus can't be added to a die roll or another
+  number more than once", `playing-the-game.md:474`), but no SRD 5.2.1 text
+  says whether a choice may name a proficiency the character already has.
+  Concrete case: a Sage ("Skill Proficiencies: Arcana and History",
+  `character-origins.md:53`) Fighter choosing History. Outcomes: (A) the
+  pick is legal and redundant, so the player has one fewer distinct skill;
+  (B) the pick must be another option, so the player gets two new skills.
+  Impact: which skills and tools a player actually ends with at setup and
+  at every later choice. As built: a chosen duplicate is held
+  (`missing_authority`, choose another), which forbids nothing (B) allows
+  and nothing permanent; fixed overlaps between sources are accepted, each
+  with its source, since neither reading changes them. Rule A or B.
+* **Pre-existing grant faults do not block play (engineering choice to
+  confirm).** A sheet stored with grant faults is named on review and
+  offered the fixed-grant repair, but its revisions and level gains are
+  refused only for faults they add. Alternative: refuse any revision of a
+  faulty sheet until repaired (would block advancement for every sheet
+  stored before this check that has an unmade choice, since repair cannot
+  make one).
 * **A repair under a reduction that leaves no maximum (decided 7 December
   2026; built).** The Owner chose the held correction: see "A correction a
   recorded reduction would leave with no maximum". Still open under it:

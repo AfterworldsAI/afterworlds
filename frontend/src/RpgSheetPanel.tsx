@@ -542,6 +542,17 @@ export default function RpgSheetPanel({
         </ul>
       )}
 
+      {(view.grant_problems ?? []).length > 0 && (
+        <>
+          <h4>Proficiencies and training</h4>
+          <ul>
+            {(view.grant_problems ?? []).map((problem) => (
+              <li key={`${problem.path}:${problem.detail}`}>{problem.detail}</li>
+            ))}
+          </ul>
+        </>
+      )}
+
       {view.correction_held && (
         <p className="rpg-sheet-held">
           A correction of this sheet is waiting for the GameMaster. Your next
@@ -602,8 +613,20 @@ export default function RpgSheetPanel({
               }, so they can have at most ${
                 review.proposal.maximum_to - review.proposal.maximum_reduction
               } Hit Points until it ends. `}
-            Nothing else on the sheet changes.
+            {(review.proposal.grants ?? []).length === 0 &&
+              "Nothing else on the sheet changes."}
           </p>
+          {(review.proposal.grants ?? []).length > 0 && (
+            <>
+              <p>These proficiencies and training are put right:</p>
+              <ul>
+                {(review.proposal.grants ?? []).map((g) => (
+                  <li key={g}>{g}</li>
+                ))}
+              </ul>
+              <p>Nothing else on the sheet changes.</p>
+            </>
+          )}
           {review.evidence && (
             <p>
               Once saved, the recorded Hit Point evidence cannot be changed.

@@ -10,9 +10,14 @@ its revision stand. Callers own the transaction.
 
 The player's surface (``api/routes/rpg_sheet.py``) is :func:`review` and
 :func:`repair`. A repair takes only the evidence a sheet does not record yet;
-the maximum is computed here, and no other field of the sheet can change
-through it. :func:`revise_character` replaces a whole state and stays
-internal: it judges Hit Points only, so it is never handed a player's sheet.
+the maximum is computed here. Besides the Hit Points, only proficiencies and
+training the sheet's own sources determine can change through it (a lost
+source restored, a missing fixed grant added); a choice is never made for
+the player. :func:`revise_character` replaces a whole state and stays
+internal: it judges Hit Points, and lets no revision add a proficiency or
+training failure the sheet did not carry, so it is never handed a player's
+sheet. A repair also puts right what the sheet's sources determine about its
+proficiencies and training (:func:`proficiency_legality.repaired`).
 
 A repair whose corrected maximum a recorded reduction would leave at 0 or
 less is not the player's to finish (Owner ruling of 2026-12-07): confirming it
@@ -61,7 +66,12 @@ from afterworlds.persistence.orm.dnd5e_state import (
     RpgXpSettlementORM,
     RpgXpShareORM,
 )
-from afterworlds.pipeline.rpg import advancement, encounter_rewards, sheet_legality
+from afterworlds.pipeline.rpg import (
+    advancement,
+    encounter_rewards,
+    proficiency_legality,
+    sheet_legality,
+)
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.services.dnd5e_state import service as character_service
 from afterworlds.services.dnd5e_state import validation
@@ -141,7 +151,9 @@ def revise_character(
     stored = character_service.read_character(session, sheet_id)
     require_current(session, stored.binding, now=now)
     index = authority_index(session, stored.binding, now=now)
-    failures = sheet_legality.revision_failures(index, stored.state, state)
+    failures = sheet_legality.revision_failures(
+        index, stored.state, state
+    ) + proficiency_legality.revision_failures(index, stored.state, state)
     if failures:
         raise InvalidStateError(failures)
     return character_service.update_character(
@@ -183,6 +195,10 @@ class RepairProposal:
     #: correction and changes nothing. ``current_to`` is then
     #: ``current_from``; what becomes of the character is not known yet.
     held: bool = False
+    #: Proficiencies and training put right from the sheet's own sources: a
+    #: lost source restored, a missing fixed grant added (never with a held
+    #: correction, which writes no field).
+    grants: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -308,6 +324,10 @@ class SheetReview:
     offers: tuple[LevelOffer, ...] = ()
     #: The player's open Hit Point Die request, awaiting its result.
     die_request: DieRequest | None = None
+    #: Why the recorded proficiencies and training are not the ones the
+    #: sheet's sources state (``proficiency_legality``); empty when they are.
+    #: They do not block a level: a sheet is never refused for what it was.
+    grant_problems: tuple[StateFailure, ...] = ()
 
 
 def _blocking(
@@ -520,8 +540,25 @@ def _repaired(
     return state.model_copy(update={"hit_points": hit_points}), held
 
 
+def _full_repair(
+    index: AuthorityIndex,
+    stored: Dnd5eCharacterState,
+    evidence: tuple[HitPointGain, ...] | None,
+) -> tuple[Dnd5eCharacterState, bool, tuple[str, ...]]:
+    """:func:`_repaired`, then the proficiencies and training the sheet's
+    sources determine, unless the correction is held (it writes no field)."""
+    state, held = _repaired(index, stored, evidence)
+    if held:
+        return state, held, ()
+    state, changes = proficiency_legality.repaired(index, state)
+    return state, held, changes
+
+
 def _proposal(
-    before: Dnd5eCharacterState, after: Dnd5eCharacterState, held: bool
+    before: Dnd5eCharacterState,
+    after: Dnd5eCharacterState,
+    held: bool,
+    grants: tuple[str, ...] = (),
 ) -> RepairProposal:
     assert before.hit_points is not None and after.hit_points is not None
     return RepairProposal(
@@ -531,6 +568,7 @@ def _proposal(
         current_to=after.hit_points.current,
         maximum_reduction=after.hit_points.maximum_reduction or 0,
         held=held,
+        grants=grants,
     )
 
 
@@ -793,12 +831,18 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     stored, index = _load(session, story_id, now=now)
     state = stored.state
     problems = sheet_legality.hit_point_failures(index, state)
+    grant_problems = proficiency_legality.grant_failures(index, state)
     waiting = _held_event(session, story_id, stored) is not None
     proposal = None
-    if problems and state.hit_point_gains is not None and not waiting:
+    if (
+        (problems and state.hit_point_gains is not None) or grant_problems
+    ) and not waiting:
         # Not established: ``problems`` says why already.
         with contextlib.suppress(InvalidStateError):
-            proposal = _proposal(state, *_repaired(index, state, None))
+            after, held, changes = _full_repair(index, state, None)
+            assert after.hit_points is not None and state.hit_points is not None
+            if changes or after.hit_points != state.hit_points:
+                proposal = _proposal(state, after, held, changes)
     blockers = advancement_blockers(index, state, problems, waiting)
     table = advancement.thresholds(index)
     level = len(state.level_history or ())
@@ -823,6 +867,7 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
             () if blockers else _offers(index, state, _dice_handling(session, story_id))
         ),
         die_request=_open_die_request(session, story_id, stored),
+        grant_problems=grant_problems,
     )
 
 
@@ -1176,6 +1221,12 @@ def advance(
     revise_character(
         session, stored.sheet_id, after, expected_revision=expected_revision, now=now
     )
+    # A first level in a new class records its multiclass grants.
+    granted = [
+        k
+        for k in proficiency_legality.GRANT_FIELDS
+        if getattr(state, k) != getattr(after, k)
+    ]
     _append(
         session,
         story_id,
@@ -1192,11 +1243,13 @@ def advance(
                 "hit_points": _hit_points_json(state),
                 "hit_point_dice": _dump(state.hit_point_dice),
                 "usage_counters": _dump(state.usage_counters),
+                **{k: _dump(getattr(state, k)) for k in granted},
             },
             "after": {
                 "hit_points": _hit_points_json(after),
                 "hit_point_dice": _dump(after.hit_point_dice),
                 "usage_counters": _dump(after.usage_counters),
+                **{k: _dump(getattr(after, k)) for k in granted},
             },
         },
         now=now,
@@ -1254,13 +1307,15 @@ def repair(
                 ),
             )
         )
-    state, held = _repaired(index, stored.state, evidence)
+    state, held, changes = _full_repair(index, stored.state, evidence)
     assert state.hit_points is not None and stored.state.hit_points is not None
-    # A repair corrects the maximum or records its evidence; it is not a way
-    # to move current Hit Points alone.
+    # A repair corrects the maximum, records its evidence or puts right the
+    # proficiencies and training; it is not a way to move current Hit Points
+    # alone.
     if (
         state.hit_point_gains == stored.state.hit_point_gains
         and state.hit_points.maximum == stored.state.hit_points.maximum
+        and not changes
     ):
         raise InvalidStateError(
             (
@@ -1288,4 +1343,4 @@ def repair(
             expected_revision=expected_revision,
             now=now,
         )
-    return _proposal(stored.state, state, held)
+    return _proposal(stored.state, state, held, changes)

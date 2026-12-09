@@ -681,6 +681,39 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     });
   });
 
+  it("names proficiency faults and previews the grants a repair puts right", async () => {
+    const faulty = view({
+      grant_problems: [
+        {
+          code: "missing_state",
+          path: "armor_training",
+          detail:
+            "classes.fighter/core_traits grants heavy training, which is not recorded",
+          schema_version: 1,
+        },
+      ],
+      proposal: {
+        ...PROPOSAL,
+        maximum_from: 11,
+        maximum_to: 11,
+        current_from: 11,
+        current_to: 11,
+        grants: ["heavy training from classes.fighter/core_traits added"],
+      },
+    });
+    mocks.getRpgSheet.mockResolvedValue(faulty);
+    renderPanel();
+    expect(
+      await screen.findByText(/grants heavy training, which is not recorded/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Review repair" }));
+    expect(
+      screen.getByText("heavy training from classes.fighter/core_traits added"),
+    ).toBeTruthy();
+    expect(screen.getByText("Nothing else on the sheet changes.")).toBeTruthy();
+    expect(mocks.repairRpgSheet).not.toHaveBeenCalled();
+  });
+
   it("sends a correction the reduction would empty to the GameMaster, with no outcome to choose", async () => {
     const wrong = view({
       maximum_hp: 30,

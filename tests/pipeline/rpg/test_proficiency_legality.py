@@ -1,0 +1,637 @@
+"""CRD Issue 15d, AC2 -- proficiencies and weapon, armor and tool training
+reconciled against the sources a character holds (``proficiency_legality``),
+on the recorded C16 package (``real_index``).
+
+The expected cohorts are transcribed from the SRD text below, not read from
+the package, so the package's typed grants are checked against the source:
+``docs/sources/community/dnd-5e-srd-markdown/classes.md`` (each class's Core
+Traits table and its "As a Multiclass Character" list) and
+``character-origins.md`` (backgrounds, Keen Senses, Skillful).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from afterworlds.ingestion.mechanical.representation import (
+    AbilityScore,
+    DieSize,
+    Skill,
+    WeaponCategory,
+)
+from afterworlds.models.dnd5e_state import (
+    ArmorTrainingGrant,
+    ClassLevel,
+    Dnd5eCharacterState,
+    GrantSource,
+    HitPointGain,
+    SavingThrowGrant,
+    SkillGrant,
+    ToolGrant,
+    WeaponProficiencyGrant,
+)
+from afterworlds.models.dnd5e_vocabulary import ArmorCategory
+from afterworlds.pipeline.rpg import advancement, grants
+from afterworlds.pipeline.rpg import proficiency_legality as pl
+from afterworlds.services.dnd5e_state.errors import FailureCode
+from tests.services.dnd5e_state.builders import (
+    CLASSES,
+    complete_character,
+    legal_character,
+    real_index,
+    with_legal_grants,
+)
+
+A = AbilityScore
+L, M, H, S = (
+    ArmorCategory.LIGHT,
+    ArmorCategory.MEDIUM,
+    ArmorCategory.HEAVY,
+    ArmorCategory.SHIELD,
+)
+SIMPLE, MARTIAL = WeaponCategory.SIMPLE, WeaponCategory.MARTIAL
+THIEVES = "equipment.tools.thieves_tools"
+
+#: Core Traits (classes.md): saves, armor, weapon categories, the qualified
+#: weapons (Martial with Light; Rogue: Finesse or Light), fixed tools, the
+#: skill choice and the tool choice counts.
+STARTING: dict[
+    str,
+    tuple[
+        set[A], set[ArmorCategory], set[WeaponCategory], set[str], set[str], int, int
+    ],
+] = {
+    "classes.barbarian": (
+        {A.STRENGTH, A.CONSTITUTION},
+        {L, M, S},
+        {SIMPLE, MARTIAL},
+        set(),
+        set(),
+        2,
+        0,
+    ),
+    "classes.bard": ({A.DEXTERITY, A.CHARISMA}, {L}, {SIMPLE}, set(), set(), 3, 3),
+    "classes.cleric": ({A.WISDOM, A.CHARISMA}, {L, M, S}, {SIMPLE}, set(), set(), 2, 0),
+    "classes.druid": (
+        {A.INTELLIGENCE, A.WISDOM},
+        {L, S},
+        {SIMPLE},
+        set(),
+        {"equipment.tools.herbalism_kit"},
+        2,
+        0,
+    ),
+    "classes.fighter": (
+        {A.STRENGTH, A.CONSTITUTION},
+        {L, M, H, S},
+        {SIMPLE, MARTIAL},
+        set(),
+        set(),
+        2,
+        0,
+    ),
+    "classes.monk": (
+        {A.STRENGTH, A.DEXTERITY},
+        set(),
+        {SIMPLE},
+        {
+            "equipment.weapons.hand_crossbow",
+            "equipment.weapons.scimitar",
+            "equipment.weapons.shortsword",
+        },
+        set(),
+        2,
+        1,
+    ),
+    "classes.paladin": (
+        {A.WISDOM, A.CHARISMA},
+        {L, M, H, S},
+        {SIMPLE, MARTIAL},
+        set(),
+        set(),
+        2,
+        0,
+    ),
+    "classes.ranger": (
+        {A.STRENGTH, A.DEXTERITY},
+        {L, M, S},
+        {SIMPLE, MARTIAL},
+        set(),
+        set(),
+        3,
+        0,
+    ),
+    "classes.rogue": (
+        {A.DEXTERITY, A.INTELLIGENCE},
+        {L},
+        {SIMPLE},
+        {
+            "equipment.weapons.hand_crossbow",
+            "equipment.weapons.rapier",
+            "equipment.weapons.scimitar",
+            "equipment.weapons.shortsword",
+            "equipment.weapons.whip",
+        },
+        {THIEVES},
+        4,
+        0,
+    ),
+    "classes.sorcerer": (
+        {A.CONSTITUTION, A.CHARISMA},
+        set(),
+        {SIMPLE},
+        set(),
+        set(),
+        2,
+        0,
+    ),
+    "classes.warlock": ({A.WISDOM, A.CHARISMA}, {L}, {SIMPLE}, set(), set(), 2, 0),
+    "classes.wizard": ({A.INTELLIGENCE, A.WISDOM}, set(), {SIMPLE}, set(), set(), 2, 0),
+}
+
+#: "As a Multiclass Character" (classes.md): armor, weapon categories,
+#: fixed tools, then the skill and tool choice counts. No class grants a
+#: saving throw.
+MULTICLASS: dict[
+    str, tuple[set[ArmorCategory], set[WeaponCategory], set[str], int, int]
+] = {
+    "classes.barbarian": ({S}, {MARTIAL}, set(), 0, 0),
+    "classes.bard": ({L}, set(), set(), 1, 1),
+    "classes.cleric": ({L, M, S}, set(), set(), 0, 0),
+    "classes.druid": ({L, S}, set(), set(), 0, 0),
+    "classes.fighter": ({L, M, S}, {MARTIAL}, set(), 0, 0),
+    "classes.monk": (set(), set(), set(), 0, 0),
+    "classes.paladin": ({L, M, S}, {MARTIAL}, set(), 0, 0),
+    "classes.ranger": ({L, M, S}, {MARTIAL}, set(), 1, 0),
+    "classes.rogue": ({L}, set(), {THIEVES}, 1, 0),
+    "classes.sorcerer": (set(), set(), set(), 0, 0),
+    "classes.warlock": ({L}, set(), set(), 0, 0),
+    "classes.wizard": (set(), set(), set(), 0, 0),
+}
+
+
+def bare(state: Dnd5eCharacterState) -> Dnd5eCharacterState:
+    """*state* with no proficiency or training recorded."""
+    return state.model_copy(update={name: () for name in pl.GRANT_FIELDS})
+
+
+def held(
+    index: object, state: Dnd5eCharacterState
+) -> tuple[list[pl.Grant], dict[tuple[str, str | None, str], int]]:
+    classes = grants._classes(state)
+    fixed: list[pl.Grant] = []
+    choices: dict[tuple[str, str | None, str], int] = {}
+    for source, fact, times in pl._held_facts(index, state, classes):  # type: ignore[arg-type]
+        fixed += pl._fixed(index, source, fact)  # type: ignore[arg-type]
+        choices.update(pl._choices(source, fact, times))
+    return fixed, choices
+
+
+def cohort(fixed: list[pl.Grant], record: str) -> tuple[set[object], ...]:
+    mine = [g for g in fixed if g.source.record_key == record]
+    return (
+        {g.ability for g in mine if isinstance(g, SavingThrowGrant)},
+        {g.category for g in mine if isinstance(g, ArmorTrainingGrant)},
+        {
+            g.category
+            for g in mine
+            if isinstance(g, WeaponProficiencyGrant) and g.category
+        },
+        {
+            g.weapon_record_key
+            for g in mine
+            if isinstance(g, WeaponProficiencyGrant) and g.weapon_record_key
+        },
+        {g.record_key for g in mine if isinstance(g, ToolGrant)},
+    )
+
+
+@pytest.mark.parametrize("class_key", sorted(STARTING))
+def test_a_starting_class_states_its_srd_core_traits(class_key: str) -> None:
+    index = real_index()
+    fixed, choices = held(index, bare(complete_character(index, class_key)))
+    saves, armor, weapons, qualified, tools, skills, tool_choice = STARTING[class_key]
+    assert cohort(fixed, class_key) == (saves, armor, weapons, qualified, tools)
+    assert choices.get((class_key, "core_traits", "skill"), 0) == skills
+    assert choices.get((class_key, "core_traits", "tool"), 0) == tool_choice
+
+
+@pytest.mark.parametrize("class_key", sorted(MULTICLASS))
+def test_a_later_class_grants_only_its_srd_multiclass_traits(class_key: str) -> None:
+    """Entered after a Wizard: only the "As a Multiclass Character" traits,
+    never the Core Traits table's level 1 set."""
+    index = real_index()
+    first = "classes.wizard" if class_key != "classes.wizard" else "classes.fighter"
+    state = bare(complete_character(index, first)).model_copy(
+        update={
+            "classes": (
+                ClassLevel(class_record_key=first, level=1, hit_die=DieSize.D6),
+                ClassLevel(class_record_key=class_key, level=1, hit_die=DieSize.D8),
+            ),
+            "level_history": (first, class_key),
+        }
+    )
+    fixed, choices = held(index, state)
+    entry = f"{class_key}.as_a_multiclass_character"
+    armor, weapons, tools, skills, tool_choice = MULTICLASS[class_key]
+    assert cohort(fixed, entry) == (set(), armor, weapons, set(), tools)
+    assert cohort(fixed, class_key) == (set(),) * 5
+    assert choices.get((entry, "as_a_multiclass_character", "multiclass"), 0) == skills
+    assert (
+        choices.get((entry, "as_a_multiclass_character", "multiclass-tool"), 0)
+        == tool_choice
+    )
+    stated = pl.entry_grants(index, class_key)
+    assert stated is not None and set(stated[0]) == {
+        g for g in fixed if g.source.record_key == entry
+    }
+    assert bool(stated[1]) == bool(skills or tool_choice)
+
+
+def test_origins_state_their_srd_grants() -> None:
+    """character-origins.md: Sage (Arcana, History, Calligrapher's
+    Supplies), Elf Keen Senses (one of Insight, Perception, Survival),
+    Soldier (one kind of Gaming Set), Human Skillful (any one skill)."""
+    index = real_index()
+    state = bare(complete_character(index))
+    fixed, choices = held(index, state)
+    sage = [g for g in fixed if g.source.record_key == "character_origins.sage"]
+    assert {getattr(g, "skill", None) for g in sage} - {None} == {
+        Skill.ARCANA,
+        Skill.HISTORY,
+    }
+    assert {g.record_key for g in sage if isinstance(g, ToolGrant)} == {
+        "equipment.tools.calligraphers_supplies"
+    }
+    assert choices[("character_origins.elf", "keen_senses", "skill")] == 1
+    keen = index.component("character_origins.elf", "keen_senses")
+    assert keen is not None
+    assert state.background is not None and state.species is not None
+    soldier = {"record_key": "character_origins.soldier"}
+    human = {"record_key": "character_origins.human", "choice_ids": ()}
+    other = state.model_copy(
+        update={
+            "background": state.background.model_copy(update=soldier),
+            "species": state.species.model_copy(update=human),
+        }
+    )
+    _, choices = held(index, other)
+    assert choices[("character_origins.soldier", "tool_proficiency", "tool")] == 1
+    assert choices[("character_origins.human", "skillful", "skill")] == 1
+
+
+@pytest.mark.parametrize(("class_key", "subclass", "die"), CLASSES)
+def test_a_legal_cohort_passes_at_levels_1_3_and_15(
+    class_key: str, subclass: str, die: DieSize
+) -> None:
+    """Positive control for every class, its subclass and the class features
+    that grant proficiency when gained (Primal Knowledge at Barbarian 3,
+    Bonus Proficiencies at College of Lore 3, Disciplined Survivor at Monk
+    14, Slippery Mind at Rogue 15)."""
+    index = real_index()
+    for level in (1, 3, 15):
+        state = legal_character(
+            index,
+            class_key,
+            level,
+            hit_die=die,
+            subclass=subclass if level >= 3 else None,
+        )
+        assert pl.grant_failures(index, state) == (), (class_key, level)
+
+
+def test_lore_bonus_proficiencies_count_once_eligible() -> None:
+    """The sibling defect fixed in ``grants``: a College of Lore Bard of
+    level 3 holds Bonus Proficiencies through its eligibility (its record is
+    in no class progression), so its picks are accepted in play and here."""
+    index = real_index()
+    lore = "classes.bard.college_of_lore"
+    state = legal_character(index, "classes.bard", 3, hit_die=DieSize.D8, subclass=lore)
+    bonus = [
+        g
+        for g in state.skill_proficiencies or ()
+        if g.source.record_key == f"{lore}.bonus_proficiencies"
+    ]
+    assert len(bonus) == 3
+    assert grants.skill_proficiency(index, state, bonus[0].skill) == (1, None)
+    below = state.model_copy(
+        update={
+            "classes": (
+                ClassLevel(
+                    class_record_key="classes.bard",
+                    level=2,
+                    subclass_record_key=lore,
+                    hit_die=DieSize.D8,
+                ),
+            ),
+            "level_history": ("classes.bard",) * 2,
+        }
+    )
+    assert any("requires" in f.detail for f in pl.grant_failures(index, below))
+
+
+def _wizard() -> Dnd5eCharacterState:
+    return legal_character(real_index(), "classes.wizard", 1)
+
+
+def _without(
+    state: Dnd5eCharacterState, name: str, keep: Callable[[Any], bool]
+) -> Dnd5eCharacterState:
+    kept = tuple(g for g in getattr(state, name) if keep(g))
+    return state.model_copy(update={name: kept})
+
+
+def test_an_omitted_fixed_grant_is_named() -> None:
+    index = real_index()
+    state = _without(
+        _wizard(), "saving_throw_proficiencies", lambda g: g.ability is not A.WISDOM
+    )
+    assert [(f.code, f.path, f.detail) for f in pl.grant_failures(index, state)] == [
+        (
+            FailureCode.MISSING_STATE,
+            "saving_throw_proficiencies",
+            "classes.wizard/core_traits grants wisdom saving throw proficiency, "
+            "which is not recorded",
+        )
+    ]
+
+
+def test_an_invented_grant_is_refused() -> None:
+    index = real_index()
+    core = GrantSource(record_key="classes.wizard", component_key="core_traits")
+    state = pl.with_grants(_wizard(), (ArmorTrainingGrant(category=H, source=core),))
+    (failure,) = pl.grant_failures(index, state)
+    assert (failure.code, failure.path) == (FailureCode.INCONSISTENT, "armor_training")
+    assert "does not grant heavy training" in failure.detail
+
+
+def test_choices_must_be_made_in_full_and_not_exceeded() -> None:
+    index = real_index()
+    core = GrantSource(record_key="classes.wizard", component_key="core_traits")
+    picks = [g for g in _wizard().skill_proficiencies or () if g.source == core]
+    short = _without(_wizard(), "skill_proficiencies", lambda g: g != picks[0])
+    (failure,) = pl.grant_failures(index, short)
+    assert failure.code is FailureCode.MISSING_STATE
+    assert failure.detail == (
+        "classes.wizard/core_traits offers 2 skill choice(s); 1 recorded, "
+        "choose 1 more"
+    )
+    extra = pl.with_grants(
+        _wizard(), (SkillGrant(skill=Skill.RELIGION, expertise=False, source=core),)
+    )
+    (failure,) = pl.grant_failures(index, extra)
+    assert failure.code is FailureCode.INCONSISTENT and "entitles 2" in failure.detail
+
+
+def test_a_pick_repeating_a_held_proficiency_is_held_for_a_ruling() -> None:
+    """Sage gives Arcana; the Wizard's list offers it again. The SRD states
+    no rule (issue-15d-srd-playability.md, "Overlapping proficiencies"), so
+    the pick is neither legal nor illegal: MISSING_AUTHORITY."""
+    index = real_index()
+    core = GrantSource(record_key="classes.wizard", component_key="core_traits")
+    picks = [g for g in _wizard().skill_proficiencies or () if g.source == core]
+    state = _without(_wizard(), "skill_proficiencies", lambda g: g != picks[0])
+    state = pl.with_grants(
+        state, (SkillGrant(skill=Skill.ARCANA, expertise=False, source=core),)
+    )
+    (failure,) = pl.grant_failures(index, state)
+    assert failure.code is FailureCode.MISSING_AUTHORITY
+    assert "character_origins.sage/skill_proficiencies already gives" in failure.detail
+
+
+def _multiclass(first: str, then: str, die: DieSize) -> Dnd5eCharacterState:
+    index = real_index()
+    base = complete_character(index, first, 1)
+    state = base.model_copy(
+        update={
+            "classes": (
+                *(base.classes or ()),
+                ClassLevel(class_record_key=then, level=1, hit_die=die),
+            ),
+            "level_history": (first, then),
+            "hit_point_gains": (
+                HitPointGain(method="level_1"),
+                HitPointGain(method="fixed"),
+            ),
+        }
+    )
+    return with_legal_grants(index, state)
+
+
+def test_a_multiclass_character_holds_the_entry_traits_not_the_starting_set() -> None:
+    """Fighter then Rogue: Light armor, Thieves' Tools and one Rogue skill
+    from the Rogue's multiclass traits; the Rogue's Core Traits (Dexterity
+    and Intelligence saves, four skills) are its initial class's only."""
+    index = real_index()
+    state = _multiclass("classes.fighter", "classes.rogue", DieSize.D8)
+    assert pl.grant_failures(index, state) == ()
+    entry = GrantSource(
+        record_key="classes.rogue.as_a_multiclass_character",
+        component_key="as_a_multiclass_character",
+    )
+    assert ToolGrant(
+        record_key=THIEVES, component_key="thieves_tools", expertise=False, source=entry
+    ) in (state.tool_proficiencies or ())
+    assert [
+        g.source
+        for g in state.skill_proficiencies or ()
+        if g.source.record_key.startswith("classes.rogue")
+    ] == [entry]
+    core = GrantSource(record_key="classes.rogue", component_key="core_traits")
+    starting = pl.with_grants(
+        state, (SavingThrowGrant(ability=A.DEXTERITY, source=core),)
+    )
+    (failure,) = pl.grant_failures(index, starting)
+    assert "granted to a level-1 classes.rogue only" in failure.detail
+    wrong_way = pl.with_grants(
+        legal_character(index, "classes.rogue", 1),
+        (ArmorTrainingGrant(category=L, source=entry),),
+    )
+    (failure,) = pl.grant_failures(index, wrong_way)
+    assert "applies only to a class taken after the first" in failure.detail
+
+
+def test_an_overlap_of_fixed_grants_keeps_both_provenances() -> None:
+    """Fighter then Paladin: Martial weapons, Light and Medium armor and
+    Shields from both. Both are recorded and valid; dropping the Paladin's
+    own record of one is an omission, not a duplicate."""
+    index = real_index()
+    state = _multiclass("classes.fighter", "classes.paladin", DieSize.D10)
+    assert pl.grant_failures(index, state) == ()
+    martial = [g for g in state.weapon_proficiencies or () if g.category is MARTIAL]
+    assert {g.source.record_key for g in martial} == {
+        "classes.fighter",
+        "classes.paladin.as_a_multiclass_character",
+    }
+    dropped = _without(state, "weapon_proficiencies", lambda g: g != martial[1])
+    (failure,) = pl.grant_failures(index, dropped)
+    assert failure.code is FailureCode.MISSING_STATE and "martial" in failure.detail
+
+
+def test_an_unstated_binding_is_not_judged() -> None:
+    index = real_index()
+    state = _wizard().model_copy(
+        update={
+            "classes": (
+                ClassLevel(
+                    class_record_key="classes.nonesuch", level=1, hit_die=DieSize.D6
+                ),
+            ),
+            "level_history": ("classes.nonesuch",),
+        }
+    )
+    assert not pl.stated(index, state) and pl.grant_failures(index, state) == ()
+
+
+def test_a_revision_never_refuses_what_a_sheet_already_was() -> None:
+    """A sheet accepted before this check keeps its faults through an
+    unrelated revision; a revision that adds a fault is refused."""
+    index = real_index()
+    old = complete_character(index, "classes.fighter", 1)
+    assert pl.grant_failures(index, old)
+    assert (
+        pl.revision_failures(
+            index, old, old.model_copy(update={"experience_points": 300})
+        )
+        == ()
+    )
+    gained = old.model_copy(
+        update={
+            "classes": (
+                ClassLevel(
+                    class_record_key="classes.fighter", level=2, hit_die=DieSize.D10
+                ),
+            ),
+            "level_history": ("classes.fighter",) * 2,
+        }
+    )
+    assert pl.revision_failures(index, old, gained) == ()
+    worse = _without(gained, "weapon_proficiencies", lambda g: False)
+    (failure,) = pl.revision_failures(index, old, worse)
+    assert failure.path == "weapon_proficiencies" and "simple" in failure.detail
+
+
+def test_repair_restores_a_lost_source_and_adds_fixed_grants_only() -> None:
+    index = real_index()
+    legal = legal_character(index, "classes.fighter", 1)
+    lost = GrantSource(record_key="classes.fighter")
+    saves = tuple(
+        g.model_copy(update={"source": lost}) if g.ability is A.STRENGTH else g
+        for g in legal.saving_throw_proficiencies or ()
+    )
+    no_heavy = _without(legal, "armor_training", lambda g: g.category is not H)
+    core = GrantSource(record_key="classes.fighter", component_key="core_traits")
+    picks = [g for g in legal.skill_proficiencies or () if g.source == core]
+    broken = _without(
+        no_heavy, "skill_proficiencies", lambda g: g != picks[0]
+    ).model_copy(update={"saving_throw_proficiencies": saves})
+    state, changes = pl.repaired(index, broken)
+    assert changes == (
+        "strength saving throw proficiency: source classes.fighter/- -> "
+        "classes.fighter/core_traits",
+        "heavy training from classes.fighter/core_traits added",
+    )
+    assert state.saving_throw_proficiencies == legal.saving_throw_proficiencies
+    assert set(state.armor_training or ()) == set(legal.armor_training or ())
+    # The missing choice is the player's: it is reported, never made.
+    (failure,) = pl.grant_failures(index, state)
+    assert "choose 1 more" in failure.detail
+    for name in ("skill_proficiencies", "tool_proficiencies", "weapon_proficiencies"):
+        assert getattr(state, name) == getattr(broken, name)
+    assert pl.repaired(index, state) == (state, ())
+
+
+def test_repair_leaves_an_invented_grant_it_cannot_place() -> None:
+    index = real_index()
+    old = complete_character(
+        index, "classes.fighter", 1
+    )  # an Intelligence save no source gives
+    state, _ = pl.repaired(index, old)
+    assert SavingThrowGrant(
+        ability=A.INTELLIGENCE,
+        source=GrantSource(record_key="classes.fighter", component_key="core_traits"),
+    ) in (state.saving_throw_proficiencies or ())
+    assert any(
+        "does not grant intelligence saves" in f.detail
+        for f in pl.grant_failures(index, state)
+    )
+
+
+def test_a_new_class_entry_records_its_fixed_multiclass_grants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``gained_state`` on entering Fighter records exactly its multiclass
+    traits, sourced to them, and nothing from the Core Traits. Fighter 1 is
+    not an admitted cell (Fighting Style, Weapon Mastery): the roster is
+    patched here to reach the write, which no player can do."""
+    index = real_index()
+    base = legal_character(index, "classes.wizard", 1).model_copy(
+        update={"hit_point_gains": (HitPointGain(method="level_1"),)}
+    )
+    reviewed = dict(advancement.REVIEWED_LEVELS)
+    reviewed[("classes.fighter", 1)] = frozenset(
+        e.entitlement_key for e in index.progression("classes.fighter") if e.level == 1
+    )
+    monkeypatch.setattr(advancement, "REVIEWED_LEVELS", reviewed)
+    after = advancement.gained_state(
+        index, base, "classes.fighter", HitPointGain(method="fixed")
+    )
+    added = set(pl._recorded(after)) - set(pl._recorded(base))
+    fixed, choices = pl.entry_grants(index, "classes.fighter") or ((), ())
+    assert added == set(fixed) and choices == ()
+    assert {g.source.record_key for g in added} == {
+        "classes.fighter.as_a_multiclass_character"
+    }
+    assert {getattr(g, "category", None) for g in added} == {MARTIAL, L, M, S}
+    assert pl.grant_failures(index, after) == ()
+
+
+@pytest.mark.parametrize(
+    "class_key", ["classes.bard", "classes.ranger", "classes.rogue"]
+)
+def test_an_entry_that_needs_a_choice_is_held_by_name(class_key: str) -> None:
+    refusal = advancement._entry_grants(real_index(), class_key)
+    assert refusal is not None and "which a level gain cannot take yet" in refusal
+    assert "skill proficiency choice" in refusal
+
+
+@pytest.mark.parametrize(
+    "class_key",
+    sorted(set(MULTICLASS) - {"classes.bard", "classes.ranger", "classes.rogue"}),
+)
+def test_an_entry_of_fixed_grants_only_is_not_refused_for_its_grants(
+    class_key: str,
+) -> None:
+    """The blanket refusal is gone: what still refuses these entries (all but
+    Monk) is their level 1 features, named as before."""
+    index = real_index()
+    assert advancement._entry_grants(index, class_key) is None
+    first = "classes.fighter" if class_key == "classes.wizard" else "classes.wizard"
+    refusal = advancement.gain_refusal(
+        index, legal_character(index, first, 1), class_key
+    )
+    assert refusal is None or "multiclass character" not in refusal
+
+
+def test_an_override_on_the_entry_record_still_refuses() -> None:
+    """The existing rule is kept: an applied override on the class's entry
+    record refuses the entry (``rests_on``). Only a synthetic ``overridden``
+    set is exercised; the bound package has none."""
+    index = real_index()
+    state = legal_character(index, "classes.fighter", 1)
+    assert state.ability_scores is not None
+    state = state.model_copy(
+        update={
+            "ability_scores": state.ability_scores.model_copy(update={"wisdom": 13})
+        }
+    )
+    assert advancement.gain_refusal(index, state, "classes.monk") is None
+    changed = dataclasses.replace(
+        index, overridden=frozenset({"classes.monk.as_a_multiclass_character"})
+    )
+    refusal = advancement.gain_refusal(changed, state, "classes.monk")
+    assert refusal is not None and "override" in refusal

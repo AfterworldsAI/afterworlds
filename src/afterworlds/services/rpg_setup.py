@@ -46,7 +46,7 @@ from afterworlds.persistence.crud.session_state import (
 from afterworlds.persistence.orm.node import NodeORM
 from afterworlds.persistence.orm.rules_package import RulesPackageORM
 from afterworlds.persistence.orm.story import ArcORM, ChapterORM
-from afterworlds.pipeline.rpg import sheet_legality
+from afterworlds.pipeline.rpg import proficiency_legality, sheet_legality
 from afterworlds.pipeline.rpg.setup_writer import (
     CharacterProposalResult,
     ConfigurationSummaryResult,
@@ -206,6 +206,10 @@ def validate_candidate(
             "hit_point_gains: this Rules Package states no Hit Point rule "
             "to check the evidence against; leave it out"
         )
+    # CRD Issue 15d AC2: the proficiencies and training the character's
+    # sources state, each with its source; nothing invented, nothing omitted,
+    # every choice made (a binding that types none is not judged).
+    failures += proficiency_legality.grant_failures(index, state)
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     return binding.model_dump(mode="json"), problems
 

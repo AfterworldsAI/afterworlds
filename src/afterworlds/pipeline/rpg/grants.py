@@ -694,8 +694,11 @@ def _skill_grant_count(
         if isinstance(fact, SkillProficiencyChoiceFact) and grant.skill in (
             _skill_options(index, fact.from_skills, fact.from_reference)
         ):
-            _require_held(index, state, classes, source, context=fact.context)
             e = fact.eligibility
+            if e is None:
+                # A subclass feature is held through its eligibility, below:
+                # its record is in no class progression, so this would refuse it.
+                _require_held(index, state, classes, source, context=fact.context)
             if e is not None and (
                 classes.subclasses.get(e.subclass_key) != e.class_key
                 or classes.levels.get(e.class_key, 0) < e.minimum_class_level

@@ -60,6 +60,7 @@ from afterworlds.models.dnd5e_state import (
     SpeedGrant,
     SpellAccess,
     SpellSlotPool,
+    ToolGrant,
     UsageCounter,
     VocabularyChoice,
     WeaponProficiencyGrant,
@@ -388,6 +389,87 @@ def complete_character(
         base_armor_class=BaseArmorClass(),  # recorded: the default calculation
         hazards=(),
     )
+
+
+def with_legal_grants(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> Dnd5eCharacterState:
+    """*state* with the proficiency and training cohort its sources state:
+    grants its sources do not entitle dropped, missing fixed grants added,
+    and each open choice filled with the first options (by value) that give
+    the character something it does not have yet. Built from the bound
+    facts, so it is checked independently by the SRD tables in
+    ``tests/pipeline/rpg/test_proficiency_legality.py``."""
+    from afterworlds.pipeline.rpg import grants
+    from afterworlds.pipeline.rpg import proficiency_legality as pl
+    from afterworlds.services.dnd5e_state.validation import tool_variants
+
+    bad = {id(g) for g, _ in pl.report(index, state).invented if g is not None}
+    state = state.model_copy(
+        update={
+            name: tuple(g for g in getattr(state, name) or () if id(g) not in bad)
+            for name in pl.GRANT_FIELDS
+        }
+    )
+    state, _ = pl.repaired(index, state)
+    classes = grants._classes(state)
+    have = {(g.skill, g.expertise) for g in state.skill_proficiencies or ()}
+    added: list[pl.Grant] = []
+
+    def made(field: str, source: GrantSource) -> int:
+        return sum(
+            1
+            for g in getattr(state, field) or ()
+            if not g.expertise
+            and (g.source.record_key, g.source.component_key)
+            == (source.record_key, source.component_key)
+        )
+
+    for source, fact, times in pl._held_facts(index, state, classes):
+        for (_, _, kind), count in pl._choices(source, fact, times):
+            # Only what is still open: choices already recorded stay.
+            count -= made(
+                "tool_proficiencies" if "tool" in kind else "skill_proficiencies",
+                source,
+            )
+            if count <= 0:
+                continue
+            if "tool" in kind:
+                selectors = getattr(fact, "options", None) or fact.tool_choice.options  # type: ignore[attr-defined]
+                ref = next(s.tool_variants_of for s in selectors if s.tool_variants_of)
+                variants = sorted(
+                    tool_variants(index, ref.record_key, ref.component_key)
+                )
+                added += [
+                    ToolGrant(
+                        record_key=ref.record_key,
+                        component_key=ref.component_key,
+                        expertise=False,
+                        source=source,
+                        variant=v,
+                    )
+                    for v in variants[:count]
+                ]
+                continue
+            options = grants._skill_options(
+                index,
+                fact.from_skills,  # type: ignore[attr-defined]
+                fact.from_reference,  # type: ignore[attr-defined]
+            )
+            for skill in sorted(o for o in options if (o, False) not in have)[:count]:
+                have.add((skill, False))
+                added.append(SkillGrant(skill=skill, expertise=False, source=source))
+    return pl.with_grants(state, tuple(added))
+
+
+def legal_character(
+    index: AuthorityIndex,
+    class_key: str = "classes.wizard",
+    level: int = 1,
+    **kw: object,
+) -> Dnd5eCharacterState:
+    """:func:`complete_character` with its legal proficiency cohort."""
+    return with_legal_grants(index, complete_character(index, class_key, level, **kw))  # type: ignore[arg-type]
 
 
 def _casts(index: AuthorityIndex, class_key: str, level: int) -> bool:
