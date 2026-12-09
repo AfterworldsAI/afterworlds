@@ -687,9 +687,20 @@ def _division_fault(
             )
     lists = [{_value(g) for g in v} for v in groups.values()]
     room = [per - len(v) for v in groups.values()]
-    if _divisible(lists, room, [_value(g) for g in pool]):
+    values = [_value(g) for g in pool]
+    if _divisible(lists, room, values):
         return None
-    return pool[-1], (
+    # Refuse a pick whose removal lets the rest divide, so a replacement can
+    # be offered for it (the last such; the last pick when none is).
+    culprit = next(
+        (
+            pool[i]
+            for i in reversed(range(len(pool)))
+            if _divisible(lists, room, values[:i] + values[i + 1 :])
+        ),
+        pool[-1],
+    )
+    return culprit, (
         f"{key[0]}/{key[1]} was taken {len(owners)} times, each choosing {per} "
         "different option(s); the picks that cite no selection's choice cannot be "
         "divided that way: cite each pick's choice, or choose another option"

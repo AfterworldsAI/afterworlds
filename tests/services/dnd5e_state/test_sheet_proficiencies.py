@@ -953,6 +953,36 @@ def test_a_second_skilled_selection_is_completed_and_a_repeat_removed_by_choice(
     ) == ["skilled-1", "skilled-2"]
 
 
+def test_an_unlabelled_skilled_sheet_that_cannot_divide_is_repaired(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Skilled twice, no pick citing its selection, Acrobatics three times:
+    no division works. An Acrobatics is the refused pick, so the view offers
+    its replacement; removing one and picking Religion is written, and the
+    remaining picks still cite no selection."""
+    old = _twice_skilled(
+        A_S_AT, (Skill.ACROBATICS, Skill.ACROBATICS, Skill.NATURE), labelled=False
+    )
+    story, sheet = in_story(table, srd_content, old)
+    view = seam.read_sheet_view(table.factory, story)
+    acrobatics = next(f for f in view.grant_findings if f.label.startswith("acrob"))
+    religion = _option(view, "religion proficiency")
+    seam.run_sheet_repair(
+        table.factory, story, _edit(1, choose=(religion.key,), remove=(acrobatics.key,))
+    )
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and review(table, story).grant_problems == ()
+    skilled = [
+        g
+        for g in state.skill_proficiencies or ()
+        if g.source.record_key == "feats.skilled"
+    ]
+    assert sorted(g.skill.value for g in skilled) == sorted(
+        ["acrobatics", "stealth", "athletics", "acrobatics", "nature", "religion"]
+    )
+    assert {g.source.choice_id for g in skilled} == {None}
+
+
 def test_a_held_correction_takes_no_pick_or_removal(
     table: Table, srd_content: Seeder
 ) -> None:
