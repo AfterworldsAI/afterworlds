@@ -61,9 +61,11 @@ def completed_sheet(index: Any) -> dict[str, Any]:
     recorded package states the Hit Point rules (C13), so setup judges the
     maximum and the sheet carries the evidence for it."""
     from afterworlds.models.dnd5e_state import HitPointGain
-    from tests.services.dnd5e_state.builders import complete_character
+    from tests.services.dnd5e_state.builders import legal_character
 
-    sheet = complete_character(index, "classes.wizard", 1)
+    # With its proficiencies and training as its sources state them, which
+    # setup now judges (CRD Issue 15d).
+    sheet = legal_character(index, "classes.wizard", 1)
     return sheet.model_copy(
         update={"hit_point_gains": (HitPointGain(method="level_1"),)}
     ).model_dump(mode="json")

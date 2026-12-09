@@ -27,6 +27,7 @@ from afterworlds.models.dnd5e_state import (
     Dnd5eCharacterState,
     GrantSource,
     HitPointGain,
+    OriginSelection,
     SkillGrant,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
@@ -360,3 +361,53 @@ def test_a_first_level_in_a_new_class_writes_and_logs_its_entry_grants(
     }
     logged = {g["source"]["record_key"] for g in payload["after"]["armor_training"]}
     assert entry in logged
+
+
+def test_a_proficiency_two_sources_give_is_repaired_and_accepted(
+    table: Table, srd_content: Seeder
+) -> None:
+    """A Criminal Rogue stored with Thieves' Tools from its background only:
+    the Rogue's Core Traits give them too. Repair adds that second record
+    through the owner path, and setup accepts the sheet holding both
+    (nothing refuses a proficiency recorded once per source)."""
+    index = real_index()
+    criminal = complete_character(index, ROGUE, 1, hit_die=DieSize.D8).model_copy(
+        update={"background": OriginSelection(record_key="character_origins.criminal")}
+    )
+    assert criminal.hit_points is not None
+    legal = with_legal_grants(index, criminal).model_copy(
+        update={
+            "hit_point_gains": (LEVEL_1,),
+            # d8 at level 1 plus Constitution 13's +1.
+            "hit_points": criminal.hit_points.model_copy(
+                update={"current": 9, "maximum": 9}
+            ),
+        }
+    )
+    core = GrantSource(record_key=ROGUE, component_key="core_traits")
+    old = legal.model_copy(
+        update={
+            "tool_proficiencies": tuple(
+                g for g in legal.tool_proficiencies or () if g.source != core
+            )
+        }
+    )
+    story, sheet = in_story(table, srd_content, old)
+    found = review(table, story)
+    assert found.proposal is not None
+    (added,) = found.proposal.grants
+    assert "thieves" in added and added.endswith("classes.rogue/core_traits added")
+    repair(table, story, None)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2
+    thieves = [
+        g for g in state.tool_proficiencies or () if g.component_key == "thieves_tools"
+    ]
+    assert {g.source.record_key for g in thieves} == {
+        "character_origins.criminal",
+        ROGUE,
+    }
+    assert review(table, story).grant_problems == ()
+    fields = tuple(f" at {name}:" for name in pl.GRANT_FIELDS)
+    found_problems = candidate_problems(table, state)
+    assert [p for p in found_problems if any(f in p for f in fields)] == []

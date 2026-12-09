@@ -86,7 +86,7 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
         VocabularyChoice,
     )
     from afterworlds.models.dnd5e_vocabulary import Alignment
-    from tests.services.dnd5e_state.builders import choice, complete_character
+    from tests.services.dnd5e_state.builders import choice, legal_character
 
     stated = stated_choices(texts)
     questions = [f"What is your {label}?" for label in REQUIRED if label not in stated]
@@ -117,7 +117,8 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
     if questions or scores is None or alignment is None or gold is None:
         return None, questions
 
-    base = complete_character(index, picked["class"], 1)
+    # Its proficiencies and training as its sources state them (CRD Issue 15d).
+    base = legal_character(index, picked["class"], 1)
     elf, cls = picked["species"], picked["class"]
     con_mod = (scores["con"] - 10) // 2
     character = base.model_copy(
