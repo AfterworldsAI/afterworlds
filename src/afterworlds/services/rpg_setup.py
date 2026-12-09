@@ -180,20 +180,35 @@ def validate_candidate(
     recorded inputs are complete and well formed for the binding -- not that
     every build choice is legal or every mechanic executable.
     """
+    binding, problems, _ = _judge(session, package_uuid, proposal, unresolved, now=now)
+    return binding, problems
+
+
+def _judge(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    unresolved: list[str],
+    *,
+    now: str,
+) -> tuple[dict[str, Any] | None, list[str], list[str]]:
+    """:func:`validate_candidate` and the candidate's notes: what the
+    Sojourner should see before accepting that does not block it (a choice
+    repeating a proficiency another source gives, Owner Decision A)."""
     problems = [f"unresolved: {note}" for note in unresolved]
     if package_uuid is None:
-        return None, [*problems, "select a supported Rules Package first"]
+        return None, [*problems, "select a supported Rules Package first"], []
     try:
         binding = current_binding(session, package_uuid, now=now)
     except BindingRefusedError as exc:
-        return None, [*problems, f"rules authority unavailable: {exc}"]
+        return None, [*problems, f"rules authority unavailable: {exc}"], []
     try:
         state = Dnd5eCharacterState.model_validate(proposal)
     except ValidationError as exc:
         for error in exc.errors()[:_MAX_PROBLEMS]:
             where = ".".join(str(p) for p in error["loc"]) or "character"
             problems.append(f"invalid at {where}: {error['msg']}")
-        return binding.model_dump(mode="json"), problems
+        return binding.model_dump(mode="json"), problems, []
     index = authority_index(session, binding, now=now)
     failures = validate_character(index, state) + character_readiness(index, state)
     if sheet_legality.hit_point_rules(index) is not None:
@@ -211,7 +226,8 @@ def validate_candidate(
     # every choice made (a binding that types none is not judged).
     failures += proficiency_legality.grant_failures(index, state)
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
-    return binding.model_dump(mode="json"), problems
+    notes = list(proficiency_legality.overlap_notes(index, state))
+    return binding.model_dump(mode="json"), problems, notes
 
 
 # ---------------------------------------------------------------------------
@@ -256,7 +272,7 @@ def apply_envelope(
     elif phase is RpgSetupPhase.CHARACTER_CREATION and isinstance(
         result, CharacterProposalResult
     ):
-        binding, problems = validate_candidate(
+        binding, problems, notes = _judge(
             session,
             setup.selected_package_uuid,
             result.character,
@@ -274,6 +290,7 @@ def apply_envelope(
                     proposal=result.character,
                     unresolved=result.unresolved,
                     problems=problems,
+                    notes=notes,
                     binding=binding,
                 ),
             }
@@ -390,6 +407,7 @@ def render_setup_block(
         if setup.candidate is not None:
             lines.append(f"current_candidate_revision: {setup.candidate.revision}")
             lines += [f"candidate_problem: {p}" for p in setup.candidate.problems]
+            lines += [f"candidate_note: {n}" for n in setup.candidate.notes]
     if state.setup_phase is RpgSetupPhase.PLAY_CONFIGURATION:
         lines += [
             f"session_type: {state.session_type.value}",
@@ -459,7 +477,7 @@ def select_package(
     update: dict[str, Any] = {"selected_package_uuid": package_uuid}
     if setup.candidate is not None:
         # The displayed candidate is revalidated under the new authority.
-        binding, problems = validate_candidate(
+        binding, problems, notes = _judge(
             session,
             package_uuid,
             setup.candidate.proposal,
@@ -469,7 +487,12 @@ def select_package(
         revision = setup.candidate_revision + 1
         update["candidate_revision"] = revision
         update["candidate"] = setup.candidate.model_copy(
-            update={"revision": revision, "binding": binding, "problems": problems}
+            update={
+                "revision": revision,
+                "binding": binding,
+                "problems": problems,
+                "notes": notes,
+            }
         )
     _save_setup(session, node_id, setup.model_copy(update=update))
 

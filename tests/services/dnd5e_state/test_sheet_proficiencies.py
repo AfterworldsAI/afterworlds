@@ -4,8 +4,10 @@ setup's candidate validation (what Accept re-runs before it writes), the
 player's sheet view and repair through the API seam, the revision gate, and
 a level gained on a sheet stored before this check.
 
-What is proved: a candidate's omitted, invented, unchosen and repeated grants
-are each named before anything is written, a multiclass candidate is judged
+What is proved: a candidate's omitted, invented and unchosen grants are each
+named before anything is written; a choice repeating another source's grant
+is shown on the setup candidate as a note that does not block Accept (Owner
+Decision A) and survives repair and a level gain; a multiclass candidate is judged
 by its initial class's starting traits and the later class's multiclass
 traits; a stored sheet's lost provenance and omitted fixed grants are put
 right through the player's repair, previewed first, with nothing else moved
@@ -16,10 +18,14 @@ is not refused for them when it gains a level. No inventory row closes here.
 from __future__ import annotations
 
 from collections.abc import Callable
+from uuid import UUID, uuid4
 
 import pytest
 
+from afterworlds.api import rpg_setup as setup_seam
 from afterworlds.api import rpg_sheet as seam
+from afterworlds.api.dto import RpgCharacterCandidateDTO
+from afterworlds.api.story_bootstrap import ensure_mode_session_state
 from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize, Skill
 from afterworlds.models.dnd5e_state import (
     ArmorTrainingGrant,
@@ -31,8 +37,22 @@ from afterworlds.models.dnd5e_state import (
     SkillGrant,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
-from afterworlds.pipeline.rpg import advancement
+from afterworlds.models.enums import IntentType, RpgSetupPhase, StoryMode
+from afterworlds.models.node import Node, RpgSetupMetadata
+from afterworlds.models.story import Arc, Chapter
+from afterworlds.persistence.crud.node import create_node
+from afterworlds.persistence.crud.session_state import (
+    get_rpg_session_state_by_story,
+    update_rpg_session_state,
+)
+from afterworlds.persistence.crud.story import create_arc, create_chapter
+from afterworlds.pipeline.rpg import advancement, grants
 from afterworlds.pipeline.rpg import proficiency_legality as pl
+from afterworlds.pipeline.rpg.setup_writer import (
+    CharacterProposalResult,
+    RpgSetupEnvelope,
+)
+from afterworlds.services import rpg_setup
 from afterworlds.services.dnd5e_state.errors import FailureCode, InvalidStateError
 from tests.services.dnd5e_state.builders import (
     complete_character,
@@ -40,7 +60,7 @@ from tests.services.dnd5e_state.builders import (
     real_index,
     with_legal_grants,
 )
-from tests.services.dnd5e_state.conftest import Table
+from tests.services.dnd5e_state.conftest import NOW, Table, new_story
 from tests.services.dnd5e_state.test_sheet_advancement import advance, events, with_xp
 from tests.services.dnd5e_state.test_sheet_repair import (
     corrections,
@@ -134,13 +154,143 @@ def test_setup_names_every_grant_fault_before_accepting(
         "missing_state at skill_proficiencies: classes.fighter/core_traits offers 2 "
         "skill choice(s); 1 recorded, choose 1 more"
     ]
-    # Sage gives History; the Fighter's list offers it again: held, not judged.
+    # Sage gives History; the Fighter's list offers it again: legal under
+    # Owner Decision A, a note to the player rather than a problem.
     repeated = pl.with_grants(
         unchosen, (SkillGrant(skill=Skill.HISTORY, expertise=False, source=CORE),)
     )
-    (held,) = candidate_problems(table, repeated)
-    assert held.startswith("missing_authority at skill_proficiencies")
-    assert "until that is ruled" in held
+    assert candidate_problems(table, repeated) == []
+
+
+def _setup_story(table: Table) -> tuple[UUID, UUID]:
+    """An RPG story in character creation with the package selected, and its
+    anchor Node: where a setup Writer turn records a candidate."""
+    with table.factory() as s, s.begin():
+        story = new_story(s)
+        ensure_mode_session_state(s, story, StoryMode.RPG, character_name="Ilse")
+        rpg = get_rpg_session_state_by_story(s, story)
+        assert rpg is not None
+        update_rpg_session_state(
+            s, rpg.model_copy(update={"setup_phase": RpgSetupPhase.CHARACTER_CREATION})
+        )
+        arc = Arc(story_id=story, title="Arc", order=1)
+        create_arc(s, arc)
+        chapter = Chapter(arc_id=arc.arc_id, title="Chapter", order=1)
+        create_chapter(s, chapter)
+        node = create_node(
+            s,
+            Node(
+                chapter_id=chapter.chapter_id,
+                content="setup",
+                intent_type=IntentType.IN_CHARACTER_ACTION,
+            ),
+        )
+        rpg_setup._save_setup(
+            s, node.node_id, RpgSetupMetadata(selected_package_uuid=table.package)
+        )
+    return story, node.node_id
+
+
+def _propose(
+    table: Table, story: UUID, node: UUID, state: Dnd5eCharacterState
+) -> RpgCharacterCandidateDTO:
+    """The GM's candidate as setup records it, and the player's view of it."""
+    envelope = RpgSetupEnvelope(
+        schema_version=1,
+        gm_text="Here is your character.",
+        result=CharacterProposalResult(
+            kind="character_proposal",
+            path="gm_led",
+            character=state.model_dump(mode="json"),
+        ),
+    )
+    with table.factory() as s, s.begin():
+        rpg_setup.apply_envelope(
+            s,
+            story,
+            node,
+            RpgSetupPhase.CHARACTER_CREATION,
+            uuid4(),
+            envelope,
+            now=NOW,
+        )
+    with table.factory() as s:
+        candidate = setup_seam.build_setup_view(s, story).candidate
+    assert candidate is not None
+    return candidate
+
+
+def _choosing(state: Dnd5eCharacterState, skill: Skill) -> Dnd5eCharacterState:
+    """*state* with its first Fighter skill pick replaced by *skill*."""
+    picks = [g for g in state.skill_proficiencies or () if g.source == CORE]
+    return pl.with_grants(
+        state.model_copy(
+            update={
+                "skill_proficiencies": tuple(
+                    g for g in state.skill_proficiencies or () if g != picks[0]
+                )
+            }
+        ),
+        (SkillGrant(skill=skill, expertise=False, source=CORE),),
+    )
+
+
+def test_a_sage_fighter_sees_a_repeated_history_choice_and_keeps_or_changes_it(
+    table: Table, srd_content: Seeder
+) -> None:
+    """The player's setup surface (Owner Decision A): the candidate shows the
+    overlap before Accept without blocking it; a new proposal choosing
+    another skill clears it; keeping it, Accept stores both grants with
+    their sources, and the sheet reads History once."""
+    seeded(table, srd_content)
+    story, node = _setup_story(table)
+    legal = fighter((LEVEL_1,), 11)
+    history = _choosing(legal, Skill.HISTORY)
+    note = (
+        "Sage already gives History. Choosing History for Fighter spends that "
+        "choice and adds no second Proficiency Bonus. Keep it, or choose another "
+        "option for Fighter."
+    )
+    shown = _propose(table, story, node, history)
+    assert (shown.problems, shown.notes) == ([], [note])
+    with table.factory() as s:
+        _, block = rpg_setup.render_setup_block(s, story, node, now=NOW)
+    assert f"candidate_note: {note}" in block.splitlines()
+    # Choosing again: the note goes.
+    other = _propose(table, story, node, _choosing(legal, Skill.SURVIVAL))
+    assert (other.problems, other.notes) == ([], [])
+    # Keeping it: Accept writes the sheet.
+    kept = _propose(table, story, node, history)
+    assert kept.notes == [note]
+    with table.factory() as s, s.begin():
+        rpg_setup.accept_character(s, story, kept.revision, now=NOW)
+        rpg = get_rpg_session_state_by_story(s, story)
+        assert rpg is not None and rpg.setup_phase is RpgSetupPhase.PLAY_CONFIGURATION
+        sheet = rpg.character_sheet_id
+    _, state = reloaded(table, sheet)
+    assert {
+        g.source.record_key
+        for g in state.skill_proficiencies or ()
+        if g.skill is Skill.HISTORY
+    } == {"character_origins.sage", FIGHTER}
+    assert grants.skill_proficiency(real_index(), state, Skill.HISTORY) == (1, None)
+
+
+def test_a_stored_overlap_advances_and_repair_leaves_it(
+    table: Table, srd_content: Seeder
+) -> None:
+    """A Sage Fighter stored with a History choice: the sheet review names
+    no grant problem, repair proposes nothing for it, and the sheet gains a
+    level with the choice and both sources kept."""
+    stored_state = with_xp(_choosing(fighter((LEVEL_1,), 11), Skill.HISTORY), 300)
+    story, sheet = in_story(table, srd_content, stored_state)
+    found = review(table, story)
+    assert found.grant_problems == () and found.proposal is None
+    advance(table, story)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and len(state.level_history or ()) == 2
+    assert state.skill_proficiencies == stored_state.skill_proficiencies
+    assert pl.grant_failures(real_index(), state) == ()
 
 
 def test_setup_judges_a_multiclass_candidate_by_both_sets_of_traits(

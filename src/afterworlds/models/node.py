@@ -64,6 +64,9 @@ class RpgCharacterCandidate(BaseModel):
     proposal: dict[str, Any]
     unresolved: list[str] = Field(default_factory=list)
     problems: list[str] = Field(default_factory=list)
+    #: Shown before Accept, never blocking it: a choice repeating a
+    #: proficiency another source gives (Owner Decision A, CRD Issue 15d).
+    notes: list[str] = Field(default_factory=list)
     binding: dict[str, Any] | None = None
 
 

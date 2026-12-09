@@ -16,7 +16,7 @@ training against the typed grants of the sources it holds, under its bound
   selection), and the **class features** it has gained (a feature's
   ``gain_levels`` reached, or its subclass ``eligibility`` met).
 
-Three findings, and one hold:
+Three findings, and one note:
 
 * *invented* -- a recorded grant its cited source does not entitle (or a
   choice taken more often than its count), read through ``grants``;
@@ -24,10 +24,13 @@ Three findings, and one hold:
   that source (a value granted by two sources is recorded once per source:
   an overlap of fixed grants is valid and keeps both provenances);
 * *unchosen* -- a held choice with fewer picks than its count;
-* *held* -- a pick that names a value another grant already gives. The SRD
-  states no rule for it (see ``docs/architecture/issue-15d-srd-playability.md``,
-  "Overlapping proficiencies"), so it is neither accepted nor refused as
-  illegal: ``MISSING_AUTHORITY``, awaiting a ruling.
+* *overlaps* -- a pick that names a value a different source already gives.
+  Legal under Owner Decision A (#231, 9 December 2026; see
+  ``docs/architecture/issue-15d-srd-playability.md``, "Overlapping
+  proficiencies"): the choice is spent, both grants stay recorded with their
+  sources, and the bonus applies once (play readers answer a boolean or a
+  multiplier, never a count). Not a failure: :func:`overlap_notes` words it
+  for the player to keep or choose again before confirming.
 
 The weapons a qualified category names ("Martial weapons that have the Light
 property") are recorded one grant per weapon, since the sheet records a
@@ -81,6 +84,7 @@ __all__ = [
     "GrantReport",
     "entry_grants",
     "grant_failures",
+    "overlap_notes",
     "repaired",
     "report",
     "revision_failures",
@@ -116,7 +120,9 @@ class GrantReport:
     #: Fixed grants of held sources not recorded with that source.
     missing: tuple[Grant, ...]
     unchosen: tuple[StateFailure, ...]
-    held: tuple[StateFailure, ...]
+    #: (pick, other): a choice naming a value *other*'s source already gives.
+    #: Legal (Owner Decision A); never a failure.
+    overlaps: tuple[tuple[Grant, Grant], ...]
 
     def failures(self) -> tuple[StateFailure, ...]:
         return (
@@ -130,7 +136,6 @@ class GrantReport:
                 for g in self.missing
             ),
             *self.unchosen,
-            *self.held,
         )
 
 
@@ -508,7 +513,7 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
                 )
             )
     return GrantReport(
-        tuple(invented), tuple(missing), tuple(unchosen), _held(picks, recorded)
+        tuple(invented), tuple(missing), tuple(unchosen), _overlaps(picks, recorded)
     )
 
 
@@ -516,10 +521,11 @@ def _noun(kind: str) -> str:
     return "tool" if "tool" in kind else "skill"
 
 
-def _held(
+def _overlaps(
     picks: dict[_ChoiceKey, list[Grant]], recorded: list[Grant]
-) -> tuple[StateFailure, ...]:
-    """A pick naming a value another recorded grant already gives."""
+) -> tuple[tuple[Grant, Grant], ...]:
+    """Each pick naming a value a different source's grant already gives.
+    (A repeat inside one pick-list is not an overlap: ``report`` refuses it.)"""
     out = []
     for chosen in picks.values():
         for pick in chosen:
@@ -535,17 +541,49 @@ def _held(
                 None,
             )
             if other is not None:
-                out.append(
-                    StateFailure(
-                        FailureCode.MISSING_AUTHORITY,
-                        _FIELD[type(pick)],
-                        f"{_where(pick.source)} is chosen as {describe(pick)}, "
-                        f"which {_where(other.source)} already gives; the rules "
-                        "do not say whether a choice may repeat a proficiency the "
-                        "character has, so choose another until that is ruled",
-                    )
-                )
+                out.append((pick, other))
     return tuple(out)
+
+
+def _title(key: str) -> str:
+    """``sleight_of_hand`` -> ``Sleight of Hand`` (the SRD's printed casing)."""
+    small = {"of", "the", "a", "an"}
+    words = key.split("_")
+    return " ".join(
+        w if i and w in small else w.capitalize() for i, w in enumerate(words)
+    )
+
+
+def _name(grant: Grant) -> str:
+    if isinstance(grant, SkillGrant):
+        return _title(grant.skill.value)
+    if isinstance(grant, ToolGrant):
+        base = _title(grant.component_key or grant.record_key.rsplit(".", 1)[-1])
+        return f"{base} ({_title(grant.variant.value)})" if grant.variant else base
+    return describe(grant)
+
+
+def _source_name(source: GrantSource) -> str:
+    parts = [
+        p for p in source.record_key.split(".")[1:] if p != "as_a_multiclass_character"
+    ]
+    return _title(parts[-1] if parts else source.record_key)
+
+
+def overlap_notes(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[str, ...]:
+    """A player-facing line for each choice that repeats a proficiency
+    another source gives (Owner Decision A): legal, shown before the player
+    confirms so they can keep it or choose again. Only the choice is
+    offered for replacement, never the other source's grant."""
+    if not stated(index, state):
+        return ()
+    return tuple(
+        f"{_source_name(other.source)} already gives {_name(pick)}. Choosing "
+        f"{_name(pick)} for {_source_name(pick.source)} spends that choice and "
+        "adds no second Proficiency Bonus. Keep it, or choose another option "
+        f"for {_source_name(pick.source)}."
+        for pick, other in report(index, state).overlaps
+    )
 
 
 def grant_failures(

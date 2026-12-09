@@ -662,6 +662,9 @@ class RpgCharacterCandidateDTO(BaseModel):
     sheet: list[RpgSheetRowDTO]
     unresolved: list[str]
     problems: list[str]
+    #: Shown before Accept and not blocking it: a choice that repeats a
+    #: proficiency another source gives, to keep or choose again.
+    notes: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 

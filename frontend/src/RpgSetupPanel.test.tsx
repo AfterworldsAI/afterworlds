@@ -171,6 +171,43 @@ describe("RpgSetupPanel (ADR-015c)", () => {
     );
   });
 
+  it("shows a repeated proficiency before Accept without blocking it", async () => {
+    const note =
+      "Sage already gives History. Choosing History for Fighter spends that " +
+      "choice and adds no second Proficiency Bonus. Keep it, or choose " +
+      "another option for Fighter.";
+    mocks.getRpgSetup.mockResolvedValue(
+      view({
+        phase: "character_creation",
+        selected_package_uuid: PKG,
+        candidate: {
+          revision: 2,
+          path: "gm_led",
+          sheet: [],
+          unresolved: [],
+          problems: [],
+          notes: [note],
+          schema_version: 1,
+        },
+      }),
+    );
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    const accept = await screen.findByRole("button", {
+      name: "Accept character",
+    });
+    expect(screen.getByRole("note", { name: "Before you accept" })).toHaveTextContent(
+      note,
+    );
+    expect(accept).toBeEnabled();
+    fireEvent.click(accept);
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 2),
+    );
+  });
+
   it("saves an edited configuration, then confirms only the GM's summary at its revision", async () => {
     const summarized = view({
       phase: "play_configuration",

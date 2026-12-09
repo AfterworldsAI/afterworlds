@@ -103,6 +103,7 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
                 sheet=_sheet_rows(candidate.proposal),
                 unresolved=candidate.unresolved,
                 problems=candidate.problems,
+                notes=candidate.notes,
             )
             if candidate is not None
             else None

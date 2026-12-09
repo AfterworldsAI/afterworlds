@@ -2930,6 +2930,8 @@ export interface components {
             unresolved: string[];
             /** Problems */
             problems: string[];
+            /** Notes */
+            notes?: string[];
             /**
              * Schema Version
              * @default 1

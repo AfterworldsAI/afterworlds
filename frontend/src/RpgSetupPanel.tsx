@@ -265,6 +265,19 @@ export default function RpgSetupPanel({
                   ))}
                 </ul>
               )}
+              {(view.candidate.notes ?? []).length > 0 && (
+                <div role="note" aria-label="Before you accept">
+                  <ul>
+                    {(view.candidate.notes ?? []).map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                  <p>
+                    Accept to keep these choices, or ask the GM (or submit a
+                    revised sheet) to choose again.
+                  </p>
+                </div>
+              )}
               <button
                 type="button"
                 disabled={locked || view.candidate.problems.length > 0}

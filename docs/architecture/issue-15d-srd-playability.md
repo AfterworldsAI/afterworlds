@@ -739,8 +739,9 @@ Built in local commits on top of #245's head (`638d2266`); in no PR, not run in 
 
 *Sibling defect fixed.* `grants._skill_grant_count` required a choice's record to be in a class progression before checking its subclass eligibility, so College of Lore's Bonus Proficiencies (a subclass record) were refused for every Lore Bard 3+, in setup and in play. Defect family: a held-source check that ignores subclass eligibility. Inspected: the skill, tool, save, weapon, armor and feat checks in `grants.py`; the skill choice path was the only one that reaches a subclass record (patched, with a regression test); the save, weapon, armor and tool paths are already safe because no fact they read can come from a subclass record: a scan of every proficiency, training and Expertise fact on the bound C16 package finds `eligibility` only on `classes.bard.college_of_lore.bonus_proficiencies` (a skill choice), and every other such fact sits on a class's `core_traits` or multiclass record, a progression-gained class feature (`gain_levels`), an origin, or a feat.
 
+*A choice repeating another source's grant (Owner Decision A, built).* A Sage Fighter may choose History. The choice is spent (it counts toward the list's number and no further pick is owed), both grants stay recorded with their own sources, and the bonus applies once: the play readers answer a boolean or a multiplier, never a count (`grants.skill_proficiency`, `tool_proficiency`). It is not a failure anywhere. The player sees it before confirming: setup's candidate carries `notes` (`RpgCharacterCandidate`, `RpgCharacterCandidateDTO`), one line per overlapping choice in SRD skill names ("Sage already gives History. Choosing History for Fighter spends that choice and adds no second Proficiency Bonus. Keep it, or choose another option for Fighter."), shown by `RpgSetupPanel` above an Accept that stays enabled; the GM's setup block lists them as `candidate_note:` so a request to choose again reaches the GM, and a new proposal recomputes them. Only the choice is offered for change; a fixed grant never is, and fixed/fixed overlaps produce no note. Unchanged and still refused: a pick-list naming one value twice, an option the list does not offer, more picks than its count, and a choice not made. Where the choice is available: setup (GM-led or pasted sheet, then Accept). Advancement takes no selection (an entry needing a choice is still refused by name), and repair never makes a choice, so for them the proof is that a stored overlap is not named as a grant problem, gets no repair, and is kept through a level gain. Proved: `test_proficiency_legality.py` (skill and tool overlaps legal and read once, the note text, choosing again clears it, genuine illegal choices still refused) and `test_sheet_proficiencies.py` on a real database (the setup candidate's note through `apply_envelope` and the view seam, the GM block line, choosing again, Accept storing both History grants, and a stored overlap reviewed, unrepaired and advanced). The panel test (`RpgSetupPanel.test.tsx`) was added but not run (no `node_modules` in the worktree); the HTTP setup flow (`tests/api`) was not run (`httpx2` is not installed).
+
 *Held, not decided in code.*
-* A choice that repeats a proficiency the character already has (below, "Overlapping proficiencies"): `missing_authority`, "choose another until that is ruled".
 * Grants from chosen options (Divine Order Protector, Primal Order Warden, `WeaponAndArmorGrantFact`): not judged, since the sheet does not record the option chosen.
 * Tool Expertise: `missing_authority`; skill Expertise counts are judged by the existing `grants` rule.
 * Feat-granted picks (Skilled) are judged at setup by selection count; a feat taken at a level gain is not reachable.
@@ -861,7 +862,13 @@ The source review is `review-15d-m1/creature-xp-family/FAMILY.md`. The damage pa
   "Sheet legality: proficiencies and training"); Bard, Ranger and Rogue
   entry also needs a proficiency choice and is refused for it. A level-up
   view now lists one line per other class.
-* **Overlapping proficiencies (open; found in the AC2 proficiency batch).**
+* **Overlapping proficiencies (decided 9 December 2026: A; built).** The
+  Owner's ruling, as given for this batch: "A player can choose a skill or
+  tool already granted by a different source, the choice is spent, both
+  grants remain attributed and apply a single proficiency bonus", shown at
+  the player's entry surface before confirmation with the option to keep it
+  or choose again. Built as "A choice repeating another source's grant"
+  above; the question as it was put follows.
   The SRD states how a choice is made ("Choose 2: Acrobatics, Animal
   Handling, Athletics, History, Insight, Intimidation, Persuasion,
   Perception, or Survival", `classes.md:4524`) and that the bonus is not
@@ -873,10 +880,9 @@ The source review is `review-15d-m1/creature-xp-family/FAMILY.md`. The damage pa
   pick is legal and redundant, so the player has one fewer distinct skill;
   (B) the pick must be another option, so the player gets two new skills.
   Impact: which skills and tools a player actually ends with at setup and
-  at every later choice. As built: a chosen duplicate is held
-  (`missing_authority`, choose another), which forbids nothing (B) allows
-  and nothing permanent; fixed overlaps between sources are accepted, each
-  with its source, since neither reading changes them. Rule A or B.
+  at every later choice. Before the ruling a chosen duplicate was held
+  (`missing_authority`, choose another); that hold is removed. Fixed
+  overlaps between sources were and are accepted, each with its source.
 * **Pre-existing grant faults do not block play (engineering choice to
   confirm).** A sheet stored with grant faults is named on review and
   offered the fixed-grant repair, but its revisions and level gains are

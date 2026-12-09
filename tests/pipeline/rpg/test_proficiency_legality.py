@@ -388,20 +388,92 @@ def test_choices_must_be_made_in_full_and_not_exceeded() -> None:
     assert failure.code is FailureCode.INCONSISTENT and "entitles 2" in failure.detail
 
 
-def test_a_pick_repeating_a_held_proficiency_is_held_for_a_ruling() -> None:
-    """Sage gives Arcana; the Wizard's list offers it again. The SRD states
-    no rule (issue-15d-srd-playability.md, "Overlapping proficiencies"), so
-    the pick is neither legal nor illegal: MISSING_AUTHORITY."""
-    index = real_index()
-    core = GrantSource(record_key="classes.wizard", component_key="core_traits")
-    picks = [g for g in _wizard().skill_proficiencies or () if g.source == core]
-    state = _without(_wizard(), "skill_proficiencies", lambda g: g != picks[0])
-    state = pl.with_grants(
-        state, (SkillGrant(skill=Skill.ARCANA, expertise=False, source=core),)
+FIGHTER_CORE = GrantSource(record_key="classes.fighter", component_key="core_traits")
+SAGE_SKILLS = GrantSource(
+    record_key="character_origins.sage", component_key="skill_proficiencies"
+)
+
+
+def _sage_fighter_choosing(skill: Skill) -> Dnd5eCharacterState:
+    """A Sage Fighter whose second Fighter skill pick is *skill*."""
+    legal = legal_character(real_index(), "classes.fighter", 1)
+    picks = [g for g in legal.skill_proficiencies or () if g.source == FIGHTER_CORE]
+    kept = _without(legal, "skill_proficiencies", lambda g: g != picks[1])
+    return pl.with_grants(
+        kept, (SkillGrant(skill=skill, expertise=False, source=FIGHTER_CORE),)
     )
-    (failure,) = pl.grant_failures(index, state)
-    assert failure.code is FailureCode.MISSING_AUTHORITY
-    assert "character_origins.sage/skill_proficiencies already gives" in failure.detail
+
+
+def test_a_choice_repeating_a_proficiency_another_source_gives_is_legal() -> None:
+    """Owner Decision A (#231): a Sage Fighter may choose History. The choice
+    is spent, both grants keep their sources, the bonus applies once, and the
+    player is told before confirming (``overlap_notes``)."""
+    index = real_index()
+    state = _sage_fighter_choosing(Skill.HISTORY)
+    assert pl.grant_failures(index, state) == ()
+    history = [g for g in state.skill_proficiencies or () if g.skill is Skill.HISTORY]
+    assert {g.source for g in history} == {SAGE_SKILLS, FIGHTER_CORE}
+    assert grants.skill_proficiency(index, state, Skill.HISTORY) == (1, None)
+    assert pl.overlap_notes(index, state) == (
+        "Sage already gives History. Choosing History for Fighter spends that "
+        "choice and adds no second Proficiency Bonus. Keep it, or choose another "
+        "option for Fighter.",
+    )
+    # The choice is spent: no further pick is owed, and one more is too many.
+    extra = pl.with_grants(
+        state, (SkillGrant(skill=Skill.SURVIVAL, expertise=False, source=FIGHTER_CORE),)
+    )
+    (failure,) = pl.grant_failures(index, extra)
+    assert failure.code is FailureCode.INCONSISTENT and "entitles 2" in failure.detail
+    # Choosing again clears the note; the Sage's own History is never offered
+    # for replacement.
+    assert pl.overlap_notes(index, _sage_fighter_choosing(Skill.SURVIVAL)) == ()
+
+
+def test_a_tool_choice_repeating_a_background_tool_is_legal_and_counts_once() -> None:
+    """A Sage Monk's artisan's tool choice may be the Calligrapher's Supplies
+    the Sage already gives."""
+    index = real_index()
+    legal = legal_character(index, "classes.monk", 1)
+    core = GrantSource(record_key="classes.monk", component_key="core_traits")
+    calligraphy = ToolGrant(
+        record_key="equipment.tools.calligraphers_supplies",
+        component_key="calligraphers_supplies",
+        expertise=False,
+        source=core,
+    )
+    state = pl.with_grants(
+        _without(legal, "tool_proficiencies", lambda g: g.source != core),
+        (calligraphy,),
+    )
+    assert pl.grant_failures(index, state) == ()
+    assert grants.tool_proficiency(
+        index, state, calligraphy.record_key, "calligraphers_supplies"
+    )
+    (note,) = pl.overlap_notes(index, state)
+    assert note.startswith("Sage already gives Calligraphers Supplies. Choosing")
+    assert note.endswith("choose another option for Monk.")
+
+
+def test_genuinely_illegal_choices_are_still_refused() -> None:
+    """Decision A admits a repeat of another source's grant only: one
+    pick-list naming a value twice, an option the list does not offer, and
+    an over-count are refused as before; a fixed/fixed overlap gives no note."""
+    index = real_index()
+    legal = legal_character(index, "classes.fighter", 1)
+    picks = [g for g in legal.skill_proficiencies or () if g.source == FIGHTER_CORE]
+    same = pl.with_grants(
+        _without(legal, "skill_proficiencies", lambda g: g != picks[1]), (picks[0],)
+    )
+    (failure,) = pl.grant_failures(index, same)
+    assert "records the same choice twice" in failure.detail
+    off_list = _sage_fighter_choosing(Skill.ARCANA)  # not on the Fighter's list
+    refused, owed = pl.grant_failures(index, off_list)
+    assert refused.code is FailureCode.INCONSISTENT
+    assert "does not grant arcana" in refused.detail
+    assert owed.code is FailureCode.MISSING_STATE and "choose 1 more" in owed.detail
+    both = _multiclass("classes.fighter", "classes.paladin", DieSize.D10)
+    assert pl.grant_failures(index, both) == () and pl.overlap_notes(index, both) == ()
 
 
 def _multiclass(first: str, then: str, die: DieSize) -> Dnd5eCharacterState:
