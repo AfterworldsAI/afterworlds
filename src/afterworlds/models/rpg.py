@@ -552,8 +552,9 @@ class CharacterKnowledge(BaseModel):
 class EncounterHelper(BaseModel):
     """A party member the GameMaster determined materially helped win an
     encounter (#231 policy B): the character or a creature (a companion, or
-    any ally), support that dealt no damage included. ``contribution`` is
-    the GameMaster's private account of how, kept for review."""
+    any ally, one that fell in the fight included, even to the party's own
+    blow), support that dealt no damage included. ``contribution`` is the
+    GameMaster's private account of how, kept for review."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -583,6 +584,20 @@ class EncounterDefeat(BaseModel):
     knowledge: CharacterKnowledge | None = None
 
 
+class EncounterExclusion(BaseModel):
+    """A creature that died in an encounter that the GameMaster determined
+    the party did not materially defeat and that did not help (#231): one
+    an independent side alone overcame, or a bystander or ally that fell
+    without helping. It is neither priced nor paid; ``rationale`` is the
+    GameMaster's private account, kept for review."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["creature"]
+    subject_id: UUID
+    rationale: str = Field(min_length=1, max_length=400)
+
+
 class ExperienceAwardProposal(BaseModel):
     """The GameMaster's award of Experience Points to the Sojourner's
     character (CRD Issue 15d). ``challenge``: a challenge overcome or an
@@ -592,7 +607,8 @@ class ExperienceAwardProposal(BaseModel):
     it, whose values their stat blocks fix (``monsters.md`` "Experience
     Points", C16), never the GameMaster's amount. The GameMaster names every
     creature ``defeated`` and every party member among the ``helpers`` (#231
-    policy B); code finds the ended encounter they fought in, proves and
+    policy B), and every other creature that died in the fight as
+    ``excluded``; code finds the ended encounter they fought in, proves and
     pools the defeats and divides the pool equally among the helpers,
     rounded down once (``pipeline.rpg.encounter_rewards``), or refuses."""
 
@@ -602,12 +618,13 @@ class ExperienceAwardProposal(BaseModel):
     amount: StrictInt | None = Field(default=None, ge=1)
     helpers: tuple[EncounterHelper, ...] = ()
     defeated: tuple[EncounterDefeat, ...] = ()
+    excluded: tuple[EncounterExclusion, ...] = ()
     reason: str = Field(min_length=1, max_length=400)
 
     @model_validator(mode="after")
     def _shape(self) -> Self:
         if self.basis == "challenge" and (
-            self.amount is None or self.helpers or self.defeated
+            self.amount is None or self.helpers or self.defeated or self.excluded
         ):
             raise ValueError(
                 "a challenge award states its amount and no helpers or defeats"

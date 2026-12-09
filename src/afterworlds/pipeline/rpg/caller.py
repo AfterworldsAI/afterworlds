@@ -833,6 +833,26 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                     "additionalProperties": False,
                                 },
                             },
+                            "excluded": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": ["creature"],
+                                        },
+                                        "subject_id": {"type": "string"},
+                                        "rationale": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                        },
+                                    },
+                                    "required": ["kind", "subject_id", "rationale"],
+                                    "additionalProperties": False,
+                                },
+                            },
                             "reason": {
                                 "type": "string",
                                 "minLength": 1,
@@ -858,8 +878,13 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " already paid, renewed: how it became a threat again"
                     " since); and in helpers every party member"
                     " (the character, a companion or another ally) who"
-                    " materially helped, support included, with their"
-                    " contribution. Both rationales are private. Optionally,"
+                    " materially helped, support included, one that fell even"
+                    " to the party's own blow included, with their"
+                    " contribution; and in excluded every other creature that"
+                    " died in it (another side alone overcame it, or it fell"
+                    " without helping), with your rationale: never priced or"
+                    " paid. A defeat counts whoever struck the last blow."
+                    " The rationales are private. Optionally,"
                     " on each defeat and each helper but the character,"
                     " knowledge: whether the character knows of it, anchored"
                     " in the story (otherwise it is unknown). The engine"

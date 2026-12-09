@@ -1,10 +1,16 @@
 """CRD Issue 15d (#231 policy B): an encounter's Experience Points, pooled and
 divided equally among the party members who helped.
 
-The GameMaster names every creature the party defeated (``killed``, or
-``neutralized`` while alive) and every party member who materially helped:
-the story's character, a companion or any other ally, support that dealt no
-damage included, each with a private rationale. Code does the rest, from
+Attribution is the GameMaster's; proof, amounts and completeness are code's.
+The GameMaster states, each with a private rationale, every creature the
+party materially defeated (``killed``, or ``neutralized`` while alive),
+whoever struck the last blow; every party member who materially helped: the
+story's character, a companion or any other ally, support that dealt no
+damage included, one that fell in the fight (even to the party's own blow)
+included; and every other creature that died in the fight (``excluded``):
+one an independent side alone overcame, or one that fell without helping.
+An excluded creature is neither priced nor paid. Who dealt a death, and the
+side a map drew a token on, never decide which. Code does the rest, from
 delivered records only:
 
 * the encounter is an *ended* one not yet settled, read from its logged
@@ -24,19 +30,18 @@ delivered records only:
   defeated again only as a threat the GameMaster determines was renewed
   (``renewed``), in an encounter that began after that defeat's;
 * a creature helper that is dead died within the encounter (a dead roster
-  entry earns nothing) and not to the character's own weapon (that is a
-  foe);
-* the claim leaves out no foe the party is proved to have killed in it: a
-  combatant, not a companion, whose kill would pay and was dealt by the
-  character, a companion or a named helper (:func:`_foe_killed`), hidden or
-  not. A body anyone else left is not proof of a foe. Such a
-  claim is refused, nothing is written, and a corrected claim may follow;
+  entry earns nothing), to whoever's blow;
+* an excluded creature has a delivered death within the encounter;
+* the claim leaves out no casualty (:func:`_casualty`): a combatant, not a
+  companion, whose kill within the encounter would pay, whoever dealt it,
+  hidden or not. Such a claim is refused, nothing is written, and a
+  corrected claim may follow;
 * the share is the pool divided by the number of helpers, rounded down once.
 
 The settlement carries a private ``record`` of all of it (the rationales,
-the encounter's edges and window, each defeat's evidence, the combatants left
-unnamed) for later review; only the character's own share reaches the
-player.
+the encounter's edges and window, each defeat's evidence, each exclusion and
+its death records, the combatants left unnamed) for later review; only the
+character's own share reaches the player.
 
 Every refusal is :data:`creature_rewards.REFUSAL`, naming no creature; the
 reason is logged for the operator only.
@@ -289,15 +294,25 @@ def _settle_in(
             )
         except creature_rewards.Unproved as exc:
             raise _NotHere(f"a defeat is not proved ({exc})") from None
-    named = {(h.kind, h.subject_id) for h in claim.helpers} | {
-        (d.kind, d.subject_id) for d in claim.defeated
-    }
-    party = companions | {h.subject_id for h in claim.helpers if h.kind == "creature"}
+    named = set(_named(claim))
     for kind, subject_id in sorted(encounter.combatants - named, key=_key):
-        if kind == "creature" and _foe_killed(
-            session, story_id, subject_id, companions, party, within, now=now
+        if kind == "creature" and _casualty(
+            session, story_id, subject_id, companions, within, now=now
         ):
-            raise _NotHere("a proved kill of a foe is left out")
+            raise _NotHere("a casualty is left out")
+    excluded = []
+    for other in sorted(claim.excluded, key=lambda x: str(x.subject_id)):
+        records = creature_rewards.death_records(session, story_id, other.subject_id)
+        if not any(within(r) for r in records):
+            raise _NotHere("an excluded creature did not die within the encounter")
+        excluded.append(
+            {
+                "kind": other.kind,
+                "subject_id": str(other.subject_id),
+                "rationale": other.rationale,
+                "records": records,
+            }
+        )
     helpers: list[dict[str, Any]] = []
     for helper in sorted(claim.helpers, key=lambda h: (h.kind, str(h.subject_id))):
         dead = False
@@ -310,8 +325,6 @@ def _settle_in(
                 )
                 if not records or not all(within(r) for r in records):
                     raise _NotHere("a helper was dead outside the encounter")
-                if any(r["operation"] == "weapon_attack" for r in records):
-                    raise _NotHere("a helper is a creature the character killed")
         helpers.append(
             {
                 "kind": helper.kind,
@@ -357,6 +370,7 @@ def _settle_in(
             for r in rewards
         ],
         "helpers": helpers,
+        "excluded": excluded,
         "unnamed": [
             {"kind": k, "subject_id": str(s)}
             for k, s in sorted(encounter.combatants - named, key=_key)
@@ -378,42 +392,39 @@ def _settle_in(
     )
 
 
-def _foe_killed(
+def _casualty(
     session: Session,
     story_id: UUID,
     creature_id: UUID,
     companions: frozenset[UUID],
-    party: frozenset[UUID],
     within: Callable[[dict[str, Any]], bool],
     *,
     now: str,
 ) -> bool:
-    """Whether *creature_id*, a combatant the claim leaves out, is a foe the
-    party killed in the encounter, proved from delivered records: its kill
-    would pay unnamed (:func:`creature_rewards.creature_reward`, so not a
-    renewal, which is the GameMaster's to determine), it is not a companion,
-    and one of its death records was dealt by the character or a creature of
-    the *party* (a companion or a named helper). A body anyone else left is
-    not proof of a foe; who helped and who was neutralized stay the
-    GameMaster's."""
+    """Whether *creature_id*, a combatant the claim leaves out, is a casualty
+    whose disposition is the GameMaster's to state: not a companion (never
+    priced) and its kill within the encounter would pay unnamed
+    (:func:`creature_rewards.creature_reward`, so not a renewal), whoever
+    dealt it. Who struck it, and the side a map drew it on, decide
+    nothing."""
     if creature_id in companions:
         return False
     try:
-        reward = creature_rewards.creature_reward(
+        creature_rewards.creature_reward(
             session, story_id, creature_id, "killed", within=within, now=now
         )
     except creature_rewards.Unproved:
         return False
-    ours = {str(c) for c in party}
-    for record in reward.evidence["records"]:
-        actor = record["actor"] if isinstance(record["actor"], dict) else {}
-        if (
-            record["operation"] == "weapon_attack"
-            or actor.get("kind") == "character"
-            or (actor.get("kind") == "creature" and actor.get("subject_id") in ours)
-        ):
-            return True
-    return False
+    return True
+
+
+def _named(claim: ExperienceAwardProposal) -> list[Recipient]:
+    """Every subject the claim names, in order, repeats kept."""
+    return [
+        *((h.kind, h.subject_id) for h in claim.helpers),
+        *((d.kind, d.subject_id) for d in claim.defeated),
+        *((x.kind, x.subject_id) for x in claim.excluded),
+    ]
 
 
 def _knowledge(knowledge: CharacterKnowledge | None) -> dict[str, Any] | None:
@@ -448,13 +459,11 @@ def encounter_settlement(
     that it proves in, or the fixed refusal (see the module docstring)."""
     if claim.basis != "creatures":
         raise _refuse("not an encounter reward")
-    helpers = [(h.kind, h.subject_id) for h in claim.helpers]
-    defeated = [(d.kind, d.subject_id) for d in claim.defeated]
-    named = [*helpers, *defeated]
+    named = _named(claim)
     if len(set(named)) != len(named):
         raise _refuse("a combatant is named twice")
     companions = _companions(session, story_id)
-    if any(d in companions for _, d in defeated):
+    if any(d.subject_id in companions for d in claim.defeated):
         raise _refuse("a defeated creature is the party's companion")
     encounters = ended_encounters(session, story_id)
     if not encounters:

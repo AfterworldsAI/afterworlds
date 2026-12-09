@@ -89,7 +89,13 @@ def neutralized(creature: UUID, why: str = "yielded and was bound") -> Any:
     return {**ref(creature), "outcome": "neutralized", "rationale": why}
 
 
-def award(defeated: list[Any], helpers: list[Any]) -> dict[str, Any]:
+def excluded(creature: UUID, why: str = "the rangers brought it down") -> Any:
+    return {**ref(creature), "rationale": why}
+
+
+def award(
+    defeated: list[Any], helpers: list[Any], others: list[Any] | None = None
+) -> dict[str, Any]:
     return {
         "rolls": [],
         "experience_award": {
@@ -97,7 +103,8 @@ def award(defeated: list[Any], helpers: list[Any]) -> dict[str, Any]:
             "defeated": defeated,
             "helpers": helpers,
             "reason": REASON,
-        },
+        }
+        | ({"excluded": others} if others else {}),
     }
 
 
@@ -361,7 +368,11 @@ def refused(
     summary = result.pipeline_error_summary or ""
     assert summary.endswith(f"[unsupported_capability] {REFUSAL}")
     award_ = claim["experience_award"]
-    for named in (*award_.get("helpers", ()), *award_.get("defeated", ())):
+    for named in (
+        *award_.get("helpers", ()),
+        *award_.get("defeated", ()),
+        *award_.get("excluded", ()),
+    ):
         assert named["subject_id"] not in summary
     assert [r.getMessage() for r in caplog.records if r.name == LOG] == (
         [] if why is None else [f"encounter settlement refused: {why}"]
@@ -644,55 +655,81 @@ def test_a_hidden_kill_and_a_companions_kill_are_paid(
     assert speared["actor"] == ref(guard)
 
 
-LEFT_OUT = "a proved kill of a foe is left out"
+LEFT_OUT = "a casualty is left out"
 
 
-def test_a_claim_leaving_out_a_proved_foe_kill_is_refused_and_corrected(
+def test_attribution_is_the_gamemasters_and_omitted_casualties_block(
     play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
 ) -> None:
-    """The character kills two Wolves, one by a Dagger rolled hidden. Named
-    alone, the other Wolf would pay 50 for good: the claim is refused in the
-    fixed text naming neither, nothing is written, and the corrected claim
-    pays 100. An ally another combatant killed is a body, not proof of a foe:
-    left unnamed it blocks nothing."""
+    """A three-sided fight. The character clubs its own Ally by accident; an
+    independent Ranger spears both Wolves (50 each). The GameMaster rules
+    that the party wore Grey down (defeated, though the Ranger struck last),
+    that the Ranger alone brought Black down (excluded) and that the Ally
+    helped. Leaving Black out, whoever killed it, is refused before any
+    write, and so is excluding the living Ranger; the corrected claim pools
+    50, and the fallen Ally takes a share and is never priced. Who struck,
+    and the rationales, reach the Writer nowhere."""
     story = play.story(DiceHandling.AI_ROLLS)
     grey = play.creature(story, hp=2, name="Grey")
     black = play.creature(story, hp=2, name="Black")
-    turncoat = play.creature(story, template=GUARD, hp=11, name="Turncoat")
+    ranger = play.creature(story, template=GUARD, hp=11, name="Ranger")
     ally = play.creature(story, template=GUARD, hp=2, name="Ally")
     start(
         play,
         gm,
         monkeypatch,
         story,
-        [hero(story), ref(turncoat), ref(ally), ref(grey), ref(black)],
+        [hero(story), ref(ranger), ref(ally), ref(grey), ref(black)],
     )
-    gm.append([begin(story), thrown_dagger(play, story, grey, "hidden")])
-    delivered(play, story, "I throw my dagger.")
-    gm.append(
-        [
-            *to_the_character(play, gm, story, until=turncoat),
-            edge("begin_turn", ref(turncoat)),
-            spear(turncoat, ally),
-            edge("end_turn", ref(turncoat)),
-        ]
-    )
-    delivered(play, story, "The turncoat strikes.")
-    assert play.hp(ally)[1] == 0
-    assert to_the_character(play, gm, story, active=False) == []
-    melee_kill(play, gm, story, black)
-    gm.append([end(story), end_encounter(story)])
+    melee_kill(play, gm, story, ally)  # friendly fire
+    active = True
+    for wolf in (grey, black):
+        opening = to_the_character(play, gm, story, until=ranger, active=active)
+        active = False
+        gm.append(
+            [
+                *opening,
+                edge("begin_turn", ref(ranger)),
+                spear(ranger, wolf),
+                edge("end_turn", ref(ranger)),
+            ]
+        )
+        delivered(play, story, "The ranger strikes.")
+        assert play.hp(wolf)[1] == 0
+    gm.append([end_encounter(story)])
     delivered(play, story, "It is over.")
 
-    you = [helper(hero(story))]
-    summary = refused(play, gm, story, award([killed(black)], you), caplog, LEFT_OUT)
-    assert str(grey) not in summary
+    party = [helper(hero(story)), helper(ref(ally), "drew the wolves off")]
+    worn_down = killed(grey, "we wore it down; the ranger finished it")
+    summary = refused(play, gm, story, award([worn_down], party), caplog, LEFT_OUT)
+    assert str(black) not in summary
+    claim = award([worn_down], party, [excluded(black), excluded(ranger)])
+    not_dead = "an excluded creature did not die within the encounter"
+    refused(play, gm, story, claim, caplog, not_dead)
+
     before = sheet(play, story)
-    gm.append(award([killed(grey), killed(black)], you))
+    gm.append(award([worn_down], party, [excluded(black)]))
     delivered(play, story)
-    assert sheet(play, story) == (before[0] + 1, before[1] + 100)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 25)
+    assert set(paid(play)) == {str(grey)}
+    assert shares(play) == {
+        (str(story.sheet_id), None, 25, True),
+        (None, str(ally), 25, False),
+    }
+    writer = _request_text("writer")
+    for private in ("ranger finished", "rangers brought", "drew the wolves"):
+        assert private not in writer, private
     record = loaded(settlements(play)[0].payload)
-    assert record["unnamed"] == sorted([ref(turncoat), ref(ally)], key=str)
+    assert (record["pool"], record["divisor"]) == (50, 2)
+    [(other, why, [death])] = [
+        (x["subject_id"], x["rationale"], x["records"]) for x in record["excluded"]
+    ]
+    assert (other, why) == (str(black), "the rangers brought it down")
+    assert death["actor"] == ref(ranger)
+    [grey_death] = record["defeated"][0]["evidence"]["records"]
+    assert grey_death["actor"] == ref(ranger)
+    assert {h["subject_id"]: h["dead"] for h in record["helpers"]}[str(ally)]
+    assert record["unnamed"] == [ref(ranger)]
 
 
 def test_a_kill_after_the_end_or_before_the_start_in_the_same_turn_is_outside(
@@ -1107,8 +1144,8 @@ def test_named_subjects_must_be_distinct_combatants_of_one_encounter(
     play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
 ) -> None:
     """A story creature that was not in the fight, another story's creature,
-    an unknown id, another story's character, and a subject named twice are
-    refused; so is a killed foe named as a helper."""
+    an unknown id, another story's character, and a subject named twice
+    (in any two lists) are refused."""
     story = play.story(DiceHandling.AI_ROLLS)
     other = play.story(DiceHandling.AI_ROLLS)
     grey = play.creature(story, hp=2, name="Grey")
@@ -1144,15 +1181,13 @@ def test_named_subjects_must_be_distinct_combatants_of_one_encounter(
         twice,
     )
     refused(play, gm, story, award(wolves, [helper(ref(grey))]), caplog, twice)
-    # The wolf the character killed is a foe: naming it would pay it a share.
-    foe = "a helper is a creature the character killed"
     refused(
         play,
         gm,
         story,
-        award([killed(grey)], [helper(hero(story)), helper(ref(black))]),
+        award(wolves, [helper(hero(story))], [excluded(grey)]),
         caplog,
-        foe,
+        twice,
     )
     gm.append(award(wolves, [helper(hero(story)), helper(ref(guard))]))
     delivered(play, story)  # the same encounter still settles
