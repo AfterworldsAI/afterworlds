@@ -1,31 +1,41 @@
-"""CRD Issue 15d (C16): the reward for a creature the Sojourner's character
-defeated, its printed Experience Points (``monsters.md`` "Experience Points":
-*"XP is awarded for defeating the monster in combat or otherwise neutralizing
-it"*, the Game Master awarding it).
+"""CRD Issue 15d (C16, #231 policy B): the printed Experience Points of one
+creature defeated in an encounter (``monsters.md`` "Experience Points": *"XP
+is awarded for defeating the monster in combat or otherwise neutralizing
+it"*, the Game Master awarding it). :mod:`.encounter_rewards` names the
+encounter, pools these and shares them; this module proves and prices one.
 
-The GameMaster decides to award it; code proves the defeat and prices it at
-the stat block's value, never an amount the GameMaster states. Proved only
-when every one of these holds, read from what was
-delivered, never from the creature's dead state, the story's prose or the
-GameMaster's claim:
+The value is the stat block's, never an amount the GameMaster states. A
+defeat is proved only when every one of these holds:
 
-* the story has exactly one character, the killer (the reward itself is
-  pooled per encounter and divided among the GameMaster's helpers by
-  :mod:`.encounter_rewards`, which calls this for each defeat);
-* the creature is this story's, under a current binding, dead now, and has
-  not been paid for;
-* a delivered ``weapon_attack`` record of that character, aimed at that
-  creature and not hidden, itself set the creature's ``death_state`` dead:
-  a ``rpg_roll_audit`` row of a Turn resolved without a sequence, or a record
-  on the event ledger of a *completed* action-resolution sequence (a player's
-  roll or a decision, such as declining a knockout, can complete it). A
-  sequence still awaiting the Sojourner or its narration is provisional and
-  never evidence; neither is a knockout, a fall, a failed death save or
-  another creature's attack;
-* the creature's template under its current binding is the one the attack
-  certified (same digest), is reviewed for this reward
+* the creature is this story's, under a current binding, and has not been
+  paid for (keyed by the creature, whichever settlement claimed it);
+* ``killed``: it is dead now, and every delivered record whose own effects
+  set its ``death_state`` dead was delivered within the encounter: a
+  ``rpg_roll_audit`` row of a Turn resolved without a sequence, or a record
+  on the event ledger of a *completed* action-resolution sequence. Whoever
+  caused it (the character, a companion, another creature) and the roll's
+  visibility are recorded, not conditions (Owner decision, #231). A sequence
+  still awaiting the Sojourner or its narration is provisional and never
+  evidence;
+* ``neutralized``: it is alive, and the GameMaster determined the threat was
+  neutralized under the SRD (a knockout, a surrender, a capture); that
+  determination is the GameMaster's, kept with its rationale for review;
+* the creature's template under its current binding is the one any death
+  record certified (same digest), is reviewed for this reward
   (:data:`REVIEWED_TEMPLATES`), and states exactly one printed value with no
   in-lair alternative (the SRD defines no lair: held).
+
+:data:`REVIEWED_TEMPLATES` is generated, not chosen: the 259 of the 336 C16
+creature profiles screened for traits that change their death, their Hit
+Points or attacks against them, and found to have none, with an unambiguous
+printed value. The other 77 are held, each for a reason the pinned SRD
+snapshot or its C16 fact shows (a lair value, 0 XP, the Archmage's printed
+value disagreeing with its CR, a trait that replaces or conditions death,
+revives it, changes its Hit Points where the engine does not, or is an
+always-on defense the attack path does not read, or a death that triggers an
+effect the kill does not execute). Optional reactions are not held.
+``tests/pipeline/rpg/test_creature_reward_family.py`` regenerates the list
+from the C16 oracle and the snapshot and pins both.
 
 Every refusal is the same fixed text (:data:`REFUSAL`), naming no creature,
 so a claim on a creature the Sojourner never saw reveals nothing about it.
@@ -34,9 +44,9 @@ so a claim on a creature the Sojourner never saw reveals nothing about it.
 from __future__ import annotations
 
 import json
-import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -47,28 +57,295 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.models.enums import ActionResolutionStatus
 from afterworlds.models.rpg import ResolvedAdjudicationRecord, SheetEffect
-from afterworlds.pipeline.rpg.capability import (
-    AdjudicationRefusal,
-    Operation,
-    RefusalKind,
-    certify_template,
-)
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, certify_template
 from afterworlds.pipeline.rpg.defense import facts_of
 
-logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 
 #: Creature templates reviewed against the SRD text for this reward: an
 #: ordinary death at 0 Hit Points (no trait that revives, delays or replaces
-#: it) and no in-lair value. Widens only by such a review; a template outside
-#: it is refused, so an unreviewed lifecycle trait can never be paid early.
-REVIEWED_TEMPLATES = frozenset({"animals.wolf"})
+#: it, and no Hit Point change the engine skips) and one printed value. A
+#: template outside it is refused, so a successor's new template or an
+#: unreviewed lifecycle trait is never paid early.
+REVIEWED_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "animals.allosaurus",
+        "animals.ankylosaurus",
+        "animals.ape",
+        "animals.archelon",
+        "animals.baboon",
+        "animals.badger",
+        "animals.bat",
+        "animals.black_bear",
+        "animals.blood_hawk",
+        "animals.boar",
+        "animals.brown_bear",
+        "animals.camel",
+        "animals.cat",
+        "animals.constrictor_snake",
+        "animals.crab",
+        "animals.crocodile",
+        "animals.deer",
+        "animals.dire_wolf",
+        "animals.draft_horse",
+        "animals.eagle",
+        "animals.elephant",
+        "animals.elk",
+        "animals.flying_snake",
+        "animals.frog",
+        "animals.giant_ape",
+        "animals.giant_badger",
+        "animals.giant_bat",
+        "animals.giant_boar",
+        "animals.giant_centipede",
+        "animals.giant_constrictor_snake",
+        "animals.giant_crab",
+        "animals.giant_crocodile",
+        "animals.giant_eagle",
+        "animals.giant_elk",
+        "animals.giant_fire_beetle",
+        "animals.giant_frog",
+        "animals.giant_goat",
+        "animals.giant_hyena",
+        "animals.giant_lizard",
+        "animals.giant_octopus",
+        "animals.giant_owl",
+        "animals.giant_rat",
+        "animals.giant_scorpion",
+        "animals.giant_seahorse",
+        "animals.giant_shark",
+        "animals.giant_spider",
+        "animals.giant_toad",
+        "animals.giant_venomous_snake",
+        "animals.giant_vulture",
+        "animals.giant_wasp",
+        "animals.giant_weasel",
+        "animals.giant_wolf_spider",
+        "animals.goat",
+        "animals.hawk",
+        "animals.hippopotamus",
+        "animals.hunter_shark",
+        "animals.hyena",
+        "animals.jackal",
+        "animals.killer_whale",
+        "animals.lion",
+        "animals.lizard",
+        "animals.mammoth",
+        "animals.mastiff",
+        "animals.mule",
+        "animals.octopus",
+        "animals.owl",
+        "animals.panther",
+        "animals.piranha",
+        "animals.plesiosaurus",
+        "animals.polar_bear",
+        "animals.pony",
+        "animals.pteranodon",
+        "animals.rat",
+        "animals.raven",
+        "animals.reef_shark",
+        "animals.rhinoceros",
+        "animals.riding_horse",
+        "animals.saber_toothed_tiger",
+        "animals.scorpion",
+        "animals.spider",
+        "animals.swarm_of_bats",
+        "animals.swarm_of_insects",
+        "animals.swarm_of_piranhas",
+        "animals.swarm_of_rats",
+        "animals.swarm_of_ravens",
+        "animals.swarm_of_venomous_snakes",
+        "animals.tiger",
+        "animals.triceratops",
+        "animals.tyrannosaurus_rex",
+        "animals.venomous_snake",
+        "animals.vulture",
+        "animals.warhorse",
+        "animals.weasel",
+        "animals.wolf",
+        "monsters.air_elemental.air_elemental",
+        "monsters.animated_objects.animated_armor",
+        "monsters.animated_objects.animated_flying_sword",
+        "monsters.animated_objects.animated_rug_of_smothering",
+        "monsters.ankheg.ankheg",
+        "monsters.assassin.assassin",
+        "monsters.awakened_plants.awakened_shrub",
+        "monsters.awakened_plants.awakened_tree",
+        "monsters.axe_beak.axe_beak",
+        "monsters.azer.azer_sentinel",
+        "monsters.bandits.bandit",
+        "monsters.bandits.bandit_captain",
+        "monsters.basilisk.basilisk",
+        "monsters.bearded_devil.bearded_devil",
+        "monsters.behir.behir",
+        "monsters.berserker.berserker",
+        "monsters.black_dragons.black_dragon_wyrmling",
+        "monsters.black_dragons.young_black_dragon",
+        "monsters.blink_dog.blink_dog",
+        "monsters.blue_dragons.blue_dragon_wyrmling",
+        "monsters.blue_dragons.young_blue_dragon",
+        "monsters.brass_dragons.brass_dragon_wyrmling",
+        "monsters.brass_dragons.young_brass_dragon",
+        "monsters.bronze_dragons.bronze_dragon_wyrmling",
+        "monsters.bronze_dragons.young_bronze_dragon",
+        "monsters.bugbears.bugbear_stalker",
+        "monsters.bugbears.bugbear_warrior",
+        "monsters.bulette.bulette",
+        "monsters.centaur.centaur_trooper",
+        "monsters.chimera.chimera",
+        "monsters.chuul.chuul",
+        "monsters.cloaker.cloaker",
+        "monsters.cloud_giant.cloud_giant",
+        "monsters.cockatrice.cockatrice",
+        "monsters.commoner.commoner",
+        "monsters.copper_dragons.copper_dragon_wyrmling",
+        "monsters.copper_dragons.young_copper_dragon",
+        "monsters.couatl.couatl",
+        "monsters.crawling_claw.swarm_of_crawling_claws",
+        "monsters.cultists.cultist",
+        "monsters.cultists.cultist_fanatic",
+        "monsters.darkmantle.darkmantle",
+        "monsters.death_dog.death_dog",
+        "monsters.doppelganger.doppelganger",
+        "monsters.dragon_turtle.dragon_turtle",
+        "monsters.dretch.dretch",
+        "monsters.drider.drider",
+        "monsters.druid.druid",
+        "monsters.dryad.dryad",
+        "monsters.earth_elemental.earth_elemental",
+        "monsters.ettercap.ettercap",
+        "monsters.ettin.ettin",
+        "monsters.fire_elemental.fire_elemental",
+        "monsters.fire_giant.fire_giant",
+        "monsters.frost_giant.frost_giant",
+        "monsters.fungi.violet_fungus",
+        "monsters.gargoyle.gargoyle",
+        "monsters.gelatinous_cube.gelatinous_cube",
+        "monsters.ghast.ghast",
+        "monsters.ghost.ghost",
+        "monsters.ghoul.ghoul",
+        "monsters.gibbering_mouther.gibbering_mouther",
+        "monsters.gladiator.gladiator",
+        "monsters.gnoll.gnoll_warrior",
+        "monsters.goblins.goblin_boss",
+        "monsters.goblins.goblin_minion",
+        "monsters.goblins.goblin_warrior",
+        "monsters.gold_dragons.gold_dragon_wyrmling",
+        "monsters.gold_dragons.young_gold_dragon",
+        "monsters.gorgon.gorgon",
+        "monsters.gray_ooze.gray_ooze",
+        "monsters.green_dragons.green_dragon_wyrmling",
+        "monsters.green_dragons.young_green_dragon",
+        "monsters.green_hag.green_hag",
+        "monsters.grick.grick",
+        "monsters.griffon.griffon",
+        "monsters.grimlock.grimlock",
+        "monsters.guards.guard",
+        "monsters.guards.guard_captain",
+        "monsters.half_dragon.half_dragon",
+        "monsters.harpy.harpy",
+        "monsters.hell_hound.hell_hound",
+        "monsters.hill_giant.hill_giant",
+        "monsters.hippogriff.hippogriff",
+        "monsters.hobgoblins.hobgoblin_captain",
+        "monsters.hobgoblins.hobgoblin_warrior",
+        "monsters.homunculus.homunculus",
+        "monsters.imp.imp",
+        "monsters.incubus.incubus",
+        "monsters.knight.knight",
+        "monsters.kobold.kobold_warrior",
+        "monsters.lamia.lamia",
+        "monsters.mages.mage",
+        "monsters.manticore.manticore",
+        "monsters.medusa.medusa",
+        "monsters.merfolk.merfolk_skirmisher",
+        "monsters.merrow.merrow",
+        "monsters.mimic.mimic",
+        "monsters.minotaur_of_baphomet.minotaur_of_baphomet",
+        "monsters.mummies.mummy",
+        "monsters.night_hag.night_hag",
+        "monsters.nightmare.nightmare",
+        "monsters.noble.noble",
+        "monsters.ogre.ogre",
+        "monsters.otyugh.otyugh",
+        "monsters.owlbear.owlbear",
+        "monsters.pegasus.pegasus",
+        "monsters.phase_spider.phase_spider",
+        "monsters.pirates.pirate",
+        "monsters.pirates.pirate_captain",
+        "monsters.priests.priest",
+        "monsters.priests.priest_acolyte",
+        "monsters.pseudodragon.pseudodragon",
+        "monsters.purple_worm.purple_worm",
+        "monsters.quasit.quasit",
+        "monsters.red_dragons.red_dragon_wyrmling",
+        "monsters.red_dragons.young_red_dragon",
+        "monsters.remorhaz.remorhaz",
+        "monsters.roc.roc",
+        "monsters.roper.roper",
+        "monsters.rust_monster.rust_monster",
+        "monsters.sahuagin.sahuagin_warrior",
+        "monsters.salamander.salamander",
+        "monsters.satyr.satyr",
+        "monsters.scout.scout",
+        "monsters.sea_hag.sea_hag",
+        "monsters.shadow.shadow",
+        "monsters.silver_dragons.silver_dragon_wyrmling",
+        "monsters.silver_dragons.young_silver_dragon",
+        "monsters.skeletons.minotaur_skeleton",
+        "monsters.skeletons.skeleton",
+        "monsters.skeletons.warhorse_skeleton",
+        "monsters.specter.specter",
+        "monsters.sphinxes.sphinx_of_wonder",
+        "monsters.sprite.sprite",
+        "monsters.spy.spy",
+        "monsters.stirge.stirge",
+        "monsters.stone_giant.stone_giant",
+        "monsters.stone_golem.stone_golem",
+        "monsters.storm_giant.storm_giant",
+        "monsters.succubus.succubus",
+        "monsters.tarrasque.tarrasque",
+        "monsters.toughs.tough",
+        "monsters.toughs.tough_boss",
+        "monsters.treant.treant",
+        "monsters.unicorn.unicorn",
+        "monsters.vampires.vampire_familiar",
+        "monsters.vampires.vampire_spawn",
+        "monsters.warriors.veteran_warrior",
+        "monsters.warriors.warrior_infantry",
+        "monsters.water_elemental.water_elemental",
+        "monsters.werebear.werebear",
+        "monsters.wereboar.wereboar",
+        "monsters.wererat.wererat",
+        "monsters.weretiger.weretiger",
+        "monsters.werewolf.werewolf",
+        "monsters.white_dragons.white_dragon_wyrmling",
+        "monsters.white_dragons.young_white_dragon",
+        "monsters.wight.wight",
+        "monsters.will_o_wisp.will_o_wisp",
+        "monsters.winter_wolf.winter_wolf",
+        "monsters.worg.worg",
+        "monsters.wraith.wraith",
+        "monsters.wyvern.wyvern",
+        "monsters.xorn.xorn",
+    }
+)
 
 REFUSAL = (
-    "a creature's Experience Points are paid only for a creature the "
-    "Sojourner's character was seen to kill with a weapon attack in a "
-    "delivered Turn, once, under a reviewed stat block; this claim is not "
-    "one, so none are paid"
+    "an encounter's Experience Points are paid only for creatures defeated in "
+    "an ended encounter, once each, under a reviewed stat block, and shared "
+    "among the party members who helped; this claim is not one, so none are "
+    "paid"
 )
+
+Outcome = Literal["killed", "neutralized"]
+
+
+class Unproved(Exception):
+    """A defeat this module cannot prove. Its message is the operator's
+    reason; it names no creature. :mod:`.encounter_rewards` logs it once and
+    answers with :data:`REFUSAL`."""
 
 
 @dataclass(frozen=True)
@@ -78,45 +355,64 @@ class CreatureReward:
     creature_id: UUID
     template: str
     experience_points: int
-    #: The delivered record that proved it, and the binding it was read under.
+    outcome: Outcome
+    #: The delivered records of its death (none for a neutralization) and
+    #: the binding its printed value was read under.
     evidence: dict[str, Any]
 
 
-def _refuse(why: str) -> AdjudicationRefusal:
-    # The reason is for the operator's log only: it names no creature.
-    logger.info("creature reward refused: %s", why)
-    return AdjudicationRefusal(RefusalKind.UNSUPPORTED_CAPABILITY, REFUSAL)
+def printed_experience_points(index: AuthorityIndex, template: str) -> tuple[str, int]:
+    """*template*'s certified digest on *index* and the one printed value it
+    pays, or :class:`Unproved`. Membership in :data:`REVIEWED_TEMPLATES` is
+    the caller's check."""
+    try:
+        digest = certify_template(index, template)
+    except AdjudicationRefusal:
+        raise Unproved("template not certifiable") from None
+    printed = [
+        f
+        for f in facts_of(index, template)
+        if isinstance(f, CreatureExperiencePointsFact)
+    ]
+    if len(printed) != 1 or printed[0].in_lair is not None:
+        raise Unproved("no single printed value without a lair variant")
+    if printed[0].experience_points < 1:
+        raise Unproved("prints no Experience Points")
+    return digest, printed[0].experience_points
 
 
-def _killed(
-    provenance: dict[str, Any],
-    visibility: str,
-    effects: list[SheetEffect],
-    creature_id: UUID,
-) -> bool:
-    """Whether a record is a visible weapon attack on *creature_id* whose
-    own effects set it dead."""
-    target = provenance.get("target")
-    return (
-        provenance.get("operation") == Operation.WEAPON_ATTACK.value
-        and target == {"kind": "creature", "subject_id": str(creature_id)}
-        and visibility != "hidden"
-        and any(
-            e.subject_kind == "creature"
-            and e.subject_id == creature_id
-            and e.target == "death_state"
-            and e.operation == "set"
-            and json.loads(e.value_json).get("dead") is True
-            for e in effects
-        )
+def _sets_dead(effects: list[SheetEffect], creature_id: UUID) -> bool:
+    """Whether a record's own effects set *creature_id* dead."""
+    return any(
+        e.subject_kind == "creature"
+        and e.subject_id == creature_id
+        and e.target == "death_state"
+        and e.operation == "set"
+        and json.loads(e.value_json).get("dead") is True
+        for e in effects
     )
 
 
-def _defeats(
-    session: Session, story_id: UUID, sheet_id: UUID, creature_id: UUID
+def _described(provenance: dict[str, Any], visibility: str, key: str) -> dict[str, Any]:
+    """What a death record says about itself, for the private record: what
+    caused it (any actor, any visibility: neither is a condition of
+    payment) and the template digest it certified, if any."""
+    return {
+        "operation": provenance.get("operation"),
+        "actor": provenance.get("actor") or provenance.get("attacker"),
+        "target": provenance.get("target"),
+        "visibility": visibility,
+        "digest": (provenance.get("templates") or {}).get(f"creature:{key}"),
+    }
+
+
+def death_records(
+    session: Session, story_id: UUID, creature_id: UUID
 ) -> list[dict[str, Any]]:
-    """Every delivered record of *sheet_id*'s character killing the creature,
-    as evidence (its source, identity and the template digest it certified)."""
+    """Every delivered record whose own effects set *creature_id* dead, by
+    whoever caused it, each with the Turns that delivered it. A sequence
+    still awaiting the Sojourner or its narration is provisional and never
+    counted; a creature set dead with no such record has none."""
     from afterworlds.persistence.orm.rpg import (
         ActionResolutionEventORM,
         ActionResolutionSequenceORM,
@@ -127,59 +423,69 @@ def _defeats(
     key = str(creature_id)
     # A Turn resolved without a sequence: its audit row is its record.
     for row in session.execute(
-        sa.select(RpgRollAuditORM).where(
+        sa.select(RpgRollAuditORM)
+        .where(
             RpgRollAuditORM.story_id == str(story_id),
             RpgRollAuditORM.sequence_id.is_(None),
-            RpgRollAuditORM.character_id == str(sheet_id),
             RpgRollAuditORM.sheet_effects_json.contains(key),
         )
+        .order_by(RpgRollAuditORM.global_sequence)
     ).scalars():
-        provenance = json.loads(row.modifiers_json)
         effects = [
             SheetEffect.model_validate(e) for e in json.loads(row.sheet_effects_json)
         ]
-        if _killed(provenance, row.visibility, effects, creature_id):
+        if _sets_dead(effects, creature_id):
             found.append(
                 {
                     "source": "rpg_roll_audit",
                     "audit_sequence": row.global_sequence,
-                    "turn_id": row.turn_id,
-                    "digest": (provenance.get("templates") or {}).get(
-                        f"creature:{key}"
-                    ),
+                    "turn_ids": [row.turn_id],
+                    **_described(json.loads(row.modifiers_json), row.visibility, key),
                 }
             )
     # A completed sequence: each operation's record is on the event that
-    # completed it, a roll or a decision. Its audit rows carry neither the
-    # attack's provenance nor a decision, so the ledger is read instead.
-    completed = sa.select(ActionResolutionSequenceORM.sequence_id).where(
-        ActionResolutionSequenceORM.story_id == str(story_id),
-        ActionResolutionSequenceORM.character_id == str(sheet_id),
-        ActionResolutionSequenceORM.status == ActionResolutionStatus.COMPLETED.value,
-    )
-    for event in session.execute(
-        sa.select(ActionResolutionEventORM).where(
-            ActionResolutionEventORM.sequence_id.in_(completed),
-            ActionResolutionEventORM.character_id == str(sheet_id),
+    # completed it, a roll or a decision; the Turns that delivered the
+    # sequence are its origin and its audit rows.
+    for sequence, event in session.execute(
+        sa.select(ActionResolutionSequenceORM, ActionResolutionEventORM)
+        .join(
+            ActionResolutionEventORM,
+            ActionResolutionEventORM.sequence_id
+            == ActionResolutionSequenceORM.sequence_id,
+        )
+        .where(
+            ActionResolutionSequenceORM.story_id == str(story_id),
+            ActionResolutionSequenceORM.status
+            == ActionResolutionStatus.COMPLETED.value,
             ActionResolutionEventORM.mechanical_provenance.contains(key),
         )
-    ).scalars():
+        .order_by(
+            ActionResolutionEventORM.created_at, ActionResolutionEventORM.event_id
+        )
+    ).all():
+        turns = sorted(
+            {sequence.originating_turn_id}
+            | set(
+                session.execute(
+                    sa.select(RpgRollAuditORM.turn_id).where(
+                        RpgRollAuditORM.sequence_id == sequence.sequence_id
+                    )
+                ).scalars()
+            )
+        )
         for item in json.loads(event.mechanical_provenance).get("records", []):
             record = ResolvedAdjudicationRecord.model_validate(item["record"])
-            provenance = json.loads(record.modifiers_json)
-            if _killed(
-                provenance,
-                record.visibility.value,
-                list(record.sheet_effects),
-                creature_id,
-            ):
+            if _sets_dead(list(record.sheet_effects), creature_id):
                 found.append(
                     {
                         "source": "action_resolution_events",
                         "sequence_id": event.sequence_id,
                         "event_id": event.event_id,
-                        "digest": (provenance.get("templates") or {}).get(
-                            f"creature:{key}"
+                        "turn_ids": turns,
+                        **_described(
+                            json.loads(record.modifiers_json),
+                            record.visibility.value,
+                            key,
                         ),
                     }
                 )
@@ -201,58 +507,60 @@ def paid(session: Session, creature_id: UUID) -> bool:
 
 
 def creature_reward(
-    session: Session, story_id: UUID, sheet_id: UUID, creature_id: UUID, *, now: str
+    session: Session,
+    story_id: UUID,
+    creature_id: UUID,
+    outcome: Outcome,
+    *,
+    within: Callable[[list[str]], bool],
+    now: str,
 ) -> CreatureReward:
-    """The reward *creature_id*'s defeat pays *sheet_id*'s character, or the
-    fixed refusal (see the module docstring for what is proved)."""
-    from afterworlds.persistence.orm.dnd5e_state import Dnd5eCharacterStateORM
+    """The printed reward for *creature_id*'s defeat, or :class:`Unproved`.
+
+    ``killed``: it is dead now, and every delivered record of its death was
+    delivered in a Turn *within* the encounter (a creature that died before
+    the fight, or after it, or with no record, is not a defeat of it).
+    ``neutralized``: it is alive; that the threat was neutralized is the
+    GameMaster's determination, kept with its rationale for review. Either
+    way it is this story's, unpaid, under a current binding whose template
+    is reviewed and prints one value."""
     from afterworlds.services.dnd5e_state.turn import load_turn_creature
 
-    characters = session.execute(
-        sa.select(Dnd5eCharacterStateORM.sheet_id).where(
-            Dnd5eCharacterStateORM.story_id == str(story_id)
-        )
-    ).all()
-    if [c for (c,) in characters] != [str(sheet_id)]:
-        raise _refuse("not a single-character story")
     if paid(session, creature_id):
-        raise _refuse("already paid")
+        raise Unproved("already paid")
     try:
         creature = load_turn_creature(session, story_id, creature_id, now=now)
     except Exception as exc:  # noqa: BLE001 -- unknown, foreign or stale: one answer
-        raise _refuse(f"creature not readable ({type(exc).__name__})") from None
+        raise Unproved(f"creature not readable ({type(exc).__name__})") from None
     state = creature.stored.state
     template = state.template_record_key
-    if state.death_state is None or not state.death_state.dead:
-        raise _refuse("not dead")
-    if template not in REVIEWED_TEMPLATES or creature.index is None:
-        raise _refuse("template not reviewed")
-    try:
-        digest = certify_template(creature.index, template)
-    except AdjudicationRefusal:
-        raise _refuse("template not certifiable") from None
-    printed = [
-        f
-        for f in facts_of(creature.index, template)
-        if isinstance(f, CreatureExperiencePointsFact)
-    ]
-    if len(printed) != 1 or printed[0].in_lair is not None:
-        raise _refuse("no single printed value without a lair variant")
-    if printed[0].experience_points < 1:
-        raise _refuse("prints no Experience Points")
-    defeats = _defeats(session, story_id, sheet_id, creature_id)
-    if len(defeats) != 1:
-        raise _refuse(f"{len(defeats)} delivered killing weapon attacks")
-    (defeat,) = defeats
-    if defeat.pop("digest") != digest:
-        raise _refuse("template changed since the defeat")
+    dead = state.death_state is not None and state.death_state.dead
+    if template not in REVIEWED_TEMPLATES:
+        raise Unproved("template not reviewed")
+    if creature.index is None:
+        raise Unproved("authority not resolved")
+    digest, experience_points = printed_experience_points(creature.index, template)
+    records: list[dict[str, Any]] = []
+    if outcome == "killed":
+        if not dead:
+            raise Unproved("not dead")
+        records = death_records(session, story_id, creature_id)
+        if not records:
+            raise Unproved("no delivered record of its death")
+        if not all(within(r["turn_ids"]) for r in records):
+            raise Unproved("its death is not within the encounter")
+        if any(r["digest"] not in (None, digest) for r in records):
+            raise Unproved("template changed since the defeat")
+    elif dead:
+        raise Unproved("a neutralized creature is dead")
     binding = creature.stored.binding
     return CreatureReward(
         creature_id=creature_id,
         template=template,
-        experience_points=printed[0].experience_points,
+        experience_points=experience_points,
+        outcome=outcome,
         evidence={
-            **defeat,
+            "records": records,
             "template_digest": digest,
             "projection_uuid": str(binding.mechanical_projection_uuid),
             "override_set_uuid": str(binding.override_set_uuid),

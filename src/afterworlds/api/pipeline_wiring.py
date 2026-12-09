@@ -114,7 +114,7 @@ from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import StoryMode
 from afterworlds.models.intent_classification import IntentClassificationResult
 from afterworlds.models.retrieval import RetrievalQueryRequest
-from afterworlds.models.rpg import SubjectRef
+from afterworlds.models.rpg import ExperienceAwardProposal, SubjectRef
 from afterworlds.models.rules_package import RuleSliceRequest
 from afterworlds.models.session import (
     BranchingSessionState,
@@ -160,7 +160,7 @@ from afterworlds.pipeline.retrieval.write_service import RetrievalMemoryWriteSer
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.config import AdjudicationConfig
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
-from afterworlds.pipeline.rpg.encounter_rewards import EncounterSettlement, Recipient
+from afterworlds.pipeline.rpg.encounter_rewards import EncounterSettlement
 from afterworlds.pipeline.rpg.movement import (
     MovementRules,
     MoverProfile,
@@ -540,19 +540,19 @@ def _make_rpg_discovery_reader(
 
 def _make_rpg_reward_reader(
     session_factory: sessionmaker[Session],
-) -> Callable[[UUID, UUID, tuple[Recipient, ...]], EncounterSettlement]:
-    """Settles the story's last ended encounter among the GameMaster's
-    helpers, or refuses (CRD Issue 15d, #231 policy B); delivery settles it
-    again in the Turn's transaction."""
+) -> Callable[[UUID, UUID, ExperienceAwardProposal], EncounterSettlement]:
+    """Settles the GameMaster's encounter reward in the ended encounter it
+    proves in, or refuses (CRD Issue 15d, #231 policy B); delivery settles
+    it again in the Turn's transaction."""
     from afterworlds.pipeline.rpg.encounter_rewards import encounter_settlement
 
     def _read(
-        story_id: UUID, sheet_id: UUID, helpers: tuple[Recipient, ...]
+        story_id: UUID, sheet_id: UUID, claim: ExperienceAwardProposal
     ) -> EncounterSettlement:
         session = session_factory()
         try:
             settled = encounter_settlement(
-                session, story_id, sheet_id, helpers, now=_utc_now()
+                session, story_id, sheet_id, claim, now=_utc_now()
             )
             session.commit()
             return settled

@@ -1,6 +1,6 @@
-"""CRD Issue 15d (C16, #231 policy B): creatures' printed Experience Points,
-pooled per encounter and divided equally among the party members the
-GameMaster names, rounded down once.
+"""CRD Issue 15d (C16, #231 policy B and the Owner's decisions on it):
+creatures' printed Experience Points, pooled per encounter and divided
+equally among the party members the GameMaster names, rounded down once.
 
 ``sequence_stack``: a private copy of the published C16 release store and the
 production ``build_orchestrator`` wiring (the settlement reader included),
@@ -9,8 +9,8 @@ are scripted. The Wolf prints 50 XP and no in-lair value.
 
 Each refusal is the one fixed public text; which rail refused is read from
 the operator's log line (which names no creature) so a test cannot pass on
-the wrong rail. A defeat's proof is ``creature_rewards.creature_reward``,
-unchanged by pooling; its attribution cases drive it directly.
+the wrong rail. A defeat's proof is ``creature_rewards.creature_reward``;
+its cases drive it directly.
 """
 
 from __future__ import annotations
@@ -26,15 +26,14 @@ from afterworlds.api.fake_pipeline import FakeProviderAdapter
 from afterworlds.api.pipeline_wiring import build_orchestrator
 from afterworlds.entitlement.enums import RuntimeAccessPath
 from afterworlds.models.enums import DiceHandling, RpgInteractionPhase
-from afterworlds.models.rpg import MechanicalDecisionSubmission
+from afterworlds.models.rpg import ExperienceAwardProposal, MechanicalDecisionSubmission
 from afterworlds.persistence.database import create_engine, create_session_factory
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
 from afterworlds.pipeline.provider._models import ProviderCallRequest
 from afterworlds.pipeline.rpg import creature_rewards, encounter_rewards
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
-from afterworlds.pipeline.rpg.creature_rewards import REFUSAL, creature_reward
+from afterworlds.pipeline.rpg.creature_rewards import REFUSAL, Unproved, creature_reward
 from afterworlds.services import rpg_sheet
-from afterworlds.services.dnd5e_state import coordination, service
+from afterworlds.services.dnd5e_state import coordination, holdings, service
 from afterworlds.services.dnd5e_state.errors import StaleRevisionError
 from tests.ingestion.mechanical.sequence_stack import (
     NOW,
@@ -59,10 +58,10 @@ __all__ = ["g1_store", "gm", "stack"]  # fixtures used by pytest
 
 GM = list[Any]
 REASON = "The wolves that stalked the ford lie dead"
-PROOF_LOG = "afterworlds.pipeline.rpg.creature_rewards"
 LOG = "afterworlds.pipeline.rpg.encounter_rewards"
 GUARD = "monsters.guards.guard"
 MASTIFF = "animals.mastiff"
+NOT_IN_ANY = "no unsettled ended encounter has every named combatant"
 
 
 # ---------------------------------------------------------------------------
@@ -78,12 +77,25 @@ def hero(story: Story_) -> dict[str, str]:
     return ref(story.sheet_id, "character")
 
 
-def award(*helpers: dict[str, str]) -> dict[str, Any]:
+def helper(subject: dict[str, str], how: str = "fought beside the party") -> Any:
+    return {**subject, "contribution": how}
+
+
+def killed(creature: UUID, why: str = "slain in the fight") -> dict[str, str]:
+    return {**ref(creature), "outcome": "killed", "rationale": why}
+
+
+def neutralized(creature: UUID, why: str = "yielded and was bound") -> Any:
+    return {**ref(creature), "outcome": "neutralized", "rationale": why}
+
+
+def award(defeated: list[Any], helpers: list[Any]) -> dict[str, Any]:
     return {
         "rolls": [],
         "experience_award": {
             "basis": "creatures",
-            "helpers": list(helpers),
+            "defeated": defeated,
+            "helpers": helpers,
             "reason": REASON,
         },
     }
@@ -98,6 +110,10 @@ def challenge(amount: int) -> dict[str, Any]:
 
 def end(story: Story_) -> dict[str, Any]:
     return {**begin(story), "operation": "end_turn"}
+
+
+def end_encounter(story: Story_) -> dict[str, Any]:
+    return {**begin(story), "operation": "end_encounter"} | {"subject": None}
 
 
 def edge(operation: str, subject: dict[str, str]) -> dict[str, Any]:
@@ -200,41 +216,43 @@ def melee_kill(stack: Stack, gm: GM, story: Story_, wolf: UUID) -> None:
 
 def delivered(stack: Stack, story: Story_, text: str = "The turn passes.") -> Any:
     result = stack.turn(story, text)
-    assert result.disposition is PipelineDisposition.DELIVERED, result
+    assert (
+        result.disposition is PipelineDisposition.DELIVERED
+    ), result.pipeline_error_summary
     return result
 
 
-def to_the_character(stack: Stack, gm: GM, story: Story_) -> None:
+def to_the_character(
+    stack: Stack, gm: GM, story: Story_, until: UUID | None = None
+) -> list[dict[str, Any]]:
     """End the character's turn and give every other combatant an empty turn
-    until the character is next again."""
+    until the character (or the creature *until*) is next. Returns what is
+    still to open the next Turn with (the character's ``end_turn``, if no
+    Turn was needed)."""
     opening = [end(story)]
     while True:
         with stack.factory() as s:
             encounter = coordination.read(s, story.story_id).document.encounter
         assert encounter is not None
         nxt = encounter.next_subject
-        if nxt.kind == "character":
-            return
+        if nxt.subject_id == (until or story.sheet_id):
+            return opening
         subject = ref(nxt.subject_id, nxt.kind)
         gm.append([*opening, edge("begin_turn", subject), edge("end_turn", subject)])
         opening = []
         delivered(stack, story)
 
 
-def fight(
+def start(
     stack: Stack,
     gm: GM,
     monkeypatch: pytest.MonkeyPatch,
     story: Story_,
-    foes: tuple[UUID, ...],
-    allies: tuple[UUID, ...] = (),
+    combatants: list[dict[str, str]],
 ) -> UUID:
-    """A tracked encounter through ordinary Turns: Initiative for the
-    character, *foes* and *allies* (the character first: 20, everyone else
-    1), the character clubbing one foe dead on each of its turns, then the
-    encounter ended. Returns its id. Every later d20 is 15, every other die
-    4."""
-    combatants = [hero(story), *(ref(c) for c in (*foes, *allies))]
+    """Start a tracked encounter: the first combatant rolls 20 for
+    Initiative, everyone else 1, in the listed tie order. Afterwards every
+    d20 is 15, every other die 4. Returns its id."""
     initiative = [20] + [1] * (len(combatants) - 1)
     scripted_dice(
         monkeypatch,
@@ -260,16 +278,33 @@ def fight(
     scripted_dice(monkeypatch, lambda e: (15,) if "d20" in e else (4,))
     with stack.factory() as s:
         encounter = coordination.read(s, story.story_id).document.encounter
-    assert encounter is not None and encounter.next_subject.kind == "character"
+    assert encounter is not None
+    return encounter.encounter_id
+
+
+def fight(
+    stack: Stack,
+    gm: GM,
+    monkeypatch: pytest.MonkeyPatch,
+    story: Story_,
+    foes: tuple[UUID, ...],
+    others: tuple[UUID, ...] = (),
+    kill: Any = None,
+) -> UUID:
+    """A tracked encounter through ordinary Turns: Initiative for the
+    character (first), *foes* and *others*, the character killing one foe on
+    each of its turns (by *kill*, a club by default), then the encounter
+    ended. *others* are on the roster and take empty turns. Returns its
+    id."""
+    combatants = [hero(story), *(ref(c) for c in (*foes, *others))]
+    encounter = start(stack, gm, monkeypatch, story, combatants)
     for i, foe in enumerate(foes):
         if i:
             to_the_character(stack, gm, story)
-        melee_kill(stack, gm, story, foe)
-    gm.append(
-        [end(story), {**begin(story), "operation": "end_encounter"} | {"subject": None}]
-    )
+        (kill or melee_kill)(stack, gm, story, foe)
+    gm.append([end(story), end_encounter(story)])
     delivered(stack, story, "The fight is over.")
-    return encounter.encounter_id
+    return encounter
 
 
 @pytest.fixture()
@@ -281,22 +316,25 @@ def play(stack: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch) -> Stack:
     return stack
 
 
-def reader(stack: Stack, story: Story_, creature: UUID) -> Any:
+def reader(stack: Stack, story: Story_, creature: UUID, outcome: str = "killed") -> Any:
+    """The defeat proof alone, in a window that holds every Turn."""
     with stack.factory() as s:
-        return creature_reward(s, story.story_id, story.sheet_id, creature, now=NOW)
+        return creature_reward(
+            s,
+            story.story_id,
+            creature,
+            outcome,  # type: ignore[arg-type]
+            within=lambda _turns: True,
+            now=NOW,
+        )
 
 
-def unproved(
-    stack: Stack, story: Story_, creature: UUID, caplog: Any, why: str
-) -> None:
-    """The defeat proof refuses *creature* in the fixed text, for *why*."""
-    caplog.clear()
-    with pytest.raises(AdjudicationRefusal) as refused_:
+def unproved(stack: Stack, story: Story_, creature: UUID, why: str) -> None:
+    """The defeat proof refuses *creature* for *why* (the operator's reason,
+    naming no creature)."""
+    with pytest.raises(Unproved) as refused_:
         reader(stack, story, creature)
-    assert refused_.value.detail == REFUSAL
-    assert [r.getMessage() for r in caplog.records if r.name == PROOF_LOG] == [
-        f"creature reward refused: {why}"
-    ]
+    assert str(refused_.value) == why
 
 
 def refused(
@@ -316,8 +354,9 @@ def refused(
     assert result.disposition is PipelineDisposition.PIPELINE_ERROR
     summary = result.pipeline_error_summary or ""
     assert summary.endswith(f"[unsupported_capability] {REFUSAL}")
-    for helper in claim["experience_award"].get("helpers", ()):
-        assert helper["subject_id"] not in summary
+    award_ = claim["experience_award"]
+    for named in (*award_.get("helpers", ()), *award_.get("defeated", ())):
+        assert named["subject_id"] not in summary
     assert [r.getMessage() for r in caplog.records if r.name == LOG] == (
         [] if why is None else [f"encounter settlement refused: {why}"]
     )
@@ -326,7 +365,6 @@ def refused(
 
 @pytest.fixture(autouse=True)
 def _log(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.INFO, logger=PROOF_LOG)
     caplog.set_level(logging.INFO, logger=LOG)
 
 
@@ -340,11 +378,13 @@ def test_two_wolves_shared_by_three_helpers_pay_33_apiece_once(
 ) -> None:
     """#231 policy B: the character kills two Wolves (50 each) in a tracked
     encounter beside a Guard and a Mastiff that never attack. The GameMaster
-    names all three as helpers: the pool of 100 is divided by three and
-    rounded down once, 33 each, remainder 1. The character's share moves its
-    sheet with an ``awarded`` event; each companion's share is kept by its
-    own identity and moves nothing on its stat-block state. The settlement is
-    once: again, after a reload, and beside a later challenge award."""
+    names both Wolves killed and all three as helpers: the pool of 100 is
+    divided by three and rounded down once, 33 each, remainder 1. Only the
+    character's own 33 and total reach the Writer; the pool, the helpers and
+    the defeats stay on the private settlement record. Each companion's share
+    is kept by its own identity and moves nothing on its stat-block state.
+    The settlement is once: again, after a reload, and beside a later
+    challenge award."""
     story = play.story(DiceHandling.AI_ROLLS)
     grey = play.creature(story, hp=2, name="Grey")
     black = play.creature(story, hp=2, name="Black")
@@ -358,16 +398,34 @@ def test_two_wolves_shared_by_three_helpers_pay_33_apiece_once(
         )
         for c in (guard, mastiff)
     }
-    start = sheet(play, story)
+    before = sheet(play, story)
 
-    gm.append(award(hero(story), ref(guard), ref(mastiff)))
+    claim = award(
+        [killed(grey), killed(black)],
+        [
+            helper(hero(story), "clubbed both wolves"),
+            helper(ref(guard), "held the ford"),
+            helper(ref(mastiff), "kept the wolves from flanking"),
+        ],
+    )
+    gm.append(claim)
     result = delivered(play, story, "We catch our breath.")
-    assert sheet(play, story) == (start[0] + 1, start[1] + 33)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 33)
     writer = _request_text("writer")
-    assert "awards the character 33 Experience Points" in writer
-    assert "divided equally among the 3 party members" in writer
-    for hidden in (grey, black, guard, mastiff):
-        assert str(hidden) not in writer  # the Writer sees no id
+    assert (
+        f"awards the character 33 Experience Points, for a total of "
+        f"{before[1] + 33}" in writer
+    )
+    for private in (
+        "divided equally",
+        "party members who helped",
+        "pool",
+        "held the ford",
+        "slain in the fight",
+        REASON,
+        *(str(c) for c in (grey, black, guard, mastiff)),
+    ):
+        assert private not in writer, private
 
     [(settlement, encounter_id, turn, pool, helpers, share, payload)] = settlements(
         play
@@ -379,45 +437,76 @@ def test_two_wolves_shared_by_three_helpers_pay_33_apiece_once(
         3,
         33,
     )
-    payload = loaded(payload)
-    assert (payload["remainder"], payload["reason"]) == (1, REASON)
-    assert sorted(payload["creatures"]) == sorted([str(grey), str(black)])
+    record = loaded(payload)
+    assert (record["schema"], record["reason"], record["decided"]) == (
+        1,
+        REASON,
+        "gamemaster",
+    )
+    assert (record["pool"], record["divisor"], record["share"]) == (100, 3, 33)
+    assert record["remainder"] == 1
+    assert record["encounter"]["encounter_id"] == str(encounter)
+    assert {r["subject_id"] for r in record["encounter"]["roster"]} == {
+        str(s) for s in (story.sheet_id, grey, black, guard, mastiff)
+    }
+    assert record["encounter"]["start_edge_sequence"] < (
+        record["encounter"]["end_edge_sequence"]
+    )
+    assert record["unnamed"] == []
+    assert [
+        (d["subject_id"], d["outcome"], d["rationale"]) for d in record["defeated"]
+    ] == sorted(
+        [(str(grey), "killed", "slain in the fight")]
+        + [(str(black), "killed", "slain in the fight")]
+    )
+    for d in record["defeated"]:
+        [death] = d["evidence"]["records"]
+        assert (death["source"], death["operation"]) == (
+            "action_resolution_events",
+            "weapon_attack",
+        )
+        assert d["template"] == "animals.wolf" and d["experience_points"] == 50
+    assert {h["subject_id"]: h["contribution"] for h in record["helpers"]} == {
+        str(story.sheet_id): "clubbed both wolves",
+        str(guard): "held the ford",
+        str(mastiff): "kept the wolves from flanking",
+    }
     assert shares(play) == {
         (str(story.sheet_id), None, 33, True),
         (None, str(guard), 33, False),
         (None, str(mastiff), 33, False),
     }
     # Each companion keeps its identity and its state, untouched.
-    for c, before in companions.items():
+    for c, kept in companions.items():
         assert (
             play.rows(
                 "SELECT revision, document FROM dnd5e_creatures WHERE creature_id = :c",
                 c=str(c),
             )
-            == before
+            == kept
         )
     defeats = paid(play)
     assert set(defeats) == {str(grey), str(black)}
     for xp, evidence in defeats.values():
         assert xp == 50 and evidence["template"] == "animals.wolf"
-        assert evidence["source"] == "action_resolution_events"
+        assert evidence["outcome"] == "killed"
+    # The character's event names its own amount and the private row's id.
     [event] = awarded(play, story)
-    assert (event["basis"], event["amount"], event["amount_from"]) == (
-        "creatures",
-        33,
-        "encounter_share",
-    )
-    assert (event["pool"], event["helpers"], event["encounter_id"]) == (
-        100,
-        3,
-        str(encounter),
-    )
-    del settlement
+    assert set(event) == {
+        "basis",
+        "amount",
+        "reason",
+        "decided",
+        "experience_points_before",
+        "experience_points_after",
+        "amount_from",
+        "settlement_id",
+    }
+    assert (event["amount"], event["settlement_id"]) == (33, settlement)
 
     # Once: the same claim again is refused, and so is any single wolf's proof.
-    again = award(hero(story), ref(guard), ref(mastiff))
-    refused(play, gm, story, again, caplog, "encounter already settled")
-    unproved(play, story, grey, caplog, "already paid")
+    refused(play, gm, story, claim, caplog, NOT_IN_ANY)
+    unproved(play, story, grey, "already paid")
 
     # Reload: a new engine and orchestrator on the same store.
     (db,) = [r.file for r in play.rows("PRAGMA database_list") if r.name == "main"]
@@ -426,7 +515,7 @@ def test_two_wolves_shared_by_three_helpers_pay_33_apiece_once(
     fresh = build_orchestrator(factory)
     try:
         wire(fresh, factory)
-        gm.append(again)
+        gm.append(claim)
         repeat = fresh.orchestrate_turn(
             story.story_id,
             story.node_id,
@@ -439,30 +528,32 @@ def test_two_wolves_shared_by_three_helpers_pay_33_apiece_once(
     finally:
         fresh.close()
         engine.dispose()
-    assert sheet(play, story) == (start[0] + 1, start[1] + 33)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 33)
 
     # A challenge award stays the GameMaster's own: it pays, settles nothing.
     gm.append(challenge(25))
     delivered(play, story)
-    assert sheet(play, story)[1] == start[1] + 58
+    assert sheet(play, story)[1] == before[1] + 58
     assert len(settlements(play)) == 1
 
 
-def test_a_character_the_gamemaster_does_not_name_is_not_paid(
+def test_a_character_the_gamemaster_does_not_name_is_not_paid_or_told(
     play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The GameMaster names only the Guard: it takes the whole 50, the
-    character's sheet does not move and no ``awarded`` event is written."""
+    character's sheet does not move, no ``awarded`` event is written and the
+    Writer is told nothing about Experience Points."""
     story = play.story(DiceHandling.AI_ROLLS)
     wolf = play.creature(story, hp=2)
     guard = play.creature(story, template=GUARD, hp=11, name="Guard")
     fight(play, gm, monkeypatch, story, (wolf,), (guard,))
-    start = sheet(play, story)
-    gm.append(award(ref(guard)))
+    before = sheet(play, story)
+    gm.append(award([killed(wolf)], [helper(ref(guard))]))
     delivered(play, story)
-    assert sheet(play, story) == start
+    assert sheet(play, story) == before
     assert awarded(play, story) == []
     assert shares(play) == {(None, str(guard), 50, False)}
+    assert "Experience Points" not in _request_text("writer")
 
 
 def test_a_failed_delivery_rolls_back_the_settlement_and_the_retry_settles_once(
@@ -483,13 +574,120 @@ def test_a_failed_delivery_rolls_back_the_settlement_and_the_retry_settles_once(
         return inner(self, request)
 
     monkeypatch.setattr(FakeProviderAdapter, "call", call)
-    gm.append(award(hero(story), ref(guard)))
+    claim = award([killed(wolf)], [helper(hero(story)), helper(ref(guard))])
+    gm.append(claim)
     assert play.turn(story).disposition is not PipelineDisposition.DELIVERED
     assert written(play, story) == before and awarded(play, story) == []
-    gm.append(award(hero(story), ref(guard)))
+    gm.append(claim)
     delivered(play, story)
     assert sheet(play, story) == (before[0][0] + 1, before[0][1] + 25)
     assert len(settlements(play)) == len(awarded(play, story)) == 1
+
+
+def test_a_hidden_kill_and_a_companions_kill_are_paid(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner decision: no observation or roll-visibility prerequisite, and a
+    companion's contribution counts. A thrown Dagger the GameMaster rolled
+    hidden kills one wolf; the Guard's Spear kills the other on its own turn.
+    Both pay, the Guard's kill recorded as its own ``creature_attack``."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
+    guard = play.creature(story, template=GUARD, hp=11, name="Guard")
+    start(
+        play, gm, monkeypatch, story, [hero(story), ref(guard), ref(grey), ref(black)]
+    )
+    gm.append([begin(story), thrown_dagger(play, story, grey, "hidden")])
+    delivered(play, story, "I throw my dagger.")
+    assert play.hp(grey)[1] == 0
+    gm.append(
+        [
+            *to_the_character(play, gm, story, until=guard),
+            edge("begin_turn", ref(guard)),
+            spear(guard, black),
+            edge("end_turn", ref(guard)),
+        ]
+    )
+    delivered(play, story, "The guard lunges.")
+    assert play.hp(black)[1] == 0
+    gm.append([end_encounter(story)])
+    delivered(play, story, "It is over.")
+    before = sheet(play, story)
+    gm.append(
+        award(
+            [killed(grey), killed(black)],
+            [helper(hero(story)), helper(ref(guard), "speared the black wolf")],
+        )
+    )
+    delivered(play, story)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 50)
+    [(_, _, _, _, _, _, payload)] = settlements(play)
+    deaths = {
+        d["subject_id"]: d["evidence"]["records"] for d in loaded(payload)["defeated"]
+    }
+    [hidden] = deaths[str(grey)]
+    assert (hidden["operation"], hidden["visibility"], hidden["source"]) == (
+        "weapon_attack",
+        "hidden",
+        "rpg_roll_audit",
+    )
+    [speared] = deaths[str(black)]
+    assert speared["operation"] == "creature_attack"
+    assert speared["actor"] == ref(guard)
+
+
+def test_a_neutralized_foe_pays_when_alive_and_not_when_dead(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    """A Wolf that yields alive is a defeat the GameMaster determines; one
+    named neutralized that is dead is refused (it was killed, or it died)."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
+    fight(play, gm, monkeypatch, story, (black,), (grey,))
+    why = "a defeat is not proved (a neutralized creature is dead)"
+    refused(
+        play,
+        gm,
+        story,
+        award([neutralized(grey), neutralized(black)], [helper(hero(story))]),
+        caplog,
+        why,
+    )
+    before = sheet(play, story)
+    gm.append(
+        award(
+            [neutralized(grey, "pinned, it bared its throat"), killed(black)],
+            [helper(hero(story))],
+        )
+    )
+    delivered(play, story)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 100)
+    record = loaded(settlements(play)[0].payload)
+    assert {
+        d["subject_id"]: (d["outcome"], d["rationale"]) for d in record["defeated"]
+    }[str(grey)] == ("neutralized", "pinned, it bared its throat")
+    assert paid(play)[str(grey)][1]["records"] == []
+
+
+def test_an_older_ended_encounter_is_not_abandoned_by_a_newer_one(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two fights end before any reward: the older settles while the newer
+    waits, then the newer settles."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
+    first = fight(play, gm, monkeypatch, story, (grey,))
+    second = fight(play, gm, monkeypatch, story, (black,))
+    before = sheet(play, story)
+    gm.append(award([killed(grey)], [helper(hero(story))]))
+    delivered(play, story)
+    gm.append(award([killed(black)], [helper(hero(story))]))
+    delivered(play, story)
+    assert sheet(play, story) == (before[0] + 2, before[1] + 100)
+    assert [r.encounter_id for r in settlements(play)] == [str(first), str(second)]
 
 
 # ---------------------------------------------------------------------------
@@ -497,147 +695,202 @@ def test_a_failed_delivery_rolls_back_the_settlement_and_the_retry_settles_once(
 # ---------------------------------------------------------------------------
 
 
-def test_a_kill_outside_any_encounter_and_the_one_creature_shape_are_refused(
+def test_a_kill_outside_any_encounter_and_the_retired_shapes_are_refused(
     play: Stack, gm: GM, caplog: pytest.LogCaptureFixture
 ) -> None:
     """With no encounter ended there is nothing to settle; and the earlier
-    individual reward naming one creature is no longer accepted, so it cannot
-    pay one character a whole defeat beside a helper."""
+    rewards naming one creature, or helpers alone, are no longer accepted."""
     story = play.story(DiceHandling.AI_ROLLS)
     wolf = play.creature(story, hp=2)
     melee_kill(play, gm, story, wolf)
     assert reader(play, story, wolf).experience_points == 50  # proved alone
-    refused(play, gm, story, award(hero(story)), caplog, "no ended encounter")
-    legacy = {
-        "rolls": [],
-        "experience_award": {
+    claim = award([killed(wolf)], [helper(hero(story))])
+    refused(play, gm, story, claim, caplog, "no ended encounter")
+    for legacy in (
+        {"basis": "creatures", "creature": ref(wolf), "reason": REASON},
+        {"basis": "creatures", "helpers": [hero(story)], "reason": REASON},
+        {
             "basis": "creatures",
-            "creature": ref(wolf),
+            "defeated": [ref(wolf)],
+            "helpers": [helper(hero(story))],
             "reason": REASON,
         },
-    }
-    refused(play, gm, story, legacy, caplog, None)
+    ):
+        refused(
+            play, gm, story, {"rolls": [], "experience_award": legacy}, caplog, None
+        )
 
 
-def test_helpers_must_be_distinct_combatants_of_the_encounter(
+def test_named_subjects_must_be_distinct_combatants_of_one_encounter(
     play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
 ) -> None:
     """A story creature that was not in the fight, another story's creature,
-    an unknown id and a helper named twice are refused alike."""
+    an unknown id, another story's character, and a subject named twice are
+    refused; so is a killed foe named as a helper."""
     story = play.story(DiceHandling.AI_ROLLS)
     other = play.story(DiceHandling.AI_ROLLS)
-    wolf = play.creature(story, hp=2)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
     guard = play.creature(story, template=GUARD, hp=11, name="Guard")
     bystander = play.creature(story, template=GUARD, hp=11, name="Bystander")
     theirs = play.creature(other, template=GUARD, hp=11, name="Theirs")
-    fight(play, gm, monkeypatch, story, (wolf,), (guard,))
-    start = sheet(play, story)
-    why = "helpers are not distinct combatants of the encounter"
+    fight(play, gm, monkeypatch, story, (grey, black), (guard,))
+    before = sheet(play, story)
+    wolves = [killed(grey), killed(black)]
     for helpers in (
-        (hero(story), ref(bystander)),
-        (hero(story), ref(theirs)),
-        (hero(story), ref(uuid4())),
-        (hero(story), ref(guard), ref(guard)),
-        (hero(other),),
+        [helper(hero(story)), helper(ref(bystander))],
+        [helper(hero(story)), helper(ref(theirs))],
+        [helper(hero(story)), helper(ref(uuid4()))],
+        [helper(hero(other))],
     ):
-        refused(play, gm, story, award(*helpers), caplog, why)
+        refused(play, gm, story, award(wolves, helpers), caplog, NOT_IN_ANY)
+    refused(
+        play,
+        gm,
+        story,
+        award([killed(bystander)], [helper(hero(story))]),
+        caplog,
+        NOT_IN_ANY,
+    )
+    twice = "a combatant is named twice"
+    refused(
+        play,
+        gm,
+        story,
+        award(wolves, [helper(hero(story)), helper(ref(guard)), helper(ref(guard))]),
+        caplog,
+        twice,
+    )
+    refused(play, gm, story, award(wolves, [helper(ref(grey))]), caplog, twice)
     # The wolf the character killed is a foe: naming it would pay it a share.
     foe = "a helper is a creature the character killed"
-    refused(play, gm, story, award(hero(story), ref(wolf)), caplog, foe)
-    gm.append(award(hero(story), ref(guard)))
+    refused(
+        play,
+        gm,
+        story,
+        award([killed(grey)], [helper(hero(story)), helper(ref(black))]),
+        caplog,
+        foe,
+    )
+    gm.append(award(wolves, [helper(hero(story)), helper(ref(guard))]))
     delivered(play, story)  # the same encounter still settles
-    assert sheet(play, story) == (start[0] + 1, start[1] + 25)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 50)
+
+
+def test_a_companion_is_never_a_defeated_foe(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    """The Mastiff is the character's animal companion: named killed or
+    neutralized, the claim is refused, so an ally's death earns no one
+    anything; left unnamed, it costs nothing and is kept as unnamed."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    wolf = play.creature(story, hp=2)
+    mastiff = play.creature(story, template=MASTIFF, hp=2, name="Mastiff")
+    with play.factory() as s:
+        holdings.associate(
+            s,
+            mastiff,
+            holdings.AssociationKind.ANIMAL_COMPANION,
+            holdings.Holder(holdings.HolderKind.CHARACTER, story.sheet_id),
+            now=NOW,
+        )
+        s.commit()
+    fight(play, gm, monkeypatch, story, (wolf, mastiff))
+    assert play.hp(mastiff)[1] == 0
+    why = "a defeated creature is the party's companion"
+    for outcome in (killed, neutralized):
+        claim = award([killed(wolf), outcome(mastiff)], [helper(hero(story))])
+        refused(play, gm, story, claim, caplog, why)
+    before = sheet(play, story)
+    gm.append(award([killed(wolf)], [helper(hero(story))]))
+    delivered(play, story)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 50)
+    record = loaded(settlements(play)[0].payload)
+    assert record["unnamed"] == [ref(mastiff)]
+
+
+def test_a_dead_roster_entry_earns_nothing(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    """A Wolf killed before the fight began, one that died with no delivered
+    record, and one killed after the fight ended are none of them defeats in
+    it; a dead creature whose death lies outside the fight is no helper."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    early = play.creature(story, hp=2, name="Early")
+    late = play.creature(story, hp=2, name="Late")
+    silent = play.creature(story, hp=2, name="Silent")
+    guard = play.creature(story, template=GUARD, hp=11, name="Guard")
+    melee_kill(play, gm, story, early)
+    gm.append([end(story)])
+    delivered(play, story)
+    roster = [hero(story), *(ref(c) for c in (early, late, silent, guard))]
+    start(play, gm, monkeypatch, story, roster)
+    gm.append([end_encounter(story)])
+    delivered(play, story, "They scatter.")
+    _dead(play, silent)
+    melee_kill(play, gm, story, late)
+    you = [helper(hero(story))]
+    outside = "a defeat is not proved (its death is not within the encounter)"
+    refused(play, gm, story, award([killed(early)], you), caplog, outside)
+    refused(play, gm, story, award([killed(late)], you), caplog, outside)
+    no_record = "a defeat is not proved (no delivered record of its death)"
+    refused(play, gm, story, award([killed(silent)], you), caplog, no_record)
+    dead_helper = "a helper was dead outside the encounter"
+    claim = award([neutralized(guard)], [*you, helper(ref(early))])
+    refused(play, gm, story, claim, caplog, dead_helper)
 
 
 def test_a_defeat_the_earlier_solo_reward_paid_is_not_pooled_again(
     play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
 ) -> None:
     """A wolf recorded in ``rpg_creature_rewards`` (the C16 individual
-    reward, no longer written) is left out of the pool: only the other wolf
-    pays. With nothing else defeated, there is nothing to settle."""
+    reward, no longer written) is refused if named again: only the other
+    wolf pays."""
     from afterworlds.persistence.orm.dnd5e_state import (
         RpgCreatureRewardORM,
         RpgSheetAdvancementORM,
     )
 
-    def solo_paid(story: Story_, creature: UUID) -> None:
-        event = str(uuid4())
-        with play.factory() as s:
-            s.add(
-                RpgSheetAdvancementORM(
-                    event_id=event,
-                    story_id=str(story.story_id),
-                    sheet_id=str(story.sheet_id),
-                    sequence=99,
-                    kind="awarded",
-                    sheet_revision=1,
-                    turn_id=str(uuid4()),
-                    payload={},
-                    recorded_at=NOW,
-                )
-            )
-            s.flush()
-            s.add(
-                RpgCreatureRewardORM(
-                    creature_id=str(creature),
-                    story_id=str(story.story_id),
-                    event_id=event,
-                    turn_id=str(uuid4()),
-                    experience_points=50,
-                    evidence={},
-                    recorded_at=NOW,
-                )
-            )
-            s.commit()
-
     story = play.story(DiceHandling.AI_ROLLS)
     grey = play.creature(story, hp=2, name="Grey")
     black = play.creature(story, hp=2, name="Black")
     fight(play, gm, monkeypatch, story, (grey, black))
-    solo_paid(story, grey)
-    start = sheet(play, story)
-    gm.append(award(hero(story)))
-    delivered(play, story)
-    assert sheet(play, story) == (start[0] + 1, start[1] + 50)
-    assert set(paid(play)) == {str(black)}
-
-    lone = play.story(DiceHandling.AI_ROLLS)
-    wolf = play.creature(lone, hp=2)
-    fight(play, gm, monkeypatch, lone, (wolf,))
-    solo_paid(lone, wolf)
-    why = "no defeated creature to pay for"
-    refused(play, gm, lone, award(hero(lone)), caplog, why)
-
-
-def test_a_dead_combatant_whose_defeat_is_not_proved_holds_the_settlement(
-    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
-) -> None:
-    """A second wolf dies in the encounter with no delivered attack behind
-    it (as a companion's kill would today): the settlement is refused rather
-    than settled without it, since an encounter settles once."""
-    story = play.story(DiceHandling.AI_ROLLS)
-    wolf = play.creature(story, hp=2)
-    other = play.creature(story, hp=2, name="Other")
-    fight(play, gm, monkeypatch, story, (wolf,), (other,))
+    event = str(uuid4())
     with play.factory() as s:
-        found = service.read_creature(s, other)
-        state = found.state
-        assert state.hit_points is not None and state.death_state is not None
-        service.update_creature(
-            s,
-            other,
-            state.model_copy(
-                update={
-                    "hit_points": state.hit_points.model_copy(update={"current": 0}),
-                    "death_state": state.death_state.model_copy(update={"dead": True}),
-                }
-            ),
-            expected_revision=found.revision,
-            now=NOW,
+        s.add(
+            RpgSheetAdvancementORM(
+                event_id=event,
+                story_id=str(story.story_id),
+                sheet_id=str(story.sheet_id),
+                sequence=99,
+                kind="awarded",
+                sheet_revision=1,
+                turn_id=str(uuid4()),
+                payload={},
+                recorded_at=NOW,
+            )
+        )
+        s.flush()
+        s.add(
+            RpgCreatureRewardORM(
+                creature_id=str(grey),
+                story_id=str(story.story_id),
+                event_id=event,
+                turn_id=str(uuid4()),
+                experience_points=50,
+                evidence={},
+                recorded_at=NOW,
+            )
         )
         s.commit()
-    why = "a defeated combatant's reward is not proved"
-    refused(play, gm, story, award(hero(story)), caplog, why)
+    you = [helper(hero(story))]
+    why = "a defeat is not proved (already paid)"
+    refused(play, gm, story, award([killed(grey), killed(black)], you), caplog, why)
+    before = sheet(play, story)
+    gm.append(award([killed(black)], you))
+    delivered(play, story)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 50)
+    assert set(paid(play)) == {str(black)}
 
 
 def test_a_stale_settlement_and_a_second_delivery_write_nothing(
@@ -652,13 +905,17 @@ def test_a_stale_settlement_and_a_second_delivery_write_nothing(
     wolf = play.creature(story, hp=2)
     guard = play.creature(story, template=GUARD, hp=11, name="Guard")
     fight(play, gm, monkeypatch, story, (wolf,), (guard,))
-    helpers = (("character", story.sheet_id), ("creature", guard))
+    claim = ExperienceAwardProposal.model_validate(
+        award([killed(wolf)], [helper(hero(story)), helper(ref(guard))])[
+            "experience_award"
+        ]
+    )
     with play.factory() as s:
         proof = encounter_rewards.encounter_settlement(
-            s, story.story_id, story.sheet_id, helpers, now=NOW
+            s, story.story_id, story.sheet_id, claim, now=NOW
         )
     assert (proof.pool, proof.share, proof.remainder) == (50, 25, 0)
-    start = sheet(play, story)
+    before = sheet(play, story)
 
     def pay(amount: int, settled: Any) -> None:
         with play.factory() as s:
@@ -674,13 +931,12 @@ def test_a_stale_settlement_and_a_second_delivery_write_nothing(
             )
             s.commit()
 
-    changed = encounter_rewards.EncounterSettlement(
-        proof.encounter_id, proof.rewards, proof.helpers, proof.pool + 1, proof.share
-    )
-    for amount, priced in ((25, changed), (24, proof)):
+    from dataclasses import replace
+
+    for amount, priced in ((25, replace(proof, pool=proof.pool + 1)), (24, proof)):
         with pytest.raises(StaleRevisionError, match="evidence changed"):
             pay(amount, priced)
-    assert sheet(play, story) == start and settlements(play) == []
+    assert sheet(play, story) == before and settlements(play) == []
 
     pay(25, proof)
     monkeypatch.setattr(
@@ -688,12 +944,12 @@ def test_a_stale_settlement_and_a_second_delivery_write_nothing(
     )
     with pytest.raises(StaleRevisionError, match="already settled"):
         pay(25, proof)
-    assert sheet(play, story) == (start[0] + 1, start[1] + 25)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 25)
     assert len(settlements(play)) == len(awarded(play, story)) == 1
 
 
 # ---------------------------------------------------------------------------
-# A defeat's proof (unchanged by pooling): attribution and visibility
+# A defeat's proof: any delivered death record, at any visibility
 # ---------------------------------------------------------------------------
 
 
@@ -704,13 +960,13 @@ def test_a_player_rolled_kill_is_proved_through_its_decision(
     stack: Stack,
     gm: GM,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
     choice: str,
     dead: bool,
 ) -> None:
     """``player_rolls``: the Sojourner rolls 15 to hit and 4 damage on a
     2-HP wolf and answers the knockout decision. A kill is proved once the
-    sequence is narrated (never before); a knockout is not a kill."""
+    sequence is narrated (never before); a knockout is not a kill, but the
+    creature may be named neutralized."""
     no_backend_dice(monkeypatch)
     story = stack.story(DiceHandling.PLAYER_ROLLS)
     wolf = stack.creature(story, hp=2)
@@ -722,17 +978,16 @@ def test_a_player_rolled_kill_is_proved_through_its_decision(
     assert damage is not None
     stack.roll(damage, 4)
     decide(stack, story, choice)
-    with pytest.raises(AdjudicationRefusal):
+    with pytest.raises(Unproved):
         reader(stack, story, wolf)  # ready for narration: provisional
     assert stack.resume(story).disposition is PipelineDisposition.DELIVERED
     if not dead:
-        unproved(stack, story, wolf, caplog, "not dead")
+        unproved(stack, story, wolf, "not dead")
+        assert reader(stack, story, wolf, "neutralized").experience_points == 50
         return
-    proof = reader(stack, story, wolf)
-    assert (proof.experience_points, proof.evidence["source"]) == (
-        50,
-        "action_resolution_events",
-    )
+    [death] = reader(stack, story, wolf).evidence["records"]
+    assert death["source"] == "action_resolution_events"
+    assert death["turn_ids"]
 
 
 def thrown_dagger(
@@ -759,22 +1014,43 @@ def thrown_dagger(
     }
 
 
+def spear(attacker: UUID, target: UUID) -> dict[str, Any]:
+    return {
+        "check_label": "Guard spear",
+        "subsystem_tag": "attack",
+        "visibility": "shown",
+        "operation": "creature_attack",
+        "creature_attack": {
+            "attacker": ref(attacker),
+            "entry": "Spear",
+            "target": ref(target),
+            "range": "within_reach",
+            "cover": "none",
+            "attacker_light": "bright",
+            "target_light": "bright",
+            "target_within_5_feet": True,
+            "allies_within_5_feet_of_target": [],
+        },
+    }
+
+
 @pytest.mark.parametrize("visibility", ["shown", "hidden"])
-def test_a_ranged_kill_is_proved_from_its_audit_row_unless_hidden(
-    play: Stack, gm: GM, caplog: pytest.LogCaptureFixture, visibility: str
+def test_a_ranged_kill_is_proved_from_its_audit_row_at_any_visibility(
+    play: Stack, gm: GM, visibility: str
 ) -> None:
     """A thrown Dagger kills the wolf in a Turn with no sequence; its
-    ``rpg_roll_audit`` row is the delivered record. A kill the GameMaster
-    rolled hidden was not seen by the Sojourner and proves nothing."""
+    ``rpg_roll_audit`` row is the delivered record, shown or hidden."""
     story = play.story(DiceHandling.AI_ROLLS)
     wolf = play.creature(story, hp=2)
     gm.append([begin(story), thrown_dagger(play, story, wolf, visibility)])
-    delivered(play, story, "I throw my dagger.")
+    result = delivered(play, story, "I throw my dagger.")
     assert play.hp(wolf)[1] == 0
-    if visibility == "hidden":
-        unproved(play, story, wolf, caplog, "0 delivered killing weapon attacks")
-        return
-    assert reader(play, story, wolf).evidence["source"] == "rpg_roll_audit"
+    [death] = reader(play, story, wolf).evidence["records"]
+    assert (death["source"], death["visibility"], death["turn_ids"]) == (
+        "rpg_roll_audit",
+        visibility,
+        [str(result.turn_id)],
+    )
 
 
 def test_a_player_rolled_ranged_kill_is_proved_from_its_roll_event(
@@ -791,38 +1067,22 @@ def test_a_player_rolled_ranged_kill_is_proved_from_its_roll_event(
     assert damage is not None
     stack.roll(damage, 4)
     assert stack.resume(story).disposition is PipelineDisposition.DELIVERED
-    evidence = reader(stack, story, wolf).evidence
-    assert evidence["source"] == "action_resolution_events"
+    [death] = reader(stack, story, wolf).evidence["records"]
+    assert death["source"] == "action_resolution_events"
     (kind,) = stack.rows(
         "SELECT kind FROM action_resolution_events WHERE event_id = :e",
-        e=evidence["event_id"],
+        e=death["event_id"],
     )[0]
     assert kind != "mechanical_decision", kind
 
 
-def test_a_nonfatal_or_hidden_melee_attack_proves_no_kill(
-    play: Stack, gm: GM, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_a_nonfatal_attack_proves_no_kill(play: Stack, gm: GM) -> None:
     story = play.story(DiceHandling.AI_ROLLS)
     sturdy = play.creature(story, hp=11, name="Sturdy")
     gm.append([begin(story), club_attack(play, story, sturdy)])
     delivered(play, story)
     assert play.hp(sturdy)[1] == 8
-    unproved(play, story, sturdy, caplog, "not dead")
-    # A hidden melee attack is refused before any die: its knockout decision
-    # would reveal the hit.
-    wolf = play.creature(story, hp=2)
-    gm.append(
-        [
-            end(story),
-            begin(story),
-            {**club_attack(play, story, wolf), "visibility": "hidden"},
-        ]
-    )
-    hit = play.turn(story, "I club the wolf.")
-    assert hit.disposition is PipelineDisposition.PIPELINE_ERROR
-    assert "hidden melee attack" in (hit.pipeline_error_summary or "")
-    unproved(play, story, wolf, caplog, "not dead")
+    unproved(play, story, sturdy, "not dead")
 
 
 def _dead(stack: Stack, creature: UUID) -> None:
@@ -848,19 +1108,18 @@ def _dead(stack: Stack, creature: UUID) -> None:
 @pytest.mark.parametrize(
     ("template", "reviewed", "why"),
     [
-        ("animals.wolf", False, "0 delivered killing weapon attacks"),
-        ("animals.ape", False, "template not reviewed"),
+        ("animals.wolf", False, "no delivered record of its death"),
+        ("monsters.zombies.zombie", False, "template not reviewed"),
         (
             "monsters.white_dragons.adult_white_dragon",
             True,
             "no single printed value without a lair variant",
         ),
     ],
-    ids=["dead_with_no_attack", "unreviewed_template", "lair_variant"],
+    ids=["dead_with_no_record", "unreviewed_template", "lair_variant"],
 )
 def test_a_held_or_unproven_defeat_is_not_proved(
     play: Stack,
-    caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
     template: str,
     reviewed: bool,
@@ -875,93 +1134,82 @@ def test_a_held_or_unproven_defeat_is_not_proved(
     story = play.story(DiceHandling.AI_ROLLS)
     creature = play.creature(story, template=template, hp=2, name="Beast")
     _dead(play, creature)
-    unproved(play, story, creature, caplog, why)
+    unproved(play, story, creature, why)
 
 
-def test_unknown_foreign_and_changed_proofs_are_refused(
-    play: Stack,
-    gm: GM,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+def test_unknown_foreign_changed_and_out_of_window_proofs_are_refused(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     story = play.story(DiceHandling.AI_ROLLS)
     other = play.story(DiceHandling.AI_ROLLS)
     theirs = play.creature(other, hp=2)
     melee_kill(play, gm, other, theirs)
     unreadable = "creature not readable (SubjectNotFoundError)"
-    unproved(play, story, uuid4(), caplog, unreadable)
-    unproved(play, story, theirs, caplog, unreadable)
+    unproved(play, story, uuid4(), unreadable)
+    unproved(play, story, theirs, unreadable)
     with monkeypatch.context() as m:
         m.setattr(creature_rewards, "certify_template", lambda *_a: "not-the-digest")
-        unproved(play, other, theirs, caplog, "template changed since the defeat")
+        unproved(play, other, theirs, "template changed since the defeat")
+    with play.factory() as s, pytest.raises(Unproved, match="not within"):
+        creature_reward(
+            s, other.story_id, theirs, "killed", within=lambda _t: False, now=NOW
+        )
 
 
-def test_the_roster_is_the_latest_ended_encounters_starters_and_joiners(
-    monkeypatch: pytest.MonkeyPatch,
+def test_the_roster_holds_starters_and_joiners_and_open_fights_are_not_ended(
+    play: Stack,
 ) -> None:
     """A combatant that joined mid-fight is on its encounter's roster; an
-    encounter still under way is not settled, the latest ended one is."""
-    from afterworlds.services.dnd5e_state.coordination import AppliedEdge
+    encounter still under way is not ended; ended ones come newest first,
+    with the Turns and edges that bound them."""
+    from afterworlds.persistence.orm.dnd5e_state import RpgTurnEdgeORM
 
+    story = play.story(DiceHandling.AI_ROLLS)
     a, b, c, d = uuid4(), uuid4(), uuid4(), uuid4()
     first, second = uuid4(), uuid4()
 
-    def order(*subjects: UUID) -> list[dict[str, Any]]:
-        return [{"subject": ref(s), "total": 10} for s in subjects]
+    def order(*subjects: UUID) -> dict[str, Any]:
+        return {"order": [{"subject": ref(s), "total": 10} for s in subjects]}
 
     log = [
-        AppliedEdge(
-            "start_encounter",
-            None,
-            0,
-            payload={"encounter_id": str(first), "order": order(a, b)},
-        ),
-        AppliedEdge("join", None, 1, payload={"order": order(a, b, c)}),
-        AppliedEdge("end_encounter", None, 0, payload={"encounter_id": str(first)}),
-        AppliedEdge(
-            "start_encounter",
-            None,
-            0,
-            payload={"encounter_id": str(second), "order": order(d)},
-        ),
+        ("start_encounter", "t1", {"encounter_id": str(first), **order(a, b)}),
+        ("join", "t2", order(a, b, c)),
+        ("end_encounter", "t3", {"encounter_id": str(first)}),
+        ("start_encounter", "t4", {"encounter_id": str(second), **order(d)}),
     ]
-    monkeypatch.setattr(coordination, "logged", lambda *_a: [("t", e) for e in log])
-    roster = {("creature", s) for s in (a, b, c)}
-    assert encounter_rewards.last_ended_encounter(None, uuid4()) == (  # type: ignore[arg-type]
+
+    def write(entries: list[tuple[str, str, dict[str, Any]]], at: int) -> None:
+        with play.factory() as s:
+            for i, (kind, turn, payload) in enumerate(entries, start=at):
+                s.add(
+                    RpgTurnEdgeORM(
+                        edge_id=str(uuid4()),
+                        story_id=str(story.story_id),
+                        sequence=1000 + i,
+                        turn_id=turn,
+                        kind=kind,
+                        turn_instance=0,
+                        coordination_revision=0,
+                        payload=payload,
+                        recorded_at=NOW,
+                    )
+                )
+            s.commit()
+
+    write(log, 0)
+    with play.factory() as s:
+        [only] = encounter_rewards.ended_encounters(s, story.story_id)
+    assert (only.encounter_id, only.combatants) == (
         first,
-        frozenset(roster),
+        frozenset(("creature", s) for s in (a, b, c)),
     )
-    log.append(
-        AppliedEdge("end_encounter", None, 0, payload={"encounter_id": str(second)})
-    )
-    assert encounter_rewards.last_ended_encounter(None, uuid4()) == (  # type: ignore[arg-type]
+    assert (only.start_turn_id, only.end_turn_id) == ("t1", "t3")
+    assert (only.start_sequence, only.end_sequence) == (1000, 1002)
+    write([("end_encounter", "t5", {"encounter_id": str(second)})], 4)
+    with play.factory() as s:
+        newest, oldest = encounter_rewards.ended_encounters(s, story.story_id)
+    assert (newest.encounter_id, newest.combatants) == (
         second,
         frozenset({("creature", d)}),
     )
-
-
-def test_only_the_characters_weapon_attack_is_a_kill() -> None:
-    """Attribution: a ``weapon_attack`` is always the Turn's own character's;
-    a creature's attack is ``creature_attack`` and never proves a reward."""
-    from afterworlds.models.rpg import SheetEffect
-
-    wolf = uuid4()
-    kill = [
-        SheetEffect(
-            subject_kind="creature",
-            subject_id=wolf,
-            target="death_state",
-            operation="set",
-            value_json=json.dumps({"dead": True}),
-        )
-    ]
-    target = {"kind": "creature", "subject_id": str(wolf)}
-    assert creature_rewards._killed(
-        {"operation": "weapon_attack", "target": target}, "shown", kill, wolf
-    )
-    assert not creature_rewards._killed(
-        {"operation": "creature_attack", "target": target}, "shown", kill, wolf
-    )
-    assert not creature_rewards._killed(
-        {"operation": "weapon_attack", "target": target}, "hidden", kill, wolf
-    )
+    assert oldest == only

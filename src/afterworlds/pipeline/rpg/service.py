@@ -1389,16 +1389,16 @@ class RpgAdjudicationPassService:
         ) = None,
         reward_reader: (
             Callable[
-                [UUID, UUID, tuple[encounter_rewards.Recipient, ...]],
+                [UUID, UUID, ExperienceAwardProposal],
                 encounter_rewards.EncounterSettlement,
             ]
             | None
         ) = None,
     ) -> None:
         self._adapter = adapter
-        #: Settles the story's last ended encounter among the named helpers
-        #: (story, sheet, helpers), or refuses (CRD Issue 15d, #231 policy
-        #: B). Without one a creature reward is refused.
+        #: Settles the GameMaster's encounter reward (story, sheet, claim) in
+        #: the ended encounter it proves in, or refuses (CRD Issue 15d, #231
+        #: policy B). Without one a creature reward is refused.
         self._reward_reader = reward_reader
         self._config = config or AdjudicationConfig.from_env()
         #: Reads a character or creature of a story, refusing one of another
@@ -1693,22 +1693,17 @@ class RpgAdjudicationPassService:
             built_context, session_state, sheet, dice_service, **options
         )
         award = result.experience_award
-        if award is None:
+        # A share of 0 changes nothing the Sojourner owns: nothing to say.
+        # An encounter's pool, helpers and defeats are never published
+        # (#231): only the character's own amount and total.
+        if award is None or award.amount == 0:
             return result
         total = (sheet.stored.state.experience_points or 0) + award.amount
-        shared = (
-            ""
-            if award.settlement is None
-            else (
-                f"The encounter's Experience Points are divided equally among "
-                f"the {len(award.settlement.helpers)} party members who helped. "
-            )
-        )
         view = WriterAdjudicationView(
             check_label="Experience Points",
             visibility=RollVisibility.SHOWN,
             player_facing_summary=(
-                f"{shared}The GameMaster awards the character {award.amount} "
+                f"The GameMaster awards the character {award.amount} "
                 f"Experience Points, for a total of {total}. Gaining a level is "
                 "the Sojourner's choice, made from their sheet."
             ),
@@ -3201,9 +3196,10 @@ class RpgAdjudicationPassService:
         self, story_id: UUID, sheet: TurnCharacter, claimed: dict[str, Any]
     ) -> rpg_sheet.ExperienceAward:
         """The GameMaster's encounter reward, settled by the reader from the
-        proven defeats and the named helpers (#231 policy B); any malformed
-        claim (an amount, or the earlier one-creature shape) or no reader
-        refuses in the reader's one fixed text."""
+        named defeats and helpers (#231 policy B); any malformed claim (an
+        amount, a missing rationale, or the earlier one-creature or
+        helpers-only shape) or no reader refuses in the reader's one fixed
+        text."""
         refused = AdjudicationRefusal(
             RefusalKind.UNSUPPORTED_CAPABILITY, creature_rewards.REFUSAL
         )
@@ -3213,11 +3209,7 @@ class RpgAdjudicationPassService:
             raise refused from None
         if self._reward_reader is None:
             raise refused
-        settlement = self._reward_reader(
-            story_id,
-            sheet.sheet_id,
-            tuple((h.kind, h.subject_id) for h in proposal.helpers),
-        )
+        settlement = self._reward_reader(story_id, sheet.sheet_id, proposal)
         return rpg_sheet.ExperienceAward(
             amount=rpg_sheet.character_share(settlement, sheet.sheet_id),
             reason=proposal.reason,

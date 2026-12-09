@@ -858,23 +858,26 @@ def award_experience(
     creature paid for (keyed by the creature, so a defeat pays once whatever
     Turn claims it again) and every helper's share by identity, the
     character's with its ``awarded`` event. A character outside the helpers,
-    or a share of 0, leaves the sheet as it is."""
+    or a share of 0, leaves the sheet as it is. The ``awarded`` event names
+    only the character's own amount and the settlement's id; the encounter,
+    its pool, helpers and rationale stay on the private settlement row."""
     stored, _ = _load(session, story_id, now=now)
     if stored.revision != expected_revision:
         raise StaleRevisionError(
             f"the sheet is at revision {stored.revision}, not {expected_revision}"
         )
     settlement = award.settlement
+    settlement_id = str(uuid4())
     if settlement is not None:
         proved = encounter_rewards.encounter_settlement(
-            session, story_id, stored.sheet_id, settlement.helpers, now=now
+            session, story_id, stored.sheet_id, settlement.claim, now=now
         )
         if proved != settlement or award.amount != character_share(
             proved, stored.sheet_id
         ):
             raise StaleRevisionError("the encounter settlement's evidence changed")
         if award.amount == 0:
-            _settle(session, story_id, settlement, award.reason, turn_id, None, now)
+            _settle(session, story_id, settlement, settlement_id, turn_id, None, now)
             return stored
     before = stored.state.experience_points
     if (
@@ -913,10 +916,8 @@ def award_experience(
                 {}
                 if settlement is None
                 else {
-                    "encounter_id": str(settlement.encounter_id),
-                    "pool": settlement.pool,
-                    "helpers": len(settlement.helpers),
                     "amount_from": "encounter_share",
+                    "settlement_id": settlement_id,
                 }
             ),
         },
@@ -925,7 +926,7 @@ def award_experience(
         log=RpgSheetAdvancementORM,
     )
     if settlement is not None:
-        _settle(session, story_id, settlement, award.reason, turn_id, event_id, now)
+        _settle(session, story_id, settlement, settlement_id, turn_id, event_id, now)
     return revised
 
 
@@ -940,14 +941,14 @@ def _settle(
     session: Session,
     story_id: UUID,
     settlement: encounter_rewards.EncounterSettlement,
-    reason: str,
+    settlement_id: str,
     turn_id: UUID,
     event_id: str | None,
     now: str,
 ) -> None:
-    """Write *settlement*: its row, each creature paid for, and every
-    helper's share by identity (the character's naming its *event_id*)."""
-    settlement_id = str(uuid4())
+    """Write *settlement*: its row with the private record as its payload,
+    each creature paid for, and every helper's share by identity (the
+    character's naming its *event_id*)."""
     session.add(
         RpgXpSettlementORM(
             settlement_id=settlement_id,
@@ -957,16 +958,7 @@ def _settle(
             pool=settlement.pool,
             helpers=len(settlement.helpers),
             share=settlement.share,
-            payload={
-                "reason": reason,
-                "decided": "gamemaster",
-                "remainder": settlement.remainder,
-                "creatures": [str(r.creature_id) for r in settlement.rewards],
-                "helpers": [
-                    {"kind": kind, "subject_id": str(subject)}
-                    for kind, subject in settlement.helpers
-                ],
-            },
+            payload=settlement.record,
             recorded_at=now,
         )
     )
@@ -982,7 +974,11 @@ def _settle(
                 settlement_id=settlement_id,
                 story_id=str(story_id),
                 experience_points=reward.experience_points,
-                evidence={**reward.evidence, "template": reward.template},
+                evidence={
+                    **reward.evidence,
+                    "template": reward.template,
+                    "outcome": reward.outcome,
+                },
             )
         )
     for kind, subject in settlement.helpers:

@@ -152,10 +152,11 @@ def test_a_creature_reward_without_a_proven_defeat_pays_nothing(
 ) -> None:
     """monsters.md "Experience Points": a creature's XP is its printed
     stat-block value (C16), paid only for a defeat a delivered record proves.
-    A Wolf stored dead with no attack behind it, a living one that yielded
-    (other neutralization is held), a claim with the GameMaster's amount or
-    in a field the tool does not offer: each is refused before anything is
-    written, in one fixed text naming no creature."""
+    A claim in the retired one-creature shape (a Wolf stored dead with no
+    attack behind it, or a living one that yielded), with the GameMaster's
+    amount, or in a field the tool does not offer: each is refused before
+    anything is written, in one fixed text naming no creature. The settled
+    shape is covered in ``test_creature_reward_on_published_release``."""
     story = _rpg_story(client)
     hidden = _creature(client, story, "Crypt Wolf", dead=True)
     living = _creature(client, story, "Yielded Wolf", dead=False)

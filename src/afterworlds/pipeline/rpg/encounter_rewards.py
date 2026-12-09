@@ -1,22 +1,33 @@
 """CRD Issue 15d (#231 policy B): an encounter's Experience Points, pooled and
 divided equally among the party members who helped.
 
-The GameMaster names the helpers: every party member who materially helped,
-nondamaging support included, the story's character and any stat-block
-companion alike. Code does the rest, from delivered records only:
+The GameMaster names every creature the party defeated (``killed``, or
+``neutralized`` while alive) and every party member who materially helped:
+the story's character, a companion or any other ally, support that dealt no
+damage included, each with a private rationale. Code does the rest, from
+delivered records only:
 
-* the encounter is the story's most recently *ended* one, read from its
-  logged edges (``rpg_turn_edges``: its start, joins and end), and it is
-  settled once;
-* every helper is one of its combatants (the story's character or a
-  creature), named once, and never a creature the character is recorded as
-  killing (that is a foe: it is pooled, not paid);
-* the pool is every other combatant that is dead now and not yet paid for,
-  each proved and priced by :func:`creature_rewards.creature_reward` (a kill
-  by the character's own delivered, visible weapon attack, under a reviewed
-  stat block). One that cannot be proved refuses the whole settlement rather
-  than being forfeited, since the encounter settles once;
+* the encounter is an *ended* one not yet settled, read from its logged
+  edges (``rpg_turn_edges``: its start, joins and end), whose roster holds
+  every named creature and helper and in which every defeat is proved. Any
+  such encounter may be settled, the newest first, so a later fight never
+  strands an earlier one;
+* every named subject is named once, no defeated creature is a helper, and
+  none is the party's companion (an open association with the story's
+  character or party): an ally's death earns no one anything;
+* a defeat is proved and priced by :func:`creature_rewards.creature_reward`:
+  a death delivered within the encounter's Turns (whoever caused it, however
+  the roll was shown), or the GameMaster's determination that a living
+  creature was neutralized;
+* a creature helper that is dead died within the encounter (a dead roster
+  entry earns nothing) and not to the character's own weapon (that is a
+  foe);
 * the share is the pool divided by the number of helpers, rounded down once.
+
+The settlement carries a private ``record`` of all of it (the rationales,
+the encounter's edges and window, each defeat's evidence, the combatants left
+unnamed) for later review; only the character's own share reaches the
+player.
 
 Every refusal is :data:`creature_rewards.REFUSAL`, naming no creature; the
 reason is logged for the operator only.
@@ -25,18 +36,36 @@ reason is logged for the operator only.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 from uuid import UUID
 
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from afterworlds.models.rpg import ExperienceAwardProposal
 from afterworlds.pipeline.rpg import creature_rewards
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 
 logger = logging.getLogger(__name__)
 
 Recipient = tuple[Literal["character", "creature"], UUID]
+
+
+@dataclass(frozen=True)
+class Encounter:
+    """An ended encounter, from its logged edges."""
+
+    encounter_id: UUID
+    combatants: frozenset[Recipient]
+    #: The Turns that logged its start and its end, and those edges'
+    #: per-story sequence numbers.
+    start_turn_id: str
+    end_turn_id: str
+    start_sequence: int
+    end_sequence: int
 
 
 @dataclass(frozen=True)
@@ -50,10 +79,18 @@ class EncounterSettlement:
     helpers: tuple[Recipient, ...]
     pool: int
     share: int
+    #: The GameMaster's claim, which delivery proves again.
+    claim: ExperienceAwardProposal
+    #: The private account kept for review (see the module docstring).
+    record: dict[str, Any]
 
     @property
     def remainder(self) -> int:
         return self.pool - self.share * len(self.helpers)
+
+
+class _NotHere(Exception):
+    """This encounter cannot be settled so; the message is the reason."""
 
 
 def _refuse(why: str) -> AdjudicationRefusal:
@@ -63,86 +100,259 @@ def _refuse(why: str) -> AdjudicationRefusal:
     )
 
 
-def last_ended_encounter(
-    session: Session, story_id: UUID
-) -> tuple[UUID, frozenset[Recipient]] | None:
-    """The story's most recently ended encounter and every combatant that
-    started in it or joined it, from its logged edges; ``None`` if none."""
-    from afterworlds.services.dnd5e_state.coordination import logged
+def ended_encounters(session: Session, story_id: UUID) -> list[Encounter]:
+    """The story's ended encounters, newest first, each with every combatant
+    that started in it or joined it, from its logged edges."""
+    from afterworlds.persistence.orm.dnd5e_state import RpgTurnEdgeORM
 
-    current: tuple[UUID, set[Recipient]] | None = None
-    ended: tuple[UUID, frozenset[Recipient]] | None = None
-    for _, edge in logged(session, story_id):
+    current: dict[str, Any] | None = None
+    ended: list[Encounter] = []
+    for edge in session.execute(
+        sa.select(RpgTurnEdgeORM)
+        .where(
+            RpgTurnEdgeORM.story_id == str(story_id),
+            RpgTurnEdgeORM.kind.in_(("start_encounter", "join", "end_encounter")),
+        )
+        .order_by(RpgTurnEdgeORM.sequence)
+    ).scalars():
         if edge.kind in ("start_encounter", "join"):
             assert edge.payload is not None
             if edge.kind == "start_encounter":
-                current = (UUID(edge.payload["encounter_id"]), set())
+                current = {
+                    "id": UUID(edge.payload["encounter_id"]),
+                    "combatants": set(),
+                    "turn": edge.turn_id,
+                    "sequence": edge.sequence,
+                }
             assert current is not None  # a join is logged only inside one
-            current[1].update(
+            current["combatants"].update(
                 (e["subject"]["kind"], UUID(e["subject"]["subject_id"]))
                 for e in edge.payload["order"]
             )
         elif edge.kind == "end_encounter" and current is not None:
-            ended, current = (current[0], frozenset(current[1])), None
-    return ended
+            ended.append(
+                Encounter(
+                    encounter_id=current["id"],
+                    combatants=frozenset(current["combatants"]),
+                    start_turn_id=current["turn"],
+                    end_turn_id=edge.turn_id,
+                    start_sequence=current["sequence"],
+                    end_sequence=edge.sequence,
+                )
+            )
+            current = None
+    return ended[::-1]
+
+
+def _within(session: Session, encounter: Encounter) -> Callable[[list[str]], bool]:
+    """Whether Turns lie within *encounter*: at or after the Turn that
+    started it and at or before the Turn that ended it, by the delivered
+    Turns' timestamps (the order the repository reads a story's Turns in).
+    An unknown Turn is not within it."""
+    from afterworlds.persistence.orm.node import TurnORM
+
+    def stamp(turn_id: str) -> datetime | None:
+        found = session.execute(
+            sa.select(TurnORM.timestamp).where(TurnORM.turn_id == turn_id)
+        ).scalar_one_or_none()
+        return None if found is None else datetime.fromisoformat(found)
+
+    start, end = stamp(encounter.start_turn_id), stamp(encounter.end_turn_id)
+
+    def within(turn_ids: list[str]) -> bool:
+        if start is None or end is None:
+            return False
+        stamps = [stamp(t) for t in turn_ids]
+        return bool(stamps) and all(s is not None and start <= s <= end for s in stamps)
+
+    return within
+
+
+def _companions(session: Session, story_id: UUID) -> frozenset[UUID]:
+    """The creatures with an open association to the story's character or
+    to one of its parties: the party's own."""
+    from afterworlds.persistence.orm.dnd5e_state import (
+        Dnd5eCreatureAssociationORM,
+        Dnd5eCreatureORM,
+    )
+
+    return frozenset(
+        UUID(c)
+        for (c,) in session.execute(
+            sa.select(Dnd5eCreatureAssociationORM.creature_id)
+            .join(
+                Dnd5eCreatureORM,
+                Dnd5eCreatureORM.creature_id == Dnd5eCreatureAssociationORM.creature_id,
+            )
+            .where(
+                Dnd5eCreatureORM.story_id == str(story_id),
+                Dnd5eCreatureAssociationORM.ended_at.is_(None),
+            )
+        )
+    )
+
+
+def _settled(session: Session, story_id: UUID, encounter_id: UUID) -> bool:
+    from afterworlds.persistence.orm.dnd5e_state import RpgXpSettlementORM
+
+    return (
+        session.query(RpgXpSettlementORM)
+        .filter_by(story_id=str(story_id), encounter_id=str(encounter_id))
+        .first()
+        is not None
+    )
+
+
+def _settle_in(
+    session: Session,
+    story_id: UUID,
+    sheet_id: UUID,
+    encounter: Encounter,
+    claim: ExperienceAwardProposal,
+    companions: frozenset[UUID],
+    *,
+    now: str,
+) -> EncounterSettlement:
+    """*claim* settled in *encounter*, or :class:`_NotHere`."""
+    from afterworlds.services.dnd5e_state import service
+
+    within = _within(session, encounter)
+    rewards = []
+    for defeat in sorted(claim.defeated, key=lambda d: str(d.subject_id)):
+        try:
+            rewards.append(
+                creature_rewards.creature_reward(
+                    session,
+                    story_id,
+                    defeat.subject_id,
+                    defeat.outcome,
+                    within=within,
+                    now=now,
+                )
+            )
+        except creature_rewards.Unproved as exc:
+            raise _NotHere(f"a defeat is not proved ({exc})") from None
+    helpers: list[dict[str, Any]] = []
+    for helper in sorted(claim.helpers, key=lambda h: (h.kind, str(h.subject_id))):
+        dead = False
+        if helper.kind == "creature":
+            state = service.read_creature(session, helper.subject_id).state
+            dead = state.death_state is not None and state.death_state.dead
+            if dead:
+                records = creature_rewards.death_records(
+                    session, story_id, helper.subject_id
+                )
+                if not records or not all(within(r["turn_ids"]) for r in records):
+                    raise _NotHere("a helper was dead outside the encounter")
+                if any(r["operation"] == "weapon_attack" for r in records):
+                    raise _NotHere("a helper is a creature the character killed")
+        helpers.append(
+            {
+                "kind": helper.kind,
+                "subject_id": str(helper.subject_id),
+                "contribution": helper.contribution,
+                "companion": helper.subject_id in companions,
+                "dead": dead,
+            }
+        )
+    ordered = tuple(sorted(((h.kind, h.subject_id) for h in claim.helpers), key=_key))
+    pool = sum(r.experience_points for r in rewards)
+    share = pool // len(ordered)
+    named = {(h.kind, h.subject_id) for h in claim.helpers} | {
+        (d.kind, d.subject_id) for d in claim.defeated
+    }
+    rationale = {d.subject_id: d.rationale for d in claim.defeated}
+    record = {
+        "schema": 1,
+        "decided": "gamemaster",
+        "reason": claim.reason,
+        "character_sheet_id": str(sheet_id),
+        "encounter": {
+            "encounter_id": str(encounter.encounter_id),
+            "start_turn_id": encounter.start_turn_id,
+            "end_turn_id": encounter.end_turn_id,
+            "start_edge_sequence": encounter.start_sequence,
+            "end_edge_sequence": encounter.end_sequence,
+            "roster": [
+                {"kind": k, "subject_id": str(s)}
+                for k, s in sorted(encounter.combatants, key=_key)
+            ],
+        },
+        "defeated": [
+            {
+                "kind": "creature",
+                "subject_id": str(r.creature_id),
+                "outcome": r.outcome,
+                "rationale": rationale[r.creature_id],
+                "template": r.template,
+                "experience_points": r.experience_points,
+                "evidence": r.evidence,
+            }
+            for r in rewards
+        ],
+        "helpers": helpers,
+        "unnamed": [
+            {"kind": k, "subject_id": str(s)}
+            for k, s in sorted(encounter.combatants - named, key=_key)
+        ],
+        "pool": pool,
+        "divisor": len(ordered),
+        "share": share,
+        "remainder": pool - share * len(ordered),
+    }
+    return EncounterSettlement(
+        encounter_id=encounter.encounter_id,
+        rewards=tuple(rewards),
+        helpers=ordered,
+        pool=pool,
+        share=share,
+        claim=claim,
+        record=record,
+    )
+
+
+def _key(recipient: Recipient) -> tuple[str, str]:
+    return recipient[0], str(recipient[1])
 
 
 def encounter_settlement(
     session: Session,
     story_id: UUID,
     sheet_id: UUID,
-    helpers: tuple[Recipient, ...],
+    claim: ExperienceAwardProposal,
     *,
     now: str,
 ) -> EncounterSettlement:
-    """The settlement of the story's last ended encounter among *helpers*,
-    or the fixed refusal (see the module docstring for what is proved)."""
-    from afterworlds.persistence.orm.dnd5e_state import RpgXpSettlementORM
-    from afterworlds.services.dnd5e_state import service
-
-    encounter = last_ended_encounter(session, story_id)
-    if encounter is None:
+    """*claim* settled in the newest ended, unsettled encounter of the story
+    that it proves in, or the fixed refusal (see the module docstring)."""
+    if claim.basis != "creatures":
+        raise _refuse("not an encounter reward")
+    helpers = [(h.kind, h.subject_id) for h in claim.helpers]
+    defeated = [(d.kind, d.subject_id) for d in claim.defeated]
+    named = [*helpers, *defeated]
+    if len(set(named)) != len(named):
+        raise _refuse("a combatant is named twice")
+    companions = _companions(session, story_id)
+    if any(d in companions for _, d in defeated):
+        raise _refuse("a defeated creature is the party's companion")
+    encounters = ended_encounters(session, story_id)
+    if not encounters:
         raise _refuse("no ended encounter")
-    encounter_id, combatants = encounter
-    if (
-        session.query(RpgXpSettlementORM)
-        .filter_by(story_id=str(story_id), encounter_id=str(encounter_id))
-        .first()
-        is not None
-    ):
-        raise _refuse("encounter already settled")
-    named = set(helpers)
-    if not helpers or len(named) != len(helpers) or not named <= combatants:
-        raise _refuse("helpers are not distinct combatants of the encounter")
-    if any(
-        kind == "creature"
-        and creature_rewards._defeats(session, story_id, sheet_id, h)  # noqa: SLF001
-        for kind, h in named
-    ):
-        raise _refuse("a helper is a creature the character killed")
-    rewards = []
-    for kind, creature_id in sorted(combatants - named, key=str):
-        if kind != "creature" or creature_rewards.paid(session, creature_id):
-            continue
-        state = service.read_creature(session, creature_id).state
-        if state.death_state is None or not state.death_state.dead:
-            continue  # alive: knocked out, fled or yielded (held)
+    candidates = [
+        e
+        for e in encounters
+        if set(named) <= e.combatants
+        and not _settled(session, story_id, e.encounter_id)
+    ]
+    if not candidates:
+        raise _refuse("no unsettled ended encounter has every named combatant")
+    first: str | None = None
+    for encounter in candidates:
         try:
-            rewards.append(
-                creature_rewards.creature_reward(
-                    session, story_id, sheet_id, creature_id, now=now
-                )
+            return _settle_in(
+                session, story_id, sheet_id, encounter, claim, companions, now=now
             )
-        except AdjudicationRefusal:
-            raise _refuse("a defeated combatant's reward is not proved") from None
-    if not rewards:
-        raise _refuse("no defeated creature to pay for")
-    pool = sum(r.experience_points for r in rewards)
-    ordered = tuple(sorted(named, key=lambda h: (h[0], str(h[1]))))
-    return EncounterSettlement(
-        encounter_id=encounter_id,
-        rewards=tuple(rewards),
-        helpers=ordered,
-        pool=pool,
-        share=pool // len(ordered),
-    )
+        except _NotHere as exc:
+            first = first or str(exc)
+    assert first is not None
+    raise _refuse(first)

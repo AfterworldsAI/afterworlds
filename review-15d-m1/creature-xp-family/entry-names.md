@@ -1,0 +1,175 @@
+# Trait, reaction and bonus-action names (generated)
+
+- Abduct (2): monsters.bugbears.bugbear_warrior, monsters.bugbears.bugbear_stalker
+- Aberrant Ground (1): monsters.gibbering_mouther.gibbering_mouther
+- Acid Absorption (1): monsters.clay_golem.clay_golem
+- Adhesive (Object Form Only) (1): monsters.mimic.mimic
+- Agile (2): animals.rat, animals.deer
+- Air Form (2): monsters.air_elemental.air_elemental, monsters.invisible_stalker.invisible_stalker
+- Amorphous (4): monsters.shadow.shadow, monsters.gray_ooze.gray_ooze, monsters.ochre_jelly.ochre_jelly, monsters.black_pudding.black_pudding
+- Amphibious (31): monsters.merrow.merrow, animals.archelon, monsters.chuul.chuul, animals.crab, animals.frog, animals.giant_frog, animals.giant_crab, animals.giant_toad, monsters.merfolk.merfolk_skirmisher, monsters.dragon_turtle.dragon_turtle, monsters.green_dragons.green_dragon_wyrmling, monsters.black_dragons.black_dragon_wyrmling, monsters.sea_hag.sea_hag, monsters.green_hag.green_hag, monsters.bronze_dragons.bronze_dragon_wyrmling, monsters.green_dragons.young_green_dragon, monsters.black_dragons.young_black_dragon, monsters.gold_dragons.gold_dragon_wyrmling, monsters.bronze_dragons.young_bronze_dragon, monsters.green_dragons.adult_green_dragon, monsters.aboleth.aboleth, monsters.black_dragons.adult_black_dragon, monsters.kraken.kraken, monsters.gold_dragons.young_gold_dragon, monsters.bronze_dragons.adult_bronze_dragon, monsters.green_dragons.ancient_green_dragon, monsters.black_dragons.ancient_black_dragon, monsters.gold_dragons.adult_gold_dragon, monsters.bronze_dragons.ancient_bronze_dragon, monsters.storm_giant.storm_giant, monsters.gold_dragons.ancient_gold_dragon
+- Aquatic Charge (1): monsters.sahuagin.sahuagin_warrior
+- Aura of Authority (1): monsters.hobgoblins.hobgoblin_captain
+- Aversion to Fire (1): monsters.flesh_golem.flesh_golem
+- Barbed Hide (1): monsters.barbed_devil.barbed_devil
+- Beast of Burden (1): animals.mule
+- Berserk (2): monsters.flesh_golem.flesh_golem, monsters.clay_golem.clay_golem
+- Blood Frenzy (1): monsters.sahuagin.sahuagin_warrior
+- Bloodied Frenzy (1): monsters.berserker.berserker
+- Bloodied Fury (2): animals.boar, animals.giant_boar
+- Blurred Form (1): monsters.mephits.steam_mephit
+- Bound (1): monsters.shield_guardian.shield_guardian
+- Bubble Dash (1): animals.giant_seahorse
+- Burst of Ingenuity (2/Day) (1): monsters.sphinxes.sphinx_of_wonder
+- Captain's Charm (1): monsters.pirates.pirate_captain
+- Celestial Restoration (1): monsters.guardian_naga.guardian_naga
+- Charge (2): monsters.troll.troll, monsters.xorn.xorn
+- Charm (Recharge 5–6) (1): monsters.vampires.vampire
+- Compression (1): animals.octopus
+- Confer Fire Resistance (1): monsters.nightmare.nightmare
+- Consume Life (1): monsters.will_o_wisp.will_o_wisp
+- Corrosive Form (2): monsters.gray_ooze.gray_ooze, monsters.black_pudding.black_pudding
+- Coven Magic (3): monsters.sea_hag.sea_hag, monsters.green_hag.green_hag, monsters.night_hag.night_hag
+- Cunning Action (2): monsters.assassin.assassin, monsters.spy.spy
+- Death Burst (5): monsters.mephits.dust_mephit, monsters.mephits.magma_mephit, monsters.magmin.magmin, monsters.mephits.steam_mephit, monsters.mephits.ice_mephit
+- Death Throes (1): monsters.balor.balor
+- Deathless Agility (2): monsters.vampires.vampire_spawn, monsters.vampires.vampire_familiar
+- Deflect Missile (Recharge 5–6) (1): monsters.stone_giant.stone_giant
+- Demonic Restoration (5): monsters.hezrou.hezrou, monsters.marilith.marilith, monsters.vrock.vrock, monsters.nalfeshnee.nalfeshnee, monsters.glabrezu.glabrezu
+- Diabolical Restoration (7): monsters.chain_devil.chain_devil, monsters.barbed_devil.barbed_devil, monsters.bone_devil.bone_devil, monsters.pit_fiend.pit_fiend, monsters.horned_devil.horned_devil, monsters.erinyes.erinyes, monsters.ice_devil.ice_devil
+- Divine Aid (1/Day) (1): monsters.priests.priest_acolyte
+- Divine Aid (2/Day) (3): monsters.planetar.planetar, monsters.couatl.couatl, monsters.deva.deva
+- Divine Aid (3/Day) (2): monsters.priests.priest, monsters.solar.solar
+- Divine Awareness (2): monsters.solar.solar, monsters.planetar.planetar
+- Draconic Origin (1): monsters.half_dragon.half_dragon
+- Earth Glide (2): monsters.earth_elemental.earth_elemental, monsters.xorn.xorn
+- Eldritch Restoration (1): monsters.aboleth.aboleth
+- Elemental Restoration (2): monsters.djinni.djinni, monsters.efreeti.efreeti
+- Ephemeral (1): monsters.will_o_wisp.will_o_wisp
+- Ethereal Jaunt (1): monsters.phase_spider.phase_spider
+- Ethereal Sight (2): monsters.phase_spider.phase_spider, monsters.ghost.ghost
+- Evasion (1): monsters.assassin.assassin
+- Exalted Restoration (3): monsters.solar.solar, monsters.planetar.planetar, monsters.deva.deva
+- Fear Aura (1): monsters.pit_fiend.pit_fiend
+- Fiendish Restoration (2): monsters.rakshasa.rakshasa, monsters.spirit_naga.spirit_naga
+- Fire Absorption (1): monsters.iron_golem.iron_golem
+- Fire Aura (4): monsters.fire_elemental.fire_elemental, monsters.azer.azer_sentinel, monsters.salamander.salamander, monsters.balor.balor
+- Fire Form (1): monsters.fire_elemental.fire_elemental
+- Flyby (7): monsters.hippogriff.hippogriff, animals.owl, monsters.gargoyle.gargoyle, animals.pteranodon, animals.flying_snake, animals.giant_wasp, animals.giant_owl
+- Forbiddance (2): monsters.vampires.vampire_spawn, monsters.vampires.vampire
+- Freeze (1): monsters.water_elemental.water_elemental
+- Gibbering (1): monsters.gibbering_mouther.gibbering_mouther
+- Greater Magic Resistance (1): monsters.rakshasa.rakshasa
+- Hasten (Recharge 5–6) (1): monsters.clay_golem.clay_golem
+- Heat Aura (1): monsters.remorhaz.remorhaz
+- Hellish Restoration (1): monsters.lemure.lemure
+- Hold Breath (6): animals.killer_whale, animals.giant_crocodile, monsters.hydra.hydra, animals.hippopotamus, animals.crocodile, animals.plesiosaurus
+- Horror Nimbus (Recharge 5–6) (1): monsters.nalfeshnee.nalfeshnee
+- Ice Walk (4): monsters.white_dragons.white_dragon_wyrmling, monsters.white_dragons.young_white_dragon, monsters.white_dragons.adult_white_dragon, monsters.white_dragons.ancient_white_dragon
+- Ignited Illumination (1): monsters.magmin.magmin
+- Illumination (5): monsters.fire_elemental.fire_elemental, animals.giant_fire_beetle, monsters.azer.azer_sentinel, monsters.will_o_wisp.will_o_wisp, monsters.nightmare.nightmare
+- Immutable Form (4): monsters.flesh_golem.flesh_golem, monsters.clay_golem.clay_golem, monsters.stone_golem.stone_golem, monsters.iron_golem.iron_golem
+- Incorporeal Movement (4): monsters.will_o_wisp.will_o_wisp, monsters.specter.specter, monsters.wraith.wraith, monsters.ghost.ghost
+- Incubus Form (1): monsters.succubus.succubus
+- Ink Cloud (1/Day) (2): animals.octopus, animals.giant_octopus
+- Inscrutable (2): monsters.sphinxes.sphinx_of_valor, monsters.sphinxes.sphinx_of_lore
+- Invisibility (2): monsters.invisible_stalker.invisible_stalker, monsters.oni.oni
+- Iron Scent (1): monsters.rust_monster.rust_monster
+- Jumper (1): animals.cat
+- Leap (5): animals.giant_ape, monsters.bulette.bulette, monsters.hezrou.hezrou, monsters.half_dragon.half_dragon, monsters.lamia.lamia
+- Legendary Resistance (3/Day) (2): monsters.unicorn.unicorn, monsters.balor.balor
+- Legendary Resistance (3/Day, or 4/Day in Lair) (15): monsters.white_dragons.adult_white_dragon, monsters.mummies.mummy_lord, monsters.brass_dragons.adult_brass_dragon, monsters.sphinxes.sphinx_of_valor, monsters.sphinxes.sphinx_of_lore, monsters.copper_dragons.adult_copper_dragon, monsters.green_dragons.adult_green_dragon, monsters.aboleth.aboleth, monsters.black_dragons.adult_black_dragon, monsters.bronze_dragons.adult_bronze_dragon, monsters.blue_dragons.adult_blue_dragon, monsters.silver_dragons.adult_silver_dragon, monsters.red_dragons.adult_red_dragon, monsters.gold_dragons.adult_gold_dragon, monsters.vampires.vampire
+- Legendary Resistance (4/Day) (2): monsters.solar.solar, monsters.pit_fiend.pit_fiend
+- Legendary Resistance (4/Day, or 5/Day in Lair) (12): monsters.lich.lich, monsters.white_dragons.ancient_white_dragon, monsters.kraken.kraken, monsters.brass_dragons.ancient_brass_dragon, monsters.copper_dragons.ancient_copper_dragon, monsters.green_dragons.ancient_green_dragon, monsters.black_dragons.ancient_black_dragon, monsters.bronze_dragons.ancient_bronze_dragon, monsters.blue_dragons.ancient_blue_dragon, monsters.silver_dragons.ancient_silver_dragon, monsters.red_dragons.ancient_red_dragon, monsters.gold_dragons.ancient_gold_dragon
+- Legendary Resistance (6/Day) (1): monsters.tarrasque.tarrasque
+- Light Sensitivity (1): monsters.cloaker.cloaker
+- Lightning Absorption (2): monsters.shambling_mound.shambling_mound, monsters.flesh_golem.flesh_golem
+- Limited Amphibiousness (1): monsters.sahuagin.sahuagin_warrior
+- Loathsome Limbs (4/Day) (1): monsters.troll.troll
+- Magic Resistance (34): monsters.flesh_golem.flesh_golem, monsters.clay_golem.clay_golem, monsters.stone_golem.stone_golem, monsters.iron_golem.iron_golem, monsters.quasit.quasit, monsters.pseudodragon.pseudodragon, monsters.sphinxes.sphinx_of_wonder, monsters.hezrou.hezrou, monsters.marilith.marilith, monsters.solar.solar, monsters.planetar.planetar, monsters.satyr.satyr, monsters.imp.imp, monsters.chain_devil.chain_devil, monsters.vrock.vrock, monsters.mages.archmage, monsters.unicorn.unicorn, monsters.night_hag.night_hag, monsters.mummies.mummy_lord, monsters.bearded_devil.bearded_devil, monsters.dryad.dryad, monsters.barbed_devil.barbed_devil, monsters.djinni.djinni, monsters.balor.balor, monsters.nalfeshnee.nalfeshnee, monsters.bone_devil.bone_devil, monsters.glabrezu.glabrezu, monsters.pit_fiend.pit_fiend, monsters.horned_devil.horned_devil, monsters.erinyes.erinyes, monsters.efreeti.efreeti, monsters.tarrasque.tarrasque, monsters.ice_devil.ice_devil, monsters.deva.deva
+- Magic Rope (1): monsters.erinyes.erinyes
+- Magic of the Spider Queen (Recharge 5–6) (1): monsters.drider.drider
+- Mimicry (2): animals.raven, monsters.green_hag.green_hag
+- Misty Escape (1): monsters.vampires.vampire
+- Misty Step (1): monsters.cloud_giant.cloud_giant
+- Misty Step (3/Day) (2): monsters.mages.mage, monsters.mages.archmage
+- Moan (1): monsters.cloaker.cloaker
+- Mucus Cloud (1): monsters.aboleth.aboleth
+- Multiple Heads (1): monsters.hydra.hydra
+- Nightmare (Recharge 6) (1): monsters.incubus.incubus
+- Nimble Escape (6): monsters.goblins.goblin_minion, monsters.goblins.goblin_warrior, animals.tiger, animals.saber_toothed_tiger, animals.panther, monsters.goblins.goblin_boss
+- Ooze Cube (1): monsters.gelatinous_cube.gelatinous_cube
+- Pack Tactics (18): monsters.kobold.kobold_warrior, monsters.warriors.warrior_infantry, animals.lion, monsters.winter_wolf.winter_wolf, monsters.hobgoblins.hobgoblin_warrior, animals.baboon, animals.wolf, monsters.hell_hound.hell_hound, animals.dire_wolf, animals.giant_vulture, animals.giant_rat, animals.vulture, animals.reef_shark, animals.blood_hawk, animals.hyena, monsters.werewolf.werewolf, monsters.toughs.tough, monsters.toughs.tough_boss
+- Parry (7): monsters.warriors.veteran_warrior, monsters.marilith.marilith, monsters.bandits.bandit_captain, monsters.knight.knight, monsters.gladiator.gladiator, monsters.noble.noble, monsters.erinyes.erinyes
+- Petrifying Gaze (Recharge 4–6) (1): monsters.basilisk.basilisk
+- Phantasms (Recharge after a Short or Long Rest) (1): monsters.cloaker.cloaker
+- Probing Telepathy (1): monsters.aboleth.aboleth
+- Protection (1): monsters.shield_guardian.shield_guardian
+- Protective Magic (1): monsters.lich.lich
+- Protective Magic (3/Day) (2): monsters.mages.mage, monsters.mages.archmage
+- Prowl (Tiger or Hybrid Form Only) (1): monsters.weretiger.weretiger
+- Pursuit (1): monsters.nalfeshnee.nalfeshnee
+- Quick Grapple (1): monsters.bugbears.bugbear_stalker
+- Rampage (1/Day) (2): monsters.gnoll.gnoll_warrior, animals.giant_hyena
+- Reactive (1): monsters.marilith.marilith
+- Reactive Heads (1): monsters.hydra.hydra
+- Redirect Attack (1): monsters.goblins.goblin_boss
+- Reel (1): monsters.ettercap.ettercap
+- Reflective Carapace (1): monsters.tarrasque.tarrasque
+- Reflexive Antennae (1): monsters.rust_monster.rust_monster
+- Regeneration (4): monsters.troll.troll, monsters.shield_guardian.shield_guardian, monsters.troll.troll_limb, monsters.oni.oni
+- Riposte (1): monsters.pirates.pirate_captain
+- Running Leap (2): animals.lion, animals.saber_toothed_tiger
+- Running Water (2): monsters.vampires.vampire_spawn, monsters.vampires.vampire
+- Sense Magic (1): monsters.chuul.chuul
+- Shadow Stealth (1): monsters.shadow.shadow
+- Shape-Shift (10): monsters.wererat.wererat, monsters.wereboar.wereboar, monsters.mimic.mimic, monsters.werewolf.werewolf, monsters.weretiger.weretiger, monsters.werebear.werebear, monsters.doppelganger.doppelganger, monsters.night_hag.night_hag, monsters.succubus.succubus, monsters.vampires.vampire
+- Shark Telepathy (1): monsters.sahuagin.sahuagin_warrior
+- Shielded Mind (1): monsters.couatl.couatl
+- Shriek (1): monsters.fungi.shrieker_fungus
+- Siege Monster (4): monsters.earth_elemental.earth_elemental, monsters.treant.treant, monsters.kraken.kraken, monsters.tarrasque.tarrasque
+- Slow (Recharge 5–6) (1): monsters.stone_golem.stone_golem
+- Soul Bag (1): monsters.night_hag.night_hag
+- Speak with Beasts and Plants (1): monsters.dryad.dryad
+- Spell Storing (1): monsters.shield_guardian.shield_guardian
+- Spider Climb (14): monsters.ettercap.ettercap, monsters.phase_spider.phase_spider, monsters.roper.roper, animals.giant_spider, animals.giant_wolf_spider, animals.giant_lizard, animals.spider, animals.lizard, monsters.ochre_jelly.ochre_jelly, animals.swarm_of_insects, monsters.black_pudding.black_pudding, monsters.vampires.vampire_spawn, monsters.drider.drider, monsters.vampires.vampire
+- Spirit Jar (1): monsters.lich.lich
+- Spiritual Weapon (2/Day) (1): monsters.cultists.cultist_fanatic
+- Split (2): monsters.ochre_jelly.ochre_jelly, monsters.black_pudding.black_pudding
+- Stake to the Heart (2): monsters.vampires.vampire_spawn, monsters.vampires.vampire
+- Standing Leap (3): animals.frog, animals.giant_frog, animals.giant_toad
+- Stench (2): monsters.ghast.ghast, monsters.hezrou.hezrou
+- Succubus Form (1): monsters.incubus.incubus
+- Sunlight (2): monsters.vampires.vampire_spawn, monsters.vampires.vampire
+- Sunlight Sensitivity (5): monsters.kobold.kobold_warrior, monsters.specter.specter, monsters.drider.drider, monsters.wight.wight, monsters.wraith.wraith
+- Sunlight Weakness (1): monsters.shadow.shadow
+- Swallow (4): monsters.purple_worm.purple_worm, monsters.remorhaz.remorhaz, monsters.behir.behir, monsters.tarrasque.tarrasque
+- Swarm (7): animals.swarm_of_ravens, animals.swarm_of_bats, monsters.crawling_claw.swarm_of_crawling_claws, animals.swarm_of_piranhas, animals.swarm_of_rats, animals.swarm_of_venomous_snakes, animals.swarm_of_insects
+- Swoop (Recharge 5–6) (1): monsters.roc.roc
+- Telepathic Bond (1): monsters.homunculus.homunculus
+- Teleport (1): monsters.balor.balor
+- Teleport (Recharge 4–6) (1): monsters.blink_dog.blink_dog
+- Teleport (Recharge 5–6) (1): monsters.marilith.marilith
+- Training (1): monsters.commoner.commoner
+- Trample (3): animals.elephant, animals.mammoth, monsters.gorgon.gorgon
+- Trampling Charge (Recharge 5–6) (1): monsters.centaur.centaur_trooper
+- Transparent (1): monsters.gelatinous_cube.gelatinous_cube
+- Treasure Sense (1): monsters.xorn.xorn
+- Tree Stride (1): monsters.dryad.dryad
+- Troll Spawn (1): monsters.troll.troll_limb
+- Tunneler (2): monsters.ankheg.ankheg, monsters.purple_worm.purple_worm
+- Undead Fortitude (2): monsters.zombies.zombie, monsters.zombies.ogre_zombie
+- Undead Restoration (1): monsters.mummies.mummy_lord
+- Unicorn's Blessing (3/Day) (1): monsters.unicorn.unicorn
+- Unnerving Gaze (1): monsters.chain_devil.chain_devil
+- Vampire Weakness (2): monsters.vampires.vampire_spawn, monsters.vampires.vampire
+- Vampiric Connection (1): monsters.vampires.vampire_familiar
+- Vanish (1): monsters.will_o_wisp.will_o_wisp
+- Vile Appearance (1): monsters.sea_hag.sea_hag
+- War Cry (Recharge 5–6) (1): monsters.frost_giant.frost_giant
+- Water Breathing (9): animals.octopus, animals.giant_octopus, animals.reef_shark, animals.hunter_shark, animals.giant_seahorse, animals.giant_shark, animals.seahorse, animals.piranha, animals.swarm_of_piranhas
+- Water Form (1): monsters.water_elemental.water_elemental
+- Water Susceptibility (1): monsters.fire_elemental.fire_elemental
+- Web Walker (5): monsters.ettercap.ettercap, monsters.phase_spider.phase_spider, animals.giant_spider, animals.spider, monsters.drider.drider
+- Whirlwind of Sand (1): monsters.mummies.mummy_lord
+- Wishes (2): monsters.djinni.djinni, monsters.efreeti.efreeti

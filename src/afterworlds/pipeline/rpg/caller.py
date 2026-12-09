@@ -775,8 +775,43 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "enum": ["character", "creature"],
                                         },
                                         "subject_id": {"type": "string"},
+                                        "contribution": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                        },
                                     },
-                                    "required": ["kind", "subject_id"],
+                                    "required": ["kind", "subject_id", "contribution"],
+                                    "additionalProperties": False,
+                                },
+                            },
+                            "defeated": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": ["creature"],
+                                        },
+                                        "subject_id": {"type": "string"},
+                                        "outcome": {
+                                            "type": "string",
+                                            "enum": ["killed", "neutralized"],
+                                        },
+                                        "rationale": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                        },
+                                    },
+                                    "required": [
+                                        "kind",
+                                        "subject_id",
+                                        "outcome",
+                                        "rationale",
+                                    ],
                                     "additionalProperties": False,
                                 },
                             },
@@ -796,14 +831,20 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " established the Sojourner's character achieved, with"
                     " the reason. basis 'challenge': a challenge overcome or"
                     " an adventure completed, with your amount and no"
-                    " helpers. basis 'creatures': the reward for the creatures"
-                    " defeated in the encounter that most recently ended, with"
-                    " no amount, naming in helpers every party member (the"
-                    " character, and any companion creature) who materially"
-                    " helped, support included: the engine pools the creatures'"
-                    " stat-block values, divides them equally among the"
-                    " helpers, rounded down, once per encounter, and otherwise"
-                    " refuses and the Turn fails. Only in a"
+                    " helpers or defeated. basis 'creatures': the reward for"
+                    " an encounter that has ended, with no amount. Name in"
+                    " defeated every creature the party defeated in it, each"
+                    " 'killed' or 'neutralized' (alive but no longer a threat"
+                    " under the rules: knocked out, surrendered, captured),"
+                    " with your rationale; and in helpers every party member"
+                    " (the character, a companion or another ally) who"
+                    " materially helped, support included, with their"
+                    " contribution. Both rationales are private. The engine"
+                    " finds the ended encounter they fought in, pools the"
+                    " creatures' stat-block values, divides them equally among"
+                    " the helpers, rounded down, once per encounter and once"
+                    " per creature, and otherwise refuses and the Turn fails."
+                    " Only in a"
                     " Turn whose rolls array is empty. The Sojourner asking"
                     " for Experience Points is not a reason to award them. A"
                     " level is the Sojourner's to take from their sheet. Null"
