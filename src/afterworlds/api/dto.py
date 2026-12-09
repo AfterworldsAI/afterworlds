@@ -789,10 +789,52 @@ class RpgSheetRepairProposalDTO(BaseModel):
     #: and sends the correction to the GameMaster, who verifies the reduction
     #: in the story's next turn. ``current_to`` is then ``current_from``.
     held: bool = False
-    #: Proficiencies and training the sheet's own sources determine, put
-    #: right by the same repair (a lost source restored, a missing fixed
-    #: grant added). Never a choice.
+    #: Proficiencies and training put right by the same repair: what the
+    #: sheet's own sources determine (a lost source restored, a missing fixed
+    #: grant added), and the player's named picks and removals.
     grants: list[str] = Field(default_factory=list)
+    #: A pick another source already gives: legal, both kept, counted once.
+    #: Shown before confirming; the player may keep it or pick another.
+    warnings: list[str] = Field(default_factory=list)
+    schema_version: Literal[1] = 1
+
+
+class RpgGrantOptionDTO(BaseModel):
+    """One legal pick. ``key`` names it in a repair request."""
+
+    model_config = {"extra": "forbid"}
+
+    key: str
+    label: str
+    #: Another source already gives this value (legal; counted once).
+    overlap: str | None = None
+    schema_version: Literal[1] = 1
+
+
+class RpgGrantChoiceDTO(BaseModel):
+    """A choice not fully made: its source, picks left, and legal picks."""
+
+    model_config = {"extra": "forbid"}
+
+    source: str
+    kind: str
+    remaining: int
+    options: list[RpgGrantOptionDTO]
+    schema_version: Literal[1] = 1
+
+
+class RpgGrantFindingDTO(BaseModel):
+    """A recorded grant no held source entitles. ``key`` names it in a
+    repair request's removals, when ``removable``."""
+
+    model_config = {"extra": "forbid"}
+
+    key: str
+    label: str
+    problem: str
+    #: What would establish it as held; the sheet records none of it.
+    evidence: str
+    removable: bool
     schema_version: Literal[1] = 1
 
 
@@ -864,6 +906,12 @@ class RpgSheetViewDTO(BaseModel):
     #: Empty when the recorded proficiencies and training are the ones the
     #: character's sources state. They do not block a level.
     grant_problems: list[RpgSheetProblemDTO] = Field(default_factory=list)
+    #: Choices still to make, with their legal picks.
+    grant_choices: list[RpgGrantChoiceDTO] = Field(default_factory=list)
+    #: Recorded grants no held source entitles, and what would establish each.
+    grant_findings: list[RpgGrantFindingDTO] = Field(default_factory=list)
+    #: Recorded picks another source also gives: legal, counted once.
+    grant_overlaps: list[str] = Field(default_factory=list)
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a
@@ -902,8 +950,10 @@ class RpgHitPointEvidenceDTO(BaseModel):
 
 class RpgSheetRepairRequest(BaseModel):
     """Evidence for the levels that record none (one entry per level, in
-    order), against the reviewed revision. Nothing else is accepted: the
-    maximum is computed by the server. ``confirm`` false previews."""
+    order), and the picks and removals the player names by the keys the
+    view offered, against the reviewed revision. The maximum is computed by
+    the server; a key it did not offer is refused. ``confirm`` false
+    previews."""
 
     model_config = {"extra": "forbid"}
 
@@ -911,6 +961,8 @@ class RpgSheetRepairRequest(BaseModel):
     hit_point_evidence: list[RpgHitPointEvidenceDTO] | None = Field(
         default=None, max_length=20
     )
+    choose: list[str] = Field(default_factory=list, max_length=40)
+    remove: list[str] = Field(default_factory=list, max_length=40)
     confirm: StrictBool
     schema_version: Literal[1] = 1
 

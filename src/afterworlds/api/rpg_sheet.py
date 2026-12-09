@@ -21,6 +21,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from afterworlds.api.dto import (
     RpgDieRequestDTO,
+    RpgGrantChoiceDTO,
+    RpgGrantFindingDTO,
+    RpgGrantOptionDTO,
     RpgHitPointAskDTO,
     RpgLevelGainDTO,
     RpgLevelOfferDTO,
@@ -33,6 +36,7 @@ from afterworlds.api.dto import (
 from afterworlds.api.errors import ApiErrorCode, ApiErrorResponse
 from afterworlds.api.rpg_setup import now, require_rpg_story
 from afterworlds.models.dnd5e_state import HitPointGain
+from afterworlds.pipeline.rpg import proficiency_legality as pl
 from afterworlds.pipeline.rpg.dice import DiceService, SystemRandomDiceService
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state.errors import (
@@ -101,6 +105,36 @@ def _view(
             RpgSheetProblemDTO(code=f.code.value, path=f.path, detail=f.detail)
             for f in review.grant_problems
         ],
+        grant_choices=[
+            RpgGrantChoiceDTO(
+                source=f"{c.source.record_key}/{c.source.component_key or '-'}",
+                kind=c.kind,
+                remaining=c.remaining,
+                options=[
+                    RpgGrantOptionDTO(
+                        key=pl.grant_key(o.grant),
+                        label=pl.describe(o.grant),
+                        overlap=o.overlap,
+                    )
+                    for o in c.options
+                ],
+            )
+            for c in review.choices
+        ],
+        grant_findings=[
+            RpgGrantFindingDTO(
+                key=pl.grant_key(f.grant),
+                label=(
+                    f"{pl.describe(f.grant)} from {f.grant.source.record_key}/"
+                    f"{f.grant.source.component_key or '-'}"
+                ),
+                problem=f.problem,
+                evidence=f.evidence,
+                removable=f.removable,
+            )
+            for f in review.findings
+        ],
+        grant_overlaps=list(review.overlaps),
         asks=[RpgHitPointAskDTO(**vars(a)) for a in review.asks],
         proposal=(
             None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))
@@ -166,6 +200,8 @@ def run_sheet_repair(
                 expected_revision=body.expected_sheet_revision,
                 confirm=body.confirm,
                 now=now(),
+                choose=tuple(body.choose),
+                remove=tuple(body.remove),
             )
             review = rpg_sheet.review(session, story_id, now=now())
         except StateServiceError as exc:
@@ -176,6 +212,8 @@ def run_sheet_repair(
             raise
         session.commit()
         if body.confirm:
+            # The proposal names every grant added, re-sourced or removed
+            # (value and source), so a removal is never silent.
             # The 2b store keeps no before-image of a revised sheet. A held
             # correction changes none and is in ``rpg_sheet_corrections``.
             logger.info(

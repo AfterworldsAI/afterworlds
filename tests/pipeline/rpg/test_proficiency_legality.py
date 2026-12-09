@@ -38,7 +38,7 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
 from afterworlds.pipeline.rpg import advancement, grants
 from afterworlds.pipeline.rpg import proficiency_legality as pl
-from afterworlds.services.dnd5e_state.errors import FailureCode
+from afterworlds.services.dnd5e_state.errors import FailureCode, InvalidStateError
 from tests.services.dnd5e_state.builders import (
     CLASSES,
     complete_character,
@@ -475,6 +475,39 @@ def test_genuinely_illegal_choices_are_still_refused() -> None:
     assert owed.code is FailureCode.MISSING_STATE and "choose 1 more" in owed.detail
     both = _multiclass("classes.fighter", "classes.paladin", DieSize.D10)
     assert pl.grant_failures(index, both) == () and pl.overlap_notes(index, both) == ()
+
+
+def test_a_pick_repeating_a_held_proficiency_is_legal_and_counted_once() -> None:
+    """Sage gives Arcana; the Wizard's list offers it again. Owner option A
+    (issue-15d-srd-playability.md, "Overlapping proficiencies"): the pick is
+    legal, both grants are kept with their sources, the overlap is a warning
+    and not a failure, and the proficiency counts once."""
+    index = real_index()
+    core = GrantSource(record_key="classes.wizard", component_key="core_traits")
+    picks = [g for g in _wizard().skill_proficiencies or () if g.source == core]
+    state = _without(_wizard(), "skill_proficiencies", lambda g: g != picks[0])
+    state = pl.with_grants(
+        state, (SkillGrant(skill=Skill.ARCANA, expertise=False, source=core),)
+    )
+    assert pl.grant_failures(index, state) == ()
+    ((pick, other),) = pl.report(index, state).overlaps
+    warning = pl.overlap(pick, other)
+    assert "character_origins.sage/skill_proficiencies already gives" in warning
+    assert "counts once" in warning
+    assert grants.skill_proficiency(index, state, Skill.ARCANA) == (1, None)
+
+
+def test_a_grant_the_binding_cannot_judge_is_not_offered_for_removal() -> None:
+    """Tool Expertise has no typed authority: listed with the evidence that
+    would settle it, and not removable (it is unjudged, not shown invalid)."""
+    index = real_index()
+    tool = (_wizard().tool_proficiencies or ())[0]
+    state = pl.with_grants(_wizard(), (tool.model_copy(update={"expertise": True}),))
+    (finding,) = pl.findings(index, state)
+    assert finding.removable is False
+    assert "typed authority" in finding.evidence
+    with pytest.raises(InvalidStateError):
+        pl.edited(index, state, (), (pl.grant_key(finding.grant),))
 
 
 def _multiclass(first: str, then: str, die: DieSize) -> Dnd5eCharacterState:

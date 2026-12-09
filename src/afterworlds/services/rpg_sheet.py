@@ -11,9 +11,12 @@ its revision stand. Callers own the transaction.
 The player's surface (``api/routes/rpg_sheet.py``) is :func:`review` and
 :func:`repair`. A repair takes only the evidence a sheet does not record yet;
 the maximum is computed here. Besides the Hit Points, only proficiencies and
-training the sheet's own sources determine can change through it (a lost
-source restored, a missing fixed grant added); a choice is never made for
-the player. :func:`revise_character` replaces a whole state and stays
+training change through it: what the sheet's own sources determine (a lost
+source restored, a missing fixed grant added), a pick the player names from
+the legal picks of a choice not fully made, and a grant no held source
+entitles that the player names for removal. Nothing is chosen or removed
+for the player. With no Hit Point evidence recorded or offered, a repair
+changes grants only. :func:`revise_character` replaces a whole state and stays
 internal: it judges Hit Points, and lets no revision add a proficiency or
 training failure the sheet did not carry, so it is never handed a player's
 sheet. A repair also puts right what the sheet's sources determine about its
@@ -195,10 +198,14 @@ class RepairProposal:
     #: correction and changes nothing. ``current_to`` is then
     #: ``current_from``; what becomes of the character is not known yet.
     held: bool = False
-    #: Proficiencies and training put right from the sheet's own sources: a
-    #: lost source restored, a missing fixed grant added (never with a held
-    #: correction, which writes no field).
+    #: Proficiencies and training put right: from the sheet's own sources (a
+    #: lost source restored, a missing fixed grant added), and the player's
+    #: own picks and named removals. Never with a held correction, which
+    #: writes no field.
     grants: tuple[str, ...] = ()
+    #: A pick another source already gives (Owner option A): legal, both
+    #: kept, counted once. Shown before the player confirms.
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -328,6 +335,13 @@ class SheetReview:
     #: sheet's sources state (``proficiency_legality``); empty when they are.
     #: They do not block a level: a sheet is never refused for what it was.
     grant_problems: tuple[StateFailure, ...] = ()
+    #: After the repair the sources determine: the choices still to make,
+    #: with their legal picks, and the recorded grants no held source
+    #: entitles, with the evidence that would establish each.
+    choices: tuple[proficiency_legality.OpenChoice, ...] = ()
+    findings: tuple[proficiency_legality.Finding, ...] = ()
+    #: Recorded picks another source also gives: legal, counted once.
+    overlaps: tuple[str, ...] = ()
 
 
 def _blocking(
@@ -544,14 +558,40 @@ def _full_repair(
     index: AuthorityIndex,
     stored: Dnd5eCharacterState,
     evidence: tuple[HitPointGain, ...] | None,
-) -> tuple[Dnd5eCharacterState, bool, tuple[str, ...]]:
+    choose: tuple[str, ...] = (),
+    remove: tuple[str, ...] = (),
+) -> tuple[Dnd5eCharacterState, bool, tuple[str, ...], tuple[str, ...]]:
     """:func:`_repaired`, then the proficiencies and training the sheet's
-    sources determine, unless the correction is held (it writes no field)."""
-    state, held = _repaired(index, stored, evidence)
+    sources determine, then the player's named picks and removals
+    (:func:`proficiency_legality.edited`): the state, whether it is held,
+    what changed, and the overlap warnings of the picks.
+
+    With no evidence offered and a maximum the sheet cannot establish yet
+    (no Hit Point evidence recorded), the Hit Points are left as stored and
+    only the grants are repaired. A held correction writes no field, so it
+    takes no grant change either; picks or removals sent with one are refused."""
+    try:
+        state, held = _repaired(index, stored, evidence)
+    except InvalidStateError:
+        if evidence is not None:
+            raise
+        state, held = stored, False
     if held:
-        return state, held, ()
+        if choose or remove:
+            raise InvalidStateError(
+                (
+                    StateFailure(
+                        FailureCode.INCONSISTENT,
+                        "hit_points.maximum_reduction",
+                        "this correction goes to the GameMaster and changes no "
+                        "field; send proficiency changes once it is settled",
+                    ),
+                )
+            )
+        return state, held, (), ()
     state, changes = proficiency_legality.repaired(index, state)
-    return state, held, changes
+    state, edits, warnings = proficiency_legality.edited(index, state, choose, remove)
+    return state, held, changes + edits, warnings
 
 
 def _proposal(
@@ -559,6 +599,7 @@ def _proposal(
     after: Dnd5eCharacterState,
     held: bool,
     grants: tuple[str, ...] = (),
+    warnings: tuple[str, ...] = (),
 ) -> RepairProposal:
     assert before.hit_points is not None and after.hit_points is not None
     return RepairProposal(
@@ -569,6 +610,7 @@ def _proposal(
         maximum_reduction=after.hit_points.maximum_reduction or 0,
         held=held,
         grants=grants,
+        warnings=warnings,
     )
 
 
@@ -839,10 +881,12 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     ) and not waiting:
         # Not established: ``problems`` says why already.
         with contextlib.suppress(InvalidStateError):
-            after, held, changes = _full_repair(index, state, None)
+            after, held, changes, _ = _full_repair(index, state, None)
             assert after.hit_points is not None and state.hit_points is not None
             if changes or after.hit_points != state.hit_points:
                 proposal = _proposal(state, after, held, changes)
+    # What is left to the player once the sources' own repair is made.
+    base = state if waiting else proficiency_legality.repaired(index, state)[0]
     blockers = advancement_blockers(index, state, problems, waiting)
     table = advancement.thresholds(index)
     level = len(state.level_history or ())
@@ -868,6 +912,17 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         ),
         die_request=_open_die_request(session, story_id, stored),
         grant_problems=grant_problems,
+        # Nothing is offered while the GameMaster's ruling waits.
+        choices=() if waiting else proficiency_legality.open_choices(index, base),
+        findings=() if waiting else proficiency_legality.findings(index, base),
+        overlaps=(
+            tuple(
+                proficiency_legality.overlap(pick, other)
+                for pick, other in proficiency_legality.report(index, state).overlaps
+            )
+            if proficiency_legality.stated(index, state)
+            else ()
+        ),
     )
 
 
@@ -1270,10 +1325,16 @@ def repair(
     expected_revision: int,
     confirm: bool,
     now: str,
+    choose: tuple[str, ...] = (),
+    remove: tuple[str, ...] = (),
 ) -> RepairProposal:
     """Supply the evidence the sheet lacks and store the maximum its build
-    states. With *confirm* false nothing is written: the proposal is what
-    confirming the same request at the same revision would do.
+    states, put right the grants its sources determine, and make the
+    player's picks (*choose*) and removals (*remove*), each named by a
+    :func:`proficiency_legality.grant_key` the review offered. With
+    *confirm* false nothing is written: the proposal is what confirming the
+    same request at the same revision would do. With no evidence and none
+    recorded, the Hit Points stay as stored and only grants change.
 
     Refused, with nothing written, when the revision the player reviewed is
     no longer current, when an unresolved roll or turn of the story is still
@@ -1307,7 +1368,9 @@ def repair(
                 ),
             )
         )
-    state, held, changes = _full_repair(index, stored.state, evidence)
+    state, held, changes, warnings = _full_repair(
+        index, stored.state, evidence, choose, remove
+    )
     assert state.hit_points is not None and stored.state.hit_points is not None
     # A repair corrects the maximum, records its evidence or puts right the
     # proficiencies and training; it is not a way to move current Hit Points
@@ -1343,4 +1406,4 @@ def repair(
             expected_revision=expected_revision,
             now=now,
         )
-    return _proposal(stored.state, state, held, changes)
+    return _proposal(stored.state, state, held, changes, warnings)

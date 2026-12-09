@@ -24,7 +24,12 @@ import pytest
 
 from afterworlds.api import rpg_setup as setup_seam
 from afterworlds.api import rpg_sheet as seam
-from afterworlds.api.dto import RpgCharacterCandidateDTO
+from afterworlds.api.dto import (
+    RpgCharacterCandidateDTO,
+    RpgGrantOptionDTO,
+    RpgSheetRepairRequest,
+    RpgSheetViewDTO,
+)
 from afterworlds.api.story_bootstrap import ensure_mode_session_state
 from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize, Skill
 from afterworlds.models.dnd5e_state import (
@@ -52,7 +57,7 @@ from afterworlds.pipeline.rpg.setup_writer import (
     CharacterProposalResult,
     RpgSetupEnvelope,
 )
-from afterworlds.services import rpg_setup
+from afterworlds.services import rpg_setup, rpg_sheet
 from afterworlds.services.dnd5e_state.errors import FailureCode, InvalidStateError
 from tests.services.dnd5e_state.builders import (
     complete_character,
@@ -63,6 +68,7 @@ from tests.services.dnd5e_state.builders import (
 from tests.services.dnd5e_state.conftest import NOW, Table, new_story
 from tests.services.dnd5e_state.test_sheet_advancement import advance, events, with_xp
 from tests.services.dnd5e_state.test_sheet_repair import (
+    api_refused,
     corrections,
     in_story,
     reduced,
@@ -561,3 +567,278 @@ def test_a_proficiency_two_sources_give_is_repaired_and_accepted(
     fields = tuple(f" at {name}:" for name in pl.GRANT_FIELDS)
     found_problems = candidate_problems(table, state)
     assert [p for p in found_problems if any(f in p for f in fields)] == []
+
+
+# ---------------------------------------------------------------------------
+# The player's own picks and removals (#231, AC2 player-facing repair)
+# ---------------------------------------------------------------------------
+
+
+def _edit(
+    revision: int,
+    *,
+    choose: tuple[str, ...] = (),
+    remove: tuple[str, ...] = (),
+    confirm: bool = True,
+) -> RpgSheetRepairRequest:
+    return RpgSheetRepairRequest(
+        expected_sheet_revision=revision,
+        choose=list(choose),
+        remove=list(remove),
+        confirm=confirm,
+    )
+
+
+def _option(view: RpgSheetViewDTO, label: str) -> RpgGrantOptionDTO:
+    (choice,) = view.grant_choices
+    return next(o for o in choice.options if o.label == label)
+
+
+def _changed(before: Dnd5eCharacterState, after: Dnd5eCharacterState) -> set[str]:
+    return {
+        k
+        for k in Dnd5eCharacterState.model_fields
+        if getattr(after, k) != getattr(before, k)
+    }
+
+
+def _no_evidence_fighter() -> Dnd5eCharacterState:
+    """A level 2 Fighter with no Hit Point evidence (its maximum cannot be
+    established), Heavy training omitted and one skill choice unmade."""
+    full = fighter(None, 7, level=2)
+    picks = [g for g in full.skill_proficiencies or () if g.source == CORE]
+    return full.model_copy(
+        update={
+            "armor_training": tuple(
+                g
+                for g in full.armor_training or ()
+                if g.category is not ArmorCategory.HEAVY
+            ),
+            "skill_proficiencies": tuple(
+                g for g in full.skill_proficiencies or () if g != picks[0]
+            ),
+        }
+    )
+
+
+def test_grants_are_repaired_and_chosen_without_hit_point_evidence(
+    table: Table, srd_content: Seeder
+) -> None:
+    """The grant repair no longer waits on Hit Point provenance: a sheet
+    recording no evidence gets its omitted training and the player's pick,
+    and its Hit Points, evidence and every other field stay as stored."""
+    old = _no_evidence_fighter()
+    story, sheet = in_story(table, srd_content, old)
+    view = seam.read_sheet_view(table.factory, story)
+    assert [p.code for p in view.problems] == ["missing_state"]
+    assert len(view.asks) == 2  # the evidence is still asked for
+    assert view.proposal is not None
+    assert (view.proposal.maximum_from, view.proposal.maximum_to) == (7, 7)
+    assert view.proposal.grants == [
+        "heavy training from classes.fighter/core_traits added"
+    ]
+    (choice,) = view.grant_choices
+    assert (choice.source, choice.kind, choice.remaining) == (
+        "classes.fighter/core_traits",
+        "skill",
+        1,
+    )
+    # Bounded to the Fighter's list, less what this choice already took.
+    taken = {g.skill.value for g in old.skill_proficiencies or () if g.source == CORE}
+    assert {o.label.removesuffix(" proficiency") for o in choice.options} == {
+        "acrobatics",
+        "animal_handling",
+        "athletics",
+        "history",
+        "insight",
+        "intimidation",
+        "persuasion",
+        "perception",
+        "survival",
+    } - taken
+    pick = next(o for o in choice.options if o.overlap is None)
+    # Previewed: shown, nothing written.
+    preview = seam.run_sheet_repair(
+        table.factory, story, _edit(1, choose=(pick.key,), confirm=False)
+    )
+    assert preview.proposal is not None
+    assert preview.proposal.grants == [
+        "heavy training from classes.fighter/core_traits added",
+        f"{pick.label} from classes.fighter/core_traits chosen",
+    ]
+    assert preview.proposal.warnings == []
+    assert reloaded(table, sheet) == (1, old)
+    done = seam.run_sheet_repair(table.factory, story, _edit(1, choose=(pick.key,)))
+    assert done.sheet_revision == 2
+    revision, state = reloaded(table, sheet)
+    assert revision == 2
+    assert _changed(old, state) == {"armor_training", "skill_proficiencies"}
+    assert state.hit_points == old.hit_points and state.hit_point_gains is None
+    assert done.grant_problems == [] and done.grant_choices == []
+    assert len(done.asks) == 2 and done.problems  # still the player's to supply
+    # The same request again is a typed conflict, and writes nothing.
+    assert api_refused(table, story, _edit(1, choose=(pick.key,))) == (
+        409,
+        "sheet_revision_stale",
+    )
+    assert reloaded(table, sheet)[0] == 2
+
+
+def test_a_pick_or_removal_the_view_did_not_offer_is_refused_unwritten(
+    table: Table, srd_content: Seeder
+) -> None:
+    old = _old_fighter()
+    story, sheet = in_story(table, srd_content, old)
+    view = seam.read_sheet_view(table.factory, story)
+    offered = _option(view, "athletics proficiency")
+    # Not on the Fighter's list: not offered, so not taken.
+    stealth = pl.grant_key(
+        SkillGrant(skill=Skill.STEALTH, expertise=False, source=CORE)
+    )
+    assert stealth not in {o.key for c in view.grant_choices for o in c.options}
+    # A valid grant is not the player's to remove.
+    valid = pl.grant_key((old.skill_proficiencies or ())[0])
+    for body in (
+        _edit(1, choose=(stealth,)),
+        _edit(1, remove=(valid,)),
+        _edit(1, choose=(offered.key, offered.key)),
+    ):
+        assert api_refused(table, story, body) == (422, "validation_failed")
+    assert api_refused(table, story, _edit(2, choose=(offered.key,))) == (
+        409,
+        "sheet_revision_stale",
+    )
+    assert reloaded(table, sheet) == (1, old)
+
+
+def test_a_choice_is_made_whole_or_not_at_all(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Both Fighter picks unmade: one pick alone would leave a different
+    unmade-choice failure, which a revision may not add, so it is refused
+    unwritten; both picks are taken."""
+    legal = fighter((LEVEL_1,), 11)
+    old = legal.model_copy(
+        update={
+            "skill_proficiencies": tuple(
+                g for g in legal.skill_proficiencies or () if g.source != CORE
+            )
+        }
+    )
+    story, sheet = in_story(table, srd_content, old)
+    view = seam.read_sheet_view(table.factory, story)
+    (choice,) = view.grant_choices
+    assert choice.remaining == 2
+    one, two = [o.key for o in choice.options if o.overlap is None][:2]
+    assert api_refused(table, story, _edit(1, choose=(one,))) == (
+        422,
+        "validation_failed",
+    )
+    assert reloaded(table, sheet) == (1, old)
+    seam.run_sheet_repair(table.factory, story, _edit(1, choose=(one, two)))
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and _changed(old, state) == {"skill_proficiencies"}
+    assert review(table, story).grant_problems == ()
+
+
+def test_a_pick_another_source_gives_is_warned_then_kept_with_both_sources(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Owner option A: the Sage background gives History and the Fighter's
+    list offers it. The option and the preview warn; the player may go back
+    and pick another, or confirm: both grants stay, each with its source,
+    and the proficiency counts once."""
+    old = _old_fighter()
+    story, sheet = in_story(table, srd_content, old)
+    history = _option(seam.read_sheet_view(table.factory, story), "history proficiency")
+    assert history.overlap is not None
+    assert "character_origins.sage/skill_proficiencies already gives" in (
+        history.overlap
+    )
+    preview = seam.run_sheet_repair(
+        table.factory, story, _edit(1, choose=(history.key,), confirm=False)
+    )
+    assert preview.proposal is not None
+    assert preview.proposal.warnings == [history.overlap]
+    assert reloaded(table, sheet) == (1, old)
+    done = seam.run_sheet_repair(table.factory, story, _edit(1, choose=(history.key,)))
+    assert done.sheet_revision == 2 and done.grant_overlaps == [history.overlap]
+    _, state = reloaded(table, sheet)
+    assert {
+        g.source.record_key
+        for g in state.skill_proficiencies or ()
+        if g.skill is Skill.HISTORY
+    } == {"character_origins.sage", FIGHTER}
+    assert grants.skill_proficiency(real_index(), state, Skill.HISTORY) == (1, None)
+    # Only the invented save is left, and it is still named.
+    assert [(p.code, p.path) for p in done.grant_problems] == [
+        ("inconsistent", "saving_throw_proficiencies")
+    ]
+
+
+def test_an_invented_grant_is_removed_only_when_the_player_names_it(
+    table: Table, srd_content: Seeder
+) -> None:
+    """The Intelligence save no held source gives: listed with the evidence
+    that would establish it (none recorded, no override invented), kept by
+    every request that does not name it, and removed, previewed first, when
+    the player does. The lost Strength save is the repair's, not listed."""
+    old = _old_fighter()
+    story, sheet = in_story(table, srd_content, old)
+    view = seam.read_sheet_view(table.factory, story)
+    (finding,) = view.grant_findings
+    assert finding.removable and "intelligence saving throw" in finding.label
+    assert "recorded GameMaster ruling" in finding.evidence
+    athletics = _option(view, "athletics proficiency")
+    preview = seam.run_sheet_repair(
+        table.factory,
+        story,
+        _edit(1, choose=(athletics.key,), remove=(finding.key,), confirm=False),
+    )
+    assert preview.proposal is not None
+    removed = [g for g in preview.proposal.grants if g.endswith(" removed")]
+    assert removed == [f"{finding.label} removed"]
+    assert reloaded(table, sheet) == (1, old)
+    done = seam.run_sheet_repair(
+        table.factory, story, _edit(1, choose=(athletics.key,), remove=(finding.key,))
+    )
+    assert done.grant_problems == [] and done.grant_findings == []
+    revision, state = reloaded(table, sheet)
+    assert revision == 2
+    assert _changed(old, state) == {
+        "saving_throw_proficiencies",
+        "armor_training",
+        "skill_proficiencies",
+    }
+    assert {g.ability for g in state.saving_throw_proficiencies or ()} == {
+        AbilityScore.STRENGTH,
+        AbilityScore.CONSTITUTION,
+    }
+
+
+def test_a_held_correction_takes_no_pick_or_removal(
+    table: Table, srd_content: Seeder
+) -> None:
+    """The held-correction contract stands: it changes no field, so picks
+    sent with it are refused, and while it waits nothing is offered."""
+    full = reduced(fighter((LEVEL_1, FIXED), 30, current=25, level=2), 18)
+    picks = [g for g in full.skill_proficiencies or () if g.source == CORE]
+    old = full.model_copy(
+        update={
+            "skill_proficiencies": tuple(
+                g for g in full.skill_proficiencies or () if g != picks[0]
+            )
+        }
+    )
+    story, sheet = in_story(table, srd_content, old)
+    (choice,) = review(table, story).choices
+    key = pl.grant_key(choice.options[0].grant)
+    with table.factory() as s, s.begin(), pytest.raises(InvalidStateError):
+        rpg_sheet.repair(
+            s, story, None, expected_revision=1, confirm=True, now=NOW, choose=(key,)
+        )
+    assert reloaded(table, sheet) == (1, old) and corrections(table, story) == []
+    assert repair(table, story, None).held is True
+    waiting = review(table, story)
+    assert (waiting.choices, waiting.findings) == ((), ())
+    assert reloaded(table, sheet) == (1, old)
