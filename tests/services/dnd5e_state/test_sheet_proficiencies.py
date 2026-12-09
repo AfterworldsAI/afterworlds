@@ -59,6 +59,12 @@ from afterworlds.pipeline.rpg.setup_writer import (
 )
 from afterworlds.services import rpg_setup, rpg_sheet
 from afterworlds.services.dnd5e_state.errors import FailureCode, InvalidStateError
+from tests.pipeline.rpg.test_proficiency_legality import (
+    A_I_M,
+    A_S_AT,
+    _barbarian_3,
+    _twice_skilled,
+)
 from tests.services.dnd5e_state.builders import (
     complete_character,
     legal_character,
@@ -519,6 +525,42 @@ def test_a_first_level_in_a_new_class_writes_and_logs_its_entry_grants(
     assert entry in logged
 
 
+def test_a_stored_primal_knowledge_repeat_is_named_and_not_chosen_for(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Through the player's review and repair: a stored Barbarian 3 whose
+    Primal Knowledge repeats its level 1 Athletics (classes.md:282) is named
+    on that pick; repair, which makes no choice, proposes and writes no
+    grant change."""
+    barbarian = _barbarian_3(Skill.ATHLETICS)
+    story, sheet = in_story(table, srd_content, barbarian)
+    found = review(table, story)
+    (problem,) = found.grant_problems
+    assert (problem.code, problem.path) == (
+        FailureCode.INCONSISTENT,
+        "skill_proficiencies",
+    )
+    assert "primal_knowledge gives another skill" in problem.detail
+    assert found.proposal is None or found.proposal.grants == ()
+    assert reloaded(table, sheet) == (1, barbarian)
+
+
+def test_a_stored_unlabelled_twice_skilled_sheet_reads_legal(
+    table: Table, srd_content: Seeder
+) -> None:
+    """A stored Human Wizard 4 holding Skilled twice with Acrobatics in each
+    (feats.md:57) and no pick citing its selection is read as legal, read
+    once in play, and repair assigns no selection."""
+    legacy = _twice_skilled(A_S_AT, A_I_M, labelled=False)
+    story, sheet = in_story(table, srd_content, legacy)
+    found = review(table, story)
+    assert found.grant_problems == ()
+    assert found.proposal is None or found.proposal.grants == ()
+    _, state = reloaded(table, sheet)
+    assert state.skill_proficiencies == legacy.skill_proficiencies
+    assert grants.skill_proficiency(real_index(), state, Skill.ACROBATICS) == (1, None)
+
+
 def test_a_proficiency_two_sources_give_is_repaired_and_accepted(
     table: Table, srd_content: Seeder
 ) -> None:
@@ -814,6 +856,101 @@ def test_an_invented_grant_is_removed_only_when_the_player_names_it(
         AbilityScore.STRENGTH,
         AbilityScore.CONSTITUTION,
     }
+
+
+def test_a_primal_knowledge_repeat_is_replaced_through_the_players_repair(
+    table: Table, srd_content: Seeder
+) -> None:
+    """classes.md:282, through the ordinary repair: the repeated Athletics is
+    listed for removal and Primal Knowledge's choice is offered without the
+    level 1 picks. A pick beside the repeat is refused unwritten; removing
+    it and picking Survival in one request is previewed, then written."""
+    old = _barbarian_3(Skill.ATHLETICS)
+    story, sheet = in_story(table, srd_content, old)
+    view = seam.read_sheet_view(table.factory, story)
+    (finding,) = view.grant_findings
+    assert finding.removable and finding.label.startswith("athletics proficiency")
+    (choice,) = view.grant_choices
+    assert choice.source == "classes.barbarian.primal_knowledge/primal_knowledge"
+    labels = {o.label for o in choice.options}
+    assert "athletics proficiency" not in labels
+    survival = _option(view, "survival proficiency")
+    assert api_refused(table, story, _edit(1, choose=(survival.key,))) == (
+        422,
+        "validation_failed",
+    )
+    body = _edit(1, choose=(survival.key,), remove=(finding.key,), confirm=False)
+    preview = seam.run_sheet_repair(table.factory, story, body)
+    assert preview.proposal is not None
+    assert [g for g in preview.proposal.grants if "primal_knowledge" in g] == [
+        f"{finding.label} removed",
+        "survival proficiency from "
+        "classes.barbarian.primal_knowledge/primal_knowledge chosen",
+    ]
+    assert reloaded(table, sheet) == (1, old)
+    done = seam.run_sheet_repair(
+        table.factory, story, body.model_copy(update={"confirm": True})
+    )
+    assert done.sheet_revision == 2 and done.grant_problems == []
+    _, state = reloaded(table, sheet)
+    assert {
+        g.skill
+        for g in state.skill_proficiencies or ()
+        if g.source.record_key == "classes.barbarian.primal_knowledge"
+    } == {Skill.SURVIVAL}
+
+
+def test_a_second_skilled_selection_is_completed_and_a_repeat_removed_by_choice(
+    table: Table, srd_content: Seeder
+) -> None:
+    """feats.md:57, through the ordinary repair. A second Skilled selection
+    one pick short may take Stealth, which the first took: offered and
+    previewed with the warning, then written citing no selection. A sheet
+    whose first selection repeats Acrobatics lists each selection's
+    Acrobatics by the choice it cites, and removing the first's repeat with
+    a replacement leaves the second's standing."""
+    short = _twice_skilled(A_S_AT, A_I_M[1:])
+    story, sheet = in_story(table, srd_content, short)
+    view = seam.read_sheet_view(table.factory, story)
+    stealth = _option(view, "stealth proficiency")
+    assert stealth.overlap is not None and "another feats.skilled/skilled" in (
+        stealth.overlap
+    )
+    assert "insight proficiency" not in {o.label for o in view.grant_choices[0].options}
+    preview = seam.run_sheet_repair(
+        table.factory, story, _edit(1, choose=(stealth.key,), confirm=False)
+    )
+    assert preview.proposal is not None
+    assert preview.proposal.warnings == [stealth.overlap]
+    seam.run_sheet_repair(table.factory, story, _edit(1, choose=(stealth.key,)))
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and review(table, story).grant_problems == ()
+    assert [
+        g.source.choice_id
+        for g in state.skill_proficiencies or ()
+        if g.skill is Skill.STEALTH
+    ] == ["skilled-1", None]
+
+    repeat = _twice_skilled((Skill.ACROBATICS, Skill.ACROBATICS, Skill.STEALTH), A_I_M)
+    story, sheet = in_story(table, srd_content, repeat)
+    view = seam.read_sheet_view(table.factory, story)
+    acrobatics = [f for f in view.grant_findings if f.label.startswith("acrobatics")]
+    assert sorted(f.label for f in acrobatics) == [
+        "acrobatics proficiency from feats.skilled/skilled (choice skilled-1)",
+        "acrobatics proficiency from feats.skilled/skilled (choice skilled-2)",
+    ]
+    first = next(f for f in acrobatics if "skilled-1" in f.label)
+    religion = _option(view, "religion proficiency")
+    seam.run_sheet_repair(
+        table.factory, story, _edit(1, choose=(religion.key,), remove=(first.key,))
+    )
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and review(table, story).grant_problems == ()
+    assert sorted(
+        g.source.choice_id or "-"
+        for g in state.skill_proficiencies or ()
+        if g.skill is Skill.ACROBATICS
+    ) == ["skilled-1", "skilled-2"]
 
 
 def test_a_held_correction_takes_no_pick_or_removal(

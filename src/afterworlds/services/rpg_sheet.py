@@ -568,14 +568,16 @@ def _full_repair(
 
     With no evidence offered and a maximum the sheet cannot establish yet
     (no Hit Point evidence recorded), the Hit Points are left as stored and
-    only the grants are repaired. A held correction writes no field, so it
-    takes no grant change either; picks or removals sent with one are refused."""
+    only the grants are repaired; with no grant to repair either, the Hit
+    Point refusal stands. A held correction writes no field, so it takes no
+    grant change either; picks or removals sent with one are refused."""
+    unestablished: InvalidStateError | None = None
     try:
         state, held = _repaired(index, stored, evidence)
-    except InvalidStateError:
+    except InvalidStateError as exc:
         if evidence is not None:
             raise
-        state, held = stored, False
+        state, held, unestablished = stored, False, exc
     if held:
         if choose or remove:
             raise InvalidStateError(
@@ -591,6 +593,8 @@ def _full_repair(
         return state, held, (), ()
     state, changes = proficiency_legality.repaired(index, state)
     state, edits, warnings = proficiency_legality.edited(index, state, choose, remove)
+    if unestablished is not None and not changes + edits:
+        raise unestablished
     return state, held, changes + edits, warnings
 
 
@@ -1389,6 +1393,13 @@ def repair(
                 ),
             )
         )
+    # The gate ``revise_character`` applies on confirmation, run on the
+    # preview too, so a preview never shows a change its confirmation refuses.
+    if not held and (
+        failures := sheet_legality.revision_failures(index, stored.state, state)
+        + proficiency_legality.revision_failures(index, stored.state, state)
+    ):
+        raise InvalidStateError(failures)
     if confirm and held:
         _append(
             session,

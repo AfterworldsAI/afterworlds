@@ -159,6 +159,7 @@ def test_missing_evidence_is_supplied_and_only_hit_points_change(
         "maximum_reduction": 0,
         "held": False,
         "grants": (),
+        "warnings": (),
     }
     assert reloaded(table, sheet) == (1, old)
     # Confirming the same request does exactly that.
@@ -208,6 +209,7 @@ def test_a_maximum_the_build_does_not_state_is_corrected(
         "maximum_reduction": 0,
         "held": False,
         "grants": (),
+        "warnings": (),
     }
     assert repair(table, story, None) == found.proposal
     revision, state = reloaded(table, sheet)
@@ -253,6 +255,7 @@ def test_a_recorded_reduction_caps_current_at_the_effective_maximum(
         "maximum_reduction": 10,
         "held": False,
         "grants": (),
+        "warnings": (),
     }
     if evidence is None:
         offered = review(table, story).proposal
@@ -266,6 +269,7 @@ def test_a_recorded_reduction_caps_current_at_the_effective_maximum(
     assert preview.proposal.model_dump(exclude={"schema_version"}) == {
         **expected,
         "grants": [],
+        "warnings": [],
     }
     assert (preview.sheet_revision, preview.maximum_hp, preview.current_hp) == (
         1,
@@ -350,6 +354,7 @@ def test_a_reduction_that_leaves_no_maximum_holds_the_repair_for_the_gamemaster(
         "maximum_reduction": reduction,
         "held": True,
         "grants": (),
+        "warnings": (),
     }
     found = review(table, story)
     assert found.correction_held is False
@@ -363,6 +368,7 @@ def test_a_reduction_that_leaves_no_maximum_holds_the_repair_for_the_gamemaster(
     assert preview.proposal.model_dump(exclude={"schema_version"}) == {
         **expected,
         "grants": [],
+        "warnings": [],
     }
     assert preview.correction_held is False
     assert (reloaded(table, sheet), corrections(table, story)) == ((1, old), [])

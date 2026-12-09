@@ -107,7 +107,7 @@ def _view(
         ],
         grant_choices=[
             RpgGrantChoiceDTO(
-                source=f"{c.source.record_key}/{c.source.component_key or '-'}",
+                source=pl.where(c.source),
                 kind=c.kind,
                 remaining=c.remaining,
                 options=[
@@ -124,10 +124,7 @@ def _view(
         grant_findings=[
             RpgGrantFindingDTO(
                 key=pl.grant_key(f.grant),
-                label=(
-                    f"{pl.describe(f.grant)} from {f.grant.source.record_key}/"
-                    f"{f.grant.source.component_key or '-'}"
-                ),
+                label=f"{pl.describe(f.grant)} from {pl.where(f.grant.source)}",
                 problem=f.problem,
                 evidence=f.evidence,
                 removable=f.removable,

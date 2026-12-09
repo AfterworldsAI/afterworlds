@@ -745,7 +745,7 @@ Built in local commits on top of #245's head (`638d2266`); in no PR, not run in 
 *Held, not decided in code.*
 * Grants from chosen options (Divine Order Protector, Primal Order Warden, `WeaponAndArmorGrantFact`): not judged, since the sheet does not record the option chosen.
 * Tool Expertise: `missing_authority`; skill Expertise counts are judged by the existing `grants` rule.
-* Feat-granted picks (Skilled) are judged at setup by selection count; a feat taken at a level gain is not reachable.
+* Feat-granted picks (Skilled) are judged per acquisition: each selection of a repeatable feat chooses its own picks, distinct within that selection (`feats.md:55-57`). A pick's selection is the `FeatSelection` whose `choice_ids` cite its choice; picks citing none are judged only on whether some division among the selections is possible, and no selection is assigned to them by report or repair. A feat taken at a level gain is not reachable.
 
 ## Character Advancement table (C14)
 
@@ -885,6 +885,21 @@ The source review is `review-15d-m1/creature-xp-family/FAMILY.md`. The damage pa
   at every later choice. Before the ruling a chosen duplicate was held
   (`missing_authority`, choose another); that hold is removed. Fixed
   overlaps between sources were and are accepted, each with its source.
+  Two source-text corrections to the Option A build (9 December 2026):
+  * Primal Knowledge says "another skill of your choice from the skill
+    list available to Barbarians at level 1" (`classes.md:282`), so its pick
+    may not repeat a Barbarian level 1 pick. That pick is refused and the
+    level 1 pick stands. No keep-it note is offered, and repair makes no
+    choice. No typed fact states "another", so `proficiency_legality`
+    names this source in code (`_ANOTHER`). **Open reading:** a Primal
+    Knowledge pick repeating a different source's skill (a Soldier's
+    Athletics) stays an Option A overlap. Whether "another" also excludes
+    it is unstated and left for the Owner.
+  * Skilled is "_Repeatable._" (`feats.md:57`), and each selection gives
+    its own three choices. Acrobatics once in each of two selections is an
+    Option A overlap, noted on the later pick, and does not count as a
+    repeated choice. See "Held, not decided in code" above for how
+    selections are told apart.
 * **Pre-existing grant faults do not block play (engineering choice to
   confirm).** A sheet stored with grant faults is named on review and
   offered the fixed-grant repair, but its revisions and level gains are

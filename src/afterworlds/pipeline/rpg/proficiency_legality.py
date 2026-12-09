@@ -31,7 +31,17 @@ Three findings, and one note:
   sources, and the bonus applies once (play readers answer a boolean or a
   multiplier, never a count). Not a failure: :func:`overlap_notes` words it
   for the player to keep or choose again before confirming at setup, and
-  :func:`overlap` for a sheet repair's pick.
+  :func:`overlap` for a sheet repair's pick. A repeatable
+  feat (Skilled, ``feats.md:51-57``) chosen twice is two acquisitions, each
+  with its own picks: the same skill in each is such an overlap, a repeat
+  within one is refused. A pick's acquisition is the feat selection whose
+  ``choice_ids`` cite its choice; picks citing none are judged only on
+  whether some division among the selections is possible.
+
+Primal Knowledge ("another skill ... from the skill list available to
+Barbarians at level 1", ``classes.md:282``) is the exception to the
+overlaps: its pick may not repeat a Barbarian level 1 pick, and is refused
+(the earlier pick stands).
 
 The weapons a qualified category names ("Martial weapons that have the Light
 property") are recorded one grant per weapon, since the sheet records a
@@ -106,6 +116,7 @@ __all__ = [
     "report",
     "revision_failures",
     "stated",
+    "where",
 ]
 
 Grant = (
@@ -151,7 +162,7 @@ class GrantReport:
                 StateFailure(
                     FailureCode.MISSING_STATE,
                     _FIELD[type(g)],
-                    f"{_where(g.source)} grants {describe(g)}, which is not recorded",
+                    f"{where(g.source)} grants {describe(g)}, which is not recorded",
                 )
                 for g in self.missing
             ),
@@ -159,8 +170,13 @@ class GrantReport:
         )
 
 
-def _where(source: GrantSource) -> str:
-    return f"{source.record_key}/{source.component_key or '-'}"
+def where(source: GrantSource, *, choice: bool = True) -> str:
+    """*source* as the player reads it, with the choice it cites (two
+    selections of one feat differ only there)."""
+    path = f"{source.record_key}/{source.component_key or '-'}"
+    return (
+        f"{path} (choice {source.choice_id})" if choice and source.choice_id else path
+    )
 
 
 def describe(grant: Grant) -> str:
@@ -459,7 +475,7 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
             if isinstance(grant, ToolGrant) and grant.expertise:
                 raise AdjudicationRefusal(
                     RefusalKind.UNSUPPORTED_CAPABILITY,
-                    f"tool Expertise ({_where(grant.source)}) has no typed source "
+                    f"tool Expertise ({where(grant.source)}) has no typed source "
                     "authority",
                 )
             if isinstance(grant, (SkillGrant, ToolGrant)):
@@ -508,7 +524,6 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
             )
     for key, chosen in picks.items():
         allowed = allowances[key]
-        values = [_value(g) for g in chosen]
         if len(chosen) > allowed:
             invented.append(
                 (
@@ -521,26 +536,23 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
                     ),
                 )
             )
-        elif len(set(values)) != len(values):
+        elif fault := _division_fault(state, key, chosen, allowed):
+            grant, detail = fault
             invented.append(
                 (
-                    chosen[-1],
-                    StateFailure(
-                        FailureCode.INCONSISTENT,
-                        _FIELD[type(chosen[-1])],
-                        f"{key[0]}/{key[1]} records the same choice twice",
-                    ),
+                    grant,
+                    StateFailure(FailureCode.INCONSISTENT, _FIELD[type(grant)], detail),
                 )
             )
-    # (A repeat inside one pick-list is not an overlap: refused above.)
-    overlaps = tuple(
-        (pick, other)
-        for chosen in picks.values()
-        for pick in chosen
-        if (other := _overlapping(pick, recorded)) is not None
-    )
+    invented += _repeated_another(index, picks)
+    refused = {id(g) for g, _ in invented}
     return GrantReport(
-        tuple(invented), tuple(missing), tuple(unchosen), overlaps, picks, needed
+        tuple(invented),
+        tuple(missing),
+        tuple(unchosen),
+        _overlaps(state, picks, recorded, refused),
+        picks,
+        needed,
     )
 
 
@@ -548,27 +560,224 @@ def _noun(kind: str) -> str:
     return "tool" if "tool" in kind else "skill"
 
 
-def _overlapping(pick: Grant, recorded: list[Grant]) -> Grant | None:
-    """A recorded grant from another source with *pick*'s value."""
-    return next(
-        (
-            g
-            for g in recorded
-            if g is not pick
-            and _value(g) == _value(pick)
-            and (g.source.record_key, g.source.component_key)
-            != (pick.source.record_key, pick.source.component_key)
-        ),
-        None,
+def overlap(pick: Grant, other: Grant) -> str:
+    """The warning for a pick another source, or another selection of the
+    same feat, already gives (Owner option A: legal, both kept, counted once)."""
+    giver = where(other.source)
+    if (pick.source.record_key, pick.source.component_key) == (
+        other.source.record_key,
+        other.source.component_key,
+    ):
+        giver = f"another {where(other.source, choice=False)} selection"
+    return (
+        f"{where(pick.source)} is chosen as {describe(pick)}, which {giver} "
+        "already gives; both are kept and it counts once"
     )
 
 
-def overlap(pick: Grant, other: Grant) -> str:
-    """The warning for a pick another source already gives (Owner option A:
-    legal, both kept, counted once)."""
-    return (
-        f"{_where(pick.source)} is chosen as {describe(pick)}, which "
-        f"{_where(other.source)} already gives; both are kept and it counts once"
+#: A choice the SRD words as *another* skill from a list a different choice
+#: offers: its pick may not repeat a pick recorded under that list's choice.
+#: shortcut: Primal Knowledge only ("You gain proficiency in another skill of
+#: your choice from the skill list available to Barbarians at level 1",
+#: classes.md:282); no typed fact states "another", so the source is named
+#: here. Type it in the package if a second such choice appears.
+_ANOTHER = frozenset({("classes.barbarian.primal_knowledge", "primal_knowledge")})
+
+
+def _listed(index: AuthorityIndex, key: _ChoiceKey) -> tuple[str, str | None] | None:
+    """The choice whose list an *another* choice (:data:`_ANOTHER`) names."""
+    if key[:2] not in _ANOTHER or key[1] is None:
+        return None
+    component = index.component(key[0], key[1])
+    refs = [
+        f.fact.from_reference
+        for f in (component.facts if component else ())
+        if isinstance(f.fact, SkillProficiencyChoiceFact) and f.fact.from_reference
+    ]
+    return (refs[0].record_key, refs[0].component_key) if len(refs) == 1 else None
+
+
+def _barred(
+    index: AuthorityIndex, picks: dict[_ChoiceKey, list[Grant]], key: _ChoiceKey
+) -> set[tuple[object, ...]]:
+    """The values *key* may not take under an *another* rule: the listed
+    choice's picks for an *another* choice, and the *another* choice's
+    picks for the choice it lists."""
+    listed = _listed(index, key)
+    linked = [k for k in picks if k[:2] == listed or _listed(index, k) == key[:2]]
+    return {_value(g) for k in linked for g in picks[k]}
+
+
+def _repeated_another(
+    index: AuthorityIndex, picks: dict[_ChoiceKey, list[Grant]]
+) -> list[tuple[Grant | None, StateFailure]]:
+    """Each *another* pick (:data:`_ANOTHER`) repeating a pick made from the
+    list it names. The later choice is refused; the earlier one stands."""
+    out: list[tuple[Grant | None, StateFailure]] = []
+    for key, chosen in picks.items():
+        listed = _listed(index, key)
+        if listed is None:
+            continue
+        earlier = {_value(g) for k, c in picks.items() if k[:2] == listed for g in c}
+        for grant in chosen:
+            if _value(grant) in earlier:
+                out.append(
+                    (
+                        grant,
+                        StateFailure(
+                            FailureCode.INCONSISTENT,
+                            _FIELD[type(grant)],
+                            f"{key[0]}/{key[1]} gives another skill from the "
+                            f"{listed[0]}/{listed[1]} list; {describe(grant)} was "
+                            "already chosen there, so choose a different skill for "
+                            f"{key[0]}/{key[1]}",
+                        ),
+                    )
+                )
+    return out
+
+
+def _acquisition(state: Dnd5eCharacterState, grant: Grant) -> int | None:
+    """Which acquisition of its source *grant* was chosen under: the position
+    of the feat selection whose ``choice_ids`` cite its choice (or the only
+    selection, when the grant cites none); 0 for a source held once; ``None``
+    when a repeated feat's grant cites no selection's choice."""
+    feats = state.feats or ()
+    mine = [
+        i for i, f in enumerate(feats) if f.feat_record_key == grant.source.record_key
+    ]
+    if not mine:
+        return 0
+    cited = grant.source.choice_id
+    if len(mine) == 1 and cited is None:
+        return mine[0]
+    return next((i for i in mine if cited in feats[i].choice_ids), None)
+
+
+def _division_fault(
+    state: Dnd5eCharacterState, key: _ChoiceKey, chosen: list[Grant], allowed: int
+) -> tuple[Grant, str] | None:
+    """The pick that keeps *chosen* from being the picks of *key*'s
+    acquisitions, each choosing its own ``allowed / n`` different options
+    (Skilled: "You can take this feat more than once", feats.md:57, each
+    time three choices), and why. A pick no acquisition's choice cites is
+    placed in any acquisition that can take it; which one took it is not
+    invented, only whether one could."""
+    owners = sorted(
+        {i for i, f in enumerate(state.feats or ()) if f.feat_record_key == key[0]}
+    ) or [0]
+    per = allowed // len(owners)
+    groups: dict[int, list[Grant]] = {i: [] for i in owners}
+    pool: list[Grant] = []
+    for grant in chosen:
+        owner = _acquisition(state, grant)
+        (pool if owner is None else groups[owner]).append(grant)
+    for picked in groups.values():
+        values = [_value(g) for g in picked]
+        # The repeat itself is refused, so the pick it repeats stands.
+        repeat = next(
+            (g for i, g in enumerate(picked) if values[i] in values[:i]), None
+        )
+        if repeat is not None:
+            return repeat, f"{key[0]}/{key[1]} records the same choice twice"
+        if len(picked) > per:
+            return picked[-1], (
+                f"{key[0]}/{key[1]} entitles {per} choice(s) per selection; one "
+                f"selection's choices record {len(picked)}"
+            )
+    lists = [{_value(g) for g in v} for v in groups.values()]
+    room = [per - len(v) for v in groups.values()]
+    if _divisible(lists, room, [_value(g) for g in pool]):
+        return None
+    return pool[-1], (
+        f"{key[0]}/{key[1]} was taken {len(owners)} times, each choosing {per} "
+        "different option(s); the picks that cite no selection's choice cannot be "
+        "divided that way: cite each pick's choice, or choose another option"
+    )
+
+
+def _divisible(
+    groups: list[set[tuple[object, ...]]],
+    room: list[int],
+    pool: list[tuple[object, ...]],
+) -> bool:
+    """Whether *pool* can be shared among *groups* without repeating a value
+    in a group or exceeding its *room*: a maximum flow from each value (as
+    many units as it appears) through each group lacking it (one unit) to
+    the group's room. Each search places one more pick or proves none fits,
+    so it ends after at most ``len(pool)`` searches, feasible or not."""
+    edges: dict[object, dict[object, int]] = defaultdict(lambda: defaultdict(int))
+    for value in pool:
+        edges["pool"][("value", value)] += 1
+        for i, group in enumerate(groups):
+            if value not in group:
+                edges[("value", value)][("group", i)] = 1
+    for i, r in enumerate(room):
+        edges[("group", i)]["room"] = r
+
+    def augment(node: object, seen: set[object]) -> bool:
+        if node == "room":
+            return True
+        seen.add(node)
+        for nxt, capacity in list(edges[node].items()):
+            if capacity > 0 and nxt not in seen and augment(nxt, seen):
+                edges[node][nxt] -= 1
+                edges[nxt][node] += 1
+                return True
+        return False
+
+    return all(augment("pool", set()) for _ in pool)
+
+
+def _overlaps(
+    state: Dnd5eCharacterState,
+    picks: dict[_ChoiceKey, list[Grant]],
+    recorded: list[Grant],
+    refused: set[int],
+) -> tuple[tuple[Grant, Grant], ...]:
+    """Each pick naming a value another source, or another acquisition of
+    the same feat, already gives: once per pair, on the later pick when both
+    are choices. (A repeat inside one pick-list, or a refused pick, is not
+    an overlap: ``report`` names it.)"""
+    position = {id(g): i for i, g in enumerate(recorded)}
+    chose = {id(g) for chosen in picks.values() for g in chosen}
+    out = []
+    for chosen in picks.values():
+        for pick in chosen:
+            if id(pick) in refused:
+                continue
+            earlier = [
+                g
+                for g in recorded
+                if id(g) not in refused
+                and not (id(g) in chose and position[id(g)] > position[id(pick)])
+            ]
+            other = _given_by(state, pick, earlier)
+            if other is not None:
+                out.append((pick, other))
+    return tuple(out)
+
+
+def _given_by(
+    state: Dnd5eCharacterState, pick: Grant, others: list[Grant]
+) -> Grant | None:
+    """The first of *others* giving *pick*'s value from another source, or
+    from another acquisition of *pick*'s. A repeated feat's equal picks are
+    of different acquisitions unless both cite the same one: none holds a
+    value twice (:func:`_division_fault`), so none is assigned here."""
+
+    def apart(g: Grant) -> bool:
+        if (g.source.record_key, g.source.component_key) != (
+            pick.source.record_key,
+            pick.source.component_key,
+        ):
+            return True
+        x, y = _acquisition(state, g), _acquisition(state, pick)
+        return x is None or y is None or x != y
+
+    return next(
+        (g for g in others if g is not pick and _value(g) == _value(pick) and apart(g)),
+        None,
     )
 
 
@@ -606,13 +815,17 @@ def overlap_notes(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[st
     offered for replacement, never the other source's grant."""
     if not stated(index, state):
         return ()
-    return tuple(
-        f"{_source_name(other.source)} already gives {_name(pick)}. Choosing "
-        f"{_name(pick)} for {_source_name(pick.source)} spends that choice and "
-        "adds no second Proficiency Bonus. Keep it, or choose another option "
-        f"for {_source_name(pick.source)}."
-        for pick, other in report(index, state).overlaps
-    )
+    notes = []
+    for pick, other in report(index, state).overlaps:
+        given, chosen = _source_name(other.source), _source_name(pick.source)
+        if given == chosen:  # two selections of one repeatable feat
+            given, chosen = f"Your other {given} feat", f"this {chosen} feat"
+        notes.append(
+            f"{given} already gives {_name(pick)}. Choosing {_name(pick)} for "
+            f"{chosen} spends that choice and adds no second Proficiency Bonus. "
+            f"Keep it, or choose another option for {chosen}."
+        )
+    return tuple(notes)
 
 
 def grant_failures(
@@ -720,12 +933,12 @@ def repaired(
         position = next(i for i, g in enumerate(fields[name]) if g is grant)
         fields[name][position] = grant.model_copy(update={"source": target.source})
         changes.append(
-            f"{describe(grant)}: source {_where(grant.source)} -> "
-            f"{_where(target.source)}"
+            f"{describe(grant)}: source {where(grant.source)} -> "
+            f"{where(target.source)}"
         )
     for grant in missing:
         fields[_FIELD[type(grant)]].append(grant)
-        changes.append(f"{describe(grant)} from {_where(grant.source)} added")
+        changes.append(f"{describe(grant)} from {where(grant.source)} added")
     if not changes:
         return state, ()
     return state.model_copy(update={k: tuple(v) for k, v in fields.items()}), tuple(
@@ -812,13 +1025,18 @@ def open_choices(
             wants_tools[key] = wants_tools.get(key, False) or (
                 "tool" in key[2] or getattr(fact, "or_tools", None) is not None
             )
+    # A refused pick does not fill its choice: the player replaces it in the
+    # same request that removes it (removal alone would leave the choice
+    # unmade, a failure the sheet did not carry).
+    refused = {id(g) for g, _ in found.invented}
+    standing_grants = [g for g in recorded if id(g) not in refused]
     out = []
     for key, count in found.needed.items():
-        taken = found.picks.get(key, [])
+        taken = [g for g in found.picks.get(key, []) if id(g) not in refused]
         if len(taken) >= count:
             continue
         source = GrantSource(record_key=key[0], component_key=key[1])
-        have = {_value(g) for g in taken}
+        barred = _barred(index, found.picks, key)
         candidates: list[Grant] = (
             [SkillGrant(skill=s, expertise=False, source=source) for s in Skill]
             if "tool" not in key[2]
@@ -830,7 +1048,7 @@ def open_choices(
             ]
         options = []
         for grant in candidates:
-            if _value(grant) in have:
+            if _value(grant) in barred:
                 continue
             try:
                 pick = (
@@ -840,9 +1058,15 @@ def open_choices(
                 )
             except AdjudicationRefusal:
                 continue
-            if pick is None or pick[0] != key:
+            # The judge ``report`` applies to a recorded pick: one acquisition
+            # never takes a value twice (this subsumes the choice's own picks).
+            if (
+                pick is None
+                or pick[0] != key
+                or _division_fault(state, key, [*taken, grant], pick[1])
+            ):
                 continue
-            other = _overlapping(grant, recorded)
+            other = _given_by(state, grant, standing_grants)
             options.append(
                 Option(grant, None if other is None else overlap(grant, other))
             )
@@ -859,7 +1083,7 @@ def findings(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Finding
         return ()
     found = report(index, state)
     out: list[Finding] = []
-    listed: set[int] = set()
+    listed: set[str] = set()
     for grant, failure in found.invented:
         if grant is None:
             continue
@@ -875,8 +1099,9 @@ def findings(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Finding
             (c for c in found.picks.values() if any(g is grant for g in c)), [grant]
         )
         for g in siblings:
-            if id(g) not in listed:
-                listed.add(id(g))
+            # Identical grants share a key: one row, and removing it removes one.
+            if grant_key(g) not in listed:
+                listed.add(grant_key(g))
                 out.append(Finding(g, failure.detail, evidence, judgeable))
     return tuple(out)
 
@@ -910,7 +1135,7 @@ def edited(
         if grant is None:
             raise refuse("a grant named for removal is not one the player may remove")
         fields[_FIELD[type(grant)]].remove(grant)
-        changes.append(f"{describe(grant)} from {_where(grant.source)} removed")
+        changes.append(f"{describe(grant)} from {where(grant.source)} removed")
     state = state.model_copy(update={k: tuple(v) for k, v in fields.items()})
     offered: dict[str, tuple[OpenChoice, Option]] = {
         grant_key(o.grant): (c, o)
@@ -924,20 +1149,22 @@ def edited(
         if found is None:
             raise refuse("a pick named is not one of this sheet's open choices")
         choice, option = found
-        where = (choice.source.record_key, choice.source.component_key, choice.kind)
-        taken[where] += 1
-        if taken[where] > choice.remaining:
+        made = (choice.source.record_key, choice.source.component_key, choice.kind)
+        taken[made] += 1
+        if taken[made] > choice.remaining:
             raise refuse(
-                f"{_where(choice.source)} has {choice.remaining} choice(s) to make"
+                f"{where(choice.source)} has {choice.remaining} choice(s) to make"
             )
         added.append(option.grant)
-        changes.append(f"{describe(option.grant)} from {_where(choice.source)} chosen")
+        changes.append(f"{describe(option.grant)} from {where(choice.source)} chosen")
     state = with_grants(state, tuple(added))
-    # Judged on the result, so two picks of one request overlapping are named.
-    recorded = _recorded(state)
-    warnings = tuple(
-        overlap(g, other)
-        for g in added
-        if (other := _overlapping(g, recorded)) is not None
-    )
+    # Each pick was offered alone; together they are judged as recorded picks
+    # (two picks one acquisition cannot both take, a pick beside a refused
+    # pick left in place), and their overlaps are named the same way.
+    result = report(index, state)
+    mine = {id(g) for g in added}
+    for grant, failure in result.invented:
+        if id(grant) in mine:
+            raise refuse(failure.detail)
+    warnings = tuple(overlap(p, o) for p, o in result.overlaps if id(p) in mine)
     return state, tuple(changes), warnings

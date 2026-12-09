@@ -252,7 +252,8 @@ export default function RpgSheetPanel({
       setDrafts({});
       setPicked([]);
       setRemoving([]);
-      setView(next);
+      // The response's proposal is the one just applied, not one to offer.
+      setView({ ...next, proposal: null });
       if (next.correction_held) {
         // Nothing on the sheet moved: the GameMaster settles it in a turn.
         setNotice("Sent to the GameMaster. Nothing on the sheet has changed.");

@@ -714,6 +714,51 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     expect(mocks.repairRpgSheet).not.toHaveBeenCalled();
   });
 
+  it("offers no applied grant repair again once it is confirmed", async () => {
+    const applied = {
+      ...PROPOSAL,
+      maximum_from: 11,
+      maximum_to: 11,
+      current_from: 11,
+      current_to: 11,
+      grants: ["heavy training from classes.fighter/core_traits added"],
+    };
+    const faulty = view({
+      grant_problems: [
+        {
+          code: "missing_state",
+          path: "armor_training",
+          detail:
+            "classes.fighter/core_traits grants heavy training, which is not recorded",
+          schema_version: 1,
+        },
+      ],
+      proposal: applied,
+    });
+    mocks.getRpgSheet.mockResolvedValue(faulty);
+    // As the API answers: the preview, then the saved sheet carrying the
+    // proposal it just applied.
+    mocks.repairRpgSheet
+      .mockResolvedValueOnce({ ...faulty, proposal: applied })
+      .mockResolvedValueOnce(
+        view({ sheet_revision: 2, grant_problems: [], proposal: applied }),
+      );
+    const onSheetChanged = renderPanel();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review proficiency changes" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm repair" }));
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Sheet repaired and saved.",
+    );
+    expect(onSheetChanged).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("button", { name: "Review proficiency changes" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review repair" })).toBeNull();
+    expect(mocks.repairRpgSheet).toHaveBeenCalledTimes(2);
+  });
+
   it("warns before keeping a pick another source gives, and sends only offered keys", async () => {
     const overlap =
       "classes.fighter/core_traits is chosen as history proficiency, which character_origins.sage/skill_proficiencies already gives; both are kept and it counts once";
