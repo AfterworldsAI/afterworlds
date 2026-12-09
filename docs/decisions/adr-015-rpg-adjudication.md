@@ -384,8 +384,9 @@ is called (`pipeline/rpg/ooc_outcomes`, wired by
 `api/pipeline_wiring._make_rpg_ooc_outcomes`). It is read-only, makes no
 provider call, and returns one fixed reply per typed verdict (`OocVerdict`):
 the reply depends only on the records, never on the question's guess. A
-question it does not recognize goes to the RPG OOC handler as before. The
-short-circuit keeps its disposition (`OOC_HANDLED`) and transaction boundary;
+question it does not recognize goes to the RPG OOC handler as before; a
+check that fails to read the records is a pipeline error, never a guessed
+reply and never charged (ADR-013). The short-circuit keeps its disposition (`OOC_HANDLED`) and transaction boundary;
 the one addition is `ooc_verdict` on that result, which the hosted billing
 amendment of ADR-013 reads (only `error` is waived), and a Turn admitted at
 zero balance for a confirmed error whose own check does not return `error` is

@@ -735,3 +735,34 @@ Not run: the full suite with coverage, `pip-audit`, `detect-secrets`,
 frontend checks, `tests/services/dnd5e_state` and `tests/persistence` as a
 whole, Graphify (refresh needed approval this session), CI, Codex review.
 Local commit only: no push, PR or merge.
+
+## Combined #231 candidate (`crd-15d/c16-encounter-awards`, 8 December 2026)
+
+Merge `65a1e829` brings `crd-15d/ooc-billing` (`b92d6c39`, hosted OOC
+diagnostic billing) into the encounter-reward and OOC-verification
+integration (`9ef1d5a2`). It also takes the documentation and fixture
+corrections of `crd-15d/encounter-xp-pool` at `4a1b2469` by content, not
+as a parent. In `pipeline/rpg/ooc_outcomes.py` the settlement-agreement and
+character-knowledge checks are kept (`known`, `hidden` and `unknown`
+disclosure, `_XP_LIMIT`, settlement looked up by id), returning the typed
+`Answer`/`OocVerdict` that billing reads. The billing side's stale
+`public` disclosure value is dropped. `5dc1e07` corrects the round-trip
+head assertion to `0060`, the single migration head.
+
+### Runs (on `5dc1e07`, shared Python 3.12, `-o pythonpath="src ."`, `--no-cov`)
+
+| Check | Result |
+|---|---|
+| `black --check` (resolved files), `ruff check src/ tests/`, `mypy src/` | clean, clean, no issues |
+| `test_action_resolution_migration.py::test_the_empty_schema_round_trips` before `5dc1e07` | failed: head `0060`, asserted `0059` |
+| `test_ooc_outcomes.py`, `test_action_resolution_migration.py`, `test_migration_0060_recurring_defeats.py` | 30 passed |
+| `test_ooc_diagnostic_billing.py`, `test_ooc_anomaly_questions.py` | 24 passed |
+| `test_creature_reward_family.py -k "unexecuted_hit_point_change or unapplied_defense or held or negative"` | 3 passed |
+
+Not run here: `tests/api` (including `test_access_path.py`), because the
+shared interpreter lacks `httpx2`. A combined run of the files above, with
+the whole family test, was stopped at its time limit before it reported, so
+that run has no result. Also not run: the full suite with coverage,
+`pip-audit`, `detect-secrets`, CI and Codex review. The later commits on
+this branch (`8d4f0195` to `eee8664b`, by other workers) are not covered by
+these runs.
