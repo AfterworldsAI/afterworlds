@@ -29,6 +29,7 @@ from afterworlds.models.dnd5e_state import (
     Dnd5eCharacterState,
     GrantSource,
     HitPointGain,
+    OriginSelection,
     SavingThrowGrant,
     SkillGrant,
     ToolGrant,
@@ -470,6 +471,34 @@ def test_an_overlap_of_fixed_grants_keeps_both_provenances() -> None:
     dropped = _without(state, "weapon_proficiencies", lambda g: g != martial[1])
     (failure,) = pl.grant_failures(index, dropped)
     assert failure.code is FailureCode.MISSING_STATE and "martial" in failure.detail
+
+
+def test_play_reads_a_proficiency_two_sources_give_once() -> None:
+    """A Criminal Rogue records Thieves' Tools from the background and the
+    Core Traits; a Fighter/Paladin records Martial weapons, Light and Medium
+    armor and Shields twice. Repair adds the second record to an old sheet,
+    so the play readers must answer for it, not refuse it."""
+    index = real_index()
+    base = complete_character(index, "classes.rogue", 1)
+    criminal = base.model_copy(
+        update={"background": OriginSelection(record_key="character_origins.criminal")}
+    )
+    rogue = with_legal_grants(index, criminal)
+    assert pl.grant_failures(index, rogue) == ()
+    thieves = [g for g in rogue.tool_proficiencies or () if g.record_key == THIEVES]
+    assert {g.source.record_key for g in thieves} == {
+        "character_origins.criminal",
+        "classes.rogue",
+    }
+    assert grants.tool_proficiency(index, rogue, THIEVES, "thieves_tools")
+    for skill in (Skill.SLEIGHT_OF_HAND, Skill.STEALTH):
+        assert grants.skill_proficiency(index, rogue, skill) == (1, None)
+    both = _multiclass("classes.fighter", "classes.paladin", DieSize.D10)
+    for category in (L, M, S):
+        assert grants.armor_training(index, both, category)
+    assert grants.weapon_proficiency(
+        index, both, "equipment.weapons.longsword", MARTIAL, frozenset()
+    )
 
 
 def test_an_unstated_binding_is_not_judged() -> None:

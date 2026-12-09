@@ -30,6 +30,7 @@ from afterworlds.models.dnd5e_state import (
     SkillGrant,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
+from afterworlds.pipeline.rpg import advancement
 from afterworlds.pipeline.rpg import proficiency_legality as pl
 from afterworlds.services.dnd5e_state.errors import FailureCode, InvalidStateError
 from tests.services.dnd5e_state.builders import (
@@ -39,9 +40,11 @@ from tests.services.dnd5e_state.builders import (
     with_legal_grants,
 )
 from tests.services.dnd5e_state.conftest import Table
-from tests.services.dnd5e_state.test_sheet_advancement import advance, with_xp
+from tests.services.dnd5e_state.test_sheet_advancement import advance, events, with_xp
 from tests.services.dnd5e_state.test_sheet_repair import (
+    corrections,
     in_story,
+    reduced,
     reloaded,
     repair,
     request,
@@ -49,6 +52,7 @@ from tests.services.dnd5e_state.test_sheet_repair import (
 )
 from tests.services.dnd5e_state.test_sheet_revision import (
     FIGHTER,
+    FIXED,
     LEVEL_1,
     candidate_problems,
     fighter,
@@ -290,3 +294,69 @@ def test_a_revision_that_adds_a_grant_fault_is_refused_unwritten(
     (failure,) = refused(table, sheet, invented).failures
     assert (failure.code, failure.path) == (FailureCode.INCONSISTENT, "armor_training")
     assert reloaded(table, sheet) == (1, legal)
+
+
+def test_a_held_correction_writes_no_grant_repair(
+    table: Table, srd_content: Seeder
+) -> None:
+    """A Hit Point correction held for the GameMaster changes no field, so
+    the grant repair waits with it: the omitted Heavy training stays named."""
+    full = reduced(fighter((LEVEL_1, FIXED), 30, current=25, level=2), 18)
+    old = full.model_copy(
+        update={
+            "armor_training": tuple(
+                g
+                for g in full.armor_training or ()
+                if g.category is not ArmorCategory.HEAVY
+            )
+        }
+    )
+    story, sheet = in_story(table, srd_content, old)
+    found = review(table, story)
+    assert [f.path for f in found.grant_problems] == ["armor_training"]
+    assert found.proposal is not None
+    assert (found.proposal.held, found.proposal.grants) == (True, ())
+    assert repair(table, story, None).held is True
+    assert reloaded(table, sheet) == (1, old)
+    assert [e[0] for e in corrections(table, story)] == ["held"]
+    assert [f.path for f in review(table, story).grant_problems] == ["armor_training"]
+
+
+def test_a_first_level_in_a_new_class_writes_and_logs_its_entry_grants(
+    table: Table, srd_content: Seeder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Wizard 1 enters Fighter. Fighter 1 is refused in the product (its
+    Weapon Mastery choice and unreviewed features), so the refusal is
+    patched out to reach the write: no player can do this yet. The sheet
+    gains exactly the Fighter's multiclass traits, the ``advanced`` event
+    records them, and they survive reload."""
+    index = real_index()
+    wizard = legal_character(index, "classes.wizard", 1).model_copy(
+        update={"hit_point_gains": (LEVEL_1,)}
+    )
+    reviewed = dict(advancement.REVIEWED_LEVELS)
+    reviewed[(FIGHTER, 1)] = frozenset(
+        e.entitlement_key for e in index.progression(FIGHTER) if e.level == 1
+    )
+    monkeypatch.setattr(advancement, "REVIEWED_LEVELS", reviewed)
+    monkeypatch.setattr(advancement, "gain_refusal", lambda *_: None)
+    story, sheet = in_story(table, srd_content, with_xp(wizard, 300))
+    advance(table, story, FIGHTER)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and state.level_history == ("classes.wizard", FIGHTER)
+    entry = f"{FIGHTER}.as_a_multiclass_character"
+    added = set(pl._recorded(state)) - set(pl._recorded(wizard))
+    assert {g.source.record_key for g in added} == {entry}
+    assert pl.grant_failures(index, state) == ()
+    kind, _, _, payload = events(table, story)[-1]
+    assert kind == "advanced"
+    assert set(payload["before"]) - {
+        "hit_points",
+        "hit_point_dice",
+        "usage_counters",
+    } == {
+        "armor_training",
+        "weapon_proficiencies",
+    }
+    logged = {g["source"]["record_key"] for g in payload["after"]["armor_training"]}
+    assert entry in logged
