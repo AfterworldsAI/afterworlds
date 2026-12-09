@@ -70,7 +70,8 @@ __all__ = [
 #: certify, per subject (``certify_template``), the source records of the
 #: proficiency and armor/Shield training grants they use and the Weapon
 #: Mastery feature an attack's mastery, Cleave or Nick rests on; an override
-#: of one now refuses where the roll used to proceed. Runtime behaviour
+#: of one now refuses where the roll used to proceed; and a Weapon Mastery
+#: choice's Melee restriction (Barbarian) is executed in play. Runtime behaviour
 #: changed under unchanged fingerprints and manifest, so only the adapter
 #: version moves.
 MANIFEST_VERSION = "15b-manifest-10"

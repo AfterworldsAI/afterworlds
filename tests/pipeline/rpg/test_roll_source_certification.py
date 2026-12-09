@@ -22,7 +22,13 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     DieSize,
 )
-from afterworlds.models.dnd5e_state import GrantSource, SavingThrowGrant
+from afterworlds.models.dnd5e_state import (
+    GrantSource,
+    HitPointGain,
+    RecordChoice,
+    SavingThrowGrant,
+)
+from afterworlds.pipeline.rpg import advancement
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import (
     MANIFEST,
@@ -417,4 +423,124 @@ def test_a_contest_side_records_its_grant_source() -> None:
     initiator = json.loads(record.modifiers_json)["initiator"]
     assert initiator["templates"] == {
         f"source:{SAGE}": certify_template(contests.s1_index(), SAGE)
+    }
+
+
+# ---------------------------------------------------------------------------
+# Barbarian 1 entered on the level-up path, then played
+# ---------------------------------------------------------------------------
+
+BARBARIAN = "classes.barbarian"
+BARBARIAN_MASTERY = f"{BARBARIAN}.weapon_mastery"
+BARBARIAN_ENTRY = f"{BARBARIAN}.as_a_multiclass_character"
+FLAIL = mastery_tests._wielded("flail")
+#: Flail (Martial Melee, Sap) and Handaxe (Simple Melee, Vex).
+PICKS = ("equipment.weapons.flail", "equipment.weapons.handaxe")
+
+
+def _entered_barbarian(first: str, *before: Any) -> Any:
+    """*first* 1 (Strength 13, Intelligence 13) gains Barbarian 1 through
+    ``advancement.gained_state`` with *PICKS*, after recording *before*."""
+    index = real_index()
+    base = legal_character(index, first, 1)
+    assert base.ability_scores is not None
+    state = base.model_copy(
+        update={
+            "ability_scores": base.ability_scores.model_copy(
+                update={"strength": 13, "intelligence": 13}
+            ),
+            "choices": (*(base.choices or ()), *before),
+            "experience_points": 300,
+            "hit_point_gains": (HitPointGain(method="level_1"),),
+        }
+    )
+    assert advancement.gain_refusal(index, state, BARBARIAN) is None
+    return advancement.gained_state(
+        index, state, BARBARIAN, HitPointGain(method="fixed"), PICKS
+    )
+
+
+def _sap_turn(actor: Any, wolf: Any) -> Any:
+    result, dice = mastery_tests._actor_turn_service(
+        actor, [wolf], attack_tests._proposal(wolf, FLAIL)
+    )
+    [record] = result.proposals
+    return json.loads(record.modifiers_json), dice
+
+
+def test_a_barbarian_mastery_attack_after_entry_certifies_its_feature() -> None:
+    """A Wizard who entered Barbarian on the level-up path attacks with a
+    Flail through the adjudication turn service: Sap is used by Barbarian's
+    own recorded choice, and the attack carries that feature's digest and
+    the multiclass traits' Martial grant digest. An override of either record
+    refuses before any die; an attack using neither still rolls."""
+    entered = _entered_barbarian("classes.wizard")
+    wolf = attack_tests._creature(hp=40)
+    provenance, _ = _sap_turn(srd_character(entered, items=(FLAIL,)), wolf)
+    assert provenance["mastery"]["mastery"] == "sap"
+    assert "proficiency_bonus" in provenance["breakdown"]
+    templates = provenance["templates"]
+    assert templates[f"feature:{BARBARIAN_MASTERY}"] == _digest(BARBARIAN_MASTERY)
+    assert templates[f"source:{BARBARIAN_ENTRY}"] == _digest(BARBARIAN_ENTRY)
+    assert [k for k in templates if k.startswith("feature:")] == [
+        f"feature:{BARBARIAN_MASTERY}"
+    ]
+    proposal = attack_tests._proposal(wolf, FLAIL)
+    for changed in (
+        dataclasses.replace(real_index(), overridden=frozenset({BARBARIAN_MASTERY})),
+        _prose_replaced(BARBARIAN_ENTRY, "as_a_multiclass_character"),
+    ):
+        _unchanged_fingerprint(changed, Operation.WEAPON_ATTACK)
+        attack_tests._refused(
+            RefusalKind.INCOMPATIBLE_CERTIFICATION,
+            srd_character(entered, items=(FLAIL,), index=changed),
+            wolf,
+            proposal,
+        )
+    # A Club (Simple, not chosen) uses neither record: it still rolls under
+    # the feature's override, resting on the Wizard's own Simple grant.
+    club = attack_tests.CLUB
+    overridden = dataclasses.replace(
+        real_index(), overridden=frozenset({BARBARIAN_MASTERY})
+    )
+    record = attack_tests._run(
+        srd_character(entered, items=(club,), index=overridden),
+        wolf,
+        attack_tests._proposal(wolf, club),
+        attack_tests._dice((15,), (3,)),
+    )
+    templates = json.loads(record.modifiers_json)["templates"]
+    assert {k for k in templates if not k.startswith("creature:")} == {
+        "source:classes.wizard"
+    }
+
+
+def test_overlapping_class_mastery_choices_stay_separate_and_count_once() -> None:
+    """A Fighter who chose the Flail for Fighter's Weapon Mastery and then
+    chose it again on entering Barbarian keeps both choices as recorded; the
+    Flail's Sap applies once, and the attack certifies both features."""
+    from tests.services.dnd5e_state.builders import choice
+
+    index = real_index()
+    fighter_choice = choice(
+        index,
+        "fighter-wm",
+        FEATURE,
+        "weapon_mastery",
+        *(
+            RecordChoice(record_key=f"equipment.weapons.{k}")
+            for k in ("flail", "dagger", "mace")
+        ),
+    )
+    entered = _entered_barbarian("classes.fighter", fighter_choice)
+    sources = [c.source.record_key for c in entered.choices or ()]
+    assert sources.count(FEATURE) == 1 and sources.count(BARBARIAN_MASTERY) == 1
+    provenance, _ = _sap_turn(
+        srd_character(entered, items=(FLAIL,)), attack_tests._creature(hp=40)
+    )
+    assert provenance["mastery"]["mastery"] == "sap"
+    templates = provenance["templates"]
+    assert {k: v for k, v in templates.items() if k.startswith("feature:")} == {
+        f"feature:{FEATURE}": _digest(FEATURE),
+        f"feature:{BARBARIAN_MASTERY}": _digest(BARBARIAN_MASTERY),
     }
