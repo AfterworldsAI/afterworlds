@@ -54,6 +54,12 @@ from afterworlds.pipeline.rpg.setup_writer import (
 )
 from afterworlds.services import rpg_setup
 from afterworlds.services.dnd5e_state.errors import FailureCode, InvalidStateError
+from tests.pipeline.rpg.test_proficiency_legality import (
+    A_I_M,
+    A_S_AT,
+    _barbarian_3,
+    _twice_skilled,
+)
 from tests.services.dnd5e_state.builders import (
     complete_character,
     legal_character,
@@ -511,6 +517,42 @@ def test_a_first_level_in_a_new_class_writes_and_logs_its_entry_grants(
     }
     logged = {g["source"]["record_key"] for g in payload["after"]["armor_training"]}
     assert entry in logged
+
+
+def test_a_stored_primal_knowledge_repeat_is_named_and_not_chosen_for(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Through the player's review and repair: a stored Barbarian 3 whose
+    Primal Knowledge repeats its level 1 Athletics (classes.md:282) is named
+    on that pick; repair, which makes no choice, proposes and writes no
+    grant change."""
+    barbarian = _barbarian_3(Skill.ATHLETICS)
+    story, sheet = in_story(table, srd_content, barbarian)
+    found = review(table, story)
+    (problem,) = found.grant_problems
+    assert (problem.code, problem.path) == (
+        FailureCode.INCONSISTENT,
+        "skill_proficiencies",
+    )
+    assert "primal_knowledge gives another skill" in problem.detail
+    assert found.proposal is None or found.proposal.grants == ()
+    assert reloaded(table, sheet) == (1, barbarian)
+
+
+def test_a_stored_unlabelled_twice_skilled_sheet_reads_legal(
+    table: Table, srd_content: Seeder
+) -> None:
+    """A stored Human Wizard 4 holding Skilled twice with Acrobatics in each
+    (feats.md:57) and no pick citing its selection is read as legal, read
+    once in play, and repair assigns no selection."""
+    legacy = _twice_skilled(A_S_AT, A_I_M, labelled=False)
+    story, sheet = in_story(table, srd_content, legacy)
+    found = review(table, story)
+    assert found.grant_problems == ()
+    assert found.proposal is None or found.proposal.grants == ()
+    _, state = reloaded(table, sheet)
+    assert state.skill_proficiencies == legacy.skill_proficiencies
+    assert grants.skill_proficiency(real_index(), state, Skill.ACROBATICS) == (1, None)
 
 
 def test_a_proficiency_two_sources_give_is_repaired_and_accepted(

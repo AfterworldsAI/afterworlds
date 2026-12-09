@@ -30,7 +30,17 @@ Three findings, and one note:
   proficiencies"): the choice is spent, both grants stay recorded with their
   sources, and the bonus applies once (play readers answer a boolean or a
   multiplier, never a count). Not a failure: :func:`overlap_notes` words it
-  for the player to keep or choose again before confirming.
+  for the player to keep or choose again before confirming. A repeatable
+  feat (Skilled, ``feats.md:51-57``) chosen twice is two acquisitions, each
+  with its own picks: the same skill in each is such an overlap, a repeat
+  within one is refused. A pick's acquisition is the feat selection whose
+  ``choice_ids`` cite its choice; picks citing none are judged only on
+  whether some division among the selections is possible.
+
+Primal Knowledge ("another skill ... from the skill list available to
+Barbarians at level 1", ``classes.md:282``) is the exception to the
+overlaps: its pick may not repeat a Barbarian level 1 pick, and is refused
+(the earlier pick stands).
 
 The weapons a qualified category names ("Martial weapons that have the Light
 property") are recorded one grant per weapon, since the sheet records a
@@ -488,7 +498,6 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
             )
     for key, chosen in picks.items():
         allowed = allowances[key]
-        values = [_value(g) for g in chosen]
         if len(chosen) > allowed:
             invented.append(
                 (
@@ -501,19 +510,22 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
                     ),
                 )
             )
-        elif len(set(values)) != len(values):
+        elif fault := _division_fault(state, key, chosen, allowed):
             invented.append(
                 (
                     chosen[-1],
                     StateFailure(
-                        FailureCode.INCONSISTENT,
-                        _FIELD[type(chosen[-1])],
-                        f"{key[0]}/{key[1]} records the same choice twice",
+                        FailureCode.INCONSISTENT, _FIELD[type(chosen[-1])], fault
                     ),
                 )
             )
+    invented += _repeated_another(index, picks)
+    refused = {id(g) for g, _ in invented}
     return GrantReport(
-        tuple(invented), tuple(missing), tuple(unchosen), _overlaps(picks, recorded)
+        tuple(invented),
+        tuple(missing),
+        tuple(unchosen),
+        _overlaps(state, picks, recorded, refused),
     )
 
 
@@ -521,22 +533,158 @@ def _noun(kind: str) -> str:
     return "tool" if "tool" in kind else "skill"
 
 
+#: A choice the SRD words as *another* skill from a list a different choice
+#: offers: its pick may not repeat a pick recorded under that list's choice.
+#: shortcut: Primal Knowledge only ("You gain proficiency in another skill of
+#: your choice from the skill list available to Barbarians at level 1",
+#: classes.md:282); no typed fact states "another", so the source is named
+#: here. Type it in the package if a second such choice appears.
+_ANOTHER = frozenset({("classes.barbarian.primal_knowledge", "primal_knowledge")})
+
+
+def _repeated_another(
+    index: AuthorityIndex, picks: dict[_ChoiceKey, list[Grant]]
+) -> list[tuple[Grant | None, StateFailure]]:
+    """Each *another* pick (:data:`_ANOTHER`) repeating a pick made from the
+    list it names. The later choice is refused; the earlier one stands."""
+    out: list[tuple[Grant | None, StateFailure]] = []
+    for key, chosen in picks.items():
+        if key[:2] not in _ANOTHER or key[1] is None:
+            continue
+        component = index.component(key[0], key[1])
+        refs = [
+            f.fact.from_reference
+            for f in (component.facts if component else ())
+            if isinstance(f.fact, SkillProficiencyChoiceFact) and f.fact.from_reference
+        ]
+        if len(refs) != 1:
+            continue
+        listed = (refs[0].record_key, refs[0].component_key)
+        earlier = {_value(g) for k, c in picks.items() if k[:2] == listed for g in c}
+        for grant in chosen:
+            if _value(grant) in earlier:
+                out.append(
+                    (
+                        grant,
+                        StateFailure(
+                            FailureCode.INCONSISTENT,
+                            _FIELD[type(grant)],
+                            f"{key[0]}/{key[1]} gives another skill from the "
+                            f"{listed[0]}/{listed[1]} list; {describe(grant)} was "
+                            "already chosen there, so choose a different skill for "
+                            f"{key[0]}/{key[1]}",
+                        ),
+                    )
+                )
+    return out
+
+
+def _acquisition(state: Dnd5eCharacterState, grant: Grant) -> int | None:
+    """Which acquisition of its source *grant* was chosen under: the position
+    of the feat selection whose ``choice_ids`` cite its choice (or the only
+    selection, when the grant cites none); 0 for a source held once; ``None``
+    when a repeated feat's grant cites no selection's choice."""
+    feats = state.feats or ()
+    mine = [
+        i for i, f in enumerate(feats) if f.feat_record_key == grant.source.record_key
+    ]
+    if not mine:
+        return 0
+    cited = grant.source.choice_id
+    if len(mine) == 1 and cited is None:
+        return mine[0]
+    return next((i for i in mine if cited in feats[i].choice_ids), None)
+
+
+def _division_fault(
+    state: Dnd5eCharacterState, key: _ChoiceKey, chosen: list[Grant], allowed: int
+) -> str | None:
+    """Why *chosen* cannot be the picks of *key*'s acquisitions, each
+    choosing its own ``allowed / n`` different options (Skilled: "You can
+    take this feat more than once", feats.md:57, each time three choices).
+    A pick no acquisition's choice cites is placed in any acquisition that
+    can take it; which one took it is not invented, only whether one could."""
+    owners = sorted(
+        {i for i, f in enumerate(state.feats or ()) if f.feat_record_key == key[0]}
+    ) or [0]
+    per = allowed // len(owners)
+    groups: dict[int, list[object]] = {i: [] for i in owners}
+    pool: list[object] = []
+    for grant in chosen:
+        owner = _acquisition(state, grant)
+        (pool if owner is None else groups[owner]).append(_value(grant))
+    for values in groups.values():
+        if len(set(values)) != len(values):
+            return f"{key[0]}/{key[1]} records the same choice twice"
+        if len(values) > per:
+            return (
+                f"{key[0]}/{key[1]} entitles {per} choice(s) per selection; one "
+                f"selection's choices record {len(values)}"
+            )
+    lists = list(groups.values())
+    if _divisible([set(v) for v in lists], [per - len(v) for v in lists], pool):
+        return None
+    return (
+        f"{key[0]}/{key[1]} was taken {len(owners)} times, each choosing {per} "
+        "different option(s); the picks that cite no selection's choice cannot be "
+        "divided that way: cite each pick's choice, or choose another option"
+    )
+
+
+def _divisible(groups: list[set[object]], room: list[int], pool: list[object]) -> bool:
+    """Whether *pool* can be shared among *groups* without repeating a value
+    in a group or exceeding its *room*."""
+    if not pool:
+        return True
+    value, rest = pool[0], pool[1:]
+    for i, group in enumerate(groups):
+        if room[i] and value not in group:
+            group.add(value)
+            room[i] -= 1
+            if _divisible(groups, room, rest):
+                return True
+            group.discard(value)
+            room[i] += 1
+    return False
+
+
 def _overlaps(
-    picks: dict[_ChoiceKey, list[Grant]], recorded: list[Grant]
+    state: Dnd5eCharacterState,
+    picks: dict[_ChoiceKey, list[Grant]],
+    recorded: list[Grant],
+    refused: set[int],
 ) -> tuple[tuple[Grant, Grant], ...]:
-    """Each pick naming a value a different source's grant already gives.
-    (A repeat inside one pick-list is not an overlap: ``report`` refuses it.)"""
+    """Each pick naming a value another source, or another acquisition of
+    the same feat, already gives: once per pair, on the later pick when both
+    are choices. (A repeat inside one pick-list, or a refused pick, is not
+    an overlap: ``report`` names it.)"""
+    position = {id(g): i for i, g in enumerate(recorded)}
+    chose = {id(g) for chosen in picks.values() for g in chosen}
+
+    def apart(a: Grant, b: Grant) -> bool:
+        """Different sources, or known different acquisitions of one."""
+        if (a.source.record_key, a.source.component_key) != (
+            b.source.record_key,
+            b.source.component_key,
+        ):
+            return True
+        x, y = _acquisition(state, a), _acquisition(state, b)
+        return None not in (x, y) and x != y
+
     out = []
     for chosen in picks.values():
         for pick in chosen:
+            if id(pick) in refused:
+                continue
             other = next(
                 (
                     g
                     for g in recorded
                     if g is not pick
+                    and id(g) not in refused
                     and _value(g) == _value(pick)
-                    and (g.source.record_key, g.source.component_key)
-                    != (pick.source.record_key, pick.source.component_key)
+                    and apart(g, pick)
+                    and not (id(g) in chose and position[id(g)] > position[id(pick)])
                 ),
                 None,
             )
@@ -577,13 +725,17 @@ def overlap_notes(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[st
     offered for replacement, never the other source's grant."""
     if not stated(index, state):
         return ()
-    return tuple(
-        f"{_source_name(other.source)} already gives {_name(pick)}. Choosing "
-        f"{_name(pick)} for {_source_name(pick.source)} spends that choice and "
-        "adds no second Proficiency Bonus. Keep it, or choose another option "
-        f"for {_source_name(pick.source)}."
-        for pick, other in report(index, state).overlaps
-    )
+    notes = []
+    for pick, other in report(index, state).overlaps:
+        given, chosen = _source_name(other.source), _source_name(pick.source)
+        if given == chosen:  # two selections of one repeatable feat
+            given, chosen = f"Your other {given} feat", f"this {chosen} feat"
+        notes.append(
+            f"{given} already gives {_name(pick)}. Choosing {_name(pick)} for "
+            f"{chosen} spends that choice and adds no second Proficiency Bonus. "
+            f"Keep it, or choose another option for {chosen}."
+        )
+    return tuple(notes)
 
 
 def grant_failures(
