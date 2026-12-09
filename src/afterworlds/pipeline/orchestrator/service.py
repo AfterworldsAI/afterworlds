@@ -478,6 +478,9 @@ class OrchestratorService:
         #: CRD Issue 15d: the story's sheet correction held for the
         #: GameMaster (``services.rpg_sheet.HeldCorrection``), if one waits.
         rpg_correction_loader: Callable[[UUID], Any] | None = None,
+        #: CRD Issue 15d (anomaly questions): the story's code-checked outcome
+        #: verdicts for the RPG OOC handler (``pipeline.rpg.ooc_outcomes``).
+        rpg_ooc_outcomes: Callable[[UUID], str | None] | None = None,
     ) -> None:
         self._intent_classifier = intent_classifier
         self._context_builder = context_builder
@@ -497,6 +500,7 @@ class OrchestratorService:
         self._rpg_session_resolver = rpg_session_resolver
         self._rpg_turn_hold = rpg_turn_hold
         self._rpg_correction_loader = rpg_correction_loader
+        self._rpg_ooc_outcomes = rpg_ooc_outcomes
         self._rpg_dice_service = rpg_dice_service
         self._rpg_sequence_service = rpg_sequence_service
         self._rpg_visible_state_service = rpg_visible_state_service
@@ -4773,6 +4777,17 @@ class OrchestratorService:
                 )
             if rpg_ooc_state:
                 ooc_ctx.pass_forward_ledger.add("rpg_ooc_state", rpg_ooc_state)
+            if self._rpg_ooc_outcomes is not None:
+                try:
+                    outcomes = self._rpg_ooc_outcomes(story_id)
+                except Exception:  # noqa: BLE001 -- ordinary OOC still answers
+                    logger.exception("rpg ooc outcome checks failed")
+                    outcomes = (
+                        "## Outcome Checks\nThe records could not be checked "
+                        "this turn. Verdict: no_record."
+                    )
+                if outcomes:
+                    ooc_ctx.pass_forward_ledger.add("rpg_ooc_outcomes", outcomes)
         elif story_mode is StoryMode.WRITING and pre_writing_state is not None:
             from afterworlds.pipeline.writing.context import (  # noqa: PLC0415
                 render_writing_ooc_state_block as _writing_ooc_state_fn,
