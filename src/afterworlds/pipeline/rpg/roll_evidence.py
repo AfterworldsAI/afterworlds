@@ -19,8 +19,9 @@ States:
   delivered evidence disagrees with itself (arithmetic, rule outcome, or
   the audit row against its ledger event).
 * ``UNVERIFIED``: anything the reader cannot prove: a record with no ledger
-  (sequence-less), a contest, a missing, ambiguous, provisional or corrupt
-  record. Never intent, never inconsistency, and no facts.
+  (sequence-less) or a contest (one shared code), a missing, ambiguous,
+  provisional or corrupt record. Never intent, never inconsistency, and no
+  facts.
 
 Proof is against the roll's frozen instruction snapshot (stored-snapshot
 authority, ADR-015b): its terms, modifiers, ``dc``, natural-face outcomes and
@@ -86,9 +87,10 @@ class EvidenceBasis(StrEnum):
     ARITHMETIC = "arithmetic"
     OUTCOME = "outcome"
     LEDGER_MISMATCH = "ledger_mismatch"
-    # UNVERIFIED
-    SEQUENCE_LESS = "sequence_less"
-    CONTEST = "contest"
+    # UNVERIFIED. One code for every unprovable shape (a sequence-less row, a
+    # contest): a distinct contest code would disclose an unperceived
+    # counterpart (ADR-015b Group 17).
+    UNPROVABLE_SHAPE = "unprovable_shape"
     MISSING_RECORD = "missing_record"
     AMBIGUOUS_RECORD = "ambiguous_record"
     PROVISIONAL_RECORD = "provisional_record"
@@ -205,10 +207,12 @@ def _unverified(basis: EvidenceBasis) -> _Judgment:
 
 def _judge(session: Session, story_id: UUID, row: Any) -> _Judgment:
     if row.sequence_id is None:
-        # shortcut: a sequence-less row keeps no snapshot, natural faces or
-        # term structure (only operation-specific provenance), so nothing is
-        # provable; prove it once such rows carry a structured instruction.
-        return _unverified(EvidenceBasis.SEQUENCE_LESS)
+        # shortcut: a sequence-less row (every Turn that needed no player
+        # input and resolved no contest, so most shown rolls under AI rolls)
+        # keeps no snapshot, natural faces or term structure, only
+        # operation-specific provenance: nothing is provable. Prove it once
+        # such rows carry a structured instruction.
+        return _unverified(EvidenceBasis.UNPROVABLE_SHAPE)
     try:
         return _judge_ledger_row(session, story_id, row)
     except _Corrupt:
@@ -235,7 +239,7 @@ def _judge_ledger_row(session: Session, story_id: UUID, row: Any) -> _Judgment:
     if snapshot.contest is not None or payload.contest_resolution is not None:
         # shortcut: a contest's outcome is its ContestResolution, read through
         # the counterpart's (possibly unperceived) roll; not proved here.
-        return _unverified(EvidenceBasis.CONTEST)
+        return _unverified(EvidenceBasis.UNPROVABLE_SHAPE)
     return _prove(row.visibility, payload, snapshot)
 
 

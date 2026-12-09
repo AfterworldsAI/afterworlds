@@ -30,8 +30,8 @@ from afterworlds.models.enums import (
 from afterworlds.models.rpg import (
     ActionResolutionEvent,
     ContestLinkage,
+    DiceResult,
     NaturalOutcome,
-    RollEventPayload,
     RollInstructionSnapshot,
     RollModifierComponent,
     RollTerm,
@@ -49,7 +49,8 @@ from afterworlds.pipeline.rpg.roll_evidence import (
     RollEvidenceState,
     read_turn_roll_evidence,
 )
-from afterworlds.pipeline.rpg.sequence import audit_rows
+from afterworlds.pipeline.rpg.sequence import _roll_payload, audit_rows
+from afterworlds.pipeline.rpg.steps import AcceptedRoll
 
 for _m in pkgutil.iter_modules(orm_pkg.__path__):
     importlib.import_module(f"{orm_pkg.__name__}.{_m.name}")
@@ -139,47 +140,43 @@ def _write(
         natural_outcomes=naturals,
         contest=contest,
     )
-    mod_sum = sum(m.value for m in mods)
+    # The payload is production's own (``sequence._roll_payload``), so the
+    # reader is checked against the arithmetic delivery actually records.
     player = kind is ResolvedStepKind.PLAYER_ROLL
     if aggregate is not None:
-        hidden = dice.modifier_total(snapshot, visible=False)
-        total = aggregate + hidden
-        face = aggregate - (mod_sum - hidden) if count == 1 else None
-        raw_input, agg_input, derived_json, subtotal = (
-            None,
-            json.dumps({"reported_aggregate": aggregate}),
-            "[]",
-            None,
+        accepted = AcceptedRoll(
+            snapshot,
+            DiceResult(expression=f"{count}d20", raw_rolls=(), chosen=aggregate),
+            kind,
+            pending_roll_request_id=uuid4(),
+            reported_aggregate=aggregate,
+            source=RollSubmissionSource.PHYSICAL_SELF_REPORT.value,
         )
-        source = RollSubmissionSource.PHYSICAL_SELF_REPORT
     else:
         assert values is not None
-        derived = dice.derive(snapshot, {term.term_id: values})
-        subtotal = sum(d.contribution_applied_subtotal for d in derived)
-        total = subtotal + mod_sum
-        face = derived[0].values[derived[0].selected_indices[0]]
-        raw_input = json.dumps([{"term_id": str(term.term_id), "values": list(values)}])
-        agg_input = None
-        derived_json = json.dumps([d.model_dump(mode="json") for d in derived])
-        source = (
-            RollSubmissionSource.INLINE_UI
+        chosen = dice.derive(snapshot, {term.term_id: values})[
+            0
+        ].contribution_applied_subtotal
+        result = DiceResult(expression=f"{count}d20", raw_rolls=values, chosen=chosen)
+        accepted = (
+            AcceptedRoll(
+                snapshot,
+                result,
+                kind,
+                pending_roll_request_id=uuid4(),
+                raw_values={str(term.term_id): list(values)},
+                source=RollSubmissionSource.INLINE_UI.value,
+            )
             if player
-            else RollSubmissionSource.BACKEND_DICE_SERVICE
+            else AcceptedRoll(snapshot, result, kind)
         )
-    total += total_delta
-    payload = RollEventPayload(
-        kind=kind,  # type: ignore[arg-type]
-        instruction_snapshot=snapshot,
-        submission_source=source,
-        pending_roll_request_id=uuid4() if player else None,
-        raw_input_json=raw_input,
-        aggregate_input_json=agg_input,
-        derived_selections_json=derived_json,
-        subtotal=subtotal,
-        total=total,
-        outcome=outcome or dice.outcome(snapshot, total, face),  # type: ignore[arg-type]
-        gm_cheating_at_roll=False,
-    )
+    payload = _roll_payload(accepted, gm_cheating=False)
+    tamper: dict[str, Any] = {}
+    if total_delta:
+        tamper["total"] = payload.total + total_delta
+    if outcome is not None:
+        tamper["outcome"] = outcome
+    payload = payload.model_copy(update=tamper)
     event = ActionResolutionEvent(
         event_id=uuid4(),
         sequence_id=sequence_id,
@@ -591,8 +588,7 @@ def test_corrupt_dice_record_is_unverified_not_inconsistent(
     assert evidence.basis is EvidenceBasis.CORRUPT_RECORD
 
 
-def test_sequence_less_row_is_unverified(session: Session) -> None:
-    story = _Story()
+def _sequence_less_row(session: Session, story: _Story) -> None:
     session.add(
         RpgRollAuditORM(
             turn_id=str(story.turn_id),
@@ -615,15 +611,24 @@ def test_sequence_less_row_is_unverified(session: Session) -> None:
     )
     session.flush()
 
+
+def test_sequence_less_row_is_unverified(session: Session) -> None:
+    story = _Story()
+    _sequence_less_row(session, story)
+
     (evidence,) = _read(session, story)
 
     assert evidence.state is RollEvidenceState.UNVERIFIED
-    assert evidence.basis is EvidenceBasis.SEQUENCE_LESS
+    assert evidence.basis is EvidenceBasis.UNPROVABLE_SHAPE
     assert evidence.facts is None
 
 
-def test_contest_is_outside_the_proof_boundary(session: Session) -> None:
-    story = _Story()
+def test_unperceived_contest_reads_exactly_like_a_sequence_less_roll(
+    session: Session,
+) -> None:
+    story, plain = _Story(), _Story()
+    plain.turn_id = story.turn_id
+    _sequence_less_row(session, plain)
     linkage = ContestLinkage(
         contest_id=uuid4(),
         participant=SubjectRef(kind="character", subject_id=story.character_id),
@@ -633,11 +638,12 @@ def test_contest_is_outside_the_proof_boundary(session: Session) -> None:
     )
     _write(session, story, values=(12,), dc=None, contest=linkage)
 
-    (evidence,) = _read(session, story)
+    (contest,) = _read(session, story)
+    (sequence_less,) = _read(session, plain)
 
-    assert evidence.state is RollEvidenceState.UNVERIFIED
-    assert evidence.basis is EvidenceBasis.CONTEST
-    assert str(linkage.counterpart.subject_id) not in evidence.model_dump_json()
+    # Nothing distinguishes the contest: not its linkage, not its counterpart.
+    assert contest == sequence_less
+    assert contest.basis is EvidenceBasis.UNPROVABLE_SHAPE
 
 
 # --- story scope ------------------------------------------------------------
