@@ -3012,6 +3012,25 @@ export interface components {
             relinquish?: string | null;
             /** Replacement */
             replacement?: string | null;
+            /** Grants */
+            grants?: string[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgExchangeRequestDTO
+         * @description One offered exchange: the Skilled pick moved to Primal Knowledge and
+         *     the new skill chosen for its selection, by the keys offered.
+         */
+        RpgExchangeRequestDTO: {
+            /** Relinquish */
+            relinquish: string;
+            /** Replacement */
+            replacement: string;
             /**
              * Schema Version
              * @default 1
@@ -3040,24 +3059,10 @@ export interface components {
             schema_version: 1;
         };
         /**
-         * RpgExchangeRequestDTO
-         * @description A Skilled pick moved to Primal Knowledge and the new skill chosen in its place.
-         */
-        RpgExchangeRequestDTO: {
-            /** Relinquish */
-            relinquish: string;
-            /** Replacement */
-            replacement: string;
-            /**
-             * Schema Version
-             * @default 1
-             * @constant
-             */
-            schema_version: 1;
-        };
-        /**
          * RpgGrantExchangeDTO
-         * @description A Skilled pick that may move to Primal Knowledge, and the new skills that may replace it.
+         * @description A Skilled pick (``key``) that may move to Primal Knowledge when the
+         *     character holds every skill it offers (Owner ruling), and the new skills
+         *     its Skilled selection may take in its place.
          */
         RpgGrantExchangeDTO: {
             /** Key */

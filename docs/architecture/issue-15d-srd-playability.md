@@ -819,6 +819,8 @@ The proposal names both lines ("â€¦ from Skilled moved to Primal Knowledge", "â€
 
 **Gaining Barbarian 3.** `REVIEWED_LEVELS` admits `("classes.barbarian", 3)` with Barbarian Subclass, Primal Knowledge, Rage and Weapon Mastery.
 
+This supersedes the earlier statements in "Player sheet repair and gaining a level" and its open rows: the five admitted cells, every subclass level being refused, and "subclass gain-level" being unstarted. For Barbarian 3 only, there are now six cells, and a subclass is recorded when the level is gained. Those lines are left as written to avoid conflicts with the integration branch's edits to this document.
+
 The subclass is an explicit player pick from `advancement.REVIEWED_SUBCLASSES`. Its only entry is Path of the Berserker with Frenzy, and Frenzy applies only while raging, so it never applies here. A subclass is offered only when its bound features at that level equal the reviewed set and no override touches them; otherwise the level is refused by name.
 
 The offer carries the subclass options and either the Primal Knowledge options (the ordinary path) or the exchanges. The view's `offers[*]`, the advance request (`subclass`, `primal_knowledge`, `exchange`) and the player's panel all take them, with every pick named by the key the offer gave.

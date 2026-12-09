@@ -593,6 +593,8 @@ def test_the_exchange_gains_barbarian_3_through_the_player_sheet_flow(
     old = human_barbarian()
     story, sheet = in_story(table, srd_content, old)
     view = seam.read_sheet_view(table.factory, story)
+    # Offered only with the level: the repair form has no exchange to show.
+    assert view.grant_exchanges == []
     (offer,) = [o for o in view.offers if o.class_record_key == BARBARIAN]
     assert offer.refusal is None and offer.primal_knowledge_options == []
     assert offer.subclass_options == [BERSERKER]
