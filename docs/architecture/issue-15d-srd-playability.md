@@ -736,11 +736,12 @@ Built in local commits on top of #245's head (`638d2266`); in no PR, not run in 
 * **Revision and advancement.** `revise_character` refuses a revision that adds a grant failure the stored sheet did not have; failures the sheet already carried do not block it. A Fighter stored with lost provenance, omitted training, an unmade choice and an invented save still gains level 2 with the same failures and no new ones (no regression of a valid old binding). The `advanced` event records each grant field a gain changed (proved for an entry, below; a gain in a class already held changes none).
 * **First level in a new class.** `_entry_grants` no longer refuses every entry: the entry record's fixed grants are written by `gained_state` and the event records them. An entry whose multiclass traits include a choice (Bard: a skill and a musical instrument; Ranger, Rogue: a skill) is refused by name, since the level request takes no selection. **Not product-reachable:** every first level but Monk is still refused for its level-1 features or choices (`REVIEWED_LEVELS`, Weapon Mastery and the like), and Monk's entry grants nothing, so the grant write is proved only with the refusal patched out: Wizard 1 → Fighter, through `gained_state` and through `rpg_sheet.advance` on a real database (the Fighter's multiclass traits written and nothing else, the `advanced` event's before/after carrying the armor and weapon fields, the sheet reloaded at revision 2 with no grant failure).
 * **Frontend.** `RpgSheetPanel` lists the grant problems and the grants a repair puts right; `schema.ts` was edited by hand to the two new DTO fields (not regenerated; the worktree has no `node_modules`, so neither the panel test added nor the generator ran).
+* **The player's picks and removals (local, `crd-15d/proficiency-repair`).** The grant repair no longer waits on Hit Point provenance: with no evidence recorded or offered, a repair leaves the Hit Points as stored and changes grants only (proved on a level 2 Fighter with no evidence: revision 2, only `armor_training` and `skill_proficiencies` changed, the evidence still asked). The view lists each choice not fully made with its legal picks (`grant_choices`; every candidate skill, and tool per typed kind, judged by the same `grants` check as a recorded pick, less what that choice already took) and each recorded grant no held source entitles (`grant_findings`), with the evidence that would establish it: "a source this character holds that grants it, or a recorded GameMaster ruling authorizing it; this sheet records neither". No override is inferred: C16 states none and the sheet records none. The player may name such a grant for removal (each pick of an over-taken choice is listed, so which to drop is theirs); a grant the binding cannot judge (`missing_authority`, e.g. tool Expertise) is listed with "typed authority … in the story's Rules Package" as its evidence and is not removable. A repair request names picks and removals only by the keys the view offered; any other key, a valid grant named for removal, or a key named twice is refused unwritten (422), and a stale revision is 409. A choice is made whole: a partial pick would leave a different unmade-choice failure, which `revise_character` refuses as new. Previewed first; the proposal names every grant added, chosen, re-sourced or removed with its value and source, and the confirmation is logged with that proposal. A held correction takes no pick or removal (refused, nothing written), and nothing is offered while one waits. Removal keeps no before-image beyond that log line: it rides the open "No event log for a sheet revision" item, option (a). Proved through the API seam on a real database (`test_sheet_proficiencies.py`). `schema.ts` edited by hand again; the generator, `tsc` and the panel test added for the overlap warning were not run (no `node_modules`; `npm` denied in that session).
 
 *Sibling defect fixed.* `grants._skill_grant_count` required a choice's record to be in a class progression before checking its subclass eligibility, so College of Lore's Bonus Proficiencies (a subclass record) were refused for every Lore Bard 3+, in setup and in play. Defect family: a held-source check that ignores subclass eligibility. Inspected: the skill, tool, save, weapon, armor and feat checks in `grants.py`; the skill choice path was the only one that reaches a subclass record (patched, with a regression test); the save, weapon, armor and tool paths are already safe because no fact they read can come from a subclass record: a scan of every proficiency, training and Expertise fact on the bound C16 package finds `eligibility` only on `classes.bard.college_of_lore.bonus_proficiencies` (a skill choice), and every other such fact sits on a class's `core_traits` or multiclass record, a progression-gained class feature (`gain_levels`), an origin, or a feat.
 
 *Held, not decided in code.*
-* A choice that repeats a proficiency the character already has (below, "Overlapping proficiencies"): `missing_authority`, "choose another until that is ruled".
+* ~~A choice that repeats a proficiency the character already has: `missing_authority`.~~ Decided (option A, below, "Overlapping proficiencies"): legal, both grants kept, counted once; a warning, not a failure.
 * Grants from chosen options (Divine Order Protector, Primal Order Warden, `WeaponAndArmorGrantFact`): not judged, since the sheet does not record the option chosen.
 * Tool Expertise: `missing_authority`; skill Expertise counts are judged by the existing `grants` rule.
 * Feat-granted picks (Skilled) are judged at setup by selection count; a feat taken at a level gain is not reachable.
@@ -861,7 +862,14 @@ The source review is `review-15d-m1/creature-xp-family/FAMILY.md`. The damage pa
   "Sheet legality: proficiencies and training"); Bard, Ranger and Rogue
   entry also needs a proficiency choice and is refused for it. A level-up
   view now lists one line per other class.
-* **Overlapping proficiencies (open; found in the AC2 proficiency batch).**
+* **Overlapping proficiencies (decided: option A).** The Owner chose (A),
+  as relayed in the task handoff for the player-facing repair (not yet
+  found in the Owner's own words on #231): spending a skill or tool choice on
+  one another source already gives is allowed, keeps both grants with their
+  sources, and counts once. Warned before confirmation; the player may keep
+  it or pick another. `proficiency_legality.report(...).overlaps` carries
+  the warning; setup's overlap reporting (a sibling batch) is to use the
+  same semantics. The analysis that led to it, as first surfaced:
   The SRD states how a choice is made ("Choose 2: Acrobatics, Animal
   Handling, Athletics, History, Insight, Intimidation, Persuasion,
   Perception, or Survival", `classes.md:4524`) and that the bonus is not
@@ -873,10 +881,9 @@ The source review is `review-15d-m1/creature-xp-family/FAMILY.md`. The damage pa
   pick is legal and redundant, so the player has one fewer distinct skill;
   (B) the pick must be another option, so the player gets two new skills.
   Impact: which skills and tools a player actually ends with at setup and
-  at every later choice. As built: a chosen duplicate is held
-  (`missing_authority`, choose another), which forbids nothing (B) allows
-  and nothing permanent; fixed overlaps between sources are accepted, each
-  with its source, since neither reading changes them. Rule A or B.
+  at every later choice. Before the decision a chosen duplicate was held
+  (`missing_authority`, choose another); fixed overlaps between sources were
+  already accepted, each with its source, since neither reading changes them.
 * **Pre-existing grant faults do not block play (engineering choice to
   confirm).** A sheet stored with grant faults is named on review and
   offered the fixed-grant repair, but its revisions and level gains are

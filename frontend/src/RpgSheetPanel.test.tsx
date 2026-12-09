@@ -714,6 +714,64 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     expect(mocks.repairRpgSheet).not.toHaveBeenCalled();
   });
 
+  it("warns before keeping a pick another source gives, and sends only offered keys", async () => {
+    const overlap =
+      "classes.fighter/core_traits is chosen as history proficiency, which character_origins.sage/skill_proficiencies already gives; both are kept and it counts once";
+    const open = view({
+      grant_choices: [
+        {
+          source: "classes.fighter/core_traits",
+          kind: "skill",
+          remaining: 1,
+          options: [
+            { key: "k-athletics", label: "athletics proficiency", schema_version: 1 },
+            {
+              key: "k-history",
+              label: "history proficiency",
+              overlap,
+              schema_version: 1,
+            },
+          ],
+          schema_version: 1,
+        },
+      ],
+    });
+    mocks.getRpgSheet.mockResolvedValue(open);
+    mocks.repairRpgSheet.mockResolvedValue({
+      ...open,
+      proposal: {
+        ...PROPOSAL,
+        maximum_from: 18,
+        maximum_to: 18,
+        current_from: 18,
+        current_to: 18,
+        grants: ["history proficiency from classes.fighter/core_traits chosen"],
+        warnings: [overlap],
+      },
+    });
+    renderPanel();
+    fireEvent.click(await screen.findByLabelText(/history proficiency/));
+    // The other option is closed: the choice takes one pick.
+    expect(
+      (screen.getByLabelText(/athletics proficiency/) as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review proficiency changes" }),
+    );
+    expect(await screen.findByText(overlap)).toBeTruthy();
+    expect(screen.getByText(/Both are kept and the proficiency counts once/)).toBeTruthy();
+    expect(mocks.repairRpgSheet).toHaveBeenCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      hit_point_evidence: null,
+      choose: ["k-history"],
+      confirm: false,
+    });
+    // Back: nothing confirmed, so the player can pick another.
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(mocks.repairRpgSheet).toHaveBeenCalledTimes(1);
+  });
+
   it("sends a correction the reduction would empty to the GameMaster, with no outcome to choose", async () => {
     const wrong = view({
       maximum_hp: 30,

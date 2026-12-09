@@ -299,8 +299,9 @@ export const api = {
       }),
     }),
 
-  // CRD Issue 15d. The repair sends evidence only, against the reviewed
-  // revision; the server computes the maximum. `confirm: false` previews.
+  // CRD Issue 15d. The repair sends evidence, and the picks and removals the
+  // view offered (by key), against the reviewed revision; the server
+  // computes the maximum. `confirm: false` previews.
   getRpgSheet: (storyId: string) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet`),
 
@@ -309,6 +310,8 @@ export const api = {
     body: {
       expected_sheet_revision: number;
       hit_point_evidence: RpgSheetEvidence[] | null;
+      choose?: string[];
+      remove?: string[];
       confirm: boolean;
     },
   ) =>
