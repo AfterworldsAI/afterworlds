@@ -838,6 +838,30 @@ class RpgGrantFindingDTO(BaseModel):
     schema_version: Literal[1] = 1
 
 
+class RpgGrantExchangeDTO(BaseModel):
+    """A Skilled pick (``key``) that may move to Primal Knowledge when the
+    character holds every skill it offers (Owner ruling), and the new skills
+    its Skilled selection may take in its place."""
+
+    model_config = {"extra": "forbid"}
+
+    key: str
+    label: str
+    replacements: list[RpgGrantOptionDTO]
+    schema_version: Literal[1] = 1
+
+
+class RpgExchangeRequestDTO(BaseModel):
+    """One offered exchange: the Skilled pick moved to Primal Knowledge and
+    the new skill chosen for its selection, by the keys offered."""
+
+    model_config = {"extra": "forbid"}
+
+    relinquish: str = Field(min_length=1, max_length=2000)
+    replacement: str = Field(min_length=1, max_length=2000)
+    schema_version: Literal[1] = 1
+
+
 class RpgLevelOfferDTO(BaseModel):
     """The next level in one class held, or a first level in another
     class (``class_level`` 1). With ``refusal`` it cannot be gained here,
@@ -857,6 +881,13 @@ class RpgLevelOfferDTO(BaseModel):
     #: (null: none) from these record keys, sent with the request.
     weapon_mastery_count: int | None = None
     weapon_mastery_options: list[str] = Field(default_factory=list)
+    #: The level's subclass choice (record keys), sent as ``subclass``.
+    subclass_options: list[str] = Field(default_factory=list)
+    #: Primal Knowledge's skills the character lacks, one sent as
+    #: ``primal_knowledge``; with none, the exchanges offered instead (one
+    #: sent as ``exchange``).
+    primal_knowledge_options: list[RpgGrantOptionDTO] = Field(default_factory=list)
+    primal_knowledge_exchanges: list[RpgGrantExchangeDTO] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -875,6 +906,11 @@ class RpgDieRequestDTO(BaseModel):
     event_id: str
     #: The Weapon Mastery kinds chosen with the request.
     weapon_mastery: list[str] = Field(default_factory=list)
+    #: The subclass and Primal Knowledge picks made with the request.
+    subclass: str | None = None
+    primal_knowledge: str | None = None
+    relinquish: str | None = None
+    replacement: str | None = None
     schema_version: Literal[1] = 1
 
 
@@ -896,6 +932,13 @@ class RpgLevelGainDTO(BaseModel):
     current_hp: int
     #: The Weapon Mastery kinds chosen with the level, if it takes any.
     weapon_mastery: list[str] = Field(default_factory=list)
+    #: The subclass and Primal Knowledge picks as sent, and what they record:
+    #: each skill chosen or moved, with its source.
+    subclass: str | None = None
+    primal_knowledge: str | None = None
+    relinquish: str | None = None
+    replacement: str | None = None
+    grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -920,6 +963,10 @@ class RpgSheetViewDTO(BaseModel):
     grant_findings: list[RpgGrantFindingDTO] = Field(default_factory=list)
     #: Recorded picks another source also gives: legal, counted once.
     grant_overlaps: list[str] = Field(default_factory=list)
+    #: Primal Knowledge is open and every skill it offers is held: the
+    #: Skilled picks that may move to it, each with the new skills its
+    #: selection may then take (a repair request's ``exchange``).
+    grant_exchanges: list[RpgGrantExchangeDTO] = Field(default_factory=list)
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a
@@ -971,6 +1018,8 @@ class RpgSheetRepairRequest(BaseModel):
     )
     choose: list[str] = Field(default_factory=list, max_length=40)
     remove: list[str] = Field(default_factory=list, max_length=40)
+    #: An exchange the view offered (``grant_exchanges``).
+    exchange: RpgExchangeRequestDTO | None = None
     confirm: StrictBool
     schema_version: Literal[1] = 1
 
@@ -995,6 +1044,11 @@ class RpgSheetAdvanceRequest(BaseModel):
     weapon_mastery: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
         default_factory=list, max_length=10
     )
+    #: The subclass (record key) and Primal Knowledge skill (option key) the
+    #: offer asks for, if any; or, when it offers exchanges, one of them.
+    subclass: str | None = Field(default=None, min_length=1, max_length=200)
+    primal_knowledge: str | None = Field(default=None, min_length=1, max_length=2000)
+    exchange: RpgExchangeRequestDTO | None = None
     schema_version: Literal[1] = 1
 
 
