@@ -405,9 +405,10 @@ def _sage_fighter_choosing(skill: Skill) -> Dnd5eCharacterState:
 
 
 def test_a_choice_repeating_a_proficiency_another_source_gives_is_legal() -> None:
-    """Owner Decision A (#231): a Sage Fighter may choose History. The choice
-    is spent, both grants keep their sources, the bonus applies once, and the
-    player is told before confirming (``overlap_notes``)."""
+    """Owner Decision A (relayed 9 December 2026): a Sage Fighter may choose
+    History. The choice is spent, both grants keep their sources, the bonus
+    applies once, and the player is told before confirming
+    (``overlap_notes``)."""
     index = real_index()
     state = _sage_fighter_choosing(Skill.HISTORY)
     assert pl.grant_failures(index, state) == ()

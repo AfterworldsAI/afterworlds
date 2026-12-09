@@ -25,7 +25,7 @@ Three findings, and one note:
   an overlap of fixed grants is valid and keeps both provenances);
 * *unchosen* -- a held choice with fewer picks than its count;
 * *overlaps* -- a pick that names a value a different source already gives.
-  Legal under Owner Decision A (#231, 9 December 2026; see
+  Legal under Owner Decision A (relayed by the 9 December 2026 assignment; see
   ``docs/architecture/issue-15d-srd-playability.md``, "Overlapping
   proficiencies"): the choice is spent, both grants stay recorded with their
   sources, and the bonus applies once (play readers answer a boolean or a
@@ -558,6 +558,8 @@ def _name(grant: Grant) -> str:
     if isinstance(grant, SkillGrant):
         return _title(grant.skill.value)
     if isinstance(grant, ToolGrant):
+        # shortcut: the bound package types no printed tool name, so the key is
+        # titled ("Calligraphers Supplies", no apostrophe); use one once typed.
         base = _title(grant.component_key or grant.record_key.rsplit(".", 1)[-1])
         return f"{base} ({_title(grant.variant.value)})" if grant.variant else base
     return describe(grant)

@@ -198,9 +198,9 @@ describe("RpgSetupPanel (ADR-015c)", () => {
     const accept = await screen.findByRole("button", {
       name: "Accept character",
     });
-    expect(screen.getByRole("note", { name: "Before you accept" })).toHaveTextContent(
-      note,
-    );
+    expect(
+      screen.getByRole("note", { name: "Before you accept" }),
+    ).toHaveTextContent(note);
     expect(accept).toBeEnabled();
     fireEvent.click(accept);
     await waitFor(() =>
