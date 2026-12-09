@@ -9,7 +9,8 @@ companion alike. Code does the rest, from delivered records only:
   logged edges (``rpg_turn_edges``: its start, joins and end), and it is
   settled once;
 * every helper is one of its combatants (the story's character or a
-  creature), named once;
+  creature), named once, and never a creature the character is recorded as
+  killing (that is a foe: it is pooled, not paid);
 * the pool is every other combatant that is dead now and not yet paid for,
   each proved and priced by :func:`creature_rewards.creature_reward` (a kill
   by the character's own delivered, visible weapon attack, under a reviewed
@@ -113,8 +114,12 @@ def encounter_settlement(
     named = set(helpers)
     if not helpers or len(named) != len(helpers) or not named <= combatants:
         raise _refuse("helpers are not distinct combatants of the encounter")
-    if any(kind == "character" and h != sheet_id for kind, h in named):
-        raise _refuse("a character helper is not the story's character")
+    if any(
+        kind == "creature"
+        and creature_rewards._defeats(session, story_id, sheet_id, h)  # noqa: SLF001
+        for kind, h in named
+    ):
+        raise _refuse("a helper is a creature the character killed")
     rewards = []
     for kind, creature_id in sorted(combatants - named, key=str):
         if kind != "creature" or creature_rewards.paid(session, creature_id):

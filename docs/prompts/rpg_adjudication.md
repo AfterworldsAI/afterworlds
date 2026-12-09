@@ -596,8 +596,10 @@ character achieved):
   "subject_id": …}`, the scene's ids) every party member who materially
   helped win that fight, support that dealt no damage included: the
   Sojourner's character when it helped, and any companion creature that
-  fought or helped on the party's side. Name only combatants of that
-  encounter, each once, and never a creature the party fought. The creatures'
+  fought or helped on the party's side, one that fell in the fight
+  included. Name only combatants of that encounter, each once, and never a
+  creature the party fought: the engine counts every combatant you do not
+  name that died in the fight as a defeated foe. The creatures'
   rewards are fixed by their stat blocks, never by you. The engine pools them,
   divides the pool equally among the helpers and rounds down once (two
   Wolves, 50 each, shared by three helpers give 33 apiece), and settles each

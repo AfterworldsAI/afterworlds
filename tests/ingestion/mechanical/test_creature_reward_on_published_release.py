@@ -541,9 +541,72 @@ def test_helpers_must_be_distinct_combatants_of_the_encounter(
         (hero(other),),
     ):
         refused(play, gm, story, award(*helpers), caplog, why)
+    # The wolf the character killed is a foe: naming it would pay it a share.
+    foe = "a helper is a creature the character killed"
+    refused(play, gm, story, award(hero(story), ref(wolf)), caplog, foe)
     gm.append(award(hero(story), ref(guard)))
     delivered(play, story)  # the same encounter still settles
     assert sheet(play, story) == (start[0] + 1, start[1] + 25)
+
+
+def test_a_defeat_the_earlier_solo_reward_paid_is_not_pooled_again(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    """A wolf recorded in ``rpg_creature_rewards`` (the C16 individual
+    reward, no longer written) is left out of the pool: only the other wolf
+    pays. With nothing else defeated, there is nothing to settle."""
+    from afterworlds.persistence.orm.dnd5e_state import (
+        RpgCreatureRewardORM,
+        RpgSheetAdvancementORM,
+    )
+
+    def solo_paid(story: Story_, creature: UUID) -> None:
+        event = str(uuid4())
+        with play.factory() as s:
+            s.add(
+                RpgSheetAdvancementORM(
+                    event_id=event,
+                    story_id=str(story.story_id),
+                    sheet_id=str(story.sheet_id),
+                    sequence=99,
+                    kind="awarded",
+                    sheet_revision=1,
+                    turn_id=str(uuid4()),
+                    payload={},
+                    recorded_at=NOW,
+                )
+            )
+            s.flush()
+            s.add(
+                RpgCreatureRewardORM(
+                    creature_id=str(creature),
+                    story_id=str(story.story_id),
+                    event_id=event,
+                    turn_id=str(uuid4()),
+                    experience_points=50,
+                    evidence={},
+                    recorded_at=NOW,
+                )
+            )
+            s.commit()
+
+    story = play.story(DiceHandling.AI_ROLLS)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
+    fight(play, gm, monkeypatch, story, (grey, black))
+    solo_paid(story, grey)
+    start = sheet(play, story)
+    gm.append(award(hero(story)))
+    delivered(play, story)
+    assert sheet(play, story) == (start[0] + 1, start[1] + 50)
+    assert set(paid(play)) == {str(black)}
+
+    lone = play.story(DiceHandling.AI_ROLLS)
+    wolf = play.creature(lone, hp=2)
+    fight(play, gm, monkeypatch, lone, (wolf,))
+    solo_paid(lone, wolf)
+    why = "no defeated creature to pay for"
+    refused(play, gm, lone, award(hero(lone)), caplog, why)
 
 
 def test_a_dead_combatant_whose_defeat_is_not_proved_holds_the_settlement(
