@@ -278,6 +278,97 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     expect(onSheetChanged).toHaveBeenCalledTimes(1);
   });
 
+  it("takes Barbarian 3's subclass and the Owner's Skilled exchange, shown before confirming", async () => {
+    const option = (key: string, label: string) => ({
+      key,
+      label,
+      schema_version: 1 as const,
+    });
+    const eligible = view({
+      experience_points: 900,
+      maximum_hp: 25,
+      current_hp: 25,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 3,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          subclass_options: ["classes.barbarian.path_of_the_berserker"],
+          primal_knowledge_options: [],
+          primal_knowledge_exchanges: [
+            {
+              key: "nature",
+              label: "Nature proficiency from Skilled",
+              replacements: [option("insight", "Insight proficiency")],
+              schema_version: 1,
+            },
+          ],
+          schema_version: 1,
+        },
+      ],
+    });
+    const grants = [
+      "Barbarian subclass Path of the Berserker chosen",
+      "Nature proficiency from Skilled moved to Primal Knowledge",
+      "Insight proficiency from Skilled chosen in its place",
+    ];
+    const gain = {
+      class_record_key: "classes.barbarian",
+      level: 3,
+      class_level: 3,
+      method: "fixed" as const,
+      roll: null,
+      maximum_from: 25,
+      maximum_to: 32,
+      current_hp: 25,
+      grants,
+      schema_version: 1 as const,
+    };
+    const sent = {
+      subclass: "classes.barbarian.path_of_the_berserker",
+      exchange: { relinquish: "nature", replacement: "insight" },
+    };
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet
+      .mockResolvedValueOnce({ ...eligible, level_gain: gain })
+      .mockResolvedValueOnce(
+        view({ sheet_revision: 2, level: 3, level_gain: gain }),
+      );
+    renderPanel();
+    const review = await screen.findByRole("button", {
+      name: "Review Barbarian level 3",
+    });
+    // Nothing is sent until the subclass, the pick that moves and its new
+    // skill are all chosen.
+    fireEvent.click(screen.getByLabelText("Path of the berserker"));
+    fireEvent.click(screen.getByLabelText("Nature proficiency from Skilled"));
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Insight proficiency"));
+    fireEvent.click(review);
+    for (const line of grants)
+      expect(await screen.findByText(line)).toBeTruthy();
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: false,
+      ...sent,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm level" }));
+    await screen.findByRole("status");
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: true,
+      ...sent,
+    });
+  });
+
   it("with the player's dice, requests the roll first and sends the result once", async () => {
     const eligible = view({
       level: 1,

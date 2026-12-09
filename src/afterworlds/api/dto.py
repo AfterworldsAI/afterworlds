@@ -911,6 +911,8 @@ class RpgDieRequestDTO(BaseModel):
     primal_knowledge: str | None = None
     relinquish: str | None = None
     replacement: str | None = None
+    #: What those picks record, in words.
+    grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 

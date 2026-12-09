@@ -302,6 +302,8 @@ class DieRequest:
     primal_knowledge: str | None = None
     relinquish: str | None = None
     replacement: str | None = None
+    #: What those picks record, in words, as reviewed when the request was made.
+    grants: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -517,6 +519,7 @@ def _open_die_request(
         return None
     payload = dict(last.payload)
     payload["weapon_mastery"] = tuple(payload.get("weapon_mastery", ()))
+    payload["grants"] = tuple(payload.get("grants", ()))
     request = DieRequest(**payload, event_id=last.event_id)
     if request.level != len(stored.state.level_history or ()) + 1:
         return None
@@ -1351,6 +1354,7 @@ def advance(
                         else {}
                     ),
                     **stored_picks,
+                    **({"grants": list(told)} if told else {}),
                 },
                 now=now,
                 log=RpgSheetAdvancementORM,

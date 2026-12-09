@@ -3004,6 +3004,14 @@ export interface components {
             event_id: string;
             /** Weapon Mastery */
             weapon_mastery?: string[];
+            /** Subclass */
+            subclass?: string | null;
+            /** Primal Knowledge */
+            primal_knowledge?: string | null;
+            /** Relinquish */
+            relinquish?: string | null;
+            /** Replacement */
+            replacement?: string | null;
             /**
              * Schema Version
              * @default 1
@@ -3024,6 +3032,40 @@ export interface components {
             remaining: number;
             /** Options */
             options: components["schemas"]["RpgGrantOptionDTO"][];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgExchangeRequestDTO
+         * @description A Skilled pick moved to Primal Knowledge and the new skill chosen in its place.
+         */
+        RpgExchangeRequestDTO: {
+            /** Relinquish */
+            relinquish: string;
+            /** Replacement */
+            replacement: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgGrantExchangeDTO
+         * @description A Skilled pick that may move to Primal Knowledge, and the new skills that may replace it.
+         */
+        RpgGrantExchangeDTO: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Replacements */
+            replacements: components["schemas"]["RpgGrantOptionDTO"][];
             /**
              * Schema Version
              * @default 1
@@ -3141,6 +3183,16 @@ export interface components {
             current_hp: number;
             /** Weapon Mastery */
             weapon_mastery?: string[];
+            /** Subclass */
+            subclass?: string | null;
+            /** Primal Knowledge */
+            primal_knowledge?: string | null;
+            /** Relinquish */
+            relinquish?: string | null;
+            /** Replacement */
+            replacement?: string | null;
+            /** Grants */
+            grants?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3174,6 +3226,12 @@ export interface components {
             weapon_mastery_count?: number | null;
             /** Weapon Mastery Options */
             weapon_mastery_options?: string[];
+            /** Subclass Options */
+            subclass_options?: string[];
+            /** Primal Knowledge Options */
+            primal_knowledge_options?: components["schemas"]["RpgGrantOptionDTO"][];
+            /** Primal Knowledge Exchanges */
+            primal_knowledge_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
             /**
              * Schema Version
              * @default 1
@@ -3370,6 +3428,11 @@ export interface components {
             roll?: number | null;
             /** Weapon Mastery */
             weapon_mastery?: string[];
+            /** Subclass */
+            subclass?: string | null;
+            /** Primal Knowledge */
+            primal_knowledge?: string | null;
+            exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
             /**
              * Schema Version
              * @default 1
@@ -3443,6 +3506,7 @@ export interface components {
             choose?: string[];
             /** Remove */
             remove?: string[];
+            exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
             /** Confirm */
             confirm: boolean;
             /**
@@ -3493,6 +3557,8 @@ export interface components {
             grant_findings?: components["schemas"]["RpgGrantFindingDTO"][];
             /** Grant Overlaps */
             grant_overlaps?: string[];
+            /** Grant Exchanges */
+            grant_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;

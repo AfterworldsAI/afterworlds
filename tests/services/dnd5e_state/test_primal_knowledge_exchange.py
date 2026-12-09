@@ -731,6 +731,7 @@ def test_a_player_rolled_level_keeps_its_exchange_with_the_request(
     set_dice(table, story, DiceHandling.PLAYER_ROLLS)
     gain(table, story, "rolled", picks=MOVE)
     request = review(table, story).die_request
+    assert request is not None
     assert request == rpg_sheet.DieRequest(
         class_record_key=BARBARIAN,
         class_level=3,
@@ -740,7 +741,11 @@ def test_a_player_rolled_level_keeps_its_exchange_with_the_request(
         subclass=BERSERKER,
         relinquish=MOVE.relinquish,
         replacement=MOVE.replacement,
+        grants=request.grants,
     )
+    # The reviewed lines are kept with the request, shown again on reload.
+    assert request.grants[0] == "Barbarian subclass Path of the Berserker chosen"
+    assert "moved to" in request.grants[1] and len(request.grants) == 3
     other = advancement.LevelPicks(
         subclass=BERSERKER,
         relinquish=key(Skill.SURVIVAL, SKILLED),
@@ -750,7 +755,11 @@ def test_a_player_rolled_level_keeps_its_exchange_with_the_request(
         table, story, method="rolled", roll=5, picks=other
     )
     done = gain(table, story, "rolled", roll=5)
-    assert (done.roll, done.relinquish, len(done.grants)) == (5, MOVE.relinquish, 3)
+    assert (done.roll, done.relinquish, done.grants) == (
+        5,
+        MOVE.relinquish,
+        request.grants,
+    )
     state = reloaded(table, sheet)[1]
     assert (Skill.NATURE, PRIMAL) in skills(state)
     assert pl.grant_failures(real_index(), state) == ()
