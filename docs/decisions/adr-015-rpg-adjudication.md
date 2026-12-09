@@ -375,6 +375,24 @@ change be documented in an ADR.  The change is narrow (one new parameter, one
 conditional expression) but the path shape changed from unconditional to
 mode-conditional, making a decision record appropriate.
 
+**Amendment (CRD Issue 15d, #231, 8 December 2026): code-owned anomaly
+replies.** Under the Owner decision on anomaly questions as relayed by the
+CRD Issue 15d assignment (not quoted from the Owner), an RPG OOC question
+about one unexpected outcome (an Experience Point award or a recent public
+roll) is answered by code from the story's records before the RPG OOC handler
+is called (`pipeline/rpg/ooc_outcomes`, wired by
+`api/pipeline_wiring._make_rpg_ooc_outcomes`). It is read-only, makes no
+provider call, and returns one fixed reply per typed verdict (`OocVerdict`):
+the reply depends only on the records, never on the question's guess. A
+question it does not recognize goes to the RPG OOC handler as before; a
+check that fails to read the records is a pipeline error, never a guessed
+reply and never charged (ADR-013). The short-circuit keeps its disposition (`OOC_HANDLED`) and transaction boundary;
+the one addition is `ooc_verdict` on that result, which the hosted billing
+amendment of ADR-013 reads (only `error` is waived), and a Turn admitted at
+zero balance for a confirmed error whose own check does not return `error` is
+a pipeline error with nothing written or charged (ADR-013). Details and evidence:
+`docs/architecture/issue-15d-srd-playability.md`, "Combined #231 candidate".
+
 ---
 
 ## Decision 12: Places recorded from ordinary narration

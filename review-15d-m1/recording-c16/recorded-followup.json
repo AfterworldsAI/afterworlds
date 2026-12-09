@@ -1,0 +1,106 @@
+{
+ "mode": "record",
+ "recorded_at": "2026-12-08T13:04:37Z",
+ "successor": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c16.json",
+ "successor_sha256": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+ "successor_bytes": 45961001,
+ "prior_successor_sha256_after": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595",
+ "reviewed_preview_sha256": "28ab5f747fd201cbd371084bcf761e641bb0eade471ca11a350739fd7778228f",
+ "approver": "Codex (under Owner delegation)",
+ "approved_commit": "d51179ea676d847243fb2fca198528926baf104a",
+ "approved_branch": "crd-15d/creature-xp-preview",
+ "recording_branch": "crd-15d/c16-recording",
+ "receipt_sha256": "4137365155189acb6ae8a662b26aa51a42332f7c9c6957525ea8c4ba0306b97f",
+ "archmage_addendum_sha256": "98fe27b7f55a7909bac4afb3fe01e0c88f2b98448d91c153934c342c23d5b258",
+ "approved_packet_report_sha256": "ec644eec99d416946993015ac9d59b958080dcce1f166ff035c41667d66992e0",
+ "approved_delta_report_sha256": "e5629736c79fbf8b8ac72d6104a479197d57f8ed42a45400065ee308ae040036",
+ "approved_builder_sha256": "ff49936f9814ef53cf1028bf1dc1d21f93eaf7cbec09adeff3e584985bdf240f",
+ "proposal_identities": {
+  "spell-descriptions": "421092fa93310355f95d459385d6840fe64fde5613d4a6d7dc19e237cbb08a3a",
+  "magic-items": "9ac01e7d58034bc9a5a36e6a27074e0c728ddf9ac98439a7f3bed8b089f19dde",
+  "animals": "5cd4afd2db45c3265db83b73e9b635a6d9efd82429bbb76ac4eef23d08af807b",
+  "monsters": "fef7951e573265916f2650e3d7942c50ce7b5b03e71f6d420889f58df7ff1b85"
+ },
+ "schema": [
+  "5d-representation-schema-28",
+  "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d"
+ ],
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25",
+  "5d-lift-schema-25-to-26",
+  "5d-lift-schema-26-to-27",
+  "5d-lift-schema-27-to-28"
+ ],
+ "oracle_identity": "7a305841a6e052c950cc08b629d6468ac0fd9838b31a8e872213fa607f31d37a",
+ "projection": "ef142713-f553-5673-8cc7-8317c0947081",
+ "payload_hash": "02cecf774ea684925e974998fe87a1b0b5a66353219fc9664c4bc544fbfa62f1",
+ "g1_sha256_after": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+ "predecessor_sha256_after": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
+ "comparison_with_reviewed_preview": {
+  "outside_acceptance_differences": [],
+  "acceptance_equal_after_blanking_evidence": true,
+  "other_acceptance_collections_equal": [
+   "lifts",
+   "reference_resolution_records",
+   "schema_anchors"
+  ],
+  "non_evidence_differences": [],
+  "untouched_rows_in_same_order": {
+   "batches": true,
+   "records": true,
+   "review_unit_records": true
+  },
+  "evidence_changed": {
+   "batches.rule": 4,
+   "records.reviewer": 7364,
+   "records.accepted_at": 7364,
+   "review_unit_records.reviewer": 1121,
+   "review_unit_records.accepted_at": 1121
+  },
+  "evidence_rows_changed": {
+   "batches": 4,
+   "records": 7364,
+   "review_unit_records": 1121
+  },
+  "evidence_changed_outside_touched": []
+ },
+ "untouched_rows_equal_c15_successor": {
+  "untouched_batches": 20,
+  "batches": true,
+  "records": true,
+  "review_unit_records": true,
+  "schema_anchors": true
+ },
+ "native": {
+  "validate_candidate_findings": [],
+  "validate_candidate_finding_count": 0,
+  "verify_reconstruction": [],
+  "reconstructed_payload_identical": true,
+  "reidentified_projection": "ef142713-f553-5673-8cc7-8317c0947081",
+  "projection": "ef142713-f553-5673-8cc7-8317c0947081",
+  "payload_hash": "02cecf774ea684925e974998fe87a1b0b5a66353219fc9664c4bc544fbfa62f1",
+  "gate_passed": true,
+  "gate_failures": []
+ },
+ "carried_from_packet": [
+  "native.malformed_variants",
+  "native.schema_27_declaration",
+  "native.reward_cases",
+  "native.c15_lifted_refused_against_preview",
+  "native.preview_refused_against_c15_lifted",
+  "replay_control",
+  "preservation",
+  "older_schemas",
+  "sweep",
+  "c16-delta.json"
+ ]
+}

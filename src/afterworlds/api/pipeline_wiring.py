@@ -100,11 +100,14 @@ import json
 import os
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, sessionmaker
+
+if TYPE_CHECKING:
+    from afterworlds.pipeline.rpg.ooc_outcomes import Answer
 
 from afterworlds.api.access_path import NoServerCredentials
 from afterworlds.api.fake_pipeline import FakeProviderResolver
@@ -114,7 +117,7 @@ from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import StoryMode
 from afterworlds.models.intent_classification import IntentClassificationResult
 from afterworlds.models.retrieval import RetrievalQueryRequest
-from afterworlds.models.rpg import SubjectRef
+from afterworlds.models.rpg import ExperienceAwardProposal, SubjectRef
 from afterworlds.models.rules_package import RuleSliceRequest
 from afterworlds.models.session import (
     BranchingSessionState,
@@ -160,6 +163,7 @@ from afterworlds.pipeline.retrieval.write_service import RetrievalMemoryWriteSer
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.config import AdjudicationConfig
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
+from afterworlds.pipeline.rpg.encounter_rewards import EncounterSettlement
 from afterworlds.pipeline.rpg.movement import (
     MovementRules,
     MoverProfile,
@@ -537,6 +541,51 @@ def _make_rpg_discovery_reader(
     return _read
 
 
+def _make_rpg_reward_reader(
+    session_factory: sessionmaker[Session],
+) -> Callable[[UUID, UUID, ExperienceAwardProposal], EncounterSettlement]:
+    """Settles the GameMaster's encounter reward in the ended encounter it
+    proves in, or refuses (CRD Issue 15d, #231 policy B); delivery settles
+    it again in the Turn's transaction."""
+    from afterworlds.pipeline.rpg.encounter_rewards import encounter_settlement
+
+    def _read(
+        story_id: UUID, sheet_id: UUID, claim: ExperienceAwardProposal
+    ) -> EncounterSettlement:
+        session = session_factory()
+        try:
+            settled = encounter_settlement(
+                session, story_id, sheet_id, claim, now=_utc_now()
+            )
+            session.commit()
+            return settled
+        finally:
+            session.close()
+
+    return _read
+
+
+def _make_rpg_ooc_outcomes(
+    session_factory: sessionmaker[Session],
+) -> Callable[[UUID, str], Answer | None]:
+    """The code-owned verdict and reply to an RPG OOC anomaly question, or
+    ``None`` for any other question (CRD Issue 15d). Reads only: rolled back,
+    never committed; no session is opened for an ordinary question."""
+    from afterworlds.pipeline.rpg import ooc_outcomes
+
+    def _read(story_id: UUID, text: str) -> Answer | None:
+        if not ooc_outcomes.may_ask(text):
+            return None
+        session = session_factory()
+        try:
+            return ooc_outcomes.answer(session, story_id, text)
+        finally:
+            session.rollback()
+            session.close()
+
+    return _read
+
+
 def _make_rpg_aura_loader(
     session_factory: sessionmaker[Session],
 ) -> Callable[[UUID], list[TurnCharacter]]:
@@ -801,6 +850,7 @@ def build_pipeline(
         scene_loader=_make_rpg_scene_loader(session_factory),
         aura_loader=_make_rpg_aura_loader(session_factory),
         discovery_reader=_make_rpg_discovery_reader(session_factory),
+        reward_reader=_make_rpg_reward_reader(session_factory),
     )
     rpg_dice = SystemRandomDiceService()
     rpg_sheet_resolver = _make_rpg_session_sheet_resolver(session_factory)
@@ -840,6 +890,7 @@ def build_pipeline(
         rpg_sequence_service=rpg_sequences,
         rpg_turn_hold=RpgTurnHold(session_factory, _utc_now),
         rpg_correction_loader=_make_rpg_correction_loader(session_factory),
+        rpg_ooc_outcomes=_make_rpg_ooc_outcomes(session_factory),
         rpg_session_resolver=_make_rpg_session_resolver(session_factory),
         branching_session_resolver=_make_branching_session_resolver(session_factory),
         # CRD Issue 21 Prerequisite A (ADR-016b): the owning Branching pass

@@ -12,7 +12,8 @@ reward, refused typed whatever amount it states), fails the Turn and writes
 nothing; and the level the award reaches is gained through the player's
 seam, not by the award. That no creature of the story blocks a challenge
 award, and that a refusal names none, is proved over HTTP in
-``test_xp_advancement_on_published_release``.
+``test_xp_advancement_on_published_release``; a creature reward paid for a
+proven defeat, in ``test_creature_reward_on_published_release``.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from afterworlds.persistence.crud.session_state import (
 )
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.provider._models import ProviderToolCallPart
+from afterworlds.pipeline.rpg.creature_rewards import REFUSAL
 from tests.services.dnd5e_state.conftest import Table
 from tests.services.dnd5e_state.test_sheet_advancement import events
 from tests.services.dnd5e_state.test_sheet_correction_turn import GameMaster, rig
@@ -163,10 +165,21 @@ ROLL = {
         proposals(experience_award={"amount": 300, "reason": REASON}),
         proposals(experience_award={"basis": "challenge", "reason": REASON}),
         # A creature reward is fixed by the stat block: refused, typed, with
-        # or without an amount of the GameMaster's.
+        # or without an amount of the GameMaster's, and, with no reader to
+        # prove a defeat (this rig wires none), even naming a creature.
         proposals(experience_award={"basis": "creatures", "reason": REASON}),
         proposals(
             experience_award={"basis": "creatures", "amount": 450, "reason": REASON}
+        ),
+        proposals(
+            experience_award={
+                "basis": "creatures",
+                "creature": {
+                    "kind": "creature",
+                    "subject_id": "7f6e2a8e-0b1c-4d2e-9f3a-5b6c7d8e9f01",
+                },
+                "reason": REASON,
+            }
         ),
     ],
     ids=[
@@ -179,6 +192,7 @@ ROLL = {
         "challenge_without_amount",
         "creatures",
         "creatures_with_amount",
+        "creatures_without_a_reader",
     ],
 )
 def test_an_unusable_award_fails_the_turn_and_writes_nothing(
@@ -195,9 +209,7 @@ def test_an_unusable_award_fails_the_turn_and_writes_nothing(
     assert r.writer.calls == []
     if part.tool_input["experience_award"].get("basis") == "creatures":
         assert (result.pipeline_error_summary or "").endswith(
-            "[unsupported_capability] a creature's Experience Points are fixed "
-            "by its stat block, which these rules do not yet state, so none "
-            "are paid"
+            f"[unsupported_capability] {REFUSAL}"
         )
 
 

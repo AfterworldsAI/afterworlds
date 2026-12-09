@@ -1277,7 +1277,7 @@ _ACCEPTED_SOURCES = (
     # ``all_of``; the Fighter's "Strength or Dexterity" fills ``any_of``.
     ("classes.fighter", "core_traits"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c15.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c16.json"
 
 
 @cache

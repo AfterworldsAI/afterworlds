@@ -30,6 +30,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StrictBool,
     StrictInt,
     field_validator,
     model_validator,
@@ -534,26 +535,106 @@ class RollProposal(BaseModel):
         return () if value is None else value
 
 
+class CharacterKnowledge(BaseModel):
+    """The GameMaster's judgment whether the Sojourner's character knows of a
+    defeat or a helper's part in it, with ``anchor``: where in the story it
+    was learned, or why it is still secret. Nothing seen or unseen at
+    Initiative settles it. Private; it decides only how an out-of-character
+    question about the award is answered (``encounter_rewards``
+    "Disclosure")."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    known: StrictBool
+    anchor: str = Field(min_length=1, max_length=400)
+
+
+class EncounterHelper(BaseModel):
+    """A party member the GameMaster determined materially helped win an
+    encounter (#231 policy B): the character or a creature (a companion, or
+    any ally, one that fell in the fight included, even to the party's own
+    blow), support that dealt no damage included. ``contribution`` is the
+    GameMaster's private account of how, kept for review."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["character", "creature"]
+    subject_id: UUID
+    contribution: str = Field(min_length=1, max_length=400)
+    knowledge: CharacterKnowledge | None = None
+
+
+class EncounterDefeat(BaseModel):
+    """A creature the party defeated in an encounter: ``killed`` (code
+    proves its death within the encounter), or ``neutralized`` while alive
+    (knocked out, surrendered, captured), which the GameMaster determines
+    under the SRD. ``rationale`` is the GameMaster's private account, kept
+    for review. ``renewed``: the GameMaster's determination, also private,
+    that a creature whose earlier defeat was already paid became a threat
+    again before this encounter; required for such a creature, refused for
+    any other."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["creature"]
+    subject_id: UUID
+    outcome: Literal["killed", "neutralized"]
+    rationale: str = Field(min_length=1, max_length=400)
+    renewed: str | None = Field(default=None, min_length=1, max_length=400)
+    knowledge: CharacterKnowledge | None = None
+
+
+class EncounterExclusion(BaseModel):
+    """A creature that died in an encounter that the GameMaster determined
+    the party did not materially defeat and that did not help (#231): one
+    an independent side alone overcame, or a bystander or ally that fell
+    without helping. It is neither priced nor paid; ``rationale`` is the
+    GameMaster's private account, kept for review."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["creature"]
+    subject_id: UUID
+    rationale: str = Field(min_length=1, max_length=400)
+
+
 class ExperienceAwardProposal(BaseModel):
     """The GameMaster's award of Experience Points to the Sojourner's
     character (CRD Issue 15d). ``challenge``: a challenge overcome or an
     adventure completed (``rules-glossary.md`` "Experience Points"), the
     amount the GameMaster's judgment, added with the delivered Turn, once.
-    ``creatures``: the reward for defeating or neutralizing a creature, whose
-    value its stat block fixes (``monsters.md`` "Experience Points"), never
-    the GameMaster's amount; the bound package states no such value, so the
-    adjudication pass refuses it whatever amount it carries."""
+    ``creatures``: an ended encounter's reward for the creatures defeated in
+    it, whose values their stat blocks fix (``monsters.md`` "Experience
+    Points", C16), never the GameMaster's amount. The GameMaster names every
+    creature ``defeated`` and every party member among the ``helpers`` (#231
+    policy B), and every other creature that died in the fight as
+    ``excluded``; code finds the ended encounter they fought in, proves and
+    pools the defeats and divides the pool equally among the helpers,
+    rounded down once (``pipeline.rpg.encounter_rewards``), or refuses."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     basis: Literal["challenge", "creatures"]
     amount: StrictInt | None = Field(default=None, ge=1)
+    helpers: tuple[EncounterHelper, ...] = ()
+    defeated: tuple[EncounterDefeat, ...] = ()
+    excluded: tuple[EncounterExclusion, ...] = ()
     reason: str = Field(min_length=1, max_length=400)
 
     @model_validator(mode="after")
     def _shape(self) -> Self:
-        if self.basis == "challenge" and self.amount is None:
-            raise ValueError("a challenge award states its amount")
+        if self.basis == "challenge" and (
+            self.amount is None or self.helpers or self.defeated or self.excluded
+        ):
+            raise ValueError(
+                "a challenge award states its amount and no helpers or defeats"
+            )
+        if self.basis == "creatures" and (
+            self.amount is not None or not self.helpers or not self.defeated
+        ):
+            raise ValueError(
+                "an encounter reward names its defeats and helpers and no amount"
+            )
         return self
 
 

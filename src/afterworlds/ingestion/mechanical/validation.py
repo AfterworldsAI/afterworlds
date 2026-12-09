@@ -49,6 +49,7 @@ from afterworlds.ingestion.mechanical.representation import (
     ClassPrimaryAbilityFact,
     ComponentDraft,
     CreatedCreatureTurnFact,
+    CreatureExperiencePointsFact,
     CreatureInitiativeFact,
     CreatureSizeFact,
     CreatureSkillsFact,
@@ -1233,7 +1234,7 @@ def _validate_creature_skills(
     read: a refused ``creature_skills`` fact is not counted, and a component
     whose ``creature_size`` is refused is not judged (each refusal stays the
     finding). Schema 24 (CRD Issue 15d C11) holds ``creature_initiative``
-    (*cls*) to the same terms.
+    (*cls*) to the same terms, and schema 28 (C16) ``creature_experience_points``.
     """
     family = cls.FAMILY.value
     kinds = {r.semantic_key: r.kind for r in draft.records}
@@ -1471,6 +1472,8 @@ def validate_representation(
     findings.extend(_validate_creature_skills(draft))
     findings.extend(_validate_creature_speeds(draft))
     findings.extend(_validate_creature_skills(draft, CreatureInitiativeFact))
+    # Schema 28 (CRD Issue 15d C16): printed XP, on the same profile terms.
+    findings.extend(_validate_creature_skills(draft, CreatureExperiencePointsFact))
     findings.extend(_validate_created_creature_turns(draft))
     findings.extend(_validate_hit_point_rules(draft))
     findings.extend(_validate_character_advancement_rows(draft))

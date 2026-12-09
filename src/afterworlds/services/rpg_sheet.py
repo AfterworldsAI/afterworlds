@@ -57,8 +57,11 @@ from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_
 from afterworlds.persistence.orm.dnd5e_state import (
     RpgSheetAdvancementORM,
     RpgSheetCorrectionORM,
+    RpgXpSettlementCreatureORM,
+    RpgXpSettlementORM,
+    RpgXpShareORM,
 )
-from afterworlds.pipeline.rpg import advancement, sheet_legality
+from afterworlds.pipeline.rpg import advancement, encounter_rewards, sheet_legality
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.services.dnd5e_state import service as character_service
 from afterworlds.services.dnd5e_state import validation
@@ -272,9 +275,14 @@ class ExperienceAward:
     """The GameMaster's award of Experience Points, as a Turn carries it to
     its delivery. Never the player's."""
 
+    #: The character's Experience Points: a challenge award's amount, or the
+    #: character's share of a settlement (0 when not among its helpers).
     amount: int
     #: Why, in the GameMaster's words. Kept with the event.
     reason: str
+    #: An encounter's creature rewards, pooled and shared (CRD Issue 15d,
+    #: #231 policy B); ``None`` for a challenge award.
+    settlement: encounter_rewards.EncounterSettlement | None = None
 
 
 @dataclass(frozen=True)
@@ -563,13 +571,14 @@ def _append(
     turn_id: UUID | None = None,
     now: str,
     log: type[RpgSheetCorrectionORM | RpgSheetAdvancementORM] = RpgSheetCorrectionORM,
-) -> None:
+) -> str:
     last = session.execute(
         sa.select(sa.func.max(log.sequence)).where(log.story_id == str(story_id))
     ).scalar()
+    event_id = str(uuid4())
     session.add(
         log(
-            event_id=str(uuid4()),
+            event_id=event_id,
             story_id=str(story_id),
             sheet_id=str(stored.sheet_id),
             sequence=(last or 0) + 1,
@@ -588,6 +597,7 @@ def _append(
         raise StaleRevisionError(
             f"story {story_id}'s {log.__tablename__} changed"
         ) from exc
+    return event_id
 
 
 def _evidence_json(
@@ -840,12 +850,35 @@ def award_experience(
     sheet moved since the Turn read it, when the amount is not a positive
     whole number, when the sheet records no total, or when this Turn has
     already awarded (the event is unique per Turn). Nothing else changes: a
-    level is gained only by the player's own confirmed :func:`advance`."""
+    level is gained only by the player's own confirmed :func:`advance`.
+
+    An encounter settlement (CRD Issue 15d, #231 policy B) is proved again
+    here, in this transaction, and must pay what the Turn was told. It is
+    written whole or not at all: the settlement (one per encounter), each
+    defeat paid for (keyed by the creature and its occurrence, so a defeat
+    pays once whatever Turn claims it again) and every helper's share by identity, the
+    character's with its ``awarded`` event. A character outside the helpers,
+    or a share of 0, leaves the sheet as it is. The ``awarded`` event names
+    only the character's own amount and the settlement's id; the encounter,
+    its pool, helpers and rationale stay on the private settlement row."""
     stored, _ = _load(session, story_id, now=now)
     if stored.revision != expected_revision:
         raise StaleRevisionError(
             f"the sheet is at revision {stored.revision}, not {expected_revision}"
         )
+    settlement = award.settlement
+    settlement_id = str(uuid4())
+    if settlement is not None:
+        proved = encounter_rewards.encounter_settlement(
+            session, story_id, stored.sheet_id, settlement.claim, now=now
+        )
+        if proved != settlement or award.amount != character_share(
+            proved, stored.sheet_id
+        ):
+            raise StaleRevisionError("the encounter settlement's evidence changed")
+        if award.amount == 0:
+            _settle(session, story_id, settlement, settlement_id, turn_id, None, now)
+            return stored
     before = stored.state.experience_points
     if (
         isinstance(award.amount, bool)
@@ -867,23 +900,106 @@ def award_experience(
     revised = revise_character(
         session, stored.sheet_id, after, expected_revision=expected_revision, now=now
     )
-    _append(
+    event_id = _append(
         session,
         story_id,
         stored,
         "awarded",
         {
+            "basis": "challenge" if settlement is None else "creatures",
             "amount": award.amount,
             "reason": award.reason,
             "decided": "gamemaster",
             "experience_points_before": before,
             "experience_points_after": before + award.amount,
+            **(
+                {}
+                if settlement is None
+                else {
+                    "amount_from": "encounter_share",
+                    "settlement_id": settlement_id,
+                }
+            ),
         },
         turn_id=turn_id,
         now=now,
         log=RpgSheetAdvancementORM,
     )
+    if settlement is not None:
+        _settle(session, story_id, settlement, settlement_id, turn_id, event_id, now)
     return revised
+
+
+def character_share(
+    settlement: encounter_rewards.EncounterSettlement, sheet_id: UUID
+) -> int:
+    """The story's character's share: 0 when not among the helpers."""
+    return settlement.share if ("character", sheet_id) in settlement.helpers else 0
+
+
+def _settle(
+    session: Session,
+    story_id: UUID,
+    settlement: encounter_rewards.EncounterSettlement,
+    settlement_id: str,
+    turn_id: UUID,
+    event_id: str | None,
+    now: str,
+) -> None:
+    """Write *settlement*: its row with the private record as its payload,
+    each creature paid for, and every helper's share by identity (the
+    character's naming its *event_id*)."""
+    session.add(
+        RpgXpSettlementORM(
+            settlement_id=settlement_id,
+            story_id=str(story_id),
+            encounter_id=str(settlement.encounter_id),
+            turn_id=str(turn_id),
+            pool=settlement.pool,
+            helpers=len(settlement.helpers),
+            share=settlement.share,
+            payload=settlement.record,
+            recorded_at=now,
+        )
+    )
+    try:
+        # The parent row first: SQLite checks each foreign key as it lands.
+        session.flush()
+    except sa.exc.IntegrityError as exc:
+        raise StaleRevisionError("this encounter was already settled") from exc
+    for reward in settlement.rewards:
+        session.add(
+            RpgXpSettlementCreatureORM(
+                creature_id=str(reward.creature_id),
+                occurrence=reward.occurrence,
+                settlement_id=settlement_id,
+                story_id=str(story_id),
+                experience_points=reward.experience_points,
+                evidence={
+                    **reward.evidence,
+                    "template": reward.template,
+                    "outcome": reward.outcome,
+                },
+            )
+        )
+    for kind, subject in settlement.helpers:
+        session.add(
+            RpgXpShareORM(
+                share_id=str(uuid4()),
+                settlement_id=settlement_id,
+                story_id=str(story_id),
+                sheet_id=str(subject) if kind == "character" else None,
+                creature_id=str(subject) if kind == "creature" else None,
+                experience_points=settlement.share,
+                event_id=event_id if kind == "character" else None,
+            )
+        )
+    try:
+        session.flush()
+    except sa.exc.IntegrityError as exc:
+        raise StaleRevisionError(
+            "this encounter or a creature in it was already paid"
+        ) from exc
 
 
 def advance(

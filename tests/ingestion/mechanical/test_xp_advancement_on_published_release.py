@@ -2,7 +2,7 @@
 ordinary Turn reaches level 2, and the player gains it from the sheet routes.
 
 ``create_app`` on a private copy of the published-release store (the
-recorded C15 successor), the fake provider and an entitled Sojourner (the
+recorded C16 successor), the fake provider and an entitled Sojourner (the
 15c ``client`` fixture). Only the GameMaster's adjudication output is
 scripted; the Turn, the award, the sheet read and the level gain are the
 production ones, over HTTP, on real persistence.
@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
 from afterworlds.persistence.orm.dnd5e_state import RpgSheetAdvancementORM
+from afterworlds.pipeline.rpg.creature_rewards import REFUSAL
 from afterworlds.services.dnd5e_state import service
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     NOW,
@@ -34,10 +35,11 @@ from tests.services.dnd5e_state.test_sheet_revision import FIXED, LEVEL_1, fight
 
 __all__ = ["client", "g1_store", "gm"]  # fixtures used by pytest
 
-#: The recorded C15 successor's projection, pinned independently in
-#: ``tests/pipeline/rpg/test_certification`` (``C15_PROJECTION``). This witness
-#: first ran on C14 (``0c04114b-…``, see EVIDENCE.md "In-play HTTP proof").
-C15_PROJECTION = UUID("82d3eacc-a0b8-5110-98eb-d747789e942b")
+#: The recorded C16 successor's projection, pinned independently in
+#: ``tests/pipeline/rpg/test_certification`` (``C16_PROJECTION``). This witness
+#: first ran on C14 (``0c04114b-…``, see EVIDENCE.md "In-play HTTP proof"),
+#: then on C15 (``82d3eacc-…``).
+C16_PROJECTION = UUID("ef142713-f553-5673-8cc7-8317c0947081")
 REASON = "Recovered the stolen reliquary and returned it to the shrine"
 
 
@@ -128,18 +130,33 @@ def test_a_challenge_award_is_not_blocked_by_any_creature_of_the_story(
 
 @pytest.mark.parametrize(
     ("amount", "named"),
-    [(None, False), (450, False), (None, True), (450, True)],
-    ids=["no_amount", "an_amount", "naming_creatures", "naming_with_amount"],
+    [
+        (None, None),
+        (450, None),
+        (None, "creature_ids"),
+        (None, "hidden"),
+        (450, "hidden"),
+        (None, "living"),
+    ],
+    ids=[
+        "no_creature",
+        "an_amount",
+        "an_unoffered_field",
+        "a_dead_creature_no_attack_killed",
+        "the_dead_one_with_an_amount",
+        "a_living_neutralized_creature",
+    ],
 )
-def test_a_creature_reward_is_refused_typed_and_pays_nothing(
-    client: TestClient, gm: list[Any], amount: int | None, named: bool
+def test_a_creature_reward_without_a_proven_defeat_pays_nothing(
+    client: TestClient, gm: list[Any], amount: int | None, named: str | None
 ) -> None:
     """monsters.md "Experience Points": a creature's XP is its printed
-    stat-block value, which the selected package keeps as prose. A creature
-    reward, with or without an amount of the GameMaster's, is refused before
-    anything is written, in fixed text naming no creature, whether the
-    creature is dead or living and neutralized, and even when the claim
-    names them (a field the tool does not offer)."""
+    stat-block value (C16), paid only for a defeat a delivered record proves.
+    A claim in the retired one-creature shape (a Wolf stored dead with no
+    attack behind it, or a living one that yielded), with the GameMaster's
+    amount, or in a field the tool does not offer: each is refused before
+    anything is written, in one fixed text naming no creature. The settled
+    shape is covered in ``test_creature_reward_on_published_release``."""
     story = _rpg_story(client)
     hidden = _creature(client, story, "Crypt Wolf", dead=True)
     living = _creature(client, story, "Yielded Wolf", dead=False)
@@ -148,14 +165,19 @@ def test_a_creature_reward_is_refused_typed_and_pays_nothing(
     claim = _award(basis="creatures")
     if amount is not None:
         claim["experience_award"]["amount"] = amount
-    if named:
+    if named == "creature_ids":
         claim["experience_award"]["creature_ids"] = [hidden, living]
+    elif named is not None:
+        chosen = hidden if named == "hidden" else living
+        claim["experience_award"]["creature"] = {
+            "kind": "creature",
+            "subject_id": chosen,
+        }
     gm.append(claim)
     body = _turn(client, story, "The wolf lies still; the other yields.")
     assert body["disposition"] != "delivered", body
     summary = body["pipeline_error_summary"]
-    assert "[unsupported_capability]" in summary
-    assert "fixed by its stat block" in summary
+    assert summary.endswith(f"[unsupported_capability] {REFUSAL}")
     seen = json.dumps(body)
     for leaked in (hidden, living, "Crypt Wolf", "Yielded Wolf", REASON):
         assert leaked not in seen
@@ -178,7 +200,7 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C15_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C16_PROJECTION
         service.update_character(
             s,
             rpg.character_sheet_id,
@@ -236,11 +258,11 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
     revision, state = _stored(client, story)
     assert state.hit_point_gains == (LEVEL_1, FIXED)
     assert (state.hit_points.maximum, state.experience_points) == (18, 300)
-    with client.app.state.session_factory() as s:  # still bound to C15
+    with client.app.state.session_factory() as s:  # still bound to C16
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C15_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C16_PROJECTION
 
     # Repeating the confirmed request gains nothing more.
     again = client.post(
@@ -273,7 +295,7 @@ def _fighter_at_300(client: TestClient, story: str, wisdom: int) -> None:
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C15_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C16_PROJECTION
         state = fighter((LEVEL_1,), 11)
         assert state.ability_scores is not None
         scores = state.ability_scores.model_copy(update={"wisdom": wisdom})
@@ -297,7 +319,7 @@ def _offer(view: dict[str, Any], class_key: str) -> dict[str, Any]:
 def test_a_first_level_in_monk_is_offered_and_gained_over_http(
     client: TestClient,
 ) -> None:
-    """On the published C15 release: a Fighter (Dexterity 14, Wisdom 13)
+    """On the published C16 release: a Fighter (Dexterity 14, Wisdom 13)
     sees Monk level 1 offered beside Fighter 2 and gains it with the fixed
     value; the reread sheet is Fighter 1 / Monk 1, maximum 11 + 5 + 1."""
     story = _rpg_story(client)
@@ -333,7 +355,7 @@ def test_a_first_level_in_monk_is_offered_and_gained_over_http(
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C15_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C16_PROJECTION
     assert [e[0] for e in _events(client, story)] == ["advanced"]
 
 

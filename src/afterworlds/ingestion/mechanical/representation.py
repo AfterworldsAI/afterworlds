@@ -3547,6 +3547,9 @@ class FactFamily(StrEnum):
     #: Schema 27, CRD Issue 15d C15. The score a multiclass entry requires in
     #: the primary ability of the new class and of the current classes.
     MULTICLASS_PREREQUISITE = "multiclass_prerequisite"
+    #: Schema 28, CRD Issue 15d C16. The Experience Points a creature's stat
+    #: block prints, with its printed in-lair alternative.
+    CREATURE_EXPERIENCE_POINTS = "creature_experience_points"
 
 
 # ---------------------------------------------------------------------------
@@ -7346,6 +7349,33 @@ class MulticlassPrerequisiteFact:
     of_current_classes: bool
 
 
+@dataclass(frozen=True, kw_only=True)
+class CreatureExperiencePointsFact:
+    """Schema 28 (CRD Issue 15d C16): the Experience Points a creature's stat
+    block prints on its CR line, *"CR 10 (XP 5,900, or 7,200 in lair; PB
+    +4)"*.
+
+    ``experience_points`` is the printed value; ``in_lair`` is the printed
+    in-lair alternative, ``None`` when the line prints none (the
+    :class:`CreatureEntryUsageFact` ``in_lair`` convention). A creature with no
+    CR (*"CR None (XP 0; ...)"*) states its printed 0.
+
+    **What this deliberately does not state.** The Challenge Rating or
+    Proficiency Bonus on the same line (:class:`CreatureChallengeFact` is a
+    different family), the Experience Points by Challenge Rating table, when a
+    creature is in its lair (the SRD defines no lair), who earns the XP, how
+    it is divided, or that it is awarded at all: *"XP is awarded for defeating
+    the monster in combat or otherwise neutralizing it"* and the Game Master
+    awards it. That a profile states it at most once is relational and checked
+    by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_EXPERIENCE_POINTS
+
+    experience_points: int
+    in_lair: int | None
+
+
 @dataclass(frozen=True)
 class EffectTerminationFact:
     """The effect this component is about stops.
@@ -8523,6 +8553,7 @@ MechanicalFact = (
     | CharacterAdvancementRowFact
     | ClassPrimaryAbilityFact
     | MulticlassPrerequisiteFact
+    | CreatureExperiencePointsFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -12970,6 +13001,8 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     },
     # Schema 27 (CRD Issue 15d C15): a printed least ability score.
     MulticlassPrerequisiteFact: {"minimum_score": 1},
+    # Schema 28 (CRD Issue 15d C16): printed XP; a creature with no CR prints 0.
+    CreatureExperiencePointsFact: {"experience_points": 0, "in_lair": 1},
 }
 
 
@@ -13337,6 +13370,12 @@ def _rule_multiclass_prerequisite(fact: MulticlassPrerequisiteFact) -> list[str]
     return []
 
 
+def _rule_creature_experience_points(fact: CreatureExperiencePointsFact) -> list[str]:
+    if fact.in_lair is not None and fact.in_lair == fact.experience_points:
+        return ["an in-lair XP equal to the printed XP states no alternative"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -13360,6 +13399,8 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     # Schema 27 (CRD Issue 15d C15), likewise.
     FactFamily.CLASS_PRIMARY_ABILITY: _rule_class_primary_ability,
     FactFamily.MULTICLASS_PREREQUISITE: _rule_multiclass_prerequisite,
+    # Schema 28 (CRD Issue 15d C16), likewise.
+    FactFamily.CREATURE_EXPERIENCE_POINTS: _rule_creature_experience_points,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -13537,6 +13578,21 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_27_FACT_CLASSES}
+)
+
+#: The one family schema 28 admitted (CRD Issue 15d C16), on the same terms.
+_SCHEMA_28_FACT_CLASSES: tuple[type[Any], ...] = (CreatureExperiencePointsFact,)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_28_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_28_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_28_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -13819,7 +13875,13 @@ assert (
 #: entry requires. No vocabulary, no field on any accepted family and no
 #: component key, so every accepted fact key and provenance coordinate has the
 #: same canonical form under 26 and 27.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-27"
+#:
+#: Version ``28`` admits one fact family, :class:`CreatureExperiencePointsFact`,
+#: the XP a creature's stat block prints with its in-lair alternative (CRD
+#: Issue 15d C16). No vocabulary, no field on any accepted family and no
+#: component key, so every accepted fact key and provenance coordinate has the
+#: same canonical form under 27 and 28.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-28"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -14479,6 +14541,11 @@ def _introductions() -> tuple[_Introduction, ...]:
     rows.extend(
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_27)
         for family in _SCHEMA_27_FAMILIES
+    )
+    # Schema 28 adds one family and no vocabulary.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_28)
+        for family in _SCHEMA_28_FAMILIES
     )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
@@ -15454,6 +15521,13 @@ _SCHEMA_27_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_27_FACT_CLASSES
 )
 
+SCHEMA_28 = "5d-representation-schema-28"
+
+#: The family schema 28 admitted, CRD Issue 15d C16. No vocabulary.
+_SCHEMA_28_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_28_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -15541,6 +15615,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_25_FAMILIES, SCHEMA_25),
     (_SCHEMA_26_FAMILIES, SCHEMA_26),
     (_SCHEMA_27_FAMILIES, SCHEMA_27),
+    (_SCHEMA_28_FAMILIES, SCHEMA_28),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -15985,6 +16060,35 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_25,
             SCHEMA_26,
             SCHEMA_27,
+        }
+    ),
+    SCHEMA_28: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
         }
     ),
 }

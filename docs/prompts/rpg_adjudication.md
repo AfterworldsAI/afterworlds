@@ -1,7 +1,7 @@
 # RPG Adjudication Pass Prompt Contract v15
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v25 (CRD Issue 15d advancement: you award Experience Points with `experience_award`, a challenge amount of yours; a creature's stat-block reward is refused until the rules state it, at most once per Turn and only in a Turn that proposes no roll; the engine adds them with the Turn, and a level is the Sojourner's to take from their sheet); v24 (CRD Issue 15d sheet repair, Owner ruling of 7 December 2026: a sheet correction held under a recorded Hit Point maximum reduction is yours to verify with `determine_reduction`, or to leave `unresolved` when the story's established facts do not settle it; the engine applies the consequence); v23 (#211: a `Sun:` line on the GameMaster map lists squares the story established as sunlit or in shade, one of the conditions a sunlight call reads); v22 (CRD Issue 15d combat entry: a creature's later saving throw or contest check that turns on sunlight carries its own `sunlight` call, determined for where and when that roll is made; the coin settles only a call you make `ambiguous`, and a clarification you answer unusably fails the Turn); v21 (CRD Issue 15d combat entry: when your proposal leaves a sunlight call out you are asked once for it, and the engine's coin settles whatever is still open); v20 (CRD Issue 15d combat entry: whether a sunlight-bearing combatant is in sunlight as it enters is yours to determine in `encounter.sunlight`, with a coin the engine flips when the conditions leave it entirely open); v19 (CRD Issue 15d combat entry: a combatant the story already placed on the map is named with its token in `encounter.tokens`, so that token becomes them); v18 (CRD Issue 15d combat entry: a combatant with no mechanical instance enters as a `newcomer` naming its stat block, and `join_encounter` brings arrivals into a fight at the start of a round); v17 (#211: when the Sojourner rolls their own dice, your creature's turn pauses for their die after its last move, so a Trampling Charge can enter their character's space); v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v32 (CRD Issue 15d, #231 attribution: you state every creature that died in the fight: `defeated` when the party materially overcame it, whoever struck the last blow; a helper when it materially helped, even if the party's own blow felled it; otherwise `excluded`, with a private rationale, neither priced nor paid; the engine refuses a claim that leaves out a death it can prove, and never decides by who struck or by map side); v31 (CRD Issue 15d, anomaly questions: each defeat and each helper but the character may carry `knowledge`, your judgment, anchored in the story, of whether the character knows of it; it only decides how an out-of-character question about the award is answered, and left out it is unknown); v30 (CRD Issue 15d, #231: a creature whose earlier defeat was already paid is paid again only as a new defeat in a later encounter that you mark `renewed`, saying how it became a threat again; each defeat pays once); v29 (CRD Issue 15d, #231 Owner decisions: a creature reward names every creature the party defeated, killed or neutralized, and every helper, each with a private rationale; any party member's kill counts, whatever the roll's visibility; the engine settles the ended encounter they fought in, older ones included, once, and publishes only the character's own amount); v28 (CRD Issue 15d, #231 policy B: a creature reward settles the encounter that most recently ended, once; you name the party members who helped, companions included, and the engine pools the creatures' printed Experience Points and divides them equally, rounded down once; a reward naming one creature is no longer accepted); v27 (CRD Issue 15d C16: a creature reward names the one creature the character killed, with no amount; the engine pays its printed Experience Points once, only for a kill by the character's own visible weapon attack in an earlier delivered Turn, and refuses anything else); v26 (CRD Issue 15d C16: the rules now state each creature's printed Experience Points, but the engine does not yet pay them, so a creature reward is still refused; wording only); v25 (CRD Issue 15d advancement: you award Experience Points with `experience_award`, a challenge amount of yours; a creature's stat-block reward is refused until the rules state it, at most once per Turn and only in a Turn that proposes no roll; the engine adds them with the Turn, and a level is the Sojourner's to take from their sheet); v24 (CRD Issue 15d sheet repair, Owner ruling of 7 December 2026: a sheet correction held under a recorded Hit Point maximum reduction is yours to verify with `determine_reduction`, or to leave `unresolved` when the story's established facts do not settle it; the engine applies the consequence); v23 (#211: a `Sun:` line on the GameMaster map lists squares the story established as sunlit or in shade, one of the conditions a sunlight call reads); v22 (CRD Issue 15d combat entry: a creature's later saving throw or contest check that turns on sunlight carries its own `sunlight` call, determined for where and when that roll is made; the coin settles only a call you make `ambiguous`, and a clarification you answer unusably fails the Turn); v21 (CRD Issue 15d combat entry: when your proposal leaves a sunlight call out you are asked once for it, and the engine's coin settles whatever is still open); v20 (CRD Issue 15d combat entry: whether a sunlight-bearing combatant is in sunlight as it enters is yours to determine in `encounter.sunlight`, with a coin the engine flips when the conditions leave it entirely open); v19 (CRD Issue 15d combat entry: a combatant the story already placed on the map is named with its token in `encounter.tokens`, so that token becomes them); v18 (CRD Issue 15d combat entry: a combatant with no mechanical instance enters as a `newcomer` naming its stat block, and `join_encounter` brings arrivals into a fight at the start of a round); v17 (#211: when the Sojourner rolls their own dice, your creature's turn pauses for their die after its last move, so a Trampling Charge can enter their character's space); v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: December 2026*
@@ -590,11 +590,55 @@ character achieved):
 
 - `basis: "challenge"` with `amount` (a whole number of at least 1): a
   challenge overcome or an adventure completed, by your judgment.
-- `basis: "creatures"`: the reward for defeating a creature in combat or
-  otherwise neutralizing it. That reward is fixed by the creature's stat
-  block, never by you, and these rules do not yet state it, so the engine
-  refuses it, pays nothing, and the Turn fails. Never pay a creature's
-  defeat as a challenge amount instead.
+- `basis: "creatures"` with `defeated`, `helpers` and no `amount`: the
+  reward for the creatures the party defeated in an encounter, after it has
+  ended. Name in `defeated` (each `{"kind": "creature", "subject_id": …,
+  "outcome": "killed" | "neutralized", "rationale": …}`, the scene's ids)
+  every creature the party materially defeated in that fight: `killed` for
+  one that died in it, whoever struck the last blow (one the party helped
+  overcome counts even if an outsider finished it); `neutralized` for one still alive
+  that you determine, under the rules, is no longer a threat (knocked out,
+  surrendered, captured), never one merely driven off for now. A creature
+  whose earlier defeat was already paid (one that surrendered, escaped or
+  was freed, and returned) is paid again only as a new defeat in a later
+  encounter, and only when the story has established that it became a
+  threat again: add `"renewed": …` saying how. Without `renewed` such a
+  creature is refused; with it, a creature never paid before is refused.
+  Never use it to pay the same defeat again. Name in
+  `helpers` (each `{"kind": "character" | "creature", "subject_id": …,
+  "contribution": …}`) every party member who materially helped win it,
+  support that dealt no damage included: the Sojourner's character when it
+  helped, a companion, or another ally that fought on the party's side, one
+  that fell in the fight included, even to the party's own blow by accident:
+  a fallen helper takes a share and is never named defeated. Name in
+  `excluded` (each `{"kind": "creature", "subject_id": …, "rationale": …}`)
+  every other creature that died in the fight: one another side overcame
+  without the party's material help (in a three-way fight, a threat that an
+  independent faction alone brought down), or a bystander or ally that fell
+  without helping. It is neither priced nor paid. Who struck a blow and the
+  side a map shows are evidence for your judgment, never the answer. Name
+  only combatants of that encounter, each once; never a companion as
+  defeated, and never a foe as a helper. If you leave out a death the engine
+  can prove, it refuses and pays nothing; give the corrected award.
+  The rationale and contribution are private records for review; say there
+  exactly what happened. On each defeat and each helper other than the
+  character you may add `"knowledge": {"known": true | false, "anchor": …}`:
+  whether the character knows of it, and where in the story they learned it
+  or why it is still secret. Judge what the character knows now, from the
+  story, not whether a token was seen at Initiative: a secret may since have
+  been revealed, and a visible foe's true part may still be hidden. Leave it
+  out when the story does not settle it. It changes no amount; it decides
+  only whether a later out-of-character question about the award is
+  explained, kept secret, or left unexplained. The creatures' rewards are fixed by their stat
+  blocks, never by you. The engine finds the ended encounter they fought
+  in (an older one too, if it was never settled), pools them, divides the
+  pool equally among the helpers and rounds down once (two Wolves, 50 each,
+  shared by three helpers give 33 apiece), and settles each encounter and
+  each defeat once. If a creature named killed did not die within that
+  encounter, one named neutralized is dead, a stat block is not reviewed
+  for this reward, or the encounter was already settled, it refuses, pays
+  nothing, and the Turn fails. Never pay a creature's defeat as a challenge
+  amount instead.
 
 Award at most once per Turn, and only in a Turn whose `rolls` array is
 empty: an award beside any roll is refused and the Turn fails. Award for

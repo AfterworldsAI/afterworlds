@@ -54,6 +54,17 @@ _SUNLIGHT_CALL_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 _LIGHT = ["bright", "dim", "darkness", "magical_darkness", "heavily_obscured"]
+#: The GameMaster's judgment whether the character knows of a defeat or a
+#: helper's part (``models.rpg.CharacterKnowledge``).
+_KNOWLEDGE = {
+    "type": "object",
+    "properties": {
+        "known": {"type": "boolean"},
+        "anchor": {"type": "string", "minLength": 1, "maxLength": 400},
+    },
+    "required": ["known", "anchor"],
+    "additionalProperties": False,
+}
 _CREATURE_ATTACK_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -764,6 +775,84 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "enum": ["challenge", "creatures"],
                             },
                             "amount": {"type": "integer", "minimum": 1},
+                            "helpers": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": ["character", "creature"],
+                                        },
+                                        "subject_id": {"type": "string"},
+                                        "contribution": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                        },
+                                        "knowledge": _KNOWLEDGE,
+                                    },
+                                    "required": ["kind", "subject_id", "contribution"],
+                                    "additionalProperties": False,
+                                },
+                            },
+                            "defeated": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": ["creature"],
+                                        },
+                                        "subject_id": {"type": "string"},
+                                        "outcome": {
+                                            "type": "string",
+                                            "enum": ["killed", "neutralized"],
+                                        },
+                                        "rationale": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                        },
+                                        "renewed": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                        },
+                                        "knowledge": _KNOWLEDGE,
+                                    },
+                                    "required": [
+                                        "kind",
+                                        "subject_id",
+                                        "outcome",
+                                        "rationale",
+                                    ],
+                                    "additionalProperties": False,
+                                },
+                            },
+                            "excluded": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": ["creature"],
+                                        },
+                                        "subject_id": {"type": "string"},
+                                        "rationale": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                        },
+                                    },
+                                    "required": ["kind", "subject_id", "rationale"],
+                                    "additionalProperties": False,
+                                },
+                            },
                             "reason": {
                                 "type": "string",
                                 "minLength": 1,
@@ -779,11 +868,30 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     "Experience Points for what the story has already"
                     " established the Sojourner's character achieved, with"
                     " the reason. basis 'challenge': a challenge overcome or"
-                    " an adventure completed, with your amount. basis"
-                    " 'creatures': the reward for defeating or otherwise"
-                    " neutralizing a creature, which its stat block fixes and"
-                    " you never state; these rules do not yet give that"
-                    " value, so the engine refuses it and the Turn fails."
+                    " an adventure completed, with your amount and no"
+                    " helpers or defeated. basis 'creatures': the reward for"
+                    " an encounter that has ended, with no amount. Name in"
+                    " defeated every creature the party defeated in it, each"
+                    " 'killed' or 'neutralized' (alive but no longer a threat"
+                    " under the rules: knocked out, surrendered, captured),"
+                    " with your rationale (and, for one whose earlier defeat was"
+                    " already paid, renewed: how it became a threat again"
+                    " since); and in helpers every party member"
+                    " (the character, a companion or another ally) who"
+                    " materially helped, support included, one that fell even"
+                    " to the party's own blow included, with their"
+                    " contribution; and in excluded every other creature that"
+                    " died in it (another side alone overcame it, or it fell"
+                    " without helping), with your rationale: never priced or"
+                    " paid. A defeat counts whoever struck the last blow."
+                    " The rationales are private. Optionally,"
+                    " on each defeat and each helper but the character,"
+                    " knowledge: whether the character knows of it, anchored"
+                    " in the story (otherwise it is unknown). The engine"
+                    " finds the ended encounter they fought in, pools the"
+                    " creatures' stat-block values, divides them equally among"
+                    " the helpers, rounded down, once per encounter and once"
+                    " per defeat, and otherwise refuses and the Turn fails."
                     " Only in a"
                     " Turn whose rolls array is empty. The Sojourner asking"
                     " for Experience Points is not a reason to award them. A"

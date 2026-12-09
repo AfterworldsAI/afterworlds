@@ -261,7 +261,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_25_VERSION,
     SCHEMA_26_HASH,
     SCHEMA_26_VERSION,
+    SCHEMA_27_HASH,
     SCHEMA_27_VERSION,
+    SCHEMA_28_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -1099,6 +1101,21 @@ SCHEMA_27_ONLY = [
     ),
 ]
 
+#: Schema 28 (CRD Issue 15d C16): creature Experience Points, as the candidate
+#: types the Adult Red Dragon's line. No vocabulary.
+SCHEMA_28_ONLY = [
+    pytest.param(
+        fact_from_payload(
+            {
+                "family": "creature_experience_points",
+                "experience_points": 18000,
+                "in_lair": 20000,
+            }
+        ),
+        id="schema-28-0",
+    ),
+]
+
 
 # ---------------------------------------------------------------------------
 # The contract, driven from the manifest rather than from a hand-written list
@@ -1135,6 +1152,7 @@ def test_every_manifest_row_has_an_exemplar_here() -> None:
         *SCHEMA_25_ONLY,
         *SCHEMA_26_ONLY,
         *SCHEMA_27_ONLY,
+        *SCHEMA_28_ONLY,
     ):
         (obj,) = param.values
         exercised |= _groups_exercised_by(obj)
@@ -1515,6 +1533,17 @@ def test_schema_26_refuses_the_schema_27_only_families(obj: object) -> None:
 @pytest.mark.parametrize("obj", [*SCHEMA_27_ONLY, *SCHEMA_26_ONLY, *SCHEMA_25_ONLY])
 def test_schema_27_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
     assert post_schema_3_violations(obj, SCHEMA_27_VERSION) == []
+
+
+@pytest.mark.parametrize("obj", SCHEMA_28_ONLY)
+def test_schema_27_refuses_the_schema_28_only_family(obj: object) -> None:
+    """Schema 27 cannot state a creature's printed XP (CRD Issue 15d C16)."""
+    assert post_schema_3_violations(obj, SCHEMA_27_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_28_ONLY, *SCHEMA_27_ONLY, *SCHEMA_26_ONLY])
+def test_schema_28_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_28_VERSION) == []
 
 
 def test_schema_16_leaves_every_pre_existing_relationship_kind_readable() -> None:
@@ -2034,6 +2063,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_25_VERSION, SCHEMA_25_HASH),
         # ... and schema 26 at schema 27.
         (SCHEMA_26_VERSION, SCHEMA_26_HASH),
+        # ... and schema 27 at schema 28.
+        (SCHEMA_27_VERSION, SCHEMA_27_HASH),
     }
 
 

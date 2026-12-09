@@ -1,0 +1,38 @@
+{
+ "pdf_sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+ "pdf_cr_lines": 336,
+ "candidate_facts": 336,
+ "multisets_equal": true,
+ "only_in_pdf": [],
+ "only_in_candidate": [],
+ "pdf_value_before_xp": [
+  [
+   290,
+   "3",
+   700
+  ],
+  [
+   324,
+   "2",
+   450
+  ],
+  [
+   340,
+   "2",
+   450
+  ],
+  [
+   340,
+   "6",
+   2300
+  ]
+ ],
+ "pdf_cr_12_xp_8000": [
+  [
+   305,
+   "+4"
+  ]
+ ],
+ "pdf_in_lair_lines": 27,
+ "pdf_cr_none_lines": 5
+}

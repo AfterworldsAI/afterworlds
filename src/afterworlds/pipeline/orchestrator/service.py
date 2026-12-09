@@ -62,6 +62,7 @@ from afterworlds.models.enums import (
     IntentType,
     InteractionRejectionReason,
     InteractionStyle,
+    OocVerdict,
     RpgPlayStatus,
     StoryMode,
     WritingCanonEligibility,
@@ -122,6 +123,7 @@ if TYPE_CHECKING:
     )
     from afterworlds.pipeline.rpg.creature_moves import CreatureMovePlanner
     from afterworlds.pipeline.rpg.dice import DiceService
+    from afterworlds.pipeline.rpg.ooc_outcomes import Answer
     from afterworlds.pipeline.rpg.sequence import ActionResolutionService, Delivery
     from afterworlds.pipeline.rpg.service import (
         ChargeReader,
@@ -240,6 +242,11 @@ _ADJUDICATING_INTENT_TYPES: frozenset[IntentType] = frozenset(
 _CORRECTION_ONLY_REFUSAL = (
     "this turn was admitted without credits only to settle the sheet correction"
     " waiting for the GameMaster, and it would have done something else"
+)
+_OOC_ERROR_ONLY_REFUSAL = (
+    "this turn was admitted without credits only to answer an out-of-character"
+    " question about a result whose records disagree, and it would have done"
+    " something else"
 )
 
 
@@ -478,6 +485,12 @@ class OrchestratorService:
         #: CRD Issue 15d: the story's sheet correction held for the
         #: GameMaster (``services.rpg_sheet.HeldCorrection``), if one waits.
         rpg_correction_loader: Callable[[UUID], Any] | None = None,
+        #: CRD Issue 15d (anomaly questions): the code-owned reply to an RPG
+        #: OOC question about an unexpected outcome, or ``None`` for any other
+        #: question (``pipeline.rpg.ooc_outcomes``). A reply is delivered
+        #: instead of the OOC Writer's, so no model with the hidden Story
+        #: Bible composes it.
+        rpg_ooc_outcomes: Callable[[UUID, str], Answer | None] | None = None,
     ) -> None:
         self._intent_classifier = intent_classifier
         self._context_builder = context_builder
@@ -497,6 +510,7 @@ class OrchestratorService:
         self._rpg_session_resolver = rpg_session_resolver
         self._rpg_turn_hold = rpg_turn_hold
         self._rpg_correction_loader = rpg_correction_loader
+        self._rpg_ooc_outcomes = rpg_ooc_outcomes
         self._rpg_dice_service = rpg_dice_service
         self._rpg_sequence_service = rpg_sequence_service
         self._rpg_visible_state_service = rpg_visible_state_service
@@ -587,6 +601,7 @@ class OrchestratorService:
         drawn_route: DrawnRoute | None = None,
         correction_only: bool = False,
         correction_request: bool = False,
+        ooc_error_only: bool = False,
     ) -> OrchestrationResult:
         """Run one full Sojourn Turn, bracketed by the RPG turn lease.
 
@@ -594,6 +609,14 @@ class OrchestratorService:
         the Turn was admitted only because the story holds a sheet
         correction. It is delivered only if it settles or defers that
         correction; any other outcome is a pipeline error, nothing written.
+
+        ``ooc_error_only`` (CRD Issue 15d, #231 diagnostic billing): the Turn
+        was admitted only because the route's read-only OOC check found the
+        question names an outcome whose records contradict each other. It
+        is delivered only as an RPG OOC Turn whose own check confirms that
+        error; any other outcome is a pipeline error, nothing written. With
+        ``correction_only`` too, an in-character Turn follows the correction
+        rule and an OOC one this rule.
 
         ``correction_request``: the route validated the play view's explicit
         correction request against a held correction. It implies
@@ -631,6 +654,7 @@ class OrchestratorService:
                 drawn_route=drawn_route,
                 correction_only=correction_only or correction_request,
                 correction_request=correction_request,
+                ooc_error_only=ooc_error_only and not correction_request,
             )
         finally:
             if lease is not None:
@@ -650,6 +674,7 @@ class OrchestratorService:
         drawn_route: DrawnRoute | None = None,
         correction_only: bool = False,
         correction_request: bool = False,
+        ooc_error_only: bool = False,
     ) -> OrchestrationResult:
         """Run one full Sojourn Turn end-to-end.
 
@@ -928,14 +953,24 @@ class OrchestratorService:
                 except Exception:  # noqa: BLE001
                     pass  # best-effort; IN_PLAY persona was already validated above
 
-        if correction_only and (
+        is_ooc = intent_result.intent_type is IntentType.OOC
+        if (correction_only or ooc_error_only) and (
             story_mode is not StoryMode.RPG
-            or intent_result.intent_type is IntentType.OOC
+            or (is_ooc and not ooc_error_only)
+            or (not is_ooc and not correction_only)
         ):
-            # CRD Issue 15d: the waiver admits the held correction's Turn,
-            # which only the RPG narrative path settles.
+            # CRD Issue 15d: the held-correction waiver admits that
+            # correction's Turn, which only the RPG narrative path settles;
+            # the confirmed-error waiver admits only an RPG OOC Turn.
             return self._pipeline_error(
-                intent_result, latency, turn_start, _CORRECTION_ONLY_REFUSAL
+                intent_result,
+                latency,
+                turn_start,
+                (
+                    _CORRECTION_ONLY_REFUSAL
+                    if correction_only
+                    else _OOC_ERROR_ONLY_REFUSAL
+                ),
             )
 
         # OOC short-circuit owns its own pipeline shape.
@@ -955,6 +990,7 @@ class OrchestratorService:
                     request_risk_signal,
                     story_mode=story_mode,
                     pre_writing_state=pre_writing_state,
+                    ooc_error_only=ooc_error_only,
                 )
             )
 
@@ -4708,6 +4744,7 @@ class OrchestratorService:
         *,
         story_mode: StoryMode,
         pre_writing_state: WritingSessionState | None = None,
+        ooc_error_only: bool = False,
     ) -> OrchestrationResult:
         input_safety: SafetyResult | None = None
         preflight_ctx = SafetyPolicyContext(
@@ -4761,6 +4798,7 @@ class OrchestratorService:
             ooc_prompt = self._ooc_handler_prompt
         ooc_ctx = _swap_system_prompt(ctx, ooc_prompt)
 
+        code_reply: Answer | None = None
         if story_mode is StoryMode.RPG:
             try:
                 rpg_ooc_state = self._build_rpg_ooc_state(story_id)
@@ -4773,6 +4811,25 @@ class OrchestratorService:
                 )
             if rpg_ooc_state:
                 ooc_ctx.pass_forward_ledger.add("rpg_ooc_state", rpg_ooc_state)
+            if self._rpg_ooc_outcomes is not None:
+                try:
+                    code_reply = self._rpg_ooc_outcomes(
+                        story_id, ctx.volatile_suffix.current_input
+                    )
+                except Exception:  # noqa: BLE001 -- never the Writer
+                    # No completed diagnostic: a pipeline error, so nothing is
+                    # delivered, charged or waived (ADR-013); the summary is
+                    # the safe message, never the exception text.
+                    logger.exception("rpg ooc anomaly check failed")
+                    from afterworlds.pipeline.rpg import ooc_outcomes  # noqa: PLC0415
+
+                    return self._pipeline_error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        ooc_outcomes.UNAVAILABLE,
+                        input_safety_result=input_safety,
+                    )
         elif story_mode is StoryMode.WRITING and pre_writing_state is not None:
             from afterworlds.pipeline.writing.context import (  # noqa: PLC0415
                 render_writing_ooc_state_block as _writing_ooc_state_fn,
@@ -4782,7 +4839,20 @@ class OrchestratorService:
             if _writing_ooc_block:
                 ooc_ctx.pass_forward_ledger.add("writing_ooc_state", _writing_ooc_block)
 
-        return self._run_with_transaction(
+        if ooc_error_only and (
+            code_reply is None or code_reply.verdict is not OocVerdict.ERROR
+        ):
+            # This Turn's own check must confirm the error it was admitted
+            # for (CRD Issue 15d, #231); nothing is written or charged.
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                _OOC_ERROR_ONLY_REFUSAL,
+                input_safety_result=input_safety,
+            )
+
+        result = self._run_with_transaction(
             lambda session: self._ooc_persist(
                 session,
                 ooc_ctx,
@@ -4797,6 +4867,7 @@ class OrchestratorService:
                 turn_start,
                 story_mode=story_mode,
                 writing_session_state=pre_writing_state,
+                code_reply=None if code_reply is None else code_reply.text,
             ),
             intent_result,
             latency,
@@ -4805,6 +4876,13 @@ class OrchestratorService:
             pre_transaction_fn=binding.pre_transaction_fn,
             post_transaction_fn=binding.post_transaction_fn,
         )
+        if code_reply is not None and result.disposition is (
+            PipelineDisposition.OOC_HANDLED
+        ):
+            # The verdict of the check whose reply this Turn delivered: what
+            # the route bills by (ADR-013, #231 diagnostic billing).
+            result = result.model_copy(update={"ooc_verdict": code_reply.verdict})
+        return result
 
     def _ooc_persist(
         self,
@@ -4822,24 +4900,30 @@ class OrchestratorService:
         *,
         story_mode: StoryMode,
         writing_session_state: WritingSessionState | None = None,
+        code_reply: str | None = None,
     ) -> OrchestrationResult:
         ooc_turn_id = uuid4()
         try:
-            writer_result, ms = _timed(
-                lambda: self._writer_service.write(
-                    ooc_ctx,
-                    story_id,
-                    node_id,
-                    provider=ScopedProviderAdapter(
-                        binding.adapter,  # type: ignore[arg-type]
-                        sojourner_id,
-                        turn_id=ooc_turn_id,
-                    ),
-                    session=session,
-                    turn_id=ooc_turn_id,
+            if code_reply is not None:
+                writer_result = _code_owned_ooc_turn(
+                    session, ooc_ctx, story_id, node_id, ooc_turn_id, code_reply
                 )
-            )
-            latency["writer"] = ms
+            else:
+                writer_result, ms = _timed(
+                    lambda: self._writer_service.write(
+                        ooc_ctx,
+                        story_id,
+                        node_id,
+                        provider=ScopedProviderAdapter(
+                            binding.adapter,  # type: ignore[arg-type]
+                            sojourner_id,
+                            turn_id=ooc_turn_id,
+                        ),
+                        session=session,
+                        turn_id=ooc_turn_id,
+                    )
+                )
+                latency["writer"] = ms
         except ProviderRefusalError as exc:
             return self._build_result(
                 PipelineDisposition.REFUSED_BY_PROVIDER,
@@ -6829,6 +6913,51 @@ def _swap_system_prompt(
         stable_prefix=new_sp,
         volatile_suffix=ctx.volatile_suffix,
         pass_forward_ledger=PassForwardLedger(),
+    )
+
+
+def _code_owned_ooc_turn(
+    session: Session,
+    ooc_ctx: AssembledContext,
+    story_id: UUID,
+    node_id: UUID,
+    turn_id: UUID,
+    reply: str,
+) -> WriterResult:
+    """Persist *reply* as the OOC Turn the Writer would have written, with no
+    provider call (CRD Issue 15d anomaly questions): the same lineage check
+    and Turn row, no tokens."""
+    from datetime import UTC, datetime
+
+    from afterworlds.models.enums import IntentType
+    from afterworlds.models.turn import Turn
+    from afterworlds.persistence.crud.node import create_turn, node_belongs_to_story
+
+    if not node_belongs_to_story(session, node_id, story_id):
+        raise WriterPassError(f"node {node_id} does not belong to story {story_id}")
+    icr = ooc_ctx.volatile_suffix.classified_intent
+    create_turn(
+        session,
+        Turn(
+            turn_id=turn_id,
+            user_input=ooc_ctx.volatile_suffix.current_input,
+            assistant_output=reply,
+            timestamp=datetime.now(UTC),
+            intent_classification=IntentType(icr.intent_type.value),
+            node_id=node_id,
+            intent_classification_result=icr,
+        ),
+    )
+    return WriterResult(
+        turn_id=turn_id,
+        assistant_output=reply,
+        model_identifier="code:rpg_ooc_anomaly",
+        latency_ms=0,
+        input_token_count=None,
+        output_token_count=None,
+        cache_read_token_count=None,
+        cache_creation_token_count=None,
+        code_owned=True,
     )
 
 

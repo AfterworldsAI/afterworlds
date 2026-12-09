@@ -63,6 +63,7 @@ from afterworlds.models.rpg import (
     CreatureMoveRef,
     DiceResult,
     EncounterEvent,
+    ExperienceAwardProposal,
     ReactionRef,
     ReadySelection,
     ResolvedAdjudicationRecord,
@@ -93,7 +94,9 @@ from afterworlds.pipeline.rpg import (
     committed,
     creature_attacks,
     creature_effects,
+    creature_rewards,
     economy,
+    encounter_rewards,
     encounters,
     reactions,
 )
@@ -434,6 +437,37 @@ def _determined(
             "sunlight": found,
             "modifiers_json": json.dumps(provenance, sort_keys=True),
         }
+    )
+
+
+def _in_encounter(
+    record: ResolvedAdjudicationRecord, document: TurnCoordination
+) -> ResolvedAdjudicationRecord:
+    """*record* bound in its audit provenance to the encounter tracked when
+    it was resolved (``None``: none was), before its own encounter event
+    applies (CRD Issue 15d): a settlement reads this, never the Turn's
+    time, so an operation after ``end_encounter`` or before
+    ``start_encounter`` in the same Turn, or resumed in a sequence, is
+    placed where it actually ran. Only a record that sets a creature dead
+    (:func:`creature_rewards.death_records`) is stamped; no other record's
+    provenance changes."""
+    effects = list(record.sheet_effects)
+    if not any(
+        e.subject_kind == "creature"
+        and e.subject_id is not None
+        and creature_rewards._sets_dead(effects, e.subject_id)
+        for e in effects
+    ):
+        return record
+    provenance = json.loads(record.modifiers_json)
+    if not isinstance(provenance, dict):
+        return record
+    encounter = document.encounter
+    provenance["in_encounter"] = (
+        None if encounter is None else str(encounter.encounter_id)
+    )
+    return record.model_copy(
+        update={"modifiers_json": json.dumps(provenance, sort_keys=True)}
     )
 
 
@@ -1384,8 +1418,19 @@ class RpgAdjudicationPassService:
         discovery_reader: (
             Callable[[UUID], frozenset[tuple[str, str, int]]] | None
         ) = None,
+        reward_reader: (
+            Callable[
+                [UUID, UUID, ExperienceAwardProposal],
+                encounter_rewards.EncounterSettlement,
+            ]
+            | None
+        ) = None,
     ) -> None:
         self._adapter = adapter
+        #: Settles the GameMaster's encounter reward (story, sheet, claim) in
+        #: the ended encounter it proves in, or refuses (CRD Issue 15d, #231
+        #: policy B). Without one a creature reward is refused.
+        self._reward_reader = reward_reader
         self._config = config or AdjudicationConfig.from_env()
         #: Reads a character or creature of a story, refusing one of another
         #: story or under a non-current binding (CRD Issue 15c).
@@ -1679,16 +1724,19 @@ class RpgAdjudicationPassService:
             built_context, session_state, sheet, dice_service, **options
         )
         award = result.experience_award
-        if award is None:
+        # A share of 0 changes nothing the Sojourner owns: nothing to say.
+        # An encounter's pool, helpers and defeats are never published
+        # (#231): only the character's own amount and total.
+        if award is None or award.amount == 0:
             return result
         total = (sheet.stored.state.experience_points or 0) + award.amount
         view = WriterAdjudicationView(
             check_label="Experience Points",
             visibility=RollVisibility.SHOWN,
             player_facing_summary=(
-                f"The GameMaster awards the character {award.amount} Experience "
-                f"Points, for a total of {total}. Gaining a level is the "
-                "Sojourner's choice, made from their sheet."
+                f"The GameMaster awards the character {award.amount} "
+                f"Experience Points, for a total of {total}. Gaining a level is "
+                "the Sojourner's choice, made from their sheet."
             ),
         )
         return result.model_copy(update={"writer_views": (*result.writer_views, view)})
@@ -1780,19 +1828,18 @@ class RpgAdjudicationPassService:
                 f"expected {PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME!r}"
             )
 
-        claimed = tool_parts[0].tool_input.get("experience_award")
+        tool_input = tool_parts[0].tool_input
+        claimed = tool_input.get("experience_award")
+        creature_award = None
         if isinstance(claimed, dict) and claimed.get("basis") == "creatures":
             # monsters.md "Experience Points": a creature's stat block fixes
-            # its reward, which the bound package does not state as data, so
-            # no amount is paid for it. Refused before schema validation, in
-            # fixed text, so no creature the claim names is echoed.
-            raise AdjudicationRefusal(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                "a creature's Experience Points are fixed by its stat block, "
-                "which these rules do not yet state, so none are paid",
-            )
+            # its reward (C16). Proved and priced before schema validation,
+            # refused in one fixed text, so no creature the claim names is
+            # echoed and none is told apart from another.
+            creature_award = self._creature_award(story_id, sheet, claimed)
+            tool_input = {**tool_input, "experience_award": None}
         try:
-            output = AdjudicationProposalOutput.model_validate(tool_parts[0].tool_input)
+            output = AdjudicationProposalOutput.model_validate(tool_input)
         except Exception as exc:
             # The error echoes the proposal's GameMaster-only content: neither
             # the player's message nor the routine log carries it (CRD22 #206).
@@ -1843,7 +1890,9 @@ class RpgAdjudicationPassService:
                 "and none can be persisted here",
             )
         award = output.experience_award
-        if award is not None and (output.rolls or triggers):
+        if (award is not None or creature_award is not None) and (
+            output.rolls or triggers
+        ):
             # Kept apart from every operation: an award rides a Turn that
             # can neither pause nor fail after a die.
             raise AdjudicationRefusal(
@@ -1854,7 +1903,7 @@ class RpgAdjudicationPassService:
             proposals=(),
             writer_views=(),
             experience_award=(
-                None
+                creature_award
                 if award is None or award.amount is None
                 else rpg_sheet.ExperienceAward(amount=award.amount, reason=award.reason)
             ),
@@ -2804,6 +2853,8 @@ class RpgAdjudicationPassService:
                     # Issue #211 M2c3: its attack ends the route it travelled.
                     record = record.model_copy(update={"route_spent": attacker})
                 records.append(record)
+            if index >= done and document is not None:
+                record = records[index] = _in_encounter(record, document)
             views.append(self._adapter.to_writer_view(record))
             if document is not None:
                 for use in record.turn_uses:
@@ -3173,6 +3224,30 @@ class RpgAdjudicationPassService:
                     f"story: {exc}",
                 ) from exc
         return subjects
+
+    def _creature_award(
+        self, story_id: UUID, sheet: TurnCharacter, claimed: dict[str, Any]
+    ) -> rpg_sheet.ExperienceAward:
+        """The GameMaster's encounter reward, settled by the reader from the
+        named defeats and helpers (#231 policy B); any malformed claim (an
+        amount, a missing rationale, or the earlier one-creature or
+        helpers-only shape) or no reader refuses in the reader's one fixed
+        text."""
+        refused = AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY, creature_rewards.REFUSAL
+        )
+        try:
+            proposal = ExperienceAwardProposal.model_validate(claimed)
+        except ValidationError:
+            raise refused from None
+        if self._reward_reader is None:
+            raise refused
+        settlement = self._reward_reader(story_id, sheet.sheet_id, proposal)
+        return rpg_sheet.ExperienceAward(
+            amount=rpg_sheet.character_share(settlement, sheet.sheet_id),
+            reason=proposal.reason,
+            settlement=settlement,
+        )
 
     def _exists(self, story_id: UUID, ref: SubjectRef) -> bool:
         """Whether *ref* already names a subject of the story."""

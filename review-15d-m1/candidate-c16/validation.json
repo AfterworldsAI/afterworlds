@@ -1,0 +1,198 @@
+{
+ "passed": true,
+ "checks": [
+  {
+   "check": "pin .claude/review-notes/issue-211-creature-speed/candidate-c10/correspondence.json",
+   "passed": true,
+   "detail": "5a238253a09e32849a2398bc1e23bce126e2caebbcdedf83cbcb88092d98210c"
+  },
+  {
+   "check": "pin docs/sources/community/dnd-5e-srd-markdown/animals.md",
+   "passed": true,
+   "detail": "c42082103eb868c5b8b2f6c0cbdcc8146545c149cfc7af32524f9938eed658f9"
+  },
+  {
+   "check": "pin docs/sources/community/dnd-5e-srd-markdown/magic-items.md",
+   "passed": true,
+   "detail": "3b5ca6f44a15f9cfda7be876c94de7c63cfcbe633c3680db8c076843d6c5283e"
+  },
+  {
+   "check": "pin docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md",
+   "passed": true,
+   "detail": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2"
+  },
+  {
+   "check": "pin docs/sources/community/dnd-5e-srd-markdown/monsters.md",
+   "passed": true,
+   "detail": "784a7e14a1f667b5c187b1fee5ef09bf88316f7174e81b2f74d54742bab813d3"
+  },
+  {
+   "check": "pin docs/sources/community/dnd-5e-srd-markdown/spells.md",
+   "passed": true,
+   "detail": "767d50542d8f26a9fff4a0c101ab48df4845a055d70734fee6e9e37d2e821aeb"
+  },
+  {
+   "check": "pin src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c15.json",
+   "passed": true,
+   "detail": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595"
+  },
+  {
+   "check": "336 facts on 336 distinct profiles",
+   "passed": true,
+   "detail": null
+  },
+  {
+   "check": "table: 34 CR rows, 0 through 30",
+   "passed": true,
+   "detail": [
+    "0",
+    "1/8",
+    "1/4",
+    "1/2",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "23",
+    "24",
+    "25",
+    "26",
+    "27",
+    "28",
+    "29",
+    "30"
+   ]
+  },
+  {
+   "check": "table agrees with the candidate's copy",
+   "passed": true,
+   "detail": null
+  },
+  {
+   "check": "every fact equals its own quoted CR line",
+   "passed": true,
+   "detail": []
+  },
+  {
+   "check": "exactly one printed XP differs from the table: the Archmage, 8,000 vs 8,400",
+   "passed": true,
+   "detail": [
+    [
+     "monsters.mages.archmage",
+     "12",
+     8000,
+     [
+      8400
+     ]
+    ]
+   ]
+  },
+  {
+   "check": "the conflict is listed for the Owner, undecided",
+   "passed": true,
+   "detail": null
+  },
+  {
+   "check": "CR 0: 27 print 10 and 3 print 0",
+   "passed": true,
+   "detail": {
+    "0": 3,
+    "10": 27
+   }
+  },
+  {
+   "check": "CR None: five creatures made by magic, each XP 0",
+   "passed": true,
+   "detail": [
+    "magic_items.mysterious_deck.avatar_of_death",
+    "spells.animate_objects.animated_object",
+    "spells.find_steed.otherworldly_steed",
+    "spells.giant_insect.giant_insect",
+    "spells.summon_dragon.draconic_spirit"
+   ]
+  },
+  {
+   "check": "four lines print the value before 'XP'",
+   "passed": true,
+   "detail": [
+    "monsters.gold_dragons.gold_dragon_wyrmling",
+    "monsters.silver_dragons.silver_dragon_wyrmling",
+    "monsters.white_dragons.white_dragon_wyrmling",
+    "monsters.white_dragons.young_white_dragon"
+   ]
+  },
+  {
+   "check": "27 in-lair alternatives, each the next CR row's XP",
+   "passed": true,
+   "detail": 27
+  },
+  {
+   "check": "every printed CR line is typed",
+   "passed": true,
+   "detail": []
+  },
+  {
+   "check": "every XP line is a typed CR line or listed",
+   "passed": true,
+   "detail": []
+  },
+  {
+   "check": "no lair rule: outside stat blocks 'lair' appears only in Find the Path",
+   "passed": true,
+   "detail": [
+    [
+     "spells.md",
+     2405
+    ]
+   ]
+  },
+  {
+   "check": "every other 'lair' is a usage line ('in Lair)') or one of two traits naming the lair as a place (Lich, Mummy Lord); none defines it",
+   "passed": true,
+   "detail": [
+    [
+     "monsters-A-Z.md",
+     10694
+    ],
+    [
+     "monsters-A-Z.md",
+     12024
+    ]
+   ]
+  },
+  {
+   "check": "Gameplay Toolbox encounter examples agree",
+   "passed": true,
+   "detail": {
+    "bugbear_warrior": 200,
+    "giant_wasp": 100,
+    "giant_rat": 25,
+    "druid": 450,
+    "stirge": 25,
+    "wight": 700,
+    "warhorse_skeleton": 100,
+    "skeleton": 50,
+    "adult_red_dragon": 18000,
+    "fire_giant": 5000
+   }
+  }
+ ]
+}

@@ -448,3 +448,153 @@ class RpgSheetAdvancementORM(Base):
     turn_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
     payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
     recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+
+
+class RpgCreatureRewardORM(Base):
+    """Append-only: each creature whose printed Experience Points were paid
+    (CRD Issue 15d C16), keyed by the creature, so a defeat pays once and a
+    second payment fails here. No longer written: a row is that creature's
+    first paid defeat (occurrence 0); a renewed threat after it is paid in
+    ``rpg_xp_settlement_creatures``. Written with the ``awarded`` event
+    (``event_id``) of the delivered Turn that paid it; ``evidence`` names the
+    delivered record that proved the defeat, the template and its digest,
+    and the binding the value was read under."""
+
+    __tablename__ = "rpg_creature_rewards"
+
+    creature_id: Mapped[str] = mapped_column(sa.String(36), primary_key=True)
+    story_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("stories.story_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    event_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("rpg_sheet_advancements.event_id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    turn_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
+    experience_points: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    evidence: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
+    recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+
+
+class RpgXpSettlementORM(Base):
+    """Append-only: an encounter's Experience Points, pooled and divided
+    (CRD Issue 15d, #231 policy B). One per encounter and one per delivered
+    Turn. ``pool`` is the printed XP of the creatures the GameMaster named
+    defeated and code proved, ``helpers`` the number of party members named,
+    ``share`` the pool divided equally and rounded down once. ``payload`` is
+    the private settlement record (schema 1, built by
+    ``pipeline.rpg.encounter_rewards``): the reason, the encounter's edges and
+    roster, each defeat with its outcome, rationale and evidence, each helper
+    with its contribution, the unnamed combatants and the arithmetic. Never
+    published to the player."""
+
+    __tablename__ = "rpg_xp_settlements"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "story_id", "encounter_id", name="uq_rpg_xp_settlements_encounter"
+        ),
+    )
+
+    settlement_id: Mapped[str] = mapped_column(sa.String(36), primary_key=True)
+    story_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("stories.story_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    encounter_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
+    turn_id: Mapped[str] = mapped_column(sa.String(36), nullable=False, unique=True)
+    pool: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    helpers: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    share: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
+    recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+
+
+class RpgXpSettlementCreatureORM(Base):
+    """Append-only: each defeat an encounter settlement paid for, keyed by
+    the creature and its ``occurrence`` (0 for its first paid defeat, one
+    more for each renewed threat after it; migration ``0060``), so a defeat
+    pays once whichever settlement claims it; ``evidence`` names the
+    delivered record that proved the defeat, the binding its printed value
+    was read under and, for a renewal, the earlier defeat it follows."""
+
+    __tablename__ = "rpg_xp_settlement_creatures"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "settlement_id", "creature_id", name="uq_rpg_xp_settlement_creatures_one"
+        ),
+    )
+
+    creature_id: Mapped[str] = mapped_column(
+        sa.String(36), sa.ForeignKey("dnd5e_creatures.creature_id"), primary_key=True
+    )
+    occurrence: Mapped[int] = mapped_column(sa.Integer, primary_key=True)
+    settlement_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("rpg_xp_settlements.settlement_id"),
+        nullable=False,
+        index=True,
+    )
+    story_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("stories.story_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    experience_points: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    evidence: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
+
+
+class RpgXpShareORM(Base):
+    """Append-only: one recipient's share of an encounter settlement, its
+    durable destination. Exactly one of ``sheet_id`` (the story's character,
+    whose sheet total moves with the ``awarded`` event ``event_id``) or
+    ``creature_id`` (a stat-block companion: its share is kept here, by its
+    identity, and moves nothing on its state)."""
+
+    __tablename__ = "rpg_xp_shares"
+    __table_args__ = (
+        sa.CheckConstraint(
+            "(sheet_id IS NULL) != (creature_id IS NULL)",
+            name="ck_rpg_xp_shares_one_recipient",
+        ),
+        sa.CheckConstraint("experience_points >= 0", name="ck_rpg_xp_shares_amount"),
+        sa.UniqueConstraint("settlement_id", "sheet_id", name="uq_rpg_xp_shares_sheet"),
+        sa.UniqueConstraint(
+            "settlement_id", "creature_id", name="uq_rpg_xp_shares_creature"
+        ),
+    )
+
+    share_id: Mapped[str] = mapped_column(sa.String(36), primary_key=True)
+    settlement_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("rpg_xp_settlements.settlement_id"),
+        nullable=False,
+        index=True,
+    )
+    story_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("stories.story_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    sheet_id: Mapped[str | None] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("rpg_character_sheet_bases.sheet_id"),
+        nullable=True,
+    )
+    creature_id: Mapped[str | None] = mapped_column(
+        sa.String(36), sa.ForeignKey("dnd5e_creatures.creature_id"), nullable=True
+    )
+    experience_points: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    event_id: Mapped[str | None] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("rpg_sheet_advancements.event_id"),
+        nullable=True,
+    )
