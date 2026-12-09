@@ -31,6 +31,10 @@ type Draft = { method: "" | "fixed" | "rolled"; roll: string };
 type Review = {
   revision: number;
   evidence: RpgSheetEvidence[] | null;
+  // Picks and removals by the keys the view offered; the server refuses any
+  // other. A choice is sent whole (all its remaining picks) or not at all.
+  choose: string[];
+  remove: string[];
   proposal: NonNullable<RpgSheetView["proposal"]>;
 };
 type Method = "fixed" | "rolled";
@@ -76,6 +80,8 @@ export default function RpgSheetPanel({
 }) {
   const [view, setView] = useState<RpgSheetView | null>(null);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [picked, setPicked] = useState<string[]>([]);
+  const [removing, setRemoving] = useState<string[]>([]);
   const [review, setReview] = useState<Review | null>(null);
   const [methods, setMethods] = useState<Record<string, Method>>({});
   const [gainReview, setGainReview] = useState<GainReview | null>(null);
@@ -176,7 +182,33 @@ export default function RpgSheetPanel({
     );
   });
 
-  async function preview() {
+  const choices = view.grant_choices ?? [];
+  const findings = view.grant_findings ?? [];
+  // Each choice is taken whole or not at all (the server refuses a part).
+  const picksWhole = choices.every((c) => {
+    const n = c.options.filter((o) => picked.includes(o.key)).length;
+    return n === 0 || n === c.remaining;
+  });
+  const grantEdits = picked.length > 0 || removing.length > 0;
+  const grantRepair = (view.proposal?.grants ?? []).length > 0;
+
+  function toggle(list: string[], key: string, on: boolean): string[] {
+    return on ? [...list, key] : list.filter((k) => k !== key);
+  }
+
+  // Picks and removals are sent only when there are some.
+  function edits(choose: string[], remove: string[]) {
+    return {
+      ...(choose.length > 0 ? { choose } : {}),
+      ...(remove.length > 0 ? { remove } : {}),
+    };
+  }
+
+  async function preview(
+    sent: RpgSheetEvidence[] | null,
+    choose: string[] = [],
+    remove: string[] = [],
+  ) {
     if (view === null || busy) return;
     setBusy(true);
     setError(null);
@@ -184,14 +216,17 @@ export default function RpgSheetPanel({
     try {
       const next = await api.repairRpgSheet(storyId, {
         expected_sheet_revision: view.sheet_revision,
-        hit_point_evidence: evidence,
+        hit_point_evidence: sent,
+        ...edits(choose, remove),
         confirm: false,
       });
       setView(next);
       if (next.proposal) {
         setReview({
           revision: next.sheet_revision,
-          evidence,
+          evidence: sent,
+          choose,
+          remove,
           proposal: next.proposal,
         });
       }
@@ -210,10 +245,13 @@ export default function RpgSheetPanel({
       const next = await api.repairRpgSheet(storyId, {
         expected_sheet_revision: review.revision,
         hit_point_evidence: review.evidence,
+        ...edits(review.choose, review.remove),
         confirm: true,
       });
       setReview(null);
       setDrafts({});
+      setPicked([]);
+      setRemoving([]);
       setView(next);
       if (next.correction_held) {
         // Nothing on the sheet moved: the GameMaster settles it in a turn.
@@ -542,7 +580,8 @@ export default function RpgSheetPanel({
         </ul>
       )}
 
-      {(view.grant_problems ?? []).length > 0 && (
+      {((view.grant_problems ?? []).length > 0 ||
+        (view.grant_overlaps ?? []).length > 0) && (
         <>
           <h4>Proficiencies and training</h4>
           <ul>
@@ -550,7 +589,92 @@ export default function RpgSheetPanel({
               <li key={`${problem.path}:${problem.detail}`}>{problem.detail}</li>
             ))}
           </ul>
+          {(view.grant_overlaps ?? []).length > 0 && (
+            <ul className="rpg-sheet-overlaps">
+              {(view.grant_overlaps ?? []).map((o) => (
+                <li key={o}>{o}</li>
+              ))}
+            </ul>
+          )}
         </>
+      )}
+
+      {!review && (choices.length > 0 || findings.length > 0 || grantRepair) && (
+        <form
+          className="rpg-sheet-grants"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void preview(null, picked, removing);
+          }}
+        >
+          {choices.map((choice) => {
+            const chosen = choice.options.filter((o) =>
+              picked.includes(o.key),
+            ).length;
+            return (
+              <fieldset key={`${choice.source}:${choice.kind}`} disabled={locked}>
+                <legend>
+                  {choice.source}: choose {choice.remaining} {choice.kind}{" "}
+                  proficiency
+                </legend>
+                {choice.options.map((option) => {
+                  const on = picked.includes(option.key);
+                  return (
+                    <label key={option.key}>
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        disabled={!on && chosen >= choice.remaining}
+                        onChange={(e) =>
+                          setPicked((p) => toggle(p, option.key, e.target.checked))
+                        }
+                      />
+                      {option.label}
+                      {option.overlap && (
+                        <span className="rpg-sheet-warning">
+                          {" "}
+                          (already given by another source: it counts once)
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </fieldset>
+            );
+          })}
+          {findings.map((finding) => (
+            <fieldset key={finding.key} disabled={locked}>
+              <legend>{finding.label}</legend>
+              <p>{finding.problem}</p>
+              <p>Evidence needed: {finding.evidence}.</p>
+              {finding.removable ? (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={removing.includes(finding.key)}
+                    onChange={(e) =>
+                      setRemoving((r) =>
+                        toggle(r, finding.key, e.target.checked),
+                      )
+                    }
+                  />
+                  Remove this grant from the sheet
+                </label>
+              ) : (
+                <p>It stays on the sheet.</p>
+              )}
+            </fieldset>
+          ))}
+          {!picksWhole && (
+            <p>Make every pick a choice offers, or none of them.</p>
+          )}
+          <button
+            type="submit"
+            disabled={locked || !picksWhole || !(grantEdits || grantRepair)}
+          >
+            Review proficiency changes
+          </button>
+        </form>
       )}
 
       {view.correction_held && (
@@ -627,6 +751,20 @@ export default function RpgSheetPanel({
               <p>Nothing else on the sheet changes.</p>
             </>
           )}
+          {(review.proposal.warnings ?? []).length > 0 && (
+            <div className="rpg-sheet-warning" role="alert">
+              <p>Another source already gives:</p>
+              <ul>
+                {(review.proposal.warnings ?? []).map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+              <p>
+                Both are kept and the proficiency counts once. Confirm to keep
+                this pick, or go back and pick another.
+              </p>
+            </div>
+          )}
           {review.evidence && (
             <p>
               Once saved, the recorded Hit Point evidence cannot be changed.
@@ -644,7 +782,7 @@ export default function RpgSheetPanel({
           className="rpg-sheet-evidence"
           onSubmit={(e) => {
             e.preventDefault();
-            void preview();
+            void preview(evidence);
           }}
         >
           <p>Record how each level&apos;s Hit Points were gained.</p>
@@ -714,6 +852,8 @@ export default function RpgSheetPanel({
               setReview({
                 revision: view.sheet_revision,
                 evidence: null,
+                choose: [],
+                remove: [],
                 proposal: view.proposal as Review["proposal"],
               })
             }

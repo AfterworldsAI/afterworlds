@@ -3010,6 +3010,67 @@ export interface components {
             schema_version: 1;
         };
         /**
+         * RpgGrantChoiceDTO
+         * @description A choice not fully made: its source, picks left, and legal picks.
+         */
+        RpgGrantChoiceDTO: {
+            /** Source */
+            source: string;
+            /** Kind */
+            kind: string;
+            /** Remaining */
+            remaining: number;
+            /** Options */
+            options: components["schemas"]["RpgGrantOptionDTO"][];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgGrantFindingDTO
+         * @description A recorded grant no held source entitles. ``key`` names it in a
+         *     repair request's removals, when ``removable``.
+         */
+        RpgGrantFindingDTO: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Problem */
+            problem: string;
+            /** Evidence */
+            evidence: string;
+            /** Removable */
+            removable: boolean;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgGrantOptionDTO
+         * @description One legal pick. ``key`` names it in a repair request.
+         */
+        RpgGrantOptionDTO: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Overlap */
+            overlap?: string | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
          * RpgHitPointAskDTO
          * @description The evidence one level needs. ``die`` is null for the level that takes
          *     the class's level 1 amount.
@@ -3346,6 +3407,8 @@ export interface components {
             held: boolean;
             /** Grants */
             grants?: string[];
+            /** Warnings */
+            warnings?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3356,14 +3419,20 @@ export interface components {
         /**
          * RpgSheetRepairRequest
          * @description Evidence for the levels that record none (one entry per level, in
-         *     order), against the reviewed revision. Nothing else is accepted: the
-         *     maximum is computed by the server. ``confirm`` false previews.
+         *     order), and the picks and removals the player names by the keys the
+         *     view offered, against the reviewed revision. The maximum is computed by
+         *     the server; a key it did not offer is refused. ``confirm`` false
+         *     previews.
          */
         RpgSheetRepairRequest: {
             /** Expected Sheet Revision */
             expected_sheet_revision: number;
             /** Hit Point Evidence */
             hit_point_evidence?: components["schemas"]["RpgHitPointEvidenceDTO"][] | null;
+            /** Choose */
+            choose?: string[];
+            /** Remove */
+            remove?: string[];
             /** Confirm */
             confirm: boolean;
             /**
@@ -3408,6 +3477,12 @@ export interface components {
             problems: components["schemas"]["RpgSheetProblemDTO"][];
             /** Grant Problems */
             grant_problems?: components["schemas"]["RpgSheetProblemDTO"][];
+            /** Grant Choices */
+            grant_choices?: components["schemas"]["RpgGrantChoiceDTO"][];
+            /** Grant Findings */
+            grant_findings?: components["schemas"]["RpgGrantFindingDTO"][];
+            /** Grant Overlaps */
+            grant_overlaps?: string[];
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
