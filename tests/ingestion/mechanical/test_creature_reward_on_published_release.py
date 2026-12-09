@@ -223,13 +223,18 @@ def delivered(stack: Stack, story: Story_, text: str = "The turn passes.") -> An
 
 
 def to_the_character(
-    stack: Stack, gm: GM, story: Story_, until: UUID | None = None
+    stack: Stack,
+    gm: GM,
+    story: Story_,
+    until: UUID | None = None,
+    *,
+    active: bool = True,
 ) -> list[dict[str, Any]]:
-    """End the character's turn and give every other combatant an empty turn
-    until the character (or the creature *until*) is next. Returns what is
-    still to open the next Turn with (the character's ``end_turn``, if no
-    Turn was needed)."""
-    opening = [end(story)]
+    """End the character's turn (when *active*) and give every other
+    combatant an empty turn until the character (or the creature *until*) is
+    next. Returns what is still to open the next Turn with (the character's
+    ``end_turn``, if no Turn was needed)."""
+    opening = [end(story)] if active else []
     while True:
         with stack.factory() as s:
             encounter = coordination.read(s, story.story_id).document.encounter
@@ -241,6 +246,21 @@ def to_the_character(
         gm.append([*opening, edge("begin_turn", subject), edge("end_turn", subject)])
         opening = []
         delivered(stack, story)
+
+
+def start_encounter(combatants: list[dict[str, str]]) -> dict[str, Any]:
+    return {
+        "check_label": "Initiative",
+        "subsystem_tag": "combat",
+        "visibility": "shown",
+        "operation": "start_encounter",
+        "encounter": {
+            "combatants": combatants,
+            "surprised": [],
+            "tie_order": combatants,
+            "newcomers": [],
+        },
+    }
 
 
 def start(
@@ -258,22 +278,7 @@ def start(
         monkeypatch,
         lambda e: ((initiative.pop(0) if initiative else 15),) if "d20" in e else (4,),
     )
-    gm.append(
-        [
-            {
-                "check_label": "Initiative",
-                "subsystem_tag": "combat",
-                "visibility": "shown",
-                "operation": "start_encounter",
-                "encounter": {
-                    "combatants": combatants,
-                    "surprised": [],
-                    "tie_order": combatants,
-                    "newcomers": [],
-                },
-            }
-        ]
-    )
+    gm.append([start_encounter(combatants)])
     delivered(stack, story, "Steel is drawn.")
     scripted_dice(monkeypatch, lambda e: (15,) if "d20" in e else (4,))
     with stack.factory() as s:
@@ -344,9 +349,10 @@ def refused(
     claim: dict[str, Any],
     caplog: pytest.LogCaptureFixture,
     why: str | None,
-) -> None:
+) -> str:
     """*claim* fails its Turn in the fixed text, for *why* (``None``: refused
-    before any settlement is read), names no id, and writes nothing."""
+    before any settlement is read), names no id, and writes nothing. Returns
+    the public summary."""
     before = written(stack, story)
     caplog.clear()
     gm.append(claim)
@@ -361,6 +367,7 @@ def refused(
         [] if why is None else [f"encounter settlement refused: {why}"]
     )
     assert written(stack, story) == before
+    return summary
 
 
 @pytest.fixture(autouse=True)
@@ -635,6 +642,138 @@ def test_a_hidden_kill_and_a_companions_kill_are_paid(
     [speared] = deaths[str(black)]
     assert speared["operation"] == "creature_attack"
     assert speared["actor"] == ref(guard)
+
+
+LEFT_OUT = "a proved kill of a foe is left out"
+
+
+def test_a_claim_leaving_out_a_proved_foe_kill_is_refused_and_corrected(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    """The character kills two Wolves, one by a Dagger rolled hidden. Named
+    alone, the other Wolf would pay 50 for good: the claim is refused in the
+    fixed text naming neither, nothing is written, and the corrected claim
+    pays 100. An ally another combatant killed is a body, not proof of a foe:
+    left unnamed it blocks nothing."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    grey = play.creature(story, hp=2, name="Grey")
+    black = play.creature(story, hp=2, name="Black")
+    turncoat = play.creature(story, template=GUARD, hp=11, name="Turncoat")
+    ally = play.creature(story, template=GUARD, hp=2, name="Ally")
+    start(
+        play,
+        gm,
+        monkeypatch,
+        story,
+        [hero(story), ref(turncoat), ref(ally), ref(grey), ref(black)],
+    )
+    gm.append([begin(story), thrown_dagger(play, story, grey, "hidden")])
+    delivered(play, story, "I throw my dagger.")
+    gm.append(
+        [
+            *to_the_character(play, gm, story, until=turncoat),
+            edge("begin_turn", ref(turncoat)),
+            spear(turncoat, ally),
+            edge("end_turn", ref(turncoat)),
+        ]
+    )
+    delivered(play, story, "The turncoat strikes.")
+    assert play.hp(ally)[1] == 0
+    assert to_the_character(play, gm, story, active=False) == []
+    melee_kill(play, gm, story, black)
+    gm.append([end(story), end_encounter(story)])
+    delivered(play, story, "It is over.")
+
+    you = [helper(hero(story))]
+    summary = refused(play, gm, story, award([killed(black)], you), caplog, LEFT_OUT)
+    assert str(grey) not in summary
+    before = sheet(play, story)
+    gm.append(award([killed(grey), killed(black)], you))
+    delivered(play, story)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 100)
+    record = loaded(settlements(play)[0].payload)
+    assert record["unnamed"] == sorted([ref(turncoat), ref(ally)], key=str)
+
+
+def test_a_kill_after_the_end_or_before_the_start_in_the_same_turn_is_outside(
+    play: Stack, gm: GM, caplog: Any
+) -> None:
+    """Turn timestamps cannot order operations within one Turn: each
+    operation is bound to the encounter it ran in. A Wolf killed before
+    ``start_encounter`` in the Turn that starts the fight, and one killed
+    after ``end_encounter`` in the Turn that ends it (through a sequence
+    resumed after the Sojourner's knockout decision), are outside it; an
+    older record with no binding is still read by its Turns."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    early = play.creature(story, hp=2, name="Early")
+    late = play.creature(story, hp=2, name="Late")
+    gm.append(
+        [
+            begin(story),
+            thrown_dagger(play, story, early, "shown"),
+            end(story),
+            start_encounter([hero(story), ref(early), ref(late)]),
+        ]
+    )
+    delivered(play, story, "I throw, and steel is drawn.")
+    assert play.hp(early)[1] == 0
+    gm.append([end_encounter(story), begin(story), club_attack(play, story, late)])
+    announce = play.turn(story, "It is over; I club it anyway.")
+    assert announce.disposition is PipelineDisposition.DELIVERED, announce
+    decide(play, story, "no_knock_out")  # the sequence paused here
+    assert play.resume(story).disposition is PipelineDisposition.DELIVERED
+    assert play.hp(late)[1] == 0
+    you = [helper(hero(story))]
+    outside = "a defeat is not proved (its death is not within the encounter)"
+    for wolf, source in (
+        (early, "rpg_roll_audit"),
+        (late, "action_resolution_events"),
+    ):
+        refused(play, gm, story, award([killed(wolf)], you), caplog, outside)
+        [death] = reader(play, story, wolf).evidence["records"]
+        assert (death["source"], death["in_encounter"]) == (source, None)
+    [death] = reader(play, story, early).evidence["records"]
+    with play.factory() as s:
+        [fought] = encounter_rewards.ended_encounters(s, story.story_id)
+        within = encounter_rewards._within(s, fought)
+        assert within({**death, "in_encounter": str(fought.encounter_id)})
+        legacy = {k: v for k, v in death.items() if k != "in_encounter"}
+        assert within(legacy)  # unbound: the Turns' old reading
+
+
+def test_a_kill_before_the_end_in_the_same_turn_pays(
+    play: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The legitimate case: the character's last blow and ``end_encounter``
+    in one Turn, through a sequence resumed after the Sojourner's knockout
+    decision. The kill is bound to the encounter and pays."""
+    story = play.story(DiceHandling.AI_ROLLS)
+    wolf = play.creature(story, hp=2)
+    encounter = start(play, gm, monkeypatch, story, [hero(story), ref(wolf)])
+    gm.append(
+        [
+            begin(story),
+            club_attack(play, story, wolf),
+            end(story),
+            end_encounter(story),
+        ]
+    )
+    announce = play.turn(story, "I club the wolf, and it is over.")
+    assert announce.disposition is PipelineDisposition.DELIVERED, announce
+    decide(play, story, "no_knock_out")  # the sequence paused here
+    assert play.resume(story).disposition is PipelineDisposition.DELIVERED
+    assert play.hp(wolf)[1] == 0
+    with play.factory() as s:
+        assert coordination.read(s, story.story_id).document.encounter is None
+    before = sheet(play, story)
+    gm.append(award([killed(wolf)], [helper(hero(story))]))
+    delivered(play, story)
+    assert sheet(play, story) == (before[0] + 1, before[1] + 50)
+    [death] = paid(play)[str(wolf)][1]["records"]
+    assert (death["source"], death["in_encounter"]) == (
+        "action_resolution_events",
+        str(encounter),
+    )
 
 
 def test_a_neutralized_foe_pays_when_alive_and_not_when_dead(

@@ -440,6 +440,27 @@ def _determined(
     )
 
 
+def _in_encounter(
+    record: ResolvedAdjudicationRecord, document: TurnCoordination
+) -> ResolvedAdjudicationRecord:
+    """*record* bound in its audit provenance to the encounter tracked when
+    it was resolved (``None``: none was), before its own encounter event
+    applies (CRD Issue 15d): a settlement reads this, never the Turn's
+    time, so an operation after ``end_encounter`` or before
+    ``start_encounter`` in the same Turn, or resumed in a sequence, is
+    placed where it actually ran."""
+    provenance = json.loads(record.modifiers_json)
+    if not isinstance(provenance, dict):
+        return record
+    encounter = document.encounter
+    provenance["in_encounter"] = (
+        None if encounter is None else str(encounter.encounter_id)
+    )
+    return record.model_copy(
+        update={"modifiers_json": json.dumps(provenance, sort_keys=True)}
+    )
+
+
 def _offered(
     proposals: list[RollProposal],
     moves: dict[int, CreatureMovePlan],
@@ -2822,6 +2843,8 @@ class RpgAdjudicationPassService:
                     # Issue #211 M2c3: its attack ends the route it travelled.
                     record = record.model_copy(update={"route_spent": attacker})
                 records.append(record)
+            if index >= done and document is not None:
+                record = records[index] = _in_encounter(record, document)
             views.append(self._adapter.to_writer_view(record))
             if document is not None:
                 for use in record.turn_uses:

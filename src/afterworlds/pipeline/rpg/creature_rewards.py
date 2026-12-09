@@ -12,7 +12,9 @@ defeat is proved only when every one of these holds:
   settlement claimed it): a creature already paid for is paid again only as
   a renewed threat, see :func:`creature_reward`;
 * ``killed``: it is dead now, and every delivered record whose own effects
-  set its ``death_state`` dead was delivered within the encounter: a
+  set its ``death_state`` dead ran within the encounter (the encounter
+  bound to it when it was resolved; a record older than that binding, by
+  its delivering Turns): a
   ``rpg_roll_audit`` row of a Turn resolved without a sequence, or a record
   on the event ledger of a *completed* action-resolution sequence. Whoever
   caused it (the character, a companion, another creature) and the roll's
@@ -403,13 +405,17 @@ def _described(provenance: dict[str, Any], visibility: str, key: str) -> dict[st
     """What a death record says about itself, for the private record: what
     caused it (any actor, any visibility: neither is a condition of
     payment) and the template digest it certified, if any."""
-    return {
+    described = {
         "operation": provenance.get("operation"),
         "actor": provenance.get("actor") or provenance.get("attacker"),
         "target": provenance.get("target"),
         "visibility": visibility,
         "digest": (provenance.get("templates") or {}).get(f"creature:{key}"),
     }
+    # The encounter it ran in, bound at resolution; absent on older records.
+    if "in_encounter" in provenance:
+        described["in_encounter"] = provenance["in_encounter"]
+    return described
 
 
 def death_records(
@@ -550,15 +556,15 @@ def creature_reward(
     creature_id: UUID,
     outcome: Outcome,
     *,
-    within: Callable[[list[str]], bool],
+    within: Callable[[dict[str, Any]], bool],
     now: str,
     renewed: str | None = None,
     follows: Callable[[dict[str, Any]], bool] = lambda _prior: False,
 ) -> CreatureReward:
     """The printed reward for *creature_id*'s defeat, or :class:`Unproved`.
 
-    ``killed``: it is dead now, and every delivered record of its death was
-    delivered in a Turn *within* the encounter (a creature that died before
+    ``killed``: it is dead now, and every delivered record of its death is
+    *within* the encounter (a creature that died before
     the fight, or after it, or with no record, is not a defeat of it).
     ``neutralized``: it is alive; that the threat was neutralized is the
     GameMaster's determination, kept with its rationale for review. Either
@@ -599,7 +605,7 @@ def creature_reward(
         records = death_records(session, story_id, creature_id)
         if not records:
             raise Unproved("no delivered record of its death")
-        if not all(within(r["turn_ids"]) for r in records):
+        if not all(within(r) for r in records):
             raise Unproved("its death is not within the encounter")
         if any(r["digest"] not in (None, digest) for r in records):
             raise Unproved("template changed since the defeat")

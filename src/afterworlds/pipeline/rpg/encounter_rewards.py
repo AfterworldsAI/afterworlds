@@ -16,14 +16,20 @@ delivered records only:
   none is the party's companion (an open association with the story's
   character or party): an ally's death earns no one anything;
 * a defeat is proved and priced by :func:`creature_rewards.creature_reward`:
-  a death delivered within the encounter's Turns (whoever caused it, however
-  the roll was shown), or the GameMaster's determination that a living
+  a death whose operation ran within the encounter (bound to it when
+  resolved; an older record, by its Turns), whoever caused it, however
+  the roll was shown, or the GameMaster's determination that a living
   creature was neutralized. A creature whose earlier defeat was paid is
   defeated again only as a threat the GameMaster determines was renewed
   (``renewed``), in an encounter that began after that defeat's;
 * a creature helper that is dead died within the encounter (a dead roster
   entry earns nothing) and not to the character's own weapon (that is a
   foe);
+* the claim leaves out no foe the party is proved to have killed in it: a
+  combatant, not a companion, whose kill would pay and was dealt by the
+  character, a companion or a named helper (:func:`_foe_killed`), hidden or
+  not. A body anyone else left is not proof of a foe. Such a
+  claim is refused, nothing is written, and a corrected claim may follow;
 * the share is the pool divided by the number of helpers, rounded down once.
 
 The settlement carries a private ``record`` of all of it (the rationales,
@@ -161,19 +167,23 @@ def ended_encounters(session: Session, story_id: UUID) -> list[Encounter]:
     return ended[::-1]
 
 
-def _within(session: Session, encounter: Encounter) -> Callable[[list[str]], bool]:
-    """Whether Turns lie within *encounter*: at or after the Turn that
-    started it and at or before the Turn that ended it, by the delivered
-    Turns' timestamps (the order the repository reads a story's Turns in).
-    An unknown Turn is not within it."""
+def _within(session: Session, encounter: Encounter) -> Callable[[dict[str, Any]], bool]:
+    """Whether a death record (:func:`creature_rewards.death_records`) ran
+    within *encounter*: the encounter its operation was bound to when it was
+    resolved. A record older than that binding is placed by its delivering
+    Turns: at or after the Turn that started it and at or before the Turn
+    that ended it, by their timestamps (the order the repository reads a
+    story's Turns in). An unknown Turn is not within it."""
     start, end = _stamp(session, encounter.start_turn_id), _stamp(
         session, encounter.end_turn_id
     )
 
-    def within(turn_ids: list[str]) -> bool:
+    def within(record: dict[str, Any]) -> bool:
+        if "in_encounter" in record:
+            return bool(record["in_encounter"] == str(encounter.encounter_id))
         if start is None or end is None:
             return False
-        stamps = [_stamp(session, t) for t in turn_ids]
+        stamps = [_stamp(session, t) for t in record["turn_ids"]]
         return bool(stamps) and all(s is not None and start <= s <= end for s in stamps)
 
     return within
@@ -274,6 +284,15 @@ def _settle_in(
             )
         except creature_rewards.Unproved as exc:
             raise _NotHere(f"a defeat is not proved ({exc})") from None
+    named = {(h.kind, h.subject_id) for h in claim.helpers} | {
+        (d.kind, d.subject_id) for d in claim.defeated
+    }
+    party = companions | {h.subject_id for h in claim.helpers if h.kind == "creature"}
+    for kind, subject_id in sorted(encounter.combatants - named, key=_key):
+        if kind == "creature" and _foe_killed(
+            session, story_id, subject_id, companions, party, within, now=now
+        ):
+            raise _NotHere("a proved kill of a foe is left out")
     helpers: list[dict[str, Any]] = []
     for helper in sorted(claim.helpers, key=lambda h: (h.kind, str(h.subject_id))):
         dead = False
@@ -284,7 +303,7 @@ def _settle_in(
                 records = creature_rewards.death_records(
                     session, story_id, helper.subject_id
                 )
-                if not records or not all(within(r["turn_ids"]) for r in records):
+                if not records or not all(within(r) for r in records):
                     raise _NotHere("a helper was dead outside the encounter")
                 if any(r["operation"] == "weapon_attack" for r in records):
                     raise _NotHere("a helper is a creature the character killed")
@@ -301,9 +320,6 @@ def _settle_in(
     ordered = tuple(sorted(((h.kind, h.subject_id) for h in claim.helpers), key=_key))
     pool = sum(r.experience_points for r in rewards)
     share = pool // len(ordered)
-    named = {(h.kind, h.subject_id) for h in claim.helpers} | {
-        (d.kind, d.subject_id) for d in claim.defeated
-    }
     by_id = {d.subject_id: d for d in claim.defeated}
     record = {
         "schema": 1,
@@ -355,6 +371,44 @@ def _settle_in(
         claim=claim,
         record=record,
     )
+
+
+def _foe_killed(
+    session: Session,
+    story_id: UUID,
+    creature_id: UUID,
+    companions: frozenset[UUID],
+    party: frozenset[UUID],
+    within: Callable[[dict[str, Any]], bool],
+    *,
+    now: str,
+) -> bool:
+    """Whether *creature_id*, a combatant the claim leaves out, is a foe the
+    party killed in the encounter, proved from delivered records: its kill
+    would pay unnamed (:func:`creature_rewards.creature_reward`, so not a
+    renewal, which is the GameMaster's to determine), it is not a companion,
+    and one of its death records was dealt by the character or a creature of
+    the *party* (a companion or a named helper). A body anyone else left is
+    not proof of a foe; who helped and who was neutralized stay the
+    GameMaster's."""
+    if creature_id in companions:
+        return False
+    try:
+        reward = creature_rewards.creature_reward(
+            session, story_id, creature_id, "killed", within=within, now=now
+        )
+    except creature_rewards.Unproved:
+        return False
+    ours = {str(c) for c in party}
+    for record in reward.evidence["records"]:
+        actor = record["actor"] if isinstance(record["actor"], dict) else {}
+        if (
+            record["operation"] == "weapon_attack"
+            or actor.get("kind") == "character"
+            or (actor.get("kind") == "creature" and actor.get("subject_id") in ours)
+        ):
+            return True
+    return False
 
 
 def _knowledge(knowledge: CharacterKnowledge | None) -> dict[str, Any] | None:
