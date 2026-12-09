@@ -448,7 +448,17 @@ def _in_encounter(
     applies (CRD Issue 15d): a settlement reads this, never the Turn's
     time, so an operation after ``end_encounter`` or before
     ``start_encounter`` in the same Turn, or resumed in a sequence, is
-    placed where it actually ran."""
+    placed where it actually ran. Only a record that sets a creature dead
+    (:func:`creature_rewards.death_records`) is stamped; no other record's
+    provenance changes."""
+    effects = list(record.sheet_effects)
+    if not any(
+        e.subject_kind == "creature"
+        and e.subject_id is not None
+        and creature_rewards._sets_dead(effects, e.subject_id)
+        for e in effects
+    ):
+        return record
     provenance = json.loads(record.modifiers_json)
     if not isinstance(provenance, dict):
         return record
