@@ -142,6 +142,16 @@ def hit_point_problems(
     return sheet_legality.hit_point_failures(index, stored.state)
 
 
+def _judge_revision(
+    index: AuthorityIndex, stored: Dnd5eCharacterState, state: Dnd5eCharacterState
+) -> None:
+    failures = sheet_legality.revision_failures(
+        index, stored, state
+    ) + proficiency_legality.revision_failures(index, stored, state)
+    if failures:
+        raise InvalidStateError(failures)
+
+
 def revise_character(
     session: Session,
     sheet_id: UUID,
@@ -154,11 +164,7 @@ def revise_character(
     stored = character_service.read_character(session, sheet_id)
     require_current(session, stored.binding, now=now)
     index = authority_index(session, stored.binding, now=now)
-    failures = sheet_legality.revision_failures(
-        index, stored.state, state
-    ) + proficiency_legality.revision_failures(index, stored.state, state)
-    if failures:
-        raise InvalidStateError(failures)
+    _judge_revision(index, stored.state, state)
     return character_service.update_character(
         session, sheet_id, state, expected_revision=expected_revision, now=now
     )
@@ -253,6 +259,10 @@ class LevelOffer:
     #: ``player_rolls`` the player, against a stored request (:class:`DieRequest`).
     rolled_by: Literal["server", "player"]
     refusal: str | None = None
+    #: How many kinds of weapon the level's Weapon Mastery has the player
+    #: choose (``None``: none), and every kind it admits, by record key.
+    weapon_mastery_count: int | None = None
+    weapon_mastery_options: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -271,6 +281,8 @@ class DieRequest:
     #: The ``pending`` event's own id: tells this request from a later one
     #: for the same class, level and die. Not part of the stored payload.
     event_id: str
+    #: The Weapon Mastery kinds chosen with the request, gained with its result.
+    weapon_mastery: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -291,6 +303,8 @@ class LevelGain:
     maximum_to: int | None
     #: Current Hit Points, which gaining a level does not move.
     current_hp: int
+    #: The Weapon Mastery kinds chosen with the level, if it takes any.
+    weapon_mastery: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -429,6 +443,7 @@ def _offers(
     offers = []
     for key, level in (*held.items(), *((k, 0) for k in new)):
         die = rules.dice.get(key)
+        mastery = advancement.mastery_choice(index, state, key)
         offers.append(
             LevelOffer(
                 class_record_key=key,
@@ -438,6 +453,8 @@ def _offers(
                 rolled_by="server" if dice is DiceHandling.AI_ROLLS else "player",
                 refusal=advancement.gain_refusal(index, state, key)
                 or (None if die is not None else "This class states no Hit Point Die."),
+                weapon_mastery_count=mastery.count if mastery else None,
+                weapon_mastery_options=mastery.kinds if mastery else (),
             )
         )
     return tuple(offers)
@@ -459,7 +476,9 @@ def _open_die_request(
     ).scalar_one_or_none()
     if last is None or last.kind != "pending" or last.sheet_id != str(stored.sheet_id):
         return None
-    request = DieRequest(**last.payload, event_id=last.event_id)
+    payload = dict(last.payload)
+    payload["weapon_mastery"] = tuple(payload.get("weapon_mastery", ()))
+    request = DieRequest(**payload, event_id=last.event_id)
     if request.level != len(stored.state.level_history or ()) + 1:
         return None
     return request
@@ -890,7 +909,8 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
             if changes or after.hit_points != state.hit_points:
                 proposal = _proposal(state, after, held, changes)
     # What is left to the player once the sources' own repair is made.
-    base = state if waiting else proficiency_legality.repaired(index, state)[0]
+    closed = waiting or (proposal is not None and proposal.held)
+    base = state if closed else proficiency_legality.repaired(index, state)[0]
     blockers = advancement_blockers(index, state, problems, waiting)
     table = advancement.thresholds(index)
     level = len(state.level_history or ())
@@ -916,9 +936,10 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         ),
         die_request=_open_die_request(session, story_id, stored),
         grant_problems=grant_problems,
-        # Nothing is offered while the GameMaster's ruling waits.
-        choices=() if waiting else proficiency_legality.open_choices(index, base),
-        findings=() if waiting else proficiency_legality.findings(index, base),
+        # Nothing is offered while the GameMaster's ruling waits, or when the
+        # repair on offer is one (it writes no field, so takes no pick).
+        choices=() if closed else proficiency_legality.open_choices(index, base),
+        findings=() if closed else proficiency_legality.findings(index, base),
         overlaps=(
             tuple(
                 proficiency_legality.overlap(pick, other)
@@ -1117,10 +1138,15 @@ def advance(
     dice: DiceService,
     now: str,
     roll: int | None = None,
+    weapon_mastery: tuple[str, ...] = (),
 ) -> LevelGain:
     """Gain the next level in *class_record_key* (``character-creation.md``
     "Gaining a Level"), one level per confirmed request. With *confirm*
-    false nothing is written and nothing is rolled.
+    false nothing is written and nothing is rolled. A level whose offer has
+    a Weapon Mastery choice takes *weapon_mastery*, that many distinct kinds
+    it admits (:func:`advancement.mastery_refusal`), recorded with the level;
+    under ``player_rolls`` they are stored with the request and its result
+    gains the level with them.
 
     The Hit Points are the class's fixed value or its Hit Point Die, and
     no die result is ever replaced:
@@ -1146,10 +1172,10 @@ def advance(
     :func:`advancement_blockers` names; a key that is not a class, a new
     class whose prerequisite or entry grants are not met or recordable, or a
     class level not admitted (:func:`advancement.gain_refusal`); the fixed
-    value where the
-    rules state none; anything the open request excludes; a *roll* with no
-    open request, in a preview, or outside the die; or a level the 2b
-    validator would refuse.
+    value where the rules state none; a Weapon Mastery selection the level
+    does not take, or one other than the open request's; anything the open
+    request excludes; a *roll* with no open request, in a preview, or
+    outside the die; or a level the 2b validator would refuse.
     """
     stored, index = _load(session, story_id, now=now)
     if stored.revision != expected_revision:
@@ -1197,6 +1223,18 @@ def advance(
                 "A die result is accepted only on confirmation, for a roll "
                 "requested first."
             )
+        elif request is not None and weapon_mastery not in ((), request.weapon_mastery):
+            refusal = (
+                "The Weapon Mastery choice was made with the roll request and "
+                "cannot be changed now."
+            )
+        else:
+            if request is not None:
+                weapon_mastery = request.weapon_mastery
+            refusal = advancement.mastery_refusal(
+                advancement.mastery_choice(index, state, class_record_key),
+                weapon_mastery,
+            )
     if refusal is not None or offer is None:
         raise InvalidStateError(
             (StateFailure(FailureCode.INCONSISTENT, "level_history", str(refusal)),)
@@ -1219,6 +1257,7 @@ def advance(
         maximum_from=state.hit_points.maximum,
         maximum_to=None,
         current_hp=state.hit_points.current,
+        weapon_mastery=weapon_mastery,
     )
     if method == "rolled" and not confirm:
         return preview
@@ -1234,6 +1273,11 @@ def advance(
                     "class_level": offer.class_level,
                     "level": level,
                     "die": offer.die,
+                    **(
+                        {"weapon_mastery": list(weapon_mastery)}
+                        if weapon_mastery
+                        else {}
+                    ),
                 },
                 now=now,
                 log=RpgSheetAdvancementORM,
@@ -1256,7 +1300,9 @@ def advance(
         gain = HitPointGain(method="rolled", roll=dice.roll(f"1{offer.die}").chosen)
     else:
         gain = HitPointGain(method="fixed")
-    after = advancement.gained_state(index, state, class_record_key, gain)
+    after = advancement.gained_state(
+        index, state, class_record_key, gain, weapon_mastery
+    )
     maximum, failures = sheet_legality.stated_maximum(index, after)
     if maximum is None:
         raise InvalidStateError(failures)
@@ -1280,10 +1326,11 @@ def advance(
     revise_character(
         session, stored.sheet_id, after, expected_revision=expected_revision, now=now
     )
-    # A first level in a new class records its multiclass grants.
+    # A first level in a new class records its multiclass grants, and any
+    # Weapon Mastery choice.
     granted = [
         k
-        for k in proficiency_legality.GRANT_FIELDS
+        for k in (*proficiency_legality.GRANT_FIELDS, "choices")
         if getattr(state, k) != getattr(after, k)
     ]
     _append(
@@ -1393,13 +1440,10 @@ def repair(
                 ),
             )
         )
-    # The gate ``revise_character`` applies on confirmation, run on the
-    # preview too, so a preview never shows a change its confirmation refuses.
-    if not held and (
-        failures := sheet_legality.revision_failures(index, stored.state, state)
-        + proficiency_legality.revision_failures(index, stored.state, state)
-    ):
-        raise InvalidStateError(failures)
+    if not held:
+        # The gate ``revise_character`` applies on confirmation, run on the
+        # preview too, so a preview never shows a change its confirmation refuses.
+        _judge_revision(index, stored.state, state)
     if confirm and held:
         _append(
             session,

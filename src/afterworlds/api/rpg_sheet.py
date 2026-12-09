@@ -246,6 +246,7 @@ def run_sheet_advance(
                 dice=dice or SystemRandomDiceService(),
                 now=now(),
                 roll=body.roll,
+                weapon_mastery=tuple(body.weapon_mastery),
             )
             review = rpg_sheet.review(session, story_id, now=now())
         except StateServiceError as exc:

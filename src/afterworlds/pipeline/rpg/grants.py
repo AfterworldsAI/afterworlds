@@ -46,6 +46,7 @@ from afterworlds.ingestion.mechanical.representation import (
     MulticlassProficiencyGrantFact,
     MulticlassSkillProficiencyChoiceFact,
     QualifiedWeaponCategory,
+    RangeClass,
     SavingThrowProficiencyGrantFact,
     Skill,
     SkillProficiencyChoiceFact,
@@ -61,6 +62,7 @@ from afterworlds.ingestion.mechanical.representation import (
     WeaponMasteryChoiceFact,
     WeaponProficiencyGrantFact,
     WeaponProperty,
+    WeaponRangeClassFact,
 )
 from afterworlds.models.dnd5e_state import (
     AbilityAdjustment,
@@ -89,6 +91,7 @@ __all__ = [
     "ability_score",
     "armor_training",
     "chosen_option",
+    "mastery_kind_refusal",
     "save_proficiency",
     "skill_proficiency",
     "tool_proficiency",
@@ -1247,17 +1250,32 @@ def weapon_mastery(
                 f"{allowed}"
             )
         for kind in kinds:
-            weapon = index.record(kind)
-            categories = [
-                f.fact.category
-                for c in (weapon.components if weapon is not None else ())
-                for f in c.facts
-                if isinstance(f.fact, WeaponCategoryFact)
-            ]
-            if len(categories) != 1 or categories[0] not in rule.categories:
-                raise _invalid(f"{where}: {kind} is not an admitted weapon kind")
-            if rule.melee_only or rule.requires_weapon_proficiency:
-                raise _missing(f"{where} limits its kinds in a way not executed here")
+            refusal = mastery_kind_refusal(index, rule, kind)
+            if refusal is not None:
+                raise AdjudicationRefusal(refusal.kind, f"{where}: {refusal.detail}")
         covered = covered or weapon_record in kinds
     del weapon_category
     return covered
+
+
+def mastery_kind_refusal(
+    index: AuthorityIndex, rule: WeaponMasteryChoiceFact, kind: str
+) -> AdjudicationRefusal | None:
+    """Why *rule* does not admit the weapon kind *kind*; ``None`` when it
+    does: a weapon record of one of its categories and, when the rule says
+    Melee, of the bound Melee group (``WeaponRangeClassFact``). A proficiency
+    requirement is not executed here and refuses."""
+    weapon = index.record(kind)
+    facts = [f.fact for c in (weapon.components if weapon else ()) for f in c.facts]
+    categories = [f.category for f in facts if isinstance(f, WeaponCategoryFact)]
+    if len(categories) != 1 or categories[0] not in rule.categories:
+        return _invalid(f"{kind} is not an admitted weapon kind")
+    if rule.requires_weapon_proficiency:
+        return _missing("its kinds are limited in a way not executed here")
+    if rule.melee_only:
+        ranges = [f.range_class for f in facts if isinstance(f, WeaponRangeClassFact)]
+        if len(ranges) != 1:
+            return _missing(f"{kind} states no single Melee or Ranged group")
+        if ranges[0] is not RangeClass.MELEE:
+            return _invalid(f"{kind} is not a Melee weapon")
+    return None

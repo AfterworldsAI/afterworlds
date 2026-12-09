@@ -63,6 +63,7 @@ from tests.pipeline.rpg.test_proficiency_legality import (
     A_I_M,
     A_S_AT,
     _barbarian_3,
+    _rogue_barbarian,
     _twice_skilled,
 )
 from tests.services.dnd5e_state.builders import (
@@ -504,7 +505,9 @@ def test_a_first_level_in_a_new_class_writes_and_logs_its_entry_grants(
     monkeypatch.setattr(advancement, "REVIEWED_LEVELS", reviewed)
     monkeypatch.setattr(advancement, "gain_refusal", lambda *_: None)
     story, sheet = in_story(table, srd_content, with_xp(wizard, 300))
-    advance(table, story, FIGHTER)
+    # Fighter's Weapon Mastery (three kinds) is chosen with the gain.
+    picks = tuple(f"equipment.weapons.{k}" for k in ("club", "dagger", "mace"))
+    advance(table, story, FIGHTER, weapon_mastery=picks)
     revision, state = reloaded(table, sheet)
     assert revision == 2 and state.level_history == ("classes.wizard", FIGHTER)
     entry = f"{FIGHTER}.as_a_multiclass_character"
@@ -519,6 +522,7 @@ def test_a_first_level_in_a_new_class_writes_and_logs_its_entry_grants(
         "usage_counters",
     } == {
         "armor_training",
+        "choices",
         "weapon_proficiencies",
     }
     logged = {g["source"]["record_key"] for g in payload["after"]["armor_training"]}
@@ -543,6 +547,11 @@ def test_a_stored_primal_knowledge_repeat_is_named_and_not_chosen_for(
     assert "primal_knowledge gives another skill" in problem.detail
     assert found.proposal is None or found.proposal.grants == ()
     assert reloaded(table, sheet) == (1, barbarian)
+    if found.proposal is not None:  # a Hit Point repair may still apply
+        repair(table, story, None)
+    _, state = reloaded(table, sheet)
+    assert state.skill_proficiencies == barbarian.skill_proficiencies
+    assert [p.detail for p in review(table, story).grant_problems] == [problem.detail]
 
 
 def test_a_stored_unlabelled_twice_skilled_sheet_reads_legal(
@@ -783,6 +792,49 @@ def test_a_choice_is_made_whole_or_not_at_all(
     assert review(table, story).grant_problems == ()
 
 
+def test_a_pick_recorded_twice_is_replaced_in_one_request(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Both Fighter picks are the same skill. The repeat is listed for
+    removal and its slot is offered as an open choice, so one request
+    removes it and picks another; removing it alone is refused at preview,
+    as confirming would be (it would leave an unmade choice)."""
+    legal = fighter((LEVEL_1,), 11)
+    picks = [g for g in legal.skill_proficiencies or () if g.source == CORE]
+    old = legal.model_copy(
+        update={
+            "skill_proficiencies": tuple(
+                g if g != picks[1] else picks[0]
+                for g in legal.skill_proficiencies or ()
+            )
+        }
+    )
+    story, sheet = in_story(table, srd_content, old)
+    view = seam.read_sheet_view(table.factory, story)
+    findings = {f.key for f in view.grant_findings}
+    assert findings == {pl.grant_key(picks[0])}
+    (repeat,) = findings
+    (choice,) = view.grant_choices
+    assert choice.remaining == 1
+    pick = next(o for o in choice.options if o.overlap is None)
+    for confirm in (False, True):
+        assert api_refused(
+            table, story, _edit(1, remove=(repeat,), confirm=confirm)
+        ) == (422, "validation_failed")
+    preview = seam.run_sheet_repair(
+        table.factory,
+        story,
+        _edit(1, choose=(pick.key,), remove=(repeat,), confirm=False),
+    )
+    assert preview.proposal is not None and reloaded(table, sheet) == (1, old)
+    seam.run_sheet_repair(
+        table.factory, story, _edit(1, choose=(pick.key,), remove=(repeat,))
+    )
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and _changed(old, state) == {"skill_proficiencies"}
+    assert review(table, story).grant_problems == ()
+
+
 def test_a_pick_another_source_gives_is_warned_then_kept_with_both_sources(
     table: Table, srd_content: Seeder
 ) -> None:
@@ -900,6 +952,95 @@ def test_a_primal_knowledge_repeat_is_replaced_through_the_players_repair(
     } == {Skill.SURVIVAL}
 
 
+def _skill_problems(table: Table, state: Dnd5eCharacterState) -> list[str]:
+    return [p for p in candidate_problems(table, state) if "skill_proficiencies" in p]
+
+
+def test_owner_decision_b_at_setup(table: Table, srd_content: Seeder) -> None:
+    """Owner Decision B through setup's candidate validation (what Accept
+    re-runs before writing): a Soldier Barbarian 3 whose Primal Knowledge
+    takes the Soldier's Athletics is refused before anything is written; an
+    untrained Survival is accepted; and a Rogue entered after Barbarian 3
+    may take Primal Knowledge's skill again, legal and noted (Decision A)."""
+    seeded(table, srd_content)
+    soldier = "character_origins.soldier"
+    (problem,) = _skill_problems(table, _barbarian_3(Skill.ATHLETICS, soldier))
+    assert problem.startswith("inconsistent at skill_proficiencies")
+    assert "already given by character_origins.soldier/" in problem
+    assert _skill_problems(table, _barbarian_3(Skill.SURVIVAL, soldier)) == []
+    barbarian = ("classes.barbarian",) * 3
+    later = _rogue_barbarian((*barbarian, ROGUE), Skill.INTIMIDATION)
+    assert _skill_problems(table, later) == []
+    assert pl.overlap_notes(real_index(), later) != ()
+    earlier = _rogue_barbarian((ROGUE, *barbarian), Skill.INTIMIDATION)
+    (problem,) = _skill_problems(table, earlier)
+    assert "already given by classes.rogue/core_traits" in problem
+
+
+def test_owner_decision_b_through_the_players_repair(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Owner Decision B on stored sheets, through the ordinary repair. A
+    Soldier Barbarian 3 whose Primal Knowledge took the Soldier's Athletics:
+    that pick is listed for removal, Athletics is not offered, and removing
+    it with Survival in one request is written. A Barbarian 3 / Rogue 1
+    (Rogue entered after Barbarian 3) whose Rogue choice is still open is
+    offered Primal Knowledge's Intimidation with the overlap warning, and
+    taking it is written with no problem: a later pickup is legal and does
+    not make Primal Knowledge wrong."""
+    old = _barbarian_3(Skill.ATHLETICS, "character_origins.soldier")
+    story, sheet = in_story(table, srd_content, old)
+    view = seam.read_sheet_view(table.factory, story)
+    (finding,) = view.grant_findings
+    assert finding.removable and finding.label.startswith("athletics proficiency")
+    assert "athletics proficiency" not in {
+        o.label for c in view.grant_choices for o in c.options
+    }
+    survival = _option(view, "survival proficiency")
+    done = seam.run_sheet_repair(
+        table.factory, story, _edit(1, choose=(survival.key,), remove=(finding.key,))
+    )
+    assert done.sheet_revision == 2 and done.grant_problems == []
+    _, state = reloaded(table, sheet)
+    assert {
+        (g.source.record_key, g.skill)
+        for g in state.skill_proficiencies or ()
+        if g.skill in {Skill.ATHLETICS, Skill.SURVIVAL}
+    } == {
+        ("character_origins.soldier", Skill.ATHLETICS),
+        ("classes.barbarian.primal_knowledge", Skill.SURVIVAL),
+    }
+
+    entry = f"{ROGUE}.as_a_multiclass_character"
+    full = _rogue_barbarian((*("classes.barbarian",) * 3, ROGUE), Skill.STEALTH)
+    open_rogue = full.model_copy(
+        update={
+            "skill_proficiencies": tuple(
+                g
+                for g in full.skill_proficiencies or ()
+                if g.source.record_key != entry
+            )
+        }
+    )
+    story, sheet = in_story(table, srd_content, open_rogue)
+    view = seam.read_sheet_view(table.factory, story)
+    assert view.grant_findings == []
+    (choice,) = view.grant_choices
+    assert choice.source.startswith(entry)
+    intimidation = _option(view, "intimidation proficiency")
+    assert intimidation.overlap is not None
+    done = seam.run_sheet_repair(
+        table.factory, story, _edit(1, choose=(intimidation.key,))
+    )
+    assert done.sheet_revision == 2 and done.grant_problems == []
+    _, state = reloaded(table, sheet)
+    assert {
+        g.source.record_key
+        for g in state.skill_proficiencies or ()
+        if g.skill is Skill.INTIMIDATION
+    } == {entry, "classes.barbarian.primal_knowledge"}
+
+
 def test_a_second_skilled_selection_is_completed_and_a_repeat_removed_by_choice(
     table: Table, srd_content: Seeder
 ) -> None:
@@ -998,7 +1139,11 @@ def test_a_held_correction_takes_no_pick_or_removal(
         }
     )
     story, sheet = in_story(table, srd_content, old)
-    (choice,) = review(table, story).choices
+    # The repair on offer is held, so no pick is offered with it.
+    found = review(table, story)
+    assert found.proposal is not None and found.proposal.held
+    assert (found.choices, found.findings) == ((), ())
+    (choice,) = pl.open_choices(real_index(), old)
     key = pl.grant_key(choice.options[0].grant)
     with table.factory() as s, s.begin(), pytest.raises(InvalidStateError):
         rpg_sheet.repair(

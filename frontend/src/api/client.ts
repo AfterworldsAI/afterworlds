@@ -331,6 +331,8 @@ export const api = {
       method: "fixed" | "rolled";
       confirm: boolean;
       roll?: number;
+      // The kinds of weapon an offer's Weapon Mastery asks for.
+      weapon_mastery?: string[];
     },
   ) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/advance`, {

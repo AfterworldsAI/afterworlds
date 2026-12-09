@@ -66,8 +66,15 @@ __all__ = [
 #: governing component, gains its created-creature turn fact, so that one
 #: fingerprint moves with the authority; no governing set or adapter code
 #: changed, so only the manifest version moves.
+#: CRD Issue 15d (#231): checks, saves and weapon and creature attacks
+#: certify, per subject (``certify_template``), the source records of the
+#: proficiency and armor/Shield training grants they use and the Weapon
+#: Mastery feature an attack's mastery, Cleave or Nick rests on; an override
+#: of one now refuses where the roll used to proceed. Runtime behaviour
+#: changed under unchanged fingerprints and manifest, so only the adapter
+#: version moves.
 MANIFEST_VERSION = "15b-manifest-10"
-ADAPTER_VERSION = "15b-d20-10"
+ADAPTER_VERSION = "15b-d20-11"
 
 
 class RefusalKind(StrEnum):
@@ -946,7 +953,8 @@ def certify_template(index: AuthorityIndex, template: str) -> str:
     accepted source templates; an override that supplied, replaced or
     suppressed any part of one is not that authority. The same holds for any
     other subject-specific record a result rests on, such as a class feature
-    whose recorded choice decides whether a check may roll.
+    whose recorded choice decides whether a check may roll, or the source of
+    a proficiency grant or Weapon Mastery choice a roll uses.
     """
     record = index.record(template)
     if record is None:

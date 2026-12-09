@@ -501,6 +501,35 @@ def test_a_pick_repeating_a_held_proficiency_is_legal_and_counted_once() -> None
     assert grants.skill_proficiency(index, state, Skill.ARCANA) == (1, None)
 
 
+def test_an_open_tool_choice_offers_each_kind_of_its_tool() -> None:
+    """A Soldier's one kind of Gaming Set, unmade: every typed kind is
+    offered (one proficiency each), nothing else, and a pick is applied."""
+    index = real_index()
+    base = _wizard()
+    assert base.background is not None
+    soldier = base.model_copy(
+        update={
+            "background": base.background.model_copy(
+                update={"record_key": "character_origins.soldier"}
+            )
+        }
+    )
+    where = ("character_origins.soldier", "tool_proficiency")
+    state = _without(
+        with_legal_grants(index, soldier),
+        "tool_proficiencies",
+        lambda g: (g.source.record_key, g.source.component_key) != where,
+    )
+    (choice,) = pl.open_choices(index, state)
+    assert (choice.kind, choice.remaining) == ("tool", 1)
+    tools = [o.grant for o in choice.options]
+    assert tools and all(isinstance(t, ToolGrant) and t.variant for t in tools)
+    assert len({t.component_key for t in tools}) == 1  # Gaming Set only
+    after, changes, warnings = pl.edited(index, state, (pl.grant_key(tools[0]),), ())
+    assert pl.grant_failures(index, after) == () and warnings == ()
+    assert changes == (f"{pl.describe(tools[0])} from {'/'.join(where)} chosen",)
+
+
 def test_a_grant_the_binding_cannot_judge_is_not_offered_for_removal() -> None:
     """Tool Expertise has no typed authority: listed with the evidence that
     would settle it, and not removable (it is unjudged, not shown invalid)."""
@@ -558,9 +587,10 @@ def test_primal_knowledge_may_not_repeat_a_barbarian_level_1_pick() -> None:
         "skill_proficiencies",
     )
     assert failure.detail == (
-        "classes.barbarian.primal_knowledge/primal_knowledge gives another skill "
-        "from the classes.barbarian/core_traits list; athletics proficiency was "
-        "already chosen there, so choose a different skill for "
+        "classes.barbarian.primal_knowledge/primal_knowledge gives another skill, "
+        "one the character was not already proficient in when it gained the "
+        "feature (character level 3); athletics proficiency was already given by "
+        "classes.barbarian/core_traits, so choose a different skill for "
         "classes.barbarian.primal_knowledge/primal_knowledge"
     )
     assert pl.grant_failures(index, repeated) == (failure,)
@@ -571,23 +601,168 @@ def test_primal_knowledge_may_not_repeat_a_barbarian_level_1_pick() -> None:
     assert pl.grant_failures(index, _barbarian_3(Skill.SURVIVAL)) == ()
 
 
-def test_primal_knowledge_repeating_another_sources_skill_stays_an_overlap() -> None:
-    """Only the Barbarian level 1 picks are excluded: a Soldier's fixed
-    Athletics ("Skill Proficiencies: Athletics and Intimidation") is another
-    source, so Primal Knowledge choosing it is an Owner Decision A overlap,
-    legal and noted on the later choice."""
+def test_primal_knowledge_may_not_repeat_a_skill_any_earlier_source_gives() -> None:
+    """Owner Decision B: a Soldier's fixed Athletics ("Skill Proficiencies:
+    Athletics and Intimidation") is held from level 1, before Primal
+    Knowledge at Barbarian 3, so Primal Knowledge choosing it is refused (the
+    Soldier's grant stands, no keep-it note), is not offered, and repair does
+    not re-source it. A skill the character lacked then is accepted."""
     index = real_index()
     state = _barbarian_3(Skill.ATHLETICS, "character_origins.soldier")
     level_1 = {
         g.skill for g in state.skill_proficiencies or () if g.source == BARBARIAN_CORE
     }
     assert Skill.ATHLETICS not in level_1
-    assert pl.grant_failures(index, state) == ()
-    assert pl.overlap_notes(index, state) == (
-        "Soldier already gives Athletics. Choosing Athletics for Primal Knowledge "
-        "spends that choice and adds no second Proficiency Bonus. Keep it, or "
-        "choose another option for Primal Knowledge.",
+    ((grant, failure),) = pl.report(index, state).invented
+    assert grant is not None and grant.source == PRIMAL
+    assert failure.code is FailureCode.INCONSISTENT
+    assert "already given by character_origins.soldier/" in failure.detail
+    assert pl.overlap_notes(index, state) == ()
+    assert pl.repaired(index, state) == (state, ())
+    (choice,) = pl.open_choices(index, state)
+    offered = {o.grant.skill for o in choice.options}  # type: ignore[union-attr]
+    assert choice.source == PRIMAL and Skill.ATHLETICS not in offered
+    assert Skill.SURVIVAL in offered
+    untrained = _barbarian_3(Skill.SURVIVAL, "character_origins.soldier")
+    assert pl.grant_failures(index, untrained) == ()
+    # Omitted from the sheet, the Soldier's Athletics is still held: refused
+    # the same way, and repair adds the Soldier's grant beside it.
+    omitted = _without(
+        state,
+        "skill_proficiencies",
+        lambda g: g.source.record_key != "character_origins.soldier"
+        or g.skill is not Skill.ATHLETICS,
     )
+    assert any(
+        f.code is FailureCode.INCONSISTENT for f in pl.grant_failures(index, omitted)
+    )
+    after, _ = pl.repaired(index, omitted)
+    ((grant, _),) = pl.report(index, after).invented
+    assert grant is not None and grant.source == PRIMAL
+
+
+ROGUE = "classes.rogue"
+
+
+def _rogue_barbarian(order: tuple[str, ...], rogue_pick: Skill) -> Dnd5eCharacterState:
+    """A Rogue 1 / Barbarian 3 gaining its levels in *order*, its Rogue skill
+    choice (level 1 or multiclass) including *rogue_pick*, and Primal
+    Knowledge choosing Intimidation."""
+    index = real_index()
+    base = complete_character(index, "classes.barbarian", 3, hit_die=DieSize.D12)
+    state = base.model_copy(
+        update={
+            "classes": (
+                *(base.classes or ()),
+                ClassLevel(class_record_key=ROGUE, level=1, hit_die=DieSize.D8),
+            ),
+            "level_history": order,
+            "hit_point_gains": None,
+        }
+    )
+    filled = with_legal_grants(
+        index,
+        pl.with_grants(
+            state,
+            (SkillGrant(skill=Skill.INTIMIDATION, expertise=False, source=PRIMAL),),
+        ),
+    )
+    rogue = next(
+        g
+        for g in filled.skill_proficiencies or ()
+        if g.source.record_key.startswith(ROGUE)
+    )
+    return pl.with_grants(
+        _without(filled, "skill_proficiencies", lambda g: g is not rogue),
+        (rogue.model_copy(update={"skill": rogue_pick}),),
+    )
+
+
+def test_primal_knowledge_judges_another_source_by_when_it_was_gained() -> None:
+    """Owner Decision B, read from ``level_history``. A Rogue's Intimidation
+    chosen at character level 1, before Barbarian 3, makes Primal Knowledge's
+    Intimidation wrong. The same pick by a Rogue entered at character level 4,
+    after Primal Knowledge, is an ordinary overlap: legal, noted on the Rogue's
+    choice, and not a reason to refuse Primal Knowledge (no retrospective
+    invalidation)."""
+    index = real_index()
+    earlier = _rogue_barbarian(
+        (ROGUE, *(["classes.barbarian"] * 3)), Skill.INTIMIDATION
+    )
+    picks = {
+        g.source.record_key: g.skill
+        for g in earlier.skill_proficiencies or ()
+        if g.skill is Skill.INTIMIDATION
+    }
+    assert picks == {ROGUE: Skill.INTIMIDATION, PRIMAL.record_key: Skill.INTIMIDATION}
+    ((grant, failure),) = pl.report(index, earlier).invented
+    assert grant is not None and grant.source == PRIMAL
+    assert "(character level 4)" in failure.detail
+    assert f"already given by {ROGUE}/core_traits" in failure.detail
+
+    later = _rogue_barbarian((*(["classes.barbarian"] * 3), ROGUE), Skill.INTIMIDATION)
+    entry = f"{ROGUE}.as_a_multiclass_character"
+    assert {
+        g.source.record_key
+        for g in later.skill_proficiencies or ()
+        if g.skill is Skill.INTIMIDATION
+    } == {entry, PRIMAL.record_key}
+    assert pl.grant_failures(index, later) == ()
+    ((pick, other),) = pl.report(index, later).overlaps
+    assert (pick.source.record_key, other.source) == (entry, PRIMAL)
+    assert grants.skill_proficiency(index, later, Skill.INTIMIDATION) == (1, None)
+    # Picking it is offered on the later choice; the earlier is barred from it.
+    open_later = _without(
+        later, "skill_proficiencies", lambda g: g.source.record_key != entry
+    )
+    (choice,) = pl.open_choices(index, open_later)
+    assert Skill.INTIMIDATION in {o.grant.skill for o in choice.options}  # type: ignore[union-attr]
+    open_earlier = _without(
+        earlier,
+        "skill_proficiencies",
+        lambda g: g.source.record_key != ROGUE or g.skill is not Skill.INTIMIDATION,
+    )
+    (choice,) = pl.open_choices(index, open_earlier)
+    assert Skill.INTIMIDATION not in {o.grant.skill for o in choice.options}  # type: ignore[union-attr]
+
+
+def test_primal_knowledge_asks_for_evidence_the_sheet_does_not_record() -> None:
+    """A Human Barbarian 4 holds Skilled twice: from Versatile (level 1) and
+    its Ability Score Improvement (Barbarian 4). With Survival among Skilled
+    picks citing no selection, which selection took it (before or after
+    Primal Knowledge) is not recorded: the pick is neither refused nor
+    passed, the evidence is asked for, and the player may replace it. Citing
+    the later selection settles it as legal; the earlier, as refused."""
+    index = real_index()
+    first, second = (Skill.ACROBATICS, Skill.STEALTH, Skill.ATHLETICS), (
+        Skill.SURVIVAL,
+        Skill.INSIGHT,
+        Skill.MEDICINE,
+    )
+
+    def barbarian(
+        labelled: bool, order: tuple[tuple[Skill, ...], tuple[Skill, ...]]
+    ) -> Dnd5eCharacterState:
+        state = _twice_skilled(*order, labelled=labelled, cls="classes.barbarian")
+        kept = _without(state, "skill_proficiencies", lambda g: g.source != PRIMAL)
+        return pl.with_grants(
+            kept, (SkillGrant(skill=Skill.SURVIVAL, expertise=False, source=PRIMAL),)
+        )
+
+    loose = barbarian(False, (first, second))
+    found = pl.report(index, loose)
+    assert found.invented == ()
+    ((grant, failure),) = found.undated
+    assert grant is not None and grant.source == PRIMAL
+    assert failure.code is FailureCode.MISSING_STATE
+    assert "does not record whether it was gained before then" in failure.detail
+    assert pl.grant_failures(index, loose) == (failure,)
+    assert pl.overlap_notes(index, loose) == ()
+    (finding,) = pl.findings(index, loose)
+    assert finding.removable and "before or after Primal Knowledge" in finding.evidence
+    assert pl.grant_failures(index, barbarian(True, (first, second))) == ()
+    (refused,) = pl.grant_failures(index, barbarian(True, (second, first)))
+    assert refused.code is FailureCode.INCONSISTENT
 
 
 SKILLED = GrantSource(record_key="feats.skilled", component_key="skilled")
@@ -604,14 +779,30 @@ SKILLED_FROM = (
 
 
 def _twice_skilled(
-    first: tuple[Skill, ...], second: tuple[Skill, ...], *, labelled: bool = True
+    first: tuple[Skill, ...],
+    second: tuple[Skill, ...],
+    *,
+    labelled: bool = True,
+    cls: str = "classes.wizard",
 ) -> Dnd5eCharacterState:
-    """A Human Wizard 4 holding Skilled twice, choosing *first* and *second*.
+    """A Human *cls* 4 holding Skilled twice, choosing *first* and *second*.
     Labelled: each pick cites its selection's choice. Unlabelled: as a sheet
     stored before choices were recorded, no pick says which selection made it."""
     index = real_index()
     ids = ("skilled-1", "skilled-2")
-    base = complete_character(index, "classes.wizard", 4)
+    base = complete_character(
+        index,
+        cls,
+        4,
+        hit_die=DieSize.D12 if cls == "classes.barbarian" else DieSize.D6,
+    )
+    sources = (
+        SKILLED_FROM[0],
+        GrantSource(
+            record_key=f"{cls}.ability_score_improvement",
+            component_key="ability_score_improvement",
+        ),
+    )
     human = base.model_copy(
         update={
             "species": OriginSelection(record_key="character_origins.human"),
@@ -624,7 +815,7 @@ def _twice_skilled(
                         source=source,
                         choice_ids=(cid,) if labelled else (),
                     )
-                    for source, cid in zip(SKILLED_FROM, ids, strict=True)
+                    for source, cid in zip(sources, ids, strict=True)
                 ),
             ),
         }
@@ -863,6 +1054,81 @@ def test_a_repeat_within_one_skilled_selection_is_removed_by_its_choice() -> Non
     ) == ["skilled-1", "skilled-2"]
 
 
+def test_mixed_evidence_is_divided_around_the_labelled_picks() -> None:
+    """The first selection's three picks cite its choice; three more cite
+    none. They must all be the second selection's, so Nature twice among
+    them is refused although the total is within the allowance."""
+    index = real_index()
+    labelled = _twice_skilled(A_S_AT, (Skill.NATURE, Skill.INSIGHT, Skill.MEDICINE))
+    loose = tuple(
+        SkillGrant(skill=s, expertise=False, source=SKILLED)
+        for s in (Skill.NATURE, Skill.NATURE, Skill.INSIGHT)
+    )
+    mixed = pl.with_grants(
+        _without(
+            labelled,
+            "skill_proficiencies",
+            lambda g: g.source.choice_id != "skilled-2",
+        ),
+        loose,
+    )
+    (failure,) = pl.grant_failures(index, mixed)
+    assert "cannot be divided that way" in failure.detail
+    fine = pl.with_grants(
+        _without(
+            labelled,
+            "skill_proficiencies",
+            lambda g: g.source.choice_id != "skilled-2",
+        ),
+        tuple(
+            g.model_copy(update={"source": SKILLED})
+            for g in labelled.skill_proficiencies or ()
+            if g.source.choice_id == "skilled-2"
+        ),
+    )
+    assert pl.grant_failures(index, fine) == ()
+
+
+def test_a_primal_knowledge_repeat_is_refused_entering_not_retroactively() -> None:
+    """A revision that makes Primal Knowledge repeat a level 1 pick is
+    refused for it; a sheet already stored that way is not refused for an
+    unrelated revision."""
+    index = real_index()
+    legal = legal_character(index, "classes.barbarian", 3, hit_die=DieSize.D12)
+    repeated = _barbarian_3(Skill.ATHLETICS)
+    (failure,) = pl.revision_failures(index, legal, repeated)
+    assert "primal_knowledge gives another skill" in failure.detail
+    later = repeated.model_copy(update={"experience_points": 2700})
+    assert pl.revision_failures(index, repeated, later) == ()
+
+
+def test_two_choices_from_different_sources_give_one_note_on_the_later() -> None:
+    """An Elf's Keen Senses and a Fighter's skill choice both name
+    Perception: one note, on the choice recorded later (the Fighter's), not
+    one on each."""
+    index = real_index()
+    legal = legal_character(index, "classes.fighter", 1)
+    keen = GrantSource(record_key="character_origins.elf", component_key="keen_senses")
+    picks = [g for g in legal.skill_proficiencies or () if g.source == FIGHTER_CORE]
+    state = pl.with_grants(
+        _without(
+            legal,
+            "skill_proficiencies",
+            lambda g: g.source != keen and g != picks[1],
+        ),
+        (
+            SkillGrant(skill=Skill.PERCEPTION, expertise=False, source=keen),
+            SkillGrant(skill=Skill.PERCEPTION, expertise=False, source=FIGHTER_CORE),
+        ),
+    )
+    assert pl.grant_failures(index, state) == ()
+    assert pl.overlap_notes(index, state) == (
+        "Elf already gives Perception. Choosing Perception for Fighter spends that "
+        "choice and adds no second Proficiency Bonus. Keep it, or choose another "
+        "option for Fighter.",
+    )
+
+
 def _multiclass(first: str, then: str, die: DieSize) -> Dnd5eCharacterState:
     index = real_index()
     base = complete_character(index, first, 1)
@@ -1065,8 +1331,10 @@ def test_a_new_class_entry_records_its_fixed_multiclass_grants(
         e.entitlement_key for e in index.progression("classes.fighter") if e.level == 1
     )
     monkeypatch.setattr(advancement, "REVIEWED_LEVELS", reviewed)
+    # Fighter's Weapon Mastery (three kinds) is chosen with the gain.
+    picks = tuple(f"equipment.weapons.{k}" for k in ("club", "dagger", "mace"))
     after = advancement.gained_state(
-        index, base, "classes.fighter", HitPointGain(method="fixed")
+        index, base, "classes.fighter", HitPointGain(method="fixed"), picks
     )
     added = set(pl._recorded(after)) - set(pl._recorded(base))
     fixed, choices = pl.entry_grants(index, "classes.fighter") or ((), ())

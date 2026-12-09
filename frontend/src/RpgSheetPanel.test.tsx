@@ -200,6 +200,84 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     expect(onSheetChanged).toHaveBeenCalledTimes(1);
   });
 
+  it("takes a first Weapon Mastery's kinds with the level and sends them on preview and confirm", async () => {
+    const eligible = view({
+      level: 1,
+      experience_points: 300,
+      maximum_hp: 9,
+      current_hp: 9,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 1,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          weapon_mastery_count: 2,
+          weapon_mastery_options: [
+            "equipment.weapons.club",
+            "equipment.weapons.greataxe",
+            "equipment.weapons.handaxe",
+          ],
+          schema_version: 1,
+        },
+      ],
+    });
+    const picks = ["equipment.weapons.greataxe", "equipment.weapons.handaxe"];
+    const gain = {
+      class_record_key: "classes.barbarian",
+      level: 2,
+      class_level: 1,
+      method: "fixed" as const,
+      roll: null,
+      maximum_from: 9,
+      maximum_to: 17,
+      current_hp: 9,
+      weapon_mastery: picks,
+      schema_version: 1 as const,
+    };
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet
+      .mockResolvedValueOnce({ ...eligible, level_gain: gain })
+      .mockResolvedValueOnce(
+        view({ sheet_revision: 2, maximum_hp: 17, level_gain: gain }),
+      );
+    const onSheetChanged = renderPanel();
+    const review = await screen.findByRole("button", {
+      name: "Review Barbarian level 1",
+    });
+    // Two kinds exactly: nothing is sent until both are chosen, and a third
+    // cannot be ticked.
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Greataxe"));
+    fireEvent.click(screen.getByLabelText("Handaxe"));
+    expect(
+      (screen.getByLabelText("Club") as HTMLInputElement).disabled,
+    ).toBe(true);
+    expect((review as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(review);
+    await screen.findByText(/Weapon Mastery: Greataxe, Handaxe\./);
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: false,
+      weapon_mastery: picks,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm level" }));
+    await screen.findByRole("status");
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: true,
+      weapon_mastery: picks,
+    });
+    expect(onSheetChanged).toHaveBeenCalledTimes(1);
+  });
+
   it("with the player's dice, requests the roll first and sends the result once", async () => {
     const eligible = view({
       level: 1,

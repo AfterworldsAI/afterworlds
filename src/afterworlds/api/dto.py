@@ -853,6 +853,10 @@ class RpgLevelOfferDTO(BaseModel):
     #: against a stored request (``player_rolls``).
     rolled_by: Literal["server", "player"]
     refusal: str | None = None
+    #: The level's Weapon Mastery: how many distinct kinds of weapon to choose
+    #: (null: none) from these record keys, sent with the request.
+    weapon_mastery_count: int | None = None
+    weapon_mastery_options: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -869,6 +873,8 @@ class RpgDieRequestDTO(BaseModel):
     #: The stored request's own id: a later request for the same class, level
     #: and die has another.
     event_id: str
+    #: The Weapon Mastery kinds chosen with the request.
+    weapon_mastery: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -888,6 +894,8 @@ class RpgLevelGainDTO(BaseModel):
     #: Null in a preview of a roll: it depends on the die.
     maximum_to: int | None
     current_hp: int
+    #: The Weapon Mastery kinds chosen with the level, if it takes any.
+    weapon_mastery: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -983,6 +991,10 @@ class RpgSheetAdvanceRequest(BaseModel):
     method: Literal["fixed", "rolled"]
     confirm: StrictBool
     roll: StrictInt | None = None
+    #: The Weapon Mastery kinds (record keys) the offer asks for, if any.
+    weapon_mastery: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        default_factory=list, max_length=10
+    )
     schema_version: Literal[1] = 1
 
 

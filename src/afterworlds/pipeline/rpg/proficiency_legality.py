@@ -40,8 +40,14 @@ Three findings, and one note:
 
 Primal Knowledge ("another skill ... from the skill list available to
 Barbarians at level 1", ``classes.md:282``) is the exception to the
-overlaps: its pick may not repeat a Barbarian level 1 pick, and is refused
-(the earlier pick stands).
+overlaps (Owner Decision B, relayed by the 9 December 2026 assignment): its
+pick must be a skill the character was not already proficient in, from any
+source, when it gained the feature. A pick a source gained earlier already
+gives is refused (that grant stands); a source gained later is an ordinary
+overlap and never makes it wrong. When is read only from what the sheet
+records (``level_history``, the feature's progression level, the feat
+selection a pick cites); where that does not place the other source, the
+evidence is asked for and the pick is neither refused nor passed.
 
 The weapons a qualified category names ("Martial weapons that have the Light
 property") are recorded one grant per weapon, since the sheet records a
@@ -51,15 +57,24 @@ Primal Order's Warden) is a choice the sheet records only through its
 grants, so its absence is not judged here (``grants.chosen_option`` judges a
 recorded one). Expertise counts are not judged; a recorded Expertise grant is
 validated as ``grants.skill_proficiency`` does.
+
+A historic binding that types no level-1 grant is not judged. A binding that
+types some but lacks a family (absent, or suppressed by an override) is
+judged, and each field that family decides is refused by name
+(:func:`unjudged`). Play reads proficiency through this module's readers,
+which refuse before any die a "not proficient" answer that an unrecorded
+fixed grant or an unjudgeable field would make wrong; the sheet's repair
+(:func:`repaired`) adds an omitted fixed grant.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from afterworlds.ingestion.mechanical.representation import (
+    AbilityScore,
     ArmorTrainingGrantFact,
     GrantContext,
     MulticlassProficiencyGrantFact,
@@ -73,8 +88,10 @@ from afterworlds.ingestion.mechanical.representation import (
     ToolProficiencyChoiceFact,
     ToolProficiencyGrantFact,
     ToolVariant,
+    WeaponCategory,
     WeaponCategoryFact,
     WeaponProficiencyGrantFact,
+    WeaponProperty,
     WeaponPropertyFact,
 )
 from afterworlds.models.dnd5e_state import (
@@ -104,6 +121,7 @@ __all__ = [
     "GrantReport",
     "OpenChoice",
     "Option",
+    "armor_training",
     "edited",
     "entry_grants",
     "findings",
@@ -115,7 +133,12 @@ __all__ = [
     "repaired",
     "report",
     "revision_failures",
+    "save_proficiency",
+    "skill_proficiency",
     "stated",
+    "tool_proficiency",
+    "unjudged",
+    "weapon_proficiency",
     "where",
 ]
 
@@ -154,10 +177,14 @@ class GrantReport:
     #: Each held choice's picks recorded, and the picks it needs.
     picks: dict[_ChoiceKey, list[Grant]] = field(default_factory=dict)
     needed: dict[_ChoiceKey, int] = field(default_factory=dict)
+    #: Primal Knowledge picks another source also gives, when the sheet does
+    #: not record which came first: evidence asked, neither refused nor passed.
+    undated: tuple[tuple[Grant | None, StateFailure], ...] = ()
 
     def failures(self) -> tuple[StateFailure, ...]:
         return (
             *(f for _, f in self.invented),
+            *(f for _, f in self.undated),
             *(
                 StateFailure(
                     FailureCode.MISSING_STATE,
@@ -220,20 +247,119 @@ def _recorded(state: Dnd5eCharacterState) -> list[Grant]:
 # ---------------------------------------------------------------------------
 
 
+#: The level-1 grant families every class of a grant-typing package states
+#: (C16 types all four for all twelve classes, empty where a class has none),
+#: with the fields each judges. Tool grants are not universal, so a class
+#: without one is not incomplete.
+_LEVEL_1: dict[type, tuple[str, tuple[str, ...]]] = {
+    SavingThrowProficiencyGrantFact: (
+        "level-1 saving throw grant",
+        ("saving_throw_proficiencies",),
+    ),
+    ArmorTrainingGrantFact: ("level-1 armor training grant", ("armor_training",)),
+    WeaponProficiencyGrantFact: (
+        "level-1 weapon proficiency grant",
+        ("weapon_proficiencies",),
+    ),
+    SkillProficiencyChoiceFact: ("level-1 skill choice", ("skill_proficiencies",)),
+}
+#: A later class's multiclass grants (``entry_grants`` requires both).
+_ENTRY: dict[type, tuple[str, tuple[str, ...]]] = {
+    MulticlassProficiencyGrantFact: (
+        "multiclass proficiency grant",
+        (
+            "saving_throw_proficiencies",
+            "armor_training",
+            "weapon_proficiencies",
+            "tool_proficiencies",
+        ),
+    ),
+    MulticlassSkillProficiencyChoiceFact: (
+        "multiclass skill choice",
+        ("skill_proficiencies",),
+    ),
+}
+
+
+def _initial(state: Dnd5eCharacterState) -> str:
+    assert state.classes
+    return (state.level_history or (state.classes[0].class_record_key,))[0]
+
+
+def _typed(
+    index: AuthorityIndex,
+    record_key: str,
+    families: dict[type, tuple[str, tuple[str, ...]]],
+    context: GrantContext | None = None,
+) -> set[type]:
+    """Which of *families* *record_key* types (in *context*, when given)."""
+    record = index.record(record_key)
+    return {
+        type(f.fact)
+        for c in (record.components if record is not None else ())
+        for f in c.facts
+        if type(f.fact) in families
+        and (context is None or fact_context(f.fact) is context)
+    }
+
+
 def stated(index: AuthorityIndex, state: Dnd5eCharacterState) -> bool:
-    """Whether the bound package types the initial class's level 1 grants,
-    so the cohort can be judged. A binding that does not is not judged (as
-    ``sheet_legality`` leaves a maximum unjudged without its rule)."""
+    """Whether the bound package types the initial class's level-1 grants at
+    all, so the cohort can be judged. A historic binding that types none of
+    them is not judged (as ``sheet_legality`` leaves a maximum unjudged
+    without its rule). One that types only some, or whose record an applied
+    override touched, is judged: each family it lacks is refused by name
+    (:func:`unjudged`), never taken as permission."""
     if not state.classes:
         return False
-    initial = (state.level_history or (state.classes[0].class_record_key,))[0]
-    record = index.record(initial)
-    return record is not None and any(
-        isinstance(f.fact, SavingThrowProficiencyGrantFact)
-        and f.fact.context is GrantContext.LEVEL_1_CHARACTER
-        for c in record.components
-        for f in c.facts
+    initial = _initial(state)
+    if _typed(index, initial, _LEVEL_1, GrantContext.LEVEL_1_CHARACTER):
+        return True
+    # An override marks a touched record, not a grant-typing package: only a
+    # package that types level-1 grants elsewhere is judged for it.
+    return initial in index.overridden and any(
+        _typed(index, key, _LEVEL_1, GrantContext.LEVEL_1_CHARACTER)
+        for key in index.records
+        if key != initial
     )
+
+
+def unjudged(index: AuthorityIndex, state: Dnd5eCharacterState) -> dict[str, str]:
+    """Each grant field a held class's typed authority leaves unjudgeable
+    under a binding that is judged (:func:`stated`): field -> why. A family
+    that is absent, suppressed or overridden cannot say which grants the
+    class gives, so neither an omission nor a "not proficient" stands."""
+    if not stated(index, state):
+        return {}
+    assert state.classes
+    initial = _initial(state)
+    held: list[
+        tuple[str, dict[type, tuple[str, tuple[str, ...]]], GrantContext | None]
+    ] = [(initial, _LEVEL_1, GrantContext.LEVEL_1_CHARACTER)]
+    held += [
+        (f"{c.class_record_key}.as_a_multiclass_character", _ENTRY, None)
+        for c in state.classes
+        if c.class_record_key != initial
+    ]
+    out: dict[str, str] = {}
+    for record_key, families, context in held:
+        typed = _typed(index, record_key, families, context)
+        changed = (
+            " (an applied override changed it)"
+            if record_key in index.overridden
+            else ""
+        )
+        for family, (noun, fields) in families.items():
+            if family in typed:
+                continue
+            for name in fields:
+                out.setdefault(
+                    name,
+                    f"{record_key} states no typed {noun} under this binding"
+                    f"{changed}, so the character's "
+                    f"{name.replace('_', ' ')} cannot be judged against it",
+                )
+    return out
 
 
 def _held_facts(
@@ -544,8 +670,12 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
                     StateFailure(FailureCode.INCONSISTENT, _FIELD[type(grant)], detail),
                 )
             )
-    invented += _repeated_another(index, picks)
-    refused = {id(g) for g, _ in invented}
+    late, undated = _not_new(
+        index, state, picks, _givers([g for g, _ in invented], recorded, missing)
+    )
+    invented += late
+    # An undated pick is neither refused nor passed, so it gets no keep-it note.
+    refused = {id(g) for g, _ in (*invented, *undated)}
     return GrantReport(
         tuple(invented),
         tuple(missing),
@@ -553,6 +683,7 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
         _overlaps(state, picks, recorded, refused),
         picks,
         needed,
+        tuple(undated),
     )
 
 
@@ -575,80 +706,213 @@ def overlap(pick: Grant, other: Grant) -> str:
     )
 
 
-#: A choice the SRD words as *another* skill from a list a different choice
-#: offers: its pick may not repeat a pick recorded under that list's choice.
-#: shortcut: Primal Knowledge only ("You gain proficiency in another skill of
-#: your choice from the skill list available to Barbarians at level 1",
-#: classes.md:282); no typed fact states "another", so the source is named
-#: here. Type it in the package if a second such choice appears.
-_ANOTHER = frozenset({("classes.barbarian.primal_knowledge", "primal_knowledge")})
+#: Primal Knowledge ("another skill of your choice from the skill list
+#: available to Barbarians at level 1", classes.md:282) must give a skill the
+#: character was not already proficient in, from any source, when it gained
+#: the feature (Owner Decision B). A source gained later is an ordinary
+#: Decision A overlap and never makes the pick wrong.
+#: shortcut: Primal Knowledge only; no typed fact states "another", so the
+#: choice is named here. Type it in the package if a second such choice appears.
+_NEW_SKILL: _ChoiceKey = (
+    "classes.barbarian.primal_knowledge",
+    "primal_knowledge",
+    "skill",
+)
+_UNDATED_EVIDENCE = (
+    "evidence of when the other source was gained, before or after Primal "
+    "Knowledge; this sheet records none"
+)
 
 
-def _listed(index: AuthorityIndex, key: _ChoiceKey) -> tuple[str, str | None] | None:
-    """The choice whose list an *another* choice (:data:`_ANOTHER`) names."""
-    if key[:2] not in _ANOTHER or key[1] is None:
+def _reached(state: Dnd5eCharacterState, class_key: str, level: int) -> int | None:
+    """The character level at which *class_key* reached *level*, from the
+    recorded level history (a single class needs none); ``None`` otherwise."""
+    if state.level_history is None:
+        classes = state.classes or ()
+        alone = len(classes) == 1 and classes[0].class_record_key == class_key
+        return level if alone and classes[0].level >= level else None
+    at = [i for i, k in enumerate(state.level_history, 1) if k == class_key]
+    return at[level - 1] if len(at) >= level else None
+
+
+def _gained_at(
+    index: AuthorityIndex, state: Dnd5eCharacterState, record_key: str
+) -> frozenset[int] | None:
+    """The character levels at which *record_key* may have been gained: an
+    origin at 1, a class's traits at its first level, a feature at each
+    reached level its progression or eligibility states (an Ability Score
+    Improvement more than once). ``None`` when the sheet does not record it."""
+    if record_key in {o.record_key for o in (state.species, state.background) if o}:
+        return frozenset({1})
+    held = {c.class_record_key: c.level for c in state.classes or ()}
+    owner = record_key.removesuffix(".as_a_multiclass_character")
+    if owner in held:
+        levels = [_reached(state, owner, 1)]
+    else:
+        record = index.record(record_key)
+        eligible = [
+            e
+            for c in (record.components if record is not None else ())
+            for f in c.facts
+            if (e := getattr(f.fact, "eligibility", None)) is not None
+        ]
+        levels = [
+            _reached(state, k, e.level)
+            for k in held
+            for e in index.progression(k)
+            if e.entitlement_key == record_key and e.level <= held[k]
+        ] + [_reached(state, e.class_key, e.minimum_class_level) for e in eligible]
+    if not levels or None in levels:
         return None
-    component = index.component(key[0], key[1])
-    refs = [
-        f.fact.from_reference
-        for f in (component.facts if component else ())
-        if isinstance(f.fact, SkillProficiencyChoiceFact) and f.fact.from_reference
+    return frozenset(x for x in levels if x is not None)
+
+
+def _when(
+    index: AuthorityIndex, state: Dnd5eCharacterState, source: GrantSource
+) -> frozenset[int] | None:
+    """When a grant citing *source* may have been gained: a feat's pick by
+    the selection it cites, or by any of the feat's selections when it cites
+    none (which one is not invented)."""
+    feats = state.feats or ()
+    mine = [i for i, f in enumerate(feats) if f.feat_record_key == source.record_key]
+    if not mine:
+        return _gained_at(index, state, source.record_key)
+    one = _acquisition(state, source)
+    levels: set[int] = set()
+    for i in mine if one is None else [one]:
+        at = _gained_at(index, state, feats[i].source.record_key)
+        if at is None:
+            return None
+        levels |= at
+    return frozenset(levels)
+
+
+def _primal_level(index: AuthorityIndex, state: Dnd5eCharacterState) -> int | None:
+    gained = _gained_at(index, state, _NEW_SKILL[0])
+    return min(gained) if gained is not None and len(gained) == 1 else None
+
+
+def _later(at: frozenset[int] | None, primal: int | None) -> bool:
+    """Known to be gained no earlier than Primal Knowledge."""
+    return at is not None and primal is not None and min(at) >= primal
+
+
+def _givers(
+    found_invented: list[Grant | None], recorded: list[Grant], missing: list[Grant]
+) -> list[SkillGrant]:
+    """The skill grants the character holds: those recorded and standing, and
+    the fixed grants its sources state but the sheet omits."""
+    refused = {id(g) for g in found_invented}
+    return [
+        g
+        for g in [*recorded, *missing]
+        if isinstance(g, SkillGrant)
+        and id(g) not in refused
+        and (g.source.record_key, g.source.component_key) != _NEW_SKILL[:2]
     ]
-    return (refs[0].record_key, refs[0].component_key) if len(refs) == 1 else None
+
+
+def _not_new(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    picks: dict[_ChoiceKey, list[Grant]],
+    givers: list[SkillGrant],
+) -> tuple[
+    list[tuple[Grant | None, StateFailure]], list[tuple[Grant | None, StateFailure]]
+]:
+    """Each Primal Knowledge pick (:data:`_NEW_SKILL`) a source gained before
+    it already gives (refused; the earlier grant stands), and each a source
+    gives whose time the sheet does not place (evidence asked: neither
+    refused nor passed)."""
+    refused: list[tuple[Grant | None, StateFailure]] = []
+    undated: list[tuple[Grant | None, StateFailure]] = []
+    primal = _primal_level(index, state)
+    name = f"{_NEW_SKILL[0]}/{_NEW_SKILL[1]}"
+    gained = "" if primal is None else f" (character level {primal})"
+    for grant in picks.get(_NEW_SKILL, []):
+        assert isinstance(grant, SkillGrant)
+        timed = [
+            (g, _when(index, state, g.source)) for g in givers if g.skill is grant.skill
+        ]
+        early = next(
+            (
+                g
+                for g, at in timed
+                if at is not None and primal is not None and max(at) < primal
+            ),
+            None,
+        )
+        unplaced = next((g for g, at in timed if not _later(at, primal)), None)
+        if early is not None:
+            refused.append(
+                (
+                    grant,
+                    StateFailure(
+                        FailureCode.INCONSISTENT,
+                        "skill_proficiencies",
+                        f"{name} gives another skill, one the character was not "
+                        f"already proficient in when it gained the feature{gained}; "
+                        f"{describe(grant)} was already given by "
+                        f"{where(early.source)}, so choose a different skill for "
+                        f"{name}",
+                    ),
+                )
+            )
+        elif unplaced is not None:
+            undated.append(
+                (
+                    grant,
+                    StateFailure(
+                        FailureCode.MISSING_STATE,
+                        "skill_proficiencies",
+                        f"{name} gives another skill, one the character was not "
+                        f"already proficient in when it gained the feature{gained}; "
+                        f"{where(unplaced.source)} also gives {describe(grant)}, and "
+                        "the sheet does not record whether it was gained before "
+                        f"then: record when, or choose a different skill for {name}",
+                    ),
+                )
+            )
+    return refused, undated
 
 
 def _barred(
-    index: AuthorityIndex, picks: dict[_ChoiceKey, list[Grant]], key: _ChoiceKey
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    found: GrantReport,
+    key: _ChoiceKey,
 ) -> set[tuple[object, ...]]:
-    """The values *key* may not take under an *another* rule: the listed
-    choice's picks for an *another* choice, and the *another* choice's
-    picks for the choice it lists."""
-    listed = _listed(index, key)
-    linked = [k for k in picks if k[:2] == listed or _listed(index, k) == key[:2]]
-    return {_value(g) for k in linked for g in picks[k]}
+    """The values *key* may not be offered under Owner Decision B: for
+    Primal Knowledge, each skill held from a source not known to be gained
+    after it; for a choice not known to be made after it, Primal
+    Knowledge's picks (taking one would make that pick wrong)."""
+    primal = _primal_level(index, state)
+    if key == _NEW_SKILL:
+        givers = _givers(
+            [g for g, _ in found.invented], _recorded(state), list(found.missing)
+        )
+        return {
+            ("skill", g.skill, False)
+            for g in givers
+            if not _later(_when(index, state, g.source), primal)
+        }
+    chosen = found.picks.get(_NEW_SKILL, [])
+    source = GrantSource(record_key=key[0], component_key=key[1])
+    if not chosen or _later(_when(index, state, source), primal):
+        return set()
+    return {_value(g) for g in chosen}
 
 
-def _repeated_another(
-    index: AuthorityIndex, picks: dict[_ChoiceKey, list[Grant]]
-) -> list[tuple[Grant | None, StateFailure]]:
-    """Each *another* pick (:data:`_ANOTHER`) repeating a pick made from the
-    list it names. The later choice is refused; the earlier one stands."""
-    out: list[tuple[Grant | None, StateFailure]] = []
-    for key, chosen in picks.items():
-        listed = _listed(index, key)
-        if listed is None:
-            continue
-        earlier = {_value(g) for k, c in picks.items() if k[:2] == listed for g in c}
-        for grant in chosen:
-            if _value(grant) in earlier:
-                out.append(
-                    (
-                        grant,
-                        StateFailure(
-                            FailureCode.INCONSISTENT,
-                            _FIELD[type(grant)],
-                            f"{key[0]}/{key[1]} gives another skill from the "
-                            f"{listed[0]}/{listed[1]} list; {describe(grant)} was "
-                            "already chosen there, so choose a different skill for "
-                            f"{key[0]}/{key[1]}",
-                        ),
-                    )
-                )
-    return out
-
-
-def _acquisition(state: Dnd5eCharacterState, grant: Grant) -> int | None:
-    """Which acquisition of its source *grant* was chosen under: the position
-    of the feat selection whose ``choice_ids`` cite its choice (or the only
-    selection, when the grant cites none); 0 for a source held once; ``None``
-    when a repeated feat's grant cites no selection's choice."""
+def _acquisition(state: Dnd5eCharacterState, source: GrantSource) -> int | None:
+    """Which acquisition of *source* a grant citing it was chosen under: the
+    position of the feat selection whose ``choice_ids`` cite its choice (or
+    the only selection, when it cites none); 0 for a source held once;
+    ``None`` when a repeated feat's grant cites no selection's choice."""
     feats = state.feats or ()
-    mine = [
-        i for i, f in enumerate(feats) if f.feat_record_key == grant.source.record_key
-    ]
+    mine = [i for i, f in enumerate(feats) if f.feat_record_key == source.record_key]
     if not mine:
         return 0
-    cited = grant.source.choice_id
+    cited = source.choice_id
     if len(mine) == 1 and cited is None:
         return mine[0]
     return next((i for i in mine if cited in feats[i].choice_ids), None)
@@ -670,7 +934,7 @@ def _division_fault(
     groups: dict[int, list[Grant]] = {i: [] for i in owners}
     pool: list[Grant] = []
     for grant in chosen:
-        owner = _acquisition(state, grant)
+        owner = _acquisition(state, grant.source)
         (pool if owner is None else groups[owner]).append(grant)
     for picked in groups.values():
         values = [_value(g) for g in picked]
@@ -783,7 +1047,7 @@ def _given_by(
             pick.source.component_key,
         ):
             return True
-        x, y = _acquisition(state, g), _acquisition(state, pick)
+        x, y = _acquisition(state, g.source), _acquisition(state, pick.source)
         return x is None or y is None or x != y
 
     return next(
@@ -842,9 +1106,145 @@ def overlap_notes(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[st
 def grant_failures(
     index: AuthorityIndex, state: Dnd5eCharacterState
 ) -> tuple[StateFailure, ...]:
-    """Why *state*'s cohort is not the one its sources state; empty when it
-    is, or when the binding does not type it (:func:`stated`)."""
-    return report(index, state).failures() if stated(index, state) else ()
+    """Why *state*'s cohort is not the one its sources state, and each field
+    its binding's authority cannot judge; empty when it is, or when the
+    binding does not type it (:func:`stated`)."""
+    if not stated(index, state):
+        return ()
+    return report(index, state).failures() + tuple(
+        StateFailure(FailureCode.MISSING_AUTHORITY, field, why)
+        for field, why in unjudged(index, state).items()
+    )
+
+
+# ---------------------------------------------------------------------------
+# Play: a "not proficient" answer an omission or a gap would make wrong
+# ---------------------------------------------------------------------------
+
+
+def _refuse_unrecorded(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    field: str,
+    covers: Callable[[Grant], bool],
+    what: str,
+) -> None:
+    """Refuse, before any die, a "not proficient" answer for *what* that a
+    held source contradicts (a fixed grant of it not recorded, as on a sheet
+    stored before this check) or that the binding cannot judge
+    (:func:`unjudged`). A value another source records is answered by the
+    reader, once, and never reaches here."""
+    if not stated(index, state):
+        return
+    # Skills are decided only by choices, which an omission cannot reveal
+    # (an unmade choice is not guarded either): their gap stays in review.
+    why = None if field == "skill_proficiencies" else unjudged(index, state).get(field)
+    if why:
+        raise AdjudicationRefusal(RefusalKind.MISSING_AUTHORITY, f"{what}: {why}")
+    for source, fact, _ in _held_facts(index, state, grants._classes(state)):
+        for grant in _fixed(index, source, fact):
+            if covers(grant):
+                raise AdjudicationRefusal(
+                    RefusalKind.MISSING_STATE,
+                    f"{what}: {where(grant.source)} grants {describe(grant)}, "
+                    "which the sheet does not record; repair the sheet to add it",
+                )
+
+
+def save_proficiency(
+    index: AuthorityIndex, state: Dnd5eCharacterState, ability: AbilityScore
+) -> bool:
+    """:func:`grants.save_proficiency`, refusing a "no" a source contradicts."""
+    if grants.save_proficiency(index, state, ability):
+        return True
+    _refuse_unrecorded(
+        index,
+        state,
+        "saving_throw_proficiencies",
+        lambda g: isinstance(g, SavingThrowGrant) and g.ability is ability,
+        f"{ability.value} saving throw",
+    )
+    return False
+
+
+def skill_proficiency(
+    index: AuthorityIndex, state: Dnd5eCharacterState, skill: Skill
+) -> tuple[int, str | None]:
+    """:func:`grants.skill_proficiency`, refusing a "no" a source contradicts."""
+    found = grants.skill_proficiency(index, state, skill)
+    if not found[0]:
+        _refuse_unrecorded(
+            index,
+            state,
+            "skill_proficiencies",
+            lambda g: isinstance(g, SkillGrant) and g.skill is skill,
+            f"{skill.value} check",
+        )
+    return found
+
+
+def tool_proficiency(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    record: str,
+    component: str,
+    variant: ToolVariant | None = None,
+) -> bool:
+    """:func:`grants.tool_proficiency`, refusing a "no" a source contradicts."""
+    if grants.tool_proficiency(index, state, record, component, variant):
+        return True
+    _refuse_unrecorded(
+        index,
+        state,
+        "tool_proficiencies",
+        lambda g: isinstance(g, ToolGrant)
+        and (g.record_key, g.component_key) == (record, component),
+        f"check with {record}",
+    )
+    return False
+
+
+def weapon_proficiency(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    weapon_record: str,
+    weapon_category: WeaponCategory | None,
+    weapon_properties: frozenset[WeaponProperty],
+) -> bool:
+    """:func:`grants.weapon_proficiency`, refusing a "no" a source contradicts."""
+    if grants.weapon_proficiency(
+        index, state, weapon_record, weapon_category, weapon_properties
+    ):
+        return True
+    _refuse_unrecorded(
+        index,
+        state,
+        "weapon_proficiencies",
+        lambda g: isinstance(g, WeaponProficiencyGrant)
+        and (
+            g.weapon_record_key == weapon_record
+            if g.weapon_record_key is not None
+            else g.category is weapon_category
+        ),
+        f"attack with {weapon_record}",
+    )
+    return False
+
+
+def armor_training(
+    index: AuthorityIndex, state: Dnd5eCharacterState, category: ArmorCategory
+) -> bool:
+    """:func:`grants.armor_training`, refusing a "no" a source contradicts."""
+    if grants.armor_training(index, state, category):
+        return True
+    _refuse_unrecorded(
+        index,
+        state,
+        "armor_training",
+        lambda g: isinstance(g, ArmorTrainingGrant) and g.category is category,
+        f"{category.value} training",
+    )
+    return False
 
 
 def revision_failures(
@@ -933,7 +1333,9 @@ def repaired(
     changes: list[str] = []
     fields = {name: list(getattr(state, name) or ()) for name in GRANT_FIELDS}
     for grant, _ in found.invented:
-        if grant is None:
+        # A Primal Knowledge pick is refused for when it was made, not for a
+        # lost source: the player replaces it.
+        if grant is None or grant in found.picks.get(_NEW_SKILL, []):
             continue
         matches = [m for m in missing if _value(m) == _value(grant)]
         if len(matches) != 1:
@@ -1047,7 +1449,7 @@ def open_choices(
         if len(taken) >= count:
             continue
         source = GrantSource(record_key=key[0], component_key=key[1])
-        barred = _barred(index, found.picks, key)
+        barred = _barred(index, state, found, key)
         candidates: list[Grant] = (
             [SkillGrant(skill=s, expertise=False, source=source) for s in Skill]
             if "tool" not in key[2]
@@ -1095,16 +1497,22 @@ def findings(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Finding
     found = report(index, state)
     out: list[Finding] = []
     listed: set[str] = set()
-    for grant, failure in found.invented:
+    undated = {id(g) for g, _ in found.undated}
+    for grant, failure in (*found.invented, *found.undated):
         if grant is None:
             continue
-        judgeable = failure.code is FailureCode.INCONSISTENT
+        # An undated pick is the player's own choice: they may replace it.
+        judgeable = failure.code is FailureCode.INCONSISTENT or id(grant) in undated
         evidence = (
-            "a source this character holds that grants it, or a recorded "
-            "GameMaster ruling authorizing it; this sheet records neither"
-            if judgeable
-            else "typed authority for this grant in the story's Rules Package; "
-            "until then it is kept and cannot be judged or removed here"
+            _UNDATED_EVIDENCE
+            if id(grant) in undated
+            else (
+                "a source this character holds that grants it, or a recorded "
+                "GameMaster ruling authorizing it; this sheet records neither"
+                if judgeable
+                else "typed authority for this grant in the story's Rules Package; "
+                "until then it is kept and cannot be judged or removed here"
+            )
         )
         siblings = next(
             (c for c in found.picks.values() if any(g is grant for g in c)), [grant]
@@ -1134,18 +1542,22 @@ def edited(
             (StateFailure(FailureCode.INCONSISTENT, "proficiencies", detail),)
         )
 
+    if not choose and not remove:
+        return state, (), ()
     if len(set(choose)) != len(choose) or len(set(remove)) != len(remove):
         raise refuse("a grant is named twice")
     changes: list[str] = []
     removable = {
         grant_key(f.grant): f.grant for f in findings(index, state) if f.removable
     }
-    fields = {name: list(getattr(state, name) or ()) for name in GRANT_FIELDS}
+    # Only the fields a removal touches are rewritten.
+    fields: dict[str, list[Grant]] = {}
     for key in remove:
         grant = removable.get(key)
         if grant is None:
             raise refuse("a grant named for removal is not one the player may remove")
-        fields[_FIELD[type(grant)]].remove(grant)
+        name = _FIELD[type(grant)]
+        fields.setdefault(name, list(getattr(state, name) or ())).remove(grant)
         changes.append(f"{describe(grant)} from {where(grant.source)} removed")
     state = state.model_copy(update={k: tuple(v) for k, v in fields.items()})
     offered: dict[str, tuple[OpenChoice, Option]] = {
@@ -1174,7 +1586,7 @@ def edited(
     # pick left in place), and their overlaps are named the same way.
     result = report(index, state)
     mine = {id(g) for g in added}
-    for grant, failure in result.invented:
+    for grant, failure in (*result.invented, *result.undated):
         if id(grant) in mine:
             raise refuse(failure.detail)
     warnings = tuple(overlap(p, o) for p, o in result.overlaps if id(p) in mine)

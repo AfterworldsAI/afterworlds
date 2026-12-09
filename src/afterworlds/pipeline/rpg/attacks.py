@@ -85,6 +85,7 @@ from afterworlds.ingestion.mechanical.representation import (
     WeaponCategory,
     WeaponCategoryFact,
     WeaponMastery,
+    WeaponMasteryChoiceFact,
     WeaponMasteryFact,
     WeaponProperty,
     WeaponPropertyFact,
@@ -105,6 +106,7 @@ from afterworlds.pipeline.rpg.capability import (
     Operation,
     RefusalKind,
     certify,
+    certify_template,
     governing_fingerprint,
 )
 from afterworlds.pipeline.rpg.checks import proficiency_bonus
@@ -123,6 +125,7 @@ from afterworlds.pipeline.rpg.defense import (
     facts_of,
     template_digests,
     untrained_armor,
+    worn_training,
 )
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import (
@@ -133,11 +136,7 @@ from afterworlds.pipeline.rpg.dice import (
     decide,
     request,
 )
-from afterworlds.pipeline.rpg.grants import (
-    ability_score,
-    weapon_mastery,
-    weapon_proficiency,
-)
+from afterworlds.pipeline.rpg.grants import ability_score, weapon_mastery
 from afterworlds.pipeline.rpg.hands import check_weapon_grip
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import (
@@ -145,6 +144,7 @@ from afterworlds.pipeline.rpg.mastery import (
     new_effect,
     other_effects,
 )
+from afterworlds.pipeline.rpg.proficiency_legality import weapon_proficiency
 from afterworlds.pipeline.rpg.saves import PreparedSave
 from afterworlds.pipeline.rpg.saves import prepare as prepare_save
 from afterworlds.pipeline.rpg.saves import roll as roll_save
@@ -291,7 +291,10 @@ class PreparedAttack:
     ac_breakdown: dict[str, int] = field(default_factory=dict)
     #: Rules that make any hit a Critical Hit (Paralyzed, Unconscious).
     automatic_critical: tuple[str, ...] = ()
-    #: Each creature subject's certified template digest.
+    #: Each creature subject's certified template digest, and the attacker's
+    #: weapon-grant and worn-armor training sources (``source:``), Weapon
+    #: Mastery feature (``feature:``) and a character target's Shield
+    #: training source (``target_source:``) the attack rests on.
     templates: dict[str, str] = field(default_factory=dict)
     #: The attacker's mastery effects this roll spends (Sap, Vex).
     spent: tuple[SheetEffect, ...] = ()
@@ -833,6 +836,32 @@ def _mastery(
     return _Mastery(name, rule)
 
 
+def _mastery_features(
+    index: AuthorityIndex, state: Dnd5eCharacterState, weapon_record: str
+) -> dict[str, str]:
+    """The certified Weapon Mastery features whose choice covers
+    *weapon_record* (validated by ``weapon_mastery``): the mastery an attack
+    uses rests on their subject-specific authority."""
+    out: dict[str, str] = {}
+    for choice in state.choices or ():
+        s = choice.source
+        component = (
+            index.component(s.record_key, s.component_key) if s.component_key else None
+        )
+        if (
+            component is not None
+            and any(
+                isinstance(f.fact, WeaponMasteryChoiceFact) for f in component.facts
+            )
+            and any(
+                isinstance(c, RecordChoice) and c.record_key == weapon_record
+                for c in choice.selected
+            )
+        ):
+            out[f"feature:{s.record_key}"] = certify_template(index, s.record_key)
+    return out
+
+
 def _cleave_rule(
     sel: WeaponAttackSelection, actor: TurnCharacter, weapon: _Weapon, ranged: bool
 ) -> MasteryEffectFact:
@@ -1139,6 +1168,7 @@ def prepare(
     modifier = (score - 10) // 2
     level = sum(c.level for c in state.classes or ())
     breakdown = {f"{ability.value}_modifier": modifier}
+    relied: dict[str, str] = {}
     proficient = weapon_proficiency(
         index, state, weapon.record, weapon.category, frozenset(props)
     )
@@ -1154,6 +1184,18 @@ def prepare(
                 RefusalKind.MISSING_AUTHORITY, "no typed weapon proficiency rule"
             )
         breakdown["proficiency_bonus"] = proficiency_bonus(index, level)
+        # The first covering grant is the one weapon_proficiency admitted; its
+        # source is subject-specific authority, outside the fingerprint.
+        source = next(
+            g.source.record_key
+            for g in state.weapon_proficiencies or ()
+            if (
+                g.weapon_record_key == weapon.record
+                if g.weapon_record_key is not None
+                else g.category is weapon.category
+            )
+        )
+        relied[f"source:{source}"] = certify_template(index, source)
 
     # Advantage and Disadvantage. A melee attack with a 5-foot reach is made
     # from within 5 feet; otherwise the GameMaster's fact says (OD-15c-1).
@@ -1196,6 +1238,9 @@ def prepare(
                 RefusalKind.MISSING_AUTHORITY, "no typed armor training penalty"
             )
         disadvantage.append("equipment.armor/light_medium_or_heavy_armor")
+    elif ability in (AbilityScore.STRENGTH, AbilityScore.DEXTERITY):
+        # The worn armor's training is what spares this attack the penalty.
+        relied |= worn_training(actor, index)
 
     # Range.
     band = _one(
@@ -1228,6 +1273,7 @@ def prepare(
     # The target's AC, with cover.
     ac = armor_class(target)
     ac_breakdown = dict(ac.breakdown)
+    relied |= {f"target_{k}": v for k, v in ac.authorities.items()}
     if sel.cover != "none":
         bonuses = [
             f
@@ -1285,6 +1331,8 @@ def prepare(
     )
     damage_modifier = modifier if adds else 0
     mastery_used = _mastery(sel, actor, target, weapon, modifier, level)
+    if mastery_used is not None or sel.cleave or sel.extra == "nick":
+        relied |= _mastery_features(index, state, weapon.record)
     if sel.extra is not None:
         if sel.cleave or sel.mastery:
             raise _refuse(
@@ -1320,7 +1368,7 @@ def prepare(
         advantage_sources=tuple(advantage),
         disadvantage_sources=tuple(disadvantage),
         certificate=certificate,
-        templates=template_digests(target),
+        templates={**template_digests(target), **relied},
         breakdown=breakdown,
         ac_breakdown=ac_breakdown,
         automatic_critical=tuple(mods.automatic_critical),

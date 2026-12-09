@@ -106,18 +106,23 @@ def srd_character(
 ) -> TurnCharacter:
     """A turn-ready character bound to the accepted G1 SRD authority.
 
-    *state* defaults to a complete level-3 elf wizard (``complete_character``);
-    the authority is the exact effective G1 view (``real_index``).
+    *state* defaults to a complete level-3 elf wizard (``complete_character``)
+    with the fixed grants its sources state (its Wisdom save; play refuses a
+    reading such an omission would make wrong); the authority is the exact
+    effective G1 view (``real_index``).
     """
+    from afterworlds.pipeline.rpg.proficiency_legality import repaired
     from tests.services.dnd5e_state.builders import complete_character, real_index
 
     index = index or real_index()
+    if state is None:
+        state, _ = repaired(index, complete_character(index, "classes.wizard", 3))
     stored = StoredCharacter(
         sheet_id=uuid4(),
         story_id=uuid4(),
         character_name="Ilse",
         revision=1,
         binding=index.binding,
-        state=state or complete_character(index, "classes.wizard", 3),
+        state=state,
     )
     return TurnCharacter(stored, (), items, index)

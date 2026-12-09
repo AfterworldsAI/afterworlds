@@ -44,6 +44,7 @@ type GainReview = {
   class_record_key: string;
   method: Method;
   rolledBy: RolledBy;
+  weaponMastery: string[];
   gain: NonNullable<RpgSheetView["level_gain"]>;
 };
 
@@ -84,6 +85,8 @@ export default function RpgSheetPanel({
   const [removing, setRemoving] = useState<string[]>([]);
   const [review, setReview] = useState<Review | null>(null);
   const [methods, setMethods] = useState<Record<string, Method>>({});
+  // The Weapon Mastery kinds picked per offer, sent with its review.
+  const [masteries, setMasteries] = useState<Record<string, string[]>>({});
   const [gainReview, setGainReview] = useState<GainReview | null>(null);
   const [dieResult, setDieResult] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -274,6 +277,7 @@ export default function RpgSheetPanel({
     classKey: string,
     method: Method,
     rolledBy: RolledBy,
+    weaponMastery: string[],
   ) {
     if (view === null || busy) return;
     setBusy(true);
@@ -285,6 +289,7 @@ export default function RpgSheetPanel({
         class_record_key: classKey,
         method,
         confirm: false,
+        ...(weaponMastery.length ? { weapon_mastery: weaponMastery } : {}),
       });
       setView(next);
       if (next.level_gain) {
@@ -293,6 +298,7 @@ export default function RpgSheetPanel({
           class_record_key: classKey,
           method,
           rolledBy,
+          weaponMastery,
           gain: next.level_gain,
         });
       }
@@ -313,9 +319,13 @@ export default function RpgSheetPanel({
         class_record_key: gainReview.class_record_key,
         method: gainReview.method,
         confirm: true,
+        ...(gainReview.weaponMastery.length
+          ? { weapon_mastery: gainReview.weaponMastery }
+          : {}),
       });
       setGainReview(null);
       setMethods({});
+      setMasteries({});
       setView(next);
       if (next.die_request) {
         // player_rolls: the request is stored; the level waits for the die.
@@ -425,6 +435,9 @@ export default function RpgSheetPanel({
             {request.class_level}. Your {request.die} roll is requested; the Hit
             Point maximum rises by it, plus your Constitution modifier (at least
             1).
+            {request.weapon_mastery?.length
+              ? ` Weapon Mastery: ${request.weapon_mastery.map(className).join(", ")}.`
+              : ""}
           </p>
           <button
             type="button"
@@ -476,6 +489,8 @@ export default function RpgSheetPanel({
                   gainReview.gain.maximum_to,
                 )}{" "}
             Current Hit Points stay {gainReview.gain.current_hp}.
+            {gainReview.weaponMastery.length > 0 &&
+              ` Weapon Mastery: ${gainReview.weaponMastery.map(className).join(", ")}.`}
           </p>
           <p>
             {gainReview.rolledBy === "player" && gainReview.method === "rolled"
@@ -516,6 +531,15 @@ export default function RpgSheetPanel({
               (offer.fixed_allowed ? "fixed" : "rolled");
             const pick = (next: Method) =>
               setMethods((m) => ({ ...m, [offer.class_record_key]: next }));
+            const wanted = offer.weapon_mastery_count ?? 0;
+            const chosen = masteries[offer.class_record_key] ?? [];
+            const toggle = (kind: string) =>
+              setMasteries((m) => ({
+                ...m,
+                [offer.class_record_key]: chosen.includes(kind)
+                  ? chosen.filter((k) => k !== kind)
+                  : [...chosen, kind],
+              }));
             return (
               <fieldset key={offer.class_record_key} disabled={locked}>
                 <legend>{label}</legend>
@@ -540,13 +564,35 @@ export default function RpgSheetPanel({
                   Roll {offer.die}
                   {offer.rolled_by === "player" && " yourself"}
                 </label>
+                {wanted > 0 && (
+                  <fieldset>
+                    <legend>
+                      Weapon Mastery: choose {wanted} kinds of weapon
+                    </legend>
+                    {(offer.weapon_mastery_options ?? []).map((kind) => (
+                      <label key={kind}>
+                        <input
+                          type="checkbox"
+                          checked={chosen.includes(kind)}
+                          disabled={
+                            !chosen.includes(kind) && chosen.length >= wanted
+                          }
+                          onChange={() => toggle(kind)}
+                        />
+                        {className(kind)}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
                 <button
                   type="button"
+                  disabled={chosen.length !== wanted}
                   onClick={() =>
                     void previewLevel(
                       offer.class_record_key,
                       method,
                       offer.rolled_by,
+                      chosen,
                     )
                   }
                 >
@@ -605,7 +651,16 @@ export default function RpgSheetPanel({
           className="rpg-sheet-grants"
           onSubmit={(e) => {
             e.preventDefault();
-            void preview(null, picked, removing);
+            // Only keys the current view still offers: a re-read may drop some.
+            const offered = new Set([
+              ...choices.flatMap((c) => c.options.map((o) => o.key)),
+              ...findings.filter((f) => f.removable).map((f) => f.key),
+            ]);
+            void preview(
+              null,
+              picked.filter((k) => offered.has(k)),
+              removing.filter((k) => offered.has(k)),
+            );
           }}
         >
           {choices.map((choice) => {

@@ -3002,6 +3002,8 @@ export interface components {
             die: string;
             /** Event Id */
             event_id: string;
+            /** Weapon Mastery */
+            weapon_mastery?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3137,6 +3139,8 @@ export interface components {
             maximum_to: number | null;
             /** Current Hp */
             current_hp: number;
+            /** Weapon Mastery */
+            weapon_mastery?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3166,6 +3170,10 @@ export interface components {
             rolled_by: "server" | "player";
             /** Refusal */
             refusal?: string | null;
+            /** Weapon Mastery Count */
+            weapon_mastery_count?: number | null;
+            /** Weapon Mastery Options */
+            weapon_mastery_options?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3360,6 +3368,8 @@ export interface components {
             confirm: boolean;
             /** Roll */
             roll?: number | null;
+            /** Weapon Mastery */
+            weapon_mastery?: string[];
             /**
              * Schema Version
              * @default 1

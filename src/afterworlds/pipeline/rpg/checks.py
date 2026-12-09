@@ -74,13 +74,12 @@ from afterworlds.pipeline.rpg.capability import (
 )
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
-from afterworlds.pipeline.rpg.grants import (
-    ability_score,
-    chosen_option,
+from afterworlds.pipeline.rpg.grants import ability_score, chosen_option
+from afterworlds.pipeline.rpg.mastery import other_effects
+from afterworlds.pipeline.rpg.proficiency_legality import (
     skill_proficiency,
     tool_proficiency,
 )
-from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 
@@ -191,7 +190,8 @@ class PreparedCheck:
     certificate: Certificate
     breakdown: dict[str, int] = field(default_factory=dict)
     #: Digests of subject-specific records the result rests on, beyond the
-    #: operation's fingerprint (see ``_refuse_order_bonus``).
+    #: operation's fingerprint (see ``_refuse_order_bonus``; ``source:`` keys
+    #: are the sources of the proficiency grants the check uses).
     authorities: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -862,6 +862,27 @@ def _prepared(
                 "is absent",
             )
         proficiency = proficiency_bonus(index, level) * multiplier
+        # The grants that give it rest on their sources' subject-specific
+        # authority, outside the operation's fingerprint: certify each.
+        if spec.proficiency == "skill":
+            sources = [
+                g.source for g in state.skill_proficiencies or () if g.skill is skill
+            ]
+        else:
+            assert spec.tool is not None
+            sources = [
+                g.source
+                for g in state.tool_proficiencies or ()
+                if (g.record_key, g.component_key) == spec.tool
+                and spec.tool_variant in (None, g.variant)
+            ]
+        authorities = {
+            **authorities,
+            **{
+                f"source:{s.record_key}": certify_template(index, s.record_key)
+                for s in sources
+            },
+        }
     breakdown = {f"{ability.value}_modifier": ability_modifier}
     if proficiency:
         key = "expertise" if expertise else "proficiency_bonus"

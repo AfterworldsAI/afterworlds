@@ -38,17 +38,25 @@ an ``any_of`` row or all of an ``all_of`` row, for the new class and every
 current one); what the class's ``as_a_multiclass_character`` record grants
 (only some of its starting proficiencies, never the level 1 set: its fixed
 grants are recorded with that record as their source, and one that needs a
-choice is refused, as a gain takes no selection yet); and a second way to
+choice is refused, as a gain takes no proficiency selection yet); and a second way to
 calculate Armor Class (:data:`ALTERNATIVE_BASE_AC`), which is a choice. The
 class level 1 roster must then be reviewed like any other. The Hit Points are
 those for a level after 1 (:class:`MulticlassHitPointsFact`, applied by
 ``sheet_legality``). A further level in a class already held has no
 prerequisite.
+
+**A first Weapon Mastery** is the one known-count choice a gain takes
+(:func:`mastery_choice`): at class level 1, when the bound rule's count
+agrees with the progression's and every restriction it states is executed
+(``grants.mastery_kind_refusal``), the player picks that many distinct kinds
+from the admitted ones and the pick is recorded with the gain, under the
+rule's component and schema, so play reads it as any other mastery choice.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from afterworlds.ingestion.mechanical.representation import (
     CharacterAdvancementRowFact,
@@ -56,18 +64,25 @@ from afterworlds.ingestion.mechanical.representation import (
     HitPointDieFact,
     MulticlassPrerequisiteFact,
     RecordKind,
+    WeaponCategoryFact,
+    WeaponMasteryChoiceFact,
 )
 from afterworlds.models.dnd5e_state import (
+    ChoiceRecord,
     ClassLevel,
     Dnd5eCharacterState,
     GrantSource,
     HitPointDicePool,
     HitPointGain,
+    RecordChoice,
     UsageCounter,
 )
 from afterworlds.pipeline.rpg import grants, proficiency_legality
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
-from afterworlds.services.dnd5e_state.authority import AuthorityIndex
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.services.dnd5e_state.authority import (
+    AuthorityIndex,
+    component_schema_id,
+)
 from afterworlds.services.dnd5e_state.validation import KNOWN_COUNT_ENTITLEMENTS
 
 __all__ = [
@@ -75,8 +90,11 @@ __all__ = [
     "LEVEL_ADVANCEMENT",
     "REVIEWED_LEVELS",
     "SPECIES_LEVEL_GRANTS",
+    "MasteryChoice",
     "gain_refusal",
     "gained_state",
+    "mastery_choice",
+    "mastery_refusal",
     "reached_level",
     "thresholds",
 ]
@@ -93,8 +111,12 @@ LEVEL_ADVANCEMENT = ("character_creation.level_advancement", "character_advancem
 #: made per use) and Uncanny Dodge (Rogue 5) are applied in play, if at all,
 #: from the class level. Monk 1, reachable only as a new class: Martial Arts
 #: and Unarmored Defense, neither a choice nor a recorded field (both refused
-#: in play by the attack and Armor Class guards). Not admitted, with the
-#: reason: every other level 1 (Fighting Style, Weapon Mastery, Expertise,
+#: in play by the attack and Armor Class guards). Barbarian 1, likewise only
+#: as a new class: Rage (its uses a counter; activation is not executed),
+#: Unarmored Defense (as Monk's) and Weapon Mastery, two Simple or Martial
+#: Melee kinds chosen with the gain (:func:`mastery_choice`). Not admitted,
+#: with the reason: every other level 1 (Fighting Style, Rogue's Weapon
+#: Mastery, whose proficiency restriction is not executed, Expertise,
 #: Thieves' Cant, Divine or Primal Order, spells, Eldritch Invocations);
 #: every level 3 (subclass), 4 (Ability Score Improvement); Barbarian 5 and
 #: Monk 2 (Speed); casters (cantrips, prepared spells, slots); Paladin and
@@ -103,6 +125,15 @@ LEVEL_ADVANCEMENT = ("character_creation.level_advancement", "character_advancem
 REVIEWED_LEVELS: Mapping[tuple[str, int], frozenset[str]] = {
     ("classes.monk", 1): frozenset(
         {"classes.monk.martial_arts", "classes.monk.unarmored_defense"}
+    ),
+    ("classes.barbarian", 1): frozenset(
+        {
+            "classes.barbarian.rage",
+            "classes.barbarian.unarmored_defense",
+            "classes.barbarian.weapon_mastery",
+            "rages",
+            "weapon_mastery",
+        }
     ),
     ("classes.barbarian", 2): frozenset(
         {
@@ -244,6 +275,12 @@ def gain_refusal(
         if e.entitlement_key in KNOWN_COUNT_ENTITLEMENTS
         and (e.quantity or 0) > (before.get(e.entitlement_key) or 0)
     )
+    if grown == ["weapon_mastery"] and level == 1:
+        # A first Weapon Mastery is chosen with the gain (``mastery_choice``).
+        found = _mastery(index, class_key)
+        if isinstance(found, str):
+            return found
+        grown = []
     if grown:
         return (
             f"Level {level} in this class adds a choice of "
@@ -392,6 +429,114 @@ def _entry_grants(index: AuthorityIndex, class_key: str) -> str | None:
     )
 
 
+@dataclass(frozen=True)
+class MasteryChoice:
+    """The Weapon Mastery kinds a first level in a class has the player
+    choose, recorded under :attr:`source` with :attr:`schema_id`."""
+
+    source: GrantSource
+    schema_id: str
+    count: int
+    #: Every weapon kind (record key) the bound rule admits.
+    kinds: tuple[str, ...]
+
+
+def _mastery(index: AuthorityIndex, class_key: str) -> MasteryChoice | str | None:
+    """The Weapon Mastery choice class level 1 of *class_key* takes, why it
+    cannot be taken here, or ``None`` when that level takes none."""
+    quantity = next(
+        (
+            e.quantity or 0
+            for e in index.progression(class_key)
+            if e.level == 1 and e.entitlement_key == "weapon_mastery"
+        ),
+        0,
+    )
+    if not quantity:
+        return None
+    title = _title(class_key)
+    keys = {e.entitlement_key for e in index.progression(class_key) if e.level == 1}
+    found = [
+        (key, c, f.fact)
+        for key in sorted(keys)
+        for record in (index.record(key),)
+        for c in (record.components if record is not None else ())
+        for f in c.facts
+        if isinstance(f.fact, WeaponMasteryChoiceFact)
+    ]
+    if len(found) != 1:
+        return (
+            f"{title}'s Weapon Mastery is not stated once in this story's Rules "
+            "Package, so its choice cannot be offered."
+        )
+    key, component, rule = found[0]
+    count = max(
+        (c.count for c in rule.count_by_level if c.level <= 1),
+        default=rule.kinds_of_weapons,
+    )
+    if count != quantity:
+        return (
+            f"{title}'s Weapon Mastery states {count} kinds of weapon where its "
+            f"table states {quantity}, so its choice cannot be offered."
+        )
+    kinds = []
+    for weapon, record in sorted(index.records.items()):
+        if not any(
+            isinstance(f.fact, WeaponCategoryFact)
+            for c in record.components
+            for f in c.facts
+        ):
+            continue
+        refusal = grants.mastery_kind_refusal(index, rule, weapon)
+        if refusal is None:
+            kinds.append(weapon)
+        elif refusal.kind is RefusalKind.MISSING_AUTHORITY:
+            return (
+                f"{title}'s Weapon Mastery limits its kinds of weapon in a way "
+                f"this sheet cannot check yet ({refusal.detail})."
+            )
+    if len(kinds) < count:
+        return (
+            f"{title}'s Weapon Mastery admits fewer kinds of weapon than it "
+            "grants in this story's Rules Package."
+        )
+    return MasteryChoice(
+        source=GrantSource(record_key=key, component_key=component.semantic_key),
+        schema_id=component_schema_id(component),
+        count=count,
+        kinds=tuple(kinds),
+    )
+
+
+def mastery_choice(
+    index: AuthorityIndex, state: Dnd5eCharacterState, class_key: str
+) -> MasteryChoice | None:
+    """The Weapon Mastery choice the next level in *class_key* takes, when
+    :func:`gain_refusal` admits that level; ``None`` when it takes none."""
+    if any(c.class_record_key == class_key for c in state.classes or ()):
+        return None  # only a first level is admitted with one
+    if gain_refusal(index, state, class_key) is not None:
+        return None
+    found = _mastery(index, class_key)
+    return found if isinstance(found, MasteryChoice) else None
+
+
+def mastery_refusal(choice: MasteryChoice | None, picks: tuple[str, ...]) -> str | None:
+    """Why *picks* is not a selection *choice* takes, as a player-facing
+    sentence; ``None`` when it is (or when neither is given)."""
+    if choice is None:
+        return "This level takes no Weapon Mastery choice." if picks else None
+    if len(picks) != choice.count or len(set(picks)) != len(picks):
+        return f"Choose {choice.count} different kinds of weapon for Weapon Mastery."
+    wrong = [_name(k) for k in picks if k not in choice.kinds]
+    if wrong:
+        return (
+            f"Weapon Mastery here cannot take {', '.join(wrong)}: choose from the "
+            "kinds of weapon offered."
+        )
+    return None
+
+
 def _held_features(index: AuthorityIndex, state: Dnd5eCharacterState) -> set[str]:
     held: set[str] = set()
     for c in state.classes or ():
@@ -412,15 +557,31 @@ def gained_state(
     state: Dnd5eCharacterState,
     class_key: str,
     gain: HitPointGain,
+    mastery: tuple[str, ...] = (),
 ) -> Dnd5eCharacterState:
     """*state* one level higher in *class_key* (admitted by
     :func:`gain_refusal`; a class not held is entered at level 1 with its
     bound Hit Point Die and the fixed grants of its multiclass traits,
-    sourced to them), with *gain* as that level's Hit Point evidence.
-    The Hit Point maximum is left for the caller to take from
-    ``sheet_legality.stated_maximum``; current Hit Points are not moved."""
+    sourced to them), with *gain* as that level's Hit Point evidence and
+    *mastery* the kinds chosen for its Weapon Mastery (admitted by
+    :func:`mastery_refusal`). The Hit Point maximum is left for the caller to
+    take from ``sheet_legality.stated_maximum``; current Hit Points are not
+    moved."""
     assert state.classes is not None and state.level_history is not None
     assert state.hit_point_gains is not None
+    choice = mastery_choice(index, state, class_key)
+    assert mastery_refusal(choice, mastery) is None
+    choices = state.choices
+    if choice is not None:
+        choices = (
+            *(state.choices or ()),
+            ChoiceRecord(
+                choice_id=f"{class_key}:weapon_mastery",
+                source=choice.source,
+                schema_id=choice.schema_id,
+                selected=tuple(RecordChoice(record_key=k) for k in mastery),
+            ),
+        )
     entered: tuple[proficiency_legality.Grant, ...] = ()
     if all(c.class_record_key != class_key for c in state.classes):
         # Only the multiclass traits, never the level 1 set; their choices
@@ -481,6 +642,7 @@ def gained_state(
             "level_history": (*state.level_history, class_key),
             "hit_point_gains": (*state.hit_point_gains, gain),
             "hit_point_dice": tuple(pools),
+            "choices": choices,
             "usage_counters": (
                 tuple(counters)
                 if counters or state.usage_counters is not None
