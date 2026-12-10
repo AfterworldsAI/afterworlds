@@ -8,10 +8,14 @@ use and the Bonus Action. Then one Rage instance spans exploration, combat
 and exploration again under the GameMaster's elapsed-time attestations
 (Owner ruling A), each Turn reloading the sheet from the store.
 
-Every Turn reads the recorded, selected C17 (``real_index``, projection
-``e43087f2-…``); nothing is injected. A character bound to the superseded C16
-is the negative control. In the first spanning test encounter start and end
-are seeded coordination events; in the second they are the GameMaster's own
+Every Turn reads the interim C18 index (``test_rage.c18_index``): the
+recorded, selected C17 (``real_index``, projection ``e43087f2-…``) plus the
+accepted C18 candidate's one entry restriction, in memory; it is not the
+recorded C18. Characters bound to the recorded C17 alone (which predates
+C18) and to the superseded C16 are refused entry: the controls.
+
+In the first spanning test encounter start and end are seeded coordination
+events; in the second they are the GameMaster's own
 ``start_encounter`` (Initiative on the rig's seeded dice service) and
 ``end_encounter`` proposals on delivered Turns. This rig wires no
 action-resolution sequence,
@@ -45,7 +49,14 @@ from tests.pipeline.orchestrator import test_spatial_turn as spatial_rig
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig
 from tests.pipeline.rpg.test_adjudication_service import _FakeProvider
 from tests.pipeline.rpg.test_encounters import _dice
-from tests.pipeline.rpg.test_rage import RAGE, _check, _rage, c16_index, c17_index
+from tests.pipeline.rpg.test_rage import (
+    RAGE,
+    _check,
+    _rage,
+    c16_index,
+    c17_index,
+    c18_index,
+)
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import real_index
@@ -121,7 +132,7 @@ def test_rage_and_a_strength_option_check_on_a_delivered_turn(
         (3, "classes.barbarian.path_of_the_berserker")
     ]
     [before] = [c for c in state.usage_counters or () if c.entitlement_key == "rages"]
-    barbarian = srd_character(state, index=c17_index())
+    barbarian = srd_character(state, index=c18_index())
     monkeypatch.setattr(spatial_rig, "srd_character", lambda: barbarian)
     adjudication = _Pass(
         session_factory,
@@ -214,7 +225,7 @@ class _Spanning:
         monkeypatch: pytest.MonkeyPatch,
         index: Any = None,
     ) -> None:
-        index = index or c17_index()
+        index = index or c18_index()
         barbarian = srd_character(_integrated(), index=index)
         monkeypatch.setattr(spatial_rig, "srd_character", lambda: barbarian)
         self.factory = session_factory
@@ -419,7 +430,7 @@ _END_ENCOUNTER = {
 def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On the recorded C17, the GameMaster's own ``start_encounter``
+    """On the interim C18, the GameMaster's own ``start_encounter``
     (Initiative rolled through the pass on the rig's seeded dice service, for
     the raging character and an in-memory goblin) and ``end_encounter``
     proposals, on delivered Turns, cross one standing Rage: its instance,
@@ -496,13 +507,21 @@ def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
         story.rig.orch.close()
 
 
-def test_a_story_bound_to_the_superseded_c16_cannot_rage(
-    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "index",
+    [
+        pytest.param(c16_index, id="superseded-c16"),
+        pytest.param(c17_index, id="pre-c18-c17"),
+    ],
+)
+def test_a_story_bound_before_c18_cannot_enter_rage(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, index: Any
 ) -> None:
-    """Negative control: the same delivered path with the character bound to
-    C16 (which types none of Rage) fails the whole Turn on its binding; no
-    Rage, use, Bonus Action or turn edge is applied."""
-    story = _Spanning(session_factory, monkeypatch, index=c16_index())
+    """Negative controls: the same delivered path with the character bound to
+    C16 (which types none of Rage) or to the recorded C17 (which types no
+    entry restriction) fails the whole Turn on certification; no Rage, use,
+    Bonus Action or turn edge is applied."""
+    story = _Spanning(session_factory, monkeypatch, index=index())
     before = story.expended()
     try:
         summary = story.refused(_edge("begin_turn", story.me), _json(_rage()))

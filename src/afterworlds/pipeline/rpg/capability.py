@@ -85,9 +85,12 @@ __all__ = [
 #: count of turns against the cap is removed. Runtime behaviour changed under
 #: an unchanged governing set and manifest, so only the adapter version moves.
 #: CRD Issue 15d (#231): a raging character's saving throws execute Rage's
-#: typed Strength Advantage instead of refusing, and Rage entry reads a typed
-#: entry restriction (C18's family) when a binding has one. Behaviour only:
-#: the adapter version moves.
+#: typed Strength Advantage instead of refusing, and Rage entry requires C18's
+#: typed entry restriction (``effect_entry_restriction``): entry in worn armor
+#: of its category is refused before a use is spent, and a binding without
+#: the fact (C17 and earlier) is refused entry on certification; no prose
+#: clause is executed. Behaviour only: the adapter version moves (14 is
+#: unpublished; C18's recording merge reconciles it).
 MANIFEST_VERSION = "15b-manifest-11"
 ADAPTER_VERSION = "15b-d20-14"
 
@@ -844,9 +847,9 @@ MANIFEST: dict[Operation, Capability] = {
             "was entered (Owner ruling A, on OD-15c-2), at any time; the Rage "
             "facts typed under the binding (entry cost and uses, duration, "
             "early end, extension, longest duration, Strength Advantage), "
-            "refused while any is prose; entry in armor of a typed entry "
-            "restriction refused, and in Heavy armor refused while that clause "
-            "is prose"
+            "refused while any is prose; the typed entry restriction (C18): "
+            "entry in worn armor of its category refused before any use is "
+            "spent, and entry refused on a binding that does not type it"
         ),
         effects=(
             "entering or extending spends its Bonus Action; entering spends "

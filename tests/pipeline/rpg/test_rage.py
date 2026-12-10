@@ -1,13 +1,17 @@
 """CRD Issue 15d (#231) — Rage and Primal Knowledge in an ordinary turn.
 
-Proved on the recorded, selected C17 successor (``real_index``, projection
-``e43087f2-…``), whose nine Rage and Primal Knowledge facts are checked equal
-to the approved candidate's (``review-15d-m1/candidate-c17/c17.json``,
-pinned by SHA-256). The superseded C16 (loaded from its committed file),
-which types none of Rage, is the negative control: there every Rage
-operation refuses before any effect. In-memory variants (a changed early
-end, a cap in rounds, revision 1 alone) are built on C16 and named as such;
-the C18 entry restriction is an in-memory stand-in on C17, not C18 data.
+The recorded, selected C17 successor (``real_index``, projection
+``e43087f2-…``) carries the nine Rage and Primal Knowledge facts, checked
+equal to the approved candidate's (``review-15d-m1/candidate-c17/c17.json``,
+pinned by SHA-256). It predates C18, so Rage entry is refused on it; its
+elapsed-time behaviour is kept as the historical baseline.
+
+Entry is proved on an *interim* C18 index: the recorded C17 plus the one
+``EffectEntryRestrictionFact`` of the accepted candidate
+(``review-15d-m1/candidate-c18/c18.json``, pinned by SHA-256), in memory. It
+is not the recorded C18. The superseded C16, which types none of Rage, is
+the negative control. Other in-memory variants (a changed early end, a cap
+in rounds, revision 1 alone) are named as such.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ import json
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 from uuid import uuid4
 
@@ -31,6 +35,7 @@ from afterworlds.ingestion.mechanical.representation import (
     ConditionKind,
     EarlyEnd,
     EffectEndsEarlyFact,
+    EffectEntryRestrictionFact,
     EffectMaximumDurationFact,
     ElapsedSpan,
     MechanicalFact,
@@ -95,11 +100,11 @@ def c16_index() -> AuthorityIndex:
 
 def _with_facts(
     facts: dict[tuple[str, str], tuple[MechanicalFact, ...]],
+    base: AuthorityIndex | None = None,
 ) -> AuthorityIndex:
-    """The recorded C17 with each named component's facts *replaced* in
-    memory: a variant to test a shape C17 does not state, never the recorded
-    package."""
-    index = c17_index()
+    """*base* (C18 by default) with each named component's facts *replaced*
+    in memory: a variant to test a shape the package does not state."""
+    index = base or c18_index()
     records = dict(index.records)
     for (record_key, component), added in facts.items():
         record = records[record_key]
@@ -129,10 +134,43 @@ C17_PROJECTION = "e43087f2-c27a-5508-83e5-9b1fd6081252"
 
 
 def c17_index() -> AuthorityIndex:
-    """The recorded, selected C17 (``real_index``): nothing injected."""
+    """The recorded, selected C17 (``real_index``): nothing injected. It
+    predates C18, so Rage entry is refused on it (the historical baseline
+    for elapsed time and the pre-C18 control)."""
     index = real_index()
     assert str(index.binding.mechanical_projection_uuid) == C17_PROJECTION
     return index
+
+
+C18 = Path(__file__).parents[3] / "review-15d-m1" / "candidate-c18" / "c18.json"
+#: The candidate Codex accepted for recording (preview ``3ef499d0``).
+C18_SHA256 = "0bf62b43f16eaf2dafc30c27c275bf02372ef067f7408e382e4fca32f3d1840e"  # pragma: allowlist secret  # noqa: E501
+
+
+@lru_cache(maxsize=1)
+def c18_fact() -> EffectEntryRestrictionFact:
+    """C18's one fact, exactly as the accepted candidate states it."""
+    raw = C18.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == C18_SHA256
+    [row] = json.loads(raw)["facts"]
+    assert (row["record_key"], row["component_key"]) == (RAGE, "rage")
+    fact = fact_from_payload(row["fact"])
+    assert isinstance(fact, EffectEntryRestrictionFact)
+    return fact
+
+
+@lru_cache(maxsize=1)
+def c18_index() -> AuthorityIndex:
+    """Interim C18: the recorded C17 with the accepted candidate's entry
+    restriction beside rage/rage's facts, in memory.
+    shortcut: not the recorded C18 (successor 970426d2…, recording in
+    progress); switch to ``real_index()`` once it is recorded and selected."""
+    rage_facts = c17_index().component(RAGE, "rage")
+    assert rage_facts is not None
+    return _with_facts(
+        {(RAGE, "rage"): (*(f.fact for f in rage_facts.facts), c18_fact())},
+        base=c17_index(),
+    )
 
 
 @lru_cache(maxsize=1)
@@ -188,7 +226,7 @@ def _barbarian(
     conditions: tuple[ConditionInstance, ...] = (),
 ) -> TurnCharacter:
     """A Barbarian *level* (Strength 16), its Rages counter at *expended*."""
-    index = index or c17_index()
+    index = index or c18_index()
     base = legal_character(real_index(), "classes.barbarian", level)
     assert base.ability_scores is not None
     counters = tuple(
@@ -393,8 +431,17 @@ def _attest(character: TurnCharacter, seconds: int, **kw: Any) -> Any:
     return _resolve(character, _rage(seconds=seconds, **kw), TurnCoordination())
 
 
-def test_attested_time_accumulates_and_ends_the_rage_at_600_seconds() -> None:
-    barbarian = _barbarian(raging=True, elapsed=0)
+@pytest.mark.parametrize(
+    "index",
+    [
+        pytest.param(c17_index, id="c17-historical-baseline"),
+        pytest.param(c18_index, id="interim-c18"),
+    ],
+)
+def test_attested_time_accumulates_and_ends_the_rage_at_600_seconds(
+    index: Any,
+) -> None:
+    barbarian = _barbarian(raging=True, elapsed=0, index=index())
     record = _attest(barbarian, 599)
     provenance = json.loads(record.modifiers_json)
     assert provenance["result"] == "recorded"
@@ -692,13 +739,12 @@ PLATE = dataclasses.replace(item("equipment.armor.plate_armor"), equipped=True)
     [
         ({"raging": True}, "enter", RefusalKind.INVALID_SELECTION, "already active"),
         ({"expended": 3}, "enter", RefusalKind.INVALID_SELECTION, "no Rage left"),
-        # The Heavy armor entry clause is prose in C17 (C18 pending): refused
-        # as missing authority, never decided.
+        # C18's typed entry restriction: not entered in Heavy armor.
         (
             {"items": (PLATE,)},
             "enter",
-            RefusalKind.MISSING_AUTHORITY,
-            "classes.md:236",
+            RefusalKind.INVALID_SELECTION,
+            "not entered in heavy armor",
         ),
         (
             {"conditions": (_incapacitated(),)},
@@ -736,12 +782,51 @@ def test_a_typed_early_end_refuses_a_time_attestation_on_an_unrecorded_end() -> 
     assert "incapacitated" in refusal.detail
 
 
-def test_the_heavy_armor_entry_bar_is_not_read_from_the_early_end() -> None:
-    """Donning armor ends a standing Rage; it is not the entry restriction
-    (classes.md:236, prose until C18). With an early end naming no armor at
-    all, entry in plate is still refused on the prose clause."""
-    facts = dict(c17_facts())
-    facts[(RAGE, "duration")] = tuple(
+SCALE = dataclasses.replace(item("equipment.armor.scale_mail"), equipped=True)
+LEATHER = dataclasses.replace(item("equipment.armor.leather_armor"), equipped=True)
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        pytest.param((), id="unarmored"),
+        pytest.param((LEATHER,), id="light"),
+        pytest.param((SCALE,), id="medium"),
+    ],
+)
+def test_entry_outside_heavy_armor_spends_a_use(items: tuple[Any, ...]) -> None:
+    barbarian = _barbarian(items=items)
+    record = _resolve(barbarian, _rage(), _coordination(barbarian))
+    after = _applied(barbarian, record)
+    assert _standing(after).elapsed_seconds == 0
+    assert _rages(after).expended == 1
+
+
+def test_entry_already_in_heavy_armor_is_refused_before_a_use_is_spent() -> None:
+    assert rage.terms(c18_index()).entry_refused_in is ArmorCategory.HEAVY
+    for expended in (0, 3):  # the armor is refused before the counter is read
+        refusal = _refused(
+            RefusalKind.INVALID_SELECTION,
+            _barbarian(items=(PLATE,), expended=expended),
+            _rage(),
+        )
+        assert refusal.detail == (
+            "the character wears equipment.armor.plate_armor, and "
+            f"{RAGE}/rage is not entered in heavy armor"
+        )
+
+
+def test_donning_heavy_armor_while_raging_is_the_early_end_not_the_entry_bar() -> None:
+    """Donning is C17's typed early end of a standing Rage; wearing is C18's
+    entry restriction. Each is read from its own fact."""
+    raging = _barbarian(raging=True, items=(PLATE,))
+    for proposal in (_rage("extend"), _rage(seconds=60)):
+        refusal = _refused(
+            RefusalKind.MISSING_STATE, raging, proposal, TurnCoordination()
+        )
+        assert "plate_armor is worn" in refusal.detail
+    # An early end naming no armor leaves the entry restriction in force.
+    duration = tuple(
         (
             EffectEndsEarlyFact(
                 when=(
@@ -753,65 +838,60 @@ def test_the_heavy_armor_entry_bar_is_not_read_from_the_early_end() -> None:
             if isinstance(f, EffectEndsEarlyFact)
             else f
         )
-        for f in facts[(RAGE, "duration")]
+        for f in c17_facts()[(RAGE, "duration")]
     )
-    for index in (_with_facts(facts), c17_index()):
-        refusal = _refused(
-            RefusalKind.MISSING_AUTHORITY,
-            _barbarian(items=(PLATE,), index=index),
-            _rage(),
-        )
-        assert refusal.detail.endswith(rage.ENTRY_ARMOR_CLAUSE)
-
-
-@dataclasses.dataclass(frozen=True)
-class _EntryRestriction:
-    """A stand-in for C18's ``EffectEntryRestrictionFact`` (schema 30, commit
-    8811b6de): its wire family and field only. Not C18 data: it proves the
-    reader is ready, not that any binding types the restriction."""
-
-    FAMILY: ClassVar[str] = "effect_entry_restriction"
-    refused_while_wearing: Any
-
-
-def _restricted(*restrictions: Any) -> AuthorityIndex:
-    """The recorded C17 with the stand-in beside rage/rage's facts."""
-    return _with_facts({(RAGE, "rage"): (*c17_facts()[(RAGE, "rage")], *restrictions)})
-
-
-SCALE = dataclasses.replace(item("equipment.armor.scale_mail"), equipped=True)
-
-
-def test_a_typed_entry_restriction_decides_entry_in_armor() -> None:
-    index = _restricted(_EntryRestriction(ArmorCategory.HEAVY))
+    index = _with_facts({(RAGE, "duration"): duration})
     assert rage.terms(index).entry_refused_in is ArmorCategory.HEAVY
-    # Plate is refused on the typed fact, not the prose clause.
-    refusal = _refused(
+    _refused(
         RefusalKind.INVALID_SELECTION, _barbarian(items=(PLATE,), index=index), _rage()
     )
-    assert "plate_armor" in refusal.detail and "heavy armor" in refusal.detail
-    # Medium armor is not the typed category: entry stands, a use spent.
-    barbarian = _barbarian(items=(SCALE,), index=index)
-    record = _resolve(barbarian, _rage(), _coordination(barbarian))
-    assert _rages(_applied(barbarian, record)).expended == 1
-    # Without the typed fact (C17 alone), the prose clause still refuses.
-    assert rage.terms(c17_index()).entry_refused_in is None
 
 
-@pytest.mark.parametrize(
-    "restrictions",
-    [
-        (_EntryRestriction("heavy"),),
-        (
-            _EntryRestriction(ArmorCategory.HEAVY),
-            _EntryRestriction(ArmorCategory.MEDIUM),
-        ),
-    ],
-)
-def test_an_entry_restriction_this_runtime_does_not_read_refuses(
-    restrictions: tuple[Any, ...],
+@pytest.mark.parametrize("items", [(), (PLATE,)], ids=["unarmored", "heavy"])
+def test_the_pre_c18_binding_is_refused_entry_on_certification(
+    items: tuple[Any, ...],
 ) -> None:
-    index = _restricted(*restrictions)
+    """The recorded C17 types no entry restriction (its donning early end is
+    not one): entry is not certified on it, armor or not, and no prose
+    clause stands in."""
+    assert rage.terms(c17_index()).entry_refused_in is None
+    refusal = _refused(
+        RefusalKind.INCOMPATIBLE_CERTIFICATION,
+        _barbarian(items=items, index=c17_index()),
+        _rage(),
+    )
+    assert "types no entry restriction" in refusal.detail
+
+
+def test_an_override_removing_the_restriction_is_refused_as_an_override() -> None:
+    """In-memory variant: the interim C18 with the restriction removed and
+    the Rage record marked as override-touched (as ``from_authority`` marks
+    any applied override, suppression included). It is refused as an
+    override before the no-fact branch, never read as pre-C18 or as no
+    restriction; no use is spent."""
+    removed = dataclasses.replace(
+        _with_facts({(RAGE, "rage"): c17_facts()[(RAGE, "rage")]}),
+        overridden=frozenset({RAGE}),
+    )
+    refusal = _refused(
+        RefusalKind.INCOMPATIBLE_CERTIFICATION,
+        _barbarian(items=(PLATE,), index=removed),
+        _rage(),
+    )
+    assert refusal.detail.startswith(f"an override changed {RAGE}")
+    assert "types no entry restriction" not in refusal.detail
+
+
+def test_two_entry_restrictions_are_refused() -> None:
+    rage_facts = (*c17_facts()[(RAGE, "rage")], c18_fact())
+    index = _with_facts(
+        {
+            (RAGE, "rage"): (
+                *rage_facts,
+                EffectEntryRestrictionFact(refused_while_wearing=ArmorCategory.MEDIUM),
+            )
+        }
+    )
     _refused(RefusalKind.UNSUPPORTED_CAPABILITY, _barbarian(index=index), _rage())
 
 
@@ -823,7 +903,7 @@ def test_a_barbarian_1_enters_on_its_two_uses() -> None:
 
 
 def test_a_character_without_rage_or_its_counter_is_refused() -> None:
-    wizard = srd_character(index=c17_index())
+    wizard = srd_character(index=c18_index())
     _refused(RefusalKind.INVALID_SELECTION, wizard, _rage())
     countless = _with_state(_barbarian(), usage_counters=())
     _refused(RefusalKind.MISSING_STATE, countless, _rage())

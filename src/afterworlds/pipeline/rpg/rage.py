@@ -25,14 +25,16 @@ turn. Elapsed time: only the GameMaster's attestation counts toward the cap;
 no round or turn is converted to seconds (``known_unknowns.md``, a round has
 no length this layer may read).
 
-Authority comes through one seam, :func:`terms`, reading C17 revision 2's
-typed facts: entry cost and uses, duration, early end, extension, longest
-duration and Strength Advantage. A binding without them refuses, so Rage is
-never entered on prose. Two clauses stay prose in C17 and are refused, never
-decided: entering while wearing Heavy armor (:data:`ENTRY_ARMOR_CLAUSE`), and
-the rest recovery, which is typed but has no rest operation to execute it. A
-binding that types the entry restriction (C18's ``effect_entry_restriction``)
-is read instead of the prose clause; no recorded binding does yet.
+Authority comes through one seam, :func:`terms`, reading the effective view's
+typed facts: C17's entry cost and uses, duration, early end, extension,
+longest duration and Strength Advantage, and C18's entry restriction
+(:class:`EffectEntryRestrictionFact`, schema 30). A binding without C17's
+facts refuses, so Rage is never entered on prose. The restriction is read as
+typed, never from prose: entry in armor of its category is refused before
+any use is spent. A source record without it predates C18, and entry there is
+refused on certification; an override cannot reach this reader, since
+:func:`.capability.certify_template` refuses a Rage record any override
+touched. Rest recovery is typed but has no rest operation to execute it.
 
 Everything else Rage changes is refused before any mutation by the readers
 that already refuse an unexecuted active effect (:func:`.mastery.other_effects`):
@@ -64,6 +66,7 @@ from afterworlds.ingestion.mechanical.representation import (
     ComponentReference,
     EarlyEnd,
     EffectEndsEarlyFact,
+    EffectEntryRestrictionFact,
     EffectExtensionFact,
     EffectExtensionMeans,
     EffectLastsFact,
@@ -102,7 +105,6 @@ from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnSubject
 
 __all__ = [
-    "ENTRY_ARMOR_CLAUSE",
     "PRIMAL_KNOWLEDGE",
     "RAGE",
     "CheckRage",
@@ -143,21 +145,6 @@ _OTHER_SELECTIONS = (
     "ready",
 )
 
-#: The one entry clause C17 revision 2 leaves as governing prose
-#: (``review-15d-m1/candidate-c17/README.md``): a reader refuses entry in
-#: Heavy armor on it rather than decide it, as ``missing_authority``.
-ENTRY_ARMOR_CLAUSE = (
-    "classes.barbarian.rage/rage: 'You can enter it as a Bonus Action if you "
-    "aren't wearing Heavy armor' (classes.md:236) is governing prose under "
-    "this binding"
-)
-_ENTRY_ARMOR = ArmorCategory.HEAVY
-#: C18's typed entry restriction (``EffectEntryRestrictionFact``, schema 30)
-#: on rage/rage, by its wire family: when a binding types it, entry is
-#: decided on its ``refused_while_wearing`` instead of refused on the prose.
-#: shortcut: matched by family name because schema 30 is not merged here;
-#: switch to isinstance when the C18 type lands on this line.
-_ENTRY_RESTRICTION = "effect_entry_restriction"
 #: The turn edge Rage's duration and each extension last to.
 _NEXT_TURN_END = TurnBoundary(
     until=RecurrenceBoundary.END_OF_TURN, turn=TurnWhich.NEXT, turn_of=TurnOwner.SUBJECT
@@ -181,8 +168,8 @@ class Terms:
     #: The longest duration, in seconds of attested game time.
     cap_seconds: int
     authorities: dict[str, str] = field(default_factory=dict)
-    #: The armor category entry is typed as refused in (C18), or ``None``:
-    #: the clause is prose under this binding (:data:`ENTRY_ARMOR_CLAUSE`).
+    #: The armor category entry is refused in (C18), or ``None`` when the
+    #: binding types no entry restriction.
     entry_refused_in: ArmorCategory | None = None
 
 
@@ -262,18 +249,11 @@ def terms(index: AuthorityIndex) -> Terms:
             f"{RAGE}'s longest duration is stated in {cap.span.unit.value}s, "
             "which have no stated length",
         )
-    restrictions = [
-        f for f in entry if getattr(type(f), "FAMILY", None) == _ENTRY_RESTRICTION
-    ]
-    refused_in = (
-        getattr(restrictions[0], "refused_while_wearing", None)
-        if len(restrictions) == 1
-        else None
-    )
-    if restrictions and not isinstance(refused_in, ArmorCategory):
+    restrictions = [f for f in entry if isinstance(f, EffectEntryRestrictionFact)]
+    if len(restrictions) > 1:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"{RAGE}'s typed entry restriction is not the one this runtime executes",
+            f"{RAGE} states two entry restrictions",
         )
     return Terms(
         entry_cost=cost.cost,
@@ -283,7 +263,9 @@ def terms(index: AuthorityIndex) -> Terms:
         extension=extension,
         cap_seconds=cap.span.amount * seconds,
         authorities={f"feature:{RAGE}": certify_template(index, RAGE)},
-        entry_refused_in=refused_in,
+        entry_refused_in=(
+            restrictions[0].refused_while_wearing if restrictions else None
+        ),
     )
 
 
@@ -540,18 +522,21 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
                 "the character's Rage is already active; it is extended on its "
                 "next turn",
             )
-        typed = found.entry_refused_in
-        armor = _armor(character, index, (typed or _ENTRY_ARMOR).value)
-        if armor is not None and typed is not None:
+        refused_in = found.entry_refused_in
+        if refused_in is None:
+            # A source record (overrides were refused in terms) that predates
+            # C18: classes.md:236's armor clause is untyped, so no entry.
+            raise _refuse(
+                RefusalKind.INCOMPATIBLE_CERTIFICATION,
+                f"{RAGE}/rage types no entry restriction under this binding "
+                "(C18, schema 30): entry is not certified on it",
+            )
+        armor = _armor(character, index, refused_in.value)
+        if armor is not None:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
                 f"the character wears {armor}, and {RAGE}/rage is not entered "
-                f"in {typed.value} armor",
-            )
-        if armor is not None:
-            raise _refuse(
-                RefusalKind.MISSING_AUTHORITY,
-                f"the character wears {armor}: {ENTRY_ARMOR_CLAUSE}",
+                f"in {refused_in.value} armor",
             )
         counter = _counter(state, found.uses.entitlement_key)
         assert counter.maximum is not None  # noqa: S101 — _counter checked
