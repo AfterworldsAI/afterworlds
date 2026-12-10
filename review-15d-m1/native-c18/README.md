@@ -35,7 +35,13 @@ The builder also checks:
 
 ## Remaining inputs (bind after C17 is recorded)
 
-These are the sentinel constants in `build_c18_preview.py`, all `"TO-BIND-AFTER-C17-RECORDING"`. Bind each one from the recording's own artifacts. **Never use the C17 preview's values.** For example, the preview file `c4a2c82f…`, oracle identity `b231e9d1…` and projection `e43087f2-…` are not the recorded ones.
+These were the sentinel constants in `build_c18_preview.py`, each `"TO-BIND-AFTER-C17-RECORDING"`, bound from the recording's own artifacts (commit `b1454de0`, `../recording-c17/recorded-followup.json`):
+- `BASE_SHA256` = `cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3`. This differs from the preview file `c4a2c82f…`.
+- `BASE_ORACLE_IDENTITY` = `b231e9d1…8d1d`, equal to the preview's, because the identity excludes acceptance evidence.
+- `BASE_PROJECTION` = `e43087f2-c27a-5508-83e5-9b1fd6081252`, which is `CERTIFIED_RELEASE[2]`.
+- `C18_SHA256`: bound after `derive_c18.py` runs on the merged head.
+
+Re-checked read-only before binding: recorded C17 differs from the approved preview only in `acceptance` (`batches`, `records`, `review_unit_records`). The classes anchor is `8656fa03…`, the proposal file is `b9e6a3ff…`, and the store pins are unchanged.
 
 | Constant | Value and source |
 | --- | --- |

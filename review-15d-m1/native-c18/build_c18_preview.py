@@ -156,11 +156,13 @@ PRIOR_LIFT_ID = "5d-lift-schema-28-to-29"
 # ---------------------------------------------------------------------------
 UNBOUND = "TO-BIND-AFTER-C17-RECORDING"
 #: SHA-256 of the committed ``oracles/srd-5-2-1-corpus-8781d4e0-a3b-c17.json``.
-BASE_SHA256 = UNBOUND
+#: Bound from ``../recording-c17/recorded-followup.json`` (commit b1454de0).
+BASE_SHA256 = "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3"  # noqa: E501  # pragma: allowlist secret
 #: ``oracle_identity`` of recorded C17 (the recording's own receipt).
-BASE_ORACLE_IDENTITY = UNBOUND
+#: Equal to the approved preview's: identity excludes acceptance evidence.
+BASE_ORACLE_IDENTITY = "b231e9d1962cdb82390cc3cdb454a7bf2918c0c8aef22f344efa7928dd5a8d1d"  # noqa: E501  # pragma: allowlist secret
 #: Recorded C17's projection UUID (``CERTIFIED_RELEASE[2]`` after recording).
-BASE_PROJECTION = UNBOUND
+BASE_PROJECTION = "e43087f2-c27a-5508-83e5-9b1fd6081252"
 #: SHA-256 of ``../candidate-c18/c18.json``, derived from recorded C17.
 C18_SHA256 = UNBOUND
 BOUND_AFTER_RECORDING = (
