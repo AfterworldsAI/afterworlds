@@ -3565,6 +3565,9 @@ class FactFamily(StrEnum):
     EFFECT_EXTENSION = "effect_extension"
     #: Schema 29, CRD Issue 15d C17. The longest an effect may be maintained.
     EFFECT_MAXIMUM_DURATION = "effect_maximum_duration"
+    #: Schema 30, CRD Issue 15d C18. Armor the subject cannot be wearing to
+    #: enter the effect a class feature is about.
+    EFFECT_ENTRY_RESTRICTION = "effect_entry_restriction"
 
 
 # ---------------------------------------------------------------------------
@@ -7528,6 +7531,30 @@ class EffectMaximumDurationFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class EffectEntryRestrictionFact:
+    """Schema 30 (CRD Issue 15d C18): the subject cannot enter the effect a
+    class feature is about while wearing armor of ``refused_while_wearing``.
+    Rage: *"You can enter it as a Bonus Action if you aren't wearing Heavy
+    armor."*
+
+    **Wearing, not donning.** This is a state checked once, at entry.
+    :class:`EarlyEnd`'s ``dons_armor`` is an event while the effect is active
+    (*"it ends early if you don Heavy armor"*). Neither implies the other, so
+    each is its own fact. **Why not** an :class:`Applicability` on the entry's
+    ``action_economy``: it would need a new kind and field on an accepted shape
+    and would say when the cost applies, not whether entry is allowed. **Why
+    not** :class:`ArmorTrainingPenaltyFact`: it is the penalty for armor worn
+    without training. That it sits beside the ``action_economy`` entry it
+    restricts, on a class feature, is relational and checked by the
+    representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_ENTRY_RESTRICTION
+
+    refused_while_wearing: ArmorCategory
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -8745,6 +8772,7 @@ MechanicalFact = (
     | EffectEndsEarlyFact
     | EffectExtensionFact
     | EffectMaximumDurationFact
+    | EffectEntryRestrictionFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -13885,6 +13913,21 @@ _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_29_FACT_CLASSES}
 )
 
+#: The one family schema 30 admitted (CRD Issue 15d C18), on the same terms.
+_SCHEMA_30_FACT_CLASSES: tuple[type[Any], ...] = (EffectEntryRestrictionFact,)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_30_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_30_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_30_FACT_CLASSES}
+)
+
 #: Every family must declare a builder and an invariant checker. A family added
 #: to the union with neither is a family nothing validates and nothing can
 #: reconstruct — a silent hole rather than a visible omission, which is exactly
@@ -14182,7 +14225,14 @@ assert (
 #: with them, :class:`EffectExtensionMeans`. No field on any accepted family
 #: and no component key, so every accepted fact key and provenance coordinate
 #: has the same canonical form under 28 and 29.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-29"
+#:
+#: Version ``30`` admits one fact family for Rage's entry (CRD Issue 15d C18):
+#: :class:`EffectEntryRestrictionFact`, armor the subject cannot be wearing to
+#: enter the effect. It reuses the accepted :class:`ArmorCategory`; no
+#: vocabulary, no field on any accepted family and no component key, so every
+#: accepted fact key and provenance coordinate has the same canonical form
+#: under 29 and 30.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-30"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -14858,6 +14908,11 @@ def _introductions() -> tuple[_Introduction, ...]:
             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_29)
             for member in members
         )
+    # Schema 30 adds one family and no vocabulary.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_30)
+        for family in _SCHEMA_30_FAMILIES
+    )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -15859,6 +15914,13 @@ _SCHEMA_29_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
     for member in members
 )
 
+SCHEMA_30 = "5d-representation-schema-30"
+
+#: The one family schema 30 admitted, CRD Issue 15d C18. No vocabulary.
+_SCHEMA_30_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_30_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -15948,6 +16010,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_27_FAMILIES, SCHEMA_27),
     (_SCHEMA_28_FAMILIES, SCHEMA_28),
     (_SCHEMA_29_FAMILIES, SCHEMA_29),
+    (_SCHEMA_30_FAMILIES, SCHEMA_30),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -16451,6 +16514,37 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_27,
             SCHEMA_28,
             SCHEMA_29,
+        }
+    ),
+    SCHEMA_30: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
         }
     ),
 }

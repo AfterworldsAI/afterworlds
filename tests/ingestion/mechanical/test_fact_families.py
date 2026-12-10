@@ -246,6 +246,7 @@ from tests.ingestion.mechanical.test_feature_effect_facts import (
     PRIMAL_STRENGTH,
     RAGE_CAP,
     RAGE_ENDS_EARLY,
+    RAGE_ENTRY,
     RAGE_EXTENSION,
     RAGE_LASTS,
     RAGE_USES,
@@ -811,6 +812,8 @@ EXEMPLARS.setdefault(FactFamily.FEATURE_USES, fact_from_payload(RAGE_USES))
 EXEMPLARS.setdefault(FactFamily.EFFECT_ENDS_EARLY, fact_from_payload(RAGE_ENDS_EARLY))
 EXEMPLARS.setdefault(FactFamily.EFFECT_EXTENSION, fact_from_payload(RAGE_EXTENSION))
 EXEMPLARS.setdefault(FactFamily.EFFECT_MAXIMUM_DURATION, fact_from_payload(RAGE_CAP))
+#: Schema 30 (CRD Issue 15d C18): Rage's entry restriction.
+EXEMPLARS.setdefault(FactFamily.EFFECT_ENTRY_RESTRICTION, fact_from_payload(RAGE_ENTRY))
 
 FAMILY_IDS = [f.value for f in EXEMPLARS]
 

@@ -42,6 +42,7 @@ from afterworlds.ingestion.mechanical.policy import (
 from afterworlds.ingestion.mechanical.representation import (
     PROVENANCE_REQUIRED_KINDS,
     RECORD_OWNED_REFERENCE,
+    ActionEconomyFact,
     AmmunitionKind,
     AmmunitionSupplyFact,
     CharacterAdvancementRowFact,
@@ -57,6 +58,7 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureSpeedFact,
     CreatureTypeFact,
     EffectEndsEarlyFact,
+    EffectEntryRestrictionFact,
     EffectExtensionFact,
     EffectLastsFact,
     EffectMaximumDurationFact,
@@ -1277,6 +1279,7 @@ _FEATURE_EFFECT_TYPES: tuple[type, ...] = (
     EffectEndsEarlyFact,
     EffectExtensionFact,
     EffectMaximumDurationFact,
+    EffectEntryRestrictionFact,
 )
 #: Families that qualify a duration, so sit beside an ``effect_lasts``.
 _DURATION_QUALIFIERS: tuple[type, ...] = (
@@ -1287,13 +1290,15 @@ _DURATION_QUALIFIERS: tuple[type, ...] = (
 
 
 def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
-    """Schema 29 (CRD Issue 15d C17): its six families sit only on a class
-    feature's component, each at most once there. A ``check_ability_option``
-    names a component of this release on a class feature record as the effect
-    it waits on; a ``feature_uses`` names a component of this release holding
-    its column's ``progression_entry`` rows; an early end, extension or
-    longest duration sits beside the ``effect_lasts`` it qualifies. Only
-    structurally admitted facts are read."""
+    """Schema 29 (CRD Issue 15d C17) and 30 (C18): their seven families sit
+    only on a class feature's component, each at most once there. A
+    ``check_ability_option`` names a component of this release on a class
+    feature record as the effect it waits on; a ``feature_uses`` names a
+    component of this release holding its column's ``progression_entry`` rows;
+    an early end, extension or longest duration sits beside the
+    ``effect_lasts`` it qualifies; an entry restriction sits beside the
+    ``action_economy`` entry it restricts. Only structurally admitted facts
+    are read."""
     kinds = {r.semantic_key: r.kind for r in draft.records}
     present = {(c.record_key, c.semantic_key) for c in draft.components}
     columns = {
@@ -1320,6 +1325,13 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
             if cls in _DURATION_QUALIFIERS and not lasts:
                 findings.append(
                     f"{where}: {family} sits beside the effect_lasts it qualifies"
+                )
+            if cls is EffectEntryRestrictionFact and not any(
+                type(f) is ActionEconomyFact for f in facts
+            ):
+                findings.append(
+                    f"{where}: {family} sits beside the action_economy entry it "
+                    "restricts"
                 )
             for fact in stated:
                 if not isinstance(fact, FeatureUsesFact):
