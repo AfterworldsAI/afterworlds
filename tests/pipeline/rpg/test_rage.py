@@ -578,6 +578,35 @@ def test_a_raging_characters_saves_read_rages_typed_advantage() -> None:
             "t",
         )
     assert caught.value.kind is RefusalKind.MISSING_STATE
+    # A failure that imposes a condition keeps the Rage held: applying one
+    # of its typed early-end conditions would record no end.
+    with pytest.raises(AdjudicationRefusal) as caught:
+        saves.prepare(
+            raging, AbilityScore.STRENGTH, 13, "t", frozenset({ConditionKind.PRONE})
+        )
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert RAGE in caught.value.detail
+
+
+def test_a_damaging_save_effect_on_a_raging_character_refuses_before_any_die() -> None:
+    """The consumer the save change opens: a creature's breath on a raging
+    character. Rage's Damage Resistance is prose, so the target's damage
+    preflight refuses before any die is rolled."""
+    from tests.pipeline.rpg.test_creature_effects import (
+        _breath,
+        _subjects,
+        _wyrmling,
+    )
+
+    dragon, raging = _wyrmling(), _barbarian(raging=True, elapsed=60)
+    dice = MagicMock()
+    with pytest.raises(AdjudicationRefusal) as caught:
+        D20RulesSystemAdapter().resolve_roll(
+            _breath(dragon, raging), raging, None, dice, False, _subjects(dragon)
+        )
+    dice.roll.assert_not_called()
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert RAGE in caught.value.detail
 
 
 def test_a_recorded_total_at_the_cap_is_not_read_as_raging() -> None:

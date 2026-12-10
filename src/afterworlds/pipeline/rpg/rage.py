@@ -40,7 +40,8 @@ attacks by or against the character (Rage Damage, Damage Resistance), damage
 it takes, and spells. So the attack and saving-throw extension means are
 unreachable, and enemy determination does not arise yet. The character's own
 saving throws are executed (:mod:`.saves`): Strength saves have the typed
-Advantage, as Strength checks do.
+Advantage, as Strength checks do; one whose failure imposes a condition
+still refuses.
 """
 
 from __future__ import annotations

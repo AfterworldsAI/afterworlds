@@ -412,8 +412,9 @@ _END_ENCOUNTER = {
 def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The GameMaster's own ``start_encounter`` (Initiative rolled on the
-    dice rails for the raging character and a goblin) and ``end_encounter``
+    """The GameMaster's own ``start_encounter`` (Initiative rolled through
+    the pass, on scripted dice, for the raging character and an in-memory
+    goblin) and ``end_encounter``
     proposals, on delivered Turns, cross one standing Rage: its instance,
     time and single spent use carry through, and a replayed start or end is
     refused without a die or a change."""

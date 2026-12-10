@@ -851,9 +851,9 @@ MANIFEST: dict[Operation, Capability] = {
             "and saving throws have Advantage and Primal Knowledge's skills "
             "may be checked with Strength at the player's choice. No die "
             "rolled. Not executed (refused before any effect): Rage Damage, "
-            "Damage Resistance, attacks by or against the character, spells, "
-            "the attack and saving-throw extension means, and rest recovery "
-            "of its uses"
+            "Damage Resistance, attacks by or against the character, a save "
+            "whose failure imposes a condition, spells, the attack and "
+            "saving-throw extension means, and rest recovery of its uses"
         ),
         fingerprint="6326ccfedc30dd99e280674ad2e3b4846380eff807134cbe005872e6ed078570",  # noqa: E501  # pragma: allowlist secret
     ),
