@@ -784,8 +784,91 @@ At recording no delivered code read the new facts; the creature reward (see "The
 
 The source review is `review-15d-m1/creature-xp-family/FAMILY.md`. The damage path itself has no lifecycle gate: it kills each held lifecycle creature by the generic monster death (the open Zombie and Troll priority findings; Death Burst is not executed either). Those are the damage family's open rows; the reward does not pay on them. All held templates stay open.
 
+## Barbarian 3 and the Skilled exchange (local, `crd-15d/primal-exchange`)
+
+These commits are local and sit on `eef8dcf9`. They are not in a PR, have not run in CI, and are not published.
+
+**Authority.** The Owner's ruling on #231 was relayed by the 9 December 2026 assignment; it is not the Owner's own message, and it was not recorded on #231 at the last check. It extends Owner Decision B: Primal Knowledge must give a Barbarian-list skill the character was not proficient in when it gained the feature.
+
+The ruling covers a character who already holds all six skills on the list (Animal Handling, Athletics, Intimidation, Nature, Perception, Survival). The player then makes a choice:
+
+1. Move one eligible list skill given by a Human's Skilled feat to Primal Knowledge.
+2. Choose a new skill under the freed Skilled selection, from that selection's own legal options.
+
+The other Skilled picks and their provenance are kept, and nothing is substituted without the player seeing it.
+
+**Skillful and Skilled are separate sources.** They are both Human traits (`character-origins.md`, Human):
+* *Skillful* (`character_origins.human/skillful`) gives one skill proficiency of the player's choice. It is the species' own grant, and it never moves.
+* *Versatile* (`character_origins.human/versatile`) gives an Origin feat. When that feat is Skilled (`FeatSelection` `feats.skilled` with source `human/versatile`), its picks are the "Skilled pick" the ruling means.
+
+So a Human whose list skill comes only from Skillful is not covered by the ruling. Its sheet gets the open refusal described below (`test_a_skillful_pick_is_held_like_any_source_and_never_moves`, `test_legacy_repair_refuses_moving_a_skillful_pick`).
+
+**What is offered.** `proficiency_legality.primal_exchanges` offers exchanges only when Primal Knowledge, judged as for any new pick, has no option left. Each exchange is one standing, non-Expertise `feats.skilled` skill grant whose selection (by `_acquisition`) is the Versatile Skilled feat.
+
+Each offer is checked by simulating it:
+* The pick is moved to Primal Knowledge. Under Decision B that Primal Knowledge pick must then be neither invented nor undated. This is the "freed by relinquishing that particular grant" check: a Soldier's Athletics also held through Skilled is not freed, so it is not offered (`test_a_skill_another_source_also_gives_is_not_freed_by_moving`).
+* The replacement options are the Skilled choice's own open options after the move. Each must be a skill (not a tool) the character does not hold after the move, and the final sheet must judge clean for both new grants.
+
+**The exchange itself.** `exchanged` applies it, and both level-up and legacy repair use it:
+* The moved grant is replaced in place by the new pick, under the same `feats.skilled` source and the same `choice_id`.
+* The cited `ChoiceRecord`'s selection is updated.
+* A `classes.barbarian.primal_knowledge` grant of the moved skill is added.
+* Every other grant, feat selection and choice is unchanged, checked against the exact grant order in `test_the_exchange_frees_the_moved_skill_and_keeps_the_rest`.
+
+The proposal names both lines ("… from Skilled moved to Primal Knowledge", "… chosen in its place").
+
+**Gaining Barbarian 3.** `REVIEWED_LEVELS` admits `("classes.barbarian", 3)` with Barbarian Subclass, Primal Knowledge, Rage and Weapon Mastery.
+
+This supersedes the earlier statements in "Player sheet repair and gaining a level" and its open rows: the five admitted cells, every subclass level being refused, and "subclass gain-level" being unstarted. For Barbarian 3 only, there are now six cells, and a subclass is recorded when the level is gained. Those lines are left as written to avoid conflicts with the integration branch's edits to this document.
+
+The subclass is an explicit player pick from `advancement.REVIEWED_SUBCLASSES`. Its only entry is Path of the Berserker with Frenzy, and Frenzy applies only while raging, so it never applies here. A subclass is offered only when its bound features at that level equal the reviewed set and no override touches them; otherwise the level is refused by name.
+
+The offer carries the subclass options and either the Primal Knowledge options (the ordinary path) or the exchanges. The view's `offers[*]`, the advance request (`subclass`, `primal_knowledge`, `exchange`) and the player's panel all take them, with every pick named by the key the offer gave.
+
+**Refusals and records.** Picks are judged before any die and before a player's roll request is stored (`picks_refusal`, then the revision gate's grant half on the gained state). Anything else is refused by name with no write (422):
+* a missing, extra or unknown pick;
+* an exchange on the ordinary path;
+* a trained skill chosen for Primal Knowledge;
+* a Skilled pick that is not offered, or whose replacement is not offered.
+
+A stale revision is refused with no write (409). An open `player_rolls` request keeps its picks and their reviewed lines, and refuses different ones.
+
+The `advanced` event records:
+* the picks and the recorded lines;
+* the before-images of `skill_proficiencies`, `choices` and `classes` (invariant 11).
+
+**The separate Rage benefit.** The Rage counter rises from 2 to 3 with the spent use kept. The Primal Knowledge Rage clause (Strength checks while raging) is read from the class level. A Barbarian's checks are still refused before any die by `CHECK_CONTRIBUTING_FEATURES`, which names Rage and then Primal Knowledge. Rage activation is not built, so that row stays open.
+
+**Proved on a real database** in `tests/services/dnd5e_state/test_primal_knowledge_exchange.py`:
+* the ordinary path through the sheet seam;
+* the exchange through the API seam (`read_sheet_view`, `run_sheet_advance`): previewed, then confirmed, then reloaded at the new revision with the moved skill, the new skill, the subclass and the Rage counter; the same request again is stale;
+* invalid selections writing nothing across both dice modes, both methods and confirm;
+* the `player_rolls` request keeping its picks;
+* **legacy repair (AC2):** a stored Barbarian 3 whose Primal Knowledge repeated a level 1 pick. Labelled and unlabelled Skilled picks are both covered: one request removes the repeat and makes the exchange, previewed then confirmed. An exchange without the removal is refused.
+
+`test_every_admitted_cell_gains_a_valid_sheet` now gains Barbarian 3 with the first offered picks.
+
+**Frontend.** `RpgSheetPanel` shows the subclass, Primal Knowledge and exchange pickers and the recorded lines before confirming, and shows the exchange in the grant repair form. `schema.ts` was edited by hand. `tsc`, Prettier and the new panel test were not run, because `npm ci` was denied in this session.
+
+**Open and interpreted.**
+* *Another way to exhaust the list (Owner ruling pending).* Some builds hold all six skills without a Human's Skilled pick: an Elf Soldier Ranger/Barbarian, a Skillful-only Human, or Skilled taken at a later Ability Score Improvement. How such a source is freed is not decided. Those sheets are refused before any write with `advancement.OPEN_PRIMAL_POLICY`, which names the open ruling (`test_a_list_exhausted_without_skilled_awaits_an_owner_ruling`). This is listed under "Surfaced for the Owner".
+* *"A NEW skill" (engineering reading; confirm).* The replacement must be a skill the character does not hold after the move. That excludes the moved skill and any Decision A overlap for the replacement, and it excludes tools, although Skilled may also pick tools.
+* *Subclass features by level (approximation).* A held subclass's features count as held at every level for the `_held` checks. No guard reads them differently today, and only Berserker is reviewed.
+* *Merge.* The integration branch `crd-15d/proficiency-legality` (`4a9015f0`, `df8175ff`) edits `proficiency_legality.py` and this document. That merge has not been done here.
+
 ## Surfaced for the Owner
 
+* **Primal Knowledge when every list skill is held without a Human's
+  Skilled pick (open; refused until ruled).** See "Barbarian 3 and the
+  Skilled exchange". The relayed ruling covers moving a Skilled pick from a
+  Human's Versatile feat. It does not cover a list exhausted by other
+  sources, such as class picks, a background, a Human's Skillful trait, an
+  Elf's Keen Senses, or Skilled taken at a later Ability Score Improvement.
+  Those level gains are refused with `OPEN_PRIMAL_POLICY`. Rule which
+  source, if any, the player may free, or confirm that Barbarian 3 is
+  unavailable to such a build. Also confirm the reading of "a NEW skill"
+  for the freed Skilled selection: a skill the character does not hold
+  after the move, and never a tool.
 * **Gaining a level (built on this branch).**
   The table is C14 (recorded) and the award is the GameMaster's operation
   (the earlier recommendation 2a); see "Gaining a level (C14, this

@@ -761,10 +761,19 @@ def test_every_admitted_cell_gains_a_valid_sheet(class_key: str, level: int) -> 
     if level in advancement.SPECIES_LEVEL_GRANTS[ELF]:
         before = as_orc(before)
     assert advancement.gain_refusal(index, before, class_key) is None
-    after = advancement.gained_state(index, before, class_key, FIXED)
-    assert [(c.class_record_key, c.level) for c in after.classes or ()] == [
-        (class_key, level)
-    ]
+    # Barbarian 3's subclass and Primal Knowledge skill: the first offered.
+    found = advancement.level_choices(index, before, class_key)
+    picks = advancement.LevelPicks()
+    if found is not None:
+        picks = advancement.LevelPicks(
+            subclass=found.subclasses[0],
+            primal_knowledge=proficiency_legality.grant_key(found.primal_options[0]),
+        )
+    after = advancement.gained_state(index, before, class_key, FIXED, picks=picks)
+    assert [
+        (c.class_record_key, c.level, c.subclass_record_key)
+        for c in after.classes or ()
+    ] == [(class_key, level, picks.subclass)]
     assert after.level_history == (class_key,) * level
     assert after.hit_point_dice == (
         HitPointDicePool(die=HIT_DIE[class_key], total=level, expended=0),
@@ -781,6 +790,9 @@ def test_every_admitted_cell_gains_a_valid_sheet(class_key: str, level: int) -> 
     assert validation.validate_character(index, after) == ()
     moved = {"classes", "level_history", "hit_point_gains", "hit_point_dice"}
     moved |= {"usage_counters"}
+    if picks.primal_knowledge is not None:
+        moved |= {"skill_proficiencies"}
+        assert (after.skill_proficiencies or ())[:-1] == before.skill_proficiencies
     assert after.model_dump(exclude=moved) == before.model_dump(exclude=moved)
 
 

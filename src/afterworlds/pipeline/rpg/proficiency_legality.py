@@ -101,6 +101,7 @@ from afterworlds.models.dnd5e_state import (
     SavingThrowGrant,
     SkillGrant,
     ToolGrant,
+    VocabularyChoice,
     WeaponProficiencyGrant,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
@@ -116,6 +117,8 @@ from afterworlds.services.dnd5e_state.validation import tool_variants
 
 __all__ = [
     "GRANT_FIELDS",
+    "PRIMAL_KNOWLEDGE",
+    "Exchange",
     "Finding",
     "Grant",
     "GrantReport",
@@ -124,12 +127,14 @@ __all__ = [
     "armor_training",
     "edited",
     "entry_grants",
+    "exchanged",
     "findings",
     "grant_failures",
     "grant_key",
     "open_choices",
     "overlap",
     "overlap_notes",
+    "primal_exchanges",
     "repaired",
     "report",
     "revision_failures",
@@ -1527,27 +1532,31 @@ def findings(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Finding
     return tuple(out)
 
 
+def _refuse(detail: str) -> InvalidStateError:
+    return InvalidStateError(
+        (StateFailure(FailureCode.INCONSISTENT, "proficiencies", detail),)
+    )
+
+
 def edited(
     index: AuthorityIndex,
     state: Dnd5eCharacterState,
     choose: tuple[str, ...],
     remove: tuple[str, ...],
+    exchange: tuple[str, str] | None = None,
 ) -> tuple[Dnd5eCharacterState, tuple[str, ...], tuple[str, ...]]:
-    """*state* with the player's named removals, then picks, applied; what
-    changed and the overlap warnings of the picks. Each key must name a
-    removable :func:`findings` grant or an :func:`open_choices` option of
-    *state* (picks are judged after the removals); anything else is refused
-    and nothing is applied."""
+    """*state* with the player's named removals, then *exchange* (a
+    :func:`primal_exchanges` move, by its grant's and replacement's keys),
+    then picks, applied; what changed and the overlap warnings of the picks.
+    Each key must name a removable :func:`findings` grant, an offered
+    exchange or an :func:`open_choices` option of *state* (each judged after
+    the steps before it); anything else is refused and nothing is applied."""
+    refuse = _refuse
 
-    def refuse(detail: str) -> InvalidStateError:
-        return InvalidStateError(
-            (StateFailure(FailureCode.INCONSISTENT, "proficiencies", detail),)
-        )
-
-    if not choose and not remove:
+    if not choose and not remove and exchange is None:
         return state, (), ()
     if len(set(choose)) != len(choose) or len(set(remove)) != len(remove):
-        raise refuse("a grant is named twice")
+        raise _refuse("a grant is named twice")
     changes: list[str] = []
     removable = {
         grant_key(f.grant): f.grant for f in findings(index, state) if f.removable
@@ -1562,6 +1571,9 @@ def edited(
         fields.setdefault(name, list(getattr(state, name) or ())).remove(grant)
         changes.append(f"{describe(grant)} from {where(grant.source)} removed")
     state = state.model_copy(update={k: tuple(v) for k, v in fields.items()})
+    if exchange is not None:
+        state, moved = exchanged(index, state, *exchange)
+        changes += moved
     offered: dict[str, tuple[OpenChoice, Option]] = {
         grant_key(o.grant): (c, o)
         for c in open_choices(index, state)
@@ -1593,3 +1605,196 @@ def edited(
             raise refuse(failure.detail)
     warnings = tuple(overlap(p, o) for p, o in result.overlaps if id(p) in mine)
     return state, tuple(changes), warnings
+
+
+# ---------------------------------------------------------------------------
+# Primal Knowledge when every skill on its list is held (Owner ruling)
+# ---------------------------------------------------------------------------
+
+#: The Owner's ruling for #231 (relayed by the 9 December 2026 assignment,
+#: under Decision B): when the character already holds every skill on the
+#: Barbarian list, the player may move one of them that a Human's Skilled
+#: feat gives to Primal Knowledge; that Skilled selection then chooses a new
+#: skill from its own legal options. Only a Skilled selection taken through
+#: the Human's Versatile trait qualifies. The Human's Skillful pick (the
+#: species' own choice, ``character_origins.human/skillful``) is not a
+#: Skilled pick and never moves. A list exhausted with no such pick awaits
+#: an Owner ruling (``advancement``) and is not decided here.
+_SKILLED = ("feats.skilled", "skilled")
+_VERSATILE = ("character_origins.human", "versatile")
+PRIMAL_KNOWLEDGE = GrantSource(record_key=_NEW_SKILL[0], component_key=_NEW_SKILL[1])
+
+
+@dataclass(frozen=True)
+class Exchange:
+    """A Skilled pick the player may move to Primal Knowledge, and the new
+    skills its freed selection may take in its place (each citing that
+    selection's choice, as the pick did)."""
+
+    grant: SkillGrant
+    replacements: tuple[SkillGrant, ...]
+
+
+def _moved(
+    state: Dnd5eCharacterState, grant: SkillGrant, replacement: SkillGrant | None
+) -> Dnd5eCharacterState:
+    """*state* with that recorded *grant*'s skill given to Primal Knowledge
+    and *replacement* recorded in its place (its choice record, when it cites
+    one, selecting the replacement instead); any other Primal Knowledge pick
+    dropped. Every other grant and choice is kept as it is."""
+    skills: list[SkillGrant] = []
+    for g in state.skill_proficiencies or ():
+        if g is grant:
+            skills += [replacement] if replacement is not None else []
+        elif (g.source.record_key, g.source.component_key) != _NEW_SKILL[:2]:
+            skills.append(g)
+    skills.append(
+        SkillGrant(skill=grant.skill, expertise=False, source=PRIMAL_KNOWLEDGE)
+    )
+    choices = state.choices
+    if grant.source.choice_id is not None:
+        old = VocabularyChoice(vocabulary="skill", value=grant.skill.value)
+        new = (
+            []
+            if replacement is None
+            else [VocabularyChoice(vocabulary="skill", value=replacement.skill.value)]
+        )
+        choices = tuple(
+            (
+                c.model_copy(
+                    update={
+                        "selected": (
+                            *c.selected[: c.selected.index(old)],
+                            *new,
+                            *c.selected[c.selected.index(old) + 1 :],
+                        )
+                    }
+                )
+                if c.choice_id == grant.source.choice_id and old in c.selected
+                else c
+            )
+            for c in state.choices or ()
+        )
+    return state.model_copy(
+        update={"skill_proficiencies": tuple(skills), "choices": choices}
+    )
+
+
+def _wrong(index: AuthorityIndex, state: Dnd5eCharacterState) -> set[int]:
+    found = report(index, state)
+    return {id(g) for g, _ in (*found.invented, *found.undated)}
+
+
+def primal_exchanges(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[Exchange, ...]:
+    """The moves the Owner's ruling offers, when Primal Knowledge's choice
+    is open and its list offers no skill the character lacks: each standing
+    Skilled pick of a Human's Versatile selection whose move leaves Primal
+    Knowledge's pick legal under Decision B (so no other source gives that
+    skill: relinquishing this grant must free it), with each skill the
+    character does not hold that the freed selection may then take. A
+    refused Primal Knowledge pick is judged as removed; the player names it
+    for removal in the same request (:func:`edited`)."""
+    if not stated(index, state):
+        return ()
+    primal = next(
+        (c for c in open_choices(index, state) if c.source == PRIMAL_KNOWLEDGE), None
+    )
+    if primal is None or primal.options:
+        return ()
+    refused = _wrong(index, state)
+    feats = state.feats or ()
+    out = []
+    for grant in state.skill_proficiencies or ():
+        if (
+            (grant.source.record_key, grant.source.component_key) != _SKILLED
+            or grant.expertise
+            or id(grant) in refused
+        ):
+            continue
+        at = _acquisition(state, grant.source)
+        selection = feats[at] if at is not None and at < len(feats) else None
+        if selection is None or (
+            selection.feat_record_key,
+            selection.source.record_key,
+            selection.source.component_key,
+        ) != (_SKILLED[0], *_VERSATILE):
+            continue
+        moved = _moved(state, grant, None)
+        after = report(index, moved)
+        wrong = {id(g) for g, _ in (*after.invented, *after.undated)}
+        if any(id(g) in wrong for g in after.picks.get(_NEW_SKILL, [])):
+            continue
+        held = {
+            g.skill
+            for g in [*_recorded(moved), *after.missing]
+            if isinstance(g, SkillGrant) and id(g) not in wrong
+        }
+        freed = next(
+            (
+                c
+                for c in open_choices(index, moved)
+                if (c.source.record_key, c.source.component_key, c.kind)
+                == (*_SKILLED, "skill")
+            ),
+            None,
+        )
+        replacements = []
+        for option in freed.options if freed is not None else ():
+            if not isinstance(option.grant, SkillGrant) or option.grant.skill in held:
+                continue
+            pick = option.grant.model_copy(update={"source": grant.source})
+            final = _moved(state, grant, pick)
+            wrong = _wrong(index, final)
+            if not any(
+                id(g) in wrong
+                for g in final.skill_proficiencies or ()
+                if g is pick or g.source == PRIMAL_KNOWLEDGE
+            ):
+                replacements.append(pick)
+        if replacements:
+            out.append(Exchange(grant, tuple(replacements)))
+    return tuple(out)
+
+
+def exchanged(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    relinquish: str,
+    replacement: str,
+) -> tuple[Dnd5eCharacterState, tuple[str, ...]]:
+    """*state* with an offered :func:`primal_exchanges` move made: the
+    Skilled pick keyed *relinquish* given to Primal Knowledge, and the new
+    skill keyed *replacement* chosen for its selection; and what changed.
+    Refused, with nothing applied, for a move or replacement not offered,
+    and beside a Primal Knowledge pick still recorded."""
+    if any(
+        (g.source.record_key, g.source.component_key) == _NEW_SKILL[:2]
+        for g in state.skill_proficiencies or ()
+    ):
+        raise _refuse(
+            f"{where(PRIMAL_KNOWLEDGE)} already records a skill; name it for "
+            "removal in the same request to move another skill to it"
+        )
+    offer = next(
+        (e for e in primal_exchanges(index, state) if grant_key(e.grant) == relinquish),
+        None,
+    )
+    if offer is None:
+        raise _refuse(
+            "the skill named to move to Primal Knowledge is not one this sheet may "
+            "move: only a Barbarian skill a Human's Skilled feat alone gives, when "
+            "the character holds every Barbarian skill"
+        )
+    pick = next((r for r in offer.replacements if grant_key(r) == replacement), None)
+    if pick is None:
+        raise _refuse(
+            f"the skill named for {where(offer.grant.source)} is not a new skill "
+            "it may take"
+        )
+    return _moved(state, offer.grant, pick), (
+        f"{describe(offer.grant)} from {where(offer.grant.source)} moved to "
+        f"{where(PRIMAL_KNOWLEDGE)}",
+        f"{describe(pick)} from {where(pick.source)} chosen in its place",
+    )

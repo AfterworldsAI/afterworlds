@@ -29,6 +29,11 @@ export type RpgSheetEvidence = Omit<
   components["schemas"]["RpgHitPointEvidenceDTO"],
   "schema_version"
 >;
+// The Owner's Primal Knowledge exchange: a Skilled pick and its new skill.
+export type RpgExchange = Omit<
+  components["schemas"]["RpgExchangeRequestDTO"],
+  "schema_version"
+>;
 export type VisibleState =
   | components["schemas"]["RpgVisibleState"]
   | components["schemas"]["BranchingVisibleState"]
@@ -312,6 +317,8 @@ export const api = {
       hit_point_evidence: RpgSheetEvidence[] | null;
       choose?: string[];
       remove?: string[];
+      // An exchange the view offered (grant_exchanges), by its keys.
+      exchange?: RpgExchange;
       confirm: boolean;
     },
   ) =>
@@ -333,6 +340,11 @@ export const api = {
       roll?: number;
       // The kinds of weapon an offer's Weapon Mastery asks for.
       weapon_mastery?: string[];
+      // The subclass and Primal Knowledge skill an offer asks for; or, when
+      // it offers exchanges instead, one of them.
+      subclass?: string;
+      primal_knowledge?: string;
+      exchange?: RpgExchange;
     },
   ) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/advance`, {
