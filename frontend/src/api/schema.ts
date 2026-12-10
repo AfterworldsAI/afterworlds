@@ -3012,6 +3012,17 @@ export interface components {
             relinquish?: string | null;
             /** Replacement */
             replacement?: string | null;
+            /** Chain */
+            chain?: string[];
+            /** Specialize */
+            specialize?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo: boolean;
             /** Grants */
             grants?: string[];
             /**
@@ -3023,12 +3034,16 @@ export interface components {
         };
         /**
          * RpgExchangeRequestDTO
-         * @description One offered exchange: the Skilled pick moved to Primal Knowledge and
-         *     the new skill chosen for its selection, by the keys offered.
+         * @description One offered chain, by the keys offered: the pick moved to Primal
+         *     Knowledge (``relinquish``), each pick moved into the choice the one
+         *     before it leaves (``chain``, in order; empty for a single move), and the
+         *     new skill the last one's choice takes (``replacement``).
          */
         RpgExchangeRequestDTO: {
             /** Relinquish */
             relinquish: string;
+            /** Chain */
+            chain?: string[];
             /** Replacement */
             replacement: string;
             /**
@@ -3060,15 +3075,24 @@ export interface components {
         };
         /**
          * RpgGrantExchangeDTO
-         * @description A Skilled pick (``key``) that may move to Primal Knowledge when the
-         *     character holds every skill it offers (Owner ruling), and the new skills
-         *     its Skilled selection may take in its place.
+         * @description An earlier choice's skill pick (``key``) that may move in the Owner's
+         *     exchange when the character holds every skill Primal Knowledge offers:
+         *     to Primal Knowledge itself (``first``), or into the choice another
+         *     offered pick leaves (that pick's ``then`` lists it). The choice it
+         *     leaves (``choice``) then takes one of ``replacements`` (new skills) or
+         *     one of the picks keyed in ``then``; a chain changes each choice once.
          */
         RpgGrantExchangeDTO: {
             /** Key */
             key: string;
             /** Label */
             label: string;
+            /** Choice */
+            choice: string;
+            /** First */
+            first: boolean;
+            /** Then */
+            then: string[];
             /** Replacements */
             replacements: components["schemas"]["RpgGrantOptionDTO"][];
             /**
@@ -3196,6 +3220,17 @@ export interface components {
             relinquish?: string | null;
             /** Replacement */
             replacement?: string | null;
+            /** Chain */
+            chain?: string[];
+            /** Specialize */
+            specialize?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo: boolean;
             /** Grants */
             grants?: string[];
             /**
@@ -3237,6 +3272,13 @@ export interface components {
             primal_knowledge_options?: components["schemas"]["RpgGrantOptionDTO"][];
             /** Primal Knowledge Exchanges */
             primal_knowledge_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
+            /**
+             * Primal Knowledge Fallback
+             * @default false
+             */
+            primal_knowledge_fallback: boolean;
+            /** Primal Knowledge Specialize */
+            primal_knowledge_specialize?: components["schemas"]["RpgSpecializationOptionDTO"][];
             /**
              * Schema Version
              * @default 1
@@ -3438,6 +3480,7 @@ export interface components {
             /** Primal Knowledge */
             primal_knowledge?: string | null;
             exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
+            specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /**
              * Schema Version
              * @default 1
@@ -3512,6 +3555,7 @@ export interface components {
             /** Remove */
             remove?: string[];
             exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
+            specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /** Confirm */
             confirm: boolean;
             /**
@@ -3564,6 +3608,12 @@ export interface components {
             grant_overlaps?: string[];
             /** Grant Exchanges */
             grant_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
+            /** Grant Specialize */
+            grant_specialize?: components["schemas"]["RpgSpecializationOptionDTO"][] | null;
+            /** Grant Fallback Blocked */
+            grant_fallback_blocked?: string | null;
+            /** Grant Specializations */
+            grant_specializations?: string[];
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
@@ -3584,6 +3634,46 @@ export interface components {
             offers?: components["schemas"]["RpgLevelOfferDTO"][];
             die_request?: components["schemas"]["RpgDieRequestDTO"] | null;
             level_gain?: components["schemas"]["RpgLevelGainDTO"] | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSpecializationOptionDTO
+         * @description A narrower domain offered for Primal Knowledge (Owner ruling C): sent
+         *     back, as offered, as a request's ``specialization``.
+         */
+        RpgSpecializationOptionDTO: {
+            /** Skill */
+            skill: string;
+            /** Domain */
+            domain: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSpecializationRequestDTO
+         * @description Primal Knowledge with no new skill and no exchange (Owner ruling C):
+         *     one offered ``skill`` and ``domain``, or ``forgo``. It changes no number:
+         *     the GameMaster grants its deeper knowledge in play.
+         */
+        RpgSpecializationRequestDTO: {
+            /** Skill */
+            skill?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo: boolean;
             /**
              * Schema Version
              * @default 1

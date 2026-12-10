@@ -69,6 +69,8 @@ class AdjudicationPassResult(BaseModel):
     #: (``services.rpg_sheet.ExperienceAward``), in a Turn that resolved no
     #: roll. The orchestrator writes it with the delivery, once per Turn.
     experience_award: Any = None
+    #: CRD Issue 15d: the depth of a Primal Knowledge specialty recall.
+    specialty_recall: str | None = None
 
     provider: str | None = None
     model_identifier: str | None = None

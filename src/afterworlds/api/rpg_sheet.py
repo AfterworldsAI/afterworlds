@@ -14,6 +14,7 @@ or another account's scope is refused before a sheet is read or written.
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -33,10 +34,12 @@ from afterworlds.api.dto import (
     RpgSheetRepairProposalDTO,
     RpgSheetRepairRequest,
     RpgSheetViewDTO,
+    RpgSpecializationOptionDTO,
+    RpgSpecializationRequestDTO,
 )
 from afterworlds.api.errors import ApiErrorCode, ApiErrorResponse
 from afterworlds.api.rpg_setup import now, require_rpg_story
-from afterworlds.models.dnd5e_state import HitPointGain
+from afterworlds.models.dnd5e_state import HitPointGain, SkillSpecialization
 from afterworlds.pipeline.rpg import advancement
 from afterworlds.pipeline.rpg import proficiency_legality as pl
 from afterworlds.pipeline.rpg.dice import DiceService, SystemRandomDiceService
@@ -94,8 +97,36 @@ def _exchange(e: pl.Exchange) -> RpgGrantExchangeDTO:
     return RpgGrantExchangeDTO(
         key=pl.grant_key(e.grant),
         label=f"{pl.describe(e.grant)} from {pl.where(e.grant.source)}",
-        replacements=[_option(r) for r in e.replacements],
+        choice=e.choice,
+        first=e.first,
+        then=list(e.then),
+        # Each names the choice it fills, so the player sees which one changes.
+        replacements=[
+            RpgGrantOptionDTO(
+                key=pl.grant_key(r),
+                label=f"{pl.describe(r)} for {pl.where(r.source)}",
+            )
+            for r in e.replacements
+        ],
     )
+
+
+def _picks(body: RpgSpecializationRequestDTO | None) -> advancement.LevelPicks:
+    if body is None:
+        return advancement.LevelPicks()
+    return advancement.LevelPicks(
+        specialize=body.skill, domain=body.domain, forgo=body.forgo
+    )
+
+
+def _domains(
+    offered: tuple[SkillSpecialization, ...],
+) -> list[RpgSpecializationOptionDTO]:
+    return [
+        RpgSpecializationOptionDTO(skill=s.skill.value, domain=s.domain)
+        for s in offered
+        if s.skill is not None and s.domain is not None
+    ]
 
 
 def _offer(o: rpg_sheet.LevelOffer) -> RpgLevelOfferDTO:
@@ -104,6 +135,7 @@ def _offer(o: rpg_sheet.LevelOffer) -> RpgLevelOfferDTO:
         "primal_knowledge_exchanges": [
             _exchange(e) for e in o.primal_knowledge_exchanges
         ],
+        "primal_knowledge_specialize": _domains(o.primal_knowledge_specialize),
     }
     return RpgLevelOfferDTO.model_validate(fields)
 
@@ -157,6 +189,13 @@ def _view(
         ],
         grant_overlaps=list(review.overlaps),
         grant_exchanges=[_exchange(e) for e in review.exchanges],
+        grant_specialize=(
+            None if review.specialize is None else _domains(review.specialize)
+        ),
+        grant_fallback_blocked=review.fallback_blocked,
+        grant_specializations=[
+            pl.describe_specialization(s) for s in state.skill_specializations or ()
+        ],
         asks=[RpgHitPointAskDTO(**vars(a)) for a in review.asks],
         proposal=(
             None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))
@@ -207,6 +246,11 @@ def run_sheet_repair(
                     for e in body.hit_point_evidence
                 )
             )
+            specialization = (
+                None
+                if body.specialization is None
+                else _picks(body.specialization).specialization()
+            )
         except ValidationError as exc:
             raise ApiErrorResponse(
                 422,
@@ -227,8 +271,13 @@ def run_sheet_repair(
                 exchange=(
                     None
                     if body.exchange is None
-                    else (body.exchange.relinquish, body.exchange.replacement)
+                    else (
+                        body.exchange.relinquish,
+                        *body.exchange.chain,
+                        body.exchange.replacement,
+                    )
                 ),
+                specialization=specialization,
             )
             review = rpg_sheet.review(session, story_id, now=now())
         except StateServiceError as exc:
@@ -277,11 +326,13 @@ def run_sheet_advance(
                 now=now(),
                 roll=body.roll,
                 weapon_mastery=tuple(body.weapon_mastery),
-                picks=advancement.LevelPicks(
+                picks=replace(
+                    _picks(body.specialization),
                     subclass=body.subclass,
                     primal_knowledge=body.primal_knowledge,
                     relinquish=body.exchange.relinquish if body.exchange else None,
                     replacement=body.exchange.replacement if body.exchange else None,
+                    chain=tuple(body.exchange.chain) if body.exchange else (),
                 ),
             )
             review = rpg_sheet.review(session, story_id, now=now())

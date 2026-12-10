@@ -77,6 +77,7 @@ from afterworlds.models.dnd5e_state import (
     HitPointGain,
     RecordChoice,
     SkillGrant,
+    SkillSpecialization,
     UsageCounter,
 )
 from afterworlds.pipeline.rpg import grants, proficiency_legality
@@ -90,7 +91,6 @@ from afterworlds.services.dnd5e_state.validation import KNOWN_COUNT_ENTITLEMENTS
 __all__ = [
     "ALTERNATIVE_BASE_AC",
     "LEVEL_ADVANCEMENT",
-    "OPEN_PRIMAL_POLICY",
     "REVIEWED_LEVELS",
     "REVIEWED_SUBCLASSES",
     "SPECIES_LEVEL_GRANTS",
@@ -585,18 +585,6 @@ def mastery_refusal(choice: MasteryChoice | None, picks: tuple[str, ...]) -> str
     return None
 
 
-#: Why a level bringing Primal Knowledge cannot be gained when the character
-#: already holds every skill it offers and no Skilled pick may move to it.
-OPEN_PRIMAL_POLICY = (
-    "Primal Knowledge gives a skill from the Barbarian list that this "
-    "character is not yet proficient in, and it already holds every one. The "
-    "Owner has ruled only for a Human whose Skilled feat gives one of them, "
-    "which may move to Primal Knowledge; this sheet has no such pick, and how "
-    "a skill from another source is freed awaits an Owner ruling, so this "
-    "level cannot be gained yet."
-)
-
-
 @dataclass(frozen=True)
 class LevelChoices:
     """What the next level in a class has the player choose besides Weapon
@@ -608,8 +596,16 @@ class LevelChoices:
     primal_knowledge: bool = False
     #: Its skills the character is not proficient in (Owner Decision B).
     primal_options: tuple[SkillGrant, ...] = ()
-    #: With none, the Skilled picks that may move to it (Owner ruling).
+    #: With none, the earlier choices' picks that may move to it (Owner ruling).
     exchanges: tuple[proficiency_legality.Exchange, ...] = ()
+    #: With neither, the narrower domains of proficient skills offered (Owner
+    #: ruling C); forgoing the choice is offered beside them.
+    specialize: tuple[SkillSpecialization, ...] = ()
+
+    @property
+    def fallback(self) -> bool:
+        """Primal Knowledge has no new skill and no exchange to give."""
+        return self.primal_knowledge and not self.primal_options and not self.exchanges
 
 
 @dataclass(frozen=True)
@@ -620,10 +616,28 @@ class LevelPicks:
     subclass: str | None = None
     #: One of ``primal_options``.
     primal_knowledge: str | None = None
-    #: An exchange: the Skilled pick moved to Primal Knowledge, and the new
-    #: skill its selection takes instead.
+    #: An exchange: the earlier choice's pick moved to Primal Knowledge, each
+    #: pick of ``chain`` moved into the choice the one before it leaves, and
+    #: the new skill the last one's choice takes instead.
     relinquish: str | None = None
     replacement: str | None = None
+    chain: tuple[str, ...] = ()
+    #: The fallback (``LevelChoices.fallback``): one offered domain (its
+    #: skill's value and its text), or ``forgo``.
+    specialize: str | None = None
+    domain: str | None = None
+    forgo: bool = False
+
+    def specialization(self) -> SkillSpecialization:
+        """The fallback answer as recorded; raises pydantic's
+        ``ValidationError`` for a skill or domain the record refuses."""
+        return SkillSpecialization.model_validate(
+            {
+                "source": proficiency_legality.PRIMAL_KNOWLEDGE,
+                "skill": None if self.forgo else self.specialize,
+                "domain": None if self.forgo else self.domain,
+            }
+        )
 
 
 def _raised(state: Dnd5eCharacterState, class_key: str) -> Dnd5eCharacterState:
@@ -654,8 +668,10 @@ def _level_choices(
     """The subclass and Primal Knowledge picks class level *level* of
     *class_key* takes, why it cannot be taken here, or ``None`` when it
     takes neither. Primal Knowledge offers the skills the character lacks
-    (Decision B); with none, the Owner's exchange of a Human's Skilled pick;
-    with neither, the level waits for an Owner ruling."""
+    (Decision B); with none, the Owner's exchange of an earlier choice's
+    pick; with neither, an offered domain or forgoing the choice (ruling C),
+    unless the sheet's evidence is incomplete
+    (``proficiency_legality.unplaced_refusal``)."""
     stated = {
         e.entitlement_key for e in index.progression(class_key) if e.level == level
     }
@@ -686,9 +702,11 @@ def _level_choices(
     if not takes_primal:
         return LevelChoices(subclasses=tuple(subclasses))
     primal = proficiency_legality.PRIMAL_KNOWLEDGE
-    if any(g.source == primal for g in state.skill_proficiencies or ()):
+    if any(g.source == primal for g in state.skill_proficiencies or ()) or any(
+        s.source == primal for s in state.skill_specializations or ()
+    ):
         return (
-            "This sheet already records a skill for Primal Knowledge, which it "
+            "This sheet already records a choice for Primal Knowledge, which it "
             "has not gained yet; repair the sheet before gaining this level."
         )
     raised = _raised(state, class_key)
@@ -707,9 +725,14 @@ def _level_choices(
         )
     options = tuple(o.grant for o in choice.options if isinstance(o.grant, SkillGrant))
     exchanges = () if options else proficiency_legality.primal_exchanges(index, raised)
+    fallback: tuple[SkillSpecialization, ...] = ()
     if not options and not exchanges:
-        return OPEN_PRIMAL_POLICY
-    return LevelChoices(tuple(subclasses), True, options, exchanges)
+        # Missing evidence is not "no path": ruling C waits for it.
+        unplaced = proficiency_legality.primal_unplaced(index, raised)
+        if unplaced:
+            return proficiency_legality.unplaced_refusal(unplaced)
+        fallback = proficiency_legality.primal_fallback(index, raised)
+    return LevelChoices(tuple(subclasses), True, options, exchanges, fallback)
 
 
 def level_choices(
@@ -732,7 +755,10 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
     """Why *picks* is not what *found* takes, as a player-facing sentence;
     ``None`` when it is."""
     key = proficiency_legality.grant_key
-    skill_picks = (picks.primal_knowledge, picks.relinquish, picks.replacement)
+    exchange = picks.relinquish is not None or picks.replacement is not None
+    exchange = exchange or bool(picks.chain)
+    skill_picks = (picks.primal_knowledge, exchange or None)
+    fallback_picks = (picks.specialize, picks.domain, picks.forgo or None)
     if found is None:
         if picks != LevelPicks():
             return "This level takes no subclass or Primal Knowledge choice."
@@ -743,14 +769,22 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
     if not found.subclasses and picks.subclass is not None:
         return "This level takes no subclass choice."
     if not found.primal_knowledge:
-        if skill_picks != (None, None, None):
+        if skill_picks + fallback_picks != (None,) * 5:
             return "This level takes no Primal Knowledge choice."
         return None
+    if found.fallback:
+        return _fallback_refusal(found, picks, skill_picks)
+    if fallback_picks != (None, None, None):
+        return (
+            "Primal Knowledge has a new skill to give, or an earlier choice's "
+            "skill to move to it, so it takes no specialization and cannot be "
+            "forgone."
+        )
     if found.primal_options:
-        if picks.relinquish is not None or picks.replacement is not None:
+        if exchange:
             return (
                 "Primal Knowledge offers a skill this character is not "
-                "proficient in yet, so no Skilled pick moves to it."
+                "proficient in yet, so no earlier choice's skill moves to it."
             )
         if picks.primal_knowledge not in {key(g) for g in found.primal_options}:
             return "Choose one of the skills offered for Primal Knowledge."
@@ -758,13 +792,39 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
     if picks.primal_knowledge is not None:
         return (
             "This character holds every skill Primal Knowledge offers: choose "
-            "a Skilled pick to move to it, and a new skill for that Skilled feat."
+            "an earlier choice's skill to move to it, and a new skill for that "
+            "choice."
         )
-    offer = next((e for e in found.exchanges if key(e.grant) == picks.relinquish), None)
-    if offer is None:
-        return "Choose one of the Skilled picks offered to move to Primal Knowledge."
-    if picks.replacement not in {key(r) for r in offer.replacements}:
-        return "Choose one of the new skills offered for that Skilled feat."
+    return proficiency_legality.exchange_refusal(
+        found.exchanges, picks.relinquish, picks.chain, picks.replacement
+    )
+
+
+def _fallback_refusal(
+    found: LevelChoices, picks: LevelPicks, skill_picks: tuple[object, ...]
+) -> str | None:
+    """Owner ruling C: with no new skill and no exchange, the player accepts
+    one of the narrower domains offered, or explicitly forgoes the choice;
+    either completes the level. Nothing is chosen for the player."""
+    if skill_picks != (None, None):
+        return (
+            "This character holds every skill Primal Knowledge offers and no "
+            "earlier choice's skill can move to it: choose one of the narrower "
+            "domains offered, or forgo the choice."
+        )
+    if picks.forgo:
+        if picks.specialize is not None or picks.domain is not None:
+            return "Either choose a domain for Primal Knowledge or forgo it, not both."
+        return None
+    if picks.specialize is None and picks.domain is None:
+        return (
+            "Primal Knowledge has no new skill to give: choose one of the "
+            "narrower domains offered, or forgo the choice."
+        )
+    if (picks.specialize, picks.domain) not in {
+        (s.skill.value if s.skill else None, s.domain) for s in found.specialize
+    }:
+        return "Choose one of the domains offered for Primal Knowledge."
     return None
 
 
@@ -917,7 +977,12 @@ def gained(
         )
     elif picks.relinquish is not None and picks.replacement is not None:
         result, moved = proficiency_legality.exchanged(
-            index, result, picks.relinquish, picks.replacement
+            index, result, picks.relinquish, picks.replacement, picks.chain
         )
         told += moved
+    elif found is not None and found.fallback:
+        result, made = proficiency_legality.specialized(
+            index, result, picks.specialization()
+        )
+        told.append(made)
     return result, tuple(told)

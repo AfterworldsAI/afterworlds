@@ -29,9 +29,15 @@ export type RpgSheetEvidence = Omit<
   components["schemas"]["RpgHitPointEvidenceDTO"],
   "schema_version"
 >;
-// The Owner's Primal Knowledge exchange: a Skilled pick and its new skill.
+// The Owner's Primal Knowledge exchange: the earlier choice's skill pick moved
+// to it, any picks moved after it (chain), and the last choice's new skill.
 export type RpgExchange = Omit<
   components["schemas"]["RpgExchangeRequestDTO"],
+  "schema_version"
+>;
+// Owner ruling C: one of the narrower domains offered, or forgoing.
+export type RpgSpecialization = Omit<
+  components["schemas"]["RpgSpecializationRequestDTO"],
   "schema_version"
 >;
 export type VisibleState =
@@ -319,6 +325,8 @@ export const api = {
       remove?: string[];
       // An exchange the view offered (grant_exchanges), by its keys.
       exchange?: RpgExchange;
+      // A domain or forgoing (grant_specialize).
+      specialization?: RpgSpecialization;
       confirm: boolean;
     },
   ) =>
@@ -345,6 +353,8 @@ export const api = {
       subclass?: string;
       primal_knowledge?: string;
       exchange?: RpgExchange;
+      // With neither offered (primal_knowledge_fallback): a domain or forgoing.
+      specialization?: RpgSpecialization;
     },
   ) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/advance`, {
