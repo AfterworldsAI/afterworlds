@@ -1,0 +1,169 @@
+{
+ "claims_added_on_span": {
+  "classes.barbarian.primal_knowledge/primal_knowledge": "343b1755-b6bb-50a7-a59f-a6720c669ab9",
+  "classes.barbarian.rage/duration": "349ffdd0-7301-599a-be11-a4dad95b9405",
+  "classes.barbarian.rage/rage": "b95bbb21-8027-5a7f-852b-7117cfb317ab",
+  "classes.barbarian.rage/strength_advantage": "ceaf529d-e224-570d-a568-1aba1a0c6ecd"
+ },
+ "classes_md_sha256": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "classes.barbarian.primal_knowledge/primal_knowledge",
+  "classes.barbarian.rage/duration",
+  "classes.barbarian.rage/rage",
+  "classes.barbarian.rage/strength_advantage"
+ ],
+ "every_other_fact_unchanged": true,
+ "expected_rules_added": 4,
+ "facts_added_equal_the_printed_sentences": {
+  "classes.barbarian.primal_knowledge/primal_knowledge": [
+   {
+    "ability": "strength",
+    "family": "check_ability_option",
+    "skills": [
+     "acrobatics",
+     "intimidation",
+     "perception",
+     "stealth",
+     "survival"
+    ],
+    "while_active": {
+     "component_key": "rage",
+     "record_key": "classes.barbarian.rage"
+    }
+   }
+  ],
+  "classes.barbarian.rage/duration": [
+   {
+    "duration": {
+     "turn": "next",
+     "turn_of": "subject",
+     "until": "end_of_turn"
+    },
+    "family": "effect_lasts"
+   }
+  ],
+  "classes.barbarian.rage/rage": [
+   {
+    "cost": "bonus_action",
+    "family": "action_economy"
+   }
+  ],
+  "classes.barbarian.rage/strength_advantage": [
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "ability_check"
+    },
+    "state": "advantage"
+   },
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "saving_throw"
+    },
+    "state": "advantage"
+   }
+  ]
+ },
+ "handling_changes": {
+  "classes.barbarian.rage/duration": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.barbarian.rage/rage": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.barbarian.rage/strength_advantage": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-28-to-29",
+ "obligations_changed": [
+  "classes.barbarian.primal_knowledge",
+  "classes.barbarian.rage"
+ ],
+ "other_batches_identical_in_order": 23,
+ "preview_sha256": "f221c29a86da5d3bfb007d5b9292cb9c580a364ef70e86efec201d9fdc6976ed",
+ "provenance_before_after": [
+  52376,
+  52381
+ ],
+ "provenance_removed": 0,
+ "recorded_c16_sha256": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+ "result": "all checks passed",
+ "review_units_changed": [
+  "classes/barbarian"
+ ],
+ "schema": [
+  {
+   "hash": "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d",
+   "version": "5d-representation-schema-28"
+  },
+  {
+   "hash": "abf0de9daa37fd9939a51ad8b3d3c4f0422a29fb448b40f4ac8df36dd55c7b73",
+   "version": "5d-representation-schema-29"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "classes"
+ ],
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1028
+  },
+  "review_unit_records": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 36
+  },
+  "schema_anchors": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ }
+}
