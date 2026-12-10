@@ -41,10 +41,12 @@ Commit `8811b6de`. One family, `effect_entry_restriction`; type `EffectEntryRest
 - `action_restriction` bans a slot.
 - Fast Movement (:296) and Unarmored Defense are fact-free prose.
 
-## Effective source and override
+## Source, supersession and Rules Package overrides
 
-- **Effective source.** In the Classes chapter only :236, :250 and :331 pair Rage with Heavy armor. Only :236 is about wearing; :250 and :331 are about donning. :331 (Persistent Rage, Barbarian 15) replaces the early end, not the entry. No line lifts or changes the entry restriction, so :236 is its only source.
-- **Override of C17.** C17's `left_prose_bound` entry for :236 (clause "if you aren't wearing Heavy armor") is the one entry C18 removes. Every other C17 prose and outside entry stands. `validate_c18.py` checks this against the pinned `candidate-c17/c17.json` (`0802ad76…`).
+- **Source.** In the Classes chapter only :236, :250 and :331 pair Rage with Heavy armor. Only :236 is about wearing; :250 and :331 are about donning. :331 (Persistent Rage, Barbarian 15) replaces the early end, not the entry. No line lifts or changes the entry restriction, so :236 is its only source.
+- **Supersedes C17's prose.** C17's `left_prose_bound` entry for :236 (clause "if you aren't wearing Heavy armor") is the one entry C18 removes. Every other C17 prose and outside entry stands. `validate_c18.py` checks this against the pinned `candidate-c17/c17.json` (`0802ad76…`).
+- **Rules Package overrides.** Here "override" means an override in `services/rules_authority`, which gives the effective view. That path's final-state check did not ask the feature-effect placement rules. A house rule disabling Rage's Bonus Action entry would have left the restriction standing alone, and one disabling the duration would have orphaned C17's donning end. Fixed in `fix(rules): keep feature-effect placement under Rules Package overrides`: both paths now ask `validation.feature_effect_placement_violations`, and `tests/services/rules_authority/test_feature_effect_override_placement.py` covers it. Removing either armor rule alone stays legal.
+  - **Open:** whether the runtime reads the restriction from the effective (override-applied) view is for the runtime integration to prove.
 
 ## No fabricated base
 

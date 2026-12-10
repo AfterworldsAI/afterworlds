@@ -1,5 +1,5 @@
 {
- "overrides_c17_prose": {
+ "supersedes_c17_prose": {
   "file": "classes.md",
   "line": 236,
   "clause": "if you aren't wearing Heavy armor",
@@ -8,8 +8,9 @@
   "everything_else": "C17's other left_prose_bound and not_in_this_candidate entries stand unchanged; validate_c18.py checks this against the pinned c17.json"
  },
  "effective_source": {
-  "reading": "The entry restriction's effective source is classes.md:236 alone. In the Classes chapter only three lines pair Rage with Heavy armor: :236 (entering while wearing, typed here), :250 (donning while raging, typed by C17 as effect_ends_early) and :331 (Persistent Rage, Barbarian 15: its own early end, 'ends early if you have the Unconscious condition ... or don Heavy armor'). No later feature changes or lifts the entry restriction, so nothing overrides :236. validate_c18.py sweeps the chapter for this.",
-  "persistent_rage": "Persistent Rage (:331) overrides C17's early end at Barbarian 15, not the entry. It is above Barbarian 3, unreachable by the delivered advancement, untyped and unchanged"
+  "reading": "The entry restriction's source is classes.md:236 alone. In the Classes chapter only three lines pair Rage with Heavy armor: :236 (entering while wearing, typed here), :250 (donning while raging, typed by C17 as effect_ends_early) and :331 (Persistent Rage, Barbarian 15: its own early end, 'ends early if you have the Unconscious condition ... or don Heavy armor'). No later feature changes or lifts the entry restriction. validate_c18.py sweeps the chapter for this.",
+  "rules_package_overrides": "In this codebase an override is a Rules Package override (services/rules_authority), applied to give the effective view. The override path's final-state check now asks the same placement rule as the corpus validator (validation.feature_effect_placement_violations). A house rule that disables Rage's Bonus Action entry therefore cannot leave the restriction alone, and one that disables the duration cannot orphan the donning end. Removing either armor rule alone is allowed. Whether the runtime reads the restriction from the effective (override-applied) view is the runtime integration's to prove",
+  "persistent_rage": "Persistent Rage (:331) replaces C17's early end at Barbarian 15, not the entry. It is above Barbarian 3, unreachable by the delivered advancement, untyped and unchanged"
  },
  "not_in_this_candidate": [
   {
@@ -50,7 +51,7 @@
   }
  ],
  "undecided_policy": [
-  "Carried from C17, unchanged: Rage with no turn order (needs the Owner), the 10-minute cap against rounds (a Known Unknown), and executing rest recovery (scope). C18 adds no open item: which armor category a worn item is, is already typed per armor row (armor_class_formula.category)"
+  "Carried from C17, unchanged: Rage with no turn order (needs the Owner), the 10-minute cap against rounds (a Known Unknown), and executing rest recovery (scope). C18 adds no rules choice: which armor category an armor row is, is already typed (armor_class_formula.category), and docs/architecture/known_unknowns.md names no armor, worn or equipment unknown. Whether the character sheet records what armor is worn is runtime state the runtime integration must prove; until it can, it refuses entry"
  ],
  "settled_by_authority": [
   "The restriction itself: printed at :236, no Owner choice"

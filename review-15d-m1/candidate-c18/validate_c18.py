@@ -162,17 +162,18 @@ def main() -> None:
         {n for n in entering if "armor" in text[n - 1]} == {236},
     )
 
-    # Override: exactly C17's :236 prose entry becomes typed; the rest stands.
+    # Supersession: exactly C17's :236 prose entry becomes typed; the rest
+    # stands. (Not a Rules Package override.)
     left17 = c17["left_prose_bound"]
     removed = [g for g in left17 if g not in cand["left_prose_bound"]]
     ok(
-        "overrides_exactly_c17s_entry_clause",
+        "supersedes_exactly_c17s_entry_clause",
         len(removed) == 1
         and removed[0]["lines"] == [src["line"]]
         and removed[0]["clause"] == src["clause"]
         and [g for g in left17 if g is not removed[0]] == cand["left_prose_bound"]
-        and cand["overrides_c17_prose"]["line"] == src["line"]
-        and cand["overrides_c17_prose"]["clause"] == src["clause"],
+        and cand["supersedes_c17_prose"]["line"] == src["line"]
+        and cand["supersedes_c17_prose"]["clause"] == src["clause"],
     )
     # Every non-blank line of Rage is typed (C17 or C18), left prose or outside.
     typed = {
