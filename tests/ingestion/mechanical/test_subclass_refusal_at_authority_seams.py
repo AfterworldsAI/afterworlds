@@ -1024,6 +1024,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "ArmorTrainingPenaltyFact.abilities",
     "ArmorTrainingPenaltyFact.applies_to",
     "AttackAbilityOptionFact.abilities",
+    "CheckAbilityOptionFact.skills",
     "ClassPrimaryAbilityFact.all_of",
     "ClassPrimaryAbilityFact.any_of",
     "ClauseAreaOriginPointFact.duration_of_effects",
@@ -1187,7 +1188,10 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "DamageTerm.addends",
     "DamageTypeSelection.vocabulary",
     "DeathSavingThrowFact.reset_on",
+    "EffectEndsEarlyFact.when",
+    "EffectExtensionFact.by_one_of",
     "ExpertiseChoiceFact.from_skills",
+    "FeatureUsesFact.regain",
     "IcyTerrain.difficult_terrain_of",
     "KnockoutAlternativeFact.ends_early_on",
     "LegendaryActionRuleFact.not_while_has_conditions",
@@ -1276,8 +1280,14 @@ _ACCEPTED_SOURCES = (
     # Schema 27's primary ability: the Rogue's core traits (above) fill
     # ``all_of``; the Fighter's "Strength or Dexterity" fills ``any_of``.
     ("classes.fighter", "core_traits"),
+    # Schema 29's Rage and Primal Knowledge (C17): Rage's uses fill
+    # ``regain``; its duration's early end and extension fill ``when`` and
+    # ``by_one_of``; Primal Knowledge's option fills ``skills``.
+    ("classes.barbarian.rage", "rage"),
+    ("classes.barbarian.rage", "duration"),
+    ("classes.barbarian.primal_knowledge", "primal_knowledge"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c16.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c17.json"
 
 
 @cache

@@ -13,7 +13,24 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c16.json`** (SHA-256 `6aa3ac8d…a0a5`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c17.json`** (SHA-256 `cd9c2d58…cda3`)
+— the CRD Issue 15d C17 successor for the same official-order release at
+representation schema 29 (`ed6ff27f…abcd`, registered lift
+`5d-lift-schema-28-to-29`), oracle identity `b231e9d1…8d1d`, projection
+`e43087f2-c27a-5508-83e5-9b1fd6081252`. On 10 December 2026 Codex accepted C17
+revision 2 for recording (the native packet at `1f109196`, receipts
+`4b2667ce`) under the Owner's standing delegation to approve recordings of
+verified SRD data; the Owner did not approve it personally.
+`review-15d-m1/recording-c17/record_successor.py` recorded it natively on the
+C16 successor: the `classes` batch was excised and its exact approved C17
+proposal accepted in its place, adding nine Rage and Primal Knowledge facts
+on four Barbarian components. Only that batch's reviewer, time and rule
+differ from the reviewed preview (`c4a2c82f…`, a simulation, preserved); the
+other twenty-three batches' rows equal C16's. Record:
+`review-15d-m1/recording-c17/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c16.json`** (SHA-256
+`6aa3ac8d…a0a5`). What follows describes it as it was accepted
 — the CRD Issue 15d C16 successor for the same official-order release at
 representation schema 28 (`bc74d62b…432d`, registered lift
 `5d-lift-schema-27-to-28`), oracle identity `7a305841…d37a`, projection
