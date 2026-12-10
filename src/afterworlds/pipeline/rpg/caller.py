@@ -899,6 +899,21 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " otherwise."
                 ),
             },
+            "specialty_recall": {
+                "oneOf": [
+                    {"type": "string", "enum": ["broad", "focused", "narrow"]},
+                    {"type": "null"},
+                ],
+                "description": (
+                    "When the acting character's Primal Knowledge specialty"
+                    " (the scene's specialties) matches what this Turn asks,"
+                    " the character already knows it without a roll: how"
+                    " narrow the specialty's subject is, which sets how deep"
+                    " that knowledge goes. Never for anything the character"
+                    " could not know. It adds nothing to any roll. Only in a"
+                    " Turn whose rolls array is empty. Null otherwise."
+                ),
+            },
         },
         "required": ["rolls"],
     },
