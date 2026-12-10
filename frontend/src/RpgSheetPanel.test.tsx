@@ -1362,7 +1362,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     ];
     mocks.getRpgSheet.mockResolvedValue(view({ grant_specializations: lines }));
     renderPanel();
-    for (const line of lines) expect(await screen.findByText(line)).toBeTruthy();
+    for (const line of lines)
+      expect(await screen.findByText(line)).toBeTruthy();
   });
 
   it("sends a correction the reduction would empty to the GameMaster, with no outcome to choose", async () => {
