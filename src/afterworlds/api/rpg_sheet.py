@@ -94,6 +94,9 @@ def _exchange(e: pl.Exchange) -> RpgGrantExchangeDTO:
     return RpgGrantExchangeDTO(
         key=pl.grant_key(e.grant),
         label=f"{pl.describe(e.grant)} from {pl.where(e.grant.source)}",
+        choice=e.choice,
+        first=e.first,
+        then=list(e.then),
         # Each names the choice it fills, so the player sees which one changes.
         replacements=[
             RpgGrantOptionDTO(
@@ -234,7 +237,11 @@ def run_sheet_repair(
                 exchange=(
                     None
                     if body.exchange is None
-                    else (body.exchange.relinquish, body.exchange.replacement)
+                    else (
+                        body.exchange.relinquish,
+                        *body.exchange.chain,
+                        body.exchange.replacement,
+                    )
                 ),
             )
             review = rpg_sheet.review(session, story_id, now=now())
@@ -289,6 +296,7 @@ def run_sheet_advance(
                     primal_knowledge=body.primal_knowledge,
                     relinquish=body.exchange.relinquish if body.exchange else None,
                     replacement=body.exchange.replacement if body.exchange else None,
+                    chain=tuple(body.exchange.chain) if body.exchange else (),
                 ),
             )
             review = rpg_sheet.review(session, story_id, now=now())

@@ -273,7 +273,7 @@ class LevelOffer:
 
 
 #: The picks of :class:`advancement.LevelPicks`, as stored and returned.
-_PICKS = ("subclass", "primal_knowledge", "relinquish", "replacement")
+_PICKS = ("subclass", "primal_knowledge", "relinquish", "replacement", "chain")
 #: Any Hit Point evidence: what a level's picks record does not depend on it.
 FIXED_GAIN = HitPointGain(method="fixed")
 
@@ -302,6 +302,7 @@ class DieRequest:
     primal_knowledge: str | None = None
     relinquish: str | None = None
     replacement: str | None = None
+    chain: tuple[str, ...] = ()
     #: What those picks record, in words, as reviewed when the request was made.
     grants: tuple[str, ...] = ()
 
@@ -332,6 +333,7 @@ class LevelGain:
     primal_knowledge: str | None = None
     relinquish: str | None = None
     replacement: str | None = None
+    chain: tuple[str, ...] = ()
     grants: tuple[str, ...] = ()
 
 
@@ -520,6 +522,7 @@ def _open_die_request(
     payload = dict(last.payload)
     payload["weapon_mastery"] = tuple(payload.get("weapon_mastery", ()))
     payload["grants"] = tuple(payload.get("grants", ()))
+    payload["chain"] = tuple(payload.get("chain", ()))
     request = DieRequest(**payload, event_id=last.event_id)
     if request.level != len(stored.state.level_history or ()) + 1:
         return None
@@ -621,7 +624,7 @@ def _full_repair(
     evidence: tuple[HitPointGain, ...] | None,
     choose: tuple[str, ...] = (),
     remove: tuple[str, ...] = (),
-    exchange: tuple[str, str] | None = None,
+    exchange: tuple[str, ...] | None = None,
 ) -> tuple[Dnd5eCharacterState, bool, tuple[str, ...], tuple[str, ...]]:
     """:func:`_repaired`, then the proficiencies and training the sheet's
     sources determine, then the player's named picks, removals and Primal
@@ -1333,7 +1336,11 @@ def advance(
     if failures:
         raise InvalidStateError(failures)
     preview = replace(preview, grants=told)
-    stored_picks = {k: v for k in _PICKS if (v := getattr(picks, k)) is not None}
+    stored_picks = {
+        k: list(v) if isinstance(v, tuple) else v
+        for k in _PICKS
+        if (v := getattr(picks, k)) not in (None, ())
+    }
     if method == "rolled" and not confirm:
         return preview
     if rolled_by == "player" and roll is None:
@@ -1459,13 +1466,14 @@ def repair(
     now: str,
     choose: tuple[str, ...] = (),
     remove: tuple[str, ...] = (),
-    exchange: tuple[str, str] | None = None,
+    exchange: tuple[str, ...] | None = None,
 ) -> RepairProposal:
     """Supply the evidence the sheet lacks and store the maximum its build
     states, put right the grants its sources determine, and make the
     player's picks (*choose*), removals (*remove*) and Primal Knowledge
-    *exchange* (an earlier choice's pick and the new skill for it, as
-    :attr:`SheetReview.exchanges` offered), each named by a
+    *exchange* (an offered chain's keys: the pick moved to Primal Knowledge,
+    each pick moved after it, then the new skill; :attr:`SheetReview.exchanges`
+    offers them), each named by a
     :func:`proficiency_legality.grant_key` the review offered. With
     *confirm* false nothing is written: the proposal is what confirming the
     same request at the same revision would do. With no evidence and none

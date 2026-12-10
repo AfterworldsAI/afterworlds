@@ -786,7 +786,7 @@ The source review is `review-15d-m1/creature-xp-family/FAMILY.md`. The damage pa
 
 ## Barbarian 3 and the Primal Knowledge exchange (local, `crd-15d/proficiency-legality`)
 
-These commits are local. They are not in a PR, have not run in CI, and are not published. The exchange began as a Human's Skilled feat only (`ec2ff914`, integrated at `8842d01f`); the commit after `8842d01f` widens it to any eligible earlier choice under option A.
+These commits are local. They are not in a PR, have not run in CI, and are not published. The exchange began as a Human's Skilled feat only (`ec2ff914`, integrated at `8842d01f`); the commit after `8842d01f` widens it to any eligible earlier choice under option A, and a later commit to linked exchanges (chains; see "Linked exchanges" below).
 
 **Authority.** The Owner's rulings on #231 were relayed by the 9 December 2026 assignments; they are not the Owner's own messages, and they were not recorded on #231 at the last check. They extend Owner Decision B: Primal Knowledge must give a Barbarian-list skill the character was not proficient in when it gained the feature. The first ruling allowed moving a Human's Skilled pick. The Owner then picked **option A**: the exchange runs through *any* eligible earlier skill choice, and fixed grants remain.
 
@@ -807,11 +807,20 @@ A fixed grant never moves: a background's two skills, or any `SkillProficiencyGr
 
 **What is offered.** `proficiency_legality.primal_exchanges` offers exchanges only when Primal Knowledge, judged as for any new pick, has no option left. Each exchange is one standing skill pick of another choice that meets two conditions:
 * **Earlier, by the record.** The sheet must record it as made before Primal Knowledge (`_when` before `_primal_level`), under a selection it names (`_acquisition`). An undated pick, or a repeated feat's pick citing no selection, is not offered: which choice changes, and when, must be known. A pick made after Primal Knowledge never bars it, so it is never needed and never offered (`test_a_later_pick_is_not_moved_and_not_invalidated`, `test_a_pick_the_sheet_does_not_date_never_moves`).
-* **Alone gives the skill.** The pick is moved to Primal Knowledge, and under Decision B that Primal Knowledge pick must then be neither invented nor undated. So a skill another earlier source also gives is not freed, and neither copy of a duplicate holding is offered. Examples: a Soldier's Athletics also held through Skilled, or Perception from both Skillful and Skilled (`test_a_skill_another_source_also_gives_is_not_freed_by_moving`, `test_duplicate_holdings_are_never_offered_either_copy`).
+* **Alone gives the skill.** The pick is moved to Primal Knowledge, and under Decision B that Primal Knowledge pick must then be neither invented nor undated. So a skill another earlier source also gives is not freed, and neither copy of a duplicate holding moves to Primal Knowledge. Examples: a Soldier's Athletics also held through Skilled, or Perception from both Skillful and Skilled (`test_a_skill_another_source_also_gives_is_not_freed_by_moving`, `test_duplicate_holdings_never_move_to_primal_knowledge`).
 
 The replacement options are that same choice's own open options after the move, so the bound authority restricts them. Keen Senses offers only Insight, Perception or Survival; Ranger offers its eight; Skilled and Skillful offer any skill. Each must be a skill (not a tool) the character does not hold after the move. With the move made, the sheet must judge no grant wrong that it did not already: nothing recorded, earlier or later, is invalidated in retrospect.
 
-So the Barbarian's own level-1 picks are never offered once the list is exhausted: their list then has no untrained skill to take.
+So the Barbarian's own level-1 picks have no new skill of their own once the list is exhausted: their list then has no untrained skill to take. Under the linked-exchange ruling they move only in a chain.
+
+**Linked exchanges (Owner ruling, relayed by the 10 December 2026 assignment).** The freed choice may instead take a skill another eligible earlier choice gives, whose choice then does the same: any finite legal chain, ending in one new skill. The Owner's example: Ranger's Nature moves to Primal Knowledge, Skilled's Stealth moves into the Ranger's choice, and Skilled takes Arcana, which is new (`test_the_owners_linked_example_moves_a_ranger_pick_through_a_chain`, on a Human Soldier Ranger 1 / Barbarian 2 holding every Barbarian and every Ranger skill, so the Ranger pick moves *only* through a chain).
+
+* *The offer is a graph, not a list of chains.* `primal_exchanges` returns one `Exchange` per eligible pick (each dated before Primal Knowledge under a named selection; identical picks once). Each carries `first` (it alone gives a Barbarian skill, so it may move to Primal Knowledge), `replacements` (the new skills its choice may take) and `then` (the picks that may move into its choice: another choice's, legal for it, not the skill that left it). Each pick is judged once, with one `report` and one `open_choices`. A pick's choice changes once in a chain, so what it may take depends on that choice alone, and the character's skills are the same along any chain. Enumerating chains instead grows with their number: 420 chain-and-new-skill combinations on the plain Human Barbarian, against 6 picks.
+* *The request names one chain:* `relinquish` (the pick moved to Primal Knowledge), `chain` (each pick moved into the choice the one before it left, in order) and `replacement`. `exchange_refusal` walks it: a `first` pick, then picks each in the one before's `then`, no choice changed twice (no cycles, no duplicated move), then a new skill of the last one's. `exchanged` builds the whole result in one pass (`_chained`: each moved grant replaced in place by the next one's skill under its own source and `choice_id`, its choice record reselected), refuses it if any grant is judged wrong that was not before, and names every move.
+* *Ordinary duplicate rules (engineering reading; confirm).* Decision B binds only the move to Primal Knowledge (the pick must alone give its skill) and the final new skill (untrained). An interior move is judged by the ordinary judge: it may make a Decision A overlap (a skill another source also gives, kept and counted once; `test_a_chain_may_move_a_duplicate_as_an_ordinary_overlap`) but never repeats a value within one acquisition. Chains are offered even where a single move would do.
+* *Chronology.* Every choice in a chain must be dated before Primal Knowledge: the exchange is made when it is gained, so a later choice never changes.
+* *Absent evidence is not unavailability.* When no chain is open, `primal_unplaced` asks whether one would be through picks the sheet does not place (undated, a repeated feat's pick citing no selection, or Primal Knowledge's own level unknown). If so, the level is refused with `advancement.unplaced_refusal`, naming those picks and the evidence to record. Otherwise it is refused with `OPEN_PRIMAL_POLICY`: no chain exists on this sheet, whatever it records.
+* *Every offered chain is legal.* `test_every_offered_chain_is_legal_and_keeps_every_skill` walks every chain the graph admits on four builds (each choice changed once). Each chain ending in a new skill passes `picks_refusal`, judges clean, names every move, and keeps every skill held before, plus exactly the new one. Every `first` pick starts a completing chain. shortcut: the graph's pruning ignores the once-per-choice rule, so a pick may be offered onward whose own onward picks are all of choices the chain already changed (for example Skillful → Skilled → the Barbarian's choice on the Human Barbarian). The panel hides such a step (`completes`), and the server refuses it.
 
 **The exchange itself.** `exchanged` applies it, and both level-up and legacy repair use it:
 * The moved grant is replaced in place by the new pick, under the same source and the same `choice_id`.
@@ -833,7 +842,8 @@ The offer carries the subclass options and either the Primal Knowledge options (
 * a missing, extra or unknown pick;
 * an exchange on the ordinary path;
 * a trained skill chosen for Primal Knowledge;
-* a move that is not offered (a fixed grant, a duplicate holding, a choice with nothing new to take), or a replacement not offered for that exact source (the refusal names it).
+* a move that is not offered (a fixed grant, a duplicate holding, a choice with nothing new to take), or a replacement not offered for that exact source (the refusal names it);
+* a chain step not offered: a pick of the same choice, a fixed grant, or a choice the chain already changed (the refusal names the choice that still needs a skill).
 
 A stale revision is refused with no write (409). An open `player_rolls` request keeps its picks and their reviewed lines, and refuses different ones.
 
@@ -851,14 +861,16 @@ The `advanced` event records:
 * **legacy repair (AC2):** a stored Barbarian 3 whose Primal Knowledge repeated a level 1 pick. Labelled and unlabelled Skilled picks are both covered: one request removes the repeat and makes the exchange, previewed then confirmed. An exchange without the removal is refused, as is a move of a fixed grant or of a Barbarian pick with nothing new to take;
 * **the ordinary Elf Soldier Ranger 1 / Barbarian 2** (both Barbarian levels gained by `advancement.gained_state`; the sheet validates and judges clean). Its gain moves Ranger's Nature, Stealth taking its place, through the API seam: offered with the source named, previewed, confirmed, reloaded, Rage at 3 with the spent use kept, the event naming the picks, a retry stale (409), and the check guard naming Primal Knowledge. Its legacy repair (Primal Knowledge stored as the Soldier's Athletics) removes the repeat and moves Keen Senses' Perception, Insight taking its place, then a retry is stale.
 
+The Owner's linked example (Nature from the Ranger, Stealth from Skilled, Arcana new) runs through the same seams on a real database: offered with `choice`, `first` and `then`, previewed with every move named and nothing written, confirmed in one request, reloaded, the event's `picks` carrying the `chain`, a retry stale. It is also stored with a `player_rolls` request (the chain shown again on the view; the same picks without it refused while the request is open; the result gains the level with it), and made by a legacy repair together with the removal of a repeated Primal Knowledge pick.
+
 On the bound package, without a database: the Ranger and Keen Senses offers (`test_an_elf_soldier_ranger_moves_a_class_or_keen_senses_pick`), Barbarian first with Ranger entered later (the multiclass pick moves, `test_a_class_entered_later_moves_its_multiclass_pick`), duplicate holdings, and chronology (a later pick neither moved nor invalidated; an undated pick never moved).
 
 `test_every_admitted_cell_gains_a_valid_sheet` now gains Barbarian 3 with the first offered picks.
 
-**Frontend.** `RpgSheetPanel` shows the subclass, Primal Knowledge and exchange pickers and the recorded lines before confirming, and shows the exchange in the grant repair form. `schema.ts` was edited by hand. `tsc`, Prettier's check and the panel test were not run, because `npm ci` was denied in this session (both times it was tried).
+**Frontend.** `RpgSheetPanel` shows the subclass, Primal Knowledge and exchange pickers and the recorded lines before confirming, and shows the exchange in the grant repair form. The exchange picker is built one step at a time. It lists the `first` picks. For each pick chosen, it offers the new skills for the choice that pick leaves, or the picks that may move into that choice (only those of choices not yet changed that can still end in a new skill). It sends the whole chain once, for preview and then for confirmation. `schema.ts` was edited by hand to match `scripts/dump_openapi_schema.py`. `tsc`, Prettier's check and the panel tests were not run, because `npm ci` was denied in both sessions.
 
 **Open and interpreted.**
-* *A list exhausted with no eligible choice (refused; no ruling covers it).* Option A frees a skill only through an eligible earlier choice. The level is refused before any write with `advancement.OPEN_PRIMAL_POLICY` when every list skill is held and no choice qualifies, because each skill comes from a fixed grant, from more than one earlier source, from a choice the sheet does not date before Primal Knowledge, or from a choice with nothing untrained left to take. None of the SRD builds tried here reach it, and the one undated construction tried (a Skilled feat cited to an Ability Score Improvement not yet gained) is itself refused. So the refusal is proved only with the sheet's dating withheld for Skilled (`test_a_pick_the_sheet_does_not_date_never_moves`), not on a reachable sheet. This is listed under "Surfaced for the Owner".
+* *A list exhausted with no chain (refused; no ruling covers it).* Option A and the linked ruling free a skill only through eligible earlier choices. When every list skill is held and no chain ends in a new skill, the level is refused before any write. Where the sheet's missing dating evidence is what stands in the way, the refusal is `advancement.unplaced_refusal`, naming the picks. Otherwise it is `advancement.OPEN_PRIMAL_POLICY`. None of the SRD builds tried here reach either. The undated refusal is proved with the sheet's dating withheld for Skilled. The other is proved only with that search simulated empty (`test_a_pick_the_sheet_does_not_date_never_moves`), not on a reachable sheet. This is listed under "Surfaced for the Owner".
 * *"A NEW skill" (engineering reading; confirm).* The replacement must be a skill the character does not hold after the move. That excludes the moved skill and any Decision A overlap for the replacement, and it excludes tools, although Skilled may also pick tools.
 * *Subclass features by level (approximation).* A held subclass's features count as held at every level for the `_held` checks. No guard reads them differently today, and only Berserker is reviewed.
 * *Merge.* Integrated into `crd-15d/proficiency-legality` at `8842d01f`; the option A widening is committed on that branch after it.
@@ -869,11 +881,15 @@ On the bound package, without a database: the Ranger and Keen Senses offers (`te
   "Barbarian 3 and the Primal Knowledge exchange". The Owner picked option
   A (relayed): the exchange runs through any eligible earlier skill choice
   (class, multiclass, Keen Senses, Skillful, Skilled), and fixed grants
-  remain. Still open: a list exhausted with *no* eligible choice is
-  refused with `OPEN_PRIMAL_POLICY`; confirm that Barbarian 3 is
-  unavailable to such a build. Also confirm the reading of "a NEW skill"
-  for the freed choice: a skill the character does not hold after the
-  move, and never a tool.
+  remain. The linked-exchange ruling (relayed 10 December 2026) extends it
+  to any finite chain, which is now built. Still open: a list exhausted
+  with *no* chain is refused (`OPEN_PRIMAL_POLICY`, or
+  `unplaced_refusal` when only dating evidence is missing); confirm that
+  Barbarian 3 is unavailable to such a build. Also confirm two readings.
+  First, "a NEW skill" for the last choice is a skill the character does
+  not hold, and never a tool. Second, the moves inside a chain follow the
+  ordinary duplicate rules: a Decision A overlap is allowed, a repeat
+  within one acquisition is not.
 * **Gaining a level (built on this branch).**
   The table is C14 (recorded) and the award is the GameMaster's operation
   (the earlier recommendation 2a); see "Gaining a level (C14, this

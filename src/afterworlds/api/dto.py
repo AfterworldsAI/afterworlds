@@ -839,25 +839,36 @@ class RpgGrantFindingDTO(BaseModel):
 
 
 class RpgGrantExchangeDTO(BaseModel):
-    """An earlier choice's skill pick (``key``) that may move to Primal
-    Knowledge when the character holds every skill it offers (Owner ruling),
-    and the new skills that same choice may take in its place."""
+    """An earlier choice's skill pick (``key``) that may move in the Owner's
+    exchange when the character holds every skill Primal Knowledge offers:
+    to Primal Knowledge itself (``first``), or into the choice another
+    offered pick leaves (that pick's ``then`` lists it). The choice it
+    leaves (``choice``) then takes one of ``replacements`` (new skills) or
+    one of the picks keyed in ``then``; a chain changes each choice once."""
 
     model_config = {"extra": "forbid"}
 
     key: str
     label: str
+    choice: str
+    first: bool
+    then: list[str]
     replacements: list[RpgGrantOptionDTO]
     schema_version: Literal[1] = 1
 
 
 class RpgExchangeRequestDTO(BaseModel):
-    """One offered exchange: the earlier choice's pick moved to Primal
-    Knowledge and the new skill chosen for that choice, by the keys offered."""
+    """One offered chain, by the keys offered: the pick moved to Primal
+    Knowledge (``relinquish``), each pick moved into the choice the one
+    before it leaves (``chain``, in order; empty for a single move), and the
+    new skill the last one's choice takes (``replacement``)."""
 
     model_config = {"extra": "forbid"}
 
     relinquish: str = Field(min_length=1, max_length=2000)
+    chain: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(
+        default_factory=list, max_length=20
+    )
     replacement: str = Field(min_length=1, max_length=2000)
     schema_version: Literal[1] = 1
 
@@ -911,6 +922,7 @@ class RpgDieRequestDTO(BaseModel):
     primal_knowledge: str | None = None
     relinquish: str | None = None
     replacement: str | None = None
+    chain: list[str] = Field(default_factory=list)
     #: What those picks record, in words.
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
@@ -940,6 +952,7 @@ class RpgLevelGainDTO(BaseModel):
     primal_knowledge: str | None = None
     relinquish: str | None = None
     replacement: str | None = None
+    chain: list[str] = Field(default_factory=list)
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 

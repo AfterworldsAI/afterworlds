@@ -42,12 +42,14 @@ type Method = "fixed" | "rolled";
 type RolledBy = "server" | "player";
 // A level's subclass and Primal Knowledge picks, by the keys its offer gave.
 // When Primal Knowledge offers no new skill, the Owner's exchange: an earlier
-// choice's skill moved to it (relinquish) and a new skill for that same choice
-// in its place (replacement).
+// choice's skill moved to it (relinquish), any skills moved in turn into the
+// choice the one before left (chain), and a new skill for the last choice
+// that changes (replacement).
 type LevelPick = {
   subclass?: string;
   primal_knowledge?: string;
   relinquish?: string;
+  chain?: string[];
   replacement?: string;
 };
 type GainReview = {
@@ -62,9 +64,55 @@ type GainReview = {
 
 type Exchange = NonNullable<RpgSheetView["grant_exchanges"]>[number];
 
+// Whether a chain that has changed the choices in `changed` can still end in a
+// new skill through `node` (each choice changes once): the picker offers no
+// step that cannot.
+function completes(
+  byKey: Map<string, Exchange>,
+  node: Exchange,
+  changed: Set<string>,
+): boolean {
+  if (node.replacements.length > 0) return true;
+  const next = new Set([...changed, node.choice]);
+  return node.then.some((k) => {
+    const n = byKey.get(k);
+    return n !== undefined && !next.has(n.choice) && completes(byKey, n, next);
+  });
+}
+
+// The picks of the chain chosen so far, by the keys offered, first one first.
+function chainPath(exchanges: Exchange[], p: LevelPick): Exchange[] {
+  const byKey = new Map(exchanges.map((e) => [e.key, e]));
+  const path: Exchange[] = [];
+  for (const k of [p.relinquish, ...(p.chain ?? [])]) {
+    const n = k === undefined ? undefined : byKey.get(k);
+    const before = path[path.length - 1];
+    if (
+      n === undefined ||
+      (before === undefined ? !n.first : !before.then.includes(n.key)) ||
+      path.some((m) => m.choice === n.choice)
+    )
+      return [];
+    path.push(n);
+  }
+  return path;
+}
+
+// Whether `p` names a chain the exchanges offer whole, ending in a new skill.
+function offeredChain(exchanges: Exchange[], p: LevelPick): boolean {
+  const path = chainPath(exchanges, p);
+  const last = path[path.length - 1];
+  return (
+    last !== undefined &&
+    last.replacements.some((r) => r.key === p.replacement)
+  );
+}
+
 // The Owner's exchange: which earlier choice's skill moves to Primal Knowledge,
-// then a new skill for that same choice from the ones offered for it. Each
-// label names its source, so the player sees which choice changes.
+// then, for the choice it leaves, a new skill or (a linked exchange) a skill
+// another earlier choice gave, whose choice is then asked the same, until a
+// new skill ends the chain. Each label names its source, so the player sees
+// every choice that changes; the review lists every move before confirming.
 function ExchangePicker({
   name,
   exchanges,
@@ -76,52 +124,102 @@ function ExchangePicker({
   value: LevelPick;
   onChange: (next: LevelPick) => void;
 }) {
-  const moving = exchanges.find((e) => e.key === value.relinquish);
+  const byKey = new Map(exchanges.map((e) => [e.key, e]));
+  const path = chainPath(exchanges, value);
   return (
     <fieldset>
       <legend>
         This character already has every skill Primal Knowledge offers. Choose a
         skill an earlier choice gave to move to Primal Knowledge
       </legend>
-      {exchanges.map((e) => (
-        <label key={e.key}>
-          <input
-            type="radio"
-            name={`${name}-relinquish`}
-            checked={value.relinquish === e.key}
-            onChange={() =>
-              onChange({ ...value, relinquish: e.key, replacement: undefined })
-            }
-          />
-          {e.label}
-        </label>
-      ))}
-      {moving && (
-        <fieldset>
-          <legend>Then choose a new skill in place of {moving.label}</legend>
-          {moving.replacements.map((r) => (
-            <label key={r.key}>
-              <input
-                type="radio"
-                name={`${name}-replacement`}
-                checked={value.replacement === r.key}
-                onChange={() => onChange({ ...value, replacement: r.key })}
-              />
-              {r.label}
-            </label>
-          ))}
-        </fieldset>
-      )}
+      {exchanges
+        .filter((e) => e.first)
+        .map((e) => (
+          <label key={e.key}>
+            <input
+              type="radio"
+              name={`${name}-relinquish`}
+              checked={value.relinquish === e.key}
+              onChange={() =>
+                onChange({
+                  ...value,
+                  relinquish: e.key,
+                  chain: undefined,
+                  replacement: undefined,
+                })
+              }
+            />
+            {e.label}
+          </label>
+        ))}
+      {path.map((node, i) => {
+        const changed = new Set(path.slice(0, i + 1).map((n) => n.choice));
+        const onward = node.then
+          .map((k) => byKey.get(k))
+          .filter(
+            (n): n is Exchange =>
+              n !== undefined &&
+              !changed.has(n.choice) &&
+              completes(byKey, n, changed),
+          );
+        const before = (value.chain ?? []).slice(0, i);
+        const last = i === path.length - 1;
+        return (
+          <fieldset key={node.key}>
+            <legend>Then choose a new skill in place of {node.label}</legend>
+            {node.replacements.map((r) => (
+              <label key={r.key}>
+                <input
+                  type="radio"
+                  name={`${name}-step-${i}`}
+                  checked={last && value.replacement === r.key}
+                  onChange={() =>
+                    onChange({ ...value, chain: before, replacement: r.key })
+                  }
+                />
+                {r.label}
+              </label>
+            ))}
+            {onward.length > 0 && (
+              <p>Or move another choice&apos;s skill into {node.choice}:</p>
+            )}
+            {onward.map((n) => (
+              <label key={n.key}>
+                <input
+                  type="radio"
+                  name={`${name}-step-${i}`}
+                  checked={value.chain?.[i] === n.key}
+                  onChange={() =>
+                    onChange({
+                      ...value,
+                      chain: [...before, n.key],
+                      replacement: undefined,
+                    })
+                  }
+                />
+                Move {n.label}
+              </label>
+            ))}
+          </fieldset>
+        );
+      })}
     </fieldset>
   );
 }
 
 function pickFields(p: LevelPick) {
+  const chain = p.chain ?? [];
   return {
     ...(p.subclass ? { subclass: p.subclass } : {}),
     ...(p.primal_knowledge ? { primal_knowledge: p.primal_knowledge } : {}),
     ...(p.relinquish && p.replacement
-      ? { exchange: { relinquish: p.relinquish, replacement: p.replacement } }
+      ? {
+          exchange: {
+            relinquish: p.relinquish,
+            ...(chain.length > 0 ? { chain } : {}),
+            replacement: p.replacement,
+          },
+        }
       : {}),
   };
 }
@@ -275,11 +373,7 @@ export default function RpgSheetPanel({
   });
   const exchanges = view.grant_exchanges ?? [];
   // Only an exchange the current view still offers, picked whole.
-  const offeredExchange: LevelPick = exchanges.some(
-    (e) =>
-      e.key === exchange.relinquish &&
-      e.replacements.some((r) => r.key === exchange.replacement),
-  )
+  const offeredExchange: LevelPick = offeredChain(exchanges, exchange)
     ? exchange
     : {};
   const grantEdits =
@@ -671,7 +765,8 @@ export default function RpgSheetPanel({
             const picksMade =
               (subclasses.length === 0 || !!levelPick.subclass) &&
               (primal.length === 0 || !!levelPick.primal_knowledge) &&
-              (offeredExchanges.length === 0 || !!levelPick.replacement);
+              (offeredExchanges.length === 0 ||
+                offeredChain(offeredExchanges, levelPick));
             return (
               <fieldset key={offer.class_record_key} disabled={locked}>
                 <legend>{label}</legend>
@@ -923,7 +1018,10 @@ export default function RpgSheetPanel({
             <p>Make every pick a choice offers, or none of them.</p>
           )}
           {exchange.relinquish && !offeredExchange.relinquish && (
-            <p>Choose the new skill for the choice whose skill moves.</p>
+            <p>
+              Finish the exchange: choose a new skill for the last choice that
+              changes.
+            </p>
           )}
           <button
             type="submit"

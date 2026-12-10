@@ -586,19 +586,40 @@ def mastery_refusal(choice: MasteryChoice | None, picks: tuple[str, ...]) -> str
 
 
 #: Why a level bringing Primal Knowledge cannot be gained when the character
-#: already holds every skill it offers and no earlier choice's pick may move
-#: to it (``proficiency_legality.primal_exchanges`` offers none). No ruling
-#: covers this case, so the level is refused rather than decided here.
+#: already holds every skill it offers and no exchange is open to it
+#: (``proficiency_legality.primal_exchanges`` offers none), whatever the
+#: sheet records. No ruling covers this case, so the level is refused rather
+#: than decided here.
 OPEN_PRIMAL_POLICY = (
     "Primal Knowledge gives a skill from the Barbarian list that this "
     "character is not yet proficient in, and it already holds every one. The "
-    "Owner's ruling lets an earlier skill choice that alone gives one of them "
-    "move it to Primal Knowledge and choose a new skill instead, but no choice "
-    "on this sheet can: each of these skills comes from a fixed grant, from "
-    "more than one source, from a choice the sheet does not record as made "
-    "before Primal Knowledge, or from a choice with no untrained skill left to "
-    "take. This level cannot be gained."
+    "Owner's rulings let an earlier skill choice that alone gives one of them "
+    "move it to Primal Knowledge, its choice taking a new skill or, in a "
+    "chain, another earlier choice's skill, but no chain on this sheet ends in "
+    "a new skill: each of these skills comes from a fixed grant, from more "
+    "than one source or from a choice made at or after Primal Knowledge, and "
+    "no choice reached has an untrained skill left to take. This level cannot "
+    "be gained."
 )
+
+
+def unplaced_refusal(picks: tuple[SkillGrant, ...]) -> str:
+    """Why the level cannot be gained yet when an exchange would be open but
+    the sheet does not record when (or under which selection) *picks* were
+    chosen: evidence the sheet can supply, not an unavailable choice."""
+    named = "; ".join(
+        f"{proficiency_legality.describe(g)} from "
+        f"{proficiency_legality.where(g.source)}"
+        for g in picks
+    )
+    return (
+        "Primal Knowledge gives a skill from the Barbarian list that this "
+        "character is not yet proficient in, and it already holds every one. An "
+        "exchange under the Owner's rulings would be open through these picks, "
+        f"but the sheet does not record when, or under which selection, they "
+        f"were chosen: {named}. Record that evidence (each must be chosen before "
+        "Primal Knowledge to move) before gaining this level."
+    )
 
 
 @dataclass(frozen=True)
@@ -624,10 +645,12 @@ class LevelPicks:
     subclass: str | None = None
     #: One of ``primal_options``.
     primal_knowledge: str | None = None
-    #: An exchange: the earlier choice's pick moved to Primal Knowledge, and
-    #: the new skill that choice takes instead.
+    #: An exchange: the earlier choice's pick moved to Primal Knowledge, each
+    #: pick of ``chain`` moved into the choice the one before it leaves, and
+    #: the new skill the last one's choice takes instead.
     relinquish: str | None = None
     replacement: str | None = None
+    chain: tuple[str, ...] = ()
 
 
 def _raised(state: Dnd5eCharacterState, class_key: str) -> Dnd5eCharacterState:
@@ -712,7 +735,8 @@ def _level_choices(
     options = tuple(o.grant for o in choice.options if isinstance(o.grant, SkillGrant))
     exchanges = () if options else proficiency_legality.primal_exchanges(index, raised)
     if not options and not exchanges:
-        return OPEN_PRIMAL_POLICY
+        unplaced = proficiency_legality.primal_unplaced(index, raised)
+        return unplaced_refusal(unplaced) if unplaced else OPEN_PRIMAL_POLICY
     return LevelChoices(tuple(subclasses), True, options, exchanges)
 
 
@@ -736,7 +760,8 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
     """Why *picks* is not what *found* takes, as a player-facing sentence;
     ``None`` when it is."""
     key = proficiency_legality.grant_key
-    skill_picks = (picks.primal_knowledge, picks.relinquish, picks.replacement)
+    exchange = picks.relinquish is not None or picks.replacement is not None
+    exchange = exchange or bool(picks.chain)
     if found is None:
         if picks != LevelPicks():
             return "This level takes no subclass or Primal Knowledge choice."
@@ -747,11 +772,11 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
     if not found.subclasses and picks.subclass is not None:
         return "This level takes no subclass choice."
     if not found.primal_knowledge:
-        if skill_picks != (None, None, None):
+        if picks.primal_knowledge is not None or exchange:
             return "This level takes no Primal Knowledge choice."
         return None
     if found.primal_options:
-        if picks.relinquish is not None or picks.replacement is not None:
+        if exchange:
             return (
                 "Primal Knowledge offers a skill this character is not "
                 "proficient in yet, so no earlier choice's skill moves to it."
@@ -765,18 +790,9 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
             "an earlier choice's skill to move to it, and a new skill for that "
             "choice."
         )
-    offer = next((e for e in found.exchanges if key(e.grant) == picks.relinquish), None)
-    if offer is None:
-        return (
-            "Choose one of the earlier choices' skills offered to move to Primal "
-            "Knowledge."
-        )
-    if picks.replacement not in {key(r) for r in offer.replacements}:
-        return (
-            "Choose one of the new skills offered for "
-            f"{proficiency_legality.where(offer.grant.source)}."
-        )
-    return None
+    return proficiency_legality.exchange_refusal(
+        found.exchanges, picks.relinquish, picks.chain, picks.replacement
+    )
 
 
 def _held_features(index: AuthorityIndex, state: Dnd5eCharacterState) -> set[str]:
@@ -928,7 +944,7 @@ def gained(
         )
     elif picks.relinquish is not None and picks.replacement is not None:
         result, moved = proficiency_legality.exchanged(
-            index, result, picks.relinquish, picks.replacement
+            index, result, picks.relinquish, picks.replacement, picks.chain
         )
         told += moved
     return result, tuple(told)

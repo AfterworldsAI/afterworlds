@@ -3012,6 +3012,8 @@ export interface components {
             relinquish?: string | null;
             /** Replacement */
             replacement?: string | null;
+            /** Chain */
+            chain?: string[];
             /** Grants */
             grants?: string[];
             /**
@@ -3023,12 +3025,16 @@ export interface components {
         };
         /**
          * RpgExchangeRequestDTO
-         * @description One offered exchange: the earlier choice's pick moved to Primal
-         *     Knowledge and the new skill chosen for that choice, by the keys offered.
+         * @description One offered chain, by the keys offered: the pick moved to Primal
+         *     Knowledge (``relinquish``), each pick moved into the choice the one
+         *     before it leaves (``chain``, in order; empty for a single move), and the
+         *     new skill the last one's choice takes (``replacement``).
          */
         RpgExchangeRequestDTO: {
             /** Relinquish */
             relinquish: string;
+            /** Chain */
+            chain?: string[];
             /** Replacement */
             replacement: string;
             /**
@@ -3060,15 +3066,24 @@ export interface components {
         };
         /**
          * RpgGrantExchangeDTO
-         * @description An earlier choice's skill pick (``key``) that may move to Primal
-         *     Knowledge when the character holds every skill it offers (Owner ruling),
-         *     and the new skills that same choice may take in its place.
+         * @description An earlier choice's skill pick (``key``) that may move in the Owner's
+         *     exchange when the character holds every skill Primal Knowledge offers:
+         *     to Primal Knowledge itself (``first``), or into the choice another
+         *     offered pick leaves (that pick's ``then`` lists it). The choice it
+         *     leaves (``choice``) then takes one of ``replacements`` (new skills) or
+         *     one of the picks keyed in ``then``; a chain changes each choice once.
          */
         RpgGrantExchangeDTO: {
             /** Key */
             key: string;
             /** Label */
             label: string;
+            /** Choice */
+            choice: string;
+            /** First */
+            first: boolean;
+            /** Then */
+            then: string[];
             /** Replacements */
             replacements: components["schemas"]["RpgGrantOptionDTO"][];
             /**
@@ -3196,6 +3211,8 @@ export interface components {
             relinquish?: string | null;
             /** Replacement */
             replacement?: string | null;
+            /** Chain */
+            chain?: string[];
             /** Grants */
             grants?: string[];
             /**
