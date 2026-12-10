@@ -15,7 +15,7 @@ Every figure and check below is against:
 | Representation schema | `5d-representation-schema-24` |
 | Projection | `b6f63629-5934-50cb-b5fd-169681743dba` |
 | Override set | empty (the base binding every certificate pins) |
-| Adapter / manifest | `15b-d20-14` / `15b-manifest-11` (Rage saves and entry restriction reader, local) |
+| Adapter / manifest | `15b-d20-14` / `15b-manifest-11` (Rage on the recorded C17, projection `e43087f2-…`, local) |
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
 The inventory header records the same values and the check fails when any of
@@ -895,7 +895,7 @@ On the bound package, without a database: the Ranger and Keen Senses offers (`te
 
 **Dependencies, open.**
 * *Ruling C's no-path proof.* The reader does not re-prove that no legal path gave Primal Knowledge a new skill. That judgment (`proficiency_legality.primal_fallback`) lives on `crd-15d/primal-specialization` and is not on this head. Here, a sheet still reports the Primal Knowledge choice as unmade (`grant_failures`). When those branches merge, the reader should call the fallback judgment, and the sheet's admission should stop reporting a recorded answer as missing.
-* *Check modifiers.* Every specialty holder is a Barbarian 3. A Barbarian's checks are refused before any die by `checks.CHECK_CONTRIBUTING_FEATURES` (Rage, Primal Knowledge), with or without a recall (`test_a_specialists_check_is_refused_as_it_is_without_the_recall`). So no delivered check by a specialty holder exists to compare. On the fixture binding the Turn rig uses, a `difficulty_check` is also refused for certification. The numeric proof covers the weapon attack. A check's modifier and Expertise are proved unchanged only structurally until the Rage work makes those checks executable.
+* *Check modifiers.* *(Resolved on `crd-15d/rage-elapsed` with the recorded C17.)* Every specialty holder is a Barbarian 3. Before C17 a Barbarian's checks were refused by `checks.CHECK_CONTRIBUTING_FEATURES`; on the recorded C17 the Rage runtime executes Rage and Primal Knowledge, and the Survival check of a not-raging specialty holder rolls identically with and without a recall: the same dice, modifiers with the usual proficiency, total and outcome (`test_a_specialists_check_rolls_the_same_with_or_without_the_recall`).
 * *Player-rolled sequences.* The recall view rides the Turn the GameMaster proposes it in. When that Turn pauses for the Sojourner's die, the depth is narrated with the announcement. The later resolution Turn makes no GameMaster pass and does not carry it. Carrying it would need new persisted sequence state.
 
 ## Rage and Primal Knowledge in an ordinary turn (local, `crd-15d/primal-rage-runtime`)
@@ -949,7 +949,7 @@ Local commit on `ef8365c8`; not pushed, not in CI. A separate worker owns the C1
 
 **Identity.** Adapter `15b-d20-13` (behaviour changed; governing set, fingerprint `6326ccfe…8570` and manifest `15b-manifest-11` unchanged; since moved to `15b-d20-14`, below). Inventory header regenerated; no row's disposition changed.
 
-**Evidence: runtime proof, not package recording.** C17 is not accepted or recorded and `CERTIFIED_RELEASE` stays on C16; the recorded binding still refuses every Rage operation (tested). The tests rebuild the nine facts of `review-15d-m1/candidate-c17/c17.json` (pinned SHA-256 `0802ad76…`) with `fact_from_payload` and inject them into a copy of the C16 index; integration with an exact recorded C17 waits for its recording.
+**Evidence: runtime proof, not package recording.** *(Superseded: the same tests now run on the recorded C17; see "Rage on the recorded C17".)* At the time C17 was not accepted or recorded and `CERTIFIED_RELEASE` stays on C16; the recorded binding still refuses every Rage operation (tested). The tests rebuild the nine facts of `review-15d-m1/candidate-c17/c17.json` (pinned SHA-256 `0802ad76…`) with `fact_from_payload` and inject them into a copy of the C16 index; integration with an exact recorded C17 waits for its recording.
 * `tests/pipeline/rpg/test_rage.py`: 599 still raging (Strength Advantage present) and 600 ended (no Advantage, no use refunded or spent); a total past the cap; repeated, lower, earlier-instance, ended-instance, hour-unit, extend-with-time and time-without-attestation proposals, each refused or unchanged before any die; a restarted Rage as a new instance with its own time; many extensions with no time attested still extend (no turn count); a cap in rounds refused; Initiative while raging unaffected; the scene listing; the Heavy armor entry refusal independent of the early end; revision 1's facts alone refusing; attestation beside an extension in one Turn spending only the extension's Bonus Action; a Rage ended by time not extendable in the same Turn.
 * `tests/pipeline/orchestrator/test_rage_turn.py`: one Rage delivered across exploration (entry; turn ended, then 120 s attested with no turn active and no action spent; extension, 200 s), a seeded encounter (extension, Strength check with Rage's Advantage, 260 s), the encounter's end, and exploration again (extension, 599 s), the sheet reloaded from the store for every Turn; then a second entry on a fresh turn refused by the standing Rage (the whole Turn, its `begin_turn` included, fails closed), the same 599 again (unchanged), a lower total (refused), 600 (ended; one use spent in total), and a stale attestation for the ended instance (refused). Also unit-level: another condition, another standing effect and the counter untouched by an attestation and by the end; an attestation under `sequences=True` (no sequence opened, record delivered). Not proven: a `StaleRevisionError` resubmission and a sequence pause/resume around an attestation. Encounter start and end are seeded coordination events in this test; the GameMaster's own proposals are driven in the next one (below).
 
@@ -963,9 +963,50 @@ Local commit on `ef8365c8`; not pushed, not in CI. A separate worker owns the C1
 
 **C18 entry restriction, prepared, not claimed.** `rage.terms` reads a fact of family `effect_entry_restriction` on `rage/rage` (C18, schema 30, `8811b6de`, not merged here) by its wire family name, with `refused_while_wearing` an `ArmorCategory`: when present, entry in worn armor of that category is refused as `invalid_selection` on the typed fact, and other armor enters; two such facts, or a field that is not a category, refuse as `unsupported_capability`; absent, the prose refusal above stands. Proven only with an in-memory stand-in carrying the family and field (`test_rage.py`), not with C18 data; switch the name match to `isinstance(EffectEntryRestrictionFact)` when schema 30 lands on this line.
 
-**Recorded C17.** Still pending: the recording branch (`crd-15d/c17-record-and-certify`, tip `3ace8468`, checked 10 December 2026) has committed SIMULATED preview receipts and digest baselines but no C17 recording, and the candidate file is identical there and at C18's `56696c02`, so entry and expiry under an exact recorded C17 are not proven; every result above is runtime proof on the candidate.
+**Recorded C17.** *(Superseded: C17 is now recorded and integrated; see "Rage on the recorded C17" below.)* At the time, the recording branch (tip `3ace8468`) had committed SIMULATED preview receipts and digest baselines but no C17 recording, so the results in this section were runtime proof on the candidate.
 
 **Identity.** Adapter `15b-d20-14` (behaviour changed; governing set, fingerprints and manifest `15b-manifest-11` unchanged); the inventory header and the two order-bonus proof rows re-bound to it, no disposition changed.
+
+## Rage and Primal Knowledge (C17)
+
+The [C17 recording](../../review-15d-m1/recording-c17/README.md) applies Codex's December 10 acceptance of the revision-2 native preview (code `1f109196`, receipts `4b2667ce`), given under the Owner's standing delegation to approve recordings of verified SRD data (the Owner did not approve C17 personally). The recorded package (selected; schema 29) types nine facts on four Barbarian components:
+
+* Rage's Bonus Action entry and its uses (counted from the Rages column; one regained on a Short Rest, all on a Long Rest);
+* Strength Advantage on checks and on saving throws;
+* the duration to the end of the next turn, its early end (Heavy armor donned, Incapacitated), its extension and its 10-minute cap;
+* Primal Knowledge's Strength option for Acrobatics, Intimidation, Perception, Stealth and Survival while raging.
+
+C17 carries C16's facts unchanged.
+
+[`RAGE-NOTES-ADDENDUM.md`](../../review-15d-m1/native-c17/RAGE-NOTES-ADDENDUM.md) does three things:
+
+* It corrects the candidate's spellcasting note. A multiclassed Barbarian casts normally when not raging; only a raging character can't cast or maintain Concentration.
+* It carries the handoff's statement that rest recovery is in #231 scope.
+* It carries the Owner ruling relayed by the same handoff: the GameMaster supplies elapsed time across exploration and combat, and code enforces the ten minutes.
+
+On the recording head, no delivered code read the new facts: a Barbarian's checks were still refused by `CHECK_CONTRIBUTING_FEATURES`, and saves read no Rage contributor. Recertification found no governing set or fingerprint moved; only the two records' template digests moved ([governing components](../../review-15d-m1/recording-c17/recert/governing-components.json), [behaviour matrix](../../review-15d-m1/recording-c17/recert/behaviour-matrix.json)). Those receipts describe the recording head and are kept unchanged; the integration below supersedes the behaviour statement.
+
+### Rage on the recorded C17 (local, `crd-15d/rage-elapsed`)
+
+**Merge.** `crd-15d/c17-record-and-certify` (tip `b1454de0`) is merged into this branch by a normal merge; `main` is not merged and nothing is pushed. The recording's selection is taken as is: `CERTIFIED_RELEASE` names projection `e43087f2-…`, C16 `6aa3ac8d…` is superseded by digest, C17 ships in the package. The specialties, the linked exchange and the Rage runtime are kept. The adapter and manifest stay at this branch's `15b-d20-14` / `15b-manifest-11` (the recording kept `15b-d20-11` / `15b-manifest-10` because no fingerprint moved; this branch's later bumps for the `rage` operation and its behaviour stand).
+
+**Witness that the runtime reads recorded data.** `test_rage.py::test_the_recorded_c17_carries_exactly_the_candidates_facts`: on each of the four components, `real_index()` (the selected C17) holds exactly C16's facts plus the approved candidate's (pinned `0802ad76…`), unqualified; `rage.terms` reads them (Bonus Action entry, `rages` uses spending one, both early ends, the three extension means, cap 600 s, no entry restriction), and refuses on C16 as `missing_authority`. `c17_index()` in the tests is now `real_index()` with its projection asserted; nothing is injected.
+
+**Fingerprints.** The recording's `recert/governing_components.py`, loaded with its output redirected to a temporary file (its committed receipt untouched), recomputed every executable operation on this integrated head: 24 (23 plus contest), no governing set moved from C16, no pin differs; `rage`'s fingerprint `6326ccfe…8570` is the same on C16 and C17 and equals the manifest. Only the two Barbarian template digests moved; Rage's provenance computes them per certificate and none is stored. `recert/behaviour_matrix.py` was not rerun: it writes its pinned receipt before asserting the recording head's "no runtime reader" claims, which this integration makes untrue by design.
+
+**Inventory.** Regenerated with `scripts/srd_inventory.py generate` (not hand-merged) from this branch's side: against this branch's pre-merge inventory only the header (C17 file, digest `cd9c2d58…`, projection, schema 29) and the four Barbarian rows changed; against the recording's, rows differ only by this branch's `rage` operation in certificate inputs and the proof bindings. The thaumaturge and magician proofs were re-bound to `e43087f2` by `recording-c16/inventory/rebind.py` after all 31 linked tests passed; `check --baseline HEAD` exits 0.
+
+**Delivered on the recorded C17** (`tests/pipeline/orchestrator/test_rage_turn.py`, sheet reloaded from the store each Turn):
+* entry and a Primal Knowledge Strength check with Rage's Advantage;
+* one Rage across exploration, a seeded encounter and exploration again; re-entry refused by the standing Rage; the same total unchanged; a lower total refused; 599 s raging, 600 s ended; a stale attestation for the ended instance refused; one use spent in all;
+* the GameMaster's own `start_encounter` and `end_encounter` around one Rage, Initiative rolled for the raging character and a goblin on the rig's seeded dice service (two `1d20`, no Advantage for the character, order by total with the GameMaster's tie order), a replayed start and end refused before any die, the Rage's instance and time carried, and 600 s ending it.
+* **Negative control:** the same character bound to the superseded C16 fails the whole Turn with `incompatible_certification`; no Rage, use, Bonus Action or turn edge is applied. At unit level every Rage operation is refused on C16 the same way.
+
+**Genuine C17 behaviours** (typed in the recording and executed): Bonus Action entry and the uses it spends; duration to the end of the next turn; extension by a Bonus Action at the player's direction; early end by donning Heavy armor or Incapacitated (read; refused when unrecorded); the 600 s cap against GameMaster-attested time (Owner ruling A, as relayed); Strength Advantage on checks and on condition-free, damage-free saves; Primal Knowledge's Strength option.
+
+**C18-dependent** (not claimed): entry while wearing Heavy armor (`classes.md:236`) is still prose in C17 and refused as `missing_authority`; the typed reader for C18's `effect_entry_restriction` is exercised only with an in-memory stand-in placed beside the recorded C17 facts.
+
+**Typed but not executed** (no prose-only mechanic was added): rest recovery of uses (no rest operation exists; in #231 scope per the addendum); extension by an attack roll against, or forcing a save on, an enemy (attacks while raging still refuse, "enemy" is untyped). **Prose, refused:** Rage Damage, Damage Resistance, no Concentration or spells while raging. In-memory variants in `test_rage.py` (a changed early end, a cap in rounds, revision 1 alone, the C18 stand-in) replace facts on a copy of the recorded C17 and are named as variants.
 
 ## Surfaced for the Owner
 

@@ -1,0 +1,107 @@
+{
+ "mode": "record",
+ "recorded_at": "2026-12-10T16:43:53Z",
+ "successor": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c17.json",
+ "successor_sha256": "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3",
+ "successor_bytes": 45969669,
+ "prior_successor_sha256_after": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+ "reviewed_preview_sha256": "c4a2c82f19800acdefe36f6f2569af60f3290dac1485b80fc16591188960f9a3",
+ "approver": "Codex (under Owner delegation)",
+ "approved_code_commit": "1f10919685cc99da9a9ba2756cafcaf3e962b192",
+ "approved_receipts_commit": "4b2667ce937055418895697b577f3e6ead6d3957",
+ "approved_branch": "crd-15d/primal-rage-play",
+ "recording_branch": "crd-15d/c17-record-and-certify",
+ "receipt_sha256": "525c433446f0c21f461342a5700d0be6ba87642348a04bffef877f46bda67233",
+ "addendum_sha256": "7222aa0d183c9936255fcb9ab516743e511afde313c4064520b028ac6eaf1d03",
+ "approved_packet_report_sha256": "2270d199c7f400bf2346304857c51e59e3e80a1e2cd6a49371bd5bb8332d3f2d",
+ "approved_delta_report_sha256": "cd47e1ee51df051e49023a74ec8775d6b16341005957d372ddc21511867c0186",
+ "approved_builder_sha256": "fd9c9316f2a0b8053a23bee4eaf689010e0216860f9b6e653d2c8cef5378bb70",
+ "proposal_identities": {
+  "classes": "8656fa037be57d89493947aa32d54c88b9376f3ae133dadcb2ef1c8569b24b22"
+ },
+ "schema": [
+  "5d-representation-schema-29",
+  "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd"
+ ],
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25",
+  "5d-lift-schema-25-to-26",
+  "5d-lift-schema-26-to-27",
+  "5d-lift-schema-27-to-28",
+  "5d-lift-schema-28-to-29"
+ ],
+ "oracle_identity": "b231e9d1962cdb82390cc3cdb454a7bf2918c0c8aef22f344efa7928dd5a8d1d",
+ "projection": "e43087f2-c27a-5508-83e5-9b1fd6081252",
+ "payload_hash": "f9deee91e415bcd3b8f1841aad9a117069c35a193762dc4bbc2c61d58c836baa",
+ "c15_sha256_after": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595",
+ "g1_sha256_after": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+ "predecessor_sha256_after": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
+ "comparison_with_reviewed_preview": {
+  "outside_acceptance_differences": [],
+  "acceptance_equal_after_blanking_evidence": true,
+  "other_acceptance_collections_equal": [
+   "lifts",
+   "reference_resolution_records",
+   "schema_anchors"
+  ],
+  "non_evidence_differences": [],
+  "untouched_rows_in_same_order": {
+   "batches": true,
+   "records": true,
+   "review_unit_records": true
+  },
+  "evidence_changed": {
+   "batches.rule": 1,
+   "records.reviewer": 1028,
+   "records.accepted_at": 1028,
+   "review_unit_records.reviewer": 36,
+   "review_unit_records.accepted_at": 36
+  },
+  "evidence_rows_changed": {
+   "batches": 1,
+   "records": 1028,
+   "review_unit_records": 36
+  },
+  "evidence_changed_outside_touched": []
+ },
+ "untouched_rows_equal_c16_successor": {
+  "untouched_batches": 23,
+  "batches": true,
+  "records": true,
+  "review_unit_records": true,
+  "schema_anchors": true
+ },
+ "native": {
+  "validate_candidate_findings": [],
+  "validate_candidate_finding_count": 0,
+  "verify_reconstruction": [],
+  "reconstructed_payload_identical": true,
+  "reidentified_projection": "e43087f2-c27a-5508-83e5-9b1fd6081252",
+  "projection": "e43087f2-c27a-5508-83e5-9b1fd6081252",
+  "payload_hash": "f9deee91e415bcd3b8f1841aad9a117069c35a193762dc4bbc2c61d58c836baa",
+  "gate_passed": true,
+  "gate_failures": []
+ },
+ "carried_from_packet": [
+  "native.malformed_variants",
+  "native.schema_28_declaration",
+  "native.feature_cases",
+  "native.c16_lifted_refused_against_preview",
+  "native.preview_refused_against_c16_lifted",
+  "replay_control",
+  "preservation",
+  "older_schemas",
+  "sweep",
+  "selection.readers",
+  "c17-delta.json"
+ ]
+}

@@ -39,7 +39,6 @@ from afterworlds.persistence.crud.session_state import (
 from afterworlds.pipeline.orchestrator import OrchestrationResult, PipelineDisposition
 from afterworlds.pipeline.provider._models import ProviderToolCallPart
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.models import AdjudicationPassResult
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
 from tests.pipeline.rpg.test_adjudication_service import (
@@ -404,20 +403,21 @@ def test_a_recall_rides_a_weapon_attack_and_changes_nothing_of_it() -> None:
     assert recalls[0] == recalls[1]
 
 
-def test_a_specialists_check_is_refused_as_it_is_without_the_recall() -> None:
-    """On the certified authority the Barbarian's Survival check is refused,
-    with or without the recall, by the ordinary refusal of its not yet
-    executable check contributors (Rage, and Primal Knowledge's own
-    Strength checks while raging): the recall neither opens the check nor
-    adds a refusal. Its modifier is therefore not reachable here."""
-    details = []
-    for recall in (None, "narrow"):
-        with pytest.raises(AdjudicationRefusal) as caught:
-            _pass(SURVIVAL_CHECK, recall)
-        details.append((caught.value.kind, caught.value.detail))
-    assert details[0] == details[1]
-    assert details[0][0] is RefusalKind.UNSUPPORTED_CAPABILITY
-    assert "can contribute to this check and is not executable here" in (details[0][1])
+def test_a_specialists_check_rolls_the_same_with_or_without_the_recall() -> None:
+    """On the recorded C17, which types Rage and Primal Knowledge, the
+    not-raging Barbarian's Survival check runs: the recall changes nothing of
+    it (the same dice, modifiers with the usual proficiency, total and
+    outcome), and only adds its own view (the ruling: the normal skill
+    modifier applies, no bonus)."""
+    plain = _pass(SURVIVAL_CHECK, None)
+    recalled = _pass(SURVIVAL_CHECK, "narrow")
+    assert plain.proposals and _numbers(recalled) == _numbers(plain)
+    provenance = json.loads(plain.proposals[0].modifiers_json)
+    assert provenance["skill"] == "survival"
+    assert "advantage_sources" not in provenance or not provenance["advantage_sources"]
+    *views, recall = recalled.writer_views
+    assert tuple(views) == plain.writer_views
+    assert recall.check_label == "Primal Knowledge"
 
 
 def test_the_reader_needs_the_bound_authority() -> None:

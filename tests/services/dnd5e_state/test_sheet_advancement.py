@@ -1,6 +1,6 @@
 """CRD Issue 15d, AC2 -- Experience Points awarded and a level gained
 (``rpg_sheet.award_experience`` / ``rpg_sheet.advance``), on a real database
-with the selected package's records behind the binding (the recorded C16
+with the selected package's records behind the binding (the recorded C17
 successor; C15's prerequisite, C14's table and C13's Hit Point facts carried
 unchanged).
 

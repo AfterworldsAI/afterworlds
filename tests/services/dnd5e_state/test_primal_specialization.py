@@ -37,7 +37,6 @@ from afterworlds.models.dnd5e_state import SkillSpecialization
 from afterworlds.models.enums import DiceHandling
 from afterworlds.pipeline.rpg import advancement, checks
 from afterworlds.pipeline.rpg import proficiency_legality as pl
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.errors import InvalidStateError
@@ -257,8 +256,8 @@ def test_either_answer_completes_the_level_with_the_same_rage_benefit(
     """Recorded on its own field: no skill, Expertise or other grant moves,
     the choice is closed (nothing left to choose, nothing wrong), the 2b
     validator accepts the sheet, the Rage counter is three with the spent
-    use kept, and the check guard names Primal Knowledge's Rage clause, read
-    from the class level, exactly as on the skill paths. The player is told
+    use kept, and the check reads Primal Knowledge from the class level
+    (typed on the recorded C17), exactly as on the skill paths. The player is told
     what the answer does."""
     index = real_index()
     state = human_barbarian()
@@ -278,9 +277,9 @@ def test_either_answer_completes_the_level_with_the_same_rage_benefit(
     assert [c for c in pl.open_choices(index, after) if c.source == PRIMAL] == []
     assert validation.validate_character(index, after) == ()
     assert rages(after) == (3, 1)
-    with pytest.raises(AdjudicationRefusal) as refusal:
-        checks.prepare(check_proposal(), srd_character(after))
-    assert "classes.barbarian.primal_knowledge" in refusal.value.detail
+    # On the recorded C17 the check runs, citing Primal Knowledge it read.
+    prepared = checks.prepare(check_proposal(), srd_character(after))
+    assert "feature:classes.barbarian.primal_knowledge" in prepared.authorities
 
 
 def test_a_recorded_specialization_is_judged() -> None:

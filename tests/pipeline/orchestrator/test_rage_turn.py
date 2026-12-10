@@ -8,12 +8,13 @@ use and the Bonus Action. Then one Rage instance spans exploration, combat
 and exploration again under the GameMaster's elapsed-time attestations
 (Owner ruling A), each Turn reloading the sheet from the store.
 
-Runtime proof, not package recording: like ``tests/pipeline/rpg/test_rage.py``
-the C17 revision 2 candidate's facts are injected into the C16 index in
-memory. In the first spanning test encounter start and end are seeded
-coordination events; in the second they are the GameMaster's own
-``start_encounter`` (Initiative on the dice rails) and ``end_encounter``
-proposals on delivered Turns. This rig wires no action-resolution sequence,
+Every Turn reads the recorded, selected C17 (``real_index``, projection
+``e43087f2-…``); nothing is injected. A character bound to the superseded C16
+is the negative control. In the first spanning test encounter start and end
+are seeded coordination events; in the second they are the GameMaster's own
+``start_encounter`` (Initiative on the rig's seeded dice service) and
+``end_encounter`` proposals on delivered Turns. This rig wires no
+action-resolution sequence,
 so the GameMaster's proposed ability stands; the player's choice through a
 sequence is proved in that module.
 """
@@ -44,7 +45,7 @@ from tests.pipeline.orchestrator import test_spatial_turn as spatial_rig
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig
 from tests.pipeline.rpg.test_adjudication_service import _FakeProvider
 from tests.pipeline.rpg.test_encounters import _dice
-from tests.pipeline.rpg.test_rage import RAGE, _check, _rage, c17_index
+from tests.pipeline.rpg.test_rage import RAGE, _check, _rage, c16_index, c17_index
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import real_index
@@ -207,8 +208,14 @@ class _Spanning:
     """A Barbarian 3's story whose every Turn reloads the sheet from the
     store, as production's resolver does."""
 
-    def __init__(self, session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-        barbarian = srd_character(_integrated(), index=c17_index())
+    def __init__(
+        self,
+        session_factory: Any,
+        monkeypatch: pytest.MonkeyPatch,
+        index: Any = None,
+    ) -> None:
+        index = index or c17_index()
+        barbarian = srd_character(_integrated(), index=index)
         monkeypatch.setattr(spatial_rig, "srd_character", lambda: barbarian)
         self.factory = session_factory
         self.adjudication = _Pass(session_factory, [])
@@ -222,7 +229,7 @@ class _Spanning:
             with session_factory() as s:
                 stored = state_store.get_character(s, self.rig.sheet.sheet_id)
             assert stored is not None
-            return session_state, TurnCharacter(stored, (), (), c17_index())
+            return session_state, TurnCharacter(stored, (), (), index)
 
         self.rig.orch._rpg_session_sheet_resolver = reload
 
@@ -412,9 +419,9 @@ _END_ENCOUNTER = {
 def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The GameMaster's own ``start_encounter`` (Initiative rolled through
-    the pass, on scripted dice, for the raging character and an in-memory
-    goblin) and ``end_encounter``
+    """On the recorded C17, the GameMaster's own ``start_encounter``
+    (Initiative rolled through the pass on the rig's seeded dice service, for
+    the raging character and an in-memory goblin) and ``end_encounter``
     proposals, on delivered Turns, cross one standing Rage: its instance,
     time and single spent use carry through, and a replayed start or end is
     refused without a die or a change."""
@@ -428,19 +435,27 @@ def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
         story.turn(_edge("begin_turn", me), _json(_rage()))
         rage_id = story.rage().instance_id
         story.turn(_edge("end_turn", me), _json(_rage(seconds=30, instance=rage_id)))
-        # The GameMaster starts combat: Initiative for both, the character's
-        # Dexterity check unchanged by Rage (its Advantage is on Strength).
-        story.adjudication.script = _dice(14, 3)
+        # The GameMaster starts combat: Initiative for both on the rig's own
+        # dice, the character's Dexterity check unchanged by Rage (its
+        # Advantage is on Strength).
         [started] = story.turn(_start_encounter(me, foe)).proposals
-        assert story.adjudication.script.calls == ["1d20", "1d20"]
+        assert story.adjudication.dice is not None
+        assert [c.args[0] for c in story.adjudication.dice.roll.call_args_list] == [
+            "1d20",
+            "1d20",
+        ]
         mine, theirs = json.loads(started.modifiers_json)["rolls"]
         assert [m["subject_id"] for m in mine["members"]] == [str(me.subject_id)]
         assert mine["advantage_sources"] == mine["disadvantage_sources"] == []
-        assert mine["total"] == 14 + mine["modifier"]
-        assert theirs["total"] == 3 + theirs["modifier"]
+        for rolled in (mine, theirs):
+            assert rolled["total"] == rolled["chosen"] + rolled["modifier"]
         encounter = story.encounter()
         assert encounter is not None
-        assert [e.subject for e in encounter.order] == [me, foe]
+        # Highest first; a tie goes by the GameMaster's tie order (me first).
+        first = foe if theirs["total"] > mine["total"] else me
+        assert [e.subject for e in encounter.order] == (
+            [me, foe] if first == me else [foe, me]
+        )
         # A replayed start is refused before any die, changing nothing.
         story.adjudication.script = _dice()
         assert "already being tracked" in story.refused(_start_encounter(me, foe))
@@ -451,15 +466,19 @@ def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
             rage_id,
             30,
         )
-        # The character's first combat turn keeps the Rage going.
+        goblins_turn = (_edge("begin_turn", foe), _edge("end_turn", foe))
+        if first == foe:
+            story.turn(*goblins_turn)
+        # The character's combat turn keeps the Rage going.
         story.turn(
             _edge("begin_turn", me),
             _json(_rage("extend")),
             _json(_rage(seconds=36, instance=rage_id)),
             _edge("end_turn", me),
         )
-        # The goblin's turn, then the GameMaster ends combat.
-        story.turn(_edge("begin_turn", foe), _edge("end_turn", foe), _END_ENCOUNTER)
+        # The goblin's turn (if it went second), then the GameMaster ends
+        # combat.
+        story.turn(*(goblins_turn if first == me else ()), _END_ENCOUNTER)
         assert story.encounter() is None
         assert (story.rage().instance_id, story.rage().elapsed_seconds) == (
             rage_id,
@@ -473,5 +492,24 @@ def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
         assert json.loads(adj.proposals[0].modifiers_json)["result"] == "ended"
         assert story.rage() is None
         assert story.expended() == before + 1
+    finally:
+        story.rig.orch.close()
+
+
+def test_a_story_bound_to_the_superseded_c16_cannot_rage(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Negative control: the same delivered path with the character bound to
+    C16 (which types none of Rage) fails the whole Turn on its binding; no
+    Rage, use, Bonus Action or turn edge is applied."""
+    story = _Spanning(session_factory, monkeypatch, index=c16_index())
+    before = story.expended()
+    try:
+        summary = story.refused(_edge("begin_turn", story.me), _json(_rage()))
+        assert "incompatible_certification" in summary
+        assert story.rage() is None and story.expended() == before
+        with story.factory() as s:
+            document = coordination.read(s, story.rig.story_id).document
+        assert document.active is None and document.uses == ()
     finally:
         story.rig.orch.close()

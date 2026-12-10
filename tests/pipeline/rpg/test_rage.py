@@ -1,10 +1,13 @@
 """CRD Issue 15d (#231) — Rage and Primal Knowledge in an ordinary turn.
 
-Runtime proof, not package recording. The certified C16 binding types none
-of Rage and C17 is not recorded, so the nine facts of the C17 revision 2 raw
-candidate (``review-15d-m1/candidate-c17/c17.json``, pinned by SHA-256) are
-rebuilt with :func:`fact_from_payload` and injected into a copy of the C16
-index. Under the real binding every Rage operation refuses before any effect.
+Proved on the recorded, selected C17 successor (``real_index``, projection
+``e43087f2-…``), whose nine Rage and Primal Knowledge facts are checked equal
+to the approved candidate's (``review-15d-m1/candidate-c17/c17.json``,
+pinned by SHA-256). The superseded C16 (loaded from its committed file),
+which types none of Rage, is the negative control: there every Rage
+operation refuses before any effect. In-memory variants (a changed early
+end, a cap in rounds, revision 1 alone) are built on C16 and named as such;
+the C18 entry restriction is an in-memory stand-in on C17, not C18 data.
 """
 
 from __future__ import annotations
@@ -79,10 +82,24 @@ def c17_facts() -> dict[tuple[str, str], tuple[MechanicalFact, ...]]:
     return {k: tuple(v) for k, v in out.items()}
 
 
+@lru_cache(maxsize=1)
+def c16_index() -> AuthorityIndex:
+    """The superseded C16, from its committed file: it types none of Rage,
+    and a story bound to it is refused every operation. The negative
+    control."""
+    from tests.pipeline.rpg.test_certification import _superseded_c16_index
+
+    index: AuthorityIndex = _superseded_c16_index()
+    return index
+
+
 def _with_facts(
     facts: dict[tuple[str, str], tuple[MechanicalFact, ...]],
 ) -> AuthorityIndex:
-    index = real_index()
+    """The recorded C17 with each named component's facts *replaced* in
+    memory: a variant to test a shape C17 does not state, never the recorded
+    package."""
+    index = c17_index()
     records = dict(index.records)
     for (record_key, component), added in facts.items():
         record = records[record_key]
@@ -93,12 +110,9 @@ def _with_facts(
                     dataclasses.replace(
                         c,
                         handling=ComponentHandling.MIXED,
-                        facts=(
-                            *c.facts,
-                            *(
-                                EffectiveFact(fact_key=f"c17:{component}:{i}", fact=f)
-                                for i, f in enumerate(added)
-                            ),
+                        facts=tuple(
+                            EffectiveFact(fact_key=f"variant:{component}:{i}", fact=f)
+                            for i, f in enumerate(added)
                         ),
                     )
                     if c.semantic_key == component
@@ -110,16 +124,21 @@ def _with_facts(
     return dataclasses.replace(index, records=records)
 
 
-@lru_cache(maxsize=1)
+#: The recorded C17 successor's projection, selected in ``CERTIFIED_RELEASE``.
+C17_PROJECTION = "e43087f2-c27a-5508-83e5-9b1fd6081252"
+
+
 def c17_index() -> AuthorityIndex:
-    """The C16 index with C17 revision 2's Rage facts added in memory."""
-    return _with_facts(c17_facts())
+    """The recorded, selected C17 (``real_index``): nothing injected."""
+    index = real_index()
+    assert str(index.binding.mechanical_projection_uuid) == C17_PROJECTION
+    return index
 
 
 @lru_cache(maxsize=1)
 def revision_1_index() -> AuthorityIndex:
-    """The C16 index with only revision 1's facts: no uses, early end,
-    extension or longest duration."""
+    """C17 cut back to revision 1's facts: no uses, early end, extension or
+    longest duration."""
     return _with_facts(
         {
             key: kept
@@ -294,6 +313,25 @@ def test_the_candidate_is_revision_2_with_all_nine_facts() -> None:
     assert found.cap_seconds == 600
     assert found.uses.entitlement_key == "rages"
     assert found.uses.expended_per_use == 1
+
+
+def test_the_recorded_c17_carries_exactly_the_candidates_facts() -> None:
+    """The witness that the runtime reads recorded data: each of the four
+    components carries exactly C16's facts plus the candidate's (C16 typed
+    only Primal Knowledge's skill choice there)."""
+    recorded, control = c17_index(), c16_index()
+    for (record, component), expected in c17_facts().items():
+        found = recorded.component(record, component)
+        before = control.component(record, component)
+        assert found is not None and before is not None
+        assert found.applies_when is None
+        assert sorted(map(repr, (f.fact for f in found.facts))) == sorted(
+            map(repr, (*(f.fact for f in before.facts), *expected))
+        )
+        assert all(f.qualifier is None for f in found.facts)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        rage.terms(control)
+    assert caught.value.kind is RefusalKind.MISSING_AUTHORITY
 
 
 def test_entering_spends_a_use_and_records_a_turn_bounded_rage() -> None:
@@ -563,9 +601,13 @@ def test_a_raging_characters_saves_read_rages_typed_advantage() -> None:
     assert constitution.advantage_sources == ()
     calm = saves.prepare(_barbarian(), AbilityScore.STRENGTH, 13, "test")
     assert calm.advantage_sources == ()
+    # Untyped (the superseded C16), the Rage still refuses the save.
     with pytest.raises(AdjudicationRefusal) as caught:
         saves.prepare(
-            _barbarian(raging=True, index=real_index()), AbilityScore.STRENGTH, 13, "t"
+            _barbarian(raging=True, index=c16_index()),
+            AbilityScore.STRENGTH,
+            13,
+            "t",
         )
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert RAGE in caught.value.detail
@@ -733,9 +775,8 @@ class _EntryRestriction:
 
 
 def _restricted(*restrictions: Any) -> AuthorityIndex:
-    facts = dict(c17_facts())
-    facts[(RAGE, "rage")] = (*facts[(RAGE, "rage")], *restrictions)
-    return _with_facts(facts)
+    """The recorded C17 with the stand-in beside rage/rage's facts."""
+    return _with_facts({(RAGE, "rage"): (*c17_facts()[(RAGE, "rage")], *restrictions)})
 
 
 SCALE = dataclasses.replace(item("equipment.armor.scale_mail"), equipped=True)
@@ -807,11 +848,20 @@ def test_rage_names_nothing_else() -> None:
     _refused(RefusalKind.INVALID_SELECTION, _barbarian(), proposal)
 
 
-def test_untyped_rage_refuses_under_the_certified_binding() -> None:
-    # Real C16: none of Rage is typed.
-    barbarian = _barbarian(index=real_index())
-    refusal = _refused(RefusalKind.MISSING_AUTHORITY, barbarian, _rage())
-    assert "not all typed" in refusal.detail
+def test_the_superseded_c16_is_refused_every_rage_operation() -> None:
+    """Negative control: a story still bound to C16 (which types none of
+    Rage) is refused entry, extension and an attestation before any effect,
+    on its binding, and C16 alone gives no Rage terms."""
+    for kw, proposal in (
+        ({}, _rage()),
+        ({"raging": True}, _rage("extend")),
+        ({"raging": True}, _rage(seconds=60)),
+    ):
+        _refused(
+            RefusalKind.INCOMPATIBLE_CERTIFICATION,
+            _barbarian(index=c16_index(), **kw),
+            proposal,
+        )
 
 
 def test_revision_1_facts_alone_do_not_spend_a_use() -> None:
@@ -943,9 +993,9 @@ def test_a_non_raging_barbarian_checks_once_rage_is_typed() -> None:
     record = _resolve(_barbarian(), proposal, dice=dice)
     provenance = json.loads(record.modifiers_json)
     assert dice.rolled == ["1d20"] and "ability_options" not in provenance
-    # The certified C16 binding keeps the contributor hold.
+    # Revision 1 alone (no early end or cap) keeps the contributor hold.
     with pytest.raises(AdjudicationRefusal):
-        _resolve(_barbarian(index=real_index()), proposal)
+        _resolve(_barbarian(index=revision_1_index()), proposal)
 
 
 def test_a_raging_check_refuses_once_the_rage_ended_unrecorded() -> None:
