@@ -1,0 +1,770 @@
+{
+ "base": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c17.json",
+  "oracle_identity": "b231e9d1962cdb82390cc3cdb454a7bf2918c0c8aef22f344efa7928dd5a8d1d",
+  "projection": "e43087f2-c27a-5508-83e5-9b1fd6081252",
+  "schema": [
+   "5d-representation-schema-29",
+   "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd"
+  ],
+  "sha256": "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3"
+ },
+ "batches": {
+  "classes": {
+   "accepted_from_schema": "5d-representation-schema-29",
+   "accepted_proposal_identity": "8656fa037be57d89493947aa32d54c88b9376f3ae133dadcb2ef1c8569b24b22",
+   "accepted_proposal_legal_under_schema_30": true,
+   "accepted_rendered_sha256": "b9e6a3ff4124cf6db9a9bb53d38c6fc6df3bc00542b13a466897545e36e76ff2",
+   "claimed_spans": {
+    "classes.barbarian.rage/rage:effect_entry_restriction": [
+     "b95bbb21-8027-5a7f-852b-7117cfb317ab"
+    ]
+   },
+   "claims_added": 1,
+   "components_touched": [
+    "classes.barbarian.rage/rage"
+   ],
+   "expected_rules_added": 1,
+   "facts_added": 1,
+   "handling_changed": [],
+   "proposal_identity": "0c1b0b18591f865d11a782dca9c5946cd191eef8e3ad3b154ca8df65097fff8a",
+   "rendered_proposal_bytes": 3043962,
+   "rendered_proposal_sha256": "2ee172fc66397faba90e82ae306bc67d13bd5bedc87e8bea3ecdb900128bc728",
+   "review_units_given_rules": [
+    "classes/barbarian"
+   ]
+  }
+ },
+ "builder_sha256": "0bedd9ba7e08c00467e8930501ea44ed391bc3ba53602dab15e580f29cc3dd86",
+ "candidate_id": "15d-C18-rage-entry-restriction",
+ "committed_oracle_files": {
+  "srd-5-2-1-corpus-3fe24ff6-4e3.json": "e6f5f36aa3af13807bbff721797d971dcf0d8e588a97483c7d769cf88cbd1308",
+  "srd-5-2-1-corpus-574662e9-0ef.json": "fc62c47cde83cd341f714b7e51660354a22b69dc59f214c0a6e5ec379dee5a62",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json": "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c7.json": "2853f30a832ca581c9d4169b82d0c360f3d6a2d78f0ad8980de9997eef51f373",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c8.json": "ead7fa9d4fde484098f71221ca5ef82dfb2c82229d8fca80ab5feeb4e4d62d0d",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c.json": "23e5d8e0fac60e3f5417b3a41e40e6f475366dd385856f38c42104f4dd264f69",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c10.json": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c11.json": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c12.json": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c13.json": "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c14.json": "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c15.json": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c16.json": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c17.json": "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-g1.json": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+  "srd-5-2-1-corpus-8781d4e0-a3b.json": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c"
+ },
+ "committed_oracle_files_unchanged_by_run": true,
+ "label": "SIMULATION - review-only native preview; not an Owner acceptance",
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25",
+  "5d-lift-schema-25-to-26",
+  "5d-lift-schema-26-to-27",
+  "5d-lift-schema-27-to-28",
+  "5d-lift-schema-28-to-29",
+  "5d-lift-schema-29-to-30"
+ ],
+ "native": {
+  "c17_lifted_own_gate_passes": true,
+  "c17_lifted_payload_hash": "e84d03a8738107581af60c4da472565dc6f873f031702af9963c0b59e71f74b0",
+  "c17_lifted_projection": "bfb2f46d-7b53-5aa1-9e7c-51da06c9cdd2",
+  "c17_lifted_reconstruction_clean": true,
+  "c17_lifted_refused_against_preview": true,
+  "feature_cases": {
+   "both_name_heavy_armor": true,
+   "donning_and_wearing_are_separate_component_and_family": true,
+   "ends_early_on": "classes.barbarian.rage/duration",
+   "ends_early_when_any_of": [
+    [
+     "dons_armor",
+     "heavy"
+    ],
+    [
+     "has_condition",
+     "incapacitated"
+    ]
+   ],
+   "entry_cost": "bonus_action",
+   "entry_refused_while_wearing": {
+    "heavy": true,
+    "light": false,
+    "medium": false
+   },
+   "restriction_sits_beside_the_entry_on": "classes.barbarian.rage/rage",
+   "restrictions_in_the_release": 1
+  },
+  "malformed_variants": {
+   "a_second_restriction": {
+    "findings": 2,
+    "refused_for": [
+     "component classes.barbarian.rage/rage: states 2 effect_entry_restriction facts; a component has at most one"
+    ]
+   },
+   "c17_donning_end_dropped": {
+    "findings": 2,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_ends_early', which the component does not carry"
+    ]
+   },
+   "entry_made_an_action": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'action_economy' read from ['b95bbb21-8027-5a7f-852b-7117cfb317ab'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'rage', '1056e171e801eb7c']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'rage', 'fe97b30136297ea9']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "restriction_made_medium": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'effect_entry_restriction' read from ['b95bbb21-8027-5a7f-852b-7117cfb317ab'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'rage', '7f9aca366311504b']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'rage', 'c291382ad6499b90']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "restriction_moved_to_the_duration": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.barbarian.rage/duration: effect_entry_restriction sits beside the action_economy entry it restricts"
+    ]
+   },
+   "restriction_on_a_glossary_rule": {
+    "findings": 5,
+    "refused_for": [
+     "component glossary.dash/extra_movement: effect_entry_restriction sits only on a class feature"
+    ]
+   },
+   "restriction_without_its_claim": {
+    "findings": 2,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'effect_entry_restriction' read from ['b95bbb21-8027-5a7f-852b-7117cfb317ab'], and the component carries no fact of that family read from there",
+     "fact ['classes.barbarian.rage', 'rage', '7f9aca366311504b']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "wearing_collapsed_into_donning": {
+    "findings": 2,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'effect_entry_restriction', which the component does not carry"
+    ]
+   }
+  },
+  "own_gate_failures": [],
+  "own_gate_passed": true,
+  "payload_hash": "17ee1b668e050137b6aa7376e1b96061302fb587b2ee5bdbacd73d2eb8ba5e9c",
+  "preview_reconstruction_clean": true,
+  "preview_refused_against_c17_lifted": true,
+  "projection": "9fd11116-626e-53dc-bd57-3c55374e5cb1",
+  "schema_29_declaration": {
+   "c17_facts": 9,
+   "every_c17_fact_admitted_under_29_and_30": true,
+   "every_new_family_fact_admitted_under_30": true,
+   "every_new_family_fact_refused_under_29": true,
+   "preview_declared_at_29_first": [
+    "components[3685].facts[2]: declares schema '5d-representation-schema-29', whose closed union has no 'effect_entry_restriction' family \u2014 that arrived with 5d-representation-schema-30; refusing to read authority the declared contract cannot state"
+   ],
+   "preview_declared_at_29_violations": 1,
+   "preview_declared_at_30_violations": 0,
+   "schema_30_family_facts": 1
+  },
+  "validate_candidate_findings": []
+ },
+ "older_schemas": {
+  "accepted_proposals_declared_schema": {
+   "classes": "5d-representation-schema-29"
+  },
+  "anchored_schemas_and_their_lift_paths_to_30": {
+   "5d-representation-schema-15": [
+    "5d-lift-schema-15-to-16",
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30"
+   ],
+   "5d-representation-schema-16": [
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30"
+   ],
+   "5d-representation-schema-19": [
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30"
+   ],
+   "5d-representation-schema-20": [
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30"
+   ],
+   "5d-representation-schema-25": [
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30"
+   ],
+   "5d-representation-schema-27": [
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30"
+   ],
+   "5d-representation-schema-28": [
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30"
+   ],
+   "5d-representation-schema-29": [
+    "5d-lift-schema-29-to-30"
+   ]
+  },
+  "c17_as_committed_is_legal_under_29_and_under_30": true,
+  "c17_lift_ids": [
+   "5d-lift-schema-29-to-30"
+  ],
+  "c17_lifted_representation_unchanged": true,
+  "verify_lift": {
+   "from": [
+    "5d-representation-schema-29",
+    "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd"
+   ],
+   "lift_id": "5d-lift-schema-29-to-30",
+   "to": [
+    "5d-representation-schema-30",
+    "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78"
+   ],
+   "verified_collections": [
+    "components",
+    "prose_bindings",
+    "provenance",
+    "records",
+    "references",
+    "relationships"
+   ]
+  }
+ },
+ "oracle_identity": "f7dc123e8b817769aa0f28706464afdc4b58569cc3254eed2f4817e02d9d94c6",
+ "pins": {
+  ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+  ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "review-15d-m1/candidate-c17/c17.json": "0802ad76d421356f1e988ce8cab67d1107c344d2c61f7db2ca18bbcd8f593bfd",
+  "review-15d-m1/candidate-c18/c18.json": "0bf62b43f16eaf2dafc30c27c275bf02372ef067f7408e382e4fca32f3d1840e",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c17.json": "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3"
+ },
+ "pins_after": true,
+ "preservation": {
+  "acceptance.batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.other_batches": 23,
+  "acceptance.batches.other_batches_identical_in_order": true,
+  "acceptance.records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    1028,
+    1028
+   ]
+  },
+  "acceptance.records.other_batches": 23,
+  "acceptance.records.other_batches_identical_in_order": true,
+  "acceptance.review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    36,
+    36
+   ]
+  },
+  "acceptance.review_unit_records.other_batches": 23,
+  "acceptance.review_unit_records.other_batches_identical_in_order": true,
+  "acceptance.schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.order_is_c17s_with_the_touched_moved_last": true,
+  "acceptance.schema_anchors.other_batches": 23,
+  "acceptance.schema_anchors.other_batches_identical_in_order": true,
+  "acceptance.touched_anchors": [
+   {
+    "batch_id": "classes",
+    "proposal_identity": "0c1b0b18591f865d11a782dca9c5946cd191eef8e3ad3b154ca8df65097fff8a",
+    "schema_hash": "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78",
+    "schema_version": "5d-representation-schema-30"
+   }
+  ],
+  "file.acceptance_keys_differing": [
+   "batches",
+   "lifts",
+   "records",
+   "review_unit_records",
+   "schema_anchors"
+  ],
+  "file.components.a_dropped_fact_is_detected": true,
+  "file.components.changed": [
+   "classes.barbarian.rage/rage"
+  ],
+  "file.components.changed_are_exactly_the_candidate_components": true,
+  "file.components.count_before_after": [
+   3956,
+   3956
+  ],
+  "file.components.each_changed_only_by_its_candidate_facts": true,
+  "file.components.facts_before_after": [
+   9637,
+   9638
+  ],
+  "file.components.handling_changes": [],
+  "file.lift_verified_collections": [
+   "components",
+   "prose_bindings",
+   "provenance",
+   "records",
+   "references",
+   "relationships"
+  ],
+  "file.lifts_are_c17s_plus_exactly_29_to_30": true,
+  "file.obligations.changed_records": [
+   "classes.barbarian.rage"
+  ],
+  "file.obligations.each_gains_only_its_new_families": true,
+  "file.obligations.gained": {
+   "classes.barbarian.rage": [
+    "effect_entry_restriction"
+   ]
+  },
+  "file.provenance.added": 1,
+  "file.provenance.added_is_one_contextual_claim_per_fact_and_span": true,
+  "file.provenance.count_before_after": [
+   52387,
+   52388
+  ],
+  "file.provenance.removed": 0,
+  "file.reference_resolutions.identical": true,
+  "file.representation_keys_differing": [
+   "components",
+   "provenance"
+  ],
+  "file.representation_schema": {
+   "hash": "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78",
+   "version": "5d-representation-schema-30"
+  },
+  "file.representation_schema_is_schema_30": true,
+  "file.review_units.changed": [
+   "classes/barbarian"
+  ],
+  "file.review_units.changed_only_by_added_rules": true,
+  "file.review_units.rules_added": 1,
+  "file.review_units.rules_added_are_one_per_component_family_and_spans": true,
+  "file.spans.identical": true,
+  "file.top_level_keys_differing": [
+   "acceptance",
+   "obligations",
+   "representation",
+   "representation_schema",
+   "review_units"
+  ],
+  "named.accepted_families_unchanged": true,
+  "named.c17_facts": 9,
+  "named.donning_early_end_still_heavy_on_duration": true,
+  "named.every_c17_fact_kept_byte_identical": true,
+  "named.family_counts_before_after": {
+   "action_economy": [
+    5,
+    5
+   ],
+   "advantage": [
+    40,
+    40
+   ],
+   "character_advancement_row": [
+    20,
+    20
+   ],
+   "check_ability_option": [
+    1,
+    1
+   ],
+   "effect_ends_early": [
+    1,
+    1
+   ],
+   "effect_extension": [
+    1,
+    1
+   ],
+   "effect_lasts": [
+    1,
+    1
+   ],
+   "effect_maximum_duration": [
+    1,
+    1
+   ],
+   "feature_uses": [
+    1,
+    1
+   ],
+   "progression_entry": [
+    810,
+    810
+   ],
+   "skill_proficiency_choice": [
+    17,
+    17
+   ]
+  },
+  "named.other_c17_components_identical": true,
+  "named.untouched_rage_components_identical_and_prose_bound": true,
+  "representation.candidate_facts_before": 0,
+  "representation.candidate_facts_equal_the_candidate": true,
+  "representation.components.removed_added": [
+   1,
+   1
+  ],
+  "representation.new_family_facts_after": {
+   "effect_entry_restriction": 1
+  },
+  "representation.new_family_facts_before": 0,
+  "representation.prose_bindings.removed_added": [
+   0,
+   0
+  ],
+  "representation.provenance.removed_added": [
+   0,
+   1
+  ],
+  "representation.records.removed_added": [
+   0,
+   0
+  ],
+  "representation.references.removed_added": [
+   0,
+   0
+  ],
+  "representation.relationships.removed_added": [
+   0,
+   0
+  ]
+ },
+ "preview_bytes": 45973776,
+ "preview_file": "srd-5-2-1-corpus-8781d4e0-a3b-c18-PREVIEW.json",
+ "preview_sha256": "3ef499d04310e77f8a10662d03bf25ffca5da180ba281904a17888f2fb93f526",
+ "private_inputs": {
+  "accepted_proposals": {
+   "classes": {
+    "declared_schema": "5d-representation-schema-29",
+    "file": "classes-C17-PROPOSAL.json (the C17 packet's rendered output)",
+    "proposal_identity": "8656fa037be57d89493947aa32d54c88b9376f3ae133dadcb2ef1c8569b24b22",
+    "rendered_sha256": "b9e6a3ff4124cf6db9a9bb53d38c6fc6df3bc00542b13a466897545e36e76ff2"
+   }
+  },
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
+ },
+ "replay_control": {
+  "c17_lifted_oracle_identity": "86ddab318abb6ceeeda4e1c44086ec770cdd0f59f30e55e1f940535ebccd3f9b",
+  "everything_outside_acceptance_equals_c17_lifted": true,
+  "lifts": [
+   "5d-lift-schema-28-to-29",
+   "5d-lift-schema-29-to-30"
+  ],
+  "oracle_identity_equals_c17_lifted": true,
+  "replayed_oracle_identity": "86ddab318abb6ceeeda4e1c44086ec770cdd0f59f30e55e1f940535ebccd3f9b",
+  "representation_equals_recorded_c17": true
+ },
+ "schema": [
+  "5d-representation-schema-30",
+  "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78"
+ ],
+ "selection": {
+  "c17": {
+   "certify": {
+    "begin_turn": "certified",
+    "close_door": "certified",
+    "contest": "missing_authority",
+    "creature_attack": "certified",
+    "creature_move": "certified",
+    "creature_save_effect": "certified",
+    "creature_species": "certified",
+    "death_saving_throw": "certified",
+    "decline_reaction": "certified",
+    "difficulty_check": "certified",
+    "end_encounter": "certified",
+    "end_turn": "certified",
+    "fixed_dc_check": "certified",
+    "initiative": "certified",
+    "join_encounter": "certified",
+    "knockout_recovery": "certified",
+    "leave_encounter": "certified",
+    "ready": "certified",
+    "stabilize": "certified",
+    "stable_recovery": "certified",
+    "start_encounter": "certified",
+    "tool_check": "certified",
+    "weapon_attack": "certified"
+   },
+   "equals_certified_release": true,
+   "projection": "e43087f2-c27a-5508-83e5-9b1fd6081252"
+  },
+  "c17_is_the_only_unsuperseded_claimant": true,
+  "c17_not_superseded": true,
+  "certified_release": [
+   "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+   "5.2.1-corpus.8781d4e0-a3b",
+   "e43087f2-c27a-5508-83e5-9b1fd6081252"
+  ],
+  "fingerprints_moved": [],
+  "governing_components": {
+   "begin_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "close_door": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "contest": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_move": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_save_effect": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_species": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "death_saving_throw": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "decline_reaction": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "difficulty_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "fixed_dc_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "initiative": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "join_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "knockout_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "leave_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "ready": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stabilize": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stable_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "start_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "tool_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "weapon_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   }
+  },
+  "governing_sets_moved": [],
+  "preview": {
+   "certify": {
+    "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
+    "contest": "incompatible_certification",
+    "creature_attack": "incompatible_certification",
+    "creature_move": "incompatible_certification",
+    "creature_save_effect": "incompatible_certification",
+    "creature_species": "incompatible_certification",
+    "death_saving_throw": "incompatible_certification",
+    "decline_reaction": "incompatible_certification",
+    "difficulty_check": "incompatible_certification",
+    "end_encounter": "incompatible_certification",
+    "end_turn": "incompatible_certification",
+    "fixed_dc_check": "incompatible_certification",
+    "initiative": "incompatible_certification",
+    "join_encounter": "incompatible_certification",
+    "knockout_recovery": "incompatible_certification",
+    "leave_encounter": "incompatible_certification",
+    "ready": "incompatible_certification",
+    "stabilize": "incompatible_certification",
+    "stable_recovery": "incompatible_certification",
+    "start_encounter": "incompatible_certification",
+    "tool_check": "incompatible_certification",
+    "weapon_attack": "incompatible_certification"
+   },
+   "equals_certified_release": false,
+   "projection": "9fd11116-626e-53dc-bd57-3c55374e5cb1"
+  },
+  "preview_not_in_committed_oracles": true,
+  "readers": {
+   "every_other_fact_on_the_touched_record_identical": true,
+   "facts_seen_before_after": [
+    8,
+    9
+   ]
+  },
+  "records_with_changed_components": [
+   "classes.barbarian.rage"
+  ],
+  "selected_declares_schema_29_under_the_schema_30_build": true,
+  "selected_is_recorded_c17_byte_for_byte": true,
+  "selected_oracle_identity": "b231e9d1962cdb82390cc3cdb454a7bf2918c0c8aef22f344efa7928dd5a8d1d",
+  "selector_files_sha256": {
+   "MANIFEST.in": "8e5200eed4cdc23beb5d9f784aa9e4131fa117b9d16f7b8a69f0474e8dade7b9",
+   "pyproject.toml": "631995279b24f940af87d1401db1a4088b736f1c3951997c581b4dd7a7080777",
+   "src/afterworlds/ingestion/mechanical/oracle.py": "83a228186e2e5851cd49a900cc631f96d4e7c0ce40a16f28589dc91b6a8ee483",
+   "src/afterworlds/pipeline/rpg/capability.py": "06fbff90152b6998b4e46ab4886f4de4ecb3d99a1d90b6456809868e15d614e3"
+  }
+ },
+ "selector_files_unchanged_by_run": true,
+ "simulated_evidence": {
+  "accepted_at": "2026-12-10T00:00:00Z",
+  "reviewer": "SIMULATION - not an Owner approval",
+  "rule": "SIMULATION ONLY - CRD Issue 15d C18 native preview; not an Owner acceptance or authorization"
+ },
+ "sweep": {
+  "c18_types_exactly_the_one_line_c17_left_partly_prose": true,
+  "every_feature_line_is_typed_left_prose_or_already_typed": true,
+  "feature_lines": 16,
+  "lines_pairing_rage_with_heavy_armor": [
+   236,
+   250,
+   331
+  ],
+  "partially_typed_lines_name_their_prose_clause": true,
+  "the_entry_line_is_no_longer_left_prose": true,
+  "wearing_typed_here_donning_typed_by_c17_persistent_rage_outside": true
+ },
+ "touched_batches": [
+  "classes"
+ ]
+}

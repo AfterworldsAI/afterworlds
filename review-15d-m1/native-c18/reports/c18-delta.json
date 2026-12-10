@@ -1,0 +1,232 @@
+{
+ "c17_facts_held_by_base_and_preview": {
+  "classes.barbarian.primal_knowledge/primal_knowledge": [
+   {
+    "ability": "strength",
+    "family": "check_ability_option",
+    "skills": [
+     "acrobatics",
+     "intimidation",
+     "perception",
+     "stealth",
+     "survival"
+    ],
+    "while_active": {
+     "component_key": "rage",
+     "record_key": "classes.barbarian.rage"
+    }
+   }
+  ],
+  "classes.barbarian.rage/duration": [
+   {
+    "duration": {
+     "turn": "next",
+     "turn_of": "subject",
+     "until": "end_of_turn"
+    },
+    "family": "effect_lasts"
+   },
+   {
+    "family": "effect_ends_early",
+    "when": [
+     {
+      "dons_armor": "heavy",
+      "has_condition": null
+     },
+     {
+      "dons_armor": null,
+      "has_condition": "incapacitated"
+     }
+    ]
+   },
+   {
+    "by_one_of": [
+     "attack_roll_against_enemy",
+     "force_enemy_saving_throw",
+     "bonus_action"
+    ],
+    "family": "effect_extension",
+    "lasts": {
+     "turn": "next",
+     "turn_of": "subject",
+     "until": "end_of_turn"
+    },
+    "on_turn": "next",
+    "turn_of": "subject"
+   },
+   {
+    "family": "effect_maximum_duration",
+    "span": {
+     "amount": 10,
+     "or_until": null,
+     "unit": "minute"
+    }
+   }
+  ],
+  "classes.barbarian.rage/rage": [
+   {
+    "cost": "bonus_action",
+    "family": "action_economy"
+   },
+   {
+    "count_from": {
+     "component_key": "progression",
+     "record_key": "classes.barbarian"
+    },
+    "entitlement_key": "rages",
+    "expended_per_use": 1,
+    "family": "feature_uses",
+    "regain": [
+     {
+      "all_uses": false,
+      "on": "short_rest",
+      "uses": 1
+     },
+     {
+      "all_uses": true,
+      "on": "long_rest",
+      "uses": null
+     }
+    ]
+   }
+  ],
+  "classes.barbarian.rage/strength_advantage": [
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "ability_check"
+    },
+    "state": "advantage"
+   },
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "saving_throw"
+    },
+    "state": "advantage"
+   }
+  ]
+ },
+ "claim_added": {
+  "role": "contextual",
+  "span_id": "b95bbb21-8027-5a7f-852b-7117cfb317ab",
+  "target_key": [
+   "classes.barbarian.rage",
+   "rage",
+   "7f9aca366311504b"
+  ],
+  "target_kind": "fact"
+ },
+ "claim_span_is_c17s_entry_span": true,
+ "classes_md_sha256": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "classes.barbarian.rage/rage"
+ ],
+ "donning_early_end_unchanged_on": "classes.barbarian.rage/duration",
+ "every_other_fact_unchanged": true,
+ "expected_rules_added": [
+  {
+   "component_key": "rage",
+   "fact_family": "effect_entry_restriction",
+   "record_key": "classes.barbarian.rage",
+   "source_span_ids": [
+    "b95bbb21-8027-5a7f-852b-7117cfb317ab"
+   ]
+  }
+ ],
+ "fact_added_equals_the_printed_clause": {
+  "classes.barbarian.rage/rage": [
+   {
+    "family": "effect_entry_restriction",
+    "refused_while_wearing": "heavy"
+   }
+  ]
+ },
+ "handling_changes": {},
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-29-to-30",
+ "obligations_changed": [
+  "classes.barbarian.rage"
+ ],
+ "other_batches_identical_in_order": 23,
+ "preview_sha256": "3ef499d04310e77f8a10662d03bf25ffca5da180ba281904a17888f2fb93f526",
+ "provenance_before_after": [
+  52387,
+  52388
+ ],
+ "provenance_removed": 0,
+ "recorded_c17_sha256": "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3",
+ "result": "all checks passed",
+ "review_units_changed": [
+  "classes/barbarian"
+ ],
+ "schema": [
+  {
+   "hash": "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd",
+   "version": "5d-representation-schema-29"
+  },
+  {
+   "hash": "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78",
+   "version": "5d-representation-schema-30"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "classes"
+ ],
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1028
+  },
+  "review_unit_records": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 36
+  },
+  "schema_anchors": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ }
+}

@@ -3,6 +3,9 @@
 (``check_ability_option``), Rage's uses and their rest recovery
 (``feature_uses``), and how Rage ends early, is extended and is capped
 (``effect_ends_early``, ``effect_extension``, ``effect_maximum_duration``).
+Schema 30 (raw candidate C18): Rage's entry restriction
+(``effect_entry_restriction``), kept apart from donning Heavy armor while
+raging.
 
 Covers the payload boundary, the intrinsic invariants, schema legality and the
 relational rules, on the payloads the candidate types and on wrong versions of
@@ -30,6 +33,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_28_VERSION,
     SCHEMA_29_VERSION,
+    SCHEMA_30_VERSION,
 )
 from afterworlds.ingestion.mechanical.validation import validate_representation
 from tests.ingestion.mechanical.conftest import bound_corpus, build_ledger
@@ -90,6 +94,14 @@ RAGE_CAP: dict[str, Any] = {
     "family": "effect_maximum_duration",
     "span": {"amount": 10, "unit": "minute", "or_until": None},
 }
+#: Rage (C18, schema 30): "You can enter it as a Bonus Action if you aren't
+#: wearing Heavy armor." A state at entry, not the donning event above.
+RAGE_ENTRY: dict[str, Any] = {
+    "family": "effect_entry_restriction",
+    "refused_while_wearing": "heavy",
+}
+#: The entry it restricts, as C17 types it.
+RAGE_BONUS_ACTION: dict[str, Any] = {"family": "action_economy", "cost": "bonus_action"}
 DURATION = [RAGE_LASTS, RAGE_ENDS_EARLY, RAGE_EXTENSION, RAGE_CAP]
 ALL = [
     RAGE_LASTS,
@@ -264,7 +276,7 @@ def _findings(*placed: tuple[str, RecordKind, str, list[dict[str, Any]]]) -> lis
         provenance=(),
     )
     found = validate_representation(draft, build_ledger(), bound_corpus())
-    families = {p["family"] for p in ALL}
+    families = {p["family"] for p in [*ALL, RAGE_ENTRY]}
     return [f for f in found if any(x in f for x in families)]
 
 
@@ -377,3 +389,110 @@ def test_a_refused_fact_is_never_read_relationally() -> None:
     bad = {**PRIMAL_STRENGTH, "skills": []}
     assert fact_invariant_violations(fact_from_payload(bad))
     assert _findings(("glossary.dodge", RecordKind.GLOSSARY_RULE, "x", [bad])) == []
+
+
+# Schema 30 (C18): wearing Heavy armor at entry, against donning it while raging.
+
+
+def test_the_entry_restriction_round_trips_and_is_schema_30_only() -> None:
+    fact = fact_from_payload(RAGE_ENTRY)
+    assert fact_invariant_violations(fact) == ()
+    assert fact_payload(fact) == RAGE_ENTRY
+    assert post_schema_3_violations(fact, SCHEMA_30_VERSION) == []
+    assert post_schema_3_violations(fact, SCHEMA_29_VERSION)
+    assert post_schema_3_violations(fact, SCHEMA_28_VERSION)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {**RAGE_ENTRY, "refused_while_wearing": "plate"},
+        {"family": "effect_entry_restriction"},
+        # Donning is the early end's event; the entry restriction cannot say it.
+        {"family": "effect_entry_restriction", "dons_armor": "heavy"},
+        {**RAGE_ENTRY, "dons_armor": "heavy"},
+        # Wearing at entry is not an early end; the early end cannot say it.
+        {
+            **RAGE_ENDS_EARLY,
+            "when": [{"refused_while_wearing": "heavy", "has_condition": None}],
+        },
+    ],
+    ids=["bad-armor", "no-armor", "entry-as-donning", "entry-extra", "end-as-wearing"],
+)
+def test_wearing_and_donning_do_not_cross_shapes(payload: dict[str, Any]) -> None:
+    with pytest.raises((MalformedFactPayloadError, ValueError, KeyError, TypeError)):
+        fact = fact_from_payload(payload)
+        assert not fact_invariant_violations(fact)
+
+
+def test_wearing_at_entry_and_donning_while_raging_coexist() -> None:
+    """Positive: the restriction beside its entry on ``rage``, the donning end
+    beside its duration on ``duration``; both Heavy, neither standing for the
+    other."""
+    assert (
+        _findings(
+            COLUMN,
+            (RAGE, FEATURE, "rage", [RAGE_BONUS_ACTION, RAGE_USES, RAGE_ENTRY]),
+            (RAGE, FEATURE, "duration", DURATION),
+        )
+        == []
+    )
+    entry = fact_from_payload(RAGE_ENTRY)
+    ends = fact_from_payload(RAGE_ENDS_EARLY)
+    assert entry.FAMILY != ends.FAMILY
+    assert entry.refused_while_wearing == ends.when[0].dons_armor  # type: ignore[attr-defined]
+
+
+def test_each_is_refused_on_the_others_component() -> None:
+    """Contrary: the entry restriction moved to the duration, and the donning
+    end moved to the entry, are each refused by their own placement rule."""
+    found = _findings(
+        (RAGE, FEATURE, "rage", [RAGE_BONUS_ACTION, RAGE_ENDS_EARLY]),
+        (RAGE, FEATURE, "duration", [RAGE_LASTS, RAGE_ENTRY]),
+    )
+    assert sorted(found) == sorted(
+        [
+            f"component {RAGE}/rage: effect_ends_early sits beside the effect_lasts "
+            "it qualifies",
+            f"component {RAGE}/duration: effect_entry_restriction sits beside the "
+            "action_economy entry it restricts",
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    ("rage", "duration"),
+    [
+        ([RAGE_BONUS_ACTION], DURATION),
+        ([RAGE_BONUS_ACTION, RAGE_ENTRY], [RAGE_LASTS, RAGE_EXTENSION, RAGE_CAP]),
+    ],
+    ids=["entry-dropped", "donning-dropped"],
+)
+def test_dropping_either_leaves_the_other_intact(
+    rage: list[dict[str, Any]], duration: list[dict[str, Any]]
+) -> None:
+    assert (
+        _findings((RAGE, FEATURE, "rage", rage), (RAGE, FEATURE, "duration", duration))
+        == []
+    )
+
+
+def test_the_entry_restriction_sits_once_on_a_class_feature() -> None:
+    medium = {**RAGE_ENTRY, "refused_while_wearing": "medium"}
+    found = _findings(
+        (RAGE, FEATURE, "rage", [RAGE_BONUS_ACTION, RAGE_ENTRY, medium]),
+        (
+            "glossary.dash",
+            RecordKind.GLOSSARY_RULE,
+            "x",
+            [RAGE_BONUS_ACTION, RAGE_ENTRY],
+        ),
+    )
+    assert sorted(found) == sorted(
+        [
+            f"component {RAGE}/rage: states 2 effect_entry_restriction facts; a "
+            "component has at most one",
+            "component glossary.dash/x: effect_entry_restriction sits only on a "
+            "class feature",
+        ]
+    )

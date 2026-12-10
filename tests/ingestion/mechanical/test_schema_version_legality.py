@@ -265,7 +265,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_27_VERSION,
     SCHEMA_28_HASH,
     SCHEMA_28_VERSION,
+    SCHEMA_29_HASH,
     SCHEMA_29_VERSION,
+    SCHEMA_30_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -284,6 +286,7 @@ from tests.ingestion.mechanical.conftest import (
 from tests.ingestion.mechanical.test_feature_effect_facts import (
     RAGE_CAP,
     RAGE_ENDS_EARLY,
+    RAGE_ENTRY,
     RAGE_EXTENSION,
     RAGE_USES,
 )
@@ -1167,6 +1170,9 @@ SCHEMA_29_ONLY = [
     ),
 ]
 
+#: Schema 30 (CRD Issue 15d C18): Rage's entry restriction. No vocabulary.
+SCHEMA_30_ONLY = [pytest.param(fact_from_payload(RAGE_ENTRY), id="schema-30-0")]
+
 
 # ---------------------------------------------------------------------------
 # The contract, driven from the manifest rather than from a hand-written list
@@ -1205,6 +1211,7 @@ def test_every_manifest_row_has_an_exemplar_here() -> None:
         *SCHEMA_27_ONLY,
         *SCHEMA_28_ONLY,
         *SCHEMA_29_ONLY,
+        *SCHEMA_30_ONLY,
     ):
         (obj,) = param.values
         exercised |= _groups_exercised_by(obj)
@@ -1608,6 +1615,18 @@ def test_schema_28_refuses_the_schema_29_only_families(obj: object) -> None:
 @pytest.mark.parametrize("obj", [*SCHEMA_29_ONLY, *SCHEMA_28_ONLY, *SCHEMA_27_ONLY])
 def test_schema_29_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
     assert post_schema_3_violations(obj, SCHEMA_29_VERSION) == []
+
+
+@pytest.mark.parametrize("obj", SCHEMA_30_ONLY)
+def test_schema_29_refuses_the_schema_30_only_family(obj: object) -> None:
+    """Schema 29, the approved C17 contract, cannot state Rage's entry
+    restriction (CRD Issue 15d C18)."""
+    assert post_schema_3_violations(obj, SCHEMA_29_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_30_ONLY, *SCHEMA_29_ONLY, *SCHEMA_28_ONLY])
+def test_schema_30_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_30_VERSION) == []
 
 
 def test_schema_16_leaves_every_pre_existing_relationship_kind_readable() -> None:
@@ -2131,6 +2150,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_27_VERSION, SCHEMA_27_HASH),
         # ... and schema 28 at schema 29.
         (SCHEMA_28_VERSION, SCHEMA_28_HASH),
+        # ... and schema 29 at schema 30.
+        (SCHEMA_29_VERSION, SCHEMA_29_HASH),
     }
 
 

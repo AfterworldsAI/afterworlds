@@ -62,7 +62,10 @@ from afterworlds.ingestion.mechanical.representation import (
     prose_binding_target_key,
     relationship_target_key,
 )
-from afterworlds.ingestion.mechanical.validation import catalogue_parts
+from afterworlds.ingestion.mechanical.validation import (
+    catalogue_parts,
+    feature_effect_placement_violations,
+)
 from afterworlds.models.enums import OverrideOperationEnum, OverrideOriginEnum
 from afterworlds.models.rules_package import RulesPackageBinding
 from afterworlds.services.rules_authority.override_set import (
@@ -1224,6 +1227,17 @@ def _verify_final_option_sets(
                     "the applied override set leaves an ambiguous damage "
                     "composition (reported against the last override to touch "
                     f"it): {'; '.join(composition)}",
+                )
+            # Schemas 29-30 (CRD Issue 15d C17-C18): e.g. disabling Rage's
+            # entry must not leave its entry restriction standing alone.
+            if placement := feature_effect_placement_violations(
+                (*direct, *(f for o in options for f in o.facts)), record.kind, tag
+            ):
+                raise OverrideApplicationError(
+                    _blame_for(record.semantic_key, component.semantic_key, provenance),
+                    "the applied override set leaves a misplaced feature effect "
+                    "(reported against the last override to touch it): "
+                    f"{'; '.join(placement)}",
                 )
             if not component.options:
                 continue

@@ -135,6 +135,8 @@ __all__ = [
     "SCHEMA_28_VERSION",
     "SCHEMA_29_HASH",
     "SCHEMA_29_VERSION",
+    "SCHEMA_30_HASH",
+    "SCHEMA_30_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -206,6 +208,8 @@ SCHEMA_28_VERSION = "5d-representation-schema-28"
 SCHEMA_28_HASH = "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_29_VERSION = "5d-representation-schema-29"
 SCHEMA_29_HASH = "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_30_VERSION = "5d-representation-schema-30"
+SCHEMA_30_HASH = "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1073,6 +1077,27 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "carrying a new family or member is refused by the introduction "
             "manifest, never flattened. The policy contract does not move with "
             "it."
+        ),
+    ),
+    (SCHEMA_29_VERSION, SCHEMA_29_HASH): SchemaLift(
+        lift_id="5d-lift-schema-29-to-30",
+        from_version=SCHEMA_29_VERSION,
+        from_hash=SCHEMA_29_HASH,
+        to_version=SCHEMA_30_VERSION,
+        to_hash=SCHEMA_30_HASH,
+        rationale=(
+            "Schema 30 admits one family for Rage's entry (CRD Issue 15d C18): "
+            "effect_entry_restriction, armor the subject cannot be wearing to "
+            "enter the effect a class feature is about. It reuses the accepted "
+            "ArmorCategory vocabulary, mints no vocabulary and adds no field to "
+            "any accepted family, no value shape on an accepted family and no "
+            "component key. Nothing accepted moves. No accepted component states "
+            "a fact of the new family, so every accepted payload -- and its fact "
+            "key and provenance coordinate -- is byte-identical under both "
+            "contracts, which verify_lift proves element by element rather than "
+            "asserting. A schema-29 declaration carrying the new family is "
+            "refused by the introduction manifest, never flattened. The policy "
+            "contract does not move with it."
         ),
     ),
 }
