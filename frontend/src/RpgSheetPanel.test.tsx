@@ -304,7 +304,10 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
               key: "nature",
               label: "Nature proficiency from classes.ranger/core_traits",
               replacements: [
-                option("insight", "Insight proficiency for classes.ranger/core_traits"),
+                option(
+                  "insight",
+                  "Insight proficiency for classes.ranger/core_traits",
+                ),
               ],
               schema_version: 1,
             },
@@ -348,7 +351,9 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     // skill are all chosen.
     fireEvent.click(screen.getByLabelText("Path of the berserker"));
     fireEvent.click(
-      screen.getByLabelText("Nature proficiency from classes.ranger/core_traits"),
+      screen.getByLabelText(
+        "Nature proficiency from classes.ranger/core_traits",
+      ),
     );
     expect((review as HTMLButtonElement).disabled).toBe(true);
     // The replacement step names the choice that changes.
@@ -358,7 +363,9 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       ),
     ).toBeTruthy();
     fireEvent.click(
-      screen.getByLabelText("Insight proficiency for classes.ranger/core_traits"),
+      screen.getByLabelText(
+        "Insight proficiency for classes.ranger/core_traits",
+      ),
     );
     fireEvent.click(review);
     for (const line of grants)

@@ -405,6 +405,28 @@ def test_with_every_list_skill_held_each_eligible_earlier_choice_may_move() -> N
     assert all(m and not m & held for m in moves.values())
     assert Skill.INSIGHT in moves[(Skill.NATURE, SKILLED)]
     assert Skill.INSIGHT in moves[(Skill.PERCEPTION, SKILLFUL)]
+    # Skillful's move, once refused, now writes a clean sheet.
+    after, told = advancement.gained(
+        index,
+        state,
+        BARBARIAN,
+        FIXED,
+        (),
+        advancement.LevelPicks(
+            subclass=BERSERKER,
+            relinquish=key(Skill.PERCEPTION, SKILLFUL),
+            replacement=key(Skill.INSIGHT, SKILLFUL),
+        ),
+    )
+    assert told[1:] == (
+        "perception proficiency from character_origins.human/skillful moved to "
+        "classes.barbarian.primal_knowledge/primal_knowledge",
+        "insight proficiency from character_origins.human/skillful chosen in its "
+        "place",
+    )
+    assert (Skill.INSIGHT, SKILLFUL) in skills(after)
+    assert (Skill.PERCEPTION, PRIMAL) in skills(after)
+    assert pl.grant_failures(index, after) == ()
 
 
 def test_an_elf_soldier_ranger_moves_a_class_or_keen_senses_pick() -> None:
@@ -611,8 +633,8 @@ def test_a_pick_the_sheet_does_not_date_never_moves(
     chose Animal Handling, Survival and Insight: taken through Versatile, the
     Skilled picks are dated (character level 1) and those two may move.
 
-    No legal sheet the engine builds leaves an earlier pick undated (a feat
-    cited to a source not yet gained is itself refused), so the sheet's
+    The one undated construction tried (a Skilled feat cited to an Ability
+    Score Improvement not yet gained) is itself refused, so the sheet's
     dating is withheld here for Skilled alone. Its picks still bar Primal
     Knowledge but are not offered, no other choice is eligible (the
     Barbarian's picks have nothing new to take), and the level is refused by
