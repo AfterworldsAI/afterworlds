@@ -1,6 +1,9 @@
 # C18: Rage's Heavy armor entry restriction (CRD Issue 15d, #231)
 
-**Status: raw candidate scripts, ready to run once C17 is recorded. Nothing is accepted, recorded, installed or switched on, and `c18.json` does not exist yet.** It can only be derived from the recorded C17 file (see "No fabricated base").
+**Status: raw candidate, derived from recorded C17. Nothing is accepted, recorded, installed or switched on.**
+
+- `c18.json` is SHA-256 `0bf62b43f16eaf2dafc30c27c275bf02372ef067f7408e382e4fca32f3d1840e`. It was derived on the merged head `b6f3e083` from recorded C17 `cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3` (commit `b1454de0`).
+- `validate_c18.py` passes all 16 checks, including `base_is_the_recorded_c17`; its output is `validation.json`.
 
 ## In plain words
 

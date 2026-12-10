@@ -1,0 +1,31 @@
+{
+ "base_is_schema_29_and_holds_every_c17_fact": true,
+ "base_is_the_recorded_c17": true,
+ "beside_the_typed_bonus_action_entry_already_mixed": true,
+ "counts": {
+  "rage_lines": 13,
+  "typed_lines": [
+   236,
+   238,
+   246,
+   250,
+   252,
+   253,
+   254,
+   256
+  ]
+ },
+ "donning_stays_c17s_early_end_on_duration": true,
+ "entry_is_refused_while_wearing_heavy": true,
+ "every_line_of_rage_is_accounted_for": true,
+ "line_236_is_wholly_typed_now": true,
+ "one_fact_on_rage_quoting_its_line": true,
+ "only_one_line_states_how_rage_is_entered_with_armor": true,
+ "only_the_entry_line_is_wearing_the_others_are_donning": true,
+ "persistent_rage_is_listed_outside": true,
+ "pin:c17.json": true,
+ "pin:classes.md": true,
+ "pin:srd-5-2-1-corpus-8781d4e0-a3b-c17.json": true,
+ "rage_and_heavy_armor_meet_on_three_lines": true,
+ "supersedes_exactly_c17s_entry_clause": true
+}

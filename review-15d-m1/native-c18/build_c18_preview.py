@@ -164,7 +164,7 @@ BASE_ORACLE_IDENTITY = "b231e9d1962cdb82390cc3cdb454a7bf2918c0c8aef22f344efa7928
 #: Recorded C17's projection UUID (``CERTIFIED_RELEASE[2]`` after recording).
 BASE_PROJECTION = "e43087f2-c27a-5508-83e5-9b1fd6081252"
 #: SHA-256 of ``../candidate-c18/c18.json``, derived from recorded C17.
-C18_SHA256 = UNBOUND
+C18_SHA256 = "0bf62b43f16eaf2dafc30c27c275bf02372ef067f7408e382e4fca32f3d1840e"  # noqa: E501  # pragma: allowlist secret
 BOUND_AFTER_RECORDING = (
     "BASE_SHA256",
     "BASE_ORACLE_IDENTITY",

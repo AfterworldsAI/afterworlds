@@ -39,7 +39,7 @@ These were the sentinel constants in `build_c18_preview.py`, each `"TO-BIND-AFTE
 - `BASE_SHA256` = `cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3`. This differs from the preview file `c4a2c82f…`.
 - `BASE_ORACLE_IDENTITY` = `b231e9d1…8d1d`, equal to the preview's, because the identity excludes acceptance evidence.
 - `BASE_PROJECTION` = `e43087f2-c27a-5508-83e5-9b1fd6081252`, which is `CERTIFIED_RELEASE[2]`.
-- `C18_SHA256`: bound after `derive_c18.py` runs on the merged head.
+- `C18_SHA256` = `0bf62b43f16eaf2dafc30c27c275bf02372ef067f7408e382e4fca32f3d1840e`, from `derive_c18.py` run on the merged head `b6f3e083`. `validate_c18.py` passes 16 checks, including `base_is_the_recorded_c17`.
 
 Re-checked read-only before binding: recorded C17 differs from the approved preview only in `acceptance` (`batches`, `records`, `review_unit_records`). The classes anchor is `8656fa03…`, the proposal file is `b9e6a3ff…`, and the store pins are unchanged.
 
