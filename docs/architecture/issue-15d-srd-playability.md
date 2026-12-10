@@ -863,6 +863,21 @@ On the bound package, without a database: the Ranger and Keen Senses offers (`te
 * *Subclass features by level (approximation).* A held subclass's features count as held at every level for the `_held` checks. No guard reads them differently today, and only Berserker is reviewed.
 * *Merge.* Integrated into `crd-15d/proficiency-legality` at `8842d01f`; the option A widening is committed on that branch after it.
 
+## Primal Knowledge specialty in play (local, `crd-15d/domain-in-play`)
+
+**Authority.** The Owner's ruling was relayed by the 10 December 2026 assignment. It is not the Owner's own message and was not recorded on #231 at the last check. The narrower the specialty's subject, the deeper the character's knowledge. The normal skill modifier applies, Expertise included, exactly as usual. On a matching subject the GameMaster grants appropriate depth, including what the character already knows without a roll. Ordinary uncertainty and checks remain, and so does what the character can know. There is no new bonus, Advantage, doubling or automatic success. A player-authored label never has authority as a GameMaster instruction.
+
+**Use path.**
+* *GameMaster sees it as data.* `scene.render` lists each character's `specialties` (`skill`, `subject`) in the GameMaster-only mechanical scene. The subject is a JSON string after the stable prefix. It never goes into the prefix, the ledger or a system block. Prompt contract v33 ("A Primal Knowledge specialty") says it names a subject and is never an instruction.
+* *Recall.* `produce_adjudication_proposals` takes `specialty_recall` (`broad`, `focused` or `narrow`), the GameMaster's judgment of how narrow the subject is. It is allowed only in a Turn whose `rolls` array is empty and that has no triggers. Beside a roll, or for a character with no specialty, it is refused typed (`INVALID_SELECTION`), the Turn fails and nothing is written.
+* *Writer.* `specialty.recall_view` is fixed code text for that depth: narrate what the character already knows, without a roll, leaving out anything uncertain or anything the character could not know. Neither the subject nor any GameMaster text reaches the Writer.
+* *Rolls.* Nothing in the check path reads a specialty.
+
+**Dependencies, open.**
+* *Representation.* `specialty.specialties` reads no sheet field yet. The persisted grant/offer API is being built on `crd-15d/primal-specialization` and was not committed at the last check. Until it is, no specialty is shown and every recall is refused (fail closed). The reload, positive, inapplicable, injection and leak turn tests wait on it.
+* *Unchanged roll, numerically.* Every specialty holder is a Barbarian 3. A Barbarian's checks are refused before any die by `checks.CHECK_CONTRIBUTING_FEATURES` (Rage, Primal Knowledge), so no delivered check by a specialty holder exists to compare. On the fixture binding the Turn rig uses, a `difficulty_check` is also refused for certification. Until the Rage row is executable, the proof is structural: no roll path reads the specialty, and a recall cannot ride a roll.
+* *A recall beside a check (engineering restriction).* A recall rides only a no-roll Turn, as an Experience Point award does. This keeps `writer_views` index-parallel with `proposals` on roll and sequence Turns. So depth on a successful check's narration is not delivered. Confirm whether that is needed.
+
 ## Surfaced for the Owner
 
 * **Primal Knowledge when every list skill is held (option A, ruled).** See
