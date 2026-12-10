@@ -318,7 +318,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                         "skill": _selection(
                             [k.value for k in Skill],
                             "For difficulty_check: the skill that applies, if any;"
-                            " it must be one the ability governs.",
+                            " it must be one the ability governs, except that"
+                            " while a character's Rage is active Primal"
+                            " Knowledge lets Strength be named for its skills"
+                            " (the player then chooses the ability).",
                         ),
                         "difficulty": _selection(
                             [d.value for d in Difficulty],
@@ -698,6 +701,17 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " basis. Null otherwise."
                             ),
                         },
+                        "rage": _selection(
+                            ["enter", "extend"],
+                            "For rage: enter, the acting character starts its"
+                            " Rage with its Bonus Action on its turn; extend,"
+                            " on its next turn it keeps raging with that"
+                            " turn's Bonus Action, only when the player says"
+                            " so in this turn's input (never assumed). Outside"
+                            " combat, Rage lasts by the character's turns you"
+                            " begin and end, never by chat turns. Null"
+                            " otherwise.",
+                        ),
                         "reaction_to": {
                             "oneOf": [{"type": "string"}, {"type": "null"}],
                             "description": (

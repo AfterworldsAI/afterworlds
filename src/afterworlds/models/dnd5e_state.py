@@ -665,6 +665,11 @@ class ActiveEffect(_Model):
     #: A curse entry (``glossary.curses``); it persists through death.
     curse: bool = False
     ends: EffectEnd | None = None
+    #: How many times its duration was extended (Rage, CRD Issue 15d): each
+    #: extension is taken on the holder's next turn, so the count measures the
+    #: turns it has been maintained toward a longest duration. ``None``: never
+    #: extended, or not an extendable effect.
+    extensions: int | None = Field(default=None, ge=1)
 
 
 class UsageCounter(_Model):

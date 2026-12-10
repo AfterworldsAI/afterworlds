@@ -528,6 +528,10 @@ class RollProposal(BaseModel):
     #: it turns on sunlight. Never the entry finding read back: conditions
     #: are determined for the roll, and reassessed when they changed.
     sunlight: tuple[SunlightCall, ...] = ()
+    #: CRD Issue 15d: for ``rage``, the acting character enters its Rage, or
+    #: extends it with a Bonus Action on its next turn at the player's
+    #: explicit direction (never assumed).
+    rage: Literal["enter", "extend"] | None = None
 
     @field_validator("sunlight", mode="before")
     @classmethod

@@ -58,6 +58,7 @@ from afterworlds.pipeline.rpg import (
     familiars,
     lifecycle,
     mastery,
+    rage,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -393,6 +394,8 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
     operation = provenance.get("operation", "")
     if operation in _OPERATION_LABELS:
         return _OPERATION_LABELS[operation]
+    if operation == Operation.RAGE.value:
+        return "Rages" if provenance.get("rage") == "enter" else "Keeps raging"
     if operation == Operation.WEAPON_ATTACK.value:
         return f"{_title(provenance.get('weapon', 'weapon'))} attack"
     if operation in (
@@ -502,6 +505,9 @@ class D20RulesSystemAdapter:
         if proposal.operation == Operation.CLOSE_DOOR.value:
             _door_selection(proposal, character, subjects)
             return
+        if proposal.operation == Operation.RAGE.value:
+            rage.prepare(proposal, character)
+            return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
             return
@@ -527,6 +533,19 @@ class D20RulesSystemAdapter:
                 "(begin_turn), never named alone",
             )
         checks.prepare(proposal, character)
+
+    def preview_effects(
+        self, proposal: RollProposal, character: TurnCharacter
+    ) -> tuple[SheetEffect, ...]:
+        """The effects a dice-free operation the preflight just checked will
+        have, for checking the turn's later operations against them: a Rage
+        entered this Turn stands for a check after it."""
+        if proposal.operation != Operation.RAGE.value:
+            return ()
+        effects, _ = rage.resolve(
+            rage.prepare(proposal, character), None, instance_id="preflight"
+        )
+        return effects
 
     def possible_conditions(
         self,
@@ -887,6 +906,22 @@ class D20RulesSystemAdapter:
                     )
                 ),
             )
+        if proposal.operation == Operation.RAGE.value:
+            effects, provenance = rage.resolve(
+                rage.prepare(proposal, character), coordination
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=provenance,
+                total=0,
+                outcome="undetermined",
+                sheet_effects=effects,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
         if proposal.operation == Operation.DECLINE_REACTION.value:
             reactor = _decline_subject(proposal, character, subjects or {})
             assert proposal.reaction_to is not None
@@ -1046,6 +1081,8 @@ class D20RulesSystemAdapter:
             checks.prepare(proposal, character),
             dice_service,
             ("character", str(character.subject_id)),
+            # A hidden check could not offer its ability choice unrevealed.
+            offer=proposal.visibility is not RollVisibility.HIDDEN,
         )
         outcomes: dict[str, _Outcome] = {
             "success": "success",

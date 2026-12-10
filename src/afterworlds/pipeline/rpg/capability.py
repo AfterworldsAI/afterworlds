@@ -74,8 +74,13 @@ __all__ = [
 #: choice's Melee restriction (Barbarian) is executed in play. Runtime behaviour
 #: changed under unchanged fingerprints and manifest, so only the adapter
 #: version moves.
-MANIFEST_VERSION = "15b-manifest-10"
-ADAPTER_VERSION = "15b-d20-11"
+#: CRD Issue 15d (#231): the ``rage`` operation enters and extends a
+#: Barbarian's Rage, and checks execute Rage's Strength Advantage and Primal
+#: Knowledge's Strength option instead of holding every Barbarian's checks.
+#: No existing governing set or fingerprint moved; the manifest gains one
+#: operation and the adapter's behaviour changed, so both versions move.
+MANIFEST_VERSION = "15b-manifest-11"
+ADAPTER_VERSION = "15b-d20-12"
 
 
 class RefusalKind(StrEnum):
@@ -128,6 +133,7 @@ class Operation(StrEnum):
     CREATURE_MOVE = "creature_move"
     READY = "ready"
     CLOSE_DOOR = "close_door"
+    RAGE = "rage"
 
 
 class CapabilityStatus(StrEnum):
@@ -347,6 +353,14 @@ _READY_PROCEDURE: tuple[tuple[str, str], ...] = (
 )
 #: Shutting a door as a readied response: an object interaction.
 _DOOR_PROCEDURE: tuple[tuple[str, str], ...] = (("play.combat", "interacting"),)
+
+#: Entering or extending Rage (CRD Issue 15d): the one Bonus Action it
+#: spends and the turns its duration counts. The feature's own records are
+#: subject-specific authority, certified per subject (:func:`certify_template`).
+_RAGE_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("play.actions", "one_bonus_action"),
+    ("play.combat", "rounds_and_turns"),
+)
 
 #: Actor-turn edges (contract G1): the turn structure they mark.
 _TURN_PROCEDURE: tuple[tuple[str, str], ...] = (
@@ -802,6 +816,29 @@ MANIFEST: dict[Operation, Capability] = {
         ),
         fingerprint="9ac79185da87d2051294249f49b323fde4eda9bb4e844ffd491b982e46ae918a",  # noqa: E501  # pragma: allowlist secret
     ),
+    Operation.RAGE: Capability(
+        Operation.RAGE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character, on its own turn (outside initiative, a turn "
+            "the GameMaster began), entering its Rage or extending it on the "
+            "next turn at the player's direction; the Rage facts typed under "
+            "the binding (entry cost, duration, Strength Advantage) and its "
+            "use, armor, early-end, extension and longest-duration clauses, "
+            "refused while those are prose"
+        ),
+        effects=(
+            "its Bonus Action spent; entering spends one Rage use (an absolute "
+            "counter write) and records the Rage until the end of its next "
+            "turn; extending moves that end one turn on. Its turn edges end it. "
+            "While it stands, Strength checks have Advantage and Primal "
+            "Knowledge's skills may be checked with Strength at the player's "
+            "choice. No die rolled. Not executed (refused before any effect): "
+            "Rage Damage, Damage Resistance, its saving throws, spells and the "
+            "attack and saving-throw extension means"
+        ),
+        fingerprint="6326ccfedc30dd99e280674ad2e3b4846380eff807134cbe005872e6ed078570",  # noqa: E501  # pragma: allowlist secret
+    ),
 }
 
 #: Explicit exclusions (unsupported capability, never coverage).
@@ -927,6 +964,7 @@ def _governing(
         ),
         Operation.READY: (*_READY_PROCEDURE, *_ECONOMY_PROCEDURE),
         Operation.CLOSE_DOOR: (*_READY_PROCEDURE, *_DOOR_PROCEDURE),
+        Operation.RAGE: _RAGE_PROCEDURE,
     }.get(operation, ())
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):

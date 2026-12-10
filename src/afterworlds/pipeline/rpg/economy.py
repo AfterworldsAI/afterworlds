@@ -337,6 +337,8 @@ def costs(
         return _move_costs(proposal, subjects, document)
     if operation == Operation.READY.value:
         return _ready_costs(proposal, actor, subjects, document)
+    if operation == Operation.RAGE.value:
+        return _rage_costs(proposal, actor, document)
     # A readied door response spends the Reaction, which the coordination
     # records (issue #211 M2c), not an action.
     return []
@@ -375,6 +377,41 @@ def _ready_costs(
             f"the {noun} cannot take actions ({blocked})",
         )
     return [Use(by, ACTION)]
+
+
+def _rage_costs(
+    proposal: RollProposal, actor: TurnCharacter, document: TurnCoordination
+) -> list[Use]:
+    """Entering or extending Rage (CRD Issue 15d): the acting character's
+    one Bonus Action, on its own turn. Outside initiative that turn is one
+    the GameMaster began. An extension is taken on a turn after the one the
+    Rage was entered or last extended in."""
+    from afterworlds.pipeline.rpg import rage
+
+    me = _ref(actor)
+    active = document.active
+    if active is None or active.subject != me:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "Rage is entered or extended with the character's own Bonus Action, "
+            "on its turn",
+        )
+    bonus = _one(actor, "play.actions", ActionAllowanceFact)
+    if bonus.cost is not ActionCost.BONUS_ACTION or bonus.count != 1:
+        raise _refuse(RefusalKind.MISSING_AUTHORITY, "Bonus Action untyped")
+    standing = rage.active(actor)
+    turn = None if standing is None or standing.ends is None else standing.ends.turn
+    if (
+        proposal.rage == "extend"
+        and turn is not None
+        and (turn.created_in_turn is None or turn.created_in_turn >= active.instance)
+    ):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "the Rage was entered or extended this turn; it is extended on the "
+            "character's next turn",
+        )
+    return [Use(me, BONUS_ACTION)]
 
 
 def move_benefits(

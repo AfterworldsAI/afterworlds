@@ -30,7 +30,7 @@ refuses the check rather than being ignored.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from afterworlds.ingestion.mechanical.models import ComponentHandling
@@ -62,6 +62,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState
 from afterworlds.models.enums import RollPurpose
 from afterworlds.models.rpg import RollProposal
+from afterworlds.pipeline.rpg import rage
 from afterworlds.pipeline.rpg.capability import (
     FIXED_DC_CHECKS,
     TOOL_COMPONENTS,
@@ -73,7 +74,14 @@ from afterworlds.pipeline.rpg.capability import (
     certify_template,
 )
 from afterworlds.pipeline.rpg.conditions import effective
-from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
+from afterworlds.pipeline.rpg.dice import (
+    DecisionOption,
+    DecisionRequest,
+    DiceService,
+    RollRequest,
+    decide,
+    request,
+)
 from afterworlds.pipeline.rpg.grants import ability_score, chosen_option
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.pipeline.rpg.proficiency_legality import (
@@ -193,6 +201,9 @@ class PreparedCheck:
     #: operation's fingerprint (see ``_refuse_order_bonus``; ``source:`` keys
     #: are the sources of the proficiency grants the check uses).
     authorities: dict[str, str] = field(default_factory=dict)
+    #: The same check made with the other ability a feature lets the player
+    #: choose (Primal Knowledge's Strength while raging, CRD Issue 15d).
+    option: PreparedCheck | None = None
 
     @property
     def expression(self) -> str:
@@ -213,6 +224,11 @@ class RolledCheck:
     prepared: PreparedCheck
     raw_rolls: tuple[int, ...]
     chosen: int
+    #: When the check offered an ability choice: the abilities offered, and
+    #: who chose (the player, or the GameMaster's selection standing for
+    #: them where no decision could be asked).
+    ability_options: tuple[AbilityScore, ...] = ()
+    ability_chosen_by: str | None = None
 
     @property
     def total(self) -> int:
@@ -228,9 +244,18 @@ class RolledCheck:
         p = self.prepared
         # Only checks that rest on such records carry the key.
         authorities = {"authorities": p.authorities} if p.authorities else {}
+        options = (
+            {
+                "ability_options": [a.value for a in self.ability_options],
+                "ability_chosen_by": self.ability_chosen_by,
+            }
+            if self.ability_options
+            else {}
+        )
         return json.dumps(
             {
                 **authorities,
+                **options,
                 "visible_total": p.modifier,
                 "breakdown": p.breakdown,
                 "operation": p.operation.value,
@@ -261,6 +286,8 @@ class _Spec:
     tool: tuple[str, str] | None = None
     #: The kind of a Gaming Set or Musical Instrument used.
     tool_variant: ToolVariant | None = None
+    #: The other ability the player may choose for it (Primal Knowledge).
+    alternative: AbilityScore | None = None
 
 
 _CHECK_CONTEXTS = frozenset({RollContext.ABILITY_CHECK, RollContext.D20_TEST})
@@ -337,16 +364,24 @@ def _fixed_dc_spec(proposal: RollProposal, index: AuthorityIndex) -> _Spec:
     )
 
 
-def _difficulty_spec(proposal: RollProposal, index: AuthorityIndex) -> _Spec:
+def _difficulty_spec(
+    proposal: RollProposal, index: AuthorityIndex, character: TurnCharacter
+) -> _Spec:
     ability = _member(AbilityScore, proposal.ability, "ability")
     skill = (
         _member(Skill, proposal.skill, "skill") if proposal.skill is not None else None
     )
-    if skill is not None and SKILL_ABILITY[skill] is not ability:
+    option = rage.strength_option(character, skill)
+    if skill is not None and ability not in (SKILL_ABILITY[skill], option):
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
             f"{skill.value} is governed by {SKILL_ABILITY[skill].value}, not "
             f"{ability.value}",
+        )
+    alternative = None
+    if skill is not None and option is not None:
+        alternative = (
+            option if ability is SKILL_ABILITY[skill] else SKILL_ABILITY[skill]
         )
     difficulty = _member(Difficulty, proposal.difficulty, "difficulty identity")
     table = index.component("play.d20_tests", "typical_dcs")
@@ -371,6 +406,7 @@ def _difficulty_spec(proposal: RollProposal, index: AuthorityIndex) -> _Spec:
         dc_source=source,
         proficiency="skill",
         contexts=_CHECK_CONTEXTS,
+        alternative=alternative,
     )
 
 
@@ -583,6 +619,7 @@ def _refuse_contributors(
     index: AuthorityIndex,
     ability: AbilityScore,
     extra: frozenset[str] = frozenset(),
+    executed: rage.CheckRage | None = None,
 ) -> None:
     def unsupported(what: str) -> AdjudicationRefusal:
         return _refuse(
@@ -590,10 +627,15 @@ def _refuse_contributors(
             f"{what} can contribute to this check and is not executable here",
         )
 
-    unexecuted = other_effects(character)
+    # Rage and Primal Knowledge, when their facts are typed, are executed by
+    # this check (CRD Issue 15d), so they are no longer held.
+    done = executed or rage.CheckRage()
+    unexecuted = [
+        e for e in other_effects(character) if e.instance_id not in done.effects
+    ]
     if unexecuted:
         raise unsupported(f"active effect {unexecuted[0].source.record_key}")
-    contributors = CHECK_CONTRIBUTING_FEATURES | extra
+    contributors = (CHECK_CONTRIBUTING_FEATURES | extra) - done.features
     found = sorted(_features(state, index, contributors) & contributors)
     found += sorted(
         f.feat_record_key
@@ -726,7 +768,7 @@ def _spec(
     if operation is Operation.FIXED_DC_CHECK:
         return _fixed_dc_spec(proposal, index)
     if operation is Operation.DIFFICULTY_CHECK:
-        return _difficulty_spec(proposal, index)
+        return _difficulty_spec(proposal, index, character)
     if operation is Operation.TOOL_CHECK:
         return _tool_spec(proposal, index, character)
     if operation is Operation.INITIATIVE:
@@ -761,7 +803,13 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedCheck:
         )
     certificate = certify(operation, index)
     spec = _spec(operation, proposal, index, character)
-    return _prepared(operation, spec, character, index, certificate)
+    prepared = _prepared(operation, spec, character, index, certificate)
+    if spec.alternative is None:
+        return prepared
+    other = replace(spec, ability=spec.alternative, alternative=None)
+    return replace(
+        prepared, option=_prepared(operation, other, character, index, certificate)
+    )
 
 
 def initiative_check(
@@ -803,6 +851,14 @@ def contest_check(
             RefusalKind.MISSING_AUTHORITY,
             "the character's exact binding authority was not resolved",
         )
+    if rage.strength_option(character, skill) is not None:
+        # shortcut: a contest's dice are drawn together, with no point to ask
+        # the player's Primal Knowledge choice; offer it there when needed.
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"a raging character's {skill} contest check offers a Primal "
+            "Knowledge choice a contest cannot yet ask",
+        )
     if skill is not None and SKILL_ABILITY[skill] is not ability:
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
@@ -833,11 +889,15 @@ def _prepared(
     extra = (
         INITIATIVE_CONTRIBUTORS if operation is Operation.INITIATIVE else frozenset()
     )
-    _refuse_contributors(character, state, index, ability, extra)
+    raging = rage.for_check(character, index, ability, spec.contexts)
+    _refuse_contributors(character, state, index, ability, extra, raging)
     authorities = _refuse_order_bonus(state, index, skill)
     advantage, disadvantage = _advantage(
         character, index, ability, skill, spec.contexts
     )
+    if raging is not None:
+        advantage = (*advantage, *raging.advantage)
+        authorities = {**authorities, **raging.authorities}
 
     score, _ = ability_score(index, state, ability)
     ability_modifier = (score - 10) // 2
@@ -933,6 +993,47 @@ def roll(
     prepared: PreparedCheck,
     dice: DiceService,
     roller: tuple[str, str],
+    *,
+    offer: bool = True,
 ) -> RolledCheck:
+    """Roll *prepared*. With a Primal Knowledge alternative, the player
+    first chooses the ability (when *offer*); without a decision source,
+    or for a hidden check, the GameMaster's proposed ability stands."""
+    options: tuple[AbilityScore, ...] = ()
+    chosen_by = None
+    alternative = prepared.option
+    if alternative is not None:
+        usual = SKILL_ABILITY[prepared.skill] if prepared.skill else prepared.ability
+        options = (usual, AbilityScore.STRENGTH)
+        by_ability = {prepared.ability: prepared, alternative.ability: alternative}
+        choice = (
+            decide(
+                dice,
+                DecisionRequest(
+                    decider=roller,
+                    prompt=(
+                        f"Your Rage is active: make this {_title(usual.value)} "
+                        f"check with {_title(usual.value)} or with Strength "
+                        "(Primal Knowledge)?"
+                    ),
+                    options=tuple(
+                        DecisionOption(a.value, _title(a.value), ()) for a in options
+                    ),
+                    source_refs=(f"{rage.PRIMAL_KNOWLEDGE}/primal_knowledge",),
+                ),
+            )
+            if offer
+            else None
+        )
+        chosen_by = "gamemaster" if choice is None else "player"
+        if choice is not None:
+            prepared = by_ability[AbilityScore(choice)]
+        prepared = replace(prepared, option=None)
     result = request(dice, prepared.expression, describe(prepared, roller))
-    return RolledCheck(prepared, result.raw_rolls, result.chosen)
+    return RolledCheck(
+        prepared,
+        result.raw_rolls,
+        result.chosen,
+        ability_options=options,
+        ability_chosen_by=chosen_by,
+    )

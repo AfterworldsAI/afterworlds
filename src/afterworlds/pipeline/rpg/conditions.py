@@ -102,8 +102,11 @@ def established(subject: TurnSubject) -> tuple[Effective, ...]:
     return effective(subject, subject.index)
 
 
-def cannot_act(subject: TurnSubject) -> str | None:
-    """The condition component that keeps *subject* from taking actions."""
+def cannot_act(
+    subject: TurnSubject, cost: ActionCost = ActionCost.ACTION
+) -> str | None:
+    """The condition component that keeps *subject* from taking actions (or
+    the action-economy slot *cost* names)."""
     assert subject.index is not None
     for eff in effective(subject, subject.index):
         record = subject.index.record(f"glossary.{eff.condition.value}")
@@ -114,8 +117,7 @@ def cannot_act(subject: TurnSubject) -> str | None:
                 component.handling is ComponentHandling.STRUCTURED
                 and component.applies_when is None
                 and any(
-                    isinstance(f.fact, ActionRestrictionFact)
-                    and f.fact.cost is ActionCost.ACTION
+                    isinstance(f.fact, ActionRestrictionFact) and f.fact.cost is cost
                     for f in component.facts
                 )
             ):

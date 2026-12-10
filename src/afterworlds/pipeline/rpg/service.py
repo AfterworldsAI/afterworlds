@@ -2572,6 +2572,7 @@ class RpgAdjudicationPassService:
         # reads: `changed`, less a turn the mover opens without a death save
         # (issue #211 M2b3c1), which leaves it as the Turn read it.
         reprice: set[tuple[str, str]] = set()
+        ahead_sheet, ahead_subjects = sheet, subjects
         for offset, proposal in enumerate(ahead):
             # Whether a subject is dying, knocked out or has a recovery
             # instance is not monotone like conditions: an earlier operation
@@ -2646,7 +2647,7 @@ class RpgAdjudicationPassService:
                 # to: what later operations state about where it is was
                 # judged on the planned route, so they need a later Turn.
                 moved.add(("creature", str(plan.mover.subject_id)))
-            view, view_subjects = with_possible(sheet, subjects, possible)
+            view, view_subjects = with_possible(ahead_sheet, ahead_subjects, possible)
             # Dice-free: whether it is in sunlight changes no refusal, so an
             # ``ambiguous`` or ``established`` call stands in as exposed here.
             view_subjects = encounters.lit(view_subjects, exposure)
@@ -2658,6 +2659,13 @@ class RpgAdjudicationPassService:
                 raise AdjudicationPassError(
                     f"Unsupported proposal {proposal.check_label!r}: {exc}"
                 ) from exc
+            # A dice-free operation's effects are certain: later proposals
+            # are checked on the state after them (CRD Issue 15d, Rage).
+            previewed = self._adapter.preview_effects(proposal, view)
+            if previewed:
+                ahead_sheet, ahead_subjects = advanced(
+                    ahead_sheet, ahead_subjects, previewed
+                )
             for key, kinds in self._adapter.possible_conditions(
                 proposal, view, view_subjects
             ).items():
