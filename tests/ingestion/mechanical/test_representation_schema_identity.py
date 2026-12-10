@@ -641,8 +641,10 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #:
 #: Restamped at schema 29 the same way: the Rage and Primal Knowledge
 #: families of raw candidate C17 (CRD Issue 15d, preview only). Schema 28
-#: (``SCHEMA_28_HASH``) stays its historical anchor in ``schema_lift``.
-EXPECTED_SCHEMA_HASH = "abf0de9daa37fd9939a51ad8b3d3c4f0422a29fb448b40f4ac8df36dd55c7b73"  # noqa: E501  # pragma: allowlist secret
+#: (``SCHEMA_28_HASH``) stays its historical anchor in ``schema_lift``. The
+#: C17 revision (uses, early end, extension and cap; still unrecorded) moved
+#: it again from ``abf0de9d…``.
+EXPECTED_SCHEMA_HASH = "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

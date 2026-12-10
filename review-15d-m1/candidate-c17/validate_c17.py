@@ -82,21 +82,22 @@ def main() -> None:
     by = {(f["component_key"], f["fact"]["family"]): f for f in facts}
     check(
         results,
-        "five_facts_on_four_components",
-        len(facts) == 5
-        and len({(f["record_key"], f["component_key"]) for f in facts}) == 4,
+        "nine_facts_on_four_components",
+        len(facts) == 9
+        and len({(f["record_key"], f["component_key"]) for f in facts}) == 4
+        and len(by) == 8,
     )
     for f in facts:
-        src = f["source"]
-        check(
-            results,
-            f"quote:{f['component_key']}:{f['fact']['family']}",
-            src["file"] == "classes.md"
-            and text[src["line"] - 1] == src["quote"]
-            and src["clause"] in src["quote"]
-            and src["line"]
-            in (primal if f["record_key"].endswith("primal_knowledge") else rage),
-        )
+        for src in [f["source"], *f.get("more_sources", [])]:
+            check(
+                results,
+                f"quote:{f['component_key']}:{f['fact']['family']}:{src['line']}",
+                src["file"] == "classes.md"
+                and text[src["line"] - 1] == src["quote"]
+                and src["clause"] in src["quote"]
+                and src["line"]
+                in (primal if f["record_key"].endswith("primal_knowledge") else rage),
+            )
 
     entry = by[("rage", "action_economy")]
     check(
@@ -134,6 +135,100 @@ def main() -> None:
         == {"until": "end_of_turn", "turn": "next", "turn_of": "subject"},
     )
 
+    # Uses: re-read from the line, and the column found in C16 by this script.
+    uses = by[("rage", "feature_uses")]
+    line = uses["source"]["quote"]
+    oracle = json.loads((REPO / oracle_rel).read_text(encoding="utf-8"))
+    rows = [
+        x
+        for c in oracle["representation"]["components"]
+        if (c["record_key"], c["semantic_key"]) == ("classes.barbarian", "progression")
+        for x in c["facts"]
+        if x["family"] == "progression_entry" and x["entitlement_key"] == "rages"
+    ]
+    check(
+        results,
+        "uses_count_from_the_rages_column_one_per_entry",
+        "in the Rages column of the Barbarian Features table" in line
+        and uses["fact"]["count_from"]
+        == {"record_key": "classes.barbarian", "component_key": "progression"}
+        and uses["fact"]["entitlement_key"] == "rages"
+        and uses["fact"]["expended_per_use"] == 1
+        and sorted(r["level"] for r in rows) == list(range(1, 21)),
+    )
+    check(
+        results,
+        "uses_regain_one_on_short_all_on_long",
+        "You regain one expended use when you finish a Short Rest" in line
+        and "you regain all expended uses when you finish a Long Rest" in line
+        and uses["fact"]["regain"]
+        == [
+            {"on": "short_rest", "uses": 1, "all_uses": False},
+            {"on": "long_rest", "uses": None, "all_uses": True},
+        ],
+    )
+
+    ends = by[("duration", "effect_ends_early")]
+    early = re.search(
+        r"ends early if you don (\w+) armor or have the (\w+) condition",
+        ends["source"]["quote"],
+    )
+    check(
+        results,
+        "early_end_types_both_alternatives",
+        early is not None
+        and ends["fact"]["when"]
+        == [
+            {"dons_armor": early.group(1).lower(), "has_condition": None},
+            {"dons_armor": None, "has_condition": early.group(2).lower()},
+        ]
+        and early.groups() == ("Heavy", "Incapacitated"),
+    )
+
+    ext = by[("duration", "effect_extension")]
+    lead = ext["source"]["line"]
+    printed = [
+        text[n - 1][2:]
+        for n in range(lead + 1, lead + 6)
+        if text[n - 1].startswith("- ")
+    ]
+    more = ext.get("more_sources", [])
+
+    def says(member: str, line: str) -> bool:
+        """Every word of the member is a word of its printed line."""
+        return set(member.split("_")) <= set(re.findall(r"[a-z]+", line.lower()))
+
+    check(
+        results,
+        "extension_window_means_and_renewal",
+        "If your Rage is still active on your next turn" in ext["source"]["quote"]
+        and len(printed) == 3
+        and [s["clause"] for s in more[:3]] == printed
+        and len(ext["fact"]["by_one_of"]) == 3
+        and all(
+            says(m, line) == (i == j)
+            for i, m in enumerate(ext["fact"]["by_one_of"])
+            for j, line in enumerate(printed)
+        )
+        and more[3]["clause"]
+        == "Each time the Rage is extended, it lasts until the end of your next turn."
+        and ext["fact"]["on_turn"] == "next"
+        and ext["fact"]["turn_of"] == "subject"
+        and ext["fact"]["lasts"]
+        == {"until": "end_of_turn", "turn": "next", "turn_of": "subject"},
+    )
+
+    cap = by[("duration", "effect_maximum_duration")]
+    upto = re.search(r"for up to (\d+) (\w+)s\.$", cap["source"]["quote"])
+    check(
+        results,
+        "cap_is_ten_minutes",
+        upto is not None
+        and cap["fact"]["span"]
+        == {"amount": int(upto.group(1)), "unit": upto.group(2), "or_until": None}
+        and upto.groups() == ("10", "minute"),
+    )
+
     option = by[("primal_knowledge", "check_ability_option")]
     quote = option["source"]["quote"]
     listed = re.search(r"different ability: (.*?)\. When", quote)
@@ -167,7 +262,9 @@ def main() -> None:
     )
 
     # Every non-blank line of both features is typed, left prose or outside.
-    typed = {f["source"]["line"] for f in facts}
+    typed = {
+        s["line"] for f in facts for s in [f["source"], *f.get("more_sources", [])]
+    }
     left = {n for g in CANDIDATE["left_prose_bound"] for n in g["lines"]}
     outside = {
         n

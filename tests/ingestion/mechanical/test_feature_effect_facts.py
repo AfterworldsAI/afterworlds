@@ -1,6 +1,8 @@
 """Schema 29 families (CRD Issue 15d, raw candidate C17): how long Rage lasts
-(``effect_lasts``) and Primal Knowledge's Strength option while Rage is
-active (``check_ability_option``).
+(``effect_lasts``), Primal Knowledge's Strength option while Rage is active
+(``check_ability_option``), Rage's uses and their rest recovery
+(``feature_uses``), and how Rage ends early, is extended and is capped
+(``effect_ends_early``, ``effect_extension``, ``effect_maximum_duration``).
 
 Covers the payload boundary, the intrinsic invariants, schema legality and the
 relational rules, on the payloads the candidate types and on wrong versions of
@@ -46,9 +48,60 @@ PRIMAL_STRENGTH: dict[str, Any] = {
     "while_active": {"record_key": "classes.barbarian.rage", "component_key": "rage"},
 }
 RAGE, PRIMAL = "classes.barbarian.rage", "classes.barbarian.primal_knowledge"
+BARBARIAN = "classes.barbarian"
+#: Rage: "the number of times shown ... in the Rages column ... You regain one
+#: expended use when you finish a Short Rest, and you regain all expended uses
+#: when you finish a Long Rest."
+RAGE_USES: dict[str, Any] = {
+    "family": "feature_uses",
+    "count_from": {"record_key": BARBARIAN, "component_key": "progression"},
+    "entitlement_key": "rages",
+    "expended_per_use": 1,
+    "regain": [
+        {"on": "short_rest", "uses": 1, "all_uses": False},
+        {"on": "long_rest", "uses": None, "all_uses": True},
+    ],
+}
+#: Rage: "it ends early if you don Heavy armor or have the Incapacitated
+#: condition".
+RAGE_ENDS_EARLY: dict[str, Any] = {
+    "family": "effect_ends_early",
+    "when": [
+        {"dons_armor": "heavy", "has_condition": None},
+        {"dons_armor": None, "has_condition": "incapacitated"},
+    ],
+}
+#: Rage: "If your Rage is still active on your next turn, you can extend the
+#: Rage ... by doing one of the following: ... Each time the Rage is extended,
+#: it lasts until the end of your next turn."
+RAGE_EXTENSION: dict[str, Any] = {
+    "family": "effect_extension",
+    "on_turn": "next",
+    "turn_of": "subject",
+    "by_one_of": [
+        "attack_roll_against_enemy",
+        "force_enemy_saving_throw",
+        "bonus_action",
+    ],
+    "lasts": {"until": "end_of_turn", "turn": "next", "turn_of": "subject"},
+}
+#: Rage: "You can maintain a Rage for up to 10 minutes."
+RAGE_CAP: dict[str, Any] = {
+    "family": "effect_maximum_duration",
+    "span": {"amount": 10, "unit": "minute", "or_until": None},
+}
+DURATION = [RAGE_LASTS, RAGE_ENDS_EARLY, RAGE_EXTENSION, RAGE_CAP]
+ALL = [
+    RAGE_LASTS,
+    PRIMAL_STRENGTH,
+    RAGE_USES,
+    RAGE_ENDS_EARLY,
+    RAGE_EXTENSION,
+    RAGE_CAP,
+]
 
 
-@pytest.mark.parametrize("payload", [RAGE_LASTS, PRIMAL_STRENGTH])
+@pytest.mark.parametrize("payload", ALL, ids=[p["family"] for p in ALL])
 def test_each_payload_round_trips_and_is_schema_29_only(
     payload: dict[str, Any],
 ) -> None:
@@ -82,8 +135,74 @@ def test_each_payload_round_trips_and_is_schema_29_only(
             {**PRIMAL_STRENGTH, "skills": ["athletics", "stealth"]},
             "already governs",
         ),
+        ({**RAGE_USES, "expended_per_use": 0}, "below its least"),
+        ({**RAGE_USES, "entitlement_key": " "}, "entitlement key"),
+        (
+            {
+                **RAGE_USES,
+                "regain": [{"on": "long_rest", "uses": 1, "all_uses": True}],
+            },
+            "exactly one of",
+        ),
+        (
+            {
+                **RAGE_USES,
+                "regain": [{"on": "long_rest", "uses": None, "all_uses": False}],
+            },
+            "exactly one of",
+        ),
+        (
+            {**RAGE_USES, "regain": list(reversed(RAGE_USES["regain"]))},
+            "rest order",
+        ),
+        ({**RAGE_ENDS_EARLY, "when": []}, "at least one event"),
+        (
+            {
+                **RAGE_ENDS_EARLY,
+                "when": [{"dons_armor": "heavy", "has_condition": "incapacitated"}],
+            },
+            "exactly one of",
+        ),
+        (
+            {**RAGE_ENDS_EARLY, "when": [RAGE_ENDS_EARLY["when"][0]] * 2},
+            "each event once",
+        ),
+        ({**RAGE_EXTENSION, "by_one_of": []}, "at least one means"),
+        (
+            {**RAGE_EXTENSION, "by_one_of": ["bonus_action", "bonus_action"]},
+            "printed order",
+        ),
+        (
+            {
+                **RAGE_EXTENSION,
+                "lasts": {**RAGE_EXTENSION["lasts"], "until": "end_of_day"},
+            },
+            "start or end of a turn",
+        ),
+        (
+            {**RAGE_CAP, "span": {**RAGE_CAP["span"], "or_until": "source_dies"}},
+            "no alternative end",
+        ),
     ],
-    ids=["day-edge", "no-skill", "unordered", "repeated", "athletics"],
+    ids=[
+        "day-edge",
+        "no-skill",
+        "unordered",
+        "repeated",
+        "athletics",
+        "uses-zero",
+        "uses-blank-key",
+        "regain-both",
+        "regain-neither",
+        "regain-order",
+        "ends-none",
+        "ends-both",
+        "ends-repeated",
+        "extension-none",
+        "extension-repeated",
+        "extension-day",
+        "cap-or-until",
+    ],
 )
 def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
     findings = fact_invariant_violations(fact_from_payload(payload))
@@ -99,8 +218,23 @@ def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
         {**PRIMAL_STRENGTH, "skills": ["sneaking"]},
         {k: v for k, v in PRIMAL_STRENGTH.items() if k != "while_active"},
         {**PRIMAL_STRENGTH, "optional": True},
+        {**RAGE_USES, "regain": [{"on": "dawn", "uses": 1, "all_uses": False}]},
+        {**RAGE_ENDS_EARLY, "when": [{"dons_armor": "plate", "has_condition": None}]},
+        {**RAGE_EXTENSION, "by_one_of": ["shout"]},
+        {**RAGE_CAP, "span": {"amount": 10, "unit": "fortnight", "or_until": None}},
     ],
-    ids=["no-turn", "bad-turn", "bad-ability", "bad-skill", "no-effect", "extra"],
+    ids=[
+        "no-turn",
+        "bad-turn",
+        "bad-ability",
+        "bad-skill",
+        "no-effect",
+        "extra",
+        "bad-rest",
+        "bad-armor",
+        "bad-means",
+        "bad-unit",
+    ],
 )
 def test_a_malformed_payload_does_not_build(payload: dict[str, Any]) -> None:
     with pytest.raises((MalformedFactPayloadError, ValueError, KeyError, TypeError)):
@@ -130,17 +264,33 @@ def _findings(*placed: tuple[str, RecordKind, str, list[dict[str, Any]]]) -> lis
         provenance=(),
     )
     found = validate_representation(draft, build_ledger(), bound_corpus())
-    return [f for f in found if "effect_lasts" in f or "check_ability_option" in f]
+    families = {p["family"] for p in ALL}
+    return [f for f in found if any(x in f for x in families)]
 
 
 FEATURE = RecordKind.CLASS_FEATURE
+#: The Barbarian Features table's Rages column, as C16 holds it.
+COLUMN = (
+    BARBARIAN,
+    RecordKind.CLASS,
+    "progression",
+    [
+        {
+            "family": "progression_entry",
+            "level": 1,
+            "entitlement_key": "rages",
+            "quantity": 2,
+        }
+    ],
+)
 
 
 def test_rage_and_primal_knowledge_as_typed_are_relationally_clean() -> None:
     assert (
         _findings(
-            (RAGE, FEATURE, "rage", []),
-            (RAGE, FEATURE, "duration", [RAGE_LASTS]),
+            COLUMN,
+            (RAGE, FEATURE, "rage", [RAGE_USES]),
+            (RAGE, FEATURE, "duration", DURATION),
             (PRIMAL, FEATURE, "primal_knowledge", [PRIMAL_STRENGTH]),
         )
         == []
@@ -149,15 +299,48 @@ def test_rage_and_primal_knowledge_as_typed_are_relationally_clean() -> None:
 
 def test_each_family_sits_only_on_a_class_feature() -> None:
     found = _findings(
+        COLUMN,
         (RAGE, FEATURE, "rage", []),
         (
             "glossary.dodge",
             RecordKind.GLOSSARY_RULE,
             "x",
-            [RAGE_LASTS, PRIMAL_STRENGTH],
+            [*DURATION, PRIMAL_STRENGTH, RAGE_USES],
         ),
     )
-    assert len(found) == 2 and all("sits only on a class feature" in f for f in found)
+    assert len(found) == 6 and all("sits only on a class feature" in f for f in found)
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        {"record_key": BARBARIAN, "component_key": "missing"},
+        {"record_key": RAGE, "component_key": "rage"},
+    ],
+    ids=["no-such-component", "no-progression-there"],
+)
+def test_the_uses_column_must_resolve(column: dict[str, str]) -> None:
+    (finding,) = _findings(
+        COLUMN, (RAGE, FEATURE, "rage", [{**RAGE_USES, "count_from": column}])
+    )
+    assert "holds no progression_entry of that key" in finding
+
+
+def test_the_uses_key_must_be_the_columns() -> None:
+    (finding,) = _findings(
+        COLUMN, (RAGE, FEATURE, "rage", [{**RAGE_USES, "entitlement_key": "ki"}])
+    )
+    assert "'ki'" in finding and "holds no progression_entry" in finding
+
+
+@pytest.mark.parametrize(
+    "payload", [RAGE_ENDS_EARLY, RAGE_EXTENSION, RAGE_CAP], ids=lambda p: p["family"]
+)
+def test_a_duration_qualifier_sits_beside_its_effect_lasts(
+    payload: dict[str, Any],
+) -> None:
+    (finding,) = _findings((RAGE, FEATURE, "duration", [payload]))
+    assert "sits beside the effect_lasts it qualifies" in finding
 
 
 def test_a_component_states_each_at_most_once() -> None:

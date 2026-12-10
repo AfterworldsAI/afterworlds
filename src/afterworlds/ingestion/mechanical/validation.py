@@ -56,13 +56,18 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureSkillsFact,
     CreatureSpeedFact,
     CreatureTypeFact,
+    EffectEndsEarlyFact,
+    EffectExtensionFact,
     EffectLastsFact,
+    EffectMaximumDurationFact,
     FactFamily,
+    FeatureUsesFact,
     HitPointDieFact,
     HitPointMaximumIncreaseFact,
     LevelHitPointGainFact,
     MulticlassHitPointsFact,
     MulticlassPrerequisiteFact,
+    ProgressionEntryFact,
     ProseBindingDraft,
     ProvenanceRole,
     ProvenanceTargetKind,
@@ -1265,25 +1270,72 @@ def _validate_creature_skills(
     return findings
 
 
+_FEATURE_EFFECT_TYPES: tuple[type, ...] = (
+    EffectLastsFact,
+    CheckAbilityOptionFact,
+    FeatureUsesFact,
+    EffectEndsEarlyFact,
+    EffectExtensionFact,
+    EffectMaximumDurationFact,
+)
+#: Families that qualify a duration, so sit beside an ``effect_lasts``.
+_DURATION_QUALIFIERS: tuple[type, ...] = (
+    EffectEndsEarlyFact,
+    EffectExtensionFact,
+    EffectMaximumDurationFact,
+)
+
+
 def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
-    """Schema 29 (CRD Issue 15d C17): ``effect_lasts`` and
-    ``check_ability_option`` sit only on a class feature's component, each at
-    most once there, and a ``check_ability_option`` names a component of this
-    release on a class feature record as the effect it waits on. Only
+    """Schema 29 (CRD Issue 15d C17): its six families sit only on a class
+    feature's component, each at most once there. A ``check_ability_option``
+    names a component of this release on a class feature record as the effect
+    it waits on; a ``feature_uses`` names a component of this release holding
+    its column's ``progression_entry`` rows; an early end, extension or
+    longest duration sits beside the ``effect_lasts`` it qualifies. Only
     structurally admitted facts are read."""
     kinds = {r.semantic_key: r.kind for r in draft.records}
     present = {(c.record_key, c.semantic_key) for c in draft.components}
+    columns = {
+        (c.record_key, c.semantic_key, f.entitlement_key)
+        for c in draft.components
+        for f in c.all_facts()
+        if type(f) is ProgressionEntryFact
+    }
     findings: list[str] = []
     for component in draft.components:
         facts = (*component.facts, *(f for o in component.options for f in o.facts))
         where = f"component {component.record_key}/{component.semantic_key}"
-        for cls in (EffectLastsFact, CheckAbilityOptionFact):
-            family = cls.FAMILY.value
-            stated = [
-                f for f in facts if type(f) is cls and not fact_invariant_violations(f)
-            ]
+        admitted = [
+            f
+            for f in facts
+            if type(f) in _FEATURE_EFFECT_TYPES and not fact_invariant_violations(f)
+        ]
+        lasts = any(type(f) is EffectLastsFact for f in admitted)
+        for cls in _FEATURE_EFFECT_TYPES:
+            family = cls.FAMILY.value  # type: ignore[attr-defined]
+            stated = [f for f in admitted if type(f) is cls]
             if not stated:
                 continue
+            if cls in _DURATION_QUALIFIERS and not lasts:
+                findings.append(
+                    f"{where}: {family} sits beside the effect_lasts it qualifies"
+                )
+            for fact in stated:
+                if not isinstance(fact, FeatureUsesFact):
+                    continue
+                pool = fact.count_from
+                if (
+                    pool.record_key,
+                    pool.component_key,
+                    fact.entitlement_key,
+                ) not in columns:
+                    findings.append(
+                        f"{where}: feature_uses counts from "
+                        f"{pool.record_key}/{pool.component_key} "
+                        f"{fact.entitlement_key!r}, which holds no progression_entry "
+                        "of that key in this release"
+                    )
             if kinds.get(component.record_key) is not RecordKind.CLASS_FEATURE:
                 findings.append(f"{where}: {family} sits only on a class feature")
             if len(stated) > 1:
@@ -1517,7 +1569,7 @@ def validate_representation(
     findings.extend(_validate_creature_skills(draft, CreatureInitiativeFact))
     # Schema 28 (CRD Issue 15d C16): printed XP, on the same profile terms.
     findings.extend(_validate_creature_skills(draft, CreatureExperiencePointsFact))
-    # Schema 29 (CRD Issue 15d C17): Rage's duration and Primal Knowledge.
+    # Schema 29 (CRD Issue 15d C17): Rage's uses, duration, and Primal Knowledge.
     findings.extend(_validate_feature_effects(draft))
     findings.extend(_validate_created_creature_turns(draft))
     findings.extend(_validate_hit_point_rules(draft))

@@ -281,6 +281,12 @@ from tests.ingestion.mechanical.conftest import (
     build_representation,
     candidate_of,
 )
+from tests.ingestion.mechanical.test_feature_effect_facts import (
+    RAGE_CAP,
+    RAGE_ENDS_EARLY,
+    RAGE_EXTENSION,
+    RAGE_USES,
+)
 
 #: The **legacy specimen**: the committed accepted artifact exactly as it stood
 #: before hazards-1 was accepted into it — one batch, reviewed under schema 3,
@@ -1118,9 +1124,14 @@ SCHEMA_28_ONLY = [
     ),
 ]
 
-#: Schema 29 (CRD Issue 15d C17): Rage's duration and Primal Knowledge's
-#: Strength option, as the candidate types them. No vocabulary.
+#: Schema 29 (CRD Issue 15d C17): Rage's uses and duration and Primal
+#: Knowledge's Strength option, as the candidate types them, and the one
+#: vocabulary minted with them (EffectExtensionMeans, on the extension).
 SCHEMA_29_ONLY = [
+    *(
+        pytest.param(fact_from_payload(p), id=f"schema-29-{p['family']}")
+        for p in (RAGE_USES, RAGE_ENDS_EARLY, RAGE_EXTENSION, RAGE_CAP)
+    ),
     pytest.param(
         fact_from_payload(
             {
@@ -1589,8 +1600,8 @@ def test_schema_28_admits_what_it_and_its_predecessors_introduced(obj: object) -
 
 @pytest.mark.parametrize("obj", SCHEMA_29_ONLY)
 def test_schema_28_refuses_the_schema_29_only_families(obj: object) -> None:
-    """Schema 28 cannot state Rage's duration or Primal Knowledge's option
-    (CRD Issue 15d C17)."""
+    """Schema 28 cannot state Rage's uses or duration or Primal Knowledge's
+    option (CRD Issue 15d C17)."""
     assert post_schema_3_violations(obj, SCHEMA_28_VERSION), obj
 
 

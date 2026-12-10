@@ -10,14 +10,16 @@ Construction (the accepted C15 single-batch chain, ``../native-c15/``):
 
 * prior: the recorded C16 successor ``srd-5-2-1-corpus-8781d4e0-a3b-c16.json``
   at schema 28, read only;
-* one touched batch, ``classes``: five facts on four Barbarian components
-  (Rage's Bonus Action entry, two Strength Advantage facts, Rage's duration,
+* one touched batch, ``classes``: nine facts on four Barbarian components
+  (Rage's Bonus Action entry and its uses with their rest recovery, two
+  Strength Advantage facts, Rage's duration, early end, extension and cap,
   and Primal Knowledge's Strength option). Three Rage components move
   prose_bound -> mixed. The accepted proposal is the one the batch was last
   recorded from (C15, ``--classes``), pinned by rendered digest and
   identity-matched to the successor's schema anchor;
-* one contextual provenance claim per fact on the one bound span holding its
-  printed text, and one ExpectedRule per (component, family, span): the two
+* one contextual provenance claim per fact and bound span holding its printed
+  text (the extension is printed across three spans; every other fact sits
+  in one), and one ExpectedRule per (component, family, spans): the two
   Strength Advantage facts share one;
 * the batch is excised claim-based (``scripts/excise.py``, unchanged) and its
   new proposal accepted natively with SIMULATED evidence. The proposal
@@ -100,18 +102,32 @@ from afterworlds.ingestion.mechanical.representation import (  # noqa: E402
     ActionEconomyFact,
     AdvantageFact,
     AdvantageState,
+    ArmorCategory,
     CheckAbilityOptionFact,
     ComponentReference,
+    ConditionKind,
+    EarlyEnd,
+    EffectEndsEarlyFact,
+    EffectExtensionFact,
+    EffectExtensionMeans,
     EffectLastsFact,
+    EffectMaximumDurationFact,
+    ElapsedSpan,
+    FeatureUsesFact,
+    ProgressionEntryFact,
     ProvenanceClaim,
     ProvenanceRole,
     ProvenanceTargetKind,
     RecurrenceBoundary,
+    RestKind,
     RollContext,
     Skill,
+    SpanEnd,
+    TimeUnit,
     TurnBoundary,
     TurnOwner,
     TurnWhich,
+    UseRegain,
     fact_from_payload,
     fact_invariant_violations,
     fact_payload,
@@ -142,7 +158,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union
 
 SCHEMA = (
     "5d-representation-schema-29",
-    "abf0de9daa37fd9939a51ad8b3d3c4f0422a29fb448b40f4ac8df36dd55c7b73",  # pragma: allowlist secret  # noqa: E501
+    "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd",  # pragma: allowlist secret  # noqa: E501
 )
 #: The recorded schema 28 is the frozen, registered lift source.
 BASE_SCHEMA = (
@@ -170,7 +186,7 @@ SCRIPT_PINS = {
 #: scripts, and (from the candidate's own pins) the SRD source file.
 PINS: dict[Path, str] = {
     SUCCESSOR: "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",  # noqa: E501  # pragma: allowlist secret
-    C17: "61ccf10dcb8f12f20b79e0fffbf7d1740dd2074ef96a38d7c5d0795b629f145d",  # noqa: E501  # pragma: allowlist secret
+    C17: "0802ad76d421356f1e988ce8cab67d1107c344d2c61f7db2ca18bbcd8f593bfd",  # noqa: E501  # pragma: allowlist secret
     **{SCRIPTS / n: d for n, d in SCRIPT_PINS.items()},
 }
 for _rel, _digest in CANDIDATE["pins"].items():
@@ -224,24 +240,49 @@ SIMULATED_RULE = (
     "acceptance or authorization"
 )
 #: The schema-29 families; the two reused families are accepted since long.
-NEW_TYPES = {EffectLastsFact: 1, CheckAbilityOptionFact: 1}
+NEW_TYPES = {
+    EffectLastsFact: 1,
+    CheckAbilityOptionFact: 1,
+    FeatureUsesFact: 1,
+    EffectEndsEarlyFact: 1,
+    EffectExtensionFact: 1,
+    EffectMaximumDurationFact: 1,
+}
 FAMILIES = {cls.FAMILY.value: n for cls, n in NEW_TYPES.items()}
 assert sorted(FAMILIES) == sorted(CANDIDATE["schema_delta"]["new_families"])
+assert CANDIDATE["schema_delta"]["new_vocabulary"] == {
+    EffectExtensionMeans.__name__: sorted(m.value for m in EffectExtensionMeans)
+}
 CANDIDATE_TYPES = {ActionEconomyFact, AdvantageFact, *NEW_TYPES}
-FACTS, COMPONENTS, MOVES, RULES = 5, 4, 3, 4
+#: Facts, components, handling moves, expected rules, provenance claims.
+FACTS, COMPONENTS, MOVES, RULES, CLAIMS = 9, 4, 3, 8, 11
 RAGE_REC, PRIMAL_REC = "classes.barbarian.rage", "classes.barbarian.primal_knowledge"
 RAGE = (RAGE_REC, "rage")
 STRENGTH_ADV = (RAGE_REC, "strength_advantage")
 DURATION = (RAGE_REC, "duration")
 PRIMAL = (PRIMAL_REC, "primal_knowledge")
-#: The bound span each fact's text sits in, found by search and then held to
-#: these ids (read from recorded C16 before the build).
-SPANS = {
-    RAGE: "b95bbb21-8027-5a7f-852b-7117cfb317ab",
-    STRENGTH_ADV: "ceaf529d-e224-570d-a568-1aba1a0c6ecd",
-    DURATION: "349ffdd0-7301-599a-be11-a4dad95b9405",
-    PRIMAL: "343b1755-b6bb-50a7-a59f-a6720c669ab9",
+#: The Barbarian Features table's Rages column: its progression_entry rows.
+COLUMN = ("classes.barbarian", "progression", "rages")
+_ENTRY, _USES = (
+    "b95bbb21-8027-5a7f-852b-7117cfb317ab",
+    "337b0444-e254-5988-81f4-7188b2523018",
+)  # noqa: E501
+_LASTS = "349ffdd0-7301-599a-be11-a4dad95b9405"
+_MEANS = "a7ea2279-9764-5432-960e-5651a7ff06e7"
+_CAP = "345f62af-cdf8-542a-9b35-059b6fddda8b"
+#: The bound spans each fact's text sits in, by (component, family), found by
+#: search and then held to these ids (read from recorded C16 before the build).
+SPANS: dict[tuple[tuple[str, str], str], tuple[str, ...]] = {
+    (RAGE, "action_economy"): (_ENTRY,),
+    (RAGE, "feature_uses"): (_USES,),
+    (STRENGTH_ADV, "advantage"): ("ceaf529d-e224-570d-a568-1aba1a0c6ecd",),
+    (DURATION, "effect_lasts"): (_LASTS,),
+    (DURATION, "effect_ends_early"): (_LASTS,),
+    (DURATION, "effect_extension"): tuple(sorted((_LASTS, _MEANS, _CAP))),
+    (DURATION, "effect_maximum_duration"): (_CAP,),
+    (PRIMAL, "check_ability_option"): ("343b1755-b6bb-50a7-a59f-a6720c669ab9",),
 }
+KEYS = {k for k, _ in SPANS}
 #: The Rage components that stay prose_bound and fact-free.
 UNTOUCHED_RAGE = ("damage_resistance", "rage_damage", "no_concentration_or_spells")
 #: The five skills, transcribed here by hand from classes.md:284 (an
@@ -297,52 +338,63 @@ def rows() -> list[dict[str, Any]]:
     out = []
     for f in CANDIDATE["facts"]:
         source, payload = f["source"], f["fact"]
+        sources = [source, *f.get("more_sources", [])]
         key = (f["record_key"], f["component_key"])
         fact = fact_from_payload(payload)
         assert type(fact) in CANDIDATE_TYPES, payload
         assert fact_payload(fact) == payload and not fact_invariant_violations(fact)
-        assert source["file"] == "classes.md"
-        assert text[source["line"] - 1] == source["quote"]
-        assert source["clause"] in source["quote"]
-        quote = source["quote"]
-        if key == RAGE:
+        for s in sources:
+            assert s["file"] == "classes.md"
+            assert text[s["line"] - 1] == s["quote"]
+            assert s["clause"] in s["quote"]
+        quote = " ".join(s["quote"] for s in sources)
+        family = payload["family"]
+        if (key, family) == (RAGE, "action_economy"):
             assert fact == ActionEconomyFact(ActionCost.BONUS_ACTION)
             assert "You can enter it as a Bonus Action" in quote
+        elif (key, family) == (RAGE, "feature_uses"):
+            assert fact == USES, fact
+            assert "in the Rages column of the Barbarian Features table" in quote
+            assert "regain one expended use when you finish a Short Rest" in quote
+            assert "regain all expended uses when you finish a Long Rest" in quote
         elif key == STRENGTH_ADV:
             assert type(fact) is AdvantageFact
             assert fact.state is AdvantageState.ADVANTAGE
             assert fact.roll.ability is AbilityScore.STRENGTH
             assert quote.endswith("Strength checks and Strength saving throws.")
-        elif key == DURATION:
-            assert fact == EffectLastsFact(
-                duration=TurnBoundary(
-                    until=RecurrenceBoundary.END_OF_TURN,
-                    turn=TurnWhich.NEXT,
-                    turn_of=TurnOwner.SUBJECT,
-                )
-            )
+        elif (key, family) == (DURATION, "effect_lasts"):
+            assert fact == EffectLastsFact(duration=NEXT_END)
             assert "The Rage lasts until the end of your next turn" in quote
-        else:
-            assert key == PRIMAL and type(fact) is CheckAbilityOptionFact
-            assert fact.ability is AbilityScore.STRENGTH
-            assert tuple(s.value for s in fact.skills) == FIVE
-            assert fact.while_active == ComponentReference(
-                record_key=RAGE[0], component_key=RAGE[1]
+        elif (key, family) == (DURATION, "effect_ends_early"):
+            assert fact == ENDS, fact
+            assert (
+                "ends early if you don Heavy armor or have the Incapacitated" in quote
             )
+        elif (key, family) == (DURATION, "effect_extension"):
+            assert fact == EXTENSION, fact
+            assert [s["line"] for s in sources] == [250, 252, 253, 254, 256]
+            assert "If your Rage is still active on your next turn" in quote
+            assert "Each time the Rage is extended, it lasts until the end" in quote
+        elif (key, family) == (DURATION, "effect_maximum_duration"):
+            assert fact == CAP, fact
+            assert quote.endswith("You can maintain a Rage for up to 10 minutes.")
+        else:
+            assert key == PRIMAL and fact == OPTION, fact
             assert "make it as a Strength check" in quote
             assert "while your Rage is active" in quote
         # The span's text drops the markdown emphasis of a run-in heading.
-        needle = norm(re.sub(r"^_[^_]+\._ ", "", source["clause"]))
+        needles = [norm(re.sub(r"^_[^_]+\._ ", "", s["clause"])) for s in sources]
         out.append(
             {
                 "key": key,
                 "fact": fact,
                 "payload": payload,
                 "source": source,
-                "needle": needle,
+                "needles": needles,
             }
         )
     assert len(out) == FACTS and len({r["key"] for r in out}) == COMPONENTS
+    assert {(r["key"], r["payload"]["family"]) for r in out} == set(SPANS)
     contexts = sorted(
         r["fact"].roll.context.value for r in out if r["key"] == STRENGTH_ADV
     )
@@ -368,7 +420,12 @@ def sweep() -> dict[str, Any]:
         return next(text[i] for i in range(n - 1, -1, -1) if text[i].startswith("#"))
 
     lines = feature("Level 1: Rage") | feature("Level 3: Primal Knowledge")
-    typed = {r["source"]["line"] for r in rows()}
+    rows()  # every quoted line is checked against the source first
+    typed = {
+        s["line"]
+        for f in CANDIDATE["facts"]
+        for s in [f["source"], *f.get("more_sources", [])]
+    }
     left = {n for g in CANDIDATE["left_prose_bound"] for n in g["lines"]}
     outside = {
         n
@@ -421,41 +478,43 @@ def build_one(
     claims: list[ProvenanceClaim] = []
     rules: dict[str, list[ExpectedRule]] = collections.defaultdict(list)
     chosen: dict[str, str] = {}
+
+    def text(s: str) -> str:
+        return norm(leaves[spans[s].leaf_id][spans[s].char_start : spans[s].char_end])
+
     for f in facts:
-        key = f["key"]
-
-        def text(s: str) -> str:
-            return norm(
-                leaves[spans[s].leaf_id][spans[s].char_start : spans[s].char_end]
-            )
-
-        holding = sorted(s for s in bound[key] if s in spans and f["needle"] in text(s))
-        assert len(holding) == 1, (key, f["needle"], len(bound[key]), holding)
-        (sid,) = holding
-        assert sid == SPANS[key], (key, sid)
-        assert text(sid).count(f["needle"]) == 1, (key, f["needle"])
+        key, family = f["key"], f["payload"]["family"]
+        found = set()
+        for needle in f["needles"]:
+            holding = sorted(s for s in bound[key] if s in spans and needle in text(s))
+            assert len(holding) == 1, (key, needle, len(bound[key]), holding)
+            assert text(holding[0]).count(needle) == 1, (key, needle)
+            found.add(holding[0])
+        sids = tuple(sorted(found))
+        assert sids == SPANS[(key, family)], (key, family, sids)
         added[key].append(f["fact"])
-        claims.append(
+        claims.extend(
             ProvenanceClaim(
                 ProvenanceTargetKind.FACT,
                 fact_target_key(*key, f["fact"]),
                 sid,
                 ProvenanceRole.CONTEXTUAL,
             )
+            for sid in sids
         )
         rule = ExpectedRule(
             record_key=key[0],
             component_key=key[1],
-            fact_family=f["payload"]["family"],
-            source_span_ids=(sid,),
+            fact_family=family,
+            source_span_ids=sids,
         )
-        unit = unit_of_leaf[spans[sid].leaf_id]
-        # One rule per (component, family, span): Strength Advantage's two
+        (unit,) = {unit_of_leaf[spans[sid].leaf_id] for sid in sids}
+        # One rule per (component, family, spans): Strength Advantage's two
         # facts share theirs.
         if rule not in rules[unit]:
             rules[unit].append(rule)
-        f["span"] = sid
-        chosen["/".join(key)] = sid
+        f["spans"] = sids
+        chosen[f"{'/'.join(key)}:{family}"] = list(sids)
     moves = {
         (m["record_key"], m["component_key"]): (
             ComponentHandling(m["from"]),
@@ -479,7 +538,7 @@ def build_one(
         components.append(comp)
     changed = [a for a, b in zip(rep.components, components, strict=True) if a != b]
     assert len(changed) == len(added) == COMPONENTS, batch
-    assert len(set(claims)) == len(claims) == FACTS
+    assert len(set(claims)) == len(claims) == CLAIMS
     assert not set(claims) & set(rep.provenance)
     units = tuple(
         dataclasses.replace(
@@ -528,7 +587,7 @@ def build_one(
             "expected_rules_added": sum(len(v) for v in rules.values()),
             "review_units_given_rules": sorted(rules),
             "handling_changed": sorted("/".join(k) for k in moves if k in added),
-            "claimed_span": dict(sorted(chosen.items())),
+            "claimed_spans": dict(sorted(chosen.items())),
         },
     )
 
@@ -623,11 +682,10 @@ def assert_control(con: dict[str, Any]) -> None:
 
 def candidate_facts(rep: Any) -> list[tuple[tuple[str, str], Any]]:
     """The facts of the candidate's families on the four candidate components."""
-    keys = set(SPANS)
     return [
         ((x.record_key, x.semantic_key), f)
         for x in rep.components
-        if (x.record_key, x.semantic_key) in keys
+        if (x.record_key, x.semantic_key) in KEYS
         for f in x.all_facts()
         if type(f) in CANDIDATE_TYPES
     ]
@@ -777,12 +835,13 @@ def preserved(
     out["file.provenance.count_before_after"] = [len(gp), len(pp)]
     out["file.provenance.removed"] = len(set(gp) - set(pp))
     out["file.provenance.added"] = len(came)
-    out["file.provenance.added_is_one_contextual_claim_per_candidate_fact"] = sorted(
+    out["file.provenance.added_is_one_contextual_claim_per_fact_and_span"] = sorted(
         (tuple(x["target_key"]), x["span_id"], x["target_kind"], x["role"])
         for x in came
     ) == sorted(
-        (tuple(fact_target_key(*r["key"], r["fact"])), r["span"], "fact", "contextual")
+        (tuple(fact_target_key(*r["key"], r["fact"])), sid, "fact", "contextual")
         for r in facts
+        for sid in r["spans"]
     )
     gu = {u["unit_id"]: u for u in G["review_units"]}
     pu = {u["unit_id"]: u for u in P["review_units"]}
@@ -803,10 +862,18 @@ def preserved(
         for u in units
     )
     out["file.review_units.rules_added"] = len(new_rules)
-    out["file.review_units.rules_added_are_one_per_component_family_and_span"] = sorted(
-        (r["record_key"], r["component_key"], r["fact_family"], *r["source_span_ids"])
-        for r in new_rules
-    ) == sorted({(*r["key"], r["payload"]["family"], r["span"]) for r in facts})
+    out["file.review_units.rules_added_are_one_per_component_family_and_spans"] = (
+        sorted(
+            (
+                r["record_key"],
+                r["component_key"],
+                r["fact_family"],
+                *r["source_span_ids"],
+            )
+            for r in new_rules
+        )
+        == sorted({(*r["key"], r["payload"]["family"], *r["spans"]) for r in facts})
+    )
     gob = {o["record_key"]: o for o in G["obligations"]}
     pob = {o["record_key"]: o for o in P["obligations"]}
     out["file.obligations.changed_records"] = _differing(gob, pob)
@@ -885,12 +952,12 @@ def assert_preserved(pres: dict[str, Any]) -> None:
     before, after = pres["file.components.facts_before_after"]
     assert after == before + FACTS
     before, after = pres["file.provenance.count_before_after"]
-    assert after == before + FACTS and pres["file.provenance.removed"] == 0
-    assert pres["file.provenance.added"] == FACTS
+    assert after == before + CLAIMS and pres["file.provenance.removed"] == 0
+    assert pres["file.provenance.added"] == CLAIMS
     assert pres["file.review_units.rules_added"] == RULES
     assert pres["file.obligations.changed_records"] == [PRIMAL_REC, RAGE_REC]
     for f in COLLECTIONS:
-        want = {"components": [COMPONENTS, COMPONENTS], "provenance": [0, FACTS]}
+        want = {"components": [COMPONENTS, COMPONENTS], "provenance": [0, CLAIMS]}
         assert pres[f"representation.{f}.removed_added"] == want.get(f, [0, 0]), f
     assert pres["representation.candidate_facts_before"] == 0
     assert pres["representation.new_family_facts_before"] == 0
@@ -905,17 +972,59 @@ def assert_preserved(pres: dict[str, Any]) -> None:
 
 
 def feature_cases(rep: Any) -> dict[str, Any]:
-    """Read back from the preview: the entry cost, the advantaged rolls, the
-    duration, and for every skill whether Primal Knowledge offers Strength."""
+    """Read back from the preview: the entry cost, the uses and their rest
+    recovery, the advantaged rolls, the duration, its early ends, extension
+    and cap, and for every skill whether Primal Knowledge offers Strength."""
     on = collections.defaultdict(list)
     for k, f in candidate_facts(rep):
-        on[k].append(f)
-    (entry,) = on[RAGE]
-    (lasts,) = on[DURATION]
-    (option,) = on[PRIMAL]
+        on[(k, type(f))].append(f)
+    (entry,) = on[(RAGE, ActionEconomyFact)]
+    (uses,) = on[(RAGE, FeatureUsesFact)]
+    (lasts,) = on[(DURATION, EffectLastsFact)]
+    (ends,) = on[(DURATION, EffectEndsEarlyFact)]
+    (ext,) = on[(DURATION, EffectExtensionFact)]
+    (cap,) = on[(DURATION, EffectMaximumDurationFact)]
+    (option,) = on[(PRIMAL, CheckAbilityOptionFact)]
+    advantage = on[(STRENGTH_ADV, AdvantageFact)]
+    pool = uses.count_from
+    (column,) = [
+        x
+        for x in rep.components
+        if (x.record_key, x.semantic_key) == (pool.record_key, pool.component_key)
+    ]
+    per_level = {
+        f.level: f.quantity
+        for f in column.all_facts()
+        if type(f) is ProgressionEntryFact and f.entitlement_key == uses.entitlement_key
+    }
     offered = {s.value: s in option.skills for s in Skill}
     return {
         "entry_cost": entry.cost.value,
+        "uses_count_from": [pool.record_key, pool.component_key, uses.entitlement_key],
+        "uses_by_barbarian_level": {str(k): per_level[k] for k in sorted(per_level)},
+        "uses_expended_per_entry": uses.expended_per_use,
+        "uses_regained": {
+            r.on.value: "all" if r.all_uses else r.uses for r in uses.regain
+        },
+        "ends_early_when_any_of": [
+            (
+                ["dons_armor", e.dons_armor.value]
+                if e.dons_armor
+                else ["has_condition", e.has_condition.value]
+            )  # type: ignore[union-attr]
+            for e in ends.when
+        ],
+        "extension": {
+            "while_active_on": [ext.on_turn.value, ext.turn_of.value],
+            "by_one_of": [m.value for m in ext.by_one_of],
+            "then_lasts": {
+                "until": ext.lasts.until.value,
+                "turn": ext.lasts.turn.value,
+                "turn_of": ext.lasts.turn_of.value,
+            },
+        },
+        "an_extension_renews_the_typed_duration": ext.lasts == lasts.duration,
+        "maintained_at_most": [cap.span.amount, cap.span.unit.value],
         "strength_advantage_rolls": sorted(
             [
                 f.roll.actor.value,
@@ -923,7 +1032,7 @@ def feature_cases(rep: Any) -> dict[str, Any]:
                 f.roll.ability.value,
                 f.state.value,
             ]
-            for f in on[STRENGTH_ADV]
+            for f in advantage
         ),
         "duration": {
             "until": lasts.duration.until.value,
@@ -954,7 +1063,7 @@ def feature_cases(rep: Any) -> dict[str, Any]:
             f.roll.context is RollContext.ABILITY_CHECK
             and f.roll.ability is option.ability
             and f.state is AdvantageState.ADVANTAGE
-            for f in on[STRENGTH_ADV]
+            for f in advantage
         ),
     }
 
@@ -962,6 +1071,27 @@ def feature_cases(rep: Any) -> dict[str, Any]:
 def assert_cases(found: dict[str, Any]) -> None:
     assert all(v is True for v in found.values() if isinstance(v, bool)), found
     assert found["entry_cost"] == "bonus_action"
+    assert found["uses_count_from"] == list(COLUMN)
+    # The Rages column as printed: 2, 3, 4, 5, 6 uses at 1, 3, 6, 12, 17.
+    by_level = found["uses_by_barbarian_level"]
+    assert sorted(map(int, by_level)) == list(range(1, 21)), by_level
+    assert [by_level[str(n)] for n in (1, 2, 3, 6, 12, 17, 20)] == [2, 2, 3, 4, 5, 6, 6]
+    assert found["uses_expended_per_entry"] == 1
+    assert found["uses_regained"] == {"short_rest": 1, "long_rest": "all"}
+    assert found["ends_early_when_any_of"] == [
+        ["dons_armor", "heavy"],
+        ["has_condition", "incapacitated"],
+    ]
+    assert found["extension"] == {
+        "while_active_on": ["next", "subject"],
+        "by_one_of": [
+            "attack_roll_against_enemy",
+            "force_enemy_saving_throw",
+            "bonus_action",
+        ],
+        "then_lasts": {"until": "end_of_turn", "turn": "next", "turn_of": "subject"},
+    }
+    assert found["maintained_at_most"] == [10, "minute"]
     assert found["strength_advantage_rolls"] == [
         ["subject", "ability_check", "strength", "advantage"],
         ["subject", "saving_throw", "strength", "advantage"],
@@ -1021,11 +1151,17 @@ def _add(key: tuple[str, str], fact: Any) -> Any:
     )
 
 
-def _without_claim(key: tuple[str, str], match: Any) -> Any:
+def _without_claim(key: tuple[str, str], match: Any, span: str | None = None) -> Any:
+    """Drop the fact's one claim, or its claim on ``span``."""
+
     def edit(rep: Any) -> Any:
         (fact,) = [f for k, f in candidate_facts(rep) if k == key and match(f)]
-        target = fact_target_key(*key, fact)
-        kept = tuple(x for x in rep.provenance if tuple(x.target_key) != tuple(target))
+        target = tuple(fact_target_key(*key, fact))
+        kept = tuple(
+            x
+            for x in rep.provenance
+            if tuple(x.target_key) != target or span not in (None, x.span_id)
+        )
         assert len(kept) == len(rep.provenance) - 1
         return dataclasses.replace(rep, provenance=kept)
 
@@ -1048,6 +1184,28 @@ OPTION = CheckAbilityOptionFact(
     ability=AbilityScore.STRENGTH,
     skills=tuple(Skill(s) for s in FIVE),
     while_active=ComponentReference(record_key=RAGE[0], component_key=RAGE[1]),
+)
+#: The other four facts, transcribed here by hand from classes.md:238-256 (an
+#: independent copy: the candidate parses the source, this does not).
+SHORT_ONE = UseRegain(on=RestKind.SHORT_REST, uses=1, all_uses=False)
+LONG_ALL = UseRegain(on=RestKind.LONG_REST, uses=None, all_uses=True)
+USES = FeatureUsesFact(
+    count_from=ComponentReference(record_key=COLUMN[0], component_key=COLUMN[1]),
+    entitlement_key=COLUMN[2],
+    expended_per_use=1,
+    regain=(SHORT_ONE, LONG_ALL),
+)
+HEAVY = EarlyEnd(dons_armor=ArmorCategory.HEAVY, has_condition=None)
+INCAPACITATED = EarlyEnd(dons_armor=None, has_condition=ConditionKind.INCAPACITATED)
+ENDS = EffectEndsEarlyFact(when=(HEAVY, INCAPACITATED))
+EXTENSION = EffectExtensionFact(
+    on_turn=TurnWhich.NEXT,
+    turn_of=TurnOwner.SUBJECT,
+    by_one_of=tuple(EffectExtensionMeans),
+    lasts=NEXT_END,
+)
+CAP = EffectMaximumDurationFact(
+    span=ElapsedSpan(amount=10, unit=TimeUnit.MINUTE, or_until=None)
 )
 DASH = ("glossary.dash", "extra_movement")
 
@@ -1176,6 +1334,158 @@ MALFORMED: dict[str, tuple[Any, str]] = {
         "",
     ),
     "strength_saves_without_their_claim": (_without_claim(STRENGTH_ADV, _saves), ""),
+    # Uses and their rest recovery (classes.md:238).
+    "entry_spends_two_uses": (
+        _swap(RAGE, _is(FeatureUsesFact), expended_per_use=2),
+        "",
+    ),
+    "short_rest_regains_all": (
+        _swap(
+            RAGE,
+            _is(FeatureUsesFact),
+            regain=(dataclasses.replace(SHORT_ONE, uses=None, all_uses=True), LONG_ALL),
+        ),
+        "",
+    ),
+    "long_rest_regains_only_one": (
+        _swap(
+            RAGE,
+            _is(FeatureUsesFact),
+            regain=(SHORT_ONE, dataclasses.replace(LONG_ALL, uses=1, all_uses=False)),
+        ),
+        "",
+    ),
+    "long_rest_recovery_dropped": (
+        _swap(RAGE, _is(FeatureUsesFact), regain=(SHORT_ONE,)),
+        "",
+    ),
+    "a_regain_of_one_and_all": (
+        _swap(
+            RAGE,
+            _is(FeatureUsesFact),
+            regain=(dataclasses.replace(SHORT_ONE, all_uses=True), LONG_ALL),
+        ),
+        "exactly one of",
+    ),
+    "long_rest_before_short_rest": (
+        _swap(RAGE, _is(FeatureUsesFact), regain=(LONG_ALL, SHORT_ONE)),
+        "once per rest, in rest order",
+    ),
+    "uses_counted_from_a_missing_column": (
+        _swap(RAGE, _is(FeatureUsesFact), entitlement_key="ki_points"),
+        "holds no progression_entry of that key",
+    ),
+    "uses_counted_from_the_rage_component": (
+        _swap(
+            RAGE,
+            _is(FeatureUsesFact),
+            count_from=ComponentReference(record_key=RAGE_REC, component_key="rage"),
+        ),
+        "holds no progression_entry of that key",
+    ),
+    "uses_on_a_glossary_rule": (
+        _add(DASH, USES),
+        "sits only on a class feature",
+    ),
+    "uses_without_its_claim": (
+        _without_claim(RAGE, _is(FeatureUsesFact)),
+        "",
+    ),
+    # Early end (classes.md:250).
+    "incapacitated_end_dropped": (
+        _swap(DURATION, _is(EffectEndsEarlyFact), when=(HEAVY,)),
+        "",
+    ),
+    "heavy_armor_end_dropped": (
+        _swap(DURATION, _is(EffectEndsEarlyFact), when=(INCAPACITATED,)),
+        "",
+    ),
+    "early_end_on_medium_armor": (
+        _swap(
+            DURATION,
+            _is(EffectEndsEarlyFact),
+            when=(
+                dataclasses.replace(HEAVY, dons_armor=ArmorCategory.MEDIUM),
+                INCAPACITATED,
+            ),
+        ),
+        "",
+    ),
+    "early_end_naming_armor_and_condition_at_once": (
+        _swap(
+            DURATION,
+            _is(EffectEndsEarlyFact),
+            when=(
+                dataclasses.replace(HEAVY, has_condition=ConditionKind.INCAPACITATED),
+            ),
+        ),
+        "exactly one of",
+    ),
+    "early_end_without_its_duration": (
+        _add(RAGE, ENDS),
+        "sits beside the effect_lasts it qualifies",
+    ),
+    # Extension (classes.md:250-256).
+    "bonus_action_means_dropped": (
+        _swap(DURATION, _is(EffectExtensionFact), by_one_of=EXTENSION.by_one_of[:2]),
+        "",
+    ),
+    "means_out_of_printed_order": (
+        _swap(
+            DURATION,
+            _is(EffectExtensionFact),
+            by_one_of=tuple(reversed(EXTENSION.by_one_of)),
+        ),
+        "printed order",
+    ),
+    "extension_renews_only_to_this_turn": (
+        _swap(
+            DURATION,
+            _is(EffectExtensionFact),
+            lasts=dataclasses.replace(NEXT_END, turn=TurnWhich.THIS),
+        ),
+        "",
+    ),
+    "extension_window_on_this_turn": (
+        _swap(DURATION, _is(EffectExtensionFact), on_turn=TurnWhich.THIS),
+        "",
+    ),
+    "extension_without_its_duration": (
+        _add(RAGE, EXTENSION),
+        "sits beside the effect_lasts it qualifies",
+    ),
+    "extension_without_its_means_claim": (
+        _without_claim(DURATION, _is(EffectExtensionFact), _MEANS),
+        "carries no fact of that family read from there",
+    ),
+    "extension_without_its_renewal_claim": (
+        _without_claim(DURATION, _is(EffectExtensionFact), _CAP),
+        "carries no fact of that family read from there",
+    ),
+    # The cap (classes.md:256).
+    "cap_made_ten_rounds": (
+        _swap(
+            DURATION,
+            _is(EffectMaximumDurationFact),
+            span=dataclasses.replace(CAP.span, unit=TimeUnit.ROUND),
+        ),
+        "",
+    ),
+    "cap_with_an_alternative_end": (
+        _swap(
+            DURATION,
+            _is(EffectMaximumDurationFact),
+            span=dataclasses.replace(CAP.span, or_until=SpanEnd.SOURCE_DIES),
+        ),
+        "no alternative end",
+    ),
+    "a_second_cap": (
+        _add(
+            DURATION,
+            EffectMaximumDurationFact(span=dataclasses.replace(CAP.span, amount=1)),
+        ),
+        "a component has at most one",
+    ),
 }
 
 
