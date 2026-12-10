@@ -1,0 +1,256 @@
+{
+ "anchored_successor_sha256": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+ "baseline": {
+  "code_revision": "8842d01f",
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c16.json",
+  "projection": "ef142713-f553-5673-8cc7-8317c0947081",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-28",
+  "successor": "C16"
+ },
+ "candidate_id": "15d-C17-rage-primal-knowledge",
+ "facts": [
+  {
+   "component_key": "rage",
+   "fact": {
+    "cost": "bonus_action",
+    "family": "action_economy"
+   },
+   "record_key": "classes.barbarian.rage",
+   "source": {
+    "clause": "You can enter it as a Bonus Action",
+    "file": "classes.md",
+    "line": 236,
+    "quote": "You can imbue yourself with a primal power called Rage, a force that grants you extraordinary might and resilience. You can enter it as a Bonus Action if you aren't wearing Heavy armor."
+   }
+  },
+  {
+   "component_key": "strength_advantage",
+   "fact": {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "ability_check"
+    },
+    "state": "advantage"
+   },
+   "record_key": "classes.barbarian.rage",
+   "source": {
+    "clause": "_Strength Advantage._ You have Advantage on Strength checks and Strength saving throws.",
+    "file": "classes.md",
+    "line": 246,
+    "quote": "_Strength Advantage._ You have Advantage on Strength checks and Strength saving throws."
+   }
+  },
+  {
+   "component_key": "strength_advantage",
+   "fact": {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "saving_throw"
+    },
+    "state": "advantage"
+   },
+   "record_key": "classes.barbarian.rage",
+   "source": {
+    "clause": "_Strength Advantage._ You have Advantage on Strength checks and Strength saving throws.",
+    "file": "classes.md",
+    "line": 246,
+    "quote": "_Strength Advantage._ You have Advantage on Strength checks and Strength saving throws."
+   }
+  },
+  {
+   "component_key": "duration",
+   "fact": {
+    "duration": {
+     "turn": "next",
+     "turn_of": "subject",
+     "until": "end_of_turn"
+    },
+    "family": "effect_lasts"
+   },
+   "record_key": "classes.barbarian.rage",
+   "source": {
+    "clause": "_Duration._ The Rage lasts until the end of your next turn",
+    "file": "classes.md",
+    "line": 250,
+    "quote": "_Duration._ The Rage lasts until the end of your next turn, and it ends early if you don Heavy armor or have the Incapacitated condition. If your Rage is still active on your next turn, you can extend the Rage for another round by doing one of the following:"
+   }
+  },
+  {
+   "component_key": "primal_knowledge",
+   "fact": {
+    "ability": "strength",
+    "family": "check_ability_option",
+    "skills": [
+     "acrobatics",
+     "intimidation",
+     "perception",
+     "stealth",
+     "survival"
+    ],
+    "while_active": {
+     "component_key": "rage",
+     "record_key": "classes.barbarian.rage"
+    }
+   },
+   "record_key": "classes.barbarian.primal_knowledge",
+   "source": {
+    "clause": "while your Rage is active, you can channel primal power when you attempt certain tasks; whenever you make an ability check using one of the following skills, you can make it as a Strength check even if it normally uses a different ability: Acrobatics, Intimidation, Perception, Stealth, or Survival.",
+    "file": "classes.md",
+    "line": 284,
+    "quote": "In addition, while your Rage is active, you can channel primal power when you attempt certain tasks; whenever you make an ability check using one of the following skills, you can make it as a Strength check even if it normally uses a different ability: Acrobatics, Intimidation, Perception, Stealth, or Survival. When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses."
+   }
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "rage",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.rage",
+   "to": "mixed"
+  },
+  {
+   "component_key": "strength_advantage",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.rage",
+   "to": "mixed"
+  },
+  {
+   "component_key": "duration",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.rage",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "clause": "if you aren't wearing Heavy armor",
+   "file": "classes.md",
+   "lines": [
+    236
+   ],
+   "why": "The entry restriction on the typed Bonus Action. Not typed: no accepted family states an armor restriction on an action. A runtime reader must refuse to enter Rage while the character wears any body armor it cannot prove is not Heavy; it never decides the restriction from this prose"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    238
+   ],
+   "why": "Uses and recovery. The number of uses is already typed by the Barbarian Features table's Rages column (progression_entry rages). That entering Rage expends one use, and the Short and Long Rest recovery, stay prose: no accepted family links the Bonus Action to the use count. FINDING for review: a reader that spends a use on entry does so on this prose, not on a typed link"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    242
+   ],
+   "why": "Damage Resistance. Not typed in this candidate. A runtime reader must refuse damage to a raging character rather than apply or ignore Resistance"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    244
+   ],
+   "why": "Rage Damage. The bonus amounts are already typed by the Rage Damage column; the rule that adds them is not. A runtime reader must refuse a Strength attack by a raging character"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    248
+   ],
+   "why": "No Concentration or Spells. Not typed. A Barbarian has no spellcasting in the SRD; a runtime reader must refuse to enter Rage while the character is concentrating"
+  },
+  {
+   "clause": "and it ends early if you don Heavy armor or have the Incapacitated condition. If your Rage is still active on your next turn, you can extend the Rage for another round by doing one of the following:",
+   "file": "classes.md",
+   "lines": [
+    250
+   ],
+   "why": "Early end and the extension lead-in. Not typed. A runtime reader must refuse any operation that could don armor on, or apply a condition to, a raging character, and must refuse the extension means below rather than silently fail to extend"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    252,
+    253,
+    254,
+    256
+   ],
+   "why": "The three extension means, 'Each time the Rage is extended, it lasts until the end of your next turn', and the 10-minute cap. Not typed. Without extension the typed duration is the whole Rage, which is correct only while no extension means is taken; a runtime reader must refuse an attack roll, a forced saving throw and a Bonus Action extend by a raging character"
+  },
+  {
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "why": "Flavor; no mechanical consequence"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "file": "classes.md",
+   "lines": [
+    282
+   ],
+   "why": "Primal Knowledge's skill proficiency choice, already typed (skill_proficiency_choice on classes.barbarian.primal_knowledge) and unchanged"
+  },
+  {
+   "what": "the Barbarian Features table's Rages and Rage Damage columns",
+   "why": "already typed as progression_entry rows; unchanged"
+  },
+  {
+   "what": "Persistent Rage, Relentless Rage, Path of the Berserker's Frenzy and Mindless Rage, and Instinctive Pounce",
+   "why": "features of Barbarian levels above 3 or a subclass's later levels that change Rage; outside this batch and unchanged"
+  },
+  {
+   "what": "any delivered runtime, mapper or player-facing reader of these facts",
+   "why": "no runtime or mapper code is added or changed here; the facts are authority only until recorded"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c16.json": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5"
+ },
+ "readings_to_check": {
+  "bonus_action_is_the_entry_cost": "'You can enter it as a Bonus Action' is typed action_economy bonus_action on classes.barbarian.rage / rage, the same shape as the accepted Opportunity Attack (reaction) and Burning (action) facts. The Heavy armor restriction in the same sentence stays prose.",
+  "duration_is_end_of_next_turn": "'lasts until the end of your next turn' is effect_lasts with the accepted TurnBoundary {until: end_of_turn, turn: next, turn_of: subject}, the shape the accepted clause_effect_lasts facts already use (Slowing Breath: turn_of target). effect_duration cannot say 'next'; its accepted Dash and Disengage facts mean the current turn.",
+  "five_skills_none_strength": "None of the five skills is normally a Strength skill (Acrobatics is Dexterity; Intimidation is Charisma; Perception and Survival are Wisdom; Stealth is Dexterity). The family's rule refuses a skill its ability already governs.",
+  "primal_knowledge_is_an_option": "'you can make it as a Strength check even if it normally uses a different ability' is check_ability_option {ability: strength, skills: [acrobatics, intimidation, perception, stealth, survival], while_active: classes.barbarian.rage / rage}. 'you can' is an option: the normal ability stays available, and the fact replaces nothing.",
+  "strength_advantage_applies": "A check made with Strength under Primal Knowledge is a Strength check, so the typed Strength Advantage applies to it while Rage is active. This is read from the two facts together; nothing types it separately.",
+  "strength_advantage_is_two_rolls": "'Advantage on Strength checks and Strength saving throws' is two advantage facts with actor subject and ability strength, one for context ability_check and one for saving_throw, the same shape as the accepted Dodge fact (Dexterity saving throws). A Strength check made with a skill is a Strength check, so the ability_check fact names no skill.",
+  "untrained_checks_included": "'whenever you make an ability check using one of the following skills' does not require proficiency. An untrained check with one of the five skills may be made with Strength, and adds no Proficiency Bonus, as any untrained check does."
+ },
+ "schema_delta": {
+  "new_families": [
+   "effect_lasts",
+   "check_ability_option"
+  ],
+  "to": "5d-representation-schema-29"
+ },
+ "status": "RAW CANDIDATE: not accepted, minted, recorded or published",
+ "undecided_policy": [
+  "Rage outside a tracked encounter. 'until the end of your next turn' needs turns. The candidate types only the turn-bound duration; whether a character may enter Rage when there is no turn order, and how long it lasts then, is not decided. Until decided, a reader must refuse entry outside the character's own turn in a tracked encounter, so out-of-combat checks get no Primal Knowledge benefit",
+  "Who counts as an 'enemy' for the extension means. Not typed and not decided; the means are refused, not judged",
+  "How expended Rage uses return. No rest operation is delivered; uses do not come back until one is",
+  "If the early end is typed later: the source's 'don Heavy armor or have the Incapacitated condition' is one disjunction; typing only the Incapacitated arm would need a decision that partial typing is acceptable"
+ ]
+}
