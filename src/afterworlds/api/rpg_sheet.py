@@ -94,7 +94,14 @@ def _exchange(e: pl.Exchange) -> RpgGrantExchangeDTO:
     return RpgGrantExchangeDTO(
         key=pl.grant_key(e.grant),
         label=f"{pl.describe(e.grant)} from {pl.where(e.grant.source)}",
-        replacements=[_option(r) for r in e.replacements],
+        # Each names the choice it fills, so the player sees which one changes.
+        replacements=[
+            RpgGrantOptionDTO(
+                key=pl.grant_key(r),
+                label=f"{pl.describe(r)} for {pl.where(r.source)}",
+            )
+            for r in e.replacements
+        ],
     )
 
 

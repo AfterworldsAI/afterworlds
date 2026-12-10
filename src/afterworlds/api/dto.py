@@ -839,9 +839,9 @@ class RpgGrantFindingDTO(BaseModel):
 
 
 class RpgGrantExchangeDTO(BaseModel):
-    """A Skilled pick (``key``) that may move to Primal Knowledge when the
-    character holds every skill it offers (Owner ruling), and the new skills
-    its Skilled selection may take in its place."""
+    """An earlier choice's skill pick (``key``) that may move to Primal
+    Knowledge when the character holds every skill it offers (Owner ruling),
+    and the new skills that same choice may take in its place."""
 
     model_config = {"extra": "forbid"}
 
@@ -852,8 +852,8 @@ class RpgGrantExchangeDTO(BaseModel):
 
 
 class RpgExchangeRequestDTO(BaseModel):
-    """One offered exchange: the Skilled pick moved to Primal Knowledge and
-    the new skill chosen for its selection, by the keys offered."""
+    """One offered exchange: the earlier choice's pick moved to Primal
+    Knowledge and the new skill chosen for that choice, by the keys offered."""
 
     model_config = {"extra": "forbid"}
 
@@ -966,8 +966,8 @@ class RpgSheetViewDTO(BaseModel):
     #: Recorded picks another source also gives: legal, counted once.
     grant_overlaps: list[str] = Field(default_factory=list)
     #: Primal Knowledge is open and every skill it offers is held: the
-    #: Skilled picks that may move to it, each with the new skills its
-    #: selection may then take (a repair request's ``exchange``).
+    #: earlier choices' picks that may move to it, each with the new skills
+    #: that choice may then take (a repair request's ``exchange``).
     grant_exchanges: list[RpgGrantExchangeDTO] = Field(default_factory=list)
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]

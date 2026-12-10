@@ -253,9 +253,9 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     expect((review as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByLabelText("Greataxe"));
     fireEvent.click(screen.getByLabelText("Handaxe"));
-    expect(
-      (screen.getByLabelText("Club") as HTMLInputElement).disabled,
-    ).toBe(true);
+    expect((screen.getByLabelText("Club") as HTMLInputElement).disabled).toBe(
+      true,
+    );
     expect((review as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(review);
     await screen.findByText(/Weapon Mastery: Greataxe, Handaxe\./);
@@ -278,7 +278,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     expect(onSheetChanged).toHaveBeenCalledTimes(1);
   });
 
-  it("takes Barbarian 3's subclass and the Owner's Skilled exchange, shown before confirming", async () => {
+  it("takes Barbarian 3's subclass and the Owner's exchange of an earlier choice, shown before confirming", async () => {
     const option = (key: string, label: string) => ({
       key,
       label,
@@ -302,8 +302,10 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           primal_knowledge_exchanges: [
             {
               key: "nature",
-              label: "Nature proficiency from Skilled",
-              replacements: [option("insight", "Insight proficiency")],
+              label: "Nature proficiency from classes.ranger/core_traits",
+              replacements: [
+                option("insight", "Insight proficiency for classes.ranger/core_traits"),
+              ],
               schema_version: 1,
             },
           ],
@@ -313,8 +315,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     });
     const grants = [
       "Barbarian subclass Path of the Berserker chosen",
-      "Nature proficiency from Skilled moved to Primal Knowledge",
-      "Insight proficiency from Skilled chosen in its place",
+      "Nature proficiency from classes.ranger/core_traits moved to Primal Knowledge",
+      "Insight proficiency from classes.ranger/core_traits chosen in its place",
     ];
     const gain = {
       class_record_key: "classes.barbarian",
@@ -345,9 +347,19 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     // Nothing is sent until the subclass, the pick that moves and its new
     // skill are all chosen.
     fireEvent.click(screen.getByLabelText("Path of the berserker"));
-    fireEvent.click(screen.getByLabelText("Nature proficiency from Skilled"));
+    fireEvent.click(
+      screen.getByLabelText("Nature proficiency from classes.ranger/core_traits"),
+    );
     expect((review as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText("Insight proficiency"));
+    // The replacement step names the choice that changes.
+    expect(
+      screen.getByText(
+        "Then choose a new skill in place of Nature proficiency from classes.ranger/core_traits",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByLabelText("Insight proficiency for classes.ranger/core_traits"),
+    );
     fireEvent.click(review);
     for (const line of grants)
       expect(await screen.findByText(line)).toBeTruthy();
@@ -916,7 +928,9 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Review proficiency changes" }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm repair" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirm repair" }),
+    );
     expect((await screen.findByRole("status")).textContent).toBe(
       "Sheet repaired and saved.",
     );
@@ -938,7 +952,11 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           kind: "skill",
           remaining: 1,
           options: [
-            { key: "k-athletics", label: "athletics proficiency", schema_version: 1 },
+            {
+              key: "k-athletics",
+              label: "athletics proficiency",
+              schema_version: 1,
+            },
             {
               key: "k-history",
               label: "history proficiency",
@@ -974,7 +992,9 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       screen.getByRole("button", { name: "Review proficiency changes" }),
     );
     expect(await screen.findByText(overlap)).toBeTruthy();
-    expect(screen.getByText(/Both are kept and the proficiency counts once/)).toBeTruthy();
+    expect(
+      screen.getByText(/Both are kept and the proficiency counts once/),
+    ).toBeTruthy();
     expect(mocks.repairRpgSheet).toHaveBeenCalledWith(STORY, {
       expected_sheet_revision: 1,
       hit_point_evidence: null,

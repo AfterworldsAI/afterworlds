@@ -267,7 +267,7 @@ class LevelOffer:
     #: The level's subclass choice (record keys; empty: none).
     subclass_options: tuple[str, ...] = ()
     #: Primal Knowledge's skills the character is not proficient in yet;
-    #: with none, the Skilled picks that may move to it (Owner ruling).
+    #: with none, the earlier choices' picks that may move to it (Owner ruling).
     primal_knowledge_options: tuple[SkillGrant, ...] = ()
     primal_knowledge_exchanges: tuple[proficiency_legality.Exchange, ...] = ()
 
@@ -385,7 +385,7 @@ class SheetReview:
     #: Recorded picks another source also gives: legal, counted once.
     overlaps: tuple[str, ...] = ()
     #: Primal Knowledge's choice is open and every skill it offers is held:
-    #: the Skilled picks that may move to it (Owner ruling).
+    #: the earlier choices' picks that may move to it (Owner ruling).
     exchanges: tuple[proficiency_legality.Exchange, ...] = ()
 
 
@@ -1194,7 +1194,7 @@ def advance(
     it admits (:func:`advancement.mastery_refusal`), and one whose offer has
     a subclass or Primal Knowledge choice takes *picks*, by the keys offered
     (:func:`advancement.picks_refusal`; with every Barbarian skill held, the
-    Owner's exchange of a Human's Skilled pick); both are recorded with the
+    Owner's exchange of an earlier choice's pick); both are recorded with the
     level, and under ``player_rolls`` they are stored with the request and
     its result gains the level with them. Nothing is chosen for the player.
 
@@ -1405,7 +1405,8 @@ def advance(
     )
     # A first level in a new class records its multiclass grants, and any
     # Weapon Mastery choice; a subclass is recorded on its class, and a
-    # Primal Knowledge skill (or a Skilled pick moved to it) in its field.
+    # Primal Knowledge skill (or an earlier choice's pick moved to it) in its
+    # field.
     granted = [
         k
         for k in (*proficiency_legality.GRANT_FIELDS, "choices", "classes")
@@ -1463,7 +1464,7 @@ def repair(
     """Supply the evidence the sheet lacks and store the maximum its build
     states, put right the grants its sources determine, and make the
     player's picks (*choose*), removals (*remove*) and Primal Knowledge
-    *exchange* (a Skilled pick and the new skill for its selection, as
+    *exchange* (an earlier choice's pick and the new skill for it, as
     :attr:`SheetReview.exchanges` offered), each named by a
     :func:`proficiency_legality.grant_key` the review offered. With
     *confirm* false nothing is written: the proposal is what confirming the

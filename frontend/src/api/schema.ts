@@ -3023,8 +3023,8 @@ export interface components {
         };
         /**
          * RpgExchangeRequestDTO
-         * @description One offered exchange: the Skilled pick moved to Primal Knowledge and
-         *     the new skill chosen for its selection, by the keys offered.
+         * @description One offered exchange: the earlier choice's pick moved to Primal
+         *     Knowledge and the new skill chosen for that choice, by the keys offered.
          */
         RpgExchangeRequestDTO: {
             /** Relinquish */
@@ -3060,9 +3060,9 @@ export interface components {
         };
         /**
          * RpgGrantExchangeDTO
-         * @description A Skilled pick (``key``) that may move to Primal Knowledge when the
-         *     character holds every skill it offers (Owner ruling), and the new skills
-         *     its Skilled selection may take in its place.
+         * @description An earlier choice's skill pick (``key``) that may move to Primal
+         *     Knowledge when the character holds every skill it offers (Owner ruling),
+         *     and the new skills that same choice may take in its place.
          */
         RpgGrantExchangeDTO: {
             /** Key */

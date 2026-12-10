@@ -29,7 +29,8 @@ export type RpgSheetEvidence = Omit<
   components["schemas"]["RpgHitPointEvidenceDTO"],
   "schema_version"
 >;
-// The Owner's Primal Knowledge exchange: a Skilled pick and its new skill.
+// The Owner's Primal Knowledge exchange: an earlier choice's skill pick and
+// the new skill for that choice.
 export type RpgExchange = Omit<
   components["schemas"]["RpgExchangeRequestDTO"],
   "schema_version"

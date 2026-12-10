@@ -41,8 +41,9 @@ type Review = {
 type Method = "fixed" | "rolled";
 type RolledBy = "server" | "player";
 // A level's subclass and Primal Knowledge picks, by the keys its offer gave.
-// When Primal Knowledge offers no new skill, the Owner's exchange: a Skilled
-// pick moved to it (relinquish) and a new skill in its place (replacement).
+// When Primal Knowledge offers no new skill, the Owner's exchange: an earlier
+// choice's skill moved to it (relinquish) and a new skill for that same choice
+// in its place (replacement).
 type LevelPick = {
   subclass?: string;
   primal_knowledge?: string;
@@ -61,8 +62,9 @@ type GainReview = {
 
 type Exchange = NonNullable<RpgSheetView["grant_exchanges"]>[number];
 
-// The Owner's exchange: which Skilled pick moves to Primal Knowledge, then a
-// new skill for that Skilled feat from the ones offered for it.
+// The Owner's exchange: which earlier choice's skill moves to Primal Knowledge,
+// then a new skill for that same choice from the ones offered for it. Each
+// label names its source, so the player sees which choice changes.
 function ExchangePicker({
   name,
   exchanges,
@@ -79,7 +81,7 @@ function ExchangePicker({
     <fieldset>
       <legend>
         This character already has every skill Primal Knowledge offers. Choose a
-        Skilled pick to move to Primal Knowledge
+        skill an earlier choice gave to move to Primal Knowledge
       </legend>
       {exchanges.map((e) => (
         <label key={e.key}>
@@ -96,7 +98,7 @@ function ExchangePicker({
       ))}
       {moving && (
         <fieldset>
-          <legend>Then choose a new skill for that Skilled feat</legend>
+          <legend>Then choose a new skill in place of {moving.label}</legend>
           {moving.replacements.map((r) => (
             <label key={r.key}>
               <input
@@ -811,7 +813,9 @@ export default function RpgSheetPanel({
           <h4>Proficiencies and training</h4>
           <ul>
             {(view.grant_problems ?? []).map((problem) => (
-              <li key={`${problem.path}:${problem.detail}`}>{problem.detail}</li>
+              <li key={`${problem.path}:${problem.detail}`}>
+                {problem.detail}
+              </li>
             ))}
           </ul>
           {(view.grant_overlaps ?? []).length > 0 && (
@@ -847,7 +851,10 @@ export default function RpgSheetPanel({
               picked.includes(o.key),
             ).length;
             return (
-              <fieldset key={`${choice.source}:${choice.kind}`} disabled={locked}>
+              <fieldset
+                key={`${choice.source}:${choice.kind}`}
+                disabled={locked}
+              >
                 <legend>
                   {choice.source}: choose {choice.remaining} {choice.kind}{" "}
                   proficiency
@@ -861,7 +868,9 @@ export default function RpgSheetPanel({
                         checked={on}
                         disabled={!on && chosen >= choice.remaining}
                         onChange={(e) =>
-                          setPicked((p) => toggle(p, option.key, e.target.checked))
+                          setPicked((p) =>
+                            toggle(p, option.key, e.target.checked),
+                          )
                         }
                       />
                       {option.label}
@@ -914,7 +923,7 @@ export default function RpgSheetPanel({
             <p>Make every pick a choice offers, or none of them.</p>
           )}
           {exchange.relinquish && !offeredExchange.relinquish && (
-            <p>Choose the new skill for the Skilled pick that moves.</p>
+            <p>Choose the new skill for the choice whose skill moves.</p>
           )}
           <button
             type="submit"

@@ -586,14 +586,18 @@ def mastery_refusal(choice: MasteryChoice | None, picks: tuple[str, ...]) -> str
 
 
 #: Why a level bringing Primal Knowledge cannot be gained when the character
-#: already holds every skill it offers and no Skilled pick may move to it.
+#: already holds every skill it offers and no earlier choice's pick may move
+#: to it (``proficiency_legality.primal_exchanges`` offers none). No ruling
+#: covers this case, so the level is refused rather than decided here.
 OPEN_PRIMAL_POLICY = (
     "Primal Knowledge gives a skill from the Barbarian list that this "
     "character is not yet proficient in, and it already holds every one. The "
-    "Owner has ruled only for a Human whose Skilled feat gives one of them, "
-    "which may move to Primal Knowledge; this sheet has no such pick, and how "
-    "a skill from another source is freed awaits an Owner ruling, so this "
-    "level cannot be gained yet."
+    "Owner's ruling lets an earlier skill choice that alone gives one of them "
+    "move it to Primal Knowledge and choose a new skill instead, but no choice "
+    "on this sheet can: each of these skills comes from a fixed grant, from "
+    "more than one source, from a choice the sheet does not record as made "
+    "before Primal Knowledge, or from a choice with no untrained skill left to "
+    "take. This level cannot be gained."
 )
 
 
@@ -608,7 +612,7 @@ class LevelChoices:
     primal_knowledge: bool = False
     #: Its skills the character is not proficient in (Owner Decision B).
     primal_options: tuple[SkillGrant, ...] = ()
-    #: With none, the Skilled picks that may move to it (Owner ruling).
+    #: With none, the earlier choices' picks that may move to it (Owner ruling).
     exchanges: tuple[proficiency_legality.Exchange, ...] = ()
 
 
@@ -620,8 +624,8 @@ class LevelPicks:
     subclass: str | None = None
     #: One of ``primal_options``.
     primal_knowledge: str | None = None
-    #: An exchange: the Skilled pick moved to Primal Knowledge, and the new
-    #: skill its selection takes instead.
+    #: An exchange: the earlier choice's pick moved to Primal Knowledge, and
+    #: the new skill that choice takes instead.
     relinquish: str | None = None
     replacement: str | None = None
 
@@ -654,8 +658,8 @@ def _level_choices(
     """The subclass and Primal Knowledge picks class level *level* of
     *class_key* takes, why it cannot be taken here, or ``None`` when it
     takes neither. Primal Knowledge offers the skills the character lacks
-    (Decision B); with none, the Owner's exchange of a Human's Skilled pick;
-    with neither, the level waits for an Owner ruling."""
+    (Decision B); with none, the Owner's exchange of an earlier choice's
+    pick; with neither, the level is refused (:data:`OPEN_PRIMAL_POLICY`)."""
     stated = {
         e.entitlement_key for e in index.progression(class_key) if e.level == level
     }
@@ -750,7 +754,7 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
         if picks.relinquish is not None or picks.replacement is not None:
             return (
                 "Primal Knowledge offers a skill this character is not "
-                "proficient in yet, so no Skilled pick moves to it."
+                "proficient in yet, so no earlier choice's skill moves to it."
             )
         if picks.primal_knowledge not in {key(g) for g in found.primal_options}:
             return "Choose one of the skills offered for Primal Knowledge."
@@ -758,13 +762,20 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
     if picks.primal_knowledge is not None:
         return (
             "This character holds every skill Primal Knowledge offers: choose "
-            "a Skilled pick to move to it, and a new skill for that Skilled feat."
+            "an earlier choice's skill to move to it, and a new skill for that "
+            "choice."
         )
     offer = next((e for e in found.exchanges if key(e.grant) == picks.relinquish), None)
     if offer is None:
-        return "Choose one of the Skilled picks offered to move to Primal Knowledge."
+        return (
+            "Choose one of the earlier choices' skills offered to move to Primal "
+            "Knowledge."
+        )
     if picks.replacement not in {key(r) for r in offer.replacements}:
-        return "Choose one of the new skills offered for that Skilled feat."
+        return (
+            "Choose one of the new skills offered for "
+            f"{proficiency_legality.where(offer.grant.source)}."
+        )
     return None
 
 
