@@ -344,10 +344,12 @@ class SkillSpecialization(_Model):
     """A feature's answer when it would give a new skill and no legal path
     yields one (Owner ruling C for Primal Knowledge, #231, relayed by the 10
     December 2026 assignment): a narrower domain of a skill the character is
-    proficient in, named by the player, or, with ``skill`` and ``domain``
-    both ``None``, the player's explicit choice to forgo it. Either completes
-    the feature's choice. It records no mechanical effect: no bonus, and it
-    is not Expertise (what a domain does in play awaits the Owner)."""
+    proficient in, chosen from those offered, or, with ``skill`` and
+    ``domain`` both ``None``, the player's explicit choice to forgo it.
+    Either completes the feature's choice. Owner ruling: the narrower the
+    subject, the deeper the knowledge the GameMaster grants of it in play;
+    checks use the usual skill modifier (Expertise included when held). It
+    adds no bonus and is not itself Expertise."""
 
     source: GrantSource
     skill: Skill | None = None

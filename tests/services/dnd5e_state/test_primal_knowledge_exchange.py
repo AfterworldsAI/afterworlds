@@ -16,8 +16,9 @@ moves. The linked-exchange ruling (relayed 10 December 2026) lets the freed
 choice instead take a skill another earlier choice gives, whose choice does
 the same: any finite chain, each choice changed once, ending in one new
 skill, previewed and confirmed whole. A list exhausted with no chain is
-refused by name, distinguishing evidence the sheet lacks from a chain that is
-not there.
+refused by name when evidence the sheet lacks would open one; when the chain
+is not there, ruling C offers a narrower domain or forgoing the choice
+(``test_primal_specialization``).
 
 Proved on the recorded C16 package (``real_index``) and, for the player's
 path, on a real database through ``rpg_sheet`` and the API seam, reloaded.
@@ -50,6 +51,7 @@ from afterworlds.models.dnd5e_state import (
     HitPoints,
     OriginSelection,
     SkillGrant,
+    SkillSpecialization,
     UsageCounter,
     VocabularyChoice,
 )
@@ -775,8 +777,9 @@ def test_a_pick_the_sheet_does_not_date_never_moves(
     Barbarian's choice has nothing new to take, and Skillful's Stealth is no
     Barbarian skill). Absent evidence is not an unavailable choice: the
     level is refused naming the picks the sheet does not date, through which
-    a chain would be open. With no such chain either (simulated), the
-    refusal is the case no ruling covers."""
+    a chain would be open, and ruling C's domains are not offered (nor taken)
+    until it is recorded. With no such chain either (simulated), it is the
+    genuine no-path case: ruling C offers its domains or forgoing."""
     index = real_index()
     state = human_barbarian(
         (Skill.ANIMAL_HANDLING, Skill.SURVIVAL, Skill.INSIGHT),
@@ -803,7 +806,7 @@ def test_a_pick_the_sheet_does_not_date_never_moves(
 
     monkeypatch.setattr(pl, "_when", undated)
     refusal = advancement.gain_refusal(index, state, BARBARIAN)
-    assert refusal == advancement.unplaced_refusal(
+    assert refusal == pl.unplaced_refusal(
         tuple(
             _skill(s, SKILLED)
             for s in (Skill.ANIMAL_HANDLING, Skill.SURVIVAL, Skill.INSIGHT)
@@ -812,10 +815,17 @@ def test_a_pick_the_sheet_does_not_date_never_moves(
     assert "Record that evidence" in str(refusal)
     assert "animal_handling proficiency from feats.skilled/skilled" in str(refusal)
     assert advancement.level_choices(index, state, BARBARIAN) is None
+    with pytest.raises(InvalidStateError, match="Record that evidence"):
+        pl.specialized(
+            index,
+            advancement._raised(state, BARBARIAN),
+            SkillSpecialization(source=PRIMAL, skill=Skill.SURVIVAL, domain="Tracking"),
+        )
     monkeypatch.setattr(pl, "primal_unplaced", lambda *_: ())
-    assert advancement.gain_refusal(index, state, BARBARIAN) == (
-        advancement.OPEN_PRIMAL_POLICY
-    )
+    assert advancement.gain_refusal(index, state, BARBARIAN) is None
+    found = advancement.level_choices(index, state, BARBARIAN)
+    assert found is not None and found.fallback
+    assert found.exchanges == () and found.specialize
 
 
 def _entry_choice(class_key: str) -> GrantSource:

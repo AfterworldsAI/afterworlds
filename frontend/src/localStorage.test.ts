@@ -41,6 +41,7 @@ describe("permitted-localStorage allowlist", () => {
       level: 2,
       die: "d10",
       event_id: "pending-1",
+      forgo: false,
       schema_version: 1 as const,
     };
     expect(localStorageState.setDieFace("story-1", d10, 6)).toBe(true);

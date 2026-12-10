@@ -101,6 +101,7 @@ from afterworlds.models.dnd5e_state import (
     GrantSource,
     SavingThrowGrant,
     SkillGrant,
+    SkillSpecialization,
     ToolGrant,
     VocabularyChoice,
     WeaponProficiencyGrant,
@@ -126,6 +127,7 @@ __all__ = [
     "OpenChoice",
     "Option",
     "armor_training",
+    "describe_specialization",
     "edited",
     "entry_grants",
     "exchange_refusal",
@@ -137,15 +139,18 @@ __all__ = [
     "overlap",
     "overlap_notes",
     "primal_exchanges",
+    "primal_fallback",
     "primal_unplaced",
     "repaired",
     "report",
     "revision_failures",
     "save_proficiency",
     "skill_proficiency",
+    "specialized",
     "stated",
     "tool_proficiency",
     "unjudged",
+    "unplaced_refusal",
     "weapon_proficiency",
     "where",
 ]
@@ -644,6 +649,7 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
     for source, fact, times in held_facts:
         for key, count in _choices(source, fact, times):
             needed[key] = needed.get(key, 0) + count
+    invented += _specializations(state, picks, needed)
     unchosen = []
     for key, count in needed.items():
         taken = len(picks.get(key, ()))
@@ -678,9 +684,27 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
                     StateFailure(FailureCode.INCONSISTENT, _FIELD[type(grant)], detail),
                 )
             )
-    late, undated = _not_new(
-        index, state, picks, _givers([g for g, _ in invented], recorded, missing)
-    )
+    givers = _givers([g for g, _ in invented], recorded, missing)
+    wrong = {id(g) for g, _ in invented}
+    held = {
+        g.skill
+        for g in [*recorded, *missing]
+        if isinstance(g, SkillGrant) and id(g) not in wrong
+    }
+    invented += [
+        (
+            None,
+            StateFailure(
+                FailureCode.INCONSISTENT,
+                "skill_specializations",
+                f"{where(s.source)} records a domain of {s.skill.value}, a skill "
+                "the character is not proficient in",
+            ),
+        )
+        for s in state.skill_specializations or ()
+        if s.skill is not None and s.skill not in held
+    ]
+    late, undated = _not_new(index, state, picks, givers)
     invented += late
     # An undated pick is neither refused nor passed, so it gets no keep-it note.
     refused = {id(g) for g, _ in (*invented, *undated)}
@@ -884,6 +908,39 @@ def _not_new(
                 )
             )
     return refused, undated
+
+
+def _specializations(
+    state: Dnd5eCharacterState,
+    picks: dict[_ChoiceKey, list[Grant]],
+    needed: dict[_ChoiceKey, int],
+) -> list[tuple[Grant | None, StateFailure]]:
+    """Owner ruling C (:func:`primal_fallback`): a recorded specialization,
+    or the explicit record of forgoing one, makes Primal Knowledge's choice,
+    so *needed* asks for one pick fewer. Refused: one for a feature not held,
+    beside a Primal Knowledge skill, or a second one."""
+    out: list[tuple[Grant | None, StateFailure]] = []
+    for spec in state.skill_specializations or ():
+        made = (spec.source.record_key, spec.source.component_key) == _NEW_SKILL[:2]
+        problem = None
+        if not made or not needed.get(_NEW_SKILL):
+            problem = "is not a choice this character has left to make"
+        elif picks.get(_NEW_SKILL):
+            problem = "is recorded beside a skill for the same choice; keep one"
+        if problem is None:
+            needed[_NEW_SKILL] -= 1
+            continue
+        out.append(
+            (
+                None,
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "skill_specializations",
+                    f"the specialization recorded for {where(spec.source)} {problem}",
+                ),
+            )
+        )
+    return out
 
 
 def _barred(
@@ -1266,6 +1323,7 @@ def revision_failures(
     sheet accepted before this check is never refused for what it was."""
     fields = (
         *GRANT_FIELDS,
+        "skill_specializations",
         "classes",
         "level_history",
         "background",
@@ -1547,20 +1605,25 @@ def edited(
     choose: tuple[str, ...],
     remove: tuple[str, ...],
     exchange: tuple[str, ...] | None = None,
+    specialization: SkillSpecialization | None = None,
 ) -> tuple[Dnd5eCharacterState, tuple[str, ...], tuple[str, ...]]:
     """*state* with the player's named removals, then *exchange* (a
     :func:`primal_exchanges` chain by its keys: the pick moved to Primal
-    Knowledge, each pick moved after it, then the new skill), then picks,
-    applied; what changed and the overlap warnings of the picks.
+    Knowledge, each pick moved after it, then the new skill) or
+    *specialization* (:func:`specialized`), then picks, applied; what changed
+    and the overlap warnings of the picks.
     Each key must name a removable :func:`findings` grant, an offered
     exchange or an :func:`open_choices` option of *state* (each judged after
     the steps before it); anything else is refused and nothing is applied."""
     refuse = _refuse
 
-    if not choose and not remove and exchange is None:
+    if not choose and not remove and exchange is None and specialization is None:
         return state, (), ()
+    original = state
     if len(set(choose)) != len(choose) or len(set(remove)) != len(remove):
         raise _refuse("a grant is named twice")
+    if exchange is not None and specialization is not None:
+        raise refuse("an exchange and a specialization cannot both be made")
     changes: list[str] = []
     removable = {
         grant_key(f.grant): f.grant for f in findings(index, state) if f.removable
@@ -1582,6 +1645,9 @@ def edited(
             index, state, exchange[0], exchange[-1], tuple(exchange[1:-1])
         )
         changes += moved
+    if specialization is not None:
+        state, line = specialized(index, state, specialization)
+        changes.append(line)
     offered: dict[str, tuple[OpenChoice, Option]] = {
         grant_key(o.grant): (c, o)
         for c in open_choices(index, state)
@@ -1611,8 +1677,200 @@ def edited(
     for grant, failure in (*result.invented, *result.undated):
         if id(grant) in mine:
             raise refuse(failure.detail)
+    # A removal may not leave a recorded domain without its skill.
+    kept = {f for _, f in report(index, original).invented}
+    for _, failure in result.invented:
+        if failure.path == "skill_specializations" and failure not in kept:
+            raise refuse(failure.detail)
     warnings = tuple(overlap(p, o) for p, o in result.overlaps if id(p) in mine)
     return state, tuple(changes), warnings
+
+
+# ---------------------------------------------------------------------------
+# Primal Knowledge with no new skill to give (Owner ruling C)
+# ---------------------------------------------------------------------------
+
+#: The narrower domains offered for each skill when Primal Knowledge has no
+#: new skill to give (Owner ruling C): authored, setting-neutral examples, so
+#: the player chooses one instead of inventing it, and none is a whole skill.
+#: Not Rules Package canon: a domain changes no number. Its depth in play is
+#: the GameMaster's to grant (``pipeline.rpg.specialty``).
+_DOMAINS: dict[Skill, tuple[str, ...]] = {
+    Skill.ACROBATICS: (
+        "Balance on narrow or unstable footing",
+        "Tumbling and safe falls",
+        "Rope and rigging work",
+    ),
+    Skill.ANIMAL_HANDLING: (
+        "Horses and other mounts",
+        "Hounds and hunting animals",
+        "Calming frightened beasts",
+    ),
+    Skill.ARCANA: (
+        "Magical runes and sigils",
+        "The planes of existence",
+        "Traditions and schools of magic",
+    ),
+    Skill.ATHLETICS: (
+        "Climbing cliffs and walls",
+        "Swimming in rough water",
+        "Wrestling and grappling",
+    ),
+    Skill.DECEPTION: (
+        "Disguises and false identities",
+        "Bluffing under questioning",
+        "Cons and swindles",
+    ),
+    Skill.HISTORY: (
+        "Ancient wars and battles",
+        "Noble and royal lineages",
+        "Ruins and lost civilizations",
+    ),
+    Skill.INSIGHT: (
+        "Spotting lies and evasions",
+        "Reading the mood of a crowd",
+        "Motives of the desperate",
+    ),
+    Skill.INTIMIDATION: (
+        "Threats on the battlefield",
+        "Interrogation",
+        "Facing down beasts",
+    ),
+    Skill.INVESTIGATION: (
+        "Traps and hidden mechanisms",
+        "Forged documents",
+        "Reading the scene of a crime",
+    ),
+    Skill.MEDICINE: (
+        "Wounds and battlefield care",
+        "Poisons and their remedies",
+        "Diseases and contagion",
+    ),
+    Skill.NATURE: (
+        "Wild plants and fungi",
+        "Weather and the seasons",
+        "Rivers, lakes and coasts",
+    ),
+    Skill.PERCEPTION: (
+        "Spotting ambushes",
+        "Hearing approaching danger",
+        "Hidden doors and seams",
+    ),
+    Skill.PERFORMANCE: (
+        "Songs and ballads",
+        "Storytelling and oral lore",
+        "Dance",
+    ),
+    Skill.PERSUASION: (
+        "Bargaining and trade",
+        "Diplomacy and parley",
+        "Rallying allies",
+    ),
+    Skill.RELIGION: (
+        "Rites and holy days",
+        "Gods and their symbols",
+        "The undead and restless dead",
+    ),
+    Skill.SLEIGHT_OF_HAND: (
+        "Picking pockets",
+        "Concealing small objects",
+        "Card and coin tricks",
+    ),
+    Skill.STEALTH: (
+        "Moving silently through woodland",
+        "Shadowing someone through a town",
+        "Ambush sites and hiding places",
+    ),
+    Skill.SURVIVAL: (
+        "Tracking",
+        "Foraging and finding water",
+        "Weather signs",
+        "Navigating by the stars",
+    ),
+}
+
+
+def unplaced_refusal(picks: tuple[SkillGrant, ...]) -> str:
+    """Why Primal Knowledge's choice cannot be made yet when an exchange
+    would be open but the sheet does not record when (or under which
+    selection) *picks* were chosen (:func:`primal_unplaced`): evidence the
+    sheet can supply, not an unavailable choice, so nothing else is offered."""
+    named = "; ".join(f"{describe(g)} from {where(g.source)}" for g in picks)
+    return (
+        "Primal Knowledge gives a skill from the Barbarian list that this "
+        "character is not yet proficient in, and it already holds every one. An "
+        "exchange under the Owner's rulings would be open through these picks, "
+        f"but the sheet does not record when, or under which selection, they "
+        f"were chosen: {named}. Record that evidence (each must be chosen before "
+        "Primal Knowledge to move) before Primal Knowledge's choice is made."
+    )
+
+
+def primal_fallback(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[SkillSpecialization, ...]:
+    """The Owner's ruling C for #231 (relayed 10 December 2026): the
+    narrower domains offered when Primal Knowledge's choice is open with no
+    untrained list skill, no exchange chain (:func:`primal_exchanges`) and
+    no missing evidence (:func:`primal_unplaced`), all checked by the
+    caller. Each is one of :data:`_DOMAINS` for a skill the character is
+    proficient in; the player accepts one (:func:`specialized`) or forgoes
+    the choice. No skill or tool is substituted."""
+    found = report(index, state)
+    givers = _givers(
+        [g for g, _ in found.invented], _recorded(state), list(found.missing)
+    )
+    return tuple(
+        SkillSpecialization(source=PRIMAL_KNOWLEDGE, skill=skill, domain=domain)
+        for skill in sorted({g.skill for g in givers})
+        for domain in _DOMAINS[skill]
+    )
+
+
+def specialized(
+    index: AuthorityIndex, state: Dnd5eCharacterState, spec: SkillSpecialization
+) -> tuple[Dnd5eCharacterState, str]:
+    """*state* with *spec* recorded for Primal Knowledge (a domain
+    :func:`primal_fallback` offers, or the explicit forgoing of the choice),
+    and what changed. Refused, with nothing applied, unless the choice is
+    open with no untrained skill, no exchange and no missing evidence."""
+    if spec.source != PRIMAL_KNOWLEDGE:
+        raise _refuse("a specialization is recorded only for Primal Knowledge")
+    choice = next(
+        (c for c in open_choices(index, state) if c.source == PRIMAL_KNOWLEDGE), None
+    )
+    if choice is None or choice.options or primal_exchanges(index, state):
+        raise _refuse(
+            f"{where(PRIMAL_KNOWLEDGE)} takes a specialization only when it has no "
+            "new skill to give and no earlier choice can move to it"
+        )
+    unplaced = primal_unplaced(index, state)
+    if unplaced:
+        raise _refuse(unplaced_refusal(unplaced))
+    if spec.skill is not None and spec not in primal_fallback(index, state):
+        raise _refuse(
+            f"{spec.domain} of {spec.skill.value} is not one of the domains "
+            f"offered for {where(PRIMAL_KNOWLEDGE)}"
+        )
+    recorded = (*(state.skill_specializations or ()), spec)
+    return state.model_copy(update={"skill_specializations": recorded}), (
+        describe_specialization(spec)
+    )
+
+
+def describe_specialization(spec: SkillSpecialization) -> str:
+    """The player-facing line for a recorded answer to ruling C."""
+    if spec.skill is None:
+        return (
+            f"{where(spec.source)} forgone: no new skill was left to give; the "
+            "level's other benefits are gained as usual"
+        )
+    skill = spec.skill.value.replace("_", " ")
+    return (
+        f"{spec.domain} chosen as a {skill} specialty for {where(spec.source)} "
+        "(no new skill was left to give): the GameMaster grants deeper knowledge "
+        f"of it in play, and checks use the usual {skill} modifier"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1628,9 +1886,10 @@ def edited(
 #: its own legal options, or (a linked exchange) a skill another earlier
 #: choice gives, whose choice then does the same: any finite chain, each
 #: choice changed once, ending in one new skill. A fixed grant (a
-#: background's, say) never moves, and every skill held stays held. A list
-#: exhausted with no such chain is refused (``advancement``), naming the
-#: sheet's missing evidence when evidence alone stands in the way.
+#: background's, say) never moves, and every skill held stays held. With no
+#: such chain, the choice waits for the sheet's missing evidence when that
+#: alone stands in the way (:func:`unplaced_refusal`); otherwise ruling C
+#: offers a narrower domain or forgoing it (:func:`primal_fallback`).
 PRIMAL_KNOWLEDGE = GrantSource(record_key=_NEW_SKILL[0], component_key=_NEW_SKILL[1])
 
 

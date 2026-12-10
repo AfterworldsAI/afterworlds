@@ -144,6 +144,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           die: "d10",
           fixed_allowed: true,
           rolled_by: "server",
+          primal_knowledge_fallback: false,
           schema_version: 1,
         },
       ],
@@ -157,6 +158,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       maximum_from: 11,
       maximum_to: null,
       current_hp: 4,
+      forgo: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(eligible);
@@ -221,6 +223,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             "equipment.weapons.greataxe",
             "equipment.weapons.handaxe",
           ],
+          primal_knowledge_fallback: false,
           schema_version: 1,
         },
       ],
@@ -236,6 +239,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       maximum_to: 17,
       current_hp: 9,
       weapon_mastery: picks,
+      forgo: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(eligible);
@@ -315,6 +319,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
               schema_version: 1,
             },
           ],
+          primal_knowledge_fallback: false,
           schema_version: 1,
         },
       ],
@@ -334,6 +339,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       maximum_to: 32,
       current_hp: 25,
       grants,
+      forgo: false,
       schema_version: 1 as const,
     };
     const sent = {
@@ -389,6 +395,137 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       confirm: true,
       ...sent,
     });
+  });
+
+  it("offers narrower domains or forgoing when no chain yields a skill, with no free text", async () => {
+    const domain = (skill: string, text: string) => ({
+      skill,
+      domain: text,
+      schema_version: 1 as const,
+    });
+    const eligible = view({
+      experience_points: 900,
+      maximum_hp: 25,
+      current_hp: 25,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 3,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          subclass_options: ["classes.barbarian.path_of_the_berserker"],
+          primal_knowledge_fallback: true,
+          primal_knowledge_specialize: [
+            domain("survival", "Tracking"),
+            domain("survival", "Weather signs"),
+            domain("nature", "Wild plants and fungi"),
+          ],
+          schema_version: 1,
+        },
+      ],
+    });
+    const gain = {
+      class_record_key: "classes.barbarian",
+      level: 3,
+      class_level: 3,
+      method: "fixed" as const,
+      roll: null,
+      maximum_from: 25,
+      maximum_to: 32,
+      current_hp: 25,
+      grants: [
+        "Barbarian subclass Path of the Berserker chosen",
+        "Tracking chosen as a survival specialty for Primal Knowledge (no new skill was left to give): the GameMaster grants deeper knowledge of it in play, and checks use the usual survival modifier",
+      ],
+      schema_version: 1 as const,
+    };
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet.mockResolvedValueOnce({
+      ...eligible,
+      level_gain: gain,
+    });
+    renderPanel();
+    const review = await screen.findByRole("button", {
+      name: "Review Barbarian level 3",
+    });
+    // The player chooses among the domains offered; none is typed.
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Path of the berserker"));
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Tracking (Survival)"));
+    fireEvent.click(review);
+    for (const line of gain.grants)
+      expect(await screen.findByText(line)).toBeTruthy();
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: false,
+      subclass: "classes.barbarian.path_of_the_berserker",
+      specialization: { skill: "survival", domain: "Tracking", forgo: false },
+    });
+  });
+
+  it("sends forgoing alone when the player forgoes Primal Knowledge's choice", async () => {
+    const eligible = view({
+      experience_points: 900,
+      maximum_hp: 25,
+      current_hp: 25,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 3,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          subclass_options: ["classes.barbarian.path_of_the_berserker"],
+          primal_knowledge_fallback: true,
+          primal_knowledge_specialize: [
+            { skill: "survival", domain: "Tracking", schema_version: 1 },
+          ],
+          schema_version: 1,
+        },
+      ],
+    });
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet.mockResolvedValueOnce({
+      ...eligible,
+      level_gain: {
+        class_record_key: "classes.barbarian",
+        level: 3,
+        class_level: 3,
+        method: "fixed",
+        roll: null,
+        maximum_from: 25,
+        maximum_to: 32,
+        current_hp: 25,
+        grants: [],
+        schema_version: 1,
+      },
+    });
+    renderPanel();
+    const review = await screen.findByRole("button", {
+      name: "Review Barbarian level 3",
+    });
+    fireEvent.click(screen.getByLabelText("Path of the berserker"));
+    fireEvent.click(screen.getByLabelText("Tracking (Survival)"));
+    fireEvent.click(screen.getByLabelText("Forgo this choice"));
+    fireEvent.click(review);
+    await waitFor(() =>
+      expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+        expected_sheet_revision: 1,
+        class_record_key: "classes.barbarian",
+        method: "fixed",
+        confirm: false,
+        subclass: "classes.barbarian.path_of_the_berserker",
+        specialization: { forgo: true },
+      }),
+    );
   });
 
   it("builds a linked exchange step by step and sends the whole chain once", async () => {
@@ -467,6 +604,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
               [],
             ),
           ],
+          primal_knowledge_fallback: false,
           schema_version: 1,
         },
       ],
@@ -487,6 +625,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       maximum_to: 37,
       current_hp: 30,
       grants,
+      forgo: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(eligible);
@@ -572,6 +711,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           die: "d10",
           fixed_allowed: true,
           rolled_by: "player",
+          primal_knowledge_fallback: false,
           schema_version: 1,
         },
       ],
@@ -582,6 +722,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       level: 2,
       die: "d10",
       event_id: "pending-1",
+      forgo: false,
       schema_version: 1 as const,
     };
     const gain = {
@@ -593,6 +734,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       maximum_from: 11,
       maximum_to: null,
       current_hp: 11,
+      forgo: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(eligible);
@@ -652,6 +794,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       level: 2,
       die: "d10",
       event_id: "pending-1",
+      forgo: false,
       schema_version: 1 as const,
     };
     const waiting = {
@@ -685,6 +828,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             maximum_from: 11,
             maximum_to: 18,
             current_hp: 11,
+            forgo: false,
             schema_version: 1,
           },
         }),
@@ -735,6 +879,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       level: 2,
       die: "d10",
       event_id: "pending-1",
+      forgo: false,
       schema_version: 1 as const,
     };
     const GAINED = view({
@@ -748,6 +893,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
         maximum_from: 11,
         maximum_to: 18,
         current_hp: 11,
+        forgo: false,
         schema_version: 1,
       },
     });
@@ -887,6 +1033,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       level: 2,
       die: "d10",
       event_id: "pending-1",
+      forgo: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(
@@ -926,6 +1073,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             fixed_allowed: true,
             rolled_by: "server",
             refusal: "Level 3 in this class brings a subclass.",
+            primal_knowledge_fallback: false,
             schema_version: 1,
           },
         ],

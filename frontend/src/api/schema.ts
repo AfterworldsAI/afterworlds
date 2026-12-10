@@ -3014,6 +3014,15 @@ export interface components {
             replacement?: string | null;
             /** Chain */
             chain?: string[];
+            /** Specialize */
+            specialize?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo: boolean;
             /** Grants */
             grants?: string[];
             /**
@@ -3213,6 +3222,15 @@ export interface components {
             replacement?: string | null;
             /** Chain */
             chain?: string[];
+            /** Specialize */
+            specialize?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo: boolean;
             /** Grants */
             grants?: string[];
             /**
@@ -3254,6 +3272,13 @@ export interface components {
             primal_knowledge_options?: components["schemas"]["RpgGrantOptionDTO"][];
             /** Primal Knowledge Exchanges */
             primal_knowledge_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
+            /**
+             * Primal Knowledge Fallback
+             * @default false
+             */
+            primal_knowledge_fallback: boolean;
+            /** Primal Knowledge Specialize */
+            primal_knowledge_specialize?: components["schemas"]["RpgSpecializationOptionDTO"][];
             /**
              * Schema Version
              * @default 1
@@ -3455,6 +3480,7 @@ export interface components {
             /** Primal Knowledge */
             primal_knowledge?: string | null;
             exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
+            specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /**
              * Schema Version
              * @default 1
@@ -3529,6 +3555,7 @@ export interface components {
             /** Remove */
             remove?: string[];
             exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
+            specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /** Confirm */
             confirm: boolean;
             /**
@@ -3581,6 +3608,10 @@ export interface components {
             grant_overlaps?: string[];
             /** Grant Exchanges */
             grant_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
+            /** Grant Specialize */
+            grant_specialize?: components["schemas"]["RpgSpecializationOptionDTO"][] | null;
+            /** Grant Fallback Blocked */
+            grant_fallback_blocked?: string | null;
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
@@ -3601,6 +3632,46 @@ export interface components {
             offers?: components["schemas"]["RpgLevelOfferDTO"][];
             die_request?: components["schemas"]["RpgDieRequestDTO"] | null;
             level_gain?: components["schemas"]["RpgLevelGainDTO"] | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSpecializationOptionDTO
+         * @description A narrower domain offered for Primal Knowledge (Owner ruling C): sent
+         *     back, as offered, as a request's ``specialization``.
+         */
+        RpgSpecializationOptionDTO: {
+            /** Skill */
+            skill: string;
+            /** Domain */
+            domain: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSpecializationRequestDTO
+         * @description Primal Knowledge with no new skill and no exchange (Owner ruling C):
+         *     one offered ``skill`` and ``domain``, or ``forgo``. It changes no number:
+         *     the GameMaster grants its deeper knowledge in play.
+         */
+        RpgSpecializationRequestDTO: {
+            /** Skill */
+            skill?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo: boolean;
             /**
              * Schema Version
              * @default 1
