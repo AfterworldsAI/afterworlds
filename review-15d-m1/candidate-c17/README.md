@@ -24,7 +24,7 @@ Every value is parsed from the line the fact quotes (`derive_c17.py`). Five fact
 
 | | |
 | --- | --- |
-| SHA-256 | `10d40f0e049cf71f783d481f1012b9d97d337144287a624485363a08e1be54ea` |
+| SHA-256 | `61ccf10dcb8f12f20b79e0fffbf7d1740dd2074ef96a38d7c5d0795b629f145d` |
 | Base | recorded C16, `srd-5-2-1-corpus-8781d4e0-a3b-c16.json`, SHA-256 `6aa3ac8d…a0a5`, projection `ef142713-…`, schema 28 |
 | Schema | 28 → **29** (commit `64a3b573`): two new families. `effect_lasts {duration: TurnBoundary}` and `check_ability_option {ability, skills, while_active: ComponentReference}`. Both reuse accepted value shapes; no vocabulary, no field on an accepted family |
 | Relational rules | Both sit only on a class-feature record, at most once per component. `while_active` must resolve to a class-feature component of the same release. `check_ability_option` names each skill once, alphabetically, and no skill its ability already governs |
@@ -50,6 +50,12 @@ Every value is parsed from the line the fact quotes (`derive_c17.py`). Five fact
 - The headings (:234, :280) and Primal Knowledge's flavor sentence (:284). The skill choice (:282) is already typed and unchanged.
 - **Frenzy** (:357), the Path of the Berserker's Barbarian 3 feature: extra damage on a Strength-based hit with Reckless Attack while Rage is active. Untyped and unchanged; the same refusal of a raging character's Strength attack covers it.
 - The later features that name Rage (Instinctive Pounce, Relentless Rage, Persistent Rage, Mindless Rage, Intimidating Presence: :304–:371) are above Barbarian 3 and unchanged.
+
+**Nearest accepted families, and why none is used** (`reviewed.json` › `nearest_accepted_families`):
+- **Uses:** `resource_expenditure` names only spell slots and casting resources, and `usage_limit_rule` covers only the stat-block notations, with no "one" or "all" regain. No class feature links an activation to its use count; Second Wind is `prose_bound` too.
+- **Extension:** `recurring_action_requirement` is a compulsory per-turn cost. Nothing accepted states an optional extension or a total cap. The Bonus Action means names no enemy; it stays prose for the family gap alone.
+- **Early end:** `effect_termination` fits as Dodge's "benefits lost" uses it, but it carries no trigger, so a reader could not act on it. It was not added; review may ask for it, and it needs no schema change.
+- **No Concentration:** `sustained_state_requirement` requires a state; Rage prohibits one.
 
 ## Undecided policy (for the Owner)
 

@@ -205,6 +205,38 @@
    "why": "Flavor; no mechanical consequence"
   }
  ],
+ "nearest_accepted_families": [
+  {
+   "clause": "entering Rage expends one use; regain one on a Short Rest, all on a Long Rest (:238)",
+   "mismatch": "resource_expenditure names only spell_slot and casting_resources; adding a class-use member is new vocabulary. usage_limit_rule's kinds are the stat-block notations (per_day, recharge, recharge_after_rest), and its regain lists rests without saying 'one' or 'all'. No accepted class feature links an activation to its use count (Second Wind is prose_bound too). The count itself is typed (the Rages column)",
+   "nearest": [
+    "resource_expenditure",
+    "usage_limit_rule"
+   ]
+  },
+  {
+   "clause": "extend by a Bonus Action, an attack roll against an enemy or forcing an enemy's save; each extension lasts to the end of the next turn; up to 10 minutes (:250-:256)",
+   "mismatch": "recurring_action_requirement {cost, per: turn} is a compulsory per-turn cost (Magic's long casting), not an optional extension, and states no renewed duration. action_economy on the duration component would say the duration costs a Bonus Action. Nothing accepted states an extension or a total cap. The Bonus Action means names no enemy, so the 'enemy' policy question does not block it; it stays prose for the family gap alone",
+   "nearest": [
+    "recurring_action_requirement",
+    "action_economy"
+   ]
+  },
+  {
+   "clause": "ends early if you don Heavy armor or have the Incapacitated condition (:250)",
+   "mismatch": "effect_termination fits the way glossary.dodge benefits_lost uses it (Incapacitated in governing prose), but it carries no trigger: it would state that Rage ends, not when. A reader could not execute it and must refuse the triggering operations either way, so typing it adds nothing a reader can use. Not added; available without a schema change if review prefers it",
+   "nearest": [
+    "effect_termination"
+   ]
+  },
+  {
+   "clause": "You can't maintain Concentration (:248)",
+   "mismatch": "sustained_state_requirement states that a state must be kept (concentration); Rage states the opposite, a prohibition",
+   "nearest": [
+    "sustained_state_requirement"
+   ]
+  }
+ ],
  "not_in_this_candidate": [
   {
    "file": "classes.md",

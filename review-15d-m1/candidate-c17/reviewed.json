@@ -2,54 +2,78 @@
  "left_prose_bound": [
   {
    "file": "classes.md",
-   "lines": [234, 280],
+   "lines": [
+    234,
+    280
+   ],
    "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
   },
   {
    "file": "classes.md",
-   "lines": [236],
+   "lines": [
+    236
+   ],
    "clause": "if you aren't wearing Heavy armor",
    "why": "The entry restriction on the typed Bonus Action. Not typed: no accepted family states an armor restriction on an action. A runtime reader must refuse to enter Rage while the character wears any body armor it cannot prove is not Heavy; it never decides the restriction from this prose"
   },
   {
    "file": "classes.md",
-   "lines": [238],
+   "lines": [
+    238
+   ],
    "why": "Uses and recovery. The number of uses is already typed by the Barbarian Features table's Rages column (progression_entry rages). That entering Rage expends one use, and the Short and Long Rest recovery, stay prose: no accepted family links the Bonus Action to the use count. FINDING for review: a reader that spends a use on entry does so on this prose, not on a typed link"
   },
   {
    "file": "classes.md",
-   "lines": [240],
+   "lines": [
+    240
+   ],
    "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
   },
   {
    "file": "classes.md",
-   "lines": [242],
+   "lines": [
+    242
+   ],
    "why": "Damage Resistance. Not typed in this candidate. A runtime reader must refuse damage to a raging character rather than apply or ignore Resistance"
   },
   {
    "file": "classes.md",
-   "lines": [244],
+   "lines": [
+    244
+   ],
    "why": "Rage Damage. The bonus amounts are already typed by the Rage Damage column; the rule that adds them is not. A runtime reader must refuse a Strength attack by a raging character"
   },
   {
    "file": "classes.md",
-   "lines": [248],
+   "lines": [
+    248
+   ],
    "why": "No Concentration or Spells. Not typed. A Barbarian has no spellcasting in the SRD; a runtime reader must refuse to enter Rage while the character is concentrating"
   },
   {
    "file": "classes.md",
-   "lines": [250],
+   "lines": [
+    250
+   ],
    "clause": "and it ends early if you don Heavy armor or have the Incapacitated condition. If your Rage is still active on your next turn, you can extend the Rage for another round by doing one of the following:",
    "why": "Early end and the extension lead-in. Not typed. A runtime reader must refuse any operation that could don armor on, or apply a condition to, a raging character, and must refuse the extension means below rather than silently fail to extend"
   },
   {
    "file": "classes.md",
-   "lines": [252, 253, 254, 256],
+   "lines": [
+    252,
+    253,
+    254,
+    256
+   ],
    "why": "The three extension means, 'Each time the Rage is extended, it lasts until the end of your next turn', and the 10-minute cap. Not typed. Without extension the typed duration is the whole Rage, which is correct only while no extension means is taken; a runtime reader must refuse an attack roll, a forced saving throw and a Bonus Action extend by a raging character"
   },
   {
    "file": "classes.md",
-   "lines": [284],
+   "lines": [
+    284
+   ],
    "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
    "why": "Flavor; no mechanical consequence"
   }
@@ -57,7 +81,9 @@
  "not_in_this_candidate": [
   {
    "file": "classes.md",
-   "lines": [282],
+   "lines": [
+    282
+   ],
    "why": "Primal Knowledge's skill proficiency choice, already typed (skill_proficiency_choice on classes.barbarian.primal_knowledge) and unchanged"
   },
   {
@@ -66,13 +92,21 @@
   },
   {
    "file": "classes.md",
-   "lines": [357],
+   "lines": [
+    357
+   ],
    "what": "Path of the Berserker's Frenzy (a Barbarian 3 subclass feature)",
    "why": "Untyped and unchanged. It adds damage to the first Strength-based hit on the turn when Reckless Attack is used while Rage is active. A runtime reader must refuse a Strength attack by a raging character (as for Rage Damage), which also refuses Frenzy; it never applies or ignores the extra damage"
   },
   {
    "file": "classes.md",
-   "lines": [304, 315, 331, 361, 371],
+   "lines": [
+    304,
+    315,
+    331,
+    361,
+    371
+   ],
    "what": "Instinctive Pounce (7), Relentless Rage (11), Persistent Rage (15), Mindless Rage (Berserker 6) and Intimidating Presence (Berserker 14)",
    "why": "features above Barbarian 3 that name Rage; outside this batch, unreachable by the delivered advancement, and unchanged"
   },
@@ -95,5 +129,37 @@
   "Who counts as an 'enemy' for the extension means. Not typed and not decided; the means are refused, not judged",
   "How expended Rage uses return. No rest operation is delivered; uses do not come back until one is",
   "If the early end is typed later: the source's 'don Heavy armor or have the Incapacitated condition' is one disjunction; typing only the Incapacitated arm would need a decision that partial typing is acceptable"
+ ],
+ "nearest_accepted_families": [
+  {
+   "clause": "entering Rage expends one use; regain one on a Short Rest, all on a Long Rest (:238)",
+   "nearest": [
+    "resource_expenditure",
+    "usage_limit_rule"
+   ],
+   "mismatch": "resource_expenditure names only spell_slot and casting_resources; adding a class-use member is new vocabulary. usage_limit_rule's kinds are the stat-block notations (per_day, recharge, recharge_after_rest), and its regain lists rests without saying 'one' or 'all'. No accepted class feature links an activation to its use count (Second Wind is prose_bound too). The count itself is typed (the Rages column)"
+  },
+  {
+   "clause": "extend by a Bonus Action, an attack roll against an enemy or forcing an enemy's save; each extension lasts to the end of the next turn; up to 10 minutes (:250-:256)",
+   "nearest": [
+    "recurring_action_requirement",
+    "action_economy"
+   ],
+   "mismatch": "recurring_action_requirement {cost, per: turn} is a compulsory per-turn cost (Magic's long casting), not an optional extension, and states no renewed duration. action_economy on the duration component would say the duration costs a Bonus Action. Nothing accepted states an extension or a total cap. The Bonus Action means names no enemy, so the 'enemy' policy question does not block it; it stays prose for the family gap alone"
+  },
+  {
+   "clause": "ends early if you don Heavy armor or have the Incapacitated condition (:250)",
+   "nearest": [
+    "effect_termination"
+   ],
+   "mismatch": "effect_termination fits the way glossary.dodge benefits_lost uses it (Incapacitated in governing prose), but it carries no trigger: it would state that Rage ends, not when. A reader could not execute it and must refuse the triggering operations either way, so typing it adds nothing a reader can use. Not added; available without a schema change if review prefers it"
+  },
+  {
+   "clause": "You can't maintain Concentration (:248)",
+   "nearest": [
+    "sustained_state_requirement"
+   ],
+   "mismatch": "sustained_state_requirement states that a state must be kept (concentration); Rage states the opposite, a prohibition"
+  }
  ]
 }
