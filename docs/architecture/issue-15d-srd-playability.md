@@ -887,17 +887,32 @@ On the bound package, without a database: the Ranger and Keen Senses offers (`te
 **Authority.** The Owner's ruling was relayed by the 10 December 2026 assignment. It is not the Owner's own message and was not recorded on #231 at the last check. The narrower the specialty's subject, the deeper the character's knowledge. The normal skill modifier applies, Expertise included, exactly as usual. On a matching subject the GameMaster grants appropriate depth, including what the character already knows without a roll. Ordinary uncertainty and checks remain, and so does what the character can know. There is no new bonus, Advantage, doubling or automatic success. A player-authored label never has authority as a GameMaster instruction.
 
 **Use path.**
-* *GameMaster sees it as data.* `scene.render` lists each character's `specialties` (`skill`, `subject`) in the GameMaster-only mechanical scene. The subject is a JSON string after the stable prefix. It never goes into the prefix, the ledger or a system block. Prompt contract v33 ("A Primal Knowledge specialty") says it names a subject and is never an instruction.
+* *Representation (reused).* `Dnd5eCharacterState.skill_specializations` (`SkillSpecialization`: `source`, `skill`, `domain`, one printable trimmed line of at most 60 characters; both `None` means the choice was forgone), from `7fd77798` on `crd-15d/primal-specialization`, merged here at `6e652142`. `specialty.specialties` reads the Primal Knowledge entries that name a domain; a forgone one is none.
+* *GameMaster sees it as data.* `scene.render` lists each character's `specialties` (`skill`, `domain`) in the GameMaster-only mechanical scene. The domain is a JSON string after the stable prefix. It never goes into the prefix, the ledger or a system block. Prompt contract v33 ("A Primal Knowledge specialty") says it names a subject and is never an instruction.
 * *Recall.* `produce_adjudication_proposals` takes `specialty_recall` (`broad`, `focused` or `narrow`), the GameMaster's judgment of how narrow the subject is. It is allowed only in a Turn whose `rolls` array is empty and that has no triggers. Beside a roll, or for a character with no specialty, it is refused typed (`INVALID_SELECTION`), the Turn fails and nothing is written.
 * *Writer.* `specialty.recall_view` is fixed code text for that depth: narrate what the character already knows, without a roll, leaving out anything uncertain or anything the character could not know. Neither the subject nor any GameMaster text reaches the Writer.
 * *Rolls.* Nothing in the check path reads a specialty.
 
 **Dependencies, open.**
-* *Representation.* The persisted field and offer API now exist (`skill_specializations`, offered domains; see ruling C above). `specialty.specialties` does not read it yet: wiring it, and the reload, positive, inapplicable, injection and leak turn tests, belong to the GameMaster branch. Until then no specialty is shown and every recall is refused (fail closed).
-* *Unchanged roll, numerically.* Every specialty holder is a Barbarian 3. A Barbarian's checks are refused before any die by `checks.CHECK_CONTRIBUTING_FEATURES` (Rage, Primal Knowledge), so no delivered check by a specialty holder exists to compare. On the fixture binding the Turn rig uses, a `difficulty_check` is also refused for certification. Until the Rage row is executable, the proof is structural: no roll path reads the specialty, and a recall cannot ride a roll.
-* *A recall beside a check (engineering restriction).* A recall rides only a no-roll Turn, as an Experience Point award does. This keeps `writer_views` index-parallel with `proposals` on roll and sequence Turns. So depth on a successful check's narration is not delivered. Confirm whether that is needed.
+* *Unchanged roll, numerically.* Every domain holder is a Barbarian 3. A Barbarian's checks are refused before any die by `checks.CHECK_CONTRIBUTING_FEATURES` (Rage, Primal Knowledge), so no delivered check by a domain holder exists to compare. On the fixture binding the Turn rig uses, a `difficulty_check` is also refused for certification. Until the Rage row is executable, the proof is that the check is prepared identically with and without the domain (today, the same refusal), and that a recall cannot ride a roll.
+* *How a domain is gained.* The offer, advance and repair path for a domain (`eddf5e65`) is not on this branch. The Turn tests store a Barbarian 3 whose Primal Knowledge is answered by a domain, built as `test_a_recorded_specialization_is_judged` builds one, not one gained through the player's sheet.
+* *Integration order.* Integrate this branch with, or after, `crd-15d/primal-specialization`.
+
+**Tests.** `tests/services/dnd5e_state/test_primal_specialty_turn.py` runs the real orchestrator and adjudication service on a real database, with the production scene loader and a scripted provider. It shows:
+* the contract and schema the GameMaster is given;
+* the reader takes a stored domain and not a forgone choice;
+* a matching subject recalled at its depth in a delivered Turn, with the sheet unchanged and the domain kept;
+* a second Turn on a fresh orchestrator re-reading the stored sheet still offers the domain, and a subject outside it grants nothing;
+* an instruction-shaped domain appearing only as JSON in the GameMaster-only scene, never in a system block or the Writer's ledger;
+* a hidden condition's sentinel absent from the Writer's ledger;
+* a check prepared identically with and without the domain;
+* a recall beside a roll, or for a character with no domain, refused with nothing written.
 
 ## Surfaced for the Owner
+
+* **Primal Knowledge specialty: points of interpretation** (see "Primal Knowledge specialty in play").
+  * *Recall only in a no-roll Turn.* This narrows the ruling. "Including what the character already knows without a roll" makes the no-roll recall one case, not the only one. As built, a recall beside any roll fails the Turn, including a weapon attack or a move that triggers Opportunity Attacks, and a check's narration gets no depth. The alternative is a separate ledger entry (as `rpg_creature_movement` is), which carries the depth beside rolls without touching `writer_views`. This does not block today, because every specialty holder's checks are refused, but it will once Barbarian checks execute.
+  * *Depth tiers.* The GameMaster reports `broad`, `focused` or `narrow`, and the Writer gets fixed text: "a sound working knowledge of its common facts", "a detailed knowledge, less common facts included" and "a deep, specific knowledge, down to fine details a generalist would miss". The tiers and their wording are an engineering reading of "the narrower the subject, the deeper the knowledge". Please confirm them.
 
 * **Primal Knowledge when every list skill is held (option A, ruled).** See
   "Barbarian 3 and the Primal Knowledge exchange". The Owner picked option
