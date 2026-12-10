@@ -638,7 +638,8 @@ def test_a_pick_the_sheet_does_not_date_never_moves(
     dating is withheld here for Skilled alone. Its picks still bar Primal
     Knowledge but are not offered, no other choice is eligible (the
     Barbarian's picks have nothing new to take), and the level is refused by
-    name: the case no ruling covers."""
+    name, asking for the evidence: incomplete evidence is not "no path", so
+    ruling C's specialization is not offered."""
     index = real_index()
     state = human_barbarian(
         (Skill.ANIMAL_HANDLING, Skill.SURVIVAL, Skill.INSIGHT),
@@ -661,8 +662,12 @@ def test_a_pick_the_sheet_does_not_date_never_moves(
         return dated(index, state, source)  # type: ignore[arg-type]
 
     monkeypatch.setattr(pl, "_when", undated)
-    assert advancement.gain_refusal(index, state, BARBARIAN) == (
-        advancement.OPEN_PRIMAL_POLICY
+    refusal = advancement.gain_refusal(index, state, BARBARIAN)
+    assert refusal == advancement.PRIMAL_EVIDENCE_NEEDED.format(
+        gap="animal_handling proficiency from feats.skilled/skilled (choice "
+        "skilled-1) could move to classes.barbarian.primal_knowledge/"
+        "primal_knowledge, but the sheet does not record when (or under which "
+        "selection) it was chosen"
     )
     assert advancement.level_choices(index, state, BARBARIAN) is None
 

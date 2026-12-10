@@ -35,6 +35,11 @@ export type RpgExchange = Omit<
   components["schemas"]["RpgExchangeRequestDTO"],
   "schema_version"
 >;
+// Owner ruling C: a narrower domain of a proficient skill, or forgoing.
+export type RpgSpecialization = Omit<
+  components["schemas"]["RpgSpecializationRequestDTO"],
+  "schema_version"
+>;
 export type VisibleState =
   | components["schemas"]["RpgVisibleState"]
   | components["schemas"]["BranchingVisibleState"]
@@ -320,6 +325,8 @@ export const api = {
       remove?: string[];
       // An exchange the view offered (grant_exchanges), by its keys.
       exchange?: RpgExchange;
+      // A domain or forgoing (grant_specialize).
+      specialization?: RpgSpecialization;
       confirm: boolean;
     },
   ) =>
@@ -346,6 +353,8 @@ export const api = {
       subclass?: string;
       primal_knowledge?: string;
       exchange?: RpgExchange;
+      // With neither offered (primal_knowledge_fallback): a domain or forgoing.
+      specialization?: RpgSpecialization;
     },
   ) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/advance`, {

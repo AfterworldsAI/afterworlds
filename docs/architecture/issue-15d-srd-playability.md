@@ -858,8 +858,14 @@ On the bound package, without a database: the Ranger and Keen Senses offers (`te
 **Frontend.** `RpgSheetPanel` shows the subclass, Primal Knowledge and exchange pickers and the recorded lines before confirming, and shows the exchange in the grant repair form. `schema.ts` was edited by hand. `tsc`, Prettier's check and the panel test were not run, because `npm ci` was denied in this session (both times it was tried).
 
 **Open and interpreted.**
-* *A list exhausted with no eligible choice (refused; no ruling covers it).* Option A frees a skill only through an eligible earlier choice. The level is refused before any write with `advancement.OPEN_PRIMAL_POLICY` when every list skill is held and no choice qualifies, because each skill comes from a fixed grant, from more than one earlier source, from a choice the sheet does not date before Primal Knowledge, or from a choice with nothing untrained left to take. None of the SRD builds tried here reach it, and the one undated construction tried (a Skilled feat cited to an Ability Score Improvement not yet gained) is itself refused. So the refusal is proved only with the sheet's dating withheld for Skilled (`test_a_pick_the_sheet_does_not_date_never_moves`), not on a reachable sheet. This is listed under "Surfaced for the Owner".
-* *"A NEW skill" (engineering reading; confirm).* The replacement must be a skill the character does not hold after the move. That excludes the moved skill and any Decision A overlap for the replacement, and it excludes tools, although Skilled may also pick tools.
+* *A list exhausted with no eligible choice: ruling C (local, `crd-15d/primal-specialization`).* The Owner chose C on 10 December 2026 (relayed by that day's assignment; not yet on #231). Exchanges stay skill-only. When the exchange search offers no move, `proficiency_legality.primal_fallback` separates two cases:
+  * **Incomplete evidence.** An earlier choice's pick could move but is undated, or cites no selection, or Primal Knowledge's own level cannot be placed. The level stays refused with `advancement.PRIMAL_EVIDENCE_NEEDED`, which names the pick and asks for the record. The repair view shows the same sentence (`grant_fallback_blocked`).
+  * **No path.** The player names a narrower domain (1–60 printable characters, one line) of a skill the character is proficient in, or explicitly forgoes the choice. Either completes Barbarian 3 with the same Rage counter (2→3, spent use kept) and the same check guard. The Rage clause is read from the class level.
+
+  The answer is recorded in the new optional `skill_specializations` field (`SkillSpecialization`: source, skill, domain; skill and domain both null when forgone). It counts as Primal Knowledge's pick, so `open_choices`, `findings`, `primal_exchanges` and review all see the choice closed. It is judged by `report`: refused for a feature not held, beside a Primal Knowledge skill, recorded twice, or naming a skill not held. A repair that would leave a recorded domain without its skill is refused. The answer is carried by the level offer, the advance and repair requests, the `player_rolls` request, and the advanced event (`picks`, `recorded`, and `skill_specializations` before and after). `primal_exchanges` is consumed only as "no move offered". Its body (owned by the concurrent linked-exchange work) is unchanged.
+  * *No effect is invented.* The SRD has no skill-specialization mechanic, and Expertise (`rules-glossary.md:790`, a doubled Proficiency Bonus) is not equated with it. No check, prompt or bonus reads the domain. What a domain does in play is surfaced for the Owner below.
+  * *Proof.* `tests/services/dnd5e_state/test_primal_specialization.py`. No reachable SRD build was found with no path, so the no-path outcome is supplied by replacing `primal_exchanges` with one that offers nothing. That is the seam this work consumes.
+* *"A NEW skill" (ruled with C: skill-only).* The replacement must be a skill the character does not hold after the move. That excludes the moved skill and any Decision A overlap for the replacement. It also excludes tools, although Skilled may also pick tools; ruling C confirms no tool substitution.
 * *Subclass features by level (approximation).* A held subclass's features count as held at every level for the `_held` checks. No guard reads them differently today, and only Berserker is reviewed.
 * *Merge.* Integrated into `crd-15d/proficiency-legality` at `8842d01f`; the option A widening is committed on that branch after it.
 
@@ -869,11 +875,16 @@ On the bound package, without a database: the Ranger and Keen Senses offers (`te
   "Barbarian 3 and the Primal Knowledge exchange". The Owner picked option
   A (relayed): the exchange runs through any eligible earlier skill choice
   (class, multiclass, Keen Senses, Skillful, Skilled), and fixed grants
-  remain. Still open: a list exhausted with *no* eligible choice is
-  refused with `OPEN_PRIMAL_POLICY`; confirm that Barbarian 3 is
-  unavailable to such a build. Also confirm the reading of "a NEW skill"
-  for the freed choice: a skill the character does not hold after the
-  move, and never a tool.
+  remain. With no path, ruling C (10 December 2026, relayed) offers a
+  domain of a proficient skill, or forgoing the choice. Built locally on
+  `crd-15d/primal-specialization`. Still open for the Owner:
+  1. *Effect in play.* What does a domain change? Nothing reads it today:
+     no bonus, and it is not Expertise.
+  2. *Who names it.* The player types it freely, bounded to one line of 60
+     characters, and no list is authored. Should the GameMaster vet it, or
+     should it come from a list?
+  3. *Which skills.* Every skill the character is proficient in is offered,
+     not only the Barbarian list.
 * **Gaining a level (built on this branch).**
   The table is C14 (recorded) and the award is the GameMaster's operation
   (the earlier recommendation 2a); see "Gaining a level (C14, this

@@ -3012,6 +3012,15 @@ export interface components {
             relinquish?: string | null;
             /** Replacement */
             replacement?: string | null;
+            /** Specialize */
+            specialize?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo?: boolean;
             /** Grants */
             grants?: string[];
             /**
@@ -3031,6 +3040,29 @@ export interface components {
             relinquish: string;
             /** Replacement */
             replacement: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSpecializationRequestDTO
+         * @description Primal Knowledge with no new skill and no exchange (Owner ruling C): a
+         *     narrower ``domain`` of an offered proficient ``skill``, or ``forgo``. It
+         *     records no mechanical effect.
+         */
+        RpgSpecializationRequestDTO: {
+            /** Skill */
+            skill?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo?: boolean;
             /**
              * Schema Version
              * @default 1
@@ -3196,6 +3228,15 @@ export interface components {
             relinquish?: string | null;
             /** Replacement */
             replacement?: string | null;
+            /** Specialize */
+            specialize?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo?: boolean;
             /** Grants */
             grants?: string[];
             /**
@@ -3237,6 +3278,13 @@ export interface components {
             primal_knowledge_options?: components["schemas"]["RpgGrantOptionDTO"][];
             /** Primal Knowledge Exchanges */
             primal_knowledge_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
+            /**
+             * Primal Knowledge Fallback
+             * @default false
+             */
+            primal_knowledge_fallback?: boolean;
+            /** Primal Knowledge Specialize */
+            primal_knowledge_specialize?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3438,6 +3486,7 @@ export interface components {
             /** Primal Knowledge */
             primal_knowledge?: string | null;
             exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
+            specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /**
              * Schema Version
              * @default 1
@@ -3512,6 +3561,7 @@ export interface components {
             /** Remove */
             remove?: string[];
             exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
+            specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /** Confirm */
             confirm: boolean;
             /**
@@ -3564,6 +3614,10 @@ export interface components {
             grant_overlaps?: string[];
             /** Grant Exchanges */
             grant_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
+            /** Grant Specialize */
+            grant_specialize?: string[] | null;
+            /** Grant Fallback Blocked */
+            grant_fallback_blocked?: string | null;
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;

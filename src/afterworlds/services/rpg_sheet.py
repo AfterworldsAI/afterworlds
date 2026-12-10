@@ -54,12 +54,13 @@ from uuid import UUID, uuid4
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from afterworlds.ingestion.mechanical.representation import RecordKind
+from afterworlds.ingestion.mechanical.representation import RecordKind, Skill
 from afterworlds.models.dnd5e_state import (
     DeathState,
     Dnd5eCharacterState,
     HitPointGain,
     SkillGrant,
+    SkillSpecialization,
 )
 from afterworlds.models.enums import DiceHandling
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
@@ -270,10 +271,22 @@ class LevelOffer:
     #: with none, the earlier choices' picks that may move to it (Owner ruling).
     primal_knowledge_options: tuple[SkillGrant, ...] = ()
     primal_knowledge_exchanges: tuple[proficiency_legality.Exchange, ...] = ()
+    #: With neither: a narrower domain of one of these proficient skills, or
+    #: forgoing the choice (Owner ruling C).
+    primal_knowledge_fallback: bool = False
+    primal_knowledge_specialize: tuple[Skill, ...] = ()
 
 
 #: The picks of :class:`advancement.LevelPicks`, as stored and returned.
-_PICKS = ("subclass", "primal_knowledge", "relinquish", "replacement")
+_PICKS = (
+    "subclass",
+    "primal_knowledge",
+    "relinquish",
+    "replacement",
+    "specialize",
+    "domain",
+    "forgo",
+)
 #: Any Hit Point evidence: what a level's picks record does not depend on it.
 FIXED_GAIN = HitPointGain(method="fixed")
 
@@ -302,6 +315,9 @@ class DieRequest:
     primal_knowledge: str | None = None
     relinquish: str | None = None
     replacement: str | None = None
+    specialize: str | None = None
+    domain: str | None = None
+    forgo: bool = False
     #: What those picks record, in words, as reviewed when the request was made.
     grants: tuple[str, ...] = ()
 
@@ -332,6 +348,9 @@ class LevelGain:
     primal_knowledge: str | None = None
     relinquish: str | None = None
     replacement: str | None = None
+    specialize: str | None = None
+    domain: str | None = None
+    forgo: bool = False
     grants: tuple[str, ...] = ()
 
 
@@ -387,6 +406,12 @@ class SheetReview:
     #: Primal Knowledge's choice is open and every skill it offers is held:
     #: the earlier choices' picks that may move to it (Owner ruling).
     exchanges: tuple[proficiency_legality.Exchange, ...] = ()
+    #: With no exchange either (Owner ruling C): the proficient skills a
+    #: domain may narrow, forgoing being offered beside them; ``None`` when
+    #: not offered. ``fallback_blocked``: why the sheet's evidence must be
+    #: completed first.
+    specialize: tuple[Skill, ...] | None = None
+    fallback_blocked: str | None = None
 
 
 def _blocking(
@@ -492,6 +517,8 @@ def _offers(
                 subclass_options=picks.subclasses,
                 primal_knowledge_options=picks.primal_options,
                 primal_knowledge_exchanges=picks.exchanges,
+                primal_knowledge_fallback=picks.fallback,
+                primal_knowledge_specialize=picks.specialize,
             )
         )
     return tuple(offers)
@@ -622,6 +649,7 @@ def _full_repair(
     choose: tuple[str, ...] = (),
     remove: tuple[str, ...] = (),
     exchange: tuple[str, str] | None = None,
+    specialization: SkillSpecialization | None = None,
 ) -> tuple[Dnd5eCharacterState, bool, tuple[str, ...], tuple[str, ...]]:
     """:func:`_repaired`, then the proficiencies and training the sheet's
     sources determine, then the player's named picks, removals and Primal
@@ -641,7 +669,7 @@ def _full_repair(
             raise
         state, held, unestablished = stored, False, exc
     if held:
-        if choose or remove or exchange:
+        if choose or remove or exchange or specialization:
             raise InvalidStateError(
                 (
                     StateFailure(
@@ -655,7 +683,7 @@ def _full_repair(
         return state, held, (), ()
     state, changes = proficiency_legality.repaired(index, state)
     state, edits, warnings = proficiency_legality.edited(
-        index, state, choose, remove, exchange
+        index, state, choose, remove, exchange, specialization
     )
     if unestablished is not None and not changes + edits:
         raise unestablished
@@ -964,6 +992,23 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         if table is None or state.experience_points is None
         else advancement.reached_level(table, state.experience_points)
     )
+    exchanges = () if closed else proficiency_legality.primal_exchanges(index, base)
+    specialize: tuple[Skill, ...] | None = None
+    fallback_blocked = None
+    primal = next(
+        (
+            c
+            for c in (() if closed else proficiency_legality.open_choices(index, base))
+            if c.source == proficiency_legality.PRIMAL_KNOWLEDGE
+        ),
+        None,
+    )
+    if primal is not None and not primal.options and not exchanges:
+        offer = proficiency_legality.primal_fallback(index, base)
+        if isinstance(offer, str):
+            fallback_blocked = offer
+        else:
+            specialize = offer
     return SheetReview(
         stored=stored,
         problems=problems,
@@ -985,7 +1030,9 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         # repair on offer is one (it writes no field, so takes no pick).
         choices=() if closed else proficiency_legality.open_choices(index, base),
         findings=() if closed else proficiency_legality.findings(index, base),
-        exchanges=() if closed else proficiency_legality.primal_exchanges(index, base),
+        exchanges=exchanges,
+        specialize=specialize,
+        fallback_blocked=fallback_blocked,
         overlaps=(
             tuple(
                 proficiency_legality.overlap(pick, other)
@@ -1333,7 +1380,9 @@ def advance(
     if failures:
         raise InvalidStateError(failures)
     preview = replace(preview, grants=told)
-    stored_picks = {k: v for k in _PICKS if (v := getattr(picks, k)) is not None}
+    stored_picks = {
+        k: v for k in _PICKS if (v := getattr(picks, k)) not in (None, False)
+    }
     if method == "rolled" and not confirm:
         return preview
     if rolled_by == "player" and roll is None:
@@ -1409,7 +1458,12 @@ def advance(
     # field.
     granted = [
         k
-        for k in (*proficiency_legality.GRANT_FIELDS, "choices", "classes")
+        for k in (
+            *proficiency_legality.GRANT_FIELDS,
+            "skill_specializations",
+            "choices",
+            "classes",
+        )
         if getattr(state, k) != getattr(after, k)
         and (k != "classes" or picks.subclass is not None)
     ]
@@ -1460,13 +1514,15 @@ def repair(
     choose: tuple[str, ...] = (),
     remove: tuple[str, ...] = (),
     exchange: tuple[str, str] | None = None,
+    specialization: SkillSpecialization | None = None,
 ) -> RepairProposal:
     """Supply the evidence the sheet lacks and store the maximum its build
     states, put right the grants its sources determine, and make the
     player's picks (*choose*), removals (*remove*) and Primal Knowledge
     *exchange* (an earlier choice's pick and the new skill for it, as
-    :attr:`SheetReview.exchanges` offered), each named by a
-    :func:`proficiency_legality.grant_key` the review offered. With
+    :attr:`SheetReview.exchanges` offered) or *specialization* (a domain of a
+    skill :attr:`SheetReview.specialize` offered, or forgoing the choice),
+    each named by a :func:`proficiency_legality.grant_key` the review offered. With
     *confirm* false nothing is written: the proposal is what confirming the
     same request at the same revision would do. With no evidence and none
     recorded, the Hit Points stay as stored and only grants change.
@@ -1504,7 +1560,7 @@ def repair(
             )
         )
     state, held, changes, warnings = _full_repair(
-        index, stored.state, evidence, choose, remove, exchange
+        index, stored.state, evidence, choose, remove, exchange, specialization
     )
     assert state.hit_points is not None and stored.state.hit_points is not None
     # A repair corrects the maximum, records its evidence or puts right the

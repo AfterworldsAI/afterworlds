@@ -429,6 +429,7 @@ def validate_character(
         out += _source(index, feat.source, path)
     grant_lists: list[tuple[str, tuple[object, ...]]] = [
         ("skill_proficiencies", state.skill_proficiencies or ()),
+        ("skill_specializations", state.skill_specializations or ()),
         ("saving_throw_proficiencies", state.saving_throw_proficiencies or ()),
         ("weapon_proficiencies", state.weapon_proficiencies or ()),
         ("armor_training", state.armor_training or ()),

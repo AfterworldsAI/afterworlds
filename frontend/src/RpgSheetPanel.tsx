@@ -44,11 +44,16 @@ type RolledBy = "server" | "player";
 // When Primal Knowledge offers no new skill, the Owner's exchange: an earlier
 // choice's skill moved to it (relinquish) and a new skill for that same choice
 // in its place (replacement).
+// With no exchange either (Owner ruling C), a narrower domain of a skill the
+// character is proficient in (specialize, domain), or forgoing the choice.
 type LevelPick = {
   subclass?: string;
   primal_knowledge?: string;
   relinquish?: string;
   replacement?: string;
+  specialize?: string;
+  domain?: string;
+  forgo?: boolean;
 };
 type GainReview = {
   revision: number;
@@ -116,6 +121,73 @@ function ExchangePicker({
   );
 }
 
+// Whether the fallback answer is whole: forgone, or a skill and a domain.
+function fallbackMade(p: LevelPick): boolean {
+  return !!p.forgo || (!!p.specialize && !!p.domain?.trim());
+}
+
+// Primal Knowledge with no new skill and no exchange: a domain of one of the
+// offered skills, or forgoing the choice. It changes no number on the sheet.
+function FallbackPicker({
+  name,
+  skills,
+  value,
+  onChange,
+}: {
+  name: string;
+  skills: string[];
+  value: LevelPick;
+  onChange: (next: LevelPick) => void;
+}) {
+  const answer = (next: LevelPick) =>
+    onChange({
+      ...value,
+      specialize: undefined,
+      domain: undefined,
+      forgo: undefined,
+      ...next,
+    });
+  return (
+    <fieldset>
+      <legend>
+        Primal Knowledge has no new skill to give this character. Name a
+        narrower domain of a skill you are proficient in, or forgo the choice
+      </legend>
+      {skills.map((s) => (
+        <label key={s}>
+          <input
+            type="radio"
+            name={`${name}-specialize`}
+            checked={value.specialize === s}
+            onChange={() => answer({ specialize: s, domain: value.domain })}
+          />
+          {className(s)}
+        </label>
+      ))}
+      {value.specialize && (
+        <label>
+          Domain of {className(value.specialize)}
+          <input
+            type="text"
+            maxLength={60}
+            value={value.domain ?? ""}
+            onChange={(e) => onChange({ ...value, domain: e.target.value })}
+          />
+        </label>
+      )}
+      <label>
+        <input
+          type="radio"
+          name={`${name}-specialize`}
+          checked={!!value.forgo}
+          onChange={() => answer({ forgo: true })}
+        />
+        Forgo this choice
+      </label>
+    </fieldset>
+  );
+}
+
 function pickFields(p: LevelPick) {
   return {
     ...(p.subclass ? { subclass: p.subclass } : {}),
@@ -123,6 +195,16 @@ function pickFields(p: LevelPick) {
     ...(p.relinquish && p.replacement
       ? { exchange: { relinquish: p.relinquish, replacement: p.replacement } }
       : {}),
+    ...(p.forgo
+      ? { specialization: { forgo: true } }
+      : p.specialize && p.domain
+        ? {
+            specialization: {
+              skill: p.specialize,
+              domain: p.domain.trim(),
+            },
+          }
+        : {}),
   };
 }
 
@@ -274,23 +356,31 @@ export default function RpgSheetPanel({
     return n === 0 || n === c.remaining;
   });
   const exchanges = view.grant_exchanges ?? [];
-  // Only an exchange the current view still offers, picked whole.
+  const specialize = view.grant_specialize ?? null;
+  // Only an exchange the current view still offers, picked whole; or, when
+  // it offers the fallback, a whole answer to it.
   const offeredExchange: LevelPick = exchanges.some(
     (e) =>
       e.key === exchange.relinquish &&
       e.replacements.some((r) => r.key === exchange.replacement),
   )
     ? exchange
-    : {};
+    : specialize !== null &&
+        fallbackMade(exchange) &&
+        (exchange.forgo || specialize.includes(exchange.specialize ?? ""))
+      ? exchange
+      : {};
   const grantEdits =
     picked.length > 0 ||
     removing.length > 0 ||
-    offeredExchange.relinquish !== undefined;
+    offeredExchange.relinquish !== undefined ||
+    fallbackMade(offeredExchange);
   const grantRepair = (view.proposal?.grants ?? []).length > 0;
   const grantForm =
     choices.length > 0 ||
     findings.length > 0 ||
     exchanges.length > 0 ||
+    specialize !== null ||
     grantRepair;
 
   function toggle(list: string[], key: string, on: boolean): string[] {
@@ -664,6 +754,7 @@ export default function RpgSheetPanel({
             const subclasses = offer.subclass_options ?? [];
             const primal = offer.primal_knowledge_options ?? [];
             const offeredExchanges = offer.primal_knowledge_exchanges ?? [];
+            const fallback = !!offer.primal_knowledge_fallback;
             const levelPick = levelPicks[offer.class_record_key] ?? {};
             const setPick = (next: LevelPick) =>
               setLevelPicks((p) => ({ ...p, [offer.class_record_key]: next }));
@@ -671,7 +762,8 @@ export default function RpgSheetPanel({
             const picksMade =
               (subclasses.length === 0 || !!levelPick.subclass) &&
               (primal.length === 0 || !!levelPick.primal_knowledge) &&
-              (offeredExchanges.length === 0 || !!levelPick.replacement);
+              (offeredExchanges.length === 0 || !!levelPick.replacement) &&
+              (!fallback || fallbackMade(levelPick));
             return (
               <fieldset key={offer.class_record_key} disabled={locked}>
                 <legend>{label}</legend>
@@ -759,6 +851,14 @@ export default function RpgSheetPanel({
                   <ExchangePicker
                     name={`level-${offer.class_record_key}`}
                     exchanges={offeredExchanges}
+                    value={levelPick}
+                    onChange={setPick}
+                  />
+                )}
+                {fallback && (
+                  <FallbackPicker
+                    name={`level-${offer.class_record_key}`}
+                    skills={offer.primal_knowledge_specialize ?? []}
                     value={levelPick}
                     onChange={setPick}
                   />
@@ -918,6 +1018,22 @@ export default function RpgSheetPanel({
                 onChange={setExchange}
               />
             </fieldset>
+          )}
+          {specialize !== null && (
+            <fieldset disabled={locked}>
+              <FallbackPicker
+                name="repair"
+                skills={specialize}
+                value={exchange}
+                onChange={setExchange}
+              />
+            </fieldset>
+          )}
+          {view.grant_fallback_blocked && (
+            <p>
+              Primal Knowledge cannot be settled yet:{" "}
+              {view.grant_fallback_blocked}. Record when that choice was made.
+            </p>
           )}
           {!picksWhole && (
             <p>Make every pick a choice offers, or none of them.</p>
