@@ -19,7 +19,13 @@
    284
   ],
   "outside_lines": [
-   282
+   282,
+   304,
+   315,
+   331,
+   357,
+   361,
+   371
   ],
   "typed_lines": [
    236,
@@ -31,6 +37,7 @@
  "duration_is_end_of_the_raging_characters_next_turn": true,
  "entry_is_a_bonus_action": true,
  "every_line_of_both_features_is_accounted_for": true,
+ "every_other_line_naming_rage_is_listed_outside": true,
  "five_facts_on_four_components": true,
  "partially_typed_lines_name_their_prose_clause": true,
  "pin:docs/sources/community/dnd-5e-srd-markdown/classes.md": true,

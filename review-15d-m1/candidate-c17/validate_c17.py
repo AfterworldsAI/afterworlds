@@ -179,7 +179,18 @@ def main() -> None:
     check(
         results,
         "every_line_of_both_features_is_accounted_for",
-        swept == typed | left | outside and not (left - typed) & outside,
+        swept == typed | left | (outside & swept) and not (left - typed) & outside,
+    )
+    # Every other Class line that names an active Rage is listed as outside.
+    named = {
+        n
+        for n, line in enumerate(text, start=1)
+        if re.search(r"\b(?:your|the) Rage\b|\bRage is active\b", line)
+    }
+    check(
+        results,
+        "every_other_line_naming_rage_is_listed_outside",
+        named - swept == outside - swept and bool(named - swept),
     )
     # A typed line that also leaves prose names the clause it leaves.
     partial = {g["lines"][0] for g in CANDIDATE["left_prose_bound"] if "clause" in g}

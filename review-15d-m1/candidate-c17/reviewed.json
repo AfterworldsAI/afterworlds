@@ -65,8 +65,16 @@
    "why": "already typed as progression_entry rows; unchanged"
   },
   {
-   "what": "Persistent Rage, Relentless Rage, Path of the Berserker's Frenzy and Mindless Rage, and Instinctive Pounce",
-   "why": "features of Barbarian levels above 3 or a subclass's later levels that change Rage; outside this batch and unchanged"
+   "file": "classes.md",
+   "lines": [357],
+   "what": "Path of the Berserker's Frenzy (a Barbarian 3 subclass feature)",
+   "why": "Untyped and unchanged. It adds damage to the first Strength-based hit on the turn when Reckless Attack is used while Rage is active. A runtime reader must refuse a Strength attack by a raging character (as for Rage Damage), which also refuses Frenzy; it never applies or ignores the extra damage"
+  },
+  {
+   "file": "classes.md",
+   "lines": [304, 315, 331, 361, 371],
+   "what": "Instinctive Pounce (7), Relentless Rage (11), Persistent Rage (15), Mindless Rage (Berserker 6) and Intimidating Presence (Berserker 14)",
+   "why": "features above Barbarian 3 that name Rage; outside this batch, unreachable by the delivered advancement, and unchanged"
   },
   {
    "what": "any delivered runtime, mapper or player-facing reader of these facts",
