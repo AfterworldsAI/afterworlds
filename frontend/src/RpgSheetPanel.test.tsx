@@ -1355,6 +1355,16 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     );
   });
 
+  it("shows each recorded Primal Knowledge domain or forgone choice", async () => {
+    const lines = [
+      "Tracking chosen as a survival specialty for Primal Knowledge",
+      "Primal Knowledge forgone: no new skill was left to give",
+    ];
+    mocks.getRpgSheet.mockResolvedValue(view({ grant_specializations: lines }));
+    renderPanel();
+    for (const line of lines) expect(await screen.findByText(line)).toBeTruthy();
+  });
+
   it("sends a correction the reduction would empty to the GameMaster, with no outcome to choose", async () => {
     const wrong = view({
       maximum_hp: 30,

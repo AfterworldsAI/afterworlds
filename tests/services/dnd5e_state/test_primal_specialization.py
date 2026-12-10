@@ -373,6 +373,10 @@ def test_the_fallback_gains_barbarian_3_through_the_player_sheet_flow(
         domain=body.domain,
     )
     assert state.skill_specializations == (spec,)
+    # The player-facing sheet shows the recorded domain or forgone choice.
+    assert seam.read_sheet_view(table.factory, story).grant_specializations == [
+        pl.describe_specialization(spec)
+    ]
     assert state.skill_proficiencies == old.skill_proficiencies
     assert rages(state) == (3, 1)
     ((kind, _, _, payload),) = events(table, story)

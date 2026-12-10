@@ -193,6 +193,9 @@ def _view(
             None if review.specialize is None else _domains(review.specialize)
         ),
         grant_fallback_blocked=review.fallback_blocked,
+        grant_specializations=[
+            pl.describe_specialization(s) for s in state.skill_specializations or ()
+        ],
         asks=[RpgHitPointAskDTO(**vars(a)) for a in review.asks],
         proposal=(
             None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))

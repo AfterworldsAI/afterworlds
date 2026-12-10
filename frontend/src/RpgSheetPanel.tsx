@@ -1027,6 +1027,14 @@ export default function RpgSheetPanel({
         </>
       )}
 
+      {(view.grant_specializations ?? []).length > 0 && (
+        <ul className="rpg-sheet-specializations">
+          {(view.grant_specializations ?? []).map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      )}
+
       {!review && grantForm && (
         <form
           className="rpg-sheet-grants"

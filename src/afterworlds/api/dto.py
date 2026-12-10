@@ -1041,6 +1041,8 @@ class RpgSheetViewDTO(BaseModel):
     #: evidence must be completed first.
     grant_specialize: list[RpgSpecializationOptionDTO] | None = None
     grant_fallback_blocked: str | None = None
+    #: Each recorded specialization or forgone choice, in words.
+    grant_specializations: list[str] = Field(default_factory=list)
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a

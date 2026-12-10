@@ -3612,6 +3612,8 @@ export interface components {
             grant_specialize?: components["schemas"]["RpgSpecializationOptionDTO"][] | null;
             /** Grant Fallback Blocked */
             grant_fallback_blocked?: string | null;
+            /** Grant Specializations */
+            grant_specializations?: string[];
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
