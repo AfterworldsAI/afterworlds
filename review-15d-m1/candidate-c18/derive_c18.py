@@ -33,10 +33,10 @@ ORACLE = (
     "srd-5-2-1-corpus-8781d4e0-a3b-c17.json"
 )
 C17_CANDIDATE = "review-15d-m1/candidate-c17/c17.json"
-C17_CANDIDATE_SHA = "0802ad76d421356f1e988ce8cab67d1107c344d2c61f7db2ca18bbcd8f593bfd"
+C17_CANDIDATE_SHA = "0802ad76d421356f1e988ce8cab67d1107c344d2c61f7db2ca18bbcd8f593bfd"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_29 = (
     "5d-representation-schema-29",
-    "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd",
+    "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd",  # pragma: allowlist secret  # noqa: E501
 )
 RAGE = "classes.barbarian.rage"
 ENTRY = re.compile(
