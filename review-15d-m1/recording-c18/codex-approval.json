@@ -1,0 +1,69 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "Codex ACCEPTS C18 preview SHA-256 3ef499d04310e77f8a10662d03bf25ffca5da180ba281904a17888f2fb93f526 at ac79c004943afa65595a6f1b5b67f2bfb3b1862d for recording under schema 30, under the Owner delegation for verified SRD data.",
+  "approval_sentence_source": "Codex handoff of 2026-12-10; Codex's words, not the Owner's",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-10",
+  "receipt": "review-15d-m1/recording-c18/codex-approval-2026-12-10.md",
+  "receipt_sha256": "adca971d0878c69385ebb196c9f321a3452ce2fac3da0dfe83037dab9c624a0f",
+  "approved_commit": "ac79c004943afa65595a6f1b5b67f2bfb3b1862d",
+  "approved_branch": "crd-15d/rage-entry-authority",
+  "recording_branch": "crd-15d/rage-entry-authority",
+  "approved_packet": "review-15d-m1/native-c18/",
+  "approved_packet_report_sha256": "75edbe3fb631b6473cdec96a2b2ca6a69019fbb489e4df43e73a56f7c5ad00d0",
+  "approved_delta_report_sha256": "7456409054ee3d8e5a246d038f274fcf39c56613343ec0db09c54e4861a0f822",
+  "approved_builder_sha256": "0bedd9ba7e08c00467e8930501ea44ed391bc3ba53602dab15e580f29cc3dd86",
+  "approved_delta_check_sha256": "6b088ce24c4e1269d180073880ec72f387ab47a5fffe5efa800683ba909ef66c",
+  "codex_reported_checks": "source classes.md 236 and 250, preview digest, builder/reports, native feature cases; re-ran delta_check with identical report",
+  "c18_sha256": "0bf62b43f16eaf2dafc30c27c275bf02372ef067f7408e382e4fca32f3d1840e",
+  "addendum": {
+    "file": "review-15d-m1/candidate-c18/ELAPSED-TIME-ADDENDUM.md",
+    "sha256": "a60f50c4878364ee062a606bf1135b44d743490020a97b0224b939911fe70597",
+    "corrects": "the carried C17 wording that Rage with no turn order needs the Owner and that the 10-minute cap against rounds is a Known Unknown",
+    "elapsed_time_position_as_relayed": "the Owner chose GM-determined elapsed game time, same Rage across exploration and combat, with code enforcing ten minutes. No further Owner decision there.",
+    "elapsed_time_position_source": "Codex handoff of 2026-12-10; the handoff's words, not a quotation of the Owner"
+  },
+  "reviewed_preview_sha256": "3ef499d04310e77f8a10662d03bf25ffca5da180ba281904a17888f2fb93f526",
+  "proposals": {
+    "classes": {
+      "proposal_identity": "0c1b0b18591f865d11a782dca9c5946cd191eef8e3ad3b154ca8df65097fff8a",
+      "rendered_sha256": "2ee172fc66397faba90e82ae306bc67d13bd5bedc87e8bea3ecdb900128bc728"
+    }
+  },
+  "replaced_proposals": {
+    "classes": {
+      "proposal_identity": "8656fa037be57d89493947aa32d54c88b9376f3ae133dadcb2ef1c8569b24b22",
+      "rendered_sha256": "b9e6a3ff4124cf6db9a9bb53d38c6fc6df3bc00542b13a466897545e36e76ff2"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-30",
+    "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78"
+  ],
+  "lift": "5d-lift-schema-29-to-30",
+  "oracle_identity": "f7dc123e8b817769aa0f28706464afdc4b58569cc3254eed2f4817e02d9d94c6",
+  "projection": "9fd11116-626e-53dc-bd57-3c55374e5cb1",
+  "projection_payload_hash": "17ee1b668e050137b6aa7376e1b96061302fb587b2ee5bdbacd73d2eb8ba5e9c",
+  "post_approval_rerun": null,
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c17.json",
+  "prior_oracle_sha256": "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c18.json",
+  "permits": [
+    "recording the C18 successor on the unchanged recorded C17 successor under schema 30",
+    "selecting the recorded C18 successor",
+    "recertifying the affected authority and behaviour",
+    "verifying publication by the C17 procedure in a private store copy"
+  ],
+  "does_not_permit": [
+    "pushing or publishing to an external shared store",
+    "production activation",
+    "merging to main",
+    "live deployment",
+    "shared-runtime changes",
+    "a runtime reader of this fact in this recording",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the classes batch, so the recorded file has its own digest, reported separately. Not publication or activation; no merge or shared-runtime change. Gameplay credit stays subject to #231's proof and playtest requirements."
+}
