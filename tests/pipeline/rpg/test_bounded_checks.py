@@ -405,7 +405,7 @@ def test_the_certificate_binds_the_exact_release_and_versions() -> None:
     binding = real_index().binding
     assert cert == {
         "manifest_version": "15b-manifest-11",
-        "adapter_version": "15b-d20-13",
+        "adapter_version": "15b-d20-14",
         "operation": "fixed_dc_check",
         "package_uuid": str(binding.package_uuid),
         "release_version": binding.release_version,

@@ -30,13 +30,17 @@ typed facts: entry cost and uses, duration, early end, extension, longest
 duration and Strength Advantage. A binding without them refuses, so Rage is
 never entered on prose. Two clauses stay prose in C17 and are refused, never
 decided: entering while wearing Heavy armor (:data:`ENTRY_ARMOR_CLAUSE`), and
-the rest recovery, which is typed but has no rest operation to execute it.
+the rest recovery, which is typed but has no rest operation to execute it. A
+binding that types the entry restriction (C18's ``effect_entry_restriction``)
+is read instead of the prose clause; no recorded binding does yet.
 
 Everything else Rage changes is refused before any mutation by the readers
 that already refuse an unexecuted active effect (:func:`.mastery.other_effects`):
-attacks by or against the character (Rage Damage, Damage Resistance), its
-saving throws and spells. So the attack and saving-throw extension means are
-unreachable, and enemy determination does not arise yet.
+attacks by or against the character (Rage Damage, Damage Resistance), damage
+it takes, and spells. So the attack and saving-throw extension means are
+unreachable, and enemy determination does not arise yet. The character's own
+saving throws are executed (:mod:`.saves`): Strength saves have the typed
+Advantage, as Strength checks do.
 """
 
 from __future__ import annotations
@@ -147,6 +151,12 @@ ENTRY_ARMOR_CLAUSE = (
     "this binding"
 )
 _ENTRY_ARMOR = ArmorCategory.HEAVY
+#: C18's typed entry restriction (``EffectEntryRestrictionFact``, schema 30)
+#: on rage/rage, by its wire family: when a binding types it, entry is
+#: decided on its ``refused_while_wearing`` instead of refused on the prose.
+#: shortcut: matched by family name because schema 30 is not merged here;
+#: switch to isinstance when the C18 type lands on this line.
+_ENTRY_RESTRICTION = "effect_entry_restriction"
 #: The turn edge Rage's duration and each extension last to.
 _NEXT_TURN_END = TurnBoundary(
     until=RecurrenceBoundary.END_OF_TURN, turn=TurnWhich.NEXT, turn_of=TurnOwner.SUBJECT
@@ -170,6 +180,9 @@ class Terms:
     #: The longest duration, in seconds of attested game time.
     cap_seconds: int
     authorities: dict[str, str] = field(default_factory=dict)
+    #: The armor category entry is typed as refused in (C18), or ``None``:
+    #: the clause is prose under this binding (:data:`ENTRY_ARMOR_CLAUSE`).
+    entry_refused_in: ArmorCategory | None = None
 
 
 def _facts(index: AuthorityIndex, record: str, component: str) -> list[object]:
@@ -248,6 +261,19 @@ def terms(index: AuthorityIndex) -> Terms:
             f"{RAGE}'s longest duration is stated in {cap.span.unit.value}s, "
             "which have no stated length",
         )
+    restrictions = [
+        f for f in entry if getattr(type(f), "FAMILY", None) == _ENTRY_RESTRICTION
+    ]
+    refused_in = (
+        getattr(restrictions[0], "refused_while_wearing", None)
+        if len(restrictions) == 1
+        else None
+    )
+    if restrictions and not isinstance(refused_in, ArmorCategory):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{RAGE}'s typed entry restriction is not the one this runtime executes",
+        )
     return Terms(
         entry_cost=cost.cost,
         advantage=advantage,
@@ -256,6 +282,7 @@ def terms(index: AuthorityIndex) -> Terms:
         extension=extension,
         cap_seconds=cap.span.amount * seconds,
         authorities={f"feature:{RAGE}": certify_template(index, RAGE)},
+        entry_refused_in=refused_in,
     )
 
 
@@ -512,7 +539,14 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
                 "the character's Rage is already active; it is extended on its "
                 "next turn",
             )
-        armor = _armor(character, index, _ENTRY_ARMOR.value)
+        typed = found.entry_refused_in
+        armor = _armor(character, index, (typed or _ENTRY_ARMOR).value)
+        if armor is not None and typed is not None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"the character wears {armor}, and {RAGE}/rage is not entered "
+                f"in {typed.value} armor",
+            )
         if armor is not None:
             raise _refuse(
                 RefusalKind.MISSING_AUTHORITY,

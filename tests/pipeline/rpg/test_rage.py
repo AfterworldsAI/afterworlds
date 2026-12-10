@@ -15,7 +15,7 @@ import json
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import MagicMock
 from uuid import uuid4
 
@@ -24,6 +24,7 @@ import pytest
 from afterworlds.ingestion.mechanical.models import ComponentHandling
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
+    ArmorCategory,
     ConditionKind,
     EarlyEnd,
     EffectEndsEarlyFact,
@@ -46,7 +47,7 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import ConditionVisibility, RollVisibility
 from afterworlds.models.rpg import DiceResult, LifecycleAttestation, RollProposal
-from afterworlds.pipeline.rpg import checks, mastery, rage
+from afterworlds.pipeline.rpg import checks, mastery, rage, saves
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter, public_label
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -549,6 +550,36 @@ def test_a_raging_character_rolls_initiative_unaffected() -> None:
     assert not any(e.target == "rage" for e in record.sheet_effects)
 
 
+def test_a_raging_characters_saves_read_rages_typed_advantage() -> None:
+    """C17 types Advantage on Strength saving throws: a raging character's
+    Strength save has it, its Constitution save does not, and neither is
+    refused for the standing Rage. Untyped (C16), the Rage still refuses."""
+    raging = _barbarian(raging=True, elapsed=200)
+    strength = saves.prepare(raging, AbilityScore.STRENGTH, 13, "test")
+    assert strength.advantage_sources == (f"{RAGE}/strength_advantage",)
+    assert f"feature:{RAGE}" in strength.authorities
+    assert "source:classes.barbarian" in strength.authorities  # still proficient
+    constitution = saves.prepare(raging, AbilityScore.CONSTITUTION, 13, "test")
+    assert constitution.advantage_sources == ()
+    calm = saves.prepare(_barbarian(), AbilityScore.STRENGTH, 13, "test")
+    assert calm.advantage_sources == ()
+    with pytest.raises(AdjudicationRefusal) as caught:
+        saves.prepare(
+            _barbarian(raging=True, index=real_index()), AbilityScore.STRENGTH, 13, "t"
+        )
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert RAGE in caught.value.detail
+    # A Rage whose typed early end has come is not read as standing.
+    with pytest.raises(AdjudicationRefusal) as caught:
+        saves.prepare(
+            _barbarian(raging=True, conditions=(_incapacitated(),)),
+            AbilityScore.STRENGTH,
+            13,
+            "t",
+        )
+    assert caught.value.kind is RefusalKind.MISSING_STATE
+
+
 def test_a_recorded_total_at_the_cap_is_not_read_as_raging() -> None:
     corrupt = _barbarian(raging=True, elapsed=600)
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -660,6 +691,58 @@ def test_the_heavy_armor_entry_bar_is_not_read_from_the_early_end() -> None:
             _rage(),
         )
         assert refusal.detail.endswith(rage.ENTRY_ARMOR_CLAUSE)
+
+
+@dataclasses.dataclass(frozen=True)
+class _EntryRestriction:
+    """A stand-in for C18's ``EffectEntryRestrictionFact`` (schema 30, commit
+    8811b6de): its wire family and field only. Not C18 data: it proves the
+    reader is ready, not that any binding types the restriction."""
+
+    FAMILY: ClassVar[str] = "effect_entry_restriction"
+    refused_while_wearing: Any
+
+
+def _restricted(*restrictions: Any) -> AuthorityIndex:
+    facts = dict(c17_facts())
+    facts[(RAGE, "rage")] = (*facts[(RAGE, "rage")], *restrictions)
+    return _with_facts(facts)
+
+
+SCALE = dataclasses.replace(item("equipment.armor.scale_mail"), equipped=True)
+
+
+def test_a_typed_entry_restriction_decides_entry_in_armor() -> None:
+    index = _restricted(_EntryRestriction(ArmorCategory.HEAVY))
+    assert rage.terms(index).entry_refused_in is ArmorCategory.HEAVY
+    # Plate is refused on the typed fact, not the prose clause.
+    refusal = _refused(
+        RefusalKind.INVALID_SELECTION, _barbarian(items=(PLATE,), index=index), _rage()
+    )
+    assert "plate_armor" in refusal.detail and "heavy armor" in refusal.detail
+    # Medium armor is not the typed category: entry stands, a use spent.
+    barbarian = _barbarian(items=(SCALE,), index=index)
+    record = _resolve(barbarian, _rage(), _coordination(barbarian))
+    assert _rages(_applied(barbarian, record)).expended == 1
+    # Without the typed fact (C17 alone), the prose clause still refuses.
+    assert rage.terms(c17_index()).entry_refused_in is None
+
+
+@pytest.mark.parametrize(
+    "restrictions",
+    [
+        (_EntryRestriction("heavy"),),
+        (
+            _EntryRestriction(ArmorCategory.HEAVY),
+            _EntryRestriction(ArmorCategory.MEDIUM),
+        ),
+    ],
+)
+def test_an_entry_restriction_this_runtime_does_not_read_refuses(
+    restrictions: tuple[Any, ...],
+) -> None:
+    index = _restricted(*restrictions)
+    _refused(RefusalKind.UNSUPPORTED_CAPABILITY, _barbarian(index=index), _rage())
 
 
 def test_a_barbarian_1_enters_on_its_two_uses() -> None:

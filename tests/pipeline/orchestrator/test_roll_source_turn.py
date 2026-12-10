@@ -42,7 +42,7 @@ def test_a_delivered_turn_carries_the_grant_source(
     [record] = adj.proposals
     provenance = json.loads(record.modifiers_json)
     assert "proficiency_bonus" in provenance["breakdown"]
-    assert provenance["certificate"]["adapter_version"] == "15b-d20-13"
+    assert provenance["certificate"]["adapter_version"] == "15b-d20-14"
     assert provenance["authorities"] == {
         f"source:{SAGE}": certify_template(real_index(), SAGE)
     }

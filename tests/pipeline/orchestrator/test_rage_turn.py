@@ -10,8 +10,10 @@ and exploration again under the GameMaster's elapsed-time attestations
 
 Runtime proof, not package recording: like ``tests/pipeline/rpg/test_rage.py``
 the C17 revision 2 candidate's facts are injected into the C16 index in
-memory. Encounter start and end are seeded coordination events, as the other
-delivered encounter tests do. This rig wires no action-resolution sequence,
+memory. In the first spanning test encounter start and end are seeded
+coordination events; in the second they are the GameMaster's own
+``start_encounter`` (Initiative on the dice rails) and ``end_encounter``
+proposals on delivered Turns. This rig wires no action-resolution sequence,
 so the GameMaster's proposed ability stands; the player's choice through a
 sequence is proved in that module.
 """
@@ -41,7 +43,9 @@ from afterworlds.services.dnd5e_state.turn import TurnCharacter
 from tests.pipeline.orchestrator import test_spatial_turn as spatial_rig
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig
 from tests.pipeline.rpg.test_adjudication_service import _FakeProvider
+from tests.pipeline.rpg.test_encounters import _dice
 from tests.pipeline.rpg.test_rage import RAGE, _check, _rage, c17_index
+from tests.pipeline.rpg.test_weapon_attacks import _creature
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import real_index
 
@@ -52,6 +56,10 @@ class _Pass:
     def __init__(self, factory: Any, rolls: list[dict[str, Any]]) -> None:
         self._factory, self.rolls = factory, rolls
         self.dice: MagicMock | None = None
+        #: Scripted dice for the next Turn, in place of the rig's.
+        self.script: MagicMock | None = None
+        #: Creatures by id, read as the service's subject reader would.
+        self.creatures: dict[str, Any] = {}
 
     def is_adjudicable(self, sheet: object) -> bool:
         return True
@@ -61,10 +69,12 @@ class _Pass:
             return coordination.read(s, story_id)
 
     def adjudicate(self, ctx: Any, state: Any, sheet: Any, dice: Any, **kw: Any) -> Any:
-        self.dice = MagicMock(wraps=dice)
+        self.dice = self.script or MagicMock(wraps=dice)
         service = RpgAdjudicationPassService(
             adapter=D20RulesSystemAdapter(),
-            subject_loader=lambda _story, _ref: sheet,
+            subject_loader=lambda _story, ref: self.creatures.get(
+                str(ref.subject_id), sheet
+            ),
             coordination_loader=self._coordination,
             bounded_loader=lambda _story, _ref: [],
             aura_loader=lambda _story: [],
@@ -371,5 +381,96 @@ def test_one_rage_spans_exploration_and_combat_and_ends_at_600_seconds(
             _json(_rage(seconds=700, instance=rage_id))
         )
         assert story.rage() is None
+    finally:
+        story.rig.orch.close()
+
+
+def _start_encounter(*combatants: SubjectReference) -> dict[str, Any]:
+    refs = [{"kind": c.kind, "subject_id": str(c.subject_id)} for c in combatants]
+    return {
+        "check_label": "Initiative",
+        "subsystem_tag": "combat",
+        "visibility": "shown",
+        "operation": "start_encounter",
+        "encounter": {
+            "combatants": refs,
+            "surprised": [],
+            "tie_order": refs,
+            "newcomers": [],
+        },
+    }
+
+
+_END_ENCOUNTER = {
+    "check_label": "Combat ends",
+    "subsystem_tag": "combat",
+    "visibility": "shown",
+    "operation": "end_encounter",
+}
+
+
+def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The GameMaster's own ``start_encounter`` (Initiative rolled on the
+    dice rails for the raging character and a goblin) and ``end_encounter``
+    proposals, on delivered Turns, cross one standing Rage: its instance,
+    time and single spent use carry through, and a replayed start or end is
+    refused without a die or a change."""
+    story = _Spanning(session_factory, monkeypatch)
+    me = story.me
+    goblin = _creature("monsters.goblins.goblin_warrior")
+    foe = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    story.adjudication.creatures[str(goblin.subject_id)] = goblin
+    before = story.expended()
+    try:
+        story.turn(_edge("begin_turn", me), _json(_rage()))
+        rage_id = story.rage().instance_id
+        story.turn(_edge("end_turn", me), _json(_rage(seconds=30, instance=rage_id)))
+        # The GameMaster starts combat: Initiative for both, the character's
+        # Dexterity check unchanged by Rage (its Advantage is on Strength).
+        story.adjudication.script = _dice(14, 3)
+        [started] = story.turn(_start_encounter(me, foe)).proposals
+        assert story.adjudication.script.calls == ["1d20", "1d20"]
+        mine, theirs = json.loads(started.modifiers_json)["rolls"]
+        assert [m["subject_id"] for m in mine["members"]] == [str(me.subject_id)]
+        assert mine["advantage_sources"] == mine["disadvantage_sources"] == []
+        assert mine["total"] == 14 + mine["modifier"]
+        assert theirs["total"] == 3 + theirs["modifier"]
+        encounter = story.encounter()
+        assert encounter is not None
+        assert [e.subject for e in encounter.order] == [me, foe]
+        # A replayed start is refused before any die, changing nothing.
+        story.adjudication.script = _dice()
+        assert "already being tracked" in story.refused(_start_encounter(me, foe))
+        assert story.adjudication.script.calls == []
+        story.adjudication.script = None
+        assert story.encounter() == encounter
+        assert (story.rage().instance_id, story.rage().elapsed_seconds) == (
+            rage_id,
+            30,
+        )
+        # The character's first combat turn keeps the Rage going.
+        story.turn(
+            _edge("begin_turn", me),
+            _json(_rage("extend")),
+            _json(_rage(seconds=36, instance=rage_id)),
+            _edge("end_turn", me),
+        )
+        # The goblin's turn, then the GameMaster ends combat.
+        story.turn(_edge("begin_turn", foe), _edge("end_turn", foe), _END_ENCOUNTER)
+        assert story.encounter() is None
+        assert (story.rage().instance_id, story.rage().elapsed_seconds) == (
+            rage_id,
+            36,
+        )
+        # A replayed end is refused; the Rage and its time stand.
+        assert "no encounter is being tracked" in story.refused(_END_ENCOUNTER)
+        assert story.rage().elapsed_seconds == 36
+        # Out of combat, the same instance reaches ten minutes and ends.
+        adj = story.turn(_json(_rage(seconds=600, instance=rage_id)))
+        assert json.loads(adj.proposals[0].modifiers_json)["result"] == "ended"
+        assert story.rage() is None
+        assert story.expended() == before + 1
     finally:
         story.rig.orch.close()

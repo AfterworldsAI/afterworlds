@@ -84,8 +84,12 @@ __all__ = [
 #: attests the Rage's elapsed game time (``rage: elapsed``); the guessed
 #: count of turns against the cap is removed. Runtime behaviour changed under
 #: an unchanged governing set and manifest, so only the adapter version moves.
+#: CRD Issue 15d (#231): a raging character's saving throws execute Rage's
+#: typed Strength Advantage instead of refusing, and Rage entry reads a typed
+#: entry restriction (C18's family) when a binding has one. Behaviour only:
+#: the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-11"
-ADAPTER_VERSION = "15b-d20-13"
+ADAPTER_VERSION = "15b-d20-14"
 
 
 class RefusalKind(StrEnum):
@@ -832,8 +836,9 @@ MANIFEST: dict[Operation, Capability] = {
             "was entered (Owner ruling A, on OD-15c-2), at any time; the Rage "
             "facts typed under the binding (entry cost and uses, duration, "
             "early end, extension, longest duration, Strength Advantage), "
-            "refused while any is prose; entry in Heavy armor refused while "
-            "that clause is prose"
+            "refused while any is prose; entry in armor of a typed entry "
+            "restriction refused, and in Heavy armor refused while that clause "
+            "is prose"
         ),
         effects=(
             "entering or extending spends its Bonus Action; entering spends "
@@ -843,11 +848,12 @@ MANIFEST: dict[Operation, Capability] = {
             "spends nothing, records a greater total on that Rage, changes "
             "nothing for the same total, refuses a lower one, and at the "
             "longest duration ends the Rage. While it stands, Strength checks "
-            "have Advantage and Primal Knowledge's skills may be checked with "
-            "Strength at the player's choice. No die rolled. Not executed "
-            "(refused before any effect): Rage Damage, Damage Resistance, its "
-            "saving throws, spells, the attack and saving-throw extension "
-            "means, and rest recovery of its uses"
+            "and saving throws have Advantage and Primal Knowledge's skills "
+            "may be checked with Strength at the player's choice. No die "
+            "rolled. Not executed (refused before any effect): Rage Damage, "
+            "Damage Resistance, attacks by or against the character, spells, "
+            "the attack and saving-throw extension means, and rest recovery "
+            "of its uses"
         ),
         fingerprint="6326ccfedc30dd99e280674ad2e3b4846380eff807134cbe005872e6ed078570",  # noqa: E501  # pragma: allowlist secret
     ),
