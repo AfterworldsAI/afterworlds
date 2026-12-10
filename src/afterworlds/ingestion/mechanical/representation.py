@@ -3556,6 +3556,15 @@ class FactFamily(StrEnum):
     #: Schema 29, CRD Issue 15d C17. An ability check with one of some skills
     #: that may be made with another ability while a named effect is active.
     CHECK_ABILITY_OPTION = "check_ability_option"
+    #: Schema 29, CRD Issue 15d C17. A class feature's uses, from a class
+    #: table column: what a use expends and what each rest gives back.
+    FEATURE_USES = "feature_uses"
+    #: Schema 29, CRD Issue 15d C17. Events that end an effect early.
+    EFFECT_ENDS_EARLY = "effect_ends_early"
+    #: Schema 29, CRD Issue 15d C17. How the subject may extend an effect.
+    EFFECT_EXTENSION = "effect_extension"
+    #: Schema 29, CRD Issue 15d C17. The longest an effect may be maintained.
+    EFFECT_MAXIMUM_DURATION = "effect_maximum_duration"
 
 
 # ---------------------------------------------------------------------------
@@ -7396,15 +7405,126 @@ class EffectLastsFact:
     block clause, addressed by its entry. This one carries the same
     :class:`TurnBoundary` value on a class feature's own component.
 
-    **What it deliberately does not state.** How the effect starts or ends
-    early, how it is extended, or a longest duration (Rage's *"up to 10
-    minutes"*): those stay governing prose. That it sits on a class feature
-    record is relational and checked by the representation validator.
+    **What it deliberately does not state.** How the effect starts, ends early,
+    is extended or is capped: those are :class:`EffectEndsEarlyFact`,
+    :class:`EffectExtensionFact` and :class:`EffectMaximumDurationFact` on the
+    same component. That it sits on a class feature record is relational and
+    checked by the representation validator.
     """
 
     FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_LASTS
 
     duration: TurnBoundary
+
+
+@dataclass(frozen=True, kw_only=True)
+class UseRegain:
+    """Schema 29 (CRD Issue 15d C17): what one rest gives back of a feature's
+    expended uses: ``uses`` of them, or ``all_uses``. Exactly one is stated,
+    on the precedent of :class:`ConditionLevelFact`'s ``amount`` and
+    ``all_levels``."""
+
+    on: RestKind
+    uses: int | None
+    all_uses: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class FeatureUsesFact:
+    """Schema 29 (CRD Issue 15d C17): a class feature is used a number of
+    times a class table column shows, each use expends some, and rests give
+    expended uses back. Rage: *"You can enter your Rage the number of times
+    shown for your Barbarian level in the Rages column of the Barbarian
+    Features table. You regain one expended use when you finish a Short Rest,
+    and you regain all expended uses when you finish a Long Rest."*
+
+    ``count_from`` and ``entitlement_key`` address the column: the component
+    holding its :class:`ProgressionEntryFact` rows, and their key. That the
+    rows exist is relational and checked by the representation validator.
+    ``regain`` holds at most one row per rest, in :class:`RestKind` order.
+
+    **Why not** :class:`ResourceRecoveryFact`. Its ``resource_key`` is a bare
+    string nothing resolves, it cannot say *"all"*, and it states no use's
+    cost. **Why not** :class:`UsageLimitRuleFact`: its kinds are the stat
+    block notations, and its ``regain`` lists rests without an amount.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FEATURE_USES
+
+    count_from: ComponentReference
+    entitlement_key: str
+    expended_per_use: int
+    regain: tuple[UseRegain, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class EarlyEnd:
+    """Schema 29 (CRD Issue 15d C17): one event that ends an effect early,
+    happening to its subject: donning armor of a category, or having a
+    condition. Exactly one is stated."""
+
+    dons_armor: ArmorCategory | None
+    has_condition: ConditionKind | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class EffectEndsEarlyFact:
+    """Schema 29 (CRD Issue 15d C17): the effect a class feature is about ends
+    early when any one of ``when`` happens. Rage: *"it ends early if you don
+    Heavy armor or have the Incapacitated condition"*, both alternatives.
+
+    **Why not** :class:`EffectTerminationFact`: it carries no trigger. **Why
+    not** :class:`EndingEvent`: its kinds are stat block events, with no armor
+    or condition. ``when`` is non-empty and names each event once.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_ENDS_EARLY
+
+    when: tuple[EarlyEnd, ...]
+
+
+class EffectExtensionMeans(StrEnum):
+    """Schema 29 (CRD Issue 15d C17): a way the subject extends an effect, as
+    Rage prints its three: *"Make an attack roll against an enemy. Force an
+    enemy to make a saving throw. Take a Bonus Action to extend your Rage."*
+    Who is an enemy is not stated here."""
+
+    ATTACK_ROLL_AGAINST_ENEMY = "attack_roll_against_enemy"
+    FORCE_ENEMY_SAVING_THROW = "force_enemy_saving_throw"
+    BONUS_ACTION = "bonus_action"
+
+
+@dataclass(frozen=True, kw_only=True)
+class EffectExtensionFact:
+    """Schema 29 (CRD Issue 15d C17): while the effect is still active on
+    ``turn_of``'s ``on_turn`` turn, doing any one of ``by_one_of`` then
+    extends it to ``lasts``. Rage: *"If your Rage is still active on your next
+    turn, you can extend the Rage for another round by doing one of the
+    following: ... Each time the Rage is extended, it lasts until the end of
+    your next turn."*
+
+    An option the subject may take, not a cost: **why not**
+    :class:`RecurringActionRequirementFact`, which is compulsory each turn.
+    ``by_one_of`` is non-empty and in :class:`EffectExtensionMeans` order.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_EXTENSION
+
+    on_turn: TurnWhich
+    turn_of: TurnOwner
+    by_one_of: tuple[EffectExtensionMeans, ...]
+    lasts: TurnBoundary
+
+
+@dataclass(frozen=True, kw_only=True)
+class EffectMaximumDurationFact:
+    """Schema 29 (CRD Issue 15d C17): however it is extended, the effect lasts
+    at most ``span``. Rage: *"You can maintain a Rage for up to 10 minutes."*
+    The accepted :class:`ElapsedSpan`, with no alternative end."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_MAXIMUM_DURATION
+
+    span: ElapsedSpan
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -8621,6 +8741,10 @@ MechanicalFact = (
     | CreatureExperiencePointsFact
     | EffectLastsFact
     | CheckAbilityOptionFact
+    | FeatureUsesFact
+    | EffectEndsEarlyFact
+    | EffectExtensionFact
+    | EffectMaximumDurationFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -13070,6 +13194,9 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     MulticlassPrerequisiteFact: {"minimum_score": 1},
     # Schema 28 (CRD Issue 15d C16): printed XP; a creature with no CR prints 0.
     CreatureExperiencePointsFact: {"experience_points": 0, "in_lair": 1},
+    # Schema 29 (CRD Issue 15d C17): a use expends and a rest regains at least one.
+    FeatureUsesFact: {"expended_per_use": 1},
+    UseRegain: {"uses": 1},
 }
 
 
@@ -13465,6 +13592,51 @@ def _rule_check_ability_option(fact: CheckAbilityOptionFact) -> list[str]:
     return findings
 
 
+def _rule_feature_uses(fact: FeatureUsesFact) -> list[str]:
+    findings = []
+    if not fact.entitlement_key.strip():
+        findings.append("feature uses name the column's entitlement key")
+    for i, row in enumerate(fact.regain):
+        findings += _exactly_one(
+            ("uses", "all_uses"), (row.uses, row.all_uses), f"regain[{i}]"
+        )
+    order = list(RestKind)
+    if [r.on for r in fact.regain] != sorted(
+        {r.on for r in fact.regain}, key=order.index
+    ):
+        findings.append("feature uses regain once per rest, in rest order")
+    return findings
+
+
+def _rule_effect_ends_early(fact: EffectEndsEarlyFact) -> list[str]:
+    findings = [] if fact.when else ["an early end names at least one event"]
+    for i, end in enumerate(fact.when):
+        findings += _exactly_one(
+            ("dons_armor", "has_condition"),
+            (end.dons_armor, end.has_condition),
+            f"when[{i}]",
+        )
+    if len(set(fact.when)) != len(fact.when):
+        findings.append("an early end names each event once")
+    return findings
+
+
+def _rule_effect_extension(fact: EffectExtensionFact) -> list[str]:
+    findings = [] if fact.by_one_of else ["an extension names at least one means"]
+    order = list(EffectExtensionMeans)
+    if list(fact.by_one_of) != sorted(set(fact.by_one_of), key=order.index):
+        findings.append("an extension names each means once, in printed order")
+    if fact.lasts.until is RecurrenceBoundary.END_OF_DAY:
+        findings.append("an extension lasts to the start or end of a turn")
+    return findings
+
+
+def _rule_effect_maximum_duration(fact: EffectMaximumDurationFact) -> list[str]:
+    if fact.span.or_until is not None:
+        return ["a longest duration names no alternative end"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -13493,6 +13665,10 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     # Schema 29 (CRD Issue 15d C17), likewise.
     FactFamily.EFFECT_LASTS: _rule_effect_lasts,
     FactFamily.CHECK_ABILITY_OPTION: _rule_check_ability_option,
+    FactFamily.FEATURE_USES: _rule_feature_uses,
+    FactFamily.EFFECT_ENDS_EARLY: _rule_effect_ends_early,
+    FactFamily.EFFECT_EXTENSION: _rule_effect_extension,
+    FactFamily.EFFECT_MAXIMUM_DURATION: _rule_effect_maximum_duration,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -13687,10 +13863,14 @@ _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_28_FACT_CLASSES}
 )
 
-#: The two families schema 29 admitted (CRD Issue 15d C17), on the same terms.
+#: The six families schema 29 admitted (CRD Issue 15d C17), on the same terms.
 _SCHEMA_29_FACT_CLASSES: tuple[type[Any], ...] = (
     EffectLastsFact,
     CheckAbilityOptionFact,
+    FeatureUsesFact,
+    EffectEndsEarlyFact,
+    EffectExtensionFact,
+    EffectMaximumDurationFact,
 )
 _FACT_TYPES.update(
     {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_29_FACT_CLASSES}
@@ -13992,14 +14172,16 @@ assert (
 #: component key, so every accepted fact key and provenance coordinate has the
 #: same canonical form under 27 and 28.
 #:
-#: Version ``29`` admits two fact families for Rage and Primal Knowledge (CRD
+#: Version ``29`` admits six fact families for Rage and Primal Knowledge (CRD
 #: Issue 15d C17): :class:`EffectLastsFact`, an effect lasting to an edge of a
-#: named turn, and :class:`CheckAbilityOptionFact`, a check that may use
-#: another ability while an effect is active. Both reuse accepted value
-#: shapes (:class:`TurnBoundary`, :class:`ComponentReference`); no vocabulary,
-#: no field on any accepted family and no component key, so every accepted
-#: fact key and provenance coordinate has the same canonical form under 28
-#: and 29.
+#: named turn; :class:`CheckAbilityOptionFact`, a check that may use another
+#: ability while an effect is active; :class:`FeatureUsesFact`, a feature's
+#: uses and their rest recovery; :class:`EffectEndsEarlyFact`,
+#: :class:`EffectExtensionFact` and :class:`EffectMaximumDurationFact`, how
+#: the effect ends early, is extended and is capped. One vocabulary is minted
+#: with them, :class:`EffectExtensionMeans`. No field on any accepted family
+#: and no component key, so every accepted fact key and provenance coordinate
+#: has the same canonical form under 28 and 29.
 REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-29"
 
 
@@ -14666,11 +14848,16 @@ def _introductions() -> tuple[_Introduction, ...]:
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_28)
         for family in _SCHEMA_28_FAMILIES
     )
-    # Schema 29 adds two families and no vocabulary.
+    # Schema 29 adds six families and the one vocabulary minted with them.
     rows.extend(
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_29)
         for family in _SCHEMA_29_FAMILIES
     )
+    for vocabulary, members in _SCHEMA_29_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_29)
+            for member in members
+        )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -14740,6 +14927,7 @@ def _vocabulary_shape(owner: str) -> list[str] | None:
         or _SCHEMA_21_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_24_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_25_VOCABULARY_MEMBERS.get(owner)
+        or _SCHEMA_29_VOCABULARY_MEMBERS.get(owner)
     )
     return None if members is None else sorted(members)
 
@@ -14844,6 +15032,7 @@ def _collect_post_schema_3(
             (_SCHEMA_21_MEMBER_INDEX, SCHEMA_21),
             (_SCHEMA_24_MEMBER_INDEX, SCHEMA_24),
             (_SCHEMA_25_MEMBER_INDEX, SCHEMA_25),
+            (_SCHEMA_29_MEMBER_INDEX, SCHEMA_29),
         ):
             if (
                 type(value).__name__,
@@ -15654,9 +15843,20 @@ _SCHEMA_28_FAMILIES: tuple[FactFamily, ...] = tuple(
 
 SCHEMA_29 = "5d-representation-schema-29"
 
-#: The two families schema 29 admitted, CRD Issue 15d C17. No vocabulary.
+#: The six families schema 29 admitted, CRD Issue 15d C17.
 _SCHEMA_29_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_29_FACT_CLASSES
+)
+
+#: The vocabulary minted with them, wholly new.
+_SCHEMA_29_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    EffectExtensionMeans.__name__: tuple(sorted(m.value for m in EffectExtensionMeans))
+}
+
+_SCHEMA_29_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_29_VOCABULARY_MEMBERS.items()
+    for member in members
 )
 
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
