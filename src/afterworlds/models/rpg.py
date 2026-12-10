@@ -655,8 +655,9 @@ class AdjudicationProposalOutput(BaseModel):
     experience_award: ExperienceAwardProposal | None = None
     #: CRD Issue 15d (#231, Owner ruling): the acting character's Primal
     #: Knowledge specialty matches what the Turn asks, so the character already
-    #: knows it, to the depth the subject's narrowness gives. Only in a Turn
-    #: that proposes no roll; no bonus to any roll.
+    #: knows it, and understands what any check this Turn conveys about it,
+    #: to the depth the subject's narrowness gives. Beside a roll or not; it
+    #: changes no roll.
     specialty_recall: Literal["broad", "focused", "narrow"] | None = None
 
 
