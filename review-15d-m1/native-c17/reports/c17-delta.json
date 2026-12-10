@@ -1,0 +1,273 @@
+{
+ "claims_added_on_spans": {
+  "classes.barbarian.primal_knowledge/primal_knowledge:check_ability_option": [
+   "343b1755-b6bb-50a7-a59f-a6720c669ab9"
+  ],
+  "classes.barbarian.rage/duration:effect_ends_early": [
+   "349ffdd0-7301-599a-be11-a4dad95b9405"
+  ],
+  "classes.barbarian.rage/duration:effect_extension": [
+   "345f62af-cdf8-542a-9b35-059b6fddda8b",
+   "349ffdd0-7301-599a-be11-a4dad95b9405",
+   "a7ea2279-9764-5432-960e-5651a7ff06e7"
+  ],
+  "classes.barbarian.rage/duration:effect_lasts": [
+   "349ffdd0-7301-599a-be11-a4dad95b9405"
+  ],
+  "classes.barbarian.rage/duration:effect_maximum_duration": [
+   "345f62af-cdf8-542a-9b35-059b6fddda8b"
+  ],
+  "classes.barbarian.rage/rage:action_economy": [
+   "b95bbb21-8027-5a7f-852b-7117cfb317ab"
+  ],
+  "classes.barbarian.rage/rage:feature_uses": [
+   "337b0444-e254-5988-81f4-7188b2523018"
+  ],
+  "classes.barbarian.rage/strength_advantage:advantage:ability_check": [
+   "ceaf529d-e224-570d-a568-1aba1a0c6ecd"
+  ],
+  "classes.barbarian.rage/strength_advantage:advantage:saving_throw": [
+   "ceaf529d-e224-570d-a568-1aba1a0c6ecd"
+  ]
+ },
+ "classes_md_sha256": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "classes.barbarian.primal_knowledge/primal_knowledge",
+  "classes.barbarian.rage/duration",
+  "classes.barbarian.rage/rage",
+  "classes.barbarian.rage/strength_advantage"
+ ],
+ "every_other_fact_unchanged": true,
+ "expected_rules_added": 8,
+ "facts_added_equal_the_printed_sentences": {
+  "classes.barbarian.primal_knowledge/primal_knowledge": [
+   {
+    "ability": "strength",
+    "family": "check_ability_option",
+    "skills": [
+     "acrobatics",
+     "intimidation",
+     "perception",
+     "stealth",
+     "survival"
+    ],
+    "while_active": {
+     "component_key": "rage",
+     "record_key": "classes.barbarian.rage"
+    }
+   }
+  ],
+  "classes.barbarian.rage/duration": [
+   {
+    "duration": {
+     "turn": "next",
+     "turn_of": "subject",
+     "until": "end_of_turn"
+    },
+    "family": "effect_lasts"
+   },
+   {
+    "family": "effect_ends_early",
+    "when": [
+     {
+      "dons_armor": "heavy",
+      "has_condition": null
+     },
+     {
+      "dons_armor": null,
+      "has_condition": "incapacitated"
+     }
+    ]
+   },
+   {
+    "by_one_of": [
+     "attack_roll_against_enemy",
+     "force_enemy_saving_throw",
+     "bonus_action"
+    ],
+    "family": "effect_extension",
+    "lasts": {
+     "turn": "next",
+     "turn_of": "subject",
+     "until": "end_of_turn"
+    },
+    "on_turn": "next",
+    "turn_of": "subject"
+   },
+   {
+    "family": "effect_maximum_duration",
+    "span": {
+     "amount": 10,
+     "or_until": null,
+     "unit": "minute"
+    }
+   }
+  ],
+  "classes.barbarian.rage/rage": [
+   {
+    "cost": "bonus_action",
+    "family": "action_economy"
+   },
+   {
+    "count_from": {
+     "component_key": "progression",
+     "record_key": "classes.barbarian"
+    },
+    "entitlement_key": "rages",
+    "expended_per_use": 1,
+    "family": "feature_uses",
+    "regain": [
+     {
+      "all_uses": false,
+      "on": "short_rest",
+      "uses": 1
+     },
+     {
+      "all_uses": true,
+      "on": "long_rest",
+      "uses": null
+     }
+    ]
+   }
+  ],
+  "classes.barbarian.rage/strength_advantage": [
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "ability_check"
+    },
+    "state": "advantage"
+   },
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "saving_throw"
+    },
+    "state": "advantage"
+   }
+  ]
+ },
+ "handling_changes": {
+  "classes.barbarian.rage/duration": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.barbarian.rage/rage": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.barbarian.rage/strength_advantage": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-28-to-29",
+ "obligations_changed": [
+  "classes.barbarian.primal_knowledge",
+  "classes.barbarian.rage"
+ ],
+ "other_batches_identical_in_order": 23,
+ "preview_sha256": "c4a2c82f19800acdefe36f6f2569af60f3290dac1485b80fc16591188960f9a3",
+ "provenance_before_after": [
+  52376,
+  52387
+ ],
+ "provenance_removed": 0,
+ "rages_column_by_level": {
+  "1": 2,
+  "10": 4,
+  "11": 4,
+  "12": 5,
+  "13": 5,
+  "14": 5,
+  "15": 5,
+  "16": 5,
+  "17": 6,
+  "18": 6,
+  "19": 6,
+  "2": 2,
+  "20": 6,
+  "3": 3,
+  "4": 3,
+  "5": 3,
+  "6": 4,
+  "7": 4,
+  "8": 4,
+  "9": 4
+ },
+ "recorded_c16_sha256": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+ "result": "all checks passed",
+ "review_units_changed": [
+  "classes/barbarian"
+ ],
+ "schema": [
+  {
+   "hash": "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d",
+   "version": "5d-representation-schema-28"
+  },
+  {
+   "hash": "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd",
+   "version": "5d-representation-schema-29"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "classes"
+ ],
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1028
+  },
+  "review_unit_records": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 36
+  },
+  "schema_anchors": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ }
+}
