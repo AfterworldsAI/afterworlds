@@ -60,15 +60,15 @@ The base is the recorded `src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1
 
 **Dry run against the approved C17 preview** (`c4a2c82f…`, read in place): derive passes. Validate passes 15 checks, with the base check marked "NOT CHECKED: dry-run base". Without `--dry-run` it fails on the base, as intended. No output of the dry run is committed.
 
-## To run once C17 is recorded
+## Run on recorded C17
+
+These ran on the merged head `b6f3e083`. `c18.json` and `validation.json` are committed in `fd0904ff`. The native preview built and passed; see `../native-c18/README.md`.
 
 ```
 python review-15d-m1/candidate-c18/derive_c18.py
 python review-15d-m1/candidate-c18/validate_c18.py
 ```
 
-Then commit `c18.json` and `validation.json`, and build the native preview (`../native-c18/`).
-
 ## Not done
 
-Recording C17 (another checkout). `c18.json`. The native preview. Any runtime reader. Acceptance, recording, selector or publication of C18. A push.
+Codex verification. Any runtime reader. Acceptance, recording, selector or publication of C18. A push.

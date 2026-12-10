@@ -91,6 +91,7 @@ The builder printed `ALL PROOFS PASSED 1130 s`. The delta check printed `all che
 **Store and selection:**
 - Own gate passed, and reconstruction is clean.
 - The selector still selects recorded C17 byte for byte, at projection `e43087f2…`, which equals the certified release.
+- Every executable operation certifies on recorded C17, except `contest` (`missing_authority`). That refusal is by design and unchanged since C11: it needs the Owner-adopted S1 component, and this check runs with no overrides.
 - No governing set or fingerprint moved.
 - The preview is not certified (`incompatible_certification` for every capability). That is expected for an unrecorded simulation; recertification belongs to recording.
 - The committed oracle files and the selector files were unchanged by the run.
