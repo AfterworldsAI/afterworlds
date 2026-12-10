@@ -1,0 +1,71 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "Codex ACCEPTS C17 revision 2 preview SHA-256 c4a2c82f19800acdefe36f6f2569af60f3290dac1485b80fc16591188960f9a3 for recording under schema 29, Owner delegated approval of verified SRD data.",
+  "approval_sentence_source": "Codex handoff of 2026-12-10; Codex's words, not the Owner's",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-10",
+  "receipt": "review-15d-m1/recording-c17/codex-approval-2026-12-10.md",
+  "receipt_sha256": "525c433446f0c21f461342a5700d0be6ba87642348a04bffef877f46bda67233",
+  "approved_code_commit": "1f10919685cc99da9a9ba2756cafcaf3e962b192",
+  "approved_receipts_commit": "4b2667ce937055418895697b577f3e6ead6d3957",
+  "approved_branch": "crd-15d/primal-rage-play",
+  "recording_branch": "crd-15d/c17-record-and-certify",
+  "approved_packet": "review-15d-m1/native-c17/",
+  "approved_packet_report_sha256": "2270d199c7f400bf2346304857c51e59e3e80a1e2cd6a49371bd5bb8332d3f2d",
+  "approved_delta_report_sha256": "cd47e1ee51df051e49023a74ec8775d6b16341005957d372ddc21511867c0186",
+  "approved_builder_sha256": "fd9c9316f2a0b8053a23bee4eaf689010e0216860f9b6e653d2c8cef5378bb70",
+  "approved_delta_check_sha256": "4008b97d334f63cb9392bcf44c0dfacedd181e6f40e9e64f8a7e760f9e16c94a",
+  "c17_sha256": "0802ad76d421356f1e988ce8cab67d1107c344d2c61f7db2ca18bbcd8f593bfd",
+  "addendum": {
+    "file": "review-15d-m1/native-c17/RAGE-NOTES-ADDENDUM.md",
+    "sha256": "7222aa0d183c9936255fcb9ab516743e511afde313c4064520b028ac6eaf1d03",
+    "corrects": "a multiclassed Barbarian casts normally when not raging; only a raging character can't cast or maintain Concentration",
+    "rest_recovery": "in #231 scope (Codex handoff); executed by the runtime work, not this recording",
+    "elapsed_time_ruling_as_relayed": "GM supplies elapsed time across exploration and combat; code enforces ten minutes",
+    "elapsed_time_ruling_source": "Owner ruling relayed in the Codex handoff of 2026-12-10; the handoff's words, not a quotation of the Owner"
+  },
+  "reviewed_preview_sha256": "c4a2c82f19800acdefe36f6f2569af60f3290dac1485b80fc16591188960f9a3",
+  "proposals": {
+    "classes": {
+      "proposal_identity": "8656fa037be57d89493947aa32d54c88b9376f3ae133dadcb2ef1c8569b24b22",
+      "rendered_sha256": "b9e6a3ff4124cf6db9a9bb53d38c6fc6df3bc00542b13a466897545e36e76ff2"
+    }
+  },
+  "replaced_proposals": {
+    "classes": {
+      "proposal_identity": "a1da46fa68ce12d89bf4cec2e76b3d5c088a0d12e5a971fed78040878c122581",
+      "rendered_sha256": "52e9acde99a2107edd9956b0cfb13a95a8222fb7939ddccda5113866dfd0dbe7"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-29",
+    "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd"
+  ],
+  "lift": "5d-lift-schema-28-to-29",
+  "oracle_identity": "b231e9d1962cdb82390cc3cdb454a7bf2918c0c8aef22f344efa7928dd5a8d1d",
+  "projection": "e43087f2-c27a-5508-83e5-9b1fd6081252",
+  "projection_payload_hash": "f9deee91e415bcd3b8f1841aad9a117069c35a193762dc4bbc2c61d58c836baa",
+  "post_approval_rerun": null,
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c16.json",
+  "prior_oracle_sha256": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c17.json",
+  "permits": [
+    "recording the C17 successor on the unchanged recorded C16 successor under schema 29",
+    "selecting the recorded C17 successor",
+    "recertifying the affected behaviour",
+    "verifying publication by the C16 procedure in a private store copy"
+  ],
+  "does_not_permit": [
+    "pushing or publishing to an external shared store",
+    "production activation",
+    "merging to main",
+    "live deployment",
+    "shared-runtime changes",
+    "recording S1",
+    "a runtime reader of these facts in this recording",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the classes batch, so the recorded file has its own digest, reported separately. Not publication or activation; no merge or shared-runtime change. Gameplay credit stays subject to #231's proof and playtest requirements."
+}

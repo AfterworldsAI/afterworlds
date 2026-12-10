@@ -1,0 +1,54 @@
+{
+ "added": {
+  "classes.barbarian.primal_knowledge/primal_knowledge": [
+   "{\"ability\": \"strength\", \"family\": \"check_ability_option\", \"skills\": [\"acrobatics\", \"intimidation\", \"perception\", \"stealth\", \"survival\"], \"while_active\": {\"component_key\": \"rage\", \"record_key\": \"classes.barbarian.rage\"}}"
+  ],
+  "classes.barbarian.rage/duration": [
+   "{\"by_one_of\": [\"attack_roll_against_enemy\", \"force_enemy_saving_throw\", \"bonus_action\"], \"family\": \"effect_extension\", \"lasts\": {\"turn\": \"next\", \"turn_of\": \"subject\", \"until\": \"end_of_turn\"}, \"on_turn\": \"next\", \"turn_of\": \"subject\"}",
+   "{\"duration\": {\"turn\": \"next\", \"turn_of\": \"subject\", \"until\": \"end_of_turn\"}, \"family\": \"effect_lasts\"}",
+   "{\"family\": \"effect_ends_early\", \"when\": [{\"dons_armor\": \"heavy\", \"has_condition\": null}, {\"dons_armor\": null, \"has_condition\": \"incapacitated\"}]}",
+   "{\"family\": \"effect_maximum_duration\", \"span\": {\"amount\": 10, \"or_until\": null, \"unit\": \"minute\"}}"
+  ],
+  "classes.barbarian.rage/rage": [
+   "{\"cost\": \"bonus_action\", \"family\": \"action_economy\"}",
+   "{\"count_from\": {\"component_key\": \"progression\", \"record_key\": \"classes.barbarian\"}, \"entitlement_key\": \"rages\", \"expended_per_use\": 1, \"family\": \"feature_uses\", \"regain\": [{\"all_uses\": false, \"on\": \"short_rest\", \"uses\": 1}, {\"all_uses\": true, \"on\": \"long_rest\", \"uses\": null}]}"
+  ],
+  "classes.barbarian.rage/strength_advantage": [
+   "{\"family\": \"advantage\", \"roll\": {\"ability\": \"strength\", \"actor\": \"subject\", \"context\": \"ability_check\"}, \"state\": \"advantage\"}",
+   "{\"family\": \"advantage\", \"roll\": {\"ability\": \"strength\", \"actor\": \"subject\", \"context\": \"saving_throw\"}, \"state\": \"advantage\"}"
+  ]
+ },
+ "added_equal_the_reviewed_candidate": true,
+ "bindings": {
+  "c16": "ef142713-f553-5673-8cc7-8317c0947081",
+  "c17": "e43087f2-c27a-5508-83e5-9b1fd6081252"
+ },
+ "checks_hold_rage_and_primal_knowledge": true,
+ "components_compared": 7,
+ "facts_on_the_records": {
+  "c16": 1,
+  "c17": 10
+ },
+ "new_family_facts": {
+  "c16": 0,
+  "c17": 6
+ },
+ "records": [
+  "classes.barbarian.primal_knowledge",
+  "classes.barbarian.rage"
+ ],
+ "removed": {},
+ "saves_name_no_rage_contributor": true,
+ "src_modules_outside_ingestion_naming_a_new_fact_type": [],
+ "src_modules_outside_ingestion_reading_a_reused_family": {
+  "pipeline/rpg/attacks.py": [],
+  "pipeline/rpg/checks.py": [
+   "classes.barbarian.primal_knowledge",
+   "classes.barbarian.rage"
+  ],
+  "pipeline/rpg/creature_attacks.py": [],
+  "pipeline/rpg/defense.py": [],
+  "pipeline/rpg/encounters.py": [],
+  "pipeline/rpg/saves.py": []
+ }
+}

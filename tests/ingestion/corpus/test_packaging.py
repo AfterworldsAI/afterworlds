@@ -3,7 +3,7 @@
 Builds the real project's wheel **and** sdist and proves three things about what
 they carry:
 
-* the current accepted authority, ``srd-5-2-1-corpus-8781d4e0-a3b-c16.json``, ships
+* the current accepted authority, ``srd-5-2-1-corpus-8781d4e0-a3b-c17.json``, ships
   byte-identically and resolves through ``committed_inputs_for`` from an
   *installed* distribution (not the source checkout or the CWD);
 * the products retired under Step 5 of the Recorded Owner Decision of
@@ -32,11 +32,11 @@ import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _ORACLES_REL = "afterworlds/ingestion/mechanical/oracles"
-#: The CRD Issue 15d C16 successor; the release's original artifact, its
+#: The CRD Issue 15d C17 successor; the release's original artifact, its
 #: CRD Issue 2b G1 successor, the native C5 successor and the C7, C8, C9, C10,
-#: C11, C12, C13, C14 and C15 successors are superseded by digest.
-_CURRENT = "srd-5-2-1-corpus-8781d4e0-a3b-c16.json"
-_CURRENT_SHA256 = "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5"  # noqa: E501  # pragma: allowlist secret
+#: C11, C12, C13, C14, C15 and C16 successors are superseded by digest.
+_CURRENT = "srd-5-2-1-corpus-8781d4e0-a3b-c17.json"
+_CURRENT_SHA256 = "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3"  # noqa: E501  # pragma: allowlist secret
 _CURRENT_PKG = "1299484e-c72d-509b-bd8d-d0169ee1f8d2"
 _CURRENT_REL = "5.2.1-corpus.8781d4e0-a3b"
 _RETIRED_PKG = "4458fa10-4a66-5e0e-9ecc-ea37530ad2b4"
@@ -58,6 +58,7 @@ _NOT_SHIPPED = (
     "srd-5-2-1-corpus-8781d4e0-a3b-c13.json",
     "srd-5-2-1-corpus-8781d4e0-a3b-c14.json",
     "srd-5-2-1-corpus-8781d4e0-a3b-c15.json",
+    "srd-5-2-1-corpus-8781d4e0-a3b-c16.json",
 )
 
 _PROBE = f"""

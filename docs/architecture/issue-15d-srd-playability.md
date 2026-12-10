@@ -856,6 +856,25 @@ The `advanced` event records:
 * *Subclass features by level (approximation).* A held subclass's features count as held at every level for the `_held` checks. No guard reads them differently today, and only Berserker is reviewed.
 * *Merge.* The integration branch `crd-15d/proficiency-legality` (`4a9015f0`, `df8175ff`) edits `proficiency_legality.py` and this document. That merge has not been done here.
 
+## Rage and Primal Knowledge (C17)
+
+The [C17 recording](../../review-15d-m1/recording-c17/README.md) applies Codex's December 10 acceptance of the revision-2 native preview (code `1f109196`, receipts `4b2667ce`), given under the Owner's standing delegation to approve recordings of verified SRD data (the Owner did not approve C17 personally). The recorded package (selected; schema 29) types nine facts on four Barbarian components:
+
+* Rage's Bonus Action entry and its uses (counted from the Rages column; one regained on a Short Rest, all on a Long Rest);
+* Strength Advantage on checks and on saving throws;
+* the duration to the end of the next turn, its early end (Heavy armor donned, Incapacitated), its extension and its 10-minute cap;
+* Primal Knowledge's Strength option for Acrobatics, Intimidation, Perception, Stealth and Survival while raging.
+
+C17 carries C16's facts unchanged.
+
+[`RAGE-NOTES-ADDENDUM.md`](../../review-15d-m1/native-c17/RAGE-NOTES-ADDENDUM.md) does three things:
+
+* It corrects the candidate's spellcasting note. A multiclassed Barbarian casts normally when not raging; only a raging character can't cast or maintain Concentration.
+* It carries the handoff's statement that rest recovery is in #231 scope.
+* It carries the Owner ruling relayed by the same handoff: the GameMaster supplies elapsed time across exploration and combat, and code enforces the ten minutes.
+
+No delivered code on this head reads the new facts. A Barbarian's checks are still refused by `CHECK_CONTRIBUTING_FEATURES`, and saves read no Rage contributor. Recertification found no governing set or fingerprint moved; only the two records' template digests moved ([governing components](../../review-15d-m1/recording-c17/recert/governing-components.json), [behaviour matrix](../../review-15d-m1/recording-c17/recert/behaviour-matrix.json)). The Rage runtime (`crd-15d/rage-elapsed`) is integrated separately; the recording README names the exact integration.
+
 ## Surfaced for the Owner
 
 * **Primal Knowledge when every list skill is held without a Human's
