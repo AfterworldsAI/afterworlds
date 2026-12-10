@@ -45,6 +45,7 @@ from afterworlds.ingestion.mechanical.representation import (
     AmmunitionKind,
     AmmunitionSupplyFact,
     CharacterAdvancementRowFact,
+    CheckAbilityOptionFact,
     ClassHitPointsFact,
     ClassPrimaryAbilityFact,
     ComponentDraft,
@@ -55,6 +56,7 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureSkillsFact,
     CreatureSpeedFact,
     CreatureTypeFact,
+    EffectLastsFact,
     FactFamily,
     HitPointDieFact,
     HitPointMaximumIncreaseFact,
@@ -1263,6 +1265,47 @@ def _validate_creature_skills(
     return findings
 
 
+def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
+    """Schema 29 (CRD Issue 15d C17): ``effect_lasts`` and
+    ``check_ability_option`` sit only on a class feature's component, each at
+    most once there, and a ``check_ability_option`` names a component of this
+    release on a class feature record as the effect it waits on. Only
+    structurally admitted facts are read."""
+    kinds = {r.semantic_key: r.kind for r in draft.records}
+    present = {(c.record_key, c.semantic_key) for c in draft.components}
+    findings: list[str] = []
+    for component in draft.components:
+        facts = (*component.facts, *(f for o in component.options for f in o.facts))
+        where = f"component {component.record_key}/{component.semantic_key}"
+        for cls in (EffectLastsFact, CheckAbilityOptionFact):
+            family = cls.FAMILY.value
+            stated = [
+                f for f in facts if type(f) is cls and not fact_invariant_violations(f)
+            ]
+            if not stated:
+                continue
+            if kinds.get(component.record_key) is not RecordKind.CLASS_FEATURE:
+                findings.append(f"{where}: {family} sits only on a class feature")
+            if len(stated) > 1:
+                findings.append(
+                    f"{where}: states {len(stated)} {family} facts; a component "
+                    "has at most one"
+                )
+            for fact in stated:
+                if not isinstance(fact, CheckAbilityOptionFact):
+                    continue
+                ref = fact.while_active
+                if (ref.record_key, ref.component_key) not in present or kinds.get(
+                    ref.record_key
+                ) is not RecordKind.CLASS_FEATURE:
+                    findings.append(
+                        f"{where}: check_ability_option waits on "
+                        f"{ref.record_key}/{ref.component_key}, which is no class "
+                        "feature component of this release"
+                    )
+    return findings
+
+
 def _validate_created_creature_turns(draft: RepresentationDraft) -> list[str]:
     """A ``created_creature_turn`` fact sits on a creating effect's component,
     at most once, and never on a creature profile (a component carrying
@@ -1474,6 +1517,8 @@ def validate_representation(
     findings.extend(_validate_creature_skills(draft, CreatureInitiativeFact))
     # Schema 28 (CRD Issue 15d C16): printed XP, on the same profile terms.
     findings.extend(_validate_creature_skills(draft, CreatureExperiencePointsFact))
+    # Schema 29 (CRD Issue 15d C17): Rage's duration and Primal Knowledge.
+    findings.extend(_validate_feature_effects(draft))
     findings.extend(_validate_created_creature_turns(draft))
     findings.extend(_validate_hit_point_rules(draft))
     findings.extend(_validate_character_advancement_rows(draft))

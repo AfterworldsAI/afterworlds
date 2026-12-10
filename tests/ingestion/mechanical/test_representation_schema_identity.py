@@ -638,7 +638,11 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: Restamped at schema 28 the same way: the creature Experience Points family
 #: of raw candidate C16 (CRD Issue 15d, preview only). Schema 27
 #: (``SCHEMA_27_HASH``) stays its historical anchor in ``schema_lift``.
-EXPECTED_SCHEMA_HASH = "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 29 the same way: the Rage and Primal Knowledge
+#: families of raw candidate C17 (CRD Issue 15d, preview only). Schema 28
+#: (``SCHEMA_28_HASH``) stays its historical anchor in ``schema_lift``.
+EXPECTED_SCHEMA_HASH = "abf0de9daa37fd9939a51ad8b3d3c4f0422a29fb448b40f4ac8df36dd55c7b73"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

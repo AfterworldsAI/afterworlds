@@ -3550,6 +3550,12 @@ class FactFamily(StrEnum):
     #: Schema 28, CRD Issue 15d C16. The Experience Points a creature's stat
     #: block prints, with its printed in-lair alternative.
     CREATURE_EXPERIENCE_POINTS = "creature_experience_points"
+    #: Schema 29, CRD Issue 15d C17. How long the effect a record is about
+    #: lasts, to an edge of a named turn that may be the next one.
+    EFFECT_LASTS = "effect_lasts"
+    #: Schema 29, CRD Issue 15d C17. An ability check with one of some skills
+    #: that may be made with another ability while a named effect is active.
+    CHECK_ABILITY_OPTION = "check_ability_option"
 
 
 # ---------------------------------------------------------------------------
@@ -7376,6 +7382,65 @@ class CreatureExperiencePointsFact:
     in_lair: int | None
 
 
+@dataclass(frozen=True, kw_only=True)
+class EffectLastsFact:
+    """Schema 29 (CRD Issue 15d C17): how long the effect a class feature is
+    about lasts, to an edge of a named turn. Rage: *"The Rage lasts until the
+    end of your next turn"*, ``TurnBoundary(END_OF_TURN, NEXT, SUBJECT)``.
+
+    **Why not** :class:`EffectDurationFact`. Its boundary names no turn:
+    accepted Dash and Disengage state ``END_OF_TURN`` for *"for the current
+    turn"* and *"for the rest of the current turn"*, so it cannot also say
+    *"the end of your next turn"* without changing what those facts mean.
+    **Why not** :class:`ClauseEffectLastsFact`: that family is a creature stat
+    block clause, addressed by its entry. This one carries the same
+    :class:`TurnBoundary` value on a class feature's own component.
+
+    **What it deliberately does not state.** How the effect starts or ends
+    early, how it is extended, or a longest duration (Rage's *"up to 10
+    minutes"*): those stay governing prose. That it sits on a class feature
+    record is relational and checked by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_LASTS
+
+    duration: TurnBoundary
+
+
+@dataclass(frozen=True, kw_only=True)
+class CheckAbilityOptionFact:
+    """Schema 29 (CRD Issue 15d C17): an ability check using one of
+    ``skills`` may be made as an ``ability`` check instead, while the effect
+    of the ``while_active`` component is active. Primal Knowledge: *"while
+    your Rage is active ... whenever you make an ability check using one of
+    the following skills, you can make it as a Strength check even if it
+    normally uses a different ability: Acrobatics, Intimidation, Perception,
+    Stealth, or Survival."*
+
+    An option, never a replacement: the check may still use its usual
+    ability. Made with ``ability``, it is an ``ability`` check, so whatever
+    applies to such checks applies to it. **Why not**
+    :class:`AttackAbilityOptionFact`: that is a weapon property's choice for
+    an attack and its damage, with no skill and no condition.
+
+    ``skills`` is non-empty, held in alphabetical order (the accepted skill
+    lists' canonical order) without a repeat, and names no skill ``ability``
+    already governs (such an entry would state nothing). ``while_active``
+    addresses the component whose effect must be active; it must resolve in
+    the release, which the representation validator checks.
+
+    **What it deliberately does not state.** The flavour sentence (*"your
+    Strength represents primal power ..."*), and anything about proficiency:
+    the skill's own proficiency still decides the Proficiency Bonus.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CHECK_ABILITY_OPTION
+
+    ability: AbilityScore
+    skills: tuple[Skill, ...]
+    while_active: ComponentReference
+
+
 @dataclass(frozen=True)
 class EffectTerminationFact:
     """The effect this component is about stops.
@@ -8554,6 +8619,8 @@ MechanicalFact = (
     | ClassPrimaryAbilityFact
     | MulticlassPrerequisiteFact
     | CreatureExperiencePointsFact
+    | EffectLastsFact
+    | CheckAbilityOptionFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -13376,6 +13443,28 @@ def _rule_creature_experience_points(fact: CreatureExperiencePointsFact) -> list
     return []
 
 
+def _rule_effect_lasts(fact: EffectLastsFact) -> list[str]:
+    if fact.duration.until is RecurrenceBoundary.END_OF_DAY:
+        return ["an effect lasts to the start or end of a turn, not of a day"]
+    return []
+
+
+def _rule_check_ability_option(fact: CheckAbilityOptionFact) -> list[str]:
+    findings = []
+    if not fact.skills:
+        findings.append("a check ability option names at least one skill")
+    # The accepted skill lists' canonical order: alphabetical by value.
+    if list(fact.skills) != sorted(set(fact.skills), key=lambda s: s.value):
+        findings.append(
+            "a check ability option names each skill once, in alphabetical order"
+        )
+    if any(SKILL_ABILITY[s] is fact.ability for s in fact.skills):
+        findings.append(
+            "a check ability option names no skill its ability already governs"
+        )
+    return findings
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -13401,6 +13490,9 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.MULTICLASS_PREREQUISITE: _rule_multiclass_prerequisite,
     # Schema 28 (CRD Issue 15d C16), likewise.
     FactFamily.CREATURE_EXPERIENCE_POINTS: _rule_creature_experience_points,
+    # Schema 29 (CRD Issue 15d C17), likewise.
+    FactFamily.EFFECT_LASTS: _rule_effect_lasts,
+    FactFamily.CHECK_ABILITY_OPTION: _rule_check_ability_option,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -13593,6 +13685,24 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_28_FACT_CLASSES}
+)
+
+#: The two families schema 29 admitted (CRD Issue 15d C17), on the same terms.
+_SCHEMA_29_FACT_CLASSES: tuple[type[Any], ...] = (
+    EffectLastsFact,
+    CheckAbilityOptionFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_29_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_29_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_29_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -13881,7 +13991,16 @@ assert (
 #: Issue 15d C16). No vocabulary, no field on any accepted family and no
 #: component key, so every accepted fact key and provenance coordinate has the
 #: same canonical form under 27 and 28.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-28"
+#:
+#: Version ``29`` admits two fact families for Rage and Primal Knowledge (CRD
+#: Issue 15d C17): :class:`EffectLastsFact`, an effect lasting to an edge of a
+#: named turn, and :class:`CheckAbilityOptionFact`, a check that may use
+#: another ability while an effect is active. Both reuse accepted value
+#: shapes (:class:`TurnBoundary`, :class:`ComponentReference`); no vocabulary,
+#: no field on any accepted family and no component key, so every accepted
+#: fact key and provenance coordinate has the same canonical form under 28
+#: and 29.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-29"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -14546,6 +14665,11 @@ def _introductions() -> tuple[_Introduction, ...]:
     rows.extend(
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_28)
         for family in _SCHEMA_28_FAMILIES
+    )
+    # Schema 29 adds two families and no vocabulary.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_29)
+        for family in _SCHEMA_29_FAMILIES
     )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
@@ -15528,6 +15652,13 @@ _SCHEMA_28_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_28_FACT_CLASSES
 )
 
+SCHEMA_29 = "5d-representation-schema-29"
+
+#: The two families schema 29 admitted, CRD Issue 15d C17. No vocabulary.
+_SCHEMA_29_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_29_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -15616,6 +15747,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_26_FAMILIES, SCHEMA_26),
     (_SCHEMA_27_FAMILIES, SCHEMA_27),
     (_SCHEMA_28_FAMILIES, SCHEMA_28),
+    (_SCHEMA_29_FAMILIES, SCHEMA_29),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -16089,6 +16221,36 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_26,
             SCHEMA_27,
             SCHEMA_28,
+        }
+    ),
+    SCHEMA_29: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
         }
     ),
 }

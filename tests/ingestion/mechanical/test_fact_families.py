@@ -242,6 +242,10 @@ from tests.ingestion.mechanical.test_character_advancement_facts import (
 from tests.ingestion.mechanical.test_creature_experience_points_facts import (
     RED as CREATURE_EXPERIENCE_POINTS_RED,
 )
+from tests.ingestion.mechanical.test_feature_effect_facts import (
+    PRIMAL_STRENGTH,
+    RAGE_LASTS,
+)
 from tests.ingestion.mechanical.test_hit_point_facts import ROWS as HIT_POINT_ROWS
 from tests.ingestion.mechanical.test_multiclass_entry_facts import (
     ROWS as MULTICLASS_ENTRY_ROWS,
@@ -791,6 +795,13 @@ for _row in MULTICLASS_ENTRY_ROWS:
 EXEMPLARS.setdefault(
     FactFamily.CREATURE_EXPERIENCE_POINTS,
     fact_from_payload(CREATURE_EXPERIENCE_POINTS_RED),
+)
+
+#: Schema 29 (CRD Issue 15d C17): Rage's duration and Primal Knowledge's
+#: Strength option, as the raw candidate types them.
+EXEMPLARS.setdefault(FactFamily.EFFECT_LASTS, fact_from_payload(RAGE_LASTS))
+EXEMPLARS.setdefault(
+    FactFamily.CHECK_ABILITY_OPTION, fact_from_payload(PRIMAL_STRENGTH)
 )
 
 FAMILY_IDS = [f.value for f in EXEMPLARS]
