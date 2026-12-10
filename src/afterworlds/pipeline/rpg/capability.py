@@ -89,8 +89,9 @@ __all__ = [
 #: typed entry restriction (``effect_entry_restriction``): entry in worn armor
 #: of its category is refused before a use is spent, and a binding without
 #: the fact (C17 and earlier) is refused entry on certification; no prose
-#: clause is executed. Behaviour only: the adapter version moves (14 is
-#: unpublished; C18's recording merge reconciles it).
+#: clause is executed. Behaviour only: the adapter version moves. 14 is
+#: deliberately held for that change until C18's recording is integrated,
+#: when it moves to 15 with the inventory regenerated and proofs re-bound.
 MANIFEST_VERSION = "15b-manifest-11"
 ADAPTER_VERSION = "15b-d20-14"
 

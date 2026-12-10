@@ -1036,15 +1036,15 @@ Limits of the delivered proof: the selected index is `real_index()` built from t
   * an override that removes the restriction is refused as an override;
   * two restrictions refuse;
   * 599/600 runs on both C17 (the historical baseline) and the interim C18.
-* `tests/pipeline/orchestrator/test_rage_turn.py`: the delivered entry, the spanning Rage (599/600) and the GameMaster's `start_encounter`/`end_encounter` with real Initiative run on the interim C18. The superseded C16 and the recorded C17 each fail the delivered entry Turn as `incompatible_certification`.
+* `tests/pipeline/orchestrator/test_rage_turn.py`: the delivered entry, the spanning Rage (599/600) and the GameMaster's `start_encounter`/`end_encounter` with real Initiative run on the interim C18. The superseded C16 and the recorded C17 each fail the delivered entry Turn as `incompatible_certification`. C16 fails on its binding at `begin_turn`. C17 fails at the entry gate ("types no entry restriction"), and the whole Turn applies nothing.
 
 **C17 elapsed-time evidence (historical baseline).** The sections above were proven on C17 and stand as its record: "Rage's elapsed time", the encounter crossing and "Rage on the recorded C17". On C17 entry is now refused, so the delivered spanning tests moved to the interim C18. The unit 599/600 test still also runs on C17 with a standing Rage.
 
-**Identity.** Adapter `15b-d20-14` is kept and its comment corrected. That version has never left this local branch, and the C18 recording merge will reconcile it (`crd-15d/rage-entry-authority` is at `15b-d20-11`). The manifest and the `rage` fingerprint are unchanged. The inventory's Rage row stays `open` with no proof, so no inventory change.
+**Identity.** Adapter `15b-d20-14` is deliberately held for this behaviour change, with its comment corrected. The move to `15b-d20-15` waits for the recording's integration, which regenerates the inventory and re-binds the proofs anyway. The manifest and the `rage` fingerprint are unchanged. The inventory's Rage row stays `open` with no proof, so no inventory change.
 
 **After the recording lands** (not done):
 * merge it locally;
-* regenerate the inventory and rebind its proofs, and recompute fingerprints;
+* move the adapter to `15b-d20-15`, regenerate the inventory, re-bind the two order-bonus proofs and the three test pins (`test_bounded_checks`, `test_order_bonus_turn`, `test_roll_source_turn`), and recompute fingerprints;
 * point `c18_index()` at `real_index()` (C18 selected), with C17 as the superseded control (the C17 parameter of the 599/600 test becomes that control, since `certify` will refuse it);
 * prove an override of the Rage record applied through the rules-authority path;
 * rerun the 599/600 and the delivered Initiative tests.

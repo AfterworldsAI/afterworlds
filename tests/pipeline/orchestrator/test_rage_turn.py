@@ -508,14 +508,18 @@ def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
 
 
 @pytest.mark.parametrize(
-    "index",
+    ("index", "detail"),
     [
-        pytest.param(c16_index, id="superseded-c16"),
-        pytest.param(c17_index, id="pre-c18-c17"),
+        # C16 is refused on its superseded binding, at ``begin_turn`` itself.
+        pytest.param(
+            c16_index, "begin_turn is certified for release", id="superseded-c16"
+        ),
+        # C17 is the selected binding; entry is refused at the entry gate.
+        pytest.param(c17_index, "types no entry restriction", id="pre-c18-c17"),
     ],
 )
 def test_a_story_bound_before_c18_cannot_enter_rage(
-    session_factory: Any, monkeypatch: pytest.MonkeyPatch, index: Any
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, index: Any, detail: str
 ) -> None:
     """Negative controls: the same delivered path with the character bound to
     C16 (which types none of Rage) or to the recorded C17 (which types no
@@ -526,6 +530,7 @@ def test_a_story_bound_before_c18_cannot_enter_rage(
     try:
         summary = story.refused(_edge("begin_turn", story.me), _json(_rage()))
         assert "incompatible_certification" in summary
+        assert detail in summary, summary
         assert story.rage() is None and story.expended() == before
         with story.factory() as s:
             document = coordination.read(s, story.rig.story_id).document
