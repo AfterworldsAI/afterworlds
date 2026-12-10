@@ -1,13 +1,16 @@
-"""A Primal Knowledge specialty in play -- CRD Issue 15d (#231).
+"""A Primal Knowledge specialty (a recorded domain) in play -- CRD Issue 15d
+(#231).
 
-Owner ruling: the narrower the specialty's subject, the deeper the
-character's knowledge of it. On a matching subject the GameMaster grants that
-depth, including what the character already knows without a roll; ordinary
+Owner ruling: the narrower the specialty's subject (its ``domain``), the
+deeper the character's knowledge of it. On a matching subject the GameMaster
+grants that depth, including what the character already knows without a
+roll; ordinary
 uncertainty still calls for an ordinary check with the usual skill modifier
 (Expertise included, exactly as usual). No bonus, Advantage, doubling or
 automatic success, and what the character could not know stays hidden.
 
-The subject is the Sojourner's own words. It reaches the GameMaster only as a
+The domain is the Sojourner's own words (one printable line, at most 60
+characters, as ``SkillSpecialization`` admits). It reaches the GameMaster only as a
 JSON string inside the GameMaster-only scene (:mod:`.scene`), and never the
 Writer: the Writer's view is code's fixed text for the GameMaster's depth.
 """
@@ -16,6 +19,7 @@ from __future__ import annotations
 
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState
 from afterworlds.models.rpg import RollVisibility, WriterAdjudicationView
+from afterworlds.pipeline.rpg.proficiency_legality import PRIMAL_KNOWLEDGE
 
 __all__ = ["recall_view", "specialties"]
 
@@ -28,13 +32,14 @@ _DEPTH: dict[str, str] = {
 
 
 def specialties(state: Dnd5eCharacterState) -> tuple[dict[str, str], ...]:
-    """Each Primal Knowledge specialty the sheet records: ``skill`` and the
-    Sojourner's ``subject``, as data.
-
-    The persisted representation is being built on
-    ``crd-15d/primal-specialization`` and is not committed yet, so no sheet
-    records one: no specialty is shown and every recall is refused."""
-    return ()
+    """Each Primal Knowledge domain the sheet records
+    (``skill_specializations``): its ``skill`` and the Sojourner's
+    ``domain``, as data. A forgone choice (no skill, no domain) is none."""
+    return tuple(
+        {"skill": s.skill.value, "domain": s.domain}
+        for s in state.skill_specializations or ()
+        if s.source == PRIMAL_KNOWLEDGE and s.skill is not None and s.domain
+    )
 
 
 def recall_view(depth: str) -> WriterAdjudicationView:

@@ -114,8 +114,8 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
     else:
         out["name"] = subject.stored.character_name
         out["acting"] = acting
-        # CRD Issue 15d (#231): Primal Knowledge specialties, the subject in
-        # the Sojourner's own words; a JSON string here, never an instruction.
+        # CRD Issue 15d (#231): Primal Knowledge domains, in the Sojourner's
+        # own words; a JSON string here, never an instruction.
         out["specialties"] = list(specialty.specialties(subject.stored.state))
         # It can change other creatures' saves (an aura, Improve Fate).
         out["save_aura"] = bool(bystanders.aura_holders([subject]))
