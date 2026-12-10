@@ -37,6 +37,8 @@ At Barbarian 3, Primal Knowledge lets a raging Barbarian make an Acrobatics, Int
 | **Preview oracle identity** | `8f9d763536073f48815ab9f125e5f7e8702f45e8478f3c5b5f084de7e7094b0e` |
 | Preview projection | `f03687cd-5847-5730-afaf-4b957a023b3e`, payload hash `358d2c77e1770679a929472eb604bfe803dbebcf1f65c79b835c594dde1d3edc` |
 
+The report records `base_code_revision` `8842d01f`, which is the candidate's baseline revision. The build ran on commit `04f0d5db`, which holds the schema-29 code (`64a3b573`) and the committed builder. Between `64a3b573` and this packet no `src/` or `tests/` file changed, so the focused test runs on the schema commit still stand. The packet's digests are in the secrets baseline (`21f996a9`).
+
 The preview oracle and the proposal live in the git-ignored `preview/`.
 
 ## The touched batch
