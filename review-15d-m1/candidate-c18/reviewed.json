@@ -1,0 +1,58 @@
+{
+ "overrides_c17_prose": {
+  "file": "classes.md",
+  "line": 236,
+  "clause": "if you aren't wearing Heavy armor",
+  "c17_disposition": "left_prose_bound (candidate-c17/reviewed.json), with the note that the typed early end covers donning, not entering while wearing",
+  "c18_disposition": "typed: effect_entry_restriction {refused_while_wearing: heavy} on classes.barbarian.rage / rage, beside C17's action_economy {cost: bonus_action}",
+  "everything_else": "C17's other left_prose_bound and not_in_this_candidate entries stand unchanged; validate_c18.py checks this against the pinned c17.json"
+ },
+ "effective_source": {
+  "reading": "The entry restriction's effective source is classes.md:236 alone. In the Classes chapter only three lines pair Rage with Heavy armor: :236 (entering while wearing, typed here), :250 (donning while raging, typed by C17 as effect_ends_early) and :331 (Persistent Rage, Barbarian 15: its own early end, 'ends early if you have the Unconscious condition ... or don Heavy armor'). No later feature changes or lifts the entry restriction, so nothing overrides :236. validate_c18.py sweeps the chapter for this.",
+  "persistent_rage": "Persistent Rage (:331) overrides C17's early end at Barbarian 15, not the entry. It is above Barbarian 3, unreachable by the delivered advancement, untyped and unchanged"
+ },
+ "not_in_this_candidate": [
+  {
+   "file": "classes.md",
+   "lines": [
+    331
+   ],
+   "what": "Persistent Rage (Barbarian 15)",
+   "why": "Its early end replaces Rage's at level 15; it does not touch entry. Untyped and unchanged, as in C17"
+  },
+  {
+   "what": "every C17 fact",
+   "why": "carried from recorded C17 unchanged; C18 adds one fact and moves no handling (classes.barbarian.rage / rage is already mixed in C17)"
+  },
+  {
+   "what": "any delivered runtime, mapper or player-facing reader",
+   "why": "no runtime code is added here. The runtime integration binds to the committed type: EffectEntryRestrictionFact.refused_while_wearing"
+  }
+ ],
+ "readings_to_check": {
+  "wearing_is_a_state_at_entry": "'You can enter it ... if you aren't wearing Heavy armor' is checked once, when entering. A character wearing Heavy armor cannot enter Rage; a character in Light or Medium armor, or none, can. It says nothing about armor put on later.",
+  "donning_is_an_event_while_raging": "C17's 'it ends early if you don Heavy armor' (:250) is the event of putting it on while Rage is active. It stays effect_ends_early dons_armor heavy on rage / duration. Neither fact implies the other: the restriction cannot end an active Rage, and the early end cannot refuse an entry.",
+  "only_heavy": "The line names Heavy armor only. Light and Medium armor and Shields do not restrict entry. The fact holds one ArmorCategory, heavy.",
+  "beside_its_entry": "The restriction qualifies the typed entry, so it sits on the same component as action_economy {cost: bonus_action}, rage / rage. The validator refuses it anywhere without an action_economy beside it.",
+  "proof_of_armor_is_runtime": "Whether the character is wearing Heavy armor is sheet state the runtime must prove. If it cannot prove the worn armor is not Heavy, it refuses entry; it never decides from prose. This is the same refusal C17's note on :236 required, now read from a typed fact"
+ },
+ "nearest_accepted_families": [
+  {
+   "clause": "if you aren't wearing Heavy armor (:236)",
+   "nearest": [
+    "action_economy",
+    "effect_ends_early",
+    "armor_training_penalty",
+    "action_restriction",
+    "Applicability / fact_qualifiers"
+   ],
+   "mismatch": "action_economy {cost} would need a new field on an accepted family. effect_ends_early's EarlyEnd.dons_armor is the donning event while active (:250), not the state at entry; reusing it would make the two indistinguishable. armor_training_penalty is the penalty for wearing armor without training. action_restriction bans an action-economy slot outright. Applicability (component applies_when, or a fact_qualifier on the entry's action_economy) has no armor kind: it would need a new ApplicabilityKind member and a new field on the accepted Applicability shape, and would say when the Bonus Action cost applies, not whether entry is allowed; a component-level applies_when on rage / rage would also condition feature_uses. No typed 'while not wearing' shape exists to reuse: Fast Movement (:296) and Unarmored Defense are fact-free prose in C16 and C17. New effect_entry_restriction {refused_while_wearing: ArmorCategory}, reusing the accepted vocabulary"
+  }
+ ],
+ "undecided_policy": [
+  "Carried from C17, unchanged: Rage with no turn order (needs the Owner), the 10-minute cap against rounds (a Known Unknown), and executing rest recovery (scope). C18 adds no open item: which armor category a worn item is, is already typed per armor row (armor_class_formula.category)"
+ ],
+ "settled_by_authority": [
+  "The restriction itself: printed at :236, no Owner choice"
+ ]
+}
