@@ -296,8 +296,12 @@ def test_one_rage_spans_exploration_and_combat_and_ends_at_600_seconds(
         assert entered is not None and entered.elapsed_seconds == 0
         rage_id = entered.instance_id
         assert story.expended() == before + 1
-        # Two minutes of searching pass; its turn ends with the Rage standing.
-        story.turn(_json(_rage(seconds=120, instance=rage_id)), _edge("end_turn", me))
+        # Its turn ends with the Rage standing; then, with no turn active, two
+        # minutes of searching pass.
+        adj = story.turn(
+            _edge("end_turn", me), _json(_rage(seconds=120, instance=rage_id))
+        )
+        assert adj.proposals[-1].turn_uses == ()
         assert (story.rage().instance_id, story.rage().elapsed_seconds) == (
             rage_id,
             120,
@@ -337,13 +341,20 @@ def test_one_rage_spans_exploration_and_combat_and_ends_at_600_seconds(
             _edge("begin_turn", me),
             _json(_rage("extend")),
             _json(_rage(seconds=599, instance=rage_id)),
+            _edge("end_turn", me),
         )
         assert story.rage().elapsed_seconds == 599  # 599: still raging
-        # Retries charge nothing twice: the same total, a second entry.
-        story.turn(_json(_rage(seconds=599, instance=rage_id)))
-        # A second entry: refused (here first by the turn's spent Bonus
-        # Action; the standing Rage refuses it too, test_rage.py).
-        assert "one_bonus_action was already used" in story.refused(_json(_rage()))
+        # Retries charge nothing twice. A second entry on a fresh turn, its
+        # Bonus Action unspent, is refused by the standing Rage itself, and
+        # the whole Turn (its begin too) applies nothing.
+        assert "already active" in story.refused(
+            _edge("begin_turn", me), _json(_rage())
+        )
+        with story.factory() as s:
+            assert coordination.read(s, story.rig.story_id).document.active is None
+        # The same total again, with no turn active, changes nothing.
+        adj = story.turn(_json(_rage(seconds=599, instance=rage_id)))
+        assert json.loads(adj.proposals[0].modifiers_json)["result"] == "unchanged"
         assert "only moves forward" in story.refused(
             _json(_rage(seconds=500, instance=rage_id))
         )

@@ -485,6 +485,51 @@ def test_the_scene_names_the_rage_and_its_attested_time() -> None:
     assert "rage" not in scene._subject(_barbarian(), True)
 
 
+def test_time_and_its_end_touch_nothing_but_the_rage() -> None:
+    """Another condition and another standing effect, and the Rages counter,
+    are untouched by an attestation and by the end at 600 seconds."""
+    prone = ConditionInstance(
+        instance_id="prone-1",
+        condition=ConditionKind.PRONE,
+        visibility=ConditionVisibility.VISIBLE,
+    )
+    barbarian = _barbarian(raging=True, conditions=(prone,), expended=1)
+    other = ActiveEffect(
+        instance_id="other-1",
+        source=GrantSource(record_key="equipment.weapons.sap", component_key="sap"),
+        concentration=False,
+    )
+    barbarian = _with_state(
+        barbarian,
+        active_effects=(*(barbarian.stored.state.active_effects or ()), other),
+    )
+    state = barbarian.stored.state
+    for seconds in (300, 600):
+        record = _attest(barbarian, seconds)
+        assert {e.target for e in record.sheet_effects} == {"rage"}
+        barbarian = _applied(barbarian, record)
+    after = barbarian.stored.state
+    assert rage.active(barbarian) is None
+    assert after.conditions == state.conditions
+    assert [e for e in after.active_effects or () if e.instance_id != "rage-1"] == [
+        other
+    ]
+    assert after.usage_counters == state.usage_counters
+
+
+def test_with_a_sequence_time_is_attested_like_any_dice_free_operation() -> None:
+    result = _turn(
+        _barbarian(raging=True, created=3, elapsed=60),
+        _rage(seconds=90),
+        sequences=True,
+    )
+    # Nothing to pause for: no sequence is opened, the record is delivered.
+    assert result.sequence is None
+    [timed] = result.proposals
+    assert json.loads(timed.modifiers_json)["result"] == "recorded"
+    assert timed.turn_uses == ()
+
+
 def test_a_raging_character_rolls_initiative_unaffected() -> None:
     """Entering combat: Initiative is a Dexterity check, which Rage neither
     blocks nor gives Advantage, and it changes nothing about the Rage."""
