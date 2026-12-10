@@ -79,8 +79,13 @@ __all__ = [
 #: Knowledge's Strength option instead of holding every Barbarian's checks.
 #: No existing governing set or fingerprint moved; the manifest gains one
 #: operation and the adapter's behaviour changed, so both versions move.
+#: CRD Issue 15d (#231, Owner ruling A): ``rage`` reads C17 revision 2's
+#: uses, early end, extension and longest duration, and the GameMaster
+#: attests the Rage's elapsed game time (``rage: elapsed``); the guessed
+#: count of turns against the cap is removed. Runtime behaviour changed under
+#: an unchanged governing set and manifest, so only the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-11"
-ADAPTER_VERSION = "15b-d20-12"
+ADAPTER_VERSION = "15b-d20-13"
 
 
 class RefusalKind(StrEnum):
@@ -822,20 +827,27 @@ MANIFEST: dict[Operation, Capability] = {
         inputs=(
             "the acting character, on its own turn (outside initiative, a turn "
             "the GameMaster began), entering its Rage or extending it on the "
-            "next turn at the player's direction; the Rage facts typed under "
-            "the binding (entry cost, duration, Strength Advantage) and its "
-            "use, armor, early-end, extension and longest-duration clauses, "
-            "refused while those are prose"
+            "next turn at the player's direction; or the GameMaster's "
+            "attestation of the total game time since a named standing Rage "
+            "was entered (Owner ruling A, on OD-15c-2), at any time; the Rage "
+            "facts typed under the binding (entry cost and uses, duration, "
+            "early end, extension, longest duration, Strength Advantage), "
+            "refused while any is prose; entry in Heavy armor refused while "
+            "that clause is prose"
         ),
         effects=(
-            "its Bonus Action spent; entering spends one Rage use (an absolute "
-            "counter write) and records the Rage until the end of its next "
-            "turn; extending moves that end one turn on. Its turn edges end it. "
-            "While it stands, Strength checks have Advantage and Primal "
-            "Knowledge's skills may be checked with Strength at the player's "
-            "choice. No die rolled. Not executed (refused before any effect): "
-            "Rage Damage, Damage Resistance, its saving throws, spells and the "
-            "attack and saving-throw extension means"
+            "entering or extending spends its Bonus Action; entering spends "
+            "the typed uses (an absolute counter write) and records the Rage "
+            "until the end of its next turn with no time elapsed; extending "
+            "moves that end one turn on. Its turn edges end it. An attestation "
+            "spends nothing, records a greater total on that Rage, changes "
+            "nothing for the same total, refuses a lower one, and at the "
+            "longest duration ends the Rage. While it stands, Strength checks "
+            "have Advantage and Primal Knowledge's skills may be checked with "
+            "Strength at the player's choice. No die rolled. Not executed "
+            "(refused before any effect): Rage Damage, Damage Resistance, its "
+            "saving throws, spells, the attack and saving-throw extension "
+            "means, and rest recovery of its uses"
         ),
         fingerprint="6326ccfedc30dd99e280674ad2e3b4846380eff807134cbe005872e6ed078570",  # noqa: E501  # pragma: allowlist secret
     ),

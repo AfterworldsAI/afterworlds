@@ -385,9 +385,12 @@ def _rage_costs(
     """Entering or extending Rage (CRD Issue 15d): the acting character's
     one Bonus Action, on its own turn. Outside initiative that turn is one
     the GameMaster began. An extension is taken on a turn after the one the
-    Rage was entered or last extended in."""
+    Rage was entered or last extended in. Attesting its elapsed time spends
+    nothing and needs no turn: game time passes outside turns too."""
     from afterworlds.pipeline.rpg import rage
 
+    if proposal.rage == "elapsed":
+        return []
     me = _ref(actor)
     active = document.active
     if active is None or active.subject != me:

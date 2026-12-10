@@ -234,12 +234,18 @@ class LifecycleAttestation(BaseModel):
     ``elapsed_hours`` is the *total* time since that instance began (4: four
     or more), for
     ``stable_recovery`` only; a repeated attestation adds nothing.
+
+    ``rage: elapsed`` (CRD Issue 15d, Owner ruling A of #231) names a standing
+    Rage's effect instance and ``elapsed_seconds``, the *total* game time
+    since it was entered, exploration and combat alike; code ends it at the
+    typed longest duration. It never moves back, and a repeat adds nothing.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     instance_id: str = Field(min_length=1)
     elapsed_hours: Literal[1, 2, 3, 4] | None = None
+    elapsed_seconds: int | None = Field(default=None, ge=0)
 
 
 class ContestParticipant(BaseModel):
@@ -530,8 +536,10 @@ class RollProposal(BaseModel):
     sunlight: tuple[SunlightCall, ...] = ()
     #: CRD Issue 15d: for ``rage``, the acting character enters its Rage, or
     #: extends it with a Bonus Action on its next turn at the player's
-    #: explicit direction (never assumed).
-    rage: Literal["enter", "extend"] | None = None
+    #: explicit direction (never assumed), or the GameMaster attests the
+    #: game time elapsed since it was entered (``elapsed``, with
+    #: ``attestation``).
+    rage: Literal["enter", "extend", "elapsed"] | None = None
 
     @field_validator("sunlight", mode="before")
     @classmethod

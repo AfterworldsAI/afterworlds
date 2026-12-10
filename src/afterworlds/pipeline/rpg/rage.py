@@ -3,26 +3,34 @@
 ``classes.md``:234-256 (Rage) and :280-284 (Primal Knowledge). What runs here:
 
 * entering Rage (``rage`` with ``enter``): the character's own Bonus Action
-  on its own turn, one use of its Rages counter spent, and a standing
-  :class:`~afterworlds.models.dnd5e_state.ActiveEffect` lasting until the end
-  of its next turn (a turn-bounded end, which the turn edges already expire:
-  :func:`~.mastery.expiring`);
+  on its own turn, the typed uses spent from its Rages counter, and a
+  standing :class:`~afterworlds.models.dnd5e_state.ActiveEffect` lasting
+  until the end of its next turn (a turn-bounded end, which the turn edges
+  already expire: :func:`~.mastery.expiring`), with no game time elapsed;
 * extending it with a Bonus Action (``extend``) on that next turn, on the
   player's explicit direction only: it then lasts until the end of the
-  following turn, up to the longest duration;
+  following turn. The attack and forced-save means are not executed;
+* the GameMaster's attestation (``elapsed``) of the total game time since
+  this Rage was entered (Owner ruling A of #231, on the OD-15c-2 pattern):
+  persisted on the instance, never moving back, a repeat adding nothing; at
+  the typed longest duration code ends the Rage;
 * while it stands, the character's Strength checks have its typed Advantage,
   and with Primal Knowledge a check using one of the option's skills may be
   made as a Strength check: the player chooses (:mod:`.checks`).
 
-Time is the turn structure (contract G1). Outside initiative the GameMaster
-establishes fictional time by beginning and ending the character's turns,
-as for every turn-bounded effect; a chat Turn is never a game turn.
+Two clocks, neither derived from the other. Turns (contract G1): outside
+initiative the GameMaster begins and ends the character's turns, so a Rage
+lapses unless the player directs an extension; a chat Turn is never a game
+turn. Elapsed time: only the GameMaster's attestation counts toward the cap;
+no round or turn is converted to seconds (``known_unknowns.md``, a round has
+no length this layer may read).
 
-Authority comes through one seam, :func:`terms`. The typed C17 facts are read
-from the binding (entry cost, duration, Strength Advantage, the check option);
-the clauses C17 leaves as governing prose come from :func:`pending_terms`,
-which refuses under every binding so far (:data:`PENDING_CLAUSES`), so Rage is
-never entered on prose. A Rages column is a maximum, not authority to spend.
+Authority comes through one seam, :func:`terms`, reading C17 revision 2's
+typed facts: entry cost and uses, duration, early end, extension, longest
+duration and Strength Advantage. A binding without them refuses, so Rage is
+never entered on prose. Two clauses stay prose in C17 and are refused, never
+decided: entering while wearing Heavy armor (:data:`ENTRY_ARMOR_CLAUSE`), and
+the rest recovery, which is typed but has no rest operation to execute it.
 
 Everything else Rage changes is refused before any mutation by the readers
 that already refuse an unexecuted active effect (:func:`.mastery.other_effects`):
@@ -39,6 +47,7 @@ from typing import Literal
 
 from afterworlds.ingestion.mechanical.models import ComponentHandling
 from afterworlds.ingestion.mechanical.representation import (
+    _CALENDAR_SECONDS,
     AbilityScore,
     ActionCost,
     ActionEconomyFact,
@@ -48,12 +57,18 @@ from afterworlds.ingestion.mechanical.representation import (
     ArmorClassFormulaFact,
     CheckAbilityOptionFact,
     ComponentReference,
-    ConditionKind,
+    EarlyEnd,
+    EffectEndsEarlyFact,
+    EffectExtensionFact,
+    EffectExtensionMeans,
     EffectLastsFact,
+    EffectMaximumDurationFact,
+    FeatureUsesFact,
     RecurrenceBoundary,
     RollActor,
     RollContext,
     Skill,
+    TurnBoundary,
     TurnOwner,
     TurnWhich,
 )
@@ -82,16 +97,14 @@ from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnSubject
 
 __all__ = [
-    "PENDING_CLAUSES",
+    "ENTRY_ARMOR_CLAUSE",
     "PRIMAL_KNOWLEDGE",
     "RAGE",
     "CheckRage",
-    "Pending",
     "PreparedRage",
     "Terms",
     "active",
     "for_check",
-    "pending_terms",
     "prepare",
     "resolve",
     "strength_option",
@@ -104,7 +117,8 @@ _ENTRY = (RAGE, "rage")
 _ADVANTAGE = (RAGE, "strength_advantage")
 _DURATION = (RAGE, "duration")
 _OPTION = (PRIMAL_KNOWLEDGE, "primal_knowledge")
-#: The selections a ``rage`` names besides its mode: none.
+#: The selections a ``rage`` names besides its mode: none, but for
+#: ``elapsed`` its ``attestation``.
 _OTHER_SELECTIONS = (
     "check_identity",
     "ability",
@@ -114,7 +128,6 @@ _OTHER_SELECTIONS = (
     "tool_variant",
     "weapon_attack",
     "subject",
-    "attestation",
     "creature_attack",
     "creature_save_effect",
     "species",
@@ -125,23 +138,18 @@ _OTHER_SELECTIONS = (
     "ready",
 )
 
-#: The Rage clauses this runtime needs typed that C17 keeps as governing
-#: prose (``review-15d-m1/candidate-c17/README.md``), each the exact input
-#: requested of the C17 revision.
-PENDING_CLAUSES: tuple[str, ...] = (
-    "classes.barbarian.rage/rage: entering spends one use of the 'rages' "
-    "progression entitlement (classes.md:238)",
-    "classes.barbarian.rage/rage: no entry while wearing Heavy armor "
-    "(classes.md:236)",
-    "classes.barbarian.rage/duration: ends early on donning Heavy armor or "
-    "having the Incapacitated condition (classes.md:250)",
-    "classes.barbarian.rage/duration: on the subject's next turn, a Bonus "
-    "Action extends it to the end of the subject's next turn (classes.md:250, "
-    ":254-256)",
-    "classes.barbarian.rage/duration: maintained for up to 10 minutes "
-    "(classes.md:256)",
-    "play.combat/rounds_and_turns: a round is about 6 seconds "
-    "(playing-the-game.md:875), to count that cap in the subject's turns",
+#: The one entry clause C17 revision 2 leaves as governing prose
+#: (``review-15d-m1/candidate-c17/README.md``): a reader refuses entry in
+#: Heavy armor on it rather than decide it, as ``missing_authority``.
+ENTRY_ARMOR_CLAUSE = (
+    "classes.barbarian.rage/rage: 'You can enter it as a Bonus Action if you "
+    "aren't wearing Heavy armor' (classes.md:236) is governing prose under "
+    "this binding"
+)
+_ENTRY_ARMOR = ArmorCategory.HEAVY
+#: The turn edge Rage's duration and each extension last to.
+_NEXT_TURN_END = TurnBoundary(
+    until=RecurrenceBoundary.END_OF_TURN, turn=TurnWhich.NEXT, turn_of=TurnOwner.SUBJECT
 )
 
 
@@ -150,46 +158,17 @@ def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
 
 
 @dataclass(frozen=True)
-class Pending:
-    """The values of :data:`PENDING_CLAUSES`, once typed."""
-
-    #: The progression entitlement whose use one entry spends.
-    spends: str
-    #: Worn, it bars entry; donned, it ends the Rage.
-    barring_armor: ArmorCategory
-    #: Having it ends the Rage.
-    ends_on: ConditionKind
-    #: The extension means this runtime executes.
-    extension_cost: ActionCost
-    cap_seconds: int
-    round_seconds: int
-
-    @property
-    def cap_turns(self) -> int:
-        """The subject's turns the longest duration covers."""
-        return self.cap_seconds // self.round_seconds
-
-
-def pending_terms(index: AuthorityIndex) -> Pending:
-    """The seam for :data:`PENDING_CLAUSES`: governing prose under every
-    binding accepted so far, so a reader refuses rather than decide them.
-    Replaced by typed readers when the C17 revision types them."""
-    raise _refuse(
-        RefusalKind.MISSING_AUTHORITY,
-        "Rage's use, armor, early-end, extension and longest-duration rules "
-        "are governing prose under this binding, not typed: "
-        + "; ".join(PENDING_CLAUSES),
-    )
-
-
-@dataclass(frozen=True)
 class Terms:
-    """What Rage is under one binding: the typed C17 facts and the pending
-    clauses, with the digest of the feature record they rest on."""
+    """What Rage is under one binding: its typed C17 facts, with the digest
+    of the feature record they rest on."""
 
     entry_cost: ActionCost
     advantage: tuple[AdvantageFact, ...]
-    pending: Pending
+    uses: FeatureUsesFact
+    ends_early: tuple[EarlyEnd, ...]
+    extension: EffectExtensionFact
+    #: The longest duration, in seconds of attested game time.
+    cap_seconds: int
     authorities: dict[str, str] = field(default_factory=dict)
 
 
@@ -207,46 +186,75 @@ def _facts(index: AuthorityIndex, record: str, component: str) -> list[object]:
     return [f.fact for f in found.facts]
 
 
-def _typed(index: AuthorityIndex) -> tuple[ActionCost, tuple[AdvantageFact, ...]]:
-    """C17's typed Rage facts, or a refusal (C16 types none of them)."""
-    entry = [f for f in _facts(index, *_ENTRY) if isinstance(f, ActionEconomyFact)]
-    lasts = [f for f in _facts(index, *_DURATION) if isinstance(f, EffectLastsFact)]
-    advantage = tuple(
-        f for f in _facts(index, *_ADVANTAGE) if isinstance(f, AdvantageFact)
-    )
-    if len(entry) != 1 or len(lasts) != 1 or not advantage:
-        raise _refuse(
-            RefusalKind.MISSING_AUTHORITY,
-            f"{RAGE}'s entry cost, duration and Strength Advantage are not typed "
-            "under this binding",
-        )
-    duration = lasts[0].duration
-    if (duration.until, duration.turn, duration.turn_of) != (
-        RecurrenceBoundary.END_OF_TURN,
-        TurnWhich.NEXT,
-        TurnOwner.SUBJECT,
-    ) or any(
-        f.state is not AdvantageState.ADVANTAGE
-        or f.roll.actor is not RollActor.SUBJECT
-        or f.roll.ability is not AbilityScore.STRENGTH
-        or f.use_limit is not None
-        for f in advantage
-    ):
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"{RAGE}'s typed duration or Advantage is not the one this runtime "
-            "executes",
-        )
-    return entry[0].cost, advantage
+def _one[F](facts: list[object], family: type[F]) -> F | None:
+    found = [f for f in facts if isinstance(f, family)]
+    return found[0] if len(found) == 1 else None
 
 
 def terms(index: AuthorityIndex) -> Terms:
-    """Rage's terms under *index*, or a typed refusal."""
-    cost, advantage = _typed(index)
+    """Rage's terms under *index* (C17 revision 2), or a typed refusal: C16
+    types none of them, and revision 1 not its uses, early end, extension or
+    longest duration."""
+    entry, duration = _facts(index, *_ENTRY), _facts(index, *_DURATION)
+    cost = _one(entry, ActionEconomyFact)
+    uses = _one(entry, FeatureUsesFact)
+    lasts = _one(duration, EffectLastsFact)
+    early = _one(duration, EffectEndsEarlyFact)
+    extension = _one(duration, EffectExtensionFact)
+    cap = _one(duration, EffectMaximumDurationFact)
+    advantage = tuple(
+        f for f in _facts(index, *_ADVANTAGE) if isinstance(f, AdvantageFact)
+    )
+    if (
+        cost is None
+        or uses is None
+        or lasts is None
+        or early is None
+        or extension is None
+        or cap is None
+        or not advantage
+    ):
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            f"{RAGE}'s entry cost, uses, duration, early end, extension, "
+            "longest duration and Strength Advantage are not all typed under "
+            "this binding",
+        )
+    if (
+        lasts.duration != _NEXT_TURN_END
+        or (extension.on_turn, extension.turn_of, extension.lasts)
+        != (TurnWhich.NEXT, TurnOwner.SUBJECT, _NEXT_TURN_END)
+        or EffectExtensionMeans.BONUS_ACTION not in extension.by_one_of
+        or uses.expended_per_use < 1
+        or cap.span.or_until is not None
+        or any(
+            f.state is not AdvantageState.ADVANTAGE
+            or f.roll.actor is not RollActor.SUBJECT
+            or f.roll.ability is not AbilityScore.STRENGTH
+            or f.use_limit is not None
+            for f in advantage
+        )
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{RAGE}'s typed duration, extension, uses, cap or Advantage is not "
+            "the one this runtime executes",
+        )
+    seconds = _CALENDAR_SECONDS.get(cap.span.unit)
+    if seconds is None:
+        # A round or turn has no length this layer may read.
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            f"{RAGE}'s longest duration is stated in {cap.span.unit.value}s, "
+            "which have no stated length",
+        )
     return Terms(
-        entry_cost=cost,
+        entry_cost=cost.cost,
         advantage=advantage,
-        pending=pending_terms(index),
+        uses=uses,
+        ends_early=early.when,
+        extension=extension,
+        cap_seconds=cap.span.amount * seconds,
         authorities={f"feature:{RAGE}": certify_template(index, RAGE)},
     )
 
@@ -296,25 +304,34 @@ def _armor(
 
 
 def _still_standing(
-    character: TurnCharacter, index: AuthorityIndex, pending: Pending
+    character: TurnCharacter,
+    index: AuthorityIndex,
+    found: Terms,
+    standing: ActiveEffect,
 ) -> None:
-    """Refuse when the standing Rage has ended early by its rules but no
-    operation recorded that end: nothing may read it as active."""
-    armor = _armor(character, index, pending.barring_armor.value)
-    ended = (
-        f"{armor} is worn"
-        if armor is not None
-        else (
-            f"the character has the {pending.ends_on.value} condition"
-            if any(c.condition is pending.ends_on for c in effective(character, index))
-            else None
+    """Refuse when the standing Rage has ended by its typed early end or
+    longest duration but no operation recorded that end: nothing may read it
+    as active."""
+    held = {c.condition for c in effective(character, index)}
+    ended = None
+    for event in found.ends_early:
+        armor = (
+            None
+            if event.dons_armor is None
+            else _armor(character, index, event.dons_armor.value)
         )
-    )
+        if armor is not None:
+            ended = f"{armor} is worn"
+        elif event.has_condition is not None and event.has_condition in held:
+            ended = f"the character has the {event.has_condition.value} condition"
+        if ended is not None:
+            break
+    if ended is None and (standing.elapsed_seconds or 0) >= found.cap_seconds:
+        ended = f"{standing.elapsed_seconds} seconds attested"
     if ended is not None:
         raise _refuse(
             RefusalKind.MISSING_STATE,
-            f"the character's Rage ended early ({ended}), and its end is not "
-            "recorded",
+            f"the character's Rage ended ({ended}), and its end is not recorded",
         )
 
 
@@ -376,9 +393,10 @@ def for_check(
     if not held and standing is None:
         return CheckRage()
     try:
-        _, advantage = _typed(index)
+        found = terms(index)
     except AdjudicationRefusal:
         return None
+    advantage = found.advantage
     if RAGE not in held:
         raise _refuse(
             RefusalKind.MISSING_STATE, "the character records a Rage it never gained"
@@ -386,8 +404,7 @@ def for_check(
     authorities = {f"feature:{f}": certify_template(index, f) for f in sorted(held)}
     if standing is None:
         return CheckRage(features=frozenset(held), authorities=authorities)
-    pending = terms(index).pending
-    _still_standing(character, index, pending)
+    _still_standing(character, index, found, standing)
     if PRIMAL_KNOWLEDGE in held:
         _option_fact(index)
     component = index.component(*_ADVANTAGE)
@@ -411,7 +428,7 @@ def for_check(
 # ---------------------------------------------------------------------------
 
 
-Mode = Literal["enter", "extend"]
+Mode = Literal["enter", "extend", "elapsed"]
 
 
 @dataclass(frozen=True)
@@ -420,10 +437,12 @@ class PreparedRage:
     character: TurnCharacter
     terms: Terms
     certificate: Certificate
-    #: ``extend``: the Rage it extends.
+    #: ``extend``, ``elapsed``: the Rage it extends or times.
     standing: ActiveEffect | None = None
     #: ``enter``: the Rages counter it spends from.
     counter: UsageCounter | None = None
+    #: ``elapsed``: the attested total seconds since the Rage was entered.
+    elapsed: int | None = None
 
 
 def _counter(state: Dnd5eCharacterState, spends: str) -> UsageCounter:
@@ -446,13 +465,18 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
     (:mod:`.economy`)."""
     mode = proposal.rage
     if mode is None:
-        raise _refuse(RefusalKind.INVALID_SELECTION, "rage names enter or extend")
-    if proposal.sunlight or any(
-        getattr(proposal, name) is not None for name in _OTHER_SELECTIONS
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION, "rage names enter, extend or elapsed"
+        )
+    if (
+        proposal.sunlight
+        or any(getattr(proposal, name) is not None for name in _OTHER_SELECTIONS)
+        or (mode == "elapsed") != (proposal.attestation is not None)
     ):
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
-            "rage names only whether the acting character enters or extends it",
+            "rage names only whether the acting character enters or extends "
+            "it, or, for elapsed, the attestation of its time",
         )
     index = character.index
     if index is None:
@@ -465,22 +489,22 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
     if not _holds(index, state, RAGE):
         raise _refuse(RefusalKind.INVALID_SELECTION, "the character has no Rage")
     found = terms(index)
-    if found.entry_cost is not ActionCost.BONUS_ACTION or (
-        found.pending.extension_cost is not ActionCost.BONUS_ACTION
-    ):
+    if found.entry_cost is not ActionCost.BONUS_ACTION:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
-            "Rage's typed costs are not the Bonus Action this runtime spends",
+            "Rage's typed entry cost is not the Bonus Action this runtime spends",
         )
     if state.active_effects is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the character records no effects")
+    standing = active(character)
+    if mode == "elapsed":
+        return _timed(proposal, character, found, certificate, standing)
     blocked = cannot_act(character, ActionCost.BONUS_ACTION)
     if blocked:
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
             f"the character cannot take a Bonus Action ({blocked})",
         )
-    standing = active(character)
     if mode == "enter":
         if standing is not None:
             raise _refuse(
@@ -488,15 +512,15 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
                 "the character's Rage is already active; it is extended on its "
                 "next turn",
             )
-        armor = _armor(character, index, found.pending.barring_armor.value)
+        armor = _armor(character, index, _ENTRY_ARMOR.value)
         if armor is not None:
             raise _refuse(
-                RefusalKind.INVALID_SELECTION,
-                f"the character can't enter Rage while wearing {armor}",
+                RefusalKind.MISSING_AUTHORITY,
+                f"the character wears {armor}: {ENTRY_ARMOR_CLAUSE}",
             )
-        counter = _counter(state, found.pending.spends)
+        counter = _counter(state, found.uses.entitlement_key)
         assert counter.maximum is not None  # noqa: S101 — _counter checked
-        if counter.expended >= counter.maximum:
+        if counter.expended + found.uses.expended_per_use > counter.maximum:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
                 f"the character has no Rage left ({counter.expended} of "
@@ -507,17 +531,49 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
         raise _refuse(
             RefusalKind.INVALID_SELECTION, "the character has no Rage to extend"
         )
-    _still_standing(character, index, found.pending)
-    # Entered in one turn, it covers that turn and the next; each extension
-    # one more turn. Turns are counted whole, so the cap is never passed.
-    covered = (standing.extensions or 0) + 3
-    if covered > found.pending.cap_turns:
+    _still_standing(character, index, found, standing)
+    return PreparedRage(mode, character, found, certificate, standing=standing)
+
+
+def _timed(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    found: Terms,
+    certificate: Certificate,
+    standing: ActiveEffect | None,
+) -> PreparedRage:
+    """Validate the GameMaster's attestation of a standing Rage's total
+    elapsed time: its own instance, never less than what is recorded."""
+    attestation = proposal.attestation
+    assert attestation is not None  # noqa: S101 — prepare checked
+    if attestation.elapsed_seconds is None or attestation.elapsed_hours is not None:
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
-            "the character's Rage has been maintained as long as it can be "
-            f"({found.pending.cap_seconds // 60} minutes)",
+            "a Rage's elapsed time is attested in total seconds since it was "
+            "entered",
         )
-    return PreparedRage(mode, character, found, certificate, standing=standing)
+    if standing is None or standing.instance_id != attestation.instance_id:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"{attestation.instance_id!r} is not the character's standing Rage",
+        )
+    assert character.index is not None  # noqa: S101 — prepare checked
+    _still_standing(character, character.index, found, standing)
+    recorded = standing.elapsed_seconds or 0
+    if attestation.elapsed_seconds < recorded:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"{attestation.elapsed_seconds} seconds contradicts the {recorded} "
+            "already attested for this Rage: its time only moves forward",
+        )
+    return PreparedRage(
+        "elapsed",
+        character,
+        found,
+        certificate,
+        standing=standing,
+        elapsed=attestation.elapsed_seconds,
+    )
 
 
 def _effect(
@@ -534,18 +590,68 @@ def _effect(
     )
 
 
+def _end(holder: TurnCharacter, standing: ActiveEffect) -> SheetEffect:
+    return _effect(
+        holder, "end_effect", json.dumps({"instance_id": standing.instance_id})
+    )
+
+
+def _elapsed(
+    prepared: PreparedRage,
+    standing: ActiveEffect,
+    total: int,
+    provenance: dict[str, object],
+) -> tuple[tuple[SheetEffect, ...], str]:
+    """The attested total recorded on the Rage, or its end at the longest
+    duration. The same total again changes nothing."""
+    character, cap = prepared.character, prepared.terms.cap_seconds
+    recorded = standing.elapsed_seconds or 0
+    effects: tuple[SheetEffect, ...] = ()
+    if total >= cap:
+        result = "ended"
+        effects = (_end(character, standing),)
+    elif total == recorded:
+        result = "unchanged"
+    else:
+        result = "recorded"
+        timed = standing.model_copy(update={"elapsed_seconds": total})
+        effects = (
+            _end(character, standing),
+            _effect(character, "apply_effect", timed.model_dump_json()),
+        )
+    provenance |= {
+        "effect": standing.instance_id,
+        "elapsed_seconds_before": recorded,
+        "elapsed_seconds": total,
+        "longest_seconds": cap,
+        "result": result,
+    }
+    return effects, json.dumps(provenance, sort_keys=True)
+
+
 def resolve(
     prepared: PreparedRage,
     coordination: TurnCoordination | None,
     *,
     instance_id: str | None = None,
 ) -> tuple[tuple[SheetEffect, ...], str]:
-    """The effects of a prepared ``rage`` and its provenance. The Rage lasts
-    until the end of the character's next turn after the active one, whose
-    instance it records. Only the preflight's view (an *instance_id* given)
-    is computed without the turn."""
+    """The effects of a prepared ``rage`` and its provenance. Entered or
+    extended, the Rage lasts until the end of the character's next turn after
+    the active one, whose instance it records; only the preflight's view (an
+    *instance_id* given) is computed without the turn. An elapsed-time
+    attestation needs no turn."""
     character = prepared.character
     me = _ref(character)
+    standing = prepared.standing
+    provenance: dict[str, object] = {
+        "operation": Operation.RAGE.value,
+        "rage": prepared.mode,
+        "certificate": prepared.certificate.as_json(),
+        "authorities": prepared.terms.authorities,
+    }
+    if prepared.mode == "elapsed":
+        assert standing is not None and prepared.elapsed is not None  # noqa: S101
+        return _elapsed(prepared, standing, prepared.elapsed, provenance)
     turn = coordination.active if coordination is not None else None
     instance = turn.instance if turn is not None and turn.subject == me else None
     if instance is None and (coordination is not None or instance_id is None):
@@ -553,45 +659,36 @@ def resolve(
             RefusalKind.INVALID_SELECTION,
             "Rage is entered or extended on the character's own turn",
         )
-    standing = prepared.standing
-    extensions = None if standing is None else (standing.extensions or 0) + 1
-    effect = ActiveEffect(
-        instance_id=(
-            standing.instance_id
-            if standing is not None
-            else instance_id if instance_id is not None else new_id()
-        ),
-        source=GrantSource(record_key=RAGE, component_key="rage"),
-        concentration=False,
-        caster=me,
-        ends=EffectEnd(
-            kind="special",  # type: ignore[arg-type]
-            turn=TurnBoundEnd(boundary="end", of=me, created_in_turn=instance),
-        ),
-        extensions=extensions,
+    ends = EffectEnd(
+        kind="special",  # type: ignore[arg-type]
+        turn=TurnBoundEnd(boundary="end", of=me, created_in_turn=instance),
+    )
+    effect = (
+        standing.model_copy(update={"ends": ends})
+        if standing is not None
+        else ActiveEffect(
+            instance_id=instance_id if instance_id is not None else new_id(),
+            source=GrantSource(record_key=RAGE, component_key="rage"),
+            concentration=False,
+            caster=me,
+            ends=ends,
+            elapsed_seconds=0,
+        )
     )
     effects: list[SheetEffect] = []
-    provenance: dict[str, object] = {
-        "operation": Operation.RAGE.value,
-        "rage": prepared.mode,
-        "certificate": prepared.certificate.as_json(),
-        "authorities": prepared.terms.authorities,
+    provenance |= {
         "effect": effect.instance_id,
         "lasts_until_end_of_turn_after": instance,
+        "elapsed_seconds": effect.elapsed_seconds,
     }
     if standing is not None:
-        effects.append(
-            _effect(
-                character,
-                "end_effect",
-                json.dumps({"instance_id": standing.instance_id}),
-            )
-        )
-        provenance["extensions"] = extensions
+        effects.append(_end(character, standing))
     effects.append(_effect(character, "apply_effect", effect.model_dump_json()))
     counter = prepared.counter
     if counter is not None:
-        spent = counter.model_copy(update={"expended": counter.expended + 1})
+        spent = counter.model_copy(
+            update={"expended": counter.expended + prepared.terms.uses.expended_per_use}
+        )
         effects.append(
             SheetEffect(
                 target="usage_counter",

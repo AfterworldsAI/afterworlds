@@ -395,7 +395,10 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
     if operation in _OPERATION_LABELS:
         return _OPERATION_LABELS[operation]
     if operation == Operation.RAGE.value:
-        return "Rages" if provenance.get("rage") == "enter" else "Keeps raging"
+        mode = provenance.get("rage")
+        if mode == "elapsed":
+            return "Rage ends" if provenance.get("result") == "ended" else "Raging"
+        return "Rages" if mode == "enter" else "Keeps raging"
     if operation == Operation.WEAPON_ATTACK.value:
         return f"{_title(provenance.get('weapon', 'weapon'))} attack"
     if operation in (

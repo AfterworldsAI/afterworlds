@@ -4,10 +4,16 @@ The orchestrator runs the real adjudication pass (provider stubbed) for a
 Barbarian 3 whose turn the GameMaster began outside initiative. The Turn
 enters Rage and makes an Intimidation check as a Strength check; it is
 delivered, and the persisted sheet and coordination show the Rage, the spent
-use and the Bonus Action. Isolated like ``tests/pipeline/rpg/test_rage.py``:
-C17's typed facts injected in memory and the pending clauses patched. This
-rig wires no action-resolution sequence, so the GameMaster's proposed ability
-stands; the player's choice through a sequence is proved in that module.
+use and the Bonus Action. Then one Rage instance spans exploration, combat
+and exploration again under the GameMaster's elapsed-time attestations
+(Owner ruling A), each Turn reloading the sheet from the store.
+
+Runtime proof, not package recording: like ``tests/pipeline/rpg/test_rage.py``
+the C17 revision 2 candidate's facts are injected into the C16 index in
+memory. Encounter start and end are seeded coordination events, as the other
+delivered encounter tests do. This rig wires no action-resolution sequence,
+so the GameMaster's proposed ability stands; the player's choice through a
+sequence is proved in that module.
 """
 
 from __future__ import annotations
@@ -20,17 +26,22 @@ from uuid import uuid4
 import pytest
 
 from afterworlds.ingestion.mechanical.representation import Skill
-from afterworlds.models.dnd5e_state import HitPoints, SubjectReference
+from afterworlds.models.dnd5e_state import (
+    HitPoints,
+    InitiativeEntry,
+    SubjectReference,
+)
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg import advancement, rage, sheet_legality
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state import store as state_store
+from afterworlds.services.dnd5e_state.turn import TurnCharacter
 from tests.pipeline.orchestrator import test_spatial_turn as spatial_rig
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig
 from tests.pipeline.rpg.test_adjudication_service import _FakeProvider
-from tests.pipeline.rpg.test_rage import PENDING, RAGE, _check, _rage, c17_index
+from tests.pipeline.rpg.test_rage import RAGE, _check, _rage, c17_index
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import real_index
 
@@ -93,7 +104,6 @@ def _integrated() -> Any:
 def test_rage_and_a_strength_option_check_on_a_delivered_turn(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(rage, "pending_terms", lambda _index: PENDING)
     state = _integrated()
     assert state.classes is not None
     assert [(c.level, c.subclass_record_key) for c in state.classes] == [
@@ -160,3 +170,195 @@ def test_rage_and_a_strength_option_check_on_a_delivered_turn(
     assert [u.key for u in document.uses if u.subject == me] == [
         "play.actions/one_bonus_action"
     ]
+
+
+# ---------------------------------------------------------------------------
+# One Rage across exploration and combat, timed by the GameMaster
+# ---------------------------------------------------------------------------
+
+GOBLIN = SubjectReference(kind="creature", subject_id=uuid4())
+
+
+def _edge(operation: str, who: SubjectReference) -> dict[str, Any]:
+    return {
+        "check_label": "Turn",
+        "subsystem_tag": "turn",
+        "visibility": "shown",
+        "operation": operation,
+        "subject": {"kind": who.kind, "subject_id": str(who.subject_id)},
+    }
+
+
+def _json(proposal: Any) -> dict[str, Any]:
+    return dict(proposal.model_dump(mode="json", exclude_none=True))
+
+
+class _Spanning:
+    """A Barbarian 3's story whose every Turn reloads the sheet from the
+    store, as production's resolver does."""
+
+    def __init__(self, session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        barbarian = srd_character(_integrated(), index=c17_index())
+        monkeypatch.setattr(spatial_rig, "srd_character", lambda: barbarian)
+        self.factory = session_factory
+        self.adjudication = _Pass(session_factory, [])
+        self.rig = _make_rig(session_factory, adjudication=self.adjudication)
+        self.me = SubjectReference(kind="character", subject_id=self.rig.sheet.sheet_id)
+        session_state, _ = self.rig.orch._rpg_session_sheet_resolver(  # type: ignore[misc]
+            self.rig.story_id
+        )
+
+        def reload(_story: Any) -> Any:
+            with session_factory() as s:
+                stored = state_store.get_character(s, self.rig.sheet.sheet_id)
+            assert stored is not None
+            return session_state, TurnCharacter(stored, (), (), c17_index())
+
+        self.rig.orch._rpg_session_sheet_resolver = reload
+
+    def turn(self, *proposals: dict[str, Any]) -> Any:
+        self.adjudication.rolls = list(proposals)
+        result = self.rig.turn("The fury holds.")
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        return result.rpg_adjudication_result
+
+    def refused(self, *proposals: dict[str, Any]) -> str:
+        """A Turn whose proposal is refused: it fails closed, applying
+        nothing. Its error summary."""
+        self.adjudication.rolls = list(proposals)
+        result = self.rig.turn("Again.")
+        assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+        return str(result.pipeline_error_summary)
+
+    def stored(self) -> Any:
+        with self.factory() as s:
+            stored = state_store.get_character(s, self.rig.sheet.sheet_id)
+        assert stored is not None
+        return stored.state
+
+    def rage(self) -> Any:
+        found = [
+            e for e in self.stored().active_effects or () if e.source.record_key == RAGE
+        ]
+        return found[0] if found else None
+
+    def expended(self) -> int:
+        [counter] = [
+            c
+            for c in self.stored().usage_counters or ()
+            if c.entitlement_key == "rages"
+        ]
+        return int(counter.expended)
+
+    def coordinate(self, *steps: tuple[str, SubjectReference | None]) -> None:
+        """Seed encounter events and edges, as the encounter tests do."""
+        with self.factory() as s:
+            read = coordination.read(s, self.rig.story_id)
+            doc, events = read.document, []
+            for kind, who in steps:
+                if kind == "start_encounter":
+                    doc, event = coordination.start_encounter(
+                        doc,
+                        (
+                            InitiativeEntry(subject=self.me, total=15),
+                            InitiativeEntry(subject=GOBLIN, total=9),
+                        ),
+                        encounter_id=uuid4(),
+                    )
+                elif kind == "end_encounter":
+                    doc, event = coordination.end_encounter(doc)
+                else:
+                    assert who is not None
+                    doc, event = coordination.apply_edge(
+                        doc, kind, who, begun_this_turn=False
+                    )
+                events.append(event)
+            coordination.commit(s, read, doc, tuple(events), turn_id=uuid4(), now="t")
+            s.commit()
+
+    def encounter(self) -> Any:
+        with self.factory() as s:
+            return coordination.read(s, self.rig.story_id).document.encounter
+
+
+def test_one_rage_spans_exploration_and_combat_and_ends_at_600_seconds(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    story = _Spanning(session_factory, monkeypatch)
+    me = story.me
+    before = story.expended()
+    try:
+        # Exploration: the GameMaster begins the character's turn; it rages.
+        story.turn(_edge("begin_turn", me), _json(_rage()))
+        entered = story.rage()
+        assert entered is not None and entered.elapsed_seconds == 0
+        rage_id = entered.instance_id
+        assert story.expended() == before + 1
+        # Two minutes of searching pass; its turn ends with the Rage standing.
+        story.turn(_json(_rage(seconds=120, instance=rage_id)), _edge("end_turn", me))
+        assert (story.rage().instance_id, story.rage().elapsed_seconds) == (
+            rage_id,
+            120,
+        )
+        # The player says to keep raging on its next turn; more time passes.
+        story.turn(
+            _edge("begin_turn", me),
+            _json(_rage("extend")),
+            _json(_rage(seconds=200, instance=rage_id)),
+            _edge("end_turn", me),
+        )
+        assert story.rage().elapsed_seconds == 200
+        # Combat starts: the same Rage, its time and its spent use carried in.
+        story.coordinate(("start_encounter", None))
+        assert story.encounter() is not None
+        assert story.rage().instance_id == rage_id
+        adj = story.turn(
+            _edge("begin_turn", me),
+            _json(_rage("extend")),
+            _json(_check("athletics", "strength")),
+        )
+        _, extended, check = adj.proposals
+        assert [u.key for u in extended.turn_uses] == ["play.actions/one_bonus_action"]
+        provenance = json.loads(check.modifiers_json)
+        assert f"{RAGE}/strength_advantage" in provenance["advantage_sources"]
+        # The GameMaster attests the fight's time; no round is counted.
+        story.turn(_json(_rage(seconds=260, instance=rage_id)), _edge("end_turn", me))
+        # The goblin's turn, then combat ends: the Rage leaves with it.
+        story.coordinate(("begin", GOBLIN), ("end", GOBLIN), ("end_encounter", None))
+        assert story.encounter() is None
+        assert (story.rage().instance_id, story.rage().elapsed_seconds) == (
+            rage_id,
+            260,
+        )
+        # Exploration again: kept going on the player's word.
+        story.turn(
+            _edge("begin_turn", me),
+            _json(_rage("extend")),
+            _json(_rage(seconds=599, instance=rage_id)),
+        )
+        assert story.rage().elapsed_seconds == 599  # 599: still raging
+        # Retries charge nothing twice: the same total, a second entry.
+        story.turn(_json(_rage(seconds=599, instance=rage_id)))
+        # A second entry: refused (here first by the turn's spent Bonus
+        # Action; the standing Rage refuses it too, test_rage.py).
+        assert "one_bonus_action was already used" in story.refused(_json(_rage()))
+        assert "only moves forward" in story.refused(
+            _json(_rage(seconds=500, instance=rage_id))
+        )
+        assert story.rage().elapsed_seconds == 599
+        assert story.expended() == before + 1
+        # 600: code ends it.
+        adj = story.turn(_json(_rage(seconds=600, instance=rage_id)))
+        [ended] = adj.proposals
+        assert json.loads(ended.modifiers_json)["result"] == "ended"
+        assert story.rage() is None
+        assert story.expended() == before + 1
+        # An attestation for the ended instance is stale.
+        assert "not the character's standing Rage" in story.refused(
+            _json(_rage(seconds=700, instance=rage_id))
+        )
+        assert story.rage() is None
+    finally:
+        story.rig.orch.close()

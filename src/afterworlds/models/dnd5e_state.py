@@ -665,11 +665,11 @@ class ActiveEffect(_Model):
     #: A curse entry (``glossary.curses``); it persists through death.
     curse: bool = False
     ends: EffectEnd | None = None
-    #: How many times its duration was extended (Rage, CRD Issue 15d): each
-    #: extension is taken on the holder's next turn, so the count measures the
-    #: turns it has been maintained toward a longest duration. ``None``: never
-    #: extended, or not an extendable effect.
-    extensions: int | None = Field(default=None, ge=1)
+    #: The game time since it began, in seconds, as the GameMaster last
+    #: attested it for this instance (Rage, CRD Issue 15d, Owner ruling A of
+    #: #231): carried across exploration, combat and reload, never derived
+    #: from rounds or chat turns. ``None``: not a time-capped effect.
+    elapsed_seconds: int | None = Field(default=None, ge=0)
 
 
 class UsageCounter(_Model):

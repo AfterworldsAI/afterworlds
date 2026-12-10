@@ -1,17 +1,20 @@
 """CRD Issue 15d (#231) — Rage and Primal Knowledge in an ordinary turn.
 
-Isolated: the certified C16 binding types none of Rage, so the C17 facts
-(entry cost, duration, Strength Advantage, the Primal Knowledge option) are
-injected into a copy of its index, and the clauses C17 still leaves as prose
-come through the patched :func:`rage.pending_terms` seam. Under the real
-binding every Rage operation refuses before any effect.
+Runtime proof, not package recording. The certified C16 binding types none
+of Rage and C17 is not recorded, so the nine facts of the C17 revision 2 raw
+candidate (``review-15d-m1/candidate-c17/c17.json``, pinned by SHA-256) are
+rebuilt with :func:`fact_from_payload` and injected into a copy of the C16
+index. Under the real binding every Rage operation refuses before any effect.
 """
 
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
+from collections import defaultdict
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -21,23 +24,15 @@ import pytest
 from afterworlds.ingestion.mechanical.models import ComponentHandling
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
-    ActionCost,
-    ActionEconomyFact,
-    AdvantageFact,
-    AdvantageState,
-    ArmorCategory,
-    CheckAbilityOptionFact,
-    ComponentReference,
     ConditionKind,
-    EffectLastsFact,
-    RecurrenceBoundary,
-    RollActor,
-    RollContext,
-    RollSpec,
+    EarlyEnd,
+    EffectEndsEarlyFact,
+    EffectMaximumDurationFact,
+    ElapsedSpan,
+    MechanicalFact,
     Skill,
-    TurnBoundary,
-    TurnOwner,
-    TurnWhich,
+    TimeUnit,
+    fact_from_payload,
 )
 from afterworlds.models.dnd5e_state import (
     ActiveEffect,
@@ -50,7 +45,7 @@ from afterworlds.models.dnd5e_state import (
     TurnCoordination,
 )
 from afterworlds.models.enums import ConditionVisibility, RollVisibility
-from afterworlds.models.rpg import DiceResult, RollProposal
+from afterworlds.models.rpg import DiceResult, LifecycleAttestation, RollProposal
 from afterworlds.pipeline.rpg import checks, mastery, rage
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter, public_label
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
@@ -62,63 +57,33 @@ from tests.rpg_characters import item, srd_character
 from tests.services.dnd5e_state.builders import legal_character, real_index
 
 RAGE, PK = rage.RAGE, rage.PRIMAL_KNOWLEDGE
-PENDING = rage.Pending(
-    spends="rages",
-    barring_armor=ArmorCategory.HEAVY,
-    ends_on=ConditionKind.INCAPACITATED,
-    extension_cost=ActionCost.BONUS_ACTION,
-    cap_seconds=600,
-    round_seconds=6,
+C17 = Path(__file__).parents[3] / "review-15d-m1" / "candidate-c17" / "c17.json"
+#: Candidate revision 2 (supersedes ``61ccf10d…``).
+C17_SHA256 = "0802ad76d421356f1e988ce8cab67d1107c344d2c61f7db2ca18bbcd8f593bfd"  # pragma: allowlist secret  # noqa: E501
+#: Revision 1's facts only: entry cost, duration, Advantage, the option.
+REVISION_1 = frozenset(
+    {"action_economy", "effect_lasts", "advantage", "check_ability_option"}
 )
 
 
-def _advantage(context: RollContext) -> AdvantageFact:
-    return AdvantageFact(
-        state=AdvantageState.ADVANTAGE,
-        roll=RollSpec(
-            actor=RollActor.SUBJECT, context=context, ability=AbilityScore.STRENGTH
-        ),
-    )
-
-
-#: C17's five typed facts (review-15d-m1/candidate-c17), by component.
-C17_FACTS: dict[tuple[str, str], tuple[object, ...]] = {
-    (RAGE, "rage"): (ActionEconomyFact(cost=ActionCost.BONUS_ACTION),),
-    (RAGE, "strength_advantage"): (
-        _advantage(RollContext.ABILITY_CHECK),
-        _advantage(RollContext.SAVING_THROW),
-    ),
-    (RAGE, "duration"): (
-        EffectLastsFact(
-            duration=TurnBoundary(
-                until=RecurrenceBoundary.END_OF_TURN,
-                turn=TurnWhich.NEXT,
-                turn_of=TurnOwner.SUBJECT,
-            )
-        ),
-    ),
-    (PK, "primal_knowledge"): (
-        CheckAbilityOptionFact(
-            ability=AbilityScore.STRENGTH,
-            skills=(
-                Skill.ACROBATICS,
-                Skill.INTIMIDATION,
-                Skill.PERCEPTION,
-                Skill.STEALTH,
-                Skill.SURVIVAL,
-            ),
-            while_active=ComponentReference(record_key=RAGE, component_key="rage"),
-        ),
-    ),
-}
-
-
 @lru_cache(maxsize=1)
-def c17_index() -> AuthorityIndex:
-    """The C16 index with C17's Rage facts added in memory."""
+def c17_facts() -> dict[tuple[str, str], tuple[MechanicalFact, ...]]:
+    """The candidate's facts by component, exactly as the file states them."""
+    raw = C17.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == C17_SHA256
+    out: dict[tuple[str, str], list[MechanicalFact]] = defaultdict(list)
+    for row in json.loads(raw)["facts"]:
+        fact = fact_from_payload(row["fact"])
+        out[(row["record_key"], row["component_key"])].append(fact)
+    return {k: tuple(v) for k, v in out.items()}
+
+
+def _with_facts(
+    facts: dict[tuple[str, str], tuple[MechanicalFact, ...]],
+) -> AuthorityIndex:
     index = real_index()
     records = dict(index.records)
-    for (record_key, component), facts in C17_FACTS.items():
+    for (record_key, component), added in facts.items():
         record = records[record_key]
         records[record_key] = dataclasses.replace(
             record,
@@ -130,8 +95,8 @@ def c17_index() -> AuthorityIndex:
                         facts=(
                             *c.facts,
                             *(
-                                EffectiveFact(fact_key=f"c17:{component}:{i}", fact=f)  # type: ignore[arg-type]
-                                for i, f in enumerate(facts)
+                                EffectiveFact(fact_key=f"c17:{component}:{i}", fact=f)
+                                for i, f in enumerate(added)
                             ),
                         ),
                     )
@@ -144,10 +109,23 @@ def c17_index() -> AuthorityIndex:
     return dataclasses.replace(index, records=records)
 
 
-@pytest.fixture
-def typed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The pending clauses, as the C17 revision is asked to type them."""
-    monkeypatch.setattr(rage, "pending_terms", lambda _index: PENDING)
+@lru_cache(maxsize=1)
+def c17_index() -> AuthorityIndex:
+    """The C16 index with C17 revision 2's Rage facts added in memory."""
+    return _with_facts(c17_facts())
+
+
+@lru_cache(maxsize=1)
+def revision_1_index() -> AuthorityIndex:
+    """The C16 index with only revision 1's facts: no uses, early end,
+    extension or longest duration."""
+    return _with_facts(
+        {
+            key: kept
+            for key, facts in c17_facts().items()
+            if (kept := tuple(f for f in facts if f.FAMILY.value in REVISION_1))
+        }
+    )
 
 
 def _me(character: TurnCharacter) -> SubjectReference:
@@ -155,7 +133,7 @@ def _me(character: TurnCharacter) -> SubjectReference:
 
 
 def _rage_effect(
-    character: TurnCharacter, created: int | None = 1, extensions: int | None = None
+    character: TurnCharacter, created: int | None = 1, elapsed: int | None = 0
 ) -> ActiveEffect:
     me = _me(character)
     return ActiveEffect(
@@ -167,7 +145,7 @@ def _rage_effect(
             kind="special",  # type: ignore[arg-type]
             turn=TurnBoundEnd(boundary="end", of=me, created_in_turn=created),
         ),
-        extensions=extensions,
+        elapsed_seconds=elapsed,
     )
 
 
@@ -184,7 +162,7 @@ def _barbarian(
     index: AuthorityIndex | None = None,
     raging: bool = False,
     created: int | None = 1,
-    extensions: int | None = None,
+    elapsed: int | None = 0,
     expended: int = 0,
     items: tuple[Any, ...] = (),
     conditions: tuple[ConditionInstance, ...] = (),
@@ -212,18 +190,27 @@ def _barbarian(
     if raging:
         character = _with_state(
             character,
-            active_effects=(_rage_effect(character, created, extensions),),
+            active_effects=(_rage_effect(character, created, elapsed),),
         )
     return character
 
 
-def _rage(mode: str = "enter") -> RollProposal:
+def _rage(
+    mode: str = "enter", seconds: int | None = None, instance: str = "rage-1"
+) -> RollProposal:
+    """A ``rage``; with *seconds*, the GameMaster's ``elapsed`` attestation
+    of that total for the Rage *instance*."""
     return RollProposal(
         check_label="Rage",
         subsystem_tag="rage",
         visibility=RollVisibility.SHOWN,
         operation="rage",
-        rage=mode,  # type: ignore[arg-type]
+        rage="elapsed" if seconds is not None else mode,  # type: ignore[arg-type]
+        attestation=(
+            None
+            if seconds is None
+            else LifecycleAttestation(instance_id=instance, elapsed_seconds=seconds)
+        ),
     )
 
 
@@ -293,7 +280,22 @@ def _rages(character: TurnCharacter) -> Any:
 # ---------------------------------------------------------------------------
 
 
-def test_entering_spends_a_use_and_records_a_turn_bounded_rage(typed: None) -> None:
+def test_the_candidate_is_revision_2_with_all_nine_facts() -> None:
+    facts = c17_facts()
+    assert sum(len(v) for v in facts.values()) == 9
+    assert {f.FAMILY.value for f in facts[(RAGE, "duration")]} == {
+        "effect_lasts",
+        "effect_ends_early",
+        "effect_extension",
+        "effect_maximum_duration",
+    }
+    found = rage.terms(c17_index())
+    assert found.cap_seconds == 600
+    assert found.uses.entitlement_key == "rages"
+    assert found.uses.expended_per_use == 1
+
+
+def test_entering_spends_a_use_and_records_a_turn_bounded_rage() -> None:
     barbarian = _barbarian(expended=1)
     record = _resolve(barbarian, _rage(), _coordination(barbarian, 4))
     assert record.raw_rolls == () and record.outcome == "undetermined"
@@ -303,7 +305,7 @@ def test_entering_spends_a_use_and_records_a_turn_bounded_rage(typed: None) -> N
     assert effect.ends.turn.boundary == "end"
     assert effect.ends.turn.of == _me(barbarian)
     assert effect.ends.turn.created_in_turn == 4
-    assert effect.extensions is None
+    assert effect.elapsed_seconds == 0
     assert (_rages(after).expended, _rages(after).maximum) == (2, 3)
     provenance = json.loads(record.modifiers_json)
     assert provenance["operation"] == "rage" and provenance["rage"] == "enter"
@@ -318,10 +320,8 @@ def test_entering_spends_a_use_and_records_a_turn_bounded_rage(typed: None) -> N
     assert public_label(record) == "Rages"
 
 
-def test_the_rage_lapses_at_the_end_of_the_next_turn_unless_extended(
-    typed: None,
-) -> None:
-    barbarian = _barbarian(raging=True, created=4)
+def test_the_rage_lapses_at_the_end_of_the_next_turn_unless_extended() -> None:
+    barbarian = _barbarian(raging=True, created=4, elapsed=90)
     me = _me(barbarian)
     # The end of the turn it began in leaves it standing.
     assert mastery.expiring(barbarian, "end", me, 4) == []
@@ -333,21 +333,200 @@ def test_the_rage_lapses_at_the_end_of_the_next_turn_unless_extended(
     record = _resolve(barbarian, _rage("extend"), _coordination(barbarian, 6))
     extended = _applied(barbarian, record)
     effect = _standing(extended)
-    assert effect.instance_id == "rage-1" and effect.extensions == 1
+    # The same instance, its attested time kept.
+    assert effect.instance_id == "rage-1" and effect.elapsed_seconds == 90
     assert mastery.expiring(extended, "end", me, 6) == []
     assert len(mastery.expiring(extended, "end", me, 8)) == 1
     assert _rages(extended).expended == 0  # extending spends no use
-    assert json.loads(record.modifiers_json)["extensions"] == 1
+    assert json.loads(record.modifiers_json)["elapsed_seconds"] == 90
 
 
-def test_extension_stops_at_the_ten_minute_cap(typed: None) -> None:
-    # 10 minutes is 100 of its turns: entry covers 2, each extension 1 more.
-    last = _barbarian(raging=True, created=1, extensions=97)
-    record = _resolve(last, _rage("extend"), _coordination(last, 3))
-    assert json.loads(record.modifiers_json)["extensions"] == 98
-    capped = _barbarian(raging=True, created=1, extensions=98)
-    refusal = _refused(RefusalKind.INVALID_SELECTION, capped, _rage("extend"))
-    assert "10 minutes" in refusal.detail
+def test_extensions_are_not_counted_toward_the_cap() -> None:
+    """No turn count stands for time: a Rage extended over many turns with
+    no time attested is still extended (the guessed 100-turn cutoff is gone)."""
+    long = _barbarian(raging=True, created=500, elapsed=0)
+    record = _resolve(long, _rage("extend"), _coordination(long, 502))
+    assert _standing(_applied(long, record)).elapsed_seconds == 0
+
+
+def _attest(character: TurnCharacter, seconds: int, **kw: Any) -> Any:
+    """An attestation with no turn active: time passes outside turns."""
+    return _resolve(character, _rage(seconds=seconds, **kw), TurnCoordination())
+
+
+def test_attested_time_accumulates_and_ends_the_rage_at_600_seconds() -> None:
+    barbarian = _barbarian(raging=True, elapsed=0)
+    record = _attest(barbarian, 599)
+    provenance = json.loads(record.modifiers_json)
+    assert provenance["result"] == "recorded"
+    assert (provenance["elapsed_seconds_before"], provenance["elapsed_seconds"]) == (
+        0,
+        599,
+    )
+    assert provenance["longest_seconds"] == 600
+    at_599 = _applied(barbarian, record)
+    assert _standing(at_599).elapsed_seconds == 599
+    assert public_label(record) == "Raging"
+    # Still raging at 599: a Strength check has Rage's Advantage.
+    dice = _Deciding(None, 3, 11)
+    check = _resolve(at_599, _check("athletics", "strength"), dice=dice)
+    assert dice.rolled == ["2d20kh1"]
+    assert (
+        f"{RAGE}/strength_advantage"
+        in json.loads(check.modifiers_json)["advantage_sources"]
+    )
+    ended = _attest(at_599, 600)
+    assert json.loads(ended.modifiers_json)["result"] == "ended"
+    assert public_label(ended) == "Rage ends"
+    after = _applied(at_599, ended)
+    assert rage.active(after) is None
+    assert _rages(after).expended == _rages(barbarian).expended
+    # Not raging at 600: the same check rolls once, without Advantage.
+    dice = _Deciding(None, 3, 11)
+    _resolve(after, _check("athletics", "strength"), dice=dice)
+    assert dice.rolled == ["1d20"]
+
+
+def test_a_total_past_the_cap_ends_it_at_once() -> None:
+    record = _attest(_barbarian(raging=True, elapsed=120), 3600)
+    assert json.loads(record.modifiers_json)["result"] == "ended"
+    [ended] = record.sheet_effects
+    assert ended.operation == "end_effect"
+
+
+def test_a_repeated_total_changes_nothing() -> None:
+    barbarian = _barbarian(raging=True, elapsed=240)
+    record = _attest(barbarian, 240)
+    assert record.sheet_effects == ()
+    assert json.loads(record.modifiers_json)["result"] == "unchanged"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "proposal", "detail"),
+    [
+        pytest.param(
+            {"raging": True, "elapsed": 300},
+            _rage(seconds=299),
+            "only moves forward",
+            id="lower-total",
+        ),
+        pytest.param(
+            {"raging": True},
+            _rage(seconds=60, instance="rage-0"),
+            "not the character's standing Rage",
+            id="earlier-instance",
+        ),
+        pytest.param(
+            {}, _rage(seconds=60), "not the character's standing Rage", id="ended"
+        ),
+        pytest.param(
+            {"raging": True},
+            _rage().model_copy(
+                update={
+                    "rage": "elapsed",
+                    "attestation": LifecycleAttestation(
+                        instance_id="rage-1", elapsed_hours=1
+                    ),
+                }
+            ),
+            "total seconds",
+            id="hours",
+        ),
+        pytest.param(
+            {"raging": True},
+            _rage("extend").model_copy(
+                update={
+                    "attestation": LifecycleAttestation(
+                        instance_id="rage-1", elapsed_seconds=60
+                    )
+                }
+            ),
+            "attestation of its time",
+            id="extend-with-time",
+        ),
+        pytest.param(
+            {"raging": True},
+            _rage().model_copy(update={"rage": "elapsed"}),
+            "attestation of its time",
+            id="elapsed-without-time",
+        ),
+    ],
+)
+def test_stale_contradictory_or_malformed_time_is_refused(
+    kwargs: dict[str, Any], proposal: RollProposal, detail: str
+) -> None:
+    dice = MagicMock()
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _resolve(_barbarian(**kwargs), proposal, TurnCoordination(), dice)
+    dice.roll.assert_not_called()
+    assert caught.value.kind is RefusalKind.INVALID_SELECTION
+    assert detail in caught.value.detail
+
+
+def test_a_restarted_rage_is_a_new_instance_with_its_own_time() -> None:
+    """The time of an ended Rage never carries into the next one, and an
+    attestation for the old instance is refused."""
+    raging = _barbarian(raging=True)
+    ended = _applied(raging, _attest(raging, 600))
+    record = _resolve(ended, _rage(), _coordination(ended, 9))
+    again = _applied(ended, record)
+    fresh = _standing(again)
+    assert fresh.instance_id != "rage-1" and fresh.elapsed_seconds == 0
+    _refused(RefusalKind.INVALID_SELECTION, again, _rage(seconds=700))
+    later = _attest(again, 30, instance=fresh.instance_id)
+    assert _standing(_applied(again, later)).elapsed_seconds == 30
+
+
+def test_the_scene_names_the_rage_and_its_attested_time() -> None:
+    from afterworlds.pipeline.rpg import scene
+
+    rendered = scene._subject(_barbarian(raging=True, elapsed=200), True)
+    assert rendered["rage"] == [{"instance_id": "rage-1", "elapsed_seconds": 200}]
+    assert "rage" not in scene._subject(_barbarian(), True)
+
+
+def test_a_raging_character_rolls_initiative_unaffected() -> None:
+    """Entering combat: Initiative is a Dexterity check, which Rage neither
+    blocks nor gives Advantage, and it changes nothing about the Rage."""
+    barbarian = _barbarian(raging=True, elapsed=200)
+    dice = _Deciding(None, 12)
+    proposal = RollProposal(
+        check_label="Initiative",
+        subsystem_tag="check",
+        visibility=RollVisibility.SHOWN,
+        operation="initiative",
+    )
+    record = _resolve(barbarian, proposal, dice=dice)
+    assert dice.rolled == ["1d20"]
+    assert f"{RAGE}/strength_advantage" not in json.loads(record.modifiers_json).get(
+        "advantage_sources", []
+    )
+    assert not any(e.target == "rage" for e in record.sheet_effects)
+
+
+def test_a_recorded_total_at_the_cap_is_not_read_as_raging() -> None:
+    corrupt = _barbarian(raging=True, elapsed=600)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _resolve(corrupt, _check("athletics", "strength"))
+    assert caught.value.kind is RefusalKind.MISSING_STATE
+
+
+def test_a_cap_in_rounds_is_refused_not_converted() -> None:
+    facts = dict(c17_facts())
+    facts[(RAGE, "duration")] = tuple(
+        (
+            EffectMaximumDurationFact(
+                span=ElapsedSpan(amount=100, unit=TimeUnit.ROUND, or_until=None)
+            )
+            if isinstance(f, EffectMaximumDurationFact)
+            else f
+        )
+        for f in facts[(RAGE, "duration")]
+    )
+    with pytest.raises(AdjudicationRefusal) as caught:
+        rage.terms(_with_facts(facts))
+    assert caught.value.kind is RefusalKind.MISSING_AUTHORITY
+    assert "rounds" in caught.value.detail
 
 
 def _incapacitated() -> ConditionInstance:
@@ -366,7 +545,14 @@ PLATE = dataclasses.replace(item("equipment.armor.plate_armor"), equipped=True)
     [
         ({"raging": True}, "enter", RefusalKind.INVALID_SELECTION, "already active"),
         ({"expended": 3}, "enter", RefusalKind.INVALID_SELECTION, "no Rage left"),
-        ({"items": (PLATE,)}, "enter", RefusalKind.INVALID_SELECTION, "plate"),
+        # The Heavy armor entry clause is prose in C17 (C18 pending): refused
+        # as missing authority, never decided.
+        (
+            {"items": (PLATE,)},
+            "enter",
+            RefusalKind.MISSING_AUTHORITY,
+            "classes.md:236",
+        ),
         (
             {"conditions": (_incapacitated(),)},
             "enter",
@@ -378,32 +564,74 @@ PLATE = dataclasses.replace(item("equipment.armor.plate_armor"), equipped=True)
             {"raging": True, "items": (PLATE,)},
             "extend",
             RefusalKind.MISSING_STATE,
-            "ended early",
+            "plate_armor is worn",
+        ),
+        (
+            {"raging": True, "conditions": (_incapacitated(),)},
+            "extend",
+            RefusalKind.INVALID_SELECTION,
+            "Bonus Action",
         ),
     ],
 )
 def test_refusals_come_before_any_effect(
-    typed: None, kwargs: dict[str, Any], mode: str, kind: RefusalKind, detail: str
+    kwargs: dict[str, Any], mode: str, kind: RefusalKind, detail: str
 ) -> None:
     refusal = _refused(kind, _barbarian(**kwargs), _rage(mode))
     assert detail in refusal.detail
 
 
-def test_a_barbarian_1_enters_on_its_two_uses(typed: None) -> None:
+def test_a_typed_early_end_refuses_a_time_attestation_on_an_unrecorded_end() -> None:
+    raging = _barbarian(raging=True, conditions=(_incapacitated(),))
+    refusal = _refused(
+        RefusalKind.MISSING_STATE, raging, _rage(seconds=60), TurnCoordination()
+    )
+    assert "incapacitated" in refusal.detail
+
+
+def test_the_heavy_armor_entry_bar_is_not_read_from_the_early_end() -> None:
+    """Donning armor ends a standing Rage; it is not the entry restriction
+    (classes.md:236, prose until C18). With an early end naming no armor at
+    all, entry in plate is still refused on the prose clause."""
+    facts = dict(c17_facts())
+    facts[(RAGE, "duration")] = tuple(
+        (
+            EffectEndsEarlyFact(
+                when=(
+                    EarlyEnd(
+                        dons_armor=None, has_condition=ConditionKind.INCAPACITATED
+                    ),
+                )
+            )
+            if isinstance(f, EffectEndsEarlyFact)
+            else f
+        )
+        for f in facts[(RAGE, "duration")]
+    )
+    for index in (_with_facts(facts), c17_index()):
+        refusal = _refused(
+            RefusalKind.MISSING_AUTHORITY,
+            _barbarian(items=(PLATE,), index=index),
+            _rage(),
+        )
+        assert refusal.detail.endswith(rage.ENTRY_ARMOR_CLAUSE)
+
+
+def test_a_barbarian_1_enters_on_its_two_uses() -> None:
     barbarian = _barbarian(level=1, expended=1)
     record = _resolve(barbarian, _rage(), _coordination(barbarian))
     assert _rages(_applied(barbarian, record)).expended == 2
     _refused(RefusalKind.INVALID_SELECTION, _barbarian(level=1, expended=2), _rage())
 
 
-def test_a_character_without_rage_or_its_counter_is_refused(typed: None) -> None:
+def test_a_character_without_rage_or_its_counter_is_refused() -> None:
     wizard = srd_character(index=c17_index())
     _refused(RefusalKind.INVALID_SELECTION, wizard, _rage())
     countless = _with_state(_barbarian(), usage_counters=())
     _refused(RefusalKind.MISSING_STATE, countless, _rage())
 
 
-def test_rage_is_its_own_turns_bonus_action(typed: None) -> None:
+def test_rage_is_its_own_turns_bonus_action() -> None:
     barbarian = _barbarian()
     other = TurnCoordination(
         active=ActiveTurn(
@@ -426,14 +654,17 @@ def test_untyped_rage_refuses_under_the_certified_binding() -> None:
     # Real C16: none of Rage is typed.
     barbarian = _barbarian(index=real_index())
     refusal = _refused(RefusalKind.MISSING_AUTHORITY, barbarian, _rage())
-    assert "not typed" in refusal.detail
+    assert "not all typed" in refusal.detail
 
 
-def test_typed_facts_alone_do_not_spend_a_use() -> None:
-    # The C17 facts without the pending clauses: a Rages column is no
-    # authority to spend.
-    refusal = _refused(RefusalKind.MISSING_AUTHORITY, _barbarian(), _rage())
-    assert rage.PENDING_CLAUSES[0] in refusal.detail
+def test_revision_1_facts_alone_do_not_spend_a_use() -> None:
+    """Without revision 2's uses, early end, extension and longest duration
+    a Rages column is no authority to spend, nor time to end a Rage."""
+    barbarian = _barbarian(index=revision_1_index())
+    refusal = _refused(RefusalKind.MISSING_AUTHORITY, barbarian, _rage())
+    assert "uses" in refusal.detail
+    raging = _barbarian(index=revision_1_index(), raging=True)
+    _refused(RefusalKind.MISSING_AUTHORITY, raging, _rage(seconds=60))
 
 
 # ---------------------------------------------------------------------------
@@ -471,7 +702,7 @@ class _Deciding:
         return self.choice
 
 
-def test_the_player_makes_an_option_check_with_strength(typed: None) -> None:
+def test_the_player_makes_an_option_check_with_strength() -> None:
     """Intimidation (Primal Knowledge's proficiency) as a Strength check:
     Strength modifier, its ordinary training and Rage's Advantage."""
     dice = _Deciding("strength", 4, 12)
@@ -492,7 +723,7 @@ def test_the_player_makes_an_option_check_with_strength(typed: None) -> None:
     assert {f"feature:{RAGE}", f"feature:{PK}"} <= set(provenance["authorities"])
 
 
-def test_the_player_keeps_the_usual_ability_without_advantage(typed: None) -> None:
+def test_the_player_keeps_the_usual_ability_without_advantage() -> None:
     dice = _Deciding("wisdom", 9)
     record = _resolve(
         _barbarian(raging=True), _check("perception", "wisdom"), dice=dice
@@ -504,7 +735,7 @@ def test_the_player_keeps_the_usual_ability_without_advantage(typed: None) -> No
     assert f"{RAGE}/strength_advantage" not in provenance.get("advantage_sources", [])
 
 
-def test_the_gamemaster_proposal_stands_without_a_decision(typed: None) -> None:
+def test_the_gamemaster_proposal_stands_without_a_decision() -> None:
     # A hidden check cannot ask; a plain dice source cannot either.
     for proposal, dice in (
         (_check("stealth", "strength", hidden=True), _Deciding("dexterity", 7, 15)),
@@ -522,7 +753,7 @@ def test_the_gamemaster_proposal_stands_without_a_decision(typed: None) -> None:
             assert dice.asked == []
 
 
-def test_athletics_has_rage_advantage_and_no_choice(typed: None) -> None:
+def test_athletics_has_rage_advantage_and_no_choice() -> None:
     dice = _Deciding("strength", 3, 11)
     record = _resolve(
         _barbarian(raging=True), _check("athletics", "strength"), dice=dice
@@ -542,7 +773,7 @@ def test_athletics_has_rage_advantage_and_no_choice(typed: None) -> None:
     ],
 )
 def test_a_strength_check_outside_the_option_is_refused(
-    typed: None, kwargs: dict[str, Any], skill: str
+    kwargs: dict[str, Any], skill: str
 ) -> None:
     with pytest.raises(AdjudicationRefusal) as caught:
         _resolve(_barbarian(**kwargs), _check(skill, "strength"))
@@ -560,14 +791,14 @@ def test_a_non_raging_barbarian_checks_once_rage_is_typed() -> None:
         _resolve(_barbarian(index=real_index()), proposal)
 
 
-def test_a_raging_check_refuses_once_the_rage_ended_unrecorded(typed: None) -> None:
+def test_a_raging_check_refuses_once_the_rage_ended_unrecorded() -> None:
     barbarian = _barbarian(raging=True, conditions=(_incapacitated(),))
     with pytest.raises(AdjudicationRefusal) as caught:
         _resolve(barbarian, _check("athletics", "strength"))
     assert caught.value.kind is RefusalKind.MISSING_STATE
 
 
-def test_a_raging_contest_with_the_option_is_refused(typed: None) -> None:
+def test_a_raging_contest_with_the_option_is_refused() -> None:
     barbarian = _barbarian(raging=True)
     with pytest.raises(AdjudicationRefusal) as caught:
         checks.contest_check(
@@ -622,9 +853,7 @@ def _turn(
     )
 
 
-def test_with_a_sequence_the_turn_pauses_for_the_players_choice(
-    typed: None,
-) -> None:
+def test_with_a_sequence_the_turn_pauses_for_the_players_choice() -> None:
     """Production persists an action-resolution sequence: the Turn enters
     the Rage, then pauses to ask the player which ability the check uses;
     nothing is rolled before the answer."""
@@ -646,7 +875,7 @@ def test_with_a_sequence_the_turn_pauses_for_the_players_choice(
     dice.roll.assert_not_called()
 
 
-def test_entering_then_checking_in_one_turn(typed: None) -> None:
+def test_entering_then_checking_in_one_turn() -> None:
     """The preflight checks the Strength-option check against the Rage the
     same Turn enters; the player then chooses Strength."""
     dice = _Deciding("strength", 6, 14)
@@ -659,14 +888,14 @@ def test_entering_then_checking_in_one_turn(typed: None) -> None:
     assert f"{RAGE}/strength_advantage" in provenance["advantage_sources"]
 
 
-def test_a_strength_option_check_before_the_rage_is_refused(typed: None) -> None:
+def test_a_strength_option_check_before_the_rage_is_refused() -> None:
     dice = _Deciding("strength", 10)
     with pytest.raises(AdjudicationRefusal):
         _turn(_barbarian(), _check("perception", "strength"), _rage(), dice=dice)
     assert dice.rolled == []
 
 
-def test_one_bonus_action_a_turn(typed: None) -> None:
+def test_one_bonus_action_a_turn() -> None:
     dice = _Deciding(None, 10)
     with pytest.raises(AdjudicationRefusal):
         _turn(_barbarian(raging=True, created=3), _rage("extend"), _rage("extend"))
@@ -679,7 +908,33 @@ def test_one_bonus_action_a_turn(typed: None) -> None:
     assert [u.key for u in record.turn_uses] == ["play.actions/one_bonus_action"]
 
 
-def test_attacks_and_saves_while_raging_stay_refused(typed: None) -> None:
+def test_attesting_time_spends_no_action_beside_an_extension() -> None:
+    result = _turn(
+        _barbarian(raging=True, created=3, elapsed=60),
+        _rage(seconds=180),
+        _rage("extend"),
+    )
+    timed, extended = result.proposals
+    assert timed.turn_uses == ()
+    assert [u.key for u in extended.turn_uses] == ["play.actions/one_bonus_action"]
+    provenance = json.loads(extended.modifiers_json)
+    assert provenance["elapsed_seconds"] == 180  # read from the Rage it timed
+
+
+def test_a_rage_ended_by_time_cannot_be_extended_in_the_same_turn() -> None:
+    dice = _Deciding(None, 10)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _turn(
+            _barbarian(raging=True, created=3, elapsed=60),
+            _rage(seconds=600),
+            _rage("extend"),
+            dice=dice,
+        )
+    assert "no Rage to extend" in caught.value.detail
+    assert dice.rolled == []
+
+
+def test_attacks_and_saves_while_raging_stay_refused() -> None:
     """Rage Damage, Damage Resistance and the save Advantage are not
     executed: a raging character's attacks and saves refuse before any die
     (``mastery.other_effects``)."""

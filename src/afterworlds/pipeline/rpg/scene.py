@@ -173,6 +173,15 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
         }
         for c in state.conditions or ()
     ]
+    # A standing Rage, for the GameMaster's elapsed-time attestation.
+    raging = [
+        {"instance_id": e.instance_id, "elapsed_seconds": e.elapsed_seconds}
+        for e in state.active_effects or ()
+        if (e.source.record_key, e.source.component_key)
+        == ("classes.barbarian.rage", "rage")
+    ]
+    if raging:
+        out["rage"] = raging
     return out
 
 

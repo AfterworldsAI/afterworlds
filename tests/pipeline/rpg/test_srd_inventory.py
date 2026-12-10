@@ -237,7 +237,7 @@ def test_certificate_inputs_are_labelled_and_never_credit_a_row() -> None:
     supplement-bound operations marked; S1's authored component is not in the
     base binding and is listed in the header instead of being dropped."""
     statuses = [c.status for c in MANIFEST.values()]
-    assert len(statuses) == 24  # CRD Issue 15d adds join_encounter
+    assert len(statuses) == 25  # CRD Issue 15d adds join_encounter, then rage
     assert statuses.count(CapabilityStatus.HELD) == 1
     assert MANIFEST[Operation.SAVING_THROW].status is CapabilityStatus.HELD
     rows, header = _membership().rows, _membership().header

@@ -15,7 +15,7 @@ Every figure and check below is against:
 | Representation schema | `5d-representation-schema-24` |
 | Projection | `b6f63629-5934-50cb-b5fd-169681743dba` |
 | Override set | empty (the base binding every certificate pins) |
-| Adapter / manifest | `15b-d20-12` / `15b-manifest-11` (Rage, local) |
+| Adapter / manifest | `15b-d20-13` / `15b-manifest-11` (Rage elapsed time, local) |
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
 The inventory header records the same values and the check fails when any of
@@ -862,7 +862,7 @@ Local commit on `ef8365c8`; not pushed, not in CI. A separate worker owns the C1
 
 **What runs (`pipeline/rpg/rage.py`, operation `rage`).**
 * `rage: enter` — the acting character's own Bonus Action on its own turn (`economy._rage_costs`, `play.actions/one_bonus_action`); one use of its `rages` counter spent (an absolute `usage_counter` set, as creature uses are); a standing `ActiveEffect` (`classes.barbarian.rage/rage`) ending at the end of the character's next turn (`TurnBoundEnd("end", created_in_turn=<this turn>)`), which the existing turn edges expire (`mastery.expiring`). Refused before any effect: not its turn, already raging, no use left or no single counter, Heavy armor worn, a condition that forbids a Bonus Action (`conditions.cannot_act` now takes the cost), any other selection.
-* `rage: extend` — the same effect, replaced with one more turn, only on a turn after the one it was entered or last extended in, and only as the GameMaster's proposal of the player's explicit direction (tool schema and prompt contract v33). It never extends itself. The 10-minute cap is counted in the character's turns (`ActiveEffect.extensions`; entry covers two turns, each extension one more; whole turns, so 100 is never passed).
+* `rage: extend` — the same effect, replaced with one more turn, only on a turn after the one it was entered or last extended in, and only as the GameMaster's proposal of the player's explicit direction (tool schema and prompt contract v33). It never extends itself. *(Superseded by Owner ruling A, below: the turn count toward the cap, `ActiveEffect.extensions`, is removed.)*
 * Ending: the natural lapse is the turn edge. Early end (Heavy armor donned, Incapacitated) is checked wherever the Rage is read: a Rage whose early end is unrecorded refuses (`missing_state`). No product path can reach it today: equipping has no production caller, and the damage and saves that could incapacitate a raging character are refused.
 * Time outside initiative is the existing adjudication pattern (contract G1): the GameMaster begins and ends the character's turns as the fiction moves; a chat Turn is never a game turn.
 * Checks while raging (`checks.py`): Strength checks get `classes.barbarian.rage/strength_advantage`. With Primal Knowledge, a check of one of the option's five skills offers the player the usual ability or Strength (`DecisionRequest`, source `classes.barbarian.primal_knowledge/primal_knowledge`), with the skill's ordinary training either way. Production persists an action-resolution sequence, so the Turn pauses for the answer; a hidden check, or a source with no decision channel, keeps the GameMaster's proposed ability and records `ability_chosen_by: gamemaster`. A Strength check of any other skill, or not raging, or without Primal Knowledge, is refused. A contest check with the option is refused (`unsupported_capability`): its dice are drawn together, with no point to ask.
@@ -874,7 +874,9 @@ Local commit on `ef8365c8`; not pushed, not in CI. A separate worker owns the C1
 
 **Evidence (isolated).** `tests/pipeline/rpg/test_rage.py` injects C17's five typed facts into a copy of the C16 index and patches `rage.pending_terms`: entry, lapse, extension, cap, every refusal before any die, checks with each choice, the hidden and no-channel cases, the sequence pause, enter-then-check, one Bonus Action a turn, attacks refused while raging; and, unpatched, refusal under real C16 and with the facts but not the pending clauses. `tests/pipeline/orchestrator/test_rage_turn.py` delivers a Turn for a Barbarian 3 gained on the level-up path (Berserker, Survival for Primal Knowledge): Rage entered and a Survival check made with Strength, with the persisted effect, counter and Bonus Action reloaded. **Not yet done:** integration against the revised real C17 (no revision is available on this branch); the C17 native preview is refused by `certify` until it is accepted and recorded.
 
-**Typed inputs requested of the C17 worker** (each is governing prose in C17 today; `rage.PENDING_CLAUSES` names them and `rage.pending_terms` refuses until they exist):
+*(Historical: the inputs below were requested of the C17 worker while `rage.pending_terms` refused. C17 revision 2 (`0802ad76…`) types 1, 3, 4 and 5; item 6 is withdrawn by Owner ruling A; item 2 stays prose (C18 pending); item 7 is unchanged.)*
+
+**Typed inputs requested of the C17 worker** (historical):
 1. `classes.barbarian.rage/rage`: entering spends one use of the `rages` progression entitlement (classes.md:238). A uses column is a maximum, not authority to spend.
 2. `classes.barbarian.rage/rage`: no entry while wearing Heavy armor (classes.md:236).
 3. `classes.barbarian.rage/duration`: ends early on donning Heavy armor or having the Incapacitated condition (classes.md:250).
@@ -883,14 +885,39 @@ Local commit on `ef8365c8`; not pushed, not in CI. A separate worker owns the C1
 6. `play.combat/rounds_and_turns`: a round is about 6 seconds (playing-the-game.md:875), to count the cap in turns.
 7. Later, for the rest of Rage: Damage Resistance, Rage Damage, and No Concentration or Spells.
 
+### Rage's elapsed time: Owner ruling A (local, `crd-15d/rage-elapsed`)
+
+**Ruling (as relayed in the 10 December 2026 task; no Owner text is recorded in the repository or on #231).** The GameMaster determines the fictional game time elapsed for the specific Rage; code ends it at ten minutes. The same Rage carries its time and its spent use across exploration, entering initiative, leaving combat and reload. The guessed 100-round cutoff is removed. Turn extension, the action economy and the early end still apply. No seconds are derived from turns, rounds or chat turns. It applies OD-15c-2's approved pattern (instance-bound GameMaster timing attestations, once-only, never cumulatively double-added) to Rage.
+
+**What runs.**
+* `rage: elapsed` with `attestation {instance_id, elapsed_seconds}`: the total game time since that Rage was entered, at any time (no turn needed, no action spent: `economy._rage_costs`). Code (`rage._timed`, `rage._elapsed`): the instance must be the character's standing Rage, else refused as stale; a total below the recorded one is refused as contradictory; the same total changes nothing (`result: unchanged`, no effect); a greater total is recorded on the instance (`ActiveEffect.elapsed_seconds`, replacing `extensions`); at or above the typed longest duration the Rage ends (`result: ended`). Entry records `elapsed_seconds: 0`; an extension keeps the instance and its time. A standing Rage whose recorded total already reaches the cap is refused as an unrecorded end (`missing_state`).
+* Turns stay a separate clock: entry and extension are the character's Bonus Action on its own turn; an unextended Rage lapses at its next turn's end. Turn instances are monotonic across `start_encounter`/`end_encounter`, so the turn-bounded end is unchanged by combat.
+* The scene shows the GameMaster each standing Rage's `instance_id` and `elapsed_seconds` (`scene._subject`); the tool schema and prompt contract v34 describe the attestation.
+
+**C17 revision 2 consumption (`rage.terms`).** `feature_uses` (the counter's entitlement and the uses an entry spends), `effect_lasts`, `effect_ends_early` (each typed event, read wherever the Rage is read), `effect_extension` (requires the Bonus Action means and the next-turn shape; the attack and forced-save means are not executed), `effect_maximum_duration` (converted only by the calendar table, `_CALENDAR_SECONDS`; a cap in rounds or turns is refused as `missing_authority`) and the Strength `advantage`. A binding without all of them refuses, so revision 1 alone no longer enters a Rage. `pending_terms`, `PENDING_CLAUSES` and `Pending` are deleted.
+
+**Still not executed (source-backed gaps).**
+* **Heavy armor on entry** (classes.md:236): prose in C17, C18 pending. Entry while wearing Heavy armor is refused as `missing_authority` naming that clause (`rage.ENTRY_ARMOR_CLAUSE`), never read from the typed early end (donning is a different clause).
+* **Rest recovery** (`feature_uses.regain`: one use on a Short Rest, all on a Long Rest): typed, but no rest operation exists (`capability.py` exclusions; OD-15c-2 excludes a rest-resource engine). Spent uses stay spent.
+* **Extension by an attack roll against, or forcing a saving throw on, an enemy**: typed, not executed; attacks and saves while raging stay refused.
+* **Damage Resistance, Rage Damage, No Concentration or Spells**, and Frenzy: prose, refused as before.
+* **Early end by an event**: read and refused when unrecorded; nothing in the product yet records the end when armor is donned or Incapacitated is applied, because those paths are unreachable for a raging character today.
+
+**Identity.** Adapter `15b-d20-13` (behaviour changed; governing set, fingerprint `6326ccfe…8570` and manifest `15b-manifest-11` unchanged). Inventory header regenerated; no row's disposition changed.
+
+**Evidence: runtime proof, not package recording.** C17 is not accepted or recorded and `CERTIFIED_RELEASE` stays on C16; the recorded binding still refuses every Rage operation (tested). The tests rebuild the nine facts of `review-15d-m1/candidate-c17/c17.json` (pinned SHA-256 `0802ad76…`) with `fact_from_payload` and inject them into a copy of the C16 index; integration with an exact recorded C17 waits for its recording.
+* `tests/pipeline/rpg/test_rage.py`: 599 still raging (Strength Advantage present) and 600 ended (no Advantage, no use refunded or spent); a total past the cap; repeated, lower, earlier-instance, ended-instance, hour-unit, extend-with-time and time-without-attestation proposals, each refused or unchanged before any die; a restarted Rage as a new instance with its own time; many extensions with no time attested still extend (no turn count); a cap in rounds refused; Initiative while raging unaffected; the scene listing; the Heavy armor entry refusal independent of the early end; revision 1's facts alone refusing; attestation beside an extension in one Turn spending only the extension's Bonus Action; a Rage ended by time not extendable in the same Turn.
+* `tests/pipeline/orchestrator/test_rage_turn.py`: one Rage delivered across exploration (entry, 120 s, extension, 200 s), a seeded encounter (extension, Strength check with Rage's Advantage, 260 s), the encounter's end, and exploration again (extension, 599 s), the sheet reloaded from the store for every Turn; then the same 599 again (unchanged), a second entry and a lower total (each Turn fails closed, nothing applied, one use spent in total), 600 (ended), and a stale attestation for the ended instance (refused). Encounter start and end are seeded coordination events, as in the other delivered encounter tests; the GameMaster's own `start_encounter` Initiative roll is not driven here.
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal
   Knowledge in an ordinary turn". (a) A hidden check cannot ask the player
   which ability without revealing it: the GameMaster's proposed ability
-  stands and is recorded as theirs. (b) The 10-minute cap is counted in the
-  character's whole turns at 6 seconds a round (100 turns), so it is never
-  passed. (c) Rage uses are spent but not yet recovered: rests are not
+  stands and is recorded as theirs. (b) *Resolved by Owner ruling A:* the
+  10-minute cap is the GameMaster's attested elapsed time for the Rage, no
+  longer a count of turns (see "Rage's elapsed time"). (c) Rage uses are
+  spent but not yet recovered: rests are not
   executed, so a character who spends every use stays out until a rest path
   exists. (d) A contest check that Primal Knowledge would offer is refused
   until a contest can ask. (e) Outside initiative, Rage's time is the turns
