@@ -518,6 +518,20 @@ def test_a_repair_refuses_a_malformed_or_unoffered_specialization(
     with pytest.raises(Exception) as caught:
         seam.run_sheet_repair(table.factory, story, bad_domain)
     assert getattr(caught.value, "status_code", None) == 422
+    # An empty or mixed answer is never read as forgoing, on either route.
+    for answer in (
+        {},
+        {"skill": "survival"},
+        {"skill": "survival", "domain": DOMAIN, "forgo": True},
+        {"domain": DOMAIN, "forgo": True},
+    ):
+        body = {"expected_sheet_revision": 1, "confirm": True, "specialization": answer}
+        with pytest.raises(ValidationError, match="forgo alone"):
+            RpgSheetRepairRequest.model_validate(body)
+        with pytest.raises(ValidationError, match="forgo alone"):
+            RpgSheetAdvanceRequest.model_validate(
+                {**body, "class_record_key": BARBARIAN, "method": "fixed"}
+            )
     both = RpgSheetRepairRequest(
         expected_sheet_revision=1,
         remove=[athletics],

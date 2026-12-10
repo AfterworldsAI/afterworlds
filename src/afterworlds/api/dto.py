@@ -12,7 +12,15 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, SecretStr, StrictBool, StrictInt, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    SecretStr,
+    StrictBool,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 from afterworlds.api.errors import ApiErrorCode
 from afterworlds.entitlement.enums import HostedUnavailableReason, RuntimeAccessPath
@@ -895,6 +903,15 @@ class RpgSpecializationRequestDTO(BaseModel):
     domain: str | None = Field(default=None, min_length=1, max_length=60)
     forgo: StrictBool = False
     schema_version: Literal[1] = 1
+
+    @model_validator(mode="after")
+    def one_answer(self) -> RpgSpecializationRequestDTO:
+        # Never read an incomplete or mixed answer as forgoing.
+        if self.forgo != (self.skill is None and self.domain is None) or (
+            (self.skill is None) != (self.domain is None)
+        ):
+            raise ValueError("send an offered skill and domain, or forgo alone")
+        return self
 
 
 class RpgLevelOfferDTO(BaseModel):

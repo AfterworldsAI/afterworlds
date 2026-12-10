@@ -1330,6 +1330,31 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     expect(mocks.repairRpgSheet).toHaveBeenCalledTimes(1);
   });
 
+  it("repairs a recorded Primal Knowledge with an offered domain, no free text", async () => {
+    const open = view({
+      grant_specialize: [
+        { skill: "survival", domain: "Tracking", schema_version: 1 },
+        { skill: "survival", domain: "Weather signs", schema_version: 1 },
+      ],
+    });
+    mocks.getRpgSheet.mockResolvedValue(open);
+    mocks.repairRpgSheet.mockResolvedValueOnce(open);
+    renderPanel();
+    fireEvent.click(await screen.findByLabelText("Tracking (Survival)"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review proficiency changes" }),
+    );
+    await waitFor(() =>
+      expect(mocks.repairRpgSheet).toHaveBeenCalledWith(STORY, {
+        expected_sheet_revision: 1,
+        hit_point_evidence: null,
+        specialization: { skill: "survival", domain: "Tracking", forgo: false },
+        confirm: false,
+      }),
+    );
+  });
+
   it("sends a correction the reduction would empty to the GameMaster, with no outcome to choose", async () => {
     const wrong = view({
       maximum_hp: 30,
