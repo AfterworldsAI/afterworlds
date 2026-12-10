@@ -653,6 +653,11 @@ class AdjudicationProposalOutput(BaseModel):
     #: CRD Issue 15d: Experience Points the GameMaster awards this Turn. Only
     #: in a Turn that proposes no roll.
     experience_award: ExperienceAwardProposal | None = None
+    #: CRD Issue 15d (#231, Owner ruling): the acting character's Primal
+    #: Knowledge specialty matches what the Turn asks, so the character already
+    #: knows it, to the depth the subject's narrowness gives. Only in a Turn
+    #: that proposes no roll; no bonus to any roll.
+    specialty_recall: Literal["broad", "focused", "narrow"] | None = None
 
 
 # ---------------------------------------------------------------------------
