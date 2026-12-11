@@ -1087,7 +1087,7 @@ With that proof the after-recording list is complete. The selected-release claim
 * Hit Point Dice. On a Short Rest the player's decision is asked, never assumed (`hit_point_dice`). `decline` runs; `spend` is refused because spending is prose. On a Long Rest, spent dice are refused because their regain is prose.
 * A reduced Hit Point maximum or ability score, temporary Hit Points, Exhaustion on a Long Rest, and expended spell slots.
 * A counter whose recovery is untyped, or an item's counter.
-* 0 Hit Points, Unconscious, death state, and an active effect other than the standing Rage.
+* 0 Hit Points: `glossary.*_rest/starting` is prose on C18, so this is refused as untyped (`unsupported_capability`), not executed as a rule (`7c45ae67`). Death, Unconscious, and an active effect other than the standing Rage are also refused.
 
 **Timing across combat and exploration.** A rest happens only outside turn order and outside any turn, so a Rage standing in exploration ends at the rest. The ten-minute ceiling and the GameMaster's elapsed-time attestations are unchanged; a rest attests its own span.
 
@@ -1104,14 +1104,21 @@ With that proof the after-recording list is complete. The selected-release claim
   * a second Long Rest is refused without an attestation and at one hour, and runs at 16 hours.
 * The inventory is not regenerated on this head (see *Inventory*).
 
-**Effective overrides.** Regain authority is certified per source with `certify_template`, so an override of the class or of Rage is refused as an override, as for every other reader. No override-specific test was added for the rest.
+**Effective overrides.**
+* The regain certifies two records with `certify_template`: the class that counts the uses (`classes.barbarian`) and the feature record carrying `feature_uses` (`classes.barbarian.rage`). The second was added in `7c45ae67`; before it, an override on Rage went uncertified for a character not raging.
+* An override on either record is refused as an override (`test_a_house_rule_on_the_feature_refuses_its_regain_while_not_raging`).
+* The same character with nothing spent still rests, so the refusal comes from the regain.
+* An override that only *disables* the `feature_uses` fact leaves no typed uses. That case is refused as an untyped recovery, fail-closed but not labelled as an override.
+* Overrides on `glossary.short_rest`/`long_rest` change the `rest` operation's governing fingerprint, the shared mechanism; no rest-specific test covers it.
 
-**Inventory.** Regenerating the inventory and re-binding proofs is deferred. The shared checkout carried a peer session's uncommitted schema-31 (C19) work, which made the re-bind subprocess fail ("declares no component key set"). The Rage row stays `open`.
+**Not proven.** A retry of an already-delivered rest Turn rests on the existing record path. It is not proven to replay the record rather than refuse "already finished". The rest lifecycle (a persistent episode, interruption, resumption) is being remediated by another session from `86a9f86f`.
+
+**Inventory: not regenerated, and `srd_inventory.py check` not run on this head.** The shared checkout carried other sessions' uncommitted work: schema 31 (C19), then its re-mint and Rage combat edits. The first attempt's re-bind subprocess failed ("declares no component key set"). A separate worktree or archive was denied in this session. The committed `inventory.json` therefore predates `rest` (manifest `15b-manifest-11`, adapter `15b-d20-15`); a clean regeneration must follow before the head is reviewed.
 
 ### Remaining base Rage mechanics: dependencies and open readings (local, `crd-15d/rage-mechanics`)
 
 **Source gap and its successor.** On C18, `rage/damage_resistance`, `rage/rage_damage` and `rage/no_concentration_or_spells` are prose. No Rage Damage progression rows exist. C17/C18's `left_prose_bound` note says the Rage Damage amounts were typed; that is false. Successor C19 is owned by another session and awaits Codex review before recording. As proposed, it types:
-* `attack_damage_bonus` (Strength; weapon or Unarmed Strike; counted from 20 new `classes.barbarian/progression` "rage_damage" rows);
+* `attack_damage_bonus` (Strength; weapon or Unarmed Strike). Where its amounts live is under the peer's review: 20 progression rows, or the fact itself. The accepted classes packet kept the Rage Damage column as prose (`.claude/review-notes/issue-5d-classes-REVIEW-PACKET.md:171`). No runtime binds to its shape yet;
 * `damage_response` ×3 (Resistance to Bludgeoning, Piercing and Slashing);
 * `effect_prohibition` (maintain Concentration, cast spells);
 * the rest start, minimum duration, interruption and resumption facts.
@@ -1131,7 +1138,7 @@ Nothing here reads C19 until it is recorded.
 * *Spellcasting.* No cast operation exists. "You can't cast spells" has nothing to restrict yet.
 * *Forced saves.* Topple's save is the only save a character forces, and an attack roll always precedes it, so extension by attack covers it. No independent forced-save path exists.
 
-**Strength checks (audit).** Every check entry point runs `checks._prepared` and so `rage.for_check`: fixed DC, difficulty, tool, contest and Initiative (Dexterity, untouched). Raging Strength checks get the typed Advantage. A raging Strength contest is now proved by `test_a_raging_strength_contest_has_rage_advantage`. A contest that Primal Knowledge would offer stays refused (Surfaced, (d)). No eligible Strength check path is left unreached.
+**Strength checks (audit).** Every check entry point runs `checks._prepared` and so `rage.for_check`: fixed DC, difficulty, tool, contest and Initiative (Dexterity, untouched). Raging Strength checks get the typed Advantage. For a raging Strength contest, `test_a_raging_strength_contest_has_rage_advantage` shows the prepared check carries it. The contest's character participant copies those sources (`contests.py:302`–`311`), and they select `2d20kh1` (`:126`–`128`). The contest's dice are not asserted end to end. A contest that Primal Knowledge would offer stays refused (Surfaced, (d)). No eligible Strength check path is left unreached.
 
 **Readings to confirm.**
 * *Extension by attacking (plain reading taken).* `effect_extension.by_one_of` names `attack_roll_against_enemy`. The act of making the roll extends the Rage, hit or miss. Who is an enemy will follow the existing `bystanders.enemies` determination (not built yet).
