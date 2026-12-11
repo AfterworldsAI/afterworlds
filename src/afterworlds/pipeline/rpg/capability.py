@@ -98,7 +98,10 @@ __all__ = [
 #: standing Rage and, on a Long Rest, restoring Hit Points; every untyped rest
 #: benefit that would change the character refuses by name. No existing
 #: governing set or fingerprint moved; the manifest gains one operation and
-#: the adapter's behaviour changed, so both versions move.
+#: the adapter's behaviour changed, so both versions move. The ``rest``
+#: operation was then remade as a persistent episode (start, interrupt,
+#: resume, finish, abandon), governing also each rest's ``starting`` and the
+#: Long Rest's ``resuming``; unpublished, so the versions are kept.
 MANIFEST_VERSION = "15b-manifest-12"
 ADAPTER_VERSION = "15b-d20-16"
 
@@ -382,16 +385,19 @@ _RAGE_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.actions", "one_bonus_action"),
     ("play.combat", "rounds_and_turns"),
 )
-#: Finishing a rest: its length and interruptions, the Long Rest's benefits
-#: and the interval between Long Rests.
+#: A rest's episode: starting it, its length and interruptions, resuming a
+#: Long Rest, the Long Rest's benefits and the interval between Long Rests.
 _REST_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("glossary.short_rest", "short_rest"),
+    ("glossary.short_rest", "starting"),
     ("glossary.short_rest", "benefits"),
     ("glossary.short_rest", "interruptions"),
     ("glossary.long_rest", "long_rest"),
+    ("glossary.long_rest", "starting"),
     ("glossary.long_rest", "benefits"),
     ("glossary.long_rest", "frequency"),
     ("glossary.long_rest", "interruptions"),
+    ("glossary.long_rest", "resuming"),
 )
 
 #: Actor-turn edges (contract G1): the turn structure they mark.
@@ -900,23 +906,41 @@ MANIFEST: dict[Operation, Capability] = {
         Operation.REST,
         CapabilityStatus.EXECUTABLE,
         inputs=(
-            "the GameMaster's attestation that the acting character finished a "
-            "named Short or Long Rest outside combat and any turn, once per "
-            "rest (OD-15c-2 pattern); for a Long Rest after an earlier one, the "
-            "game time from that one's end to this one's start; for a Short "
-            "Rest, the player's decision on spending Hit Point Dice"
+            "the GameMaster's steps of the acting character's one code-named "
+            "rest, each naming its code-named current segment, outside combat "
+            "and any turn (an interruption the application recorded is settled "
+            "anywhere): start (a Long Rest: the game "
+            "time since the last one ended, naming it), interrupt (the time "
+            "rested in the running segment before it, and what stopped it when "
+            "the application did not record it, with an exertion's own length), "
+            "resume, finish (the time rested in the running segment, and the "
+            "sleep and light activity, a typed trance, or a Short Rest's "
+            "activity), abandon; the player's decisions on Hit Point Dice and on "
+            "the rest's optional changes"
         ),
         effects=(
-            "a standing Rage ends; expended feature uses whose typed regain "
-            "names the rest are given back; a Long Rest restores all lost Hit "
-            "Points after the typed interval; the rest is recorded. No die "
-            "rolled. Refused before any effect: 0 Hit Points, Unconscious, "
-            "another active effect, and each untyped benefit that would change "
-            "the character (spending Hit Point Dice, a Long Rest's spent Hit "
-            "Point Dice, reduced maximum or ability score, Exhaustion, "
-            "temporary Hit Points, spell slots, untyped use recovery)"
+            "the rest's episode, recorded once per step; the rest's time on a "
+            "standing Rage anchored to it, ending it at the typed longest "
+            "duration, with or without benefits; Initiative rolled and "
+            "damage taken stop a running rest as they happen; exertion stops a "
+            "Long Rest only for its typed hours. Benefits, on a finish after the "
+            "typed length or the species' typed alternative (plus the typed "
+            "hours per interruption) within the typed activity bounds, or a "
+            "Long Rest interruption after a fresh typed hour: a standing Rage "
+            "ends; typed feature-use regains come back; a "
+            "Long Rest restores all lost Hit Points. No die rolled. Refused "
+            "before any effect: a binding without the typed rest rules, a start "
+            "below the typed Hit Points, Unconscious, another active effect, "
+            "each untyped benefit that would change the character (Hit Point "
+            "Dice spent or spending, reduced maximum or ability score, "
+            "Exhaustion, temporary Hit Points, spell slots this rest returns, "
+            "untyped use recovery, Resourceful's gain, Tireless), an optional "
+            "change taken (Weapon Mastery, prepared spells, the High Elf "
+            "cantrip, Resourceful's give-away and the others named), a Rage "
+            "not anchored to the rest, and abandoning a rest with an "
+            "interruption unsettled"
         ),
-        fingerprint="9228fead05ad7aa61ae97e4855d66c31b14f9984b5b9b1e1b634f39ea28c1c81",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="97421f615574b0df3552bb610ae502c14e31bf767f29482d6a748f084551cc66",  # noqa: E501  # pragma: allowlist secret
     ),
 }
 

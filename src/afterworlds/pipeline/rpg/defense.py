@@ -267,7 +267,10 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
             "the target's recorded base AC "
             f"({state.base_armor_class.source.record_key}) is not executable here",
         )
-    unexecuted = other_effects(character)
+    from afterworlds.pipeline.rpg import rage
+
+    done = rage.executed(character)  # Rage types nothing about Armor Class
+    unexecuted = [e for e in other_effects(character) if e.instance_id not in done]
     if unexecuted:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -428,7 +431,10 @@ def damage_responses(
             f"the target's recorded {damage_type.value} damage response is not "
             "validated against its source here",
         )
-    return ()
+    from afterworlds.pipeline.rpg import rage
+
+    assert isinstance(target, TurnCharacter)  # noqa: S101 — creatures returned
+    return rage.resistances(target, damage_type)
 
 
 def condition_immune(target: TurnSubject, condition: ConditionKind) -> bool:

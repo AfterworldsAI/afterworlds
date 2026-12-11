@@ -51,7 +51,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.models.dnd5e_state import DeathState
 from afterworlds.models.enums import ConditionVisibility
 from afterworlds.models.rpg import SheetEffect
-from afterworlds.pipeline.rpg import familiars
+from afterworlds.pipeline.rpg import familiars, rest_marks
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.defense import damage_responses, facts_of
@@ -273,6 +273,24 @@ def knockout_rule(target: TurnSubject) -> KnockoutAlternativeFact:
     return rule
 
 
+def _stops_rest[**P](
+    resolve: Callable[Concatenate[TurnSubject, P], DamageTaken],
+) -> Callable[Concatenate[TurnSubject, P], DamageTaken]:
+    """Taking any damage stops the target's running rest (CRD Issue 15d,
+    ``rules-glossary.md``:1047, :1291): recorded with the damage itself."""
+
+    def stopping(
+        target: TurnSubject, /, *args: P.args, **kwargs: P.kwargs
+    ) -> DamageTaken:
+        done = resolve(target, *args, **kwargs)
+        if done.taken <= 0:
+            return done
+        marked = rest_marks.stopped(target, "taking_damage")
+        return replace(done, effects=(*done.effects, *marked)) if marked else done
+
+    return stopping
+
+
 def _ends_rage[**P](
     resolve: Callable[Concatenate[TurnSubject, P], DamageTaken],
 ) -> Callable[Concatenate[TurnSubject, P], DamageTaken]:
@@ -294,6 +312,7 @@ def _ends_rage[**P](
     return ending
 
 
+@_stops_rest
 @_ends_rage
 def take_damage(
     target: TurnSubject,

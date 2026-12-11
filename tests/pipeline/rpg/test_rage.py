@@ -685,14 +685,19 @@ def test_a_raging_characters_saves_read_rages_typed_advantage() -> None:
             "t",
         )
     assert caught.value.kind is RefusalKind.MISSING_STATE
-    # A failure that imposes a condition keeps the Rage held: applying one
-    # of its typed early-end conditions would record no end.
+    # A failure imposing one of its typed early-end conditions, or one that
+    # brings it (Stunned brings Incapacitated), keeps the Rage held: applying
+    # it would record no end. Prone does neither.
     with pytest.raises(AdjudicationRefusal) as caught:
         saves.prepare(
-            raging, AbilityScore.STRENGTH, 13, "t", frozenset({ConditionKind.PRONE})
+            raging, AbilityScore.STRENGTH, 13, "t", frozenset({ConditionKind.STUNNED})
         )
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    prone = saves.prepare(
+        raging, AbilityScore.STRENGTH, 13, "t", frozenset({ConditionKind.PRONE})
+    )
     assert RAGE in caught.value.detail
+    assert prone.advantage_sources == (f"{RAGE}/strength_advantage",)
 
 
 def test_a_damaging_save_effect_on_a_raging_character_refuses_before_any_die() -> None:

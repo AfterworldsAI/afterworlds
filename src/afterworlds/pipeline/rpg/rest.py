@@ -1,36 +1,58 @@
-"""Finishing a Short or Long Rest — CRD Issue 15d (#231).
+"""Short and Long Rests as episodes — CRD Issue 15d (#231).
 
-The GameMaster attests that the acting character finished a rest
-(``rest``, with ``attestation``): the rest's own identity, consumed once
-(:class:`~afterworlds.models.dnd5e_state.RestAnchors`), on the OD-15c-2
-attestation pattern. Time and interruption are the GameMaster's, as for any
-elapsed time; code holds the benefits. ``rules-glossary.md``:1027-1047 (Long
-Rest) and :1277-1291 (Short Rest).
+A rest is one persistent episode on the acting character
+(:class:`~afterworlds.models.dnd5e_state.RestEpisode`, in ``rest_anchors``),
+moved through normal GameMaster Turns by ``rest`` with a ``rest_step``:
 
-What a finished rest does here, in one mutation:
+* ``start`` — code names it (``rest-<n>``, once). The typed start
+  requirement (``glossary.*_rest/starting``) is judged now, on the Hit Points
+  the character has now; a Long Rest also needs the typed 16 hours since the
+  last one ended (``glossary.long_rest/frequency``), which the GameMaster
+  attests naming that rest.
+* ``interrupt`` — the GameMaster attests the time rested in the running
+  segment before the interruption. Initiative and damage the application
+  executed are recorded by code as they happen (:mod:`.rest_marks`), and only
+  code may name them; the GameMaster names what the application does not own
+  (a spell other than a cantrip; exertion, attesting its own length against
+  the typed hours). Each event must be one
+  the typed ``rest_interruption`` lists. A Long Rest confers a Short Rest's
+  benefits only if the segment since its start or latest resumption lasted the
+  typed hour (Owner ruling, fresh hour); a Short Rest confers none and is over.
+* ``resume`` — a Long Rest, on the typed ``rest_resumption``: a new segment.
+* ``finish`` — after the typed length: a Short Rest's ``rest_duration``, a Long
+  Rest's ``rest_minimum_duration`` (or the species' typed ``rest_alternative``,
+  an Elf's Trance) plus the typed hours per interruption, counted over every
+  segment rested; and what the character did, as the GameMaster attests it
+  (``rest_activity``), within the typed ``rest_activity`` bounds.
+* ``abandon`` — ends it, with no benefit; never while an interruption the
+  application recorded is unsettled.
 
-* a standing Rage ends first: a rest outlasts its longest duration, and a
-  Long Rest's sleep is Unconscious (:mod:`.rage`);
-* every expended feature use whose typed ``feature_uses`` regain names this
-  rest is given back (Rage: one on a Short Rest, all on a Long Rest);
-* a Long Rest restores all lost Hit Points (``glossary.long_rest/benefits``'
-  typed ``healing``), once the typed 16 hours since the last one's end have
-  passed by the GameMaster's attestation (``glossary.long_rest/frequency``).
+Every step after ``start`` names the episode's current ``segment``
+(``rest-<n>.<k>``, a new one at each resumption), so a step proposed again,
+after a resumption or a reload, is stale before any effect. An interruption
+the application recorded is settled in combat or on a turn too
+(:mod:`.economy`): what it earned is the character's from that moment.
 
-Every other benefit is still prose under the bound release. Where it would
-change this character it is refused by name before anything is written,
-never skipped: spending Hit Point Dice on a Short Rest (the player's choice
-is asked; declining is executed), a Long Rest's spent Hit Point Dice, a
-reduced Hit Point maximum or ability score, Exhaustion, temporary Hit
-Points, spell slots, a use whose recovery is not typed, and a rest at 0 Hit
-Points (the 1-Hit-Point start is prose). A rest is not finished while an
-encounter is tracked (:mod:`.economy`).
+The time each timed step attests also counts on a Rage that stood when the
+rest began or was resumed (anchored on the episode), with or without
+benefits: at least its anchored time plus the rest since, ending it at the
+typed longest duration.
+
+Benefits (a finished rest's, and a Short Rest's on a qualifying interruption)
+run through one function: typed ``feature_uses`` regains come back (bound to
+the feature record that types them), and a Long Rest restores all lost Hit
+Points (typed ``healing``). Every untyped benefit that would change the
+character is refused by name before anything is written; a rest's optional
+changes (:data:`REST_OPTIONS`, the High Elf cantrip, an inspired Human's
+Resourceful give-away) are asked of the player, declining keeps everything,
+taking one is refused by name. Human Resourceful's gain is prose: an
+uninspired Human's Long Rest is refused by name.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from afterworlds.ingestion.mechanical.representation import (
@@ -38,15 +60,32 @@ from afterworlds.ingestion.mechanical.representation import (
     ConditionKind,
     FeatureUsesFact,
     HealingFact,
+    RestActivityFact,
+    RestActivityLevel,
+    RestAlternativeFact,
+    RestDurationFact,
+    RestInterruptionFact,
     RestKind,
+    RestMinimumDurationFact,
+    RestResumptionFact,
+    RestStartRequirementFact,
     RetryRestrictionFact,
 )
 from afterworlds.models.dnd5e_state import (
+    ActiveEffect,
     Dnd5eCharacterState,
+    RecordChoice,
     RestAnchors,
+    RestEpisode,
     UsageCounter,
+    VocabularyChoice,
 )
-from afterworlds.models.rpg import RollProposal, SheetEffect
+from afterworlds.models.rpg import (
+    LifecycleAttestation,
+    RestActivity,
+    RollProposal,
+    SheetEffect,
+)
 from afterworlds.pipeline.rpg import rage
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -56,22 +95,112 @@ from afterworlds.pipeline.rpg.capability import (
     certify,
     certify_template,
 )
+from afterworlds.pipeline.rpg.checks import _features
 from afterworlds.pipeline.rpg.defense import facts_of
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 
-__all__ = ["PreparedRest", "prepare", "resolve"]
+__all__ = ["REST_OPTIONS", "PreparedRest", "prepare", "resolve"]
 
 _KINDS: dict[str, RestKind] = {
     "short": RestKind.SHORT_REST,
     "long": RestKind.LONG_REST,
 }
-#: The selections a ``rest`` never names (``hit_point_dice`` is checked by
-#: rest kind).
+_RECORDS: dict[RestKind, str] = {
+    RestKind.SHORT_REST: "glossary.short_rest",
+    RestKind.LONG_REST: "glossary.long_rest",
+}
+_NAMES = {RestKind.SHORT_REST: "Short Rest", RestKind.LONG_REST: "Long Rest"}
+#: Interruptions the application executes and records itself.
+_EXECUTED = frozenset({"rolling_initiative", "taking_damage"})
+#: Per step: the rest selections it may name besides ``rest_step``.
+_STEP_SELECTIONS: dict[str, frozenset[str]] = {
+    "start": frozenset({"rest"}),
+    "interrupt": frozenset(
+        {"rest_interruption", "hit_point_dice", "rest_options", "rest_activity"}
+    ),
+    "resume": frozenset(),
+    "finish": frozenset({"hit_point_dice", "rest_options", "rest_activity"}),
+    "abandon": frozenset(),
+}
+_REST_SELECTIONS = (
+    "rest",
+    "rest_interruption",
+    "hit_point_dice",
+    "rest_options",
+    "rest_activity",
+)
+#: The selections a ``rest`` never names: a ``rage``'s others, less the
+#: rest's own, and ``rage`` itself.
 _OTHER_SELECTIONS = (
-    *(n for n in rage._OTHER_SELECTIONS if n not in ("rest", "hit_point_dice")),
+    *(n for n in rage._OTHER_SELECTIONS if n not in (*_REST_SELECTIONS, "rest_step")),
     "rage",
 )
+
+_SHORT, _LONG = frozenset({RestKind.SHORT_REST}), frozenset({RestKind.LONG_REST})
+_BOTH = _SHORT | _LONG
+#: Optional changes finishing a rest offers the holder of a class feature
+#: (SRD 5.2.1 ``classes.md``, each "Whenever/When you finish a ... Rest, you
+#: can ..."), by rest. None is executed: the player is asked; declining keeps
+#: everything, taking one is refused by name. The High Elf's cantrip
+#: (``character-origins.md``:216) is checked with the species.
+REST_OPTIONS: tuple[tuple[str, frozenset[RestKind], str], ...] = (
+    ("classes.barbarian.weapon_mastery", _LONG, "change a Weapon Mastery choice"),
+    ("classes.fighter.weapon_mastery", _LONG, "change a Weapon Mastery choice"),
+    ("classes.paladin.weapon_mastery", _LONG, "change Weapon Mastery choices"),
+    ("classes.ranger.weapon_mastery", _LONG, "change Weapon Mastery choices"),
+    ("classes.rogue.weapon_mastery", _LONG, "change Weapon Mastery choices"),
+    ("classes.cleric.spellcasting", _LONG, "change prepared spells"),
+    ("classes.druid.spellcasting", _LONG, "change prepared spells"),
+    ("classes.paladin.spellcasting", _LONG, "replace a prepared spell"),
+    ("classes.ranger.spellcasting", _LONG, "replace a prepared spell"),
+    (
+        "classes.wizard.spellcasting",
+        _LONG,
+        "change prepared spells or replace a cantrip",
+    ),
+    ("classes.druid.wild_shape", _LONG, "replace a known Wild Shape form"),
+    (
+        "classes.druid.circle_of_the_land.circle_of_the_land_spells",
+        _LONG,
+        "choose a type of land",
+    ),
+    (
+        "classes.druid.circle_of_the_land.natural_recovery",
+        _SHORT,
+        "recover spell slots",
+    ),
+    ("classes.ranger.hunter.hunters_prey", _BOTH, "swap the Hunter's Prey option"),
+    (
+        "classes.ranger.hunter.defensive_tactics",
+        _BOTH,
+        "swap the Defensive Tactics option",
+    ),
+    ("classes.sorcerer.sorcerous_restoration", _SHORT, "regain Sorcery Points"),
+    (
+        "classes.warlock.fiend_patron.fiendish_resilience",
+        _BOTH,
+        "choose a damage type",
+    ),
+    (
+        "classes.warlock.eldritch_invocation_options.pact_of_the_tome",
+        _BOTH,
+        "conjure a Book of Shadows",
+    ),
+    ("classes.wizard.arcane_recovery", _SHORT, "recover spell slots"),
+    ("classes.wizard.memorize_spell", _SHORT, "replace a prepared spell"),
+    ("classes.wizard.spell_mastery", _LONG, "replace a mastered spell"),
+)
+#: Spell slot pools a Short Rest leaves as they are: each class's
+#: Spellcasting slots return only on a Long Rest (``classes.md``, "You regain
+#: all expended slots when you finish a Long Rest"). Any other pool (Pact
+#: Magic returns on a Short Rest too, :8917) is refused when expended.
+_LONG_REST_SLOTS = frozenset(
+    f"classes.{c}.spellcasting"
+    for c in ("bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "wizard")
+)
+_ELF, _HUMAN = "character_origins.elf", "character_origins.human"
+_TIRELESS = "classes.ranger.tireless"
 
 
 def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
@@ -87,16 +216,81 @@ def _untyped(detail: str) -> AdjudicationRefusal:
 
 
 @dataclass(frozen=True)
-class PreparedRest:
+class _Benefits:
+    """What a rest confers on this character, as it will be written."""
+
     kind: RestKind
-    character: TurnCharacter
-    certificate: Certificate
-    marker: str
-    #: The counters given back, as they will be written.
+    #: The counters given back.
     regained: tuple[tuple[UsageCounter, UsageCounter], ...]
     authorities: dict[str, str]
-    #: ``long``: Hit Points before; ``None`` when none are restored.
-    hit_points_before: int | None = None
+    #: A Long Rest's Hit Points before; ``None`` when none are restored.
+    hit_points_before: int | None
+    #: The optional changes the player was asked about and declined.
+    declined: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _RageTime:
+    """A standing Rage's time once this step's rest is counted."""
+
+    standing: ActiveEffect
+    total: int
+    cap: int
+    authorities: dict[str, str]
+
+
+@dataclass(frozen=True)
+class PreparedRest:
+    step: str
+    character: TurnCharacter
+    certificate: Certificate
+    episode: RestEpisode
+    #: ``rest_anchors`` as this step leaves them.
+    anchors: RestAnchors
+    benefits: _Benefits | None = None
+    #: The step's own facts for the record (time, event, credit).
+    detail: dict[str, object] | None = None
+    rage_time: _RageTime | None = None
+
+
+def _rage_time(
+    index: AuthorityIndex, character: TurnCharacter, episode: RestEpisode, rested: int
+) -> _RageTime | None:
+    """A standing Rage after *rested* seconds of this rest in all: at least
+    its time at the rest's anchor plus the rest since (time between segments
+    is not counted, so this is a lower bound; a total already attested higher
+    stands). Absolute, so applying it twice changes nothing."""
+    standing = rage.active(character)
+    if standing is None:
+        return None
+    if standing.instance_id != episode.rage_instance:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"Rage {standing.instance_id} was not standing when rest "
+            f"{episode.instance_id} began or was resumed; attest its time "
+            "(rage: elapsed) first",
+        )
+    terms = rage.terms(index)
+    total = max(
+        standing.elapsed_seconds or 0,
+        episode.rage_seconds + rested - episode.rage_rested_from,
+    )
+    return _RageTime(standing, total, terms.cap_seconds, terms.authorities)
+
+
+def _anchored(character: TurnCharacter, episode: RestEpisode) -> RestEpisode:
+    """*episode* anchoring a Rage standing now, unless it already anchors
+    that one."""
+    standing = rage.active(character)
+    if standing is None or standing.instance_id == episode.rage_instance:
+        return episode
+    return episode.model_copy(
+        update={
+            "rage_instance": standing.instance_id,
+            "rage_seconds": standing.elapsed_seconds or 0,
+            "rage_rested_from": episode.rested_seconds,
+        }
+    )
 
 
 def _uses_of(
@@ -158,71 +352,424 @@ def _one[F](index: AuthorityIndex, record: str, component: str, family: type[F])
     return found[0]
 
 
-def _long_rest_benefits(
-    index: AuthorityIndex, state: Dnd5eCharacterState, since_last: int | None
+def _rule[F](
+    index: AuthorityIndex, kind: RestKind, component: str, family: type[F]
+) -> F:
+    """The one typed rule of *kind*'s record at *component* naming *kind*
+    (schema 31 for all but a Short Rest's length), or a refusal: a binding
+    without it executes no such step."""
+    record = _RECORDS[kind]
+    found = [
+        f
+        for f in facts_of(index, record, component)
+        if isinstance(f, family) and getattr(f, "rest", None) is kind
+    ]
+    if not found:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            f"{record}/{component} types no {family.__name__} under this binding",
+        )
+    if len(found) > 1:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{record}/{component} types two {family.__name__} facts",
+        )
+    return found[0]
+
+
+def _interval(
+    index: AuthorityIndex,
+    anchors: RestAnchors,
+    attestation: LifecycleAttestation | None,
 ) -> None:
-    """Refuse a Long Rest whose untyped benefits would change this
-    character, or that the typed 16 hours do not allow."""
+    """A Long Rest starts the typed 16 hours after the last one ended, as the
+    GameMaster attests naming that rest."""
     gap = _one(index, "glossary.long_rest", "frequency", RetryRestrictionFact)
     seconds = _CALENDAR_SECONDS.get(gap.unit)
     if seconds is None:
         raise _refuse(
             RefusalKind.MISSING_AUTHORITY, "the Long Rest interval has no length"
         )
-    anchors = state.rest_anchors
-    if anchors is not None and anchors.last_long_rest_marker is not None:
-        if since_last is None:
-            raise _refuse(
-                RefusalKind.MISSING_STATE,
-                "attest the game time from the end of the character's last Long "
-                f"Rest ({anchors.last_long_rest_marker}) to this one's start "
-                "(attestation.elapsed_seconds)",
-            )
-        if since_last < gap.amount * seconds:
+    last = anchors.last_long_rest_marker
+    if last is None:
+        if attestation is not None:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
-                f"a Long Rest starts at least {gap.amount} {gap.unit.value}s after "
-                f"the last one ended; {since_last} seconds are attested",
+                "the character records no earlier Long Rest to time this one from",
             )
-    elif since_last is not None:
-        raise _refuse(
-            RefusalKind.INVALID_SELECTION,
-            "the character records no earlier Long Rest to time this one from",
-        )
-    hp = state.hit_points
-    assert hp is not None  # noqa: S101 — prepare checked
-    if hp.maximum_reduction:
-        raise _untyped("the character's Hit Point maximum is reduced")
-    if hp.temporary:
-        raise _untyped("the character has temporary Hit Points")
-    if any(p.expended for p in state.hit_point_dice or ()):
-        raise _untyped("the character has spent Hit Point Dice")
-    if any(a.amount < 0 for a in state.ability_adjustments or ()):
-        raise _untyped("an ability score of the character is reduced")
-
-
-def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
-    """Validate a finished rest before any effect, or refuse (typed)."""
-    if proposal.rest is None or proposal.attestation is None:
-        raise _refuse(
-            RefusalKind.INVALID_SELECTION,
-            "rest names short or long and the rest's attestation",
-        )
-    attestation = proposal.attestation
-    kind = _KINDS[proposal.rest]
+        return
     if (
-        proposal.sunlight
-        or any(getattr(proposal, n) is not None for n in _OTHER_SELECTIONS)
-        or attestation.elapsed_hours is not None
-        or (kind is RestKind.SHORT_REST and attestation.elapsed_seconds is not None)
-        or (kind is RestKind.LONG_REST and proposal.hit_point_dice is not None)
+        attestation is None
+        or attestation.instance_id != last
+        or attestation.elapsed_seconds is None
+    ):
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"attest the game time from the end of the character's last Long Rest "
+            f"({last}) to now (attestation: instance_id {last!r}, elapsed_seconds)",
+        )
+    if attestation.elapsed_seconds < gap.amount * seconds:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"a Long Rest starts at least {gap.amount} {gap.unit.value}s after "
+            f"the last one ended; {attestation.elapsed_seconds} seconds are attested",
+        )
+
+
+def _held(state: Dnd5eCharacterState, index: AuthorityIndex) -> set[str]:
+    """The :data:`REST_OPTIONS` features the character holds: gained by
+    class level (a subclass's, conservatively, by holding the subclass), or
+    chosen (an invocation)."""
+    keys = frozenset(k for k, _, _ in REST_OPTIONS)
+    chosen = {
+        s.record_key
+        for c in state.choices or ()
+        for s in c.selected
+        if isinstance(s, RecordChoice)
+    }
+    return (_features(state, index, keys) | chosen) & keys
+
+
+def _human(state: Dnd5eCharacterState) -> bool:
+    return state.species is not None and state.species.record_key == _HUMAN
+
+
+def _high_elf(state: Dnd5eCharacterState) -> bool:
+    return (
+        state.species is not None
+        and state.species.record_key == _ELF
+        and any(
+            isinstance(s, VocabularyChoice)
+            and s.vocabulary == "elven_lineage"
+            and s.value == "high_elf"
+            for c in state.choices or ()
+            for s in c.selected
+        )
+    )
+
+
+def _options(
+    state: Dnd5eCharacterState,
+    index: AuthorityIndex,
+    kind: RestKind,
+    answer: str | None,
+) -> tuple[str, ...]:
+    """The rest's optional changes for this character, once the player has
+    declined them; a refusal asks, or names the one taken."""
+    held = _held(state, index)
+    offered = [
+        f"{key} ({what})"
+        for key, rests, what in REST_OPTIONS
+        if key in held and kind in rests
+    ]
+    if kind is RestKind.LONG_REST and _high_elf(state):
+        offered.append(f"{_ELF}/elven_lineage (replace the High Elf cantrip)")
+    if kind is RestKind.LONG_REST and _human(state):
+        # Reached only already inspired: Resourceful's new Heroic Inspiration
+        # may go to a party member who lacks it (glossary.heroic_inspiration).
+        offered.append(
+            f"{_HUMAN}/resourceful (give the Heroic Inspiration gained to an "
+            "ally who lacks it)"
+        )
+    if not offered:
+        if answer is not None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "this rest offers the character no optional change to answer",
+            )
+        return ()
+    if answer is None:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"ask the player about this {_NAMES[kind]}'s optional changes, "
+            f"{'; '.join(offered)} (rest_options: decline or take)",
+        )
+    if answer == "take":
+        raise _untyped(f"the player takes an optional change ({'; '.join(offered)})")
+    return tuple(offered)
+
+
+def _slots(state: Dnd5eCharacterState, kind: RestKind) -> None:
+    """Refuse expended slots this rest would give back (all on a Long Rest;
+    on a Short Rest, any pool but the Long-Rest-only Spellcasting ones)."""
+    for pool in state.spell_slot_pools or ():
+        if not any(s.expended for s in pool.levels):
+            continue
+        if kind is RestKind.LONG_REST or pool.source.record_key not in _LONG_REST_SLOTS:
+            raise _untyped(f"the character has expended spell slots of {pool.pool_id}")
+
+
+def _alternative(
+    index: AuthorityIndex, state: Dnd5eCharacterState, kind: RestKind
+) -> tuple[RestAlternativeFact, str] | None:
+    """The typed other way the character's species finishes *kind* (an
+    Elf's Trance), with its record."""
+    if state.species is None:
+        return None
+    record = state.species.record_key
+    found = [
+        f
+        for f in facts_of(index, record)
+        if isinstance(f, RestAlternativeFact) and f.rest is kind
+    ]
+    if len(found) > 1:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{record} types two ways to finish a {_NAMES[kind]}",
+        )
+    return (found[0], record) if found else None
+
+
+#: The attested fields each typed bound reads.
+_READS = {
+    "sleep_at_least_hours": "sleep_seconds",
+    "light_activity_at_most_hours": "light_activity_seconds",
+    "nothing_more_strenuous_than": "beyond_light_activity",
+}
+
+
+def _activity(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    kind: RestKind,
+    activity: RestActivity | None,
+) -> tuple[int, dict[str, object], dict[str, str]]:
+    """The rest's typed least length in seconds (before interruptions), once
+    what the character did in it meets the typed bounds, with the record's
+    detail and authorities; or a refusal naming the bound."""
+    if kind is RestKind.SHORT_REST:
+        least = _rule(index, kind, "short_rest", RestDurationFact).hours
+    else:
+        least = _rule(index, kind, "long_rest", RestMinimumDurationFact).at_least_hours
+    rule = _rule(index, kind, kind.value, RestActivityFact)
+    other = _alternative(index, state, kind)
+    reads = {a for b, a in _READS.items() if getattr(rule, b) is not None}
+    ask = (
+        f"attest what the character did over the {_NAMES[kind]} (rest_activity: "
+        f"{', '.join(sorted(reads))}"
+        + (
+            f"; or trance_seconds, for {other[1]}'s {other[0].spent_in.value}"
+            if other is not None
+            else ""
+        )
+        + ")"
+    )
+    if activity is None or activity.exertion_seconds is not None:
+        raise _refuse(RefusalKind.MISSING_STATE, ask)
+    if activity.trance_seconds is not None:
+        if other is None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"the character has no typed other way to finish a {_NAMES[kind]}",
+            )
+        alternative, record = other
+        if any(getattr(activity, a) is not None for a in _READS.values()):
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"a {_NAMES[kind]} finished in {alternative.spent_in.value} attests "
+                "only trance_seconds",
+            )
+        hours = alternative.finish_in_hours
+        if activity.trance_seconds < hours * 3600:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"{record} finishes a {_NAMES[kind]} in {hours} hours spent in "
+                f"{alternative.spent_in.value}; {activity.trance_seconds} seconds "
+                "are attested",
+            )
+        return (
+            hours * 3600,
+            {"finished_by": alternative.spent_in.value},
+            {f"source:{record}": certify_template(index, record)},
+        )
+    if any(getattr(activity, a) is None for a in reads) or any(
+        getattr(activity, a) is not None for a in set(_READS.values()) - reads
+    ):
+        raise _refuse(RefusalKind.MISSING_STATE, ask)
+    sleep, light = activity.sleep_seconds, activity.light_activity_seconds
+    if rule.sleep_at_least_hours is not None and (sleep or 0) < (
+        rule.sleep_at_least_hours * 3600
     ):
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
-            "rest names only the rest, its attestation (with, for a Long Rest, "
-            "the time since the last one ended) and, for a Short Rest, the "
-            "player's Hit Point Dice decision",
+            f"a {_NAMES[kind]} sleeps at least {rule.sleep_at_least_hours} hours; "
+            f"{sleep} seconds are attested",
         )
+    if rule.light_activity_at_most_hours is not None and (light or 0) > (
+        rule.light_activity_at_most_hours * 3600
+    ):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"a {_NAMES[kind]} has at most {rule.light_activity_at_most_hours} "
+            f"hours of light activity; {light} seconds are attested",
+        )
+    if (
+        rule.nothing_more_strenuous_than is RestActivityLevel.LIGHT_ACTIVITY
+        and activity.beyond_light_activity
+    ):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"a {_NAMES[kind]} has nothing more strenuous than light activity; "
+            "abandon it",
+        )
+    return least * 3600, {"finished_by": "rest"}, {}
+
+
+def _benefits(
+    index: AuthorityIndex,
+    character: TurnCharacter,
+    kind: RestKind,
+    proposal: RollProposal,
+    rage_time: _RageTime | None,
+) -> _Benefits:
+    """What *kind*'s benefits do to this character, a standing Rage timed
+    as *rage_time*, or a typed refusal before anything is written."""
+    state = character.stored.state
+    hp = state.hit_points
+    assert hp is not None and state.conditions is not None  # noqa: S101 — checked
+    held = {c.condition for c in state.conditions}
+    if ConditionKind.UNCONSCIOUS in held:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "the character is Unconscious: its own recovery ends that first",
+        )
+    standing = rage.active(character)
+    others = [
+        e for e in state.active_effects or () if standing is None or e != standing
+    ]
+    if others:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"active effect {others[0].source.record_key} is not executed across "
+            "a rest",
+        )
+    authorities: dict[str, str] = {}
+    if rage_time is not None:
+        if rage_time.total < rage_time.cap:
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                "the standing Rage could outlast this rest's attested time",
+            )
+        authorities |= rage_time.authorities
+    _slots(state, kind)
+    if (
+        kind is RestKind.SHORT_REST
+        and ConditionKind.EXHAUSTION in held
+        and _TIRELESS in _features(state, index, frozenset({_TIRELESS}))
+    ):
+        raise _untyped(f"{_TIRELESS} reduces the character's Exhaustion")
+    hit_points_before = None
+    if kind is RestKind.SHORT_REST:
+        if proposal.hit_point_dice is None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "ask the player whether the character spends Hit Point Dice on "
+                "this Short Rest (hit_point_dice: spend or decline)",
+            )
+        if proposal.hit_point_dice == "spend":
+            raise _untyped("the player spends Hit Point Dice")
+    else:
+        if proposal.hit_point_dice is not None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "Hit Point Dice are spent on a Short Rest, not a Long Rest",
+            )
+        if ConditionKind.EXHAUSTION in held:
+            raise _untyped("the character has Exhaustion")
+        if hp.maximum_reduction:
+            raise _untyped("the character's Hit Point maximum is reduced")
+        if hp.temporary:
+            raise _untyped("the character has temporary Hit Points")
+        if any(p.expended for p in state.hit_point_dice or ()):
+            raise _untyped("the character has spent Hit Point Dice")
+        if any(a.amount < 0 for a in state.ability_adjustments or ()):
+            raise _untyped("an ability score of the character is reduced")
+        if _human(state) and state.heroic_inspiration is not True:
+            raise _untyped(
+                f"{_HUMAN}/resourceful gives the character Heroic Inspiration"
+            )
+        healing = _one(index, "glossary.long_rest", "benefits", HealingFact)
+        if not healing.restores_all_hit_points:
+            raise _refuse(
+                RefusalKind.MISSING_AUTHORITY,
+                "the Long Rest's typed healing is not the full restoration",
+            )
+        hit_points_before = hp.current
+    declined = _options(state, index, kind, proposal.rest_options)
+    regained, uses = _regained(index, state, kind)
+    return _Benefits(kind, regained, authorities | uses, hit_points_before, declined)
+
+
+def _selections(proposal: RollProposal, step: str) -> None:
+    allowed = _STEP_SELECTIONS[step]
+    attestation = proposal.attestation
+    if (
+        proposal.sunlight
+        or any(getattr(proposal, n) is not None for n in _OTHER_SELECTIONS)
+        or any(
+            getattr(proposal, n) is not None
+            for n in _REST_SELECTIONS
+            if n not in allowed
+        )
+        or (attestation is not None and attestation.elapsed_hours is not None)
+    ):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"rest_step {step} names only {sorted(allowed | {'attestation'})}",
+        )
+    if step == "start":
+        if proposal.rest is None:
+            raise _refuse(RefusalKind.INVALID_SELECTION, "start names short or long")
+        return
+    if attestation is None:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"{step} names the rest in progress (attestation.instance_id)",
+        )
+    timed = step in ("interrupt", "finish")
+    if timed is (attestation.elapsed_seconds is None):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            (
+                f"{step} attests the game time rested since the rest's start or "
+                "latest resumption (attestation.elapsed_seconds)"
+                if timed
+                else f"{step} attests no time"
+            ),
+        )
+
+
+def _named(
+    anchors: RestAnchors, attestation: LifecycleAttestation, statuses: tuple[str, ...]
+) -> RestEpisode:
+    episode = anchors.episode
+    if episode is None:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION, "the character has no rest in progress"
+        )
+    if attestation.instance_id != episode.segment:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"{attestation.instance_id!r} is not the segment of the rest in "
+            f"progress ({episode.segment}); a step is named once",
+        )
+    if episode.status not in statuses:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"rest {episode.instance_id} is {episode.status}",
+        )
+    return episode
+
+
+def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
+    """Validate a rest step before any effect, or refuse (typed)."""
+    step = proposal.rest_step
+    if step is None:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "rest names its rest_step: start, interrupt, resume, finish or abandon",
+        )
+    _selections(proposal, step)
     index = character.index
     if index is None:
         raise _refuse(
@@ -239,75 +786,237 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
         )
     if death.dead:
         raise _refuse(RefusalKind.INVALID_SELECTION, "the character is dead")
-    if hp.current < 1:
-        # ``glossary.*_rest/starting`` (at least 1 Hit Point) is prose on C18:
-        # refused as untyped, not executed as a rule.
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            "the character has 0 Hit Points, and whether a rest starts there is "
-            "prose under this binding; nothing was written",
-        )
     anchors = state.rest_anchors or RestAnchors()
-    last = (
-        anchors.last_short_rest_marker
-        if kind is RestKind.SHORT_REST
-        else anchors.last_long_rest_marker
-    )
-    if attestation.instance_id == last:
-        raise _refuse(
-            RefusalKind.INVALID_SELECTION,
-            f"rest {last!r} is already finished; a new rest names a new instance",
+    attestation = proposal.attestation
+
+    def done(
+        episode: RestEpisode,
+        after: RestAnchors,
+        benefits: _Benefits | None = None,
+        rage_time: _RageTime | None = None,
+        **detail: object,
+    ) -> PreparedRest:
+        return PreparedRest(
+            step, character, certificate, episode, after, benefits, detail, rage_time
         )
-    held = {c.condition for c in state.conditions}
-    if ConditionKind.UNCONSCIOUS in held:
-        raise _refuse(
-            RefusalKind.INVALID_SELECTION,
-            "the character is Unconscious: its own recovery ends that first",
-        )
-    if kind is RestKind.LONG_REST and ConditionKind.EXHAUSTION in held:
-        raise _untyped("the character has Exhaustion")
-    standing = rage.active(character)
-    others = [
-        e for e in state.active_effects or () if standing is None or e != standing
-    ]
-    if others:
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"active effect {others[0].source.record_key} is not executed across "
-            "a rest",
-        )
-    if any(s.expended for p in state.spell_slot_pools or () for s in p.levels):
-        raise _untyped("the character has expended spell slots")
-    if kind is RestKind.SHORT_REST:
-        if proposal.hit_point_dice is None:
+
+    if step == "start":
+        if anchors.episode is not None:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
-                "ask the player whether the character spends Hit Point Dice on "
-                "this Short Rest (hit_point_dice: spend or decline)",
+                f"rest {anchors.episode.instance_id} is in progress "
+                f"({anchors.episode.status}); finish, resume or abandon it first",
             )
-        if proposal.hit_point_dice == "spend":
-            raise _untyped("the player spends Hit Point Dice")
-    hit_points_before = None
-    if kind is RestKind.LONG_REST:
-        _long_rest_benefits(index, state, attestation.elapsed_seconds)
-        healing = _one(index, "glossary.long_rest", "benefits", HealingFact)
-        if not healing.restores_all_hit_points:
+        assert proposal.rest is not None  # noqa: S101 — _selections checked
+        kind = _KINDS[proposal.rest]
+        if ConditionKind.UNCONSCIOUS in {c.condition for c in state.conditions}:
             raise _refuse(
-                RefusalKind.MISSING_AUTHORITY,
-                "the Long Rest's typed healing is not the full restoration",
+                RefusalKind.INVALID_SELECTION,
+                "the character is Unconscious: its own recovery ends that first",
             )
-        hit_points_before = hp.current
-    regained, authorities = _regained(index, state, kind)
-    if standing is not None:
-        authorities |= rage.terms(index).authorities
-    return PreparedRest(
-        kind,
-        character,
-        certificate,
-        attestation.instance_id,
-        regained,
-        authorities,
-        hit_points_before,
+        need = _rule(index, kind, "starting", RestStartRequirementFact)
+        if hp.current < need.minimum_hit_points:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"a {_NAMES[kind]} starts with at least {need.minimum_hit_points} "
+                f"Hit Point(s); the character has {hp.current}",
+            )
+        if kind is RestKind.LONG_REST:
+            _interval(index, anchors, attestation)
+        elif attestation is not None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION, "a Short Rest's start attests nothing"
+            )
+        name = f"rest-{anchors.begun + 1}"
+        episode = _anchored(
+            character,
+            RestEpisode(instance_id=name, rest=kind.value, segment=f"{name}.1"),
+        )
+        after = anchors.model_copy(
+            update={"begun": anchors.begun + 1, "episode": episode}
+        )
+        return done(episode, after, hit_points=hp.current)
+
+    assert attestation is not None  # noqa: S101 — _selections checked
+    if step == "abandon":
+        episode = _named(anchors, attestation, ("running", "interrupted"))
+        if episode.stopped_by is not None:
+            # What that interruption earned is settled first, never dropped.
+            raise _refuse(
+                RefusalKind.MISSING_STATE,
+                f"rest {episode.instance_id} was stopped by {episode.stopped_by}; "
+                "attest that interruption first (rest_step: interrupt)",
+            )
+        return done(episode, anchors.model_copy(update={"episode": None}))
+    if step == "resume":
+        episode = _named(anchors, attestation, ("interrupted",))
+        _rule(index, RestKind.LONG_REST, "resuming", RestResumptionFact)
+        resumed = _anchored(
+            character,
+            episode.model_copy(
+                update={
+                    "status": "running",
+                    "segment": f"{episode.instance_id}.{episode.interruptions + 1}",
+                }
+            ),
+        )
+        return done(resumed, anchors.model_copy(update={"episode": resumed}))
+
+    episode = _named(anchors, attestation, ("running",))
+    kind = RestKind(episode.rest)
+    elapsed = attestation.elapsed_seconds
+    assert elapsed is not None  # noqa: S101 — _selections checked
+    if step == "interrupt":
+        rule = _rule(index, kind, "interruptions", RestInterruptionFact)
+        named = proposal.rest_interruption
+        if episode.stopped_by is not None:
+            if named not in (None, episode.stopped_by):
+                raise _refuse(
+                    RefusalKind.INVALID_SELECTION,
+                    f"rest {episode.instance_id} was stopped by "
+                    f"{episode.stopped_by}, as the application recorded it",
+                )
+            event: str = episode.stopped_by
+        elif named is None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "name what stopped the rest (rest_interruption)",
+            )
+        elif named in _EXECUTED:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"the application records the {named} it executes as it happens; "
+                f"none stopped rest {episode.instance_id}",
+            )
+        else:
+            event = named
+        stopper = next((i for i in rule.stopped_by if i.event.value == event), None)
+        if stopper is None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"a {_NAMES[kind]} is not stopped by {event}",
+            )
+        activity = proposal.rest_activity
+        exertion = None if activity is None else activity.exertion_seconds
+        if activity is not None and activity.model_dump(exclude_none=True).keys() != {
+            "exertion_seconds"
+        }:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "an interruption attests only rest_activity.exertion_seconds",
+            )
+        if stopper.hours is None and exertion is not None:
+            raise _refuse(RefusalKind.INVALID_SELECTION, f"{event} is not timed")
+        if stopper.hours is not None:
+            # The exertion's own length, apart from the time rested before it.
+            if exertion is None:
+                raise _refuse(
+                    RefusalKind.MISSING_STATE,
+                    f"attest how long the {event} lasted "
+                    "(rest_activity.exertion_seconds)",
+                )
+            if exertion < stopper.hours * 3600:
+                raise _refuse(
+                    RefusalKind.INVALID_SELECTION,
+                    f"a {_NAMES[kind]} is stopped by at least {stopper.hours} "
+                    f"hour(s) of {event}; {exertion} seconds are attested",
+                )
+        # Owner ruling (#231): the hour is counted from the rest's start or
+        # its latest resumption, never across an earlier interruption.
+        credited = (
+            rule.benefits_of is not None
+            and rule.if_rested_at_least_hours is not None
+            and elapsed >= rule.if_rested_at_least_hours * 3600
+        )
+        rage_time = _rage_time(
+            index, character, episode, episode.rested_seconds + elapsed
+        )
+        benefits = None
+        if credited:
+            assert rule.benefits_of is not None  # noqa: S101
+            benefits = _benefits(
+                index, character, rule.benefits_of, proposal, rage_time
+            )
+        elif proposal.hit_point_dice is not None or proposal.rest_options is not None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "this interruption confers no benefits, so nothing is asked",
+            )
+        if kind is RestKind.LONG_REST:
+            held = episode.model_copy(
+                update={
+                    "status": "interrupted",
+                    "stopped_by": None,
+                    "rested_seconds": episode.rested_seconds + elapsed,
+                    "interruptions": episode.interruptions + 1,
+                }
+            )
+            after = anchors.model_copy(update={"episode": held})
+        else:
+            held = episode
+            after = anchors.model_copy(update={"episode": None})
+        return done(
+            held,
+            after,
+            benefits,
+            rage_time,
+            event=event,
+            recorded_by="application" if event in _EXECUTED else "gamemaster",
+            segment_seconds=elapsed,
+            exertion_seconds=exertion,
+            credited=credited,
+        )
+
+    # finish
+    if episode.stopped_by is not None:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"rest {episode.instance_id} was stopped by {episode.stopped_by}; "
+            "attest that interruption first (rest_step: interrupt)",
+        )
+    activity = proposal.rest_activity
+    required, how, authorities = _activity(index, state, kind, activity)
+    if episode.interruptions:
+        added = _rule(index, kind, "resuming", RestResumptionFact)
+        required += episode.interruptions * added.added_hours_per_interruption * 3600
+    rested = episode.rested_seconds + elapsed
+    if rested < required:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"rest {episode.instance_id} needs {required} seconds rested "
+            f"({episode.interruptions} interruption(s)); {rested} are attested",
+        )
+    assert activity is not None  # noqa: S101 — _activity checked
+    if (
+        sum(
+            activity.model_dump(
+                exclude_none=True, exclude={"beyond_light_activity"}
+            ).values()
+        )
+        > rested
+    ):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"the attested activity is longer than the {rested} seconds rested",
+        )
+    rage_time = _rage_time(index, character, episode, rested)
+    benefits = _benefits(index, character, kind, proposal, rage_time)
+    benefits = replace(benefits, authorities=benefits.authorities | authorities)
+    field = (
+        "last_short_rest_marker"
+        if kind is RestKind.SHORT_REST
+        else "last_long_rest_marker"
+    )
+    after = anchors.model_copy(update={"episode": None, field: episode.instance_id})
+    return done(
+        episode,
+        after,
+        benefits,
+        rage_time,
+        segment_seconds=elapsed,
+        rested_seconds=rested,
+        activity=activity.model_dump(exclude_none=True),
+        **how,
     )
 
 
@@ -315,7 +1024,7 @@ def _effect(
     character: TurnCharacter,
     target: str,
     value_json: str,
-    operation: Literal["set", "end_effect"] = "set",
+    operation: Literal["set", "apply_effect", "end_effect"] = "set",
 ) -> SheetEffect:
     return SheetEffect(
         target=target,
@@ -327,59 +1036,70 @@ def _effect(
 
 
 def resolve(prepared: PreparedRest) -> tuple[tuple[SheetEffect, ...], str]:
-    """The finished rest's effects, in order (the Rage's end before any use
-    is given back), and its provenance."""
+    """The step's effects, in order (a Rage's end before any use is given
+    back, the episode last, as one absolute set), and its provenance."""
     character = prepared.character
     state = character.stored.state
     effects: list[SheetEffect] = []
     provenance: dict[str, object] = {
         "operation": Operation.REST.value,
-        "rest": prepared.kind.value,
-        "rest_instance": prepared.marker,
+        "step": prepared.step,
+        "rest": prepared.episode.rest,
+        "rest_instance": prepared.episode.instance_id,
         "certificate": prepared.certificate.as_json(),
-        "authorities": prepared.authorities,
+        **(prepared.detail or {}),
     }
-    standing = rage.active(character)
-    if standing is not None:
-        effects.append(
-            _effect(
-                character,
-                "rage",
-                json.dumps({"instance_id": standing.instance_id}),
-                "end_effect",
-            )
-        )
-        provenance["rage_ended"] = standing.instance_id
-    for _, after in prepared.regained:
-        effects.append(_effect(character, "usage_counter", after.model_dump_json()))
-    provenance["uses"] = [
-        {
-            "counter": before.counter_id,
-            "expended_before": before.expended,
-            "expended_after": after.expended,
-        }
-        for before, after in prepared.regained
-    ]
-    if prepared.hit_points_before is not None:
-        assert state.hit_points is not None  # noqa: S101 — prepare checked
-        effects.append(
-            _effect(character, "current_hp", json.dumps(state.hit_points.maximum))
-        )
-        provenance["hit_points"] = {
-            "before": prepared.hit_points_before,
-            "after": state.hit_points.maximum,
-        }
-    anchors = state.rest_anchors or RestAnchors()
-    field = (
-        "last_short_rest_marker"
-        if prepared.kind is RestKind.SHORT_REST
-        else "last_long_rest_marker"
-    )
-    effects.append(
-        _effect(
+    timed = prepared.rage_time
+    if timed is not None:
+        # The rest's time counts on a standing Rage, with or without benefits.
+        standing, before = timed.standing, timed.standing.elapsed_seconds or 0
+        end = _effect(
             character,
-            "rest_anchors",
-            anchors.model_copy(update={field: prepared.marker}).model_dump_json(),
+            "rage",
+            json.dumps({"instance_id": standing.instance_id}),
+            "end_effect",
         )
+        if timed.total >= timed.cap:
+            effects.append(end)
+            provenance["rage_ended"] = standing.instance_id
+        elif timed.total > before:
+            later = standing.model_copy(update={"elapsed_seconds": timed.total})
+            effects += [
+                end,
+                _effect(character, "rage", later.model_dump_json(), "apply_effect"),
+            ]
+        provenance["rage_time"] = {
+            "effect": standing.instance_id,
+            "elapsed_seconds_before": before,
+            "elapsed_seconds": timed.total,
+            "longest_seconds": timed.cap,
+            "authorities": timed.authorities,
+        }
+    benefits = prepared.benefits
+    if benefits is not None:
+        provenance["benefits_of"] = benefits.kind.value
+        provenance["authorities"] = benefits.authorities
+        provenance["options_declined"] = list(benefits.declined)
+        for _, after in benefits.regained:
+            effects.append(_effect(character, "usage_counter", after.model_dump_json()))
+        provenance["uses"] = [
+            {
+                "counter": before.counter_id,
+                "expended_before": before.expended,
+                "expended_after": after.expended,
+            }
+            for before, after in benefits.regained
+        ]
+        if benefits.hit_points_before is not None:
+            assert state.hit_points is not None  # noqa: S101 — prepare checked
+            effects.append(
+                _effect(character, "current_hp", json.dumps(state.hit_points.maximum))
+            )
+            provenance["hit_points"] = {
+                "before": benefits.hit_points_before,
+                "after": state.hit_points.maximum,
+            }
+    effects.append(
+        _effect(character, "rest_anchors", prepared.anchors.model_dump_json())
     )
     return tuple(effects), json.dumps(provenance, sort_keys=True)

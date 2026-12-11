@@ -1069,7 +1069,7 @@ With that proof the after-recording list is complete. The selected-release claim
 
 **What the ruling settles.** `:1050` does not say whether the hour is counted from the start of the Long Rest or from the latest resumption. The Owner chose the latter, so repeated short interruptions late in a long rest cannot each restore a use.
 
-**Status.** Decision only, still not executed. The `rest` operation (next section) runs only *finished* rests. Interruptions, resumption and the Short Rest benefits of an interrupted Long Rest are prose on C18. They wait for C19's `RestInterruptionFact` / `RestResumptionFact` (successor, peer-owned, Codex review pending). The fresh-hour reading is in no fact; the runtime will apply it when it reads those facts.
+**Status.** Executed on the C19 rest facts by "Rests as episodes" below, pending C19's recording. Historical: the `rest` operation (next section) ran only *finished* rests. Interruptions, resumption and the Short Rest benefits of an interrupted Long Rest are prose on C18. They wait for C19's `RestInterruptionFact` / `RestResumptionFact` (successor, peer-owned, Codex review pending). The fresh-hour reading is in no fact; the runtime will apply it when it reads those facts.
 
 ### Finished Short and Long Rests: Rage's uses come back (local, `crd-15d/rage-mechanics`, `86a9f86f`)
 
@@ -1114,6 +1114,56 @@ With that proof the after-recording list is complete. The selected-release claim
 **Not proven.** A retry of an already-delivered rest Turn rests on the existing record path. It is not proven to replay the record rather than refuse "already finished". The rest lifecycle (a persistent episode, interruption, resumption) is being remediated by another session from `86a9f86f`.
 
 **Inventory: not regenerated, and `srd_inventory.py check` not run on this head.** The shared checkout carried other sessions' uncommitted work: schema 31 (C19), then its re-mint and Rage combat edits. The first attempt's re-bind subprocess failed ("declares no component key set"). A separate worktree or archive was denied in this session. The committed `inventory.json` therefore predates `rest` (manifest `15b-manifest-11`, adapter `15b-d20-15`); a clean regeneration must follow before the head is reviewed.
+
+**Superseded** by "Rests as episodes" below: a bare finished-rest id is no longer accepted.
+
+### Rests as episodes (local, `crd-15d/rage-mechanics`, remediating `86a9f86f`)
+
+**Defect.** `86a9f86f` accepted a GameMaster-named *finished* rest. One id bypassed the start's Hit Points, the sleep and activity, the elapsed time, interruptions and resumption, and an A/B/A or cross-kind sequence could credit uses twice.
+
+**What runs.** `rest` now moves one persistent `RestEpisode` (in `rest_anchors`) through ordinary GameMaster Turns with `rest_step`:
+* `start` (`rest: short|long`): code names it `rest-<n>` from a monotonic `begun` count. Refused when one is in progress (either kind), Unconscious, or below the typed `RestStartRequirementFact` on the Hit Points the character has now. A Long Rest also needs `long_rest/frequency`'s 16 hours, attested naming the last one.
+* `interrupt`: the GameMaster attests the seconds rested in the running segment.
+  * Initiative the application rolls (encounter start/join, `initiative`) and damage it deals (`damage.take_damage`) mark the running rest themselves (`rest_marks.stopped`). Only code may name those two events; a mismatched or invented claim is refused.
+  * The GameMaster names a spell other than a cantrip, or exertion. For exertion, `rest_activity.exertion_seconds` must reach the typed `RestInterrupter.hours` (59 minutes stop nothing; 60 do).
+  * The event must be in the typed `stopped_by`. A Long Rest confers a Short Rest's benefits only when the *segment since its start or latest resumption* reaches `if_rested_at_least_hours` (the Owner's fresh-hour ruling). A Short Rest confers nothing and is over.
+* `resume` (a Long Rest, typed `RestResumptionFact`) opens a new segment; `abandon` ends with nothing, but never while a code-recorded interruption is unsettled (a pending benefit is not erased).
+* **Segments.** Every step after `start` names the episode's current `segment` (`rest-<n>.<k>`, `.1` at the start and a new `k` at each resumption). A step proposed again, after a resumption or a reload, names a stale segment and is refused before any effect.
+* **Settlement in combat.** An interruption the application recorded is settled at once, inside the encounter and on a turn (the economy gate admits only that step), so a credited Short Rest's uses are the character's before their first combat turn, including a first-turn Rage.
+* **Rage time.** A Rage standing when the rest began or was resumed is anchored on the episode. Every timed step counts the rest's time on it, with or without benefits: elapsed = max(recorded, anchored + rested since the anchor), never counted twice across segments; at the typed longest duration (10 min) it ends. A Rage not anchored (entered during the rest) is refused until the GameMaster attests its time with `rage: elapsed`.
+* `finish`: refused while a code-recorded interruption is unattested. Required time is the typed least length (`rest_duration` or `rest_minimum_duration`, or the species' `rest_alternative`) plus `added_hours_per_interruption` per interruption, over every segment. What the character did is attested in `rest_activity` and judged against the typed `RestActivityFact`: a Long Rest's sleep ≥ 6 h and light activity ≤ 2 h; a Short Rest's nothing more strenuous than light activity. An Elf's Trance (`character_origins.elf/trance`, `rest_alternative`) finishes in 4 hours of `trance_seconds`, certified on the species record.
+* Benefits, on a finish or a credited interruption, are one function, independent of each other. Typed regains come back, certified on the class *and* the feature record (an override on either is refused); a Long Rest restores Hit Points. Optional changes are asked and declined as a set: Weapon Mastery, prepared spells and the others in `REST_OPTIONS`, plus the High Elf cantrip and, for a Human who already has Heroic Inspiration, Resourceful's give-away to an ally. Taking one is refused, naming them all. Human Resourceful's gain is refused by name unless the character already has Heroic Inspiration. Expended slots are refused only by the rest that returns them (class Spellcasting on a Long Rest; any other pool, such as Pact Magic, on either).
+
+**Not executed (guarded).** Hit Point Dice spending; Long Rest regains other than Hit Points and typed uses; Resourceful; every optional change; Ranger Tireless; the sleep's Unconscious condition during the rest (`long_rest/sleep`, not applied to the sheet while resting). Elf "don't need to sleep" and magic-sleep immunity stay prose.
+
+**Replay and reload.** Every step's effect is an absolute `rest_anchors` set. Re-applying a record leaves the same sheet; re-proposing a step is refused by the episode's status or segment. `RestAnchors` JSON without `begun`/`episode` loads.
+
+**Authority.** The C19 rest facts are **not recorded**. Schema 31 carries the families (`2738fdf9`, `38017ca8`, `cc201dc` for `rest_activity`/`rest_alternative`). On the selected C18, every step refuses `missing_authority` (test control). `REST` is re-pinned to `97421f61…` for its new governing components (`short_rest/starting`, `long_rest/starting`, `long_rest/resuming`).
+
+**Evidence** (focused diagnostics only): `tests/pipeline/rpg/test_rest.py` (34 tests), plus two delivered-Turn tests in `test_rage_turn.py`. They run on an in-memory C19 variant (C18 with the candidate's rest payloads, a drift test pinning them to `review-15d-m1/candidate-c19/c19.json`) with `REST` pinned to that variant:
+* the Owner's worked case, with segment replay refused;
+* the fresh hour;
+* 59/60-minute exertion;
+* Initiative from the GameMaster's own `start_encounter` stopping a rest across reloaded Turns, settled in the encounter before a first-turn Rage on the regained use, then resumed, finished and replayed;
+* Rage time: 599 + 1 s and 30 min end it; 200 + 300 s leaves 500 s; no double count across segments; re-anchoring on resume; an unanchored Rage refused;
+* abandon refused while an interruption is pending;
+* no finish in the same Turn as Initiative, whether combat stands or has ended there;
+* the regain certified on the Rage feature with no Rage standing, and refused when that feature is overridden;
+* the Resourceful give-away offered to an inspired Human;
+* A/B/A and cross-kind refusal;
+* Trance and its interruptions;
+* reload and replay;
+* the Resourceful refusal on a delivered Human.
+
+Related suites (`test_certification`, `test_encounters`, `test_damage_lifecycle_branches`, `test_scene`, `test_bounded_checks`, `test_rage`, `test_rage_combat`, `test_sunlight_at_entry`, `test_adjudication_service`) pass on the shared working tree. mypy was not run in this session (approval unavailable). Same-Turn `start` + `finish` is admitted (each step reads the state the previous one left).
+
+**Awaits C19 recording.**
+1. Record and accept C19.
+2. Re-pin `REST` to the recorded fingerprint.
+3. Point `test_rest.py`/`test_rage_turn.py` from `c19_rest_index()` to `real_index()`, and drop the `MANIFEST` patch.
+4. Regenerate the inventory.
+
+**Owner decision or source typing needed.** A Human who does not already have Heroic Inspiration cannot finish any Long Rest, because Resourceful's gain is prose and is refused by name. Executing it needs the gain typed, or an Owner decision.
 
 ### Remaining base Rage mechanics: dependencies and open readings (local, `crd-15d/rage-mechanics`)
 
@@ -1219,9 +1269,8 @@ At the recording head no delivered code read the new fact, so entering Rage was 
   10-minute cap is the GameMaster's attested elapsed time for the Rage, no
   longer a count of turns (see "Rage's elapsed time"). (c) *Built for
   finished rests:* a GameMaster-attested Short or Long Rest regains Rage's
-  typed uses (see "Finished Short and Long Rests"). An interrupted Long Rest
-  is ruled (see "Rage use recovery across an interrupted Long Rest") but waits
-  for C19's interruption facts. Hit Point Dice spending and other untyped rest
+  typed uses (see "Finished Short and Long Rests", superseded by "Rests as
+  episodes", which executes interruptions on the unrecorded C19 facts). Hit Point Dice spending and other untyped rest
   benefits are refused by name. (d) A contest check that Primal Knowledge would offer is refused
   until a contest can ask. (e) Outside initiative, Rage's time is the turns
   the GameMaster begins and ends, the existing pattern for every

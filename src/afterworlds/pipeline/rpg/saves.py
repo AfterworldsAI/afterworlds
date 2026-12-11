@@ -397,16 +397,17 @@ def _character(
     raging = rage.for_check(
         character, index, ability, frozenset({RollContext.SAVING_THROW})
     )
-    # shortcut: a save whose failure imposes any condition keeps the Rage
-    # held, since applying one of its typed early-end conditions (Stunned
-    # includes Incapacitated) records no end; narrow to those conditions
-    # when applying a condition ends the Rage.
+    # shortcut: a save whose failure imposes one of the Rage's typed early-end
+    # conditions, or one bringing it (Stunned brings Incapacitated), keeps
+    # the Rage held, since applying a condition records no end; execute it
+    # when the condition-applying path records that end.
+    kept = raging is not None and rage.kept_through(character, imposes)
     refuse_contributors(
         character,
         index,
         ability,
         imposes,
-        executed=raging.effects if raging is not None and not imposes else frozenset(),
+        executed=raging.effects if raging is not None and kept else frozenset(),
     )
 
     score, _ = ability_score(index, state, ability)

@@ -123,6 +123,7 @@ from afterworlds.models.dnd5e_state import (
     TurnBoundEnd,
     TurnCoordination,
     UsageCounter,
+    VocabularyChoice,
 )
 from afterworlds.models.enums import ConditionVisibility, RollVisibility
 from afterworlds.models.rpg import RollProposal, SheetEffect, WeaponAttackSelection
@@ -135,6 +136,7 @@ from afterworlds.pipeline.rpg.capability import (
     certify_template,
 )
 from afterworlds.pipeline.rpg.conditions import cannot_act, effective
+from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, decide
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (
@@ -159,6 +161,8 @@ __all__ = [
     "ended_by",
     "executed",
     "extension_window",
+    "ELECTION",
+    "election",
     "for_attack",
     "kept_through",
     "for_check",
@@ -197,6 +201,10 @@ _OTHER_SELECTIONS = (
     "ready",
     "rest",
     "hit_point_dice",
+    "rest_step",
+    "rest_interruption",
+    "rest_options",
+    "rest_activity",
 )
 
 #: The turn edge Rage's duration and each extension last to.
@@ -349,6 +357,22 @@ def active(subject: TurnSubject) -> ActiveEffect | None:
     standing = found[0]
     me = SubjectReference(kind="character", subject_id=subject.subject_id)
     turn = standing.ends.turn if standing.ends is not None else None
+    # The player's standing election is the one selection a Rage records.
+    picks = standing.selections
+    means = {m.value for m in _ATTACK_MEANS}
+    valid = picks is not None and all(
+        isinstance(s, VocabularyChoice)
+        and s.vocabulary == ELECTION
+        and s.value in means
+        for s in picks
+    )
+    elected = (
+        picks
+        if valid
+        and picks is not None
+        and len({getattr(s, "value", None) for s in picks}) == len(picks)
+        else None
+    )
     # Kept as stored: created_in_turn is None in the preflight's preview, and
     # elapsed_seconds None reads as 0 attested; either still lapses at the edge.
     expected = ActiveEffect(
@@ -365,6 +389,7 @@ def active(subject: TurnSubject) -> ActiveEffect | None:
             ),
         ),
         elapsed_seconds=standing.elapsed_seconds,
+        selections=elected,
     )
     if standing != expected:
         wrong = [
@@ -783,20 +808,101 @@ def extension_window(
     return standing if means else None
 
 
+#: The vocabulary of the player's standing election, on the Rage itself.
+ELECTION = "effect_extension_means"
+
+
+def election(character: TurnCharacter) -> frozenset[EffectExtensionMeans] | None:
+    """The means by which the player elected, on entering the standing Rage,
+    that the character's attacks extend it, shown or hidden: empty when they
+    declined; ``None`` when they were never asked (then a shown attack asks
+    and a hidden one cannot extend)."""
+    standing = active(character)
+    if standing is None or standing.selections is None:
+        return None
+    return election_of(standing)
+
+
+def election_of(effect: ActiveEffect) -> frozenset[EffectExtensionMeans]:
+    """The means a Rage's recorded election names."""
+    return frozenset(
+        EffectExtensionMeans(s.value)
+        for s in effect.selections or ()
+        if isinstance(s, VocabularyChoice) and s.vocabulary == ELECTION
+    )
+
+
+def _elect(
+    character: TurnCharacter, dice: object | None
+) -> tuple[VocabularyChoice, ...] | None:
+    """On entry, where the binding types Rage's combat benefits and an
+    attack means of extension: the player's standing election, asked once
+    through the decision source before anything else is known (no target,
+    no roll). ``None``: not asked, or no decision source."""
+    index = character.index
+    assert index is not None  # noqa: S101 — prepare checked
+    try:
+        benefits(index)
+        means = frozenset(terms(index).extension.by_one_of) & _ATTACK_MEANS
+    except AdjudicationRefusal:
+        return None
+    if not means or dice is None:
+        return None
+    force = EffectExtensionMeans.FORCE_ENEMY_SAVING_THROW
+    options = [
+        DecisionOption("extend_rage", "Yes, whenever an attack can extend it", ())
+    ]
+    if force in means:
+        options.append(
+            DecisionOption(
+                "extend_rage_if_save", "Only by forcing a saving throw (Topple)", ()
+            )
+        )
+    options.append(DecisionOption("keep_rage", "No, attacks never extend it", ()))
+    chosen = decide(
+        dice,
+        DecisionRequest(
+            decider=("character", str(character.subject_id)),
+            prompt=(
+                "While this Rage lasts, should your attacks extend it to the end "
+                "of your next turn whenever they can, including attacks rolled "
+                "in secret? It costs no Bonus Action."
+            ),
+            options=tuple(options),
+            source_refs=(f"{RAGE}/duration",),
+        ),
+    )
+    elected = {
+        "extend_rage": means,
+        "extend_rage_if_save": means & {force},
+        "keep_rage": frozenset(),
+    }.get(chosen or "")
+    if elected is None:
+        return None
+    return tuple(
+        VocabularyChoice(vocabulary=ELECTION, value=m.value)
+        for m in sorted(elected, key=lambda m: m.value)
+    )
+
+
 def require_enemy_fact(
     proposal: RollProposal,
     character: TurnCharacter,
     coordination: TurnCoordination | None,
 ) -> None:
     """Before any die: a non-Reaction attack inside the extension window
-    names whether its target is an enemy. Outside it, or for a hidden roll
-    (which never asks the player, so never extends), nothing is asked of the
-    GameMaster."""
+    names whether its target is an enemy, unless no answer could extend the
+    Rage: the player declined at entry, or a hidden roll with no election
+    (which never asks)."""
     sel = proposal.weapon_attack
+    elected = election(character)
+    moot = elected is not None and not elected
+    if elected is None and proposal.visibility is RollVisibility.HIDDEN:
+        moot = True
     if (
         sel is not None
         and proposal.reaction_to is None
-        and proposal.visibility is not RollVisibility.HIDDEN
+        and not moot
         and sel.target_is_enemy is None
         and extension_window(character, coordination) is not None
         and executed(character)  # else the attack refuses on the Rage itself
@@ -1128,12 +1234,14 @@ def resolve(
     coordination: TurnCoordination | None,
     *,
     instance_id: str | None = None,
+    dice: object | None = None,
 ) -> tuple[tuple[SheetEffect, ...], str]:
     """The effects of a prepared ``rage`` and its provenance. Entered or
     extended, the Rage lasts until the end of the character's next turn after
     the active one, whose instance it records; only the preflight's view (an
     *instance_id* given) is computed without the turn. An elapsed-time
-    attestation needs no turn."""
+    attestation needs no turn. Entering asks the player's standing extension
+    election through *dice*'s decision source (:func:`_elect`)."""
     character = prepared.character
     me = _ref(character)
     standing = prepared.standing
@@ -1167,6 +1275,7 @@ def resolve(
             caster=me,
             ends=ends,
             elapsed_seconds=0,
+            selections=None if instance_id is not None else _elect(character, dice),
         )
     )
     effects: list[SheetEffect] = []
@@ -1175,6 +1284,8 @@ def resolve(
         "lasts_until_end_of_turn_after": instance,
         "elapsed_seconds": effect.elapsed_seconds,
     }
+    if effect.selections is not None:
+        provenance["extension_election"] = sorted(m.value for m in election_of(effect))
     if standing is not None:
         effects.append(_end(character, standing))
     effects.append(_effect(character, "apply_effect", effect.model_dump_json()))

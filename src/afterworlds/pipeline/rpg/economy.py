@@ -293,6 +293,10 @@ def costs(
             # their Reaction, which the coordination records, not an action
             # or one of the Attack action's attacks.
             return []
+        from afterworlds.pipeline.rpg import rage
+
+        # Before any die, with the turn known: Rage's extension window.
+        rage.require_enemy_fact(proposal, actor, document)
         return _attack_costs(proposal, actor, document)
     if operation == Operation.STABILIZE.value:
         return [Use(_ref(actor), ACTION)]  # the Help action's first aid
@@ -341,11 +345,23 @@ def costs(
         return _rage_costs(proposal, actor, document)
     if operation == Operation.REST.value:
         # Rolling Initiative interrupts a rest (``glossary.short_rest``
-        # /interruptions); one is not finished in combat or on a turn.
-        if document.encounter is not None or document.active is not None:
+        # /interruptions); one is not finished in combat or on a turn. An
+        # interruption the application recorded is settled whenever: what it
+        # earned is the character's from that moment, before its first turn.
+        anchors = actor.stored.state.rest_anchors
+        episode = anchors.episode if anchors is not None else None
+        settling = (
+            proposal.rest_step == "interrupt"
+            and episode is not None
+            and episode.stopped_by is not None
+        )
+        if not settling and (
+            document.encounter is not None or document.active is not None
+        ):
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
-                "a rest is finished outside combat and outside any turn",
+                "a rest is taken outside combat and outside any turn; only an "
+                "interruption the application recorded is settled there",
             )
         return []
     # A readied door response spends the Reaction, which the coordination

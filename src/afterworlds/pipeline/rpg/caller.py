@@ -725,23 +725,100 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                             " turns; elapsed time is never counted from turns"
                             " or rounds. Null otherwise.",
                         ),
+                        "rest_step": _selection(
+                            ["start", "interrupt", "resume", "finish", "abandon"],
+                            "For rest, outside combat and any turn: start the"
+                            " acting character's rest (with rest); interrupt"
+                            " it, attestation.elapsed_seconds being the game"
+                            " time rested since its start or latest"
+                            " resumption; resume an interrupted Long Rest;"
+                            " finish it, attestation.elapsed_seconds as for"
+                            " interrupt; abandon it. Except start,"
+                            " attestation.instance_id names the rest's current"
+                            " segment the scene shows. An interruption the"
+                            " scene shows as stopped_by is settled with"
+                            " interrupt at once, even in combat or on a turn."
+                            " Null otherwise.",
+                        ),
                         "rest": _selection(
                             ["short", "long"],
-                            "For rest: the acting character has finished a"
-                            " Short or Long Rest in the story, outside combat"
-                            " and any turn, uninterrupted. attestation names"
-                            " this rest (a new instance_id each rest); for a"
-                            " Long Rest when the scene shows an earlier one,"
-                            " attestation.elapsed_seconds is the game time from"
-                            " that one's end to this one's start. Null"
-                            " otherwise.",
+                            "For rest_step start only: which rest. For a Long"
+                            " Rest when the scene shows an earlier one,"
+                            " attestation names it, with elapsed_seconds the"
+                            " game time since it ended. Null otherwise.",
+                        ),
+                        "rest_interruption": _selection(
+                            [
+                                "rolling_initiative",
+                                "casting_spell_other_than_cantrip",
+                                "taking_damage",
+                                "physical_exertion",
+                            ],
+                            "For rest_step interrupt: what stopped the rest,"
+                            " when the scene's rest shows no stopped_by (a"
+                            " spell other than a cantrip, walking or other"
+                            " exertion, with rest_activity.exertion_seconds)."
+                            " Initiative and damage are recorded by the"
+                            " engine. Null otherwise.",
                         ),
                         "hit_point_dice": _selection(
                             ["spend", "decline"],
-                            "For a short rest only: whether the player says"
-                            " the character spends Hit Point Dice. Ask them;"
-                            " never assume. Null otherwise.",
+                            "When a rest step confers a Short Rest's benefits:"
+                            " whether the player says the character spends Hit"
+                            " Point Dice. Ask them; never assume. Null"
+                            " otherwise.",
                         ),
+                        "rest_options": _selection(
+                            ["decline", "take"],
+                            "When the engine names a rest's optional changes:"
+                            " the player's answer; decline keeps everything."
+                            " Ask them; never assume. Null otherwise.",
+                        ),
+                        "rest_activity": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        name: {
+                                            "oneOf": [
+                                                {"type": "integer", "minimum": 0},
+                                                {"type": "null"},
+                                            ]
+                                        }
+                                        for name in (
+                                            "sleep_seconds",
+                                            "light_activity_seconds",
+                                            "trance_seconds",
+                                            "exertion_seconds",
+                                        )
+                                    }
+                                    | {
+                                        "beyond_light_activity": {
+                                            "oneOf": [
+                                                {"type": "boolean"},
+                                                {"type": "null"},
+                                            ]
+                                        }
+                                    },
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "What the resting character did, as the"
+                                " fiction establishes it; the engine holds the"
+                                " limits. On rest_step finish of a Long Rest:"
+                                " sleep_seconds and light_activity_seconds over"
+                                " the whole rest, or for a character whose"
+                                " species finishes it in trance (the engine"
+                                " names it) trance_seconds alone; of a Short"
+                                " Rest: beyond_light_activity, whether anything"
+                                " more strenuous than light activity was done."
+                                " On rest_step interrupt for physical_exertion:"
+                                " exertion_seconds, how long the exertion"
+                                " itself lasted. Null otherwise."
+                            ),
+                        },
                         "reaction_to": {
                             "oneOf": [{"type": "string"}, {"type": "null"}],
                             "description": (

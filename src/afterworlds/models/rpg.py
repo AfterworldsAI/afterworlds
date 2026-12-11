@@ -252,6 +252,43 @@ class LifecycleAttestation(BaseModel):
     elapsed_seconds: int | None = Field(default=None, ge=0)
 
 
+class RestActivity(BaseModel):
+    """The GameMaster's attestation of what a resting character did (CRD
+    Issue 15d, #231), never a result: code holds the typed bounds
+    (``rest_activity``, ``rest_alternative``, the exertion interruption's
+    hours) and the consequence. Each field is named only where a typed rule
+    reads it.
+
+    * ``sleep_seconds`` / ``light_activity_seconds`` — over the whole Long
+      Rest, at ``finish``;
+    * ``trance_seconds`` — an Elf's Long Rest finished in trance, at
+      ``finish``;
+    * ``beyond_light_activity`` — whether a Short Rest saw anything more
+      strenuous than light activity, at ``finish``;
+    * ``exertion_seconds`` — the exertion that stopped a Long Rest, at
+      ``interrupt``.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    sleep_seconds: int | None = Field(default=None, ge=0)
+    light_activity_seconds: int | None = Field(default=None, ge=0)
+    trance_seconds: int | None = Field(default=None, ge=0)
+    beyond_light_activity: bool | None = None
+    exertion_seconds: int | None = Field(default=None, ge=0)
+
+
+class InspirationGift(BaseModel):
+    """The player's answer when a rest gives Heroic Inspiration to a
+    character who already has it (CRD Issue 15d): give it to ``recipient``,
+    a player character of the story who lacks it, or, ``None``, let it be
+    lost. Code checks the recipient and writes both sheets in one record."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    recipient: SubjectRef | None = None
+
+
 class ContestParticipant(BaseModel):
     """One participant of a generic contest (ADR-015b Group 17), as the
     GameMaster selects it: a subject, the ability of its check and optionally
@@ -544,14 +581,41 @@ class RollProposal(BaseModel):
     #: game time elapsed since it was entered (``elapsed``, with
     #: ``attestation``).
     rage: Literal["enter", "extend", "elapsed"] | None = None
-    #: CRD Issue 15d: for ``rest``, the GameMaster attests that the acting
-    #: character finished a Short or Long Rest (``attestation`` names the
-    #: rest, once; for a Long Rest after an earlier one, ``elapsed_seconds``
-    #: is the game time from that one's end to this one's start).
+    #: CRD Issue 15d: for ``rest``, the step of the acting character's one
+    #: rest in progress (code names it; ``attestation.instance_id`` names it
+    #: back): ``start`` it, attest an ``interrupt`` and the time rested
+    #: before it, ``resume`` a Long Rest, ``finish`` it after the time rested,
+    #: or ``abandon`` it with no benefit.
+    rest_step: Literal["start", "interrupt", "resume", "finish", "abandon"] | None = (
+        None
+    )
+    #: For ``start`` only: which rest.
     rest: Literal["short", "long"] | None = None
-    #: For a Short Rest: the player's own decision whether the character
-    #: spends Hit Point Dice (asked, never assumed).
+    #: For ``interrupt``: what stopped it, when the application did not
+    #: itself record it (a spell other than a cantrip, an hour's exertion).
+    rest_interruption: (
+        Literal[
+            "rolling_initiative",
+            "casting_spell_other_than_cantrip",
+            "taking_damage",
+            "physical_exertion",
+        ]
+        | None
+    ) = None
+    #: For a step that confers a Short Rest's benefits: the player's own
+    #: decision whether the character spends Hit Point Dice (asked, never
+    #: assumed).
     hit_point_dice: Literal["spend", "decline"] | None = None
+    #: For a step that confers a rest's benefits with optional changes the
+    #: engine names (a Weapon Mastery choice, prepared spells, a lineage
+    #: cantrip): the player's own answer, ``decline`` to keep everything.
+    rest_options: Literal["decline", "take"] | None = None
+    #: For ``finish`` and an exertion ``interrupt``: what the character did
+    #: while resting, as the GameMaster attests it.
+    rest_activity: RestActivity | None = None
+    #: For a rest step that gives Heroic Inspiration to a character who
+    #: already has it: the player's answer, as :class:`InspirationGift`.
+    inspiration_gift: InspirationGift | None = None
 
     @field_validator("sunlight", mode="before")
     @classmethod
