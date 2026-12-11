@@ -355,12 +355,25 @@ export const api = {
       exchange?: RpgExchange;
       // With neither offered (primal_knowledge_fallback): a domain or forgoing.
       specialization?: RpgSpecialization;
+      // With Primal Knowledge: the skills whose hidden checks use Strength.
+      primal_strength?: string[];
     },
   ) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/advance`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
+
+  // Primal Knowledge's standing hidden-check preference, set between checks:
+  // the skills (of primal_strength_options) whose hidden checks use Strength.
+  setRpgPrimalPreference: (
+    storyId: string,
+    body: { expected_sheet_revision: number; primal_strength: string[] },
+  ) =>
+    request<RpgSheetView>(
+      `/api/stories/${storyId}/rpg/sheet/primal-preference`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
 
   getPendingInteraction: (storyId: string) =>
     request<components["schemas"]["PendingInteractionResponse"]>(

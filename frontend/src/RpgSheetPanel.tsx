@@ -56,6 +56,9 @@ type LevelPick = {
   specialize?: string;
   domain?: string;
   forgo?: boolean;
+  // Primal Knowledge's standing hidden-check preference: the skills whose
+  // hidden checks while raging use Strength (the rest keep their ability).
+  primal_strength?: string[];
 };
 type GainReview = {
   revision: number;
@@ -301,7 +304,57 @@ function pickFields(p: LevelPick) {
             },
           }
         : {}),
+    ...(p.primal_strength?.length
+      ? { primal_strength: p.primal_strength }
+      : {}),
   };
+}
+
+function skillName(skill: string): string {
+  return skill.charAt(0).toUpperCase() + skill.slice(1).replace(/_/g, " ");
+}
+
+// Primal Knowledge's standing hidden-check preference: one checkbox per skill
+// the option offers. A hidden check never asks; it uses what is set here.
+function StrengthPicker({
+  name,
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  name: string;
+  options: string[];
+  value: string[];
+  onChange: (next: string[]) => void;
+  disabled: boolean;
+}) {
+  return (
+    <fieldset className="rpg-primal-strength">
+      <legend>
+        Hidden checks while raging (Primal Knowledge): use Strength instead of
+        the usual ability for
+      </legend>
+      {options.map((skill) => (
+        <label key={skill}>
+          <input
+            type="checkbox"
+            name={`${name}-${skill}`}
+            checked={value.includes(skill)}
+            disabled={disabled}
+            onChange={(e) =>
+              onChange(
+                e.target.checked
+                  ? options.filter((s) => s === skill || value.includes(s))
+                  : value.filter((s) => s !== skill),
+              )
+            }
+          />
+          {skillName(skill)}
+        </label>
+      ))}
+    </fieldset>
+  );
 }
 
 function className(recordKey: string): string {
@@ -348,6 +401,8 @@ export default function RpgSheetPanel({
   const [exchange, setExchange] = useState<LevelPick>({});
   const [gainReview, setGainReview] = useState<GainReview | null>(null);
   const [dieResult, setDieResult] = useState("");
+  // The standing hidden-check preference being edited; null: as stored.
+  const [strength, setStrength] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -629,6 +684,29 @@ export default function RpgSheetPanel({
       gained(next);
     } catch (err) {
       refused(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Between checks only: while a roll or turn is in progress the server
+  // refuses it with the same answer every sheet change gets.
+  async function saveStrength(next: string[]) {
+    if (view === null || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await api.setRpgPrimalPreference(storyId, {
+        expected_sheet_revision: view.sheet_revision,
+        primal_strength: next,
+      });
+      setStrength(null);
+      show(updated);
+      setNotice("Hidden-check preference saved.");
+    } catch (err) {
+      setStrength(null);
+      refused(err, true);
     } finally {
       setBusy(false);
     }
@@ -962,6 +1040,17 @@ export default function RpgSheetPanel({
                     onChange={setPick}
                   />
                 )}
+                {(offer.primal_strength_options ?? []).length > 0 && (
+                  <StrengthPicker
+                    name={`level-strength-${offer.class_record_key}`}
+                    options={offer.primal_strength_options ?? []}
+                    value={levelPick.primal_strength ?? []}
+                    onChange={(next) =>
+                      setPick({ ...levelPick, primal_strength: next })
+                    }
+                    disabled={locked}
+                  />
+                )}
                 <button
                   type="button"
                   disabled={chosen.length !== wanted || !picksMade}
@@ -1033,6 +1122,27 @@ export default function RpgSheetPanel({
             <li key={s}>{s}</li>
           ))}
         </ul>
+      )}
+
+      {(view.primal_strength_options ?? []).length > 0 && (
+        <form
+          className="rpg-sheet-primal-strength"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (strength !== null) void saveStrength(strength);
+          }}
+        >
+          <StrengthPicker
+            name="sheet-strength"
+            options={view.primal_strength_options ?? []}
+            value={strength ?? view.primal_strength ?? []}
+            onChange={setStrength}
+            disabled={locked}
+          />
+          <button type="submit" disabled={locked || strength === null}>
+            Save hidden-check preference
+          </button>
+        </form>
       )}
 
       {!review && grantForm && (

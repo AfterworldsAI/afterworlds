@@ -907,7 +907,7 @@ Local commit on `ef8365c8`; not pushed, not in CI. A separate worker owns the C1
 * `rage: extend` — the same effect, replaced with one more turn, only on a turn after the one it was entered or last extended in, and only as the GameMaster's proposal of the player's explicit direction (tool schema and prompt contract v33). It never extends itself. *(Superseded by Owner ruling A, below: the turn count toward the cap, `ActiveEffect.extensions`, is removed.)*
 * Ending: the natural lapse is the turn edge. Early end (Heavy armor donned, Incapacitated) is checked wherever the Rage is read: a Rage whose early end is unrecorded refuses (`missing_state`). No product path can reach it today: equipping has no production caller, and the damage and saves that could incapacitate a raging character are refused.
 * Time outside initiative is the existing adjudication pattern (contract G1): the GameMaster begins and ends the character's turns as the fiction moves; a chat Turn is never a game turn.
-* Checks while raging (`checks.py`): Strength checks get `classes.barbarian.rage/strength_advantage`. With Primal Knowledge, a check of one of the option's five skills offers the player the usual ability or Strength (`DecisionRequest`, source `classes.barbarian.primal_knowledge/primal_knowledge`), with the skill's ordinary training either way. Production persists an action-resolution sequence, so the Turn pauses for the answer; a hidden check, or a source with no decision channel, keeps the GameMaster's proposed ability and records `ability_chosen_by: gamemaster`. A Strength check of any other skill, or not raging, or without Primal Knowledge, is refused. A contest check with the option is refused (`unsupported_capability`): its dice are drawn together, with no point to ask.
+* Checks while raging (`checks.py`): Strength checks get `classes.barbarian.rage/strength_advantage`. With Primal Knowledge, a check of one of the option's five skills offers the player the usual ability or Strength (`DecisionRequest`, source `classes.barbarian.primal_knowledge/primal_knowledge`), with the skill's ordinary training either way. Production persists an action-resolution sequence, so the Turn pauses for the answer; a hidden check, or a source with no decision channel, keeps the GameMaster's proposed ability and records `ability_chosen_by: gamemaster`. *(Hidden checks superseded: see "Primal Knowledge's standing hidden-check preference".)* A Strength check of any other skill, or not raging, or without Primal Knowledge, is refused. A contest check with the option is refused (`unsupported_capability`): its dice are drawn together, with no point to ask.
 * Everything else Rage changes stays refused by the existing guard on unexecuted active effects (`mastery.other_effects`): the raging character's attacks (Rage Damage), attacks against it and damage to it (Resistance), its saving throws (the save Advantage), and spells. So the attack and save extension means cannot arise, and no enemy determination is needed yet; when they are executed, the GameMaster determines the enemy from the actual participants.
 * Retry and audit: the record carries the certificate, `feature:` digest, effect id, turn instance, extensions and the uses before/after/maximum; records persist and replay through the existing sequence and turn path, and effects apply under the read revision (invariant 11). The preflight folds a dice-free operation's certain effects, so an enter-then-check Turn is checked against the Rage it enters (`adapter.preview_effects`).
 * Before the typed facts, the contributor hold on Rage and Primal Knowledge stays: a C16 Barbarian's checks still refuse. With the typed facts, a non-raging Barbarian's checks run.
@@ -1051,12 +1051,55 @@ Limits of the delivered proof: the selected index is `real_index()` built from t
 
 Only then are selected-release claims made.
 
+### Primal Knowledge's standing hidden-check preference (local, `crd-15d/rage-elapsed`)
+
+**Ruling.** This is the Owner's ruling A on hidden Primal Knowledge checks, as relayed by the 10 December 2026 assignment. No Owner text is recorded in the repository or on #231. It is distinct from "Owner ruling A" on Rage's elapsed time, above.
+* For each eligible Primal Knowledge skill, the player sets a standing preference: Strength or the usual ability.
+* They set it when gaining the feature and may change it between checks.
+* A hidden check never interrupts to ask and never reveals itself.
+* Unset or legacy data keeps the skill's usual ability.
+
+**What runs.**
+* *Storage.* The preference is `Dnd5eCharacterState.primal_strength_skills`: the option's skills the player opted into Strength. It is optional, so absent on every earlier sheet; an empty choice is stored as absent. The eligible skills are C17's typed `CheckAbilityOptionFact.skills` on `classes.barbarian.primal_knowledge/primal_knowledge`, once a class level has gained the feature (`validation.primal_strength_options`). Rules meaning stays in the package. The 2b validator, which every create and update runs (setup included), refuses a skill outside that set, or any preference on a sheet without the feature (`primal_strength_skills`, `inconsistent`).
+* *Hidden check* (`checks.roll` with `offer` false, as the adapter calls it for `visibility: hidden`):
+  * It applies the preference read from the Turn's loaded sheet (`PreparedCheck.preferred`, set in `checks.prepare`): Strength, with Rage's typed Advantage, for an opted-in skill, and otherwise the skill's usual ability.
+  * The GameMaster's proposed ability does not decide; either option is still preflighted before any die.
+  * Nothing is asked. The record carries `ability_options` and `ability_chosen_by: "standing_preference"`, on the existing hidden record path.
+* *Unchanged:* the visible check still asks the player each time, even with a preference set; a visible check with no decision channel keeps the GameMaster's ability (`gamemaster`); player-rolled paths are not touched.
+* *At gain.* The Barbarian 3 offer lists `primal_strength_options`. The advance request's `primal_strength` is judged by `advancement.strength_refusal` (offered skills only, each once; nothing for a level without Primal Knowledge). It is stored with a `player_rolls` die request (not changeable while that is open), recorded by the level (`picks`, and `before`/`after` in the `advanced` event), and stated in the level's recorded lines. None chosen leaves it unset.
+* *Between checks.* A new route, `POST /api/stories/{id}/rpg/sheet/primal-preference` (`RpgPrimalPreferenceRequest`), calls `rpg_sheet.set_primal_strength`.
+  * It runs under the story's turn lock and on the remote `ScopedSeam`'s method list.
+  * It is checked against the reviewed revision (stale: `409 sheet_revision_stale`), then refused while any roll or turn of the story is unresolved (`blocking_events`). That refusal is the generic `turn_in_flight` answer every sheet change gets, whatever is pending, so it reveals no hidden check, and no edit can land between a hidden check's read and its roll.
+  * Sending the stored preference again writes nothing. Otherwise the whole revision gate runs (`revise_character`).
+  * The sheet view shows `primal_strength_options` and `primal_strength`. `RpgSheetPanel` shows the checkboxes on the level offer and a "Save hidden-check preference" form on the sheet.
+* *GameMaster.* Prompt contract v37: for a hidden check the engine applies the player's standing choice whatever ability is named, and the GameMaster never asks about it or mentions it.
+
+**Evidence** (focused diagnostics only, not a full gate): `tests/services/dnd5e_state/test_primal_hidden_preference.py`. It covers:
+* the typed eligible skills;
+* a hidden check with the preference unset (usual ability, whatever the GameMaster names), opted in (Strength with Advantage) and per skill;
+* a visible check still asking; not raging, no option;
+* on a real database through the API seam:
+  * an existing Barbarian 3 sets, reloads, applies in a hidden check, changes and clears the preference;
+  * a stale or retried write changes nothing;
+  * an edit during an unresolved sequence gets the generic refusal and lands once it resolves;
+  * each inadmissible preference writes nothing;
+  * the validator's refusals;
+  * the gain sets it (previewed, confirmed, event, retry stale); a gain without it leaves it unset; inadmissible gain picks are refused;
+  * the `player_rolls` request carries it.
+
+`tests/pipeline/orchestrator/test_primal_hidden_turn.py` runs it on a delivered Turn through the real adjudication pass (provider stubbed, interim C18 index). A raging Barbarian 3 makes a hidden Survival check that the GameMaster names as Strength. Opted in, it rolls `2d20kh1` with Strength; unset, it rolls `1d20` with Wisdom. In both cases it is chosen by `standing_preference`, the Turn is delivered with no pending redirect, and the Writer's view names no skill, total, outcome or preference. `RpgSheetPanel.test.tsx` covers changing the preference, the in-flight refusal and setting it with the level.
+
+`test_rage.py`'s hidden half of `test_the_gamemaster_proposal_stands_without_a_decision` was removed as superseded. Route inventory, remote fencing and isolation tests list the new route.
+
+**Not proven here.** The frontend's tsc, vitest and eslint were not run in this checkout (only Prettier). A Turn retry's replay of a recorded hidden roll rests on the existing sequence and record path, not re-proven. Hidden contest checks with the option stay refused (`contest_check`). The adapter version is not bumped and the inventory is not regenerated: the hidden branch's behaviour changed, and that is left for the recording integration (`15b-d20-15`, above).
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal
-  Knowledge in an ordinary turn". (a) A hidden check cannot ask the player
-  which ability without revealing it: the GameMaster's proposed ability
-  stands and is recorded as theirs. (b) *Resolved by Owner ruling A:* the
+  Knowledge in an ordinary turn". (a) *Resolved by the Owner's ruling on
+  hidden checks:* the player's standing per-skill preference decides, never
+  the GameMaster's proposal (see "Primal Knowledge's standing hidden-check
+  preference"). (b) *Resolved by Owner ruling A:* the
   10-minute cap is the GameMaster's attested elapsed time for the Rage, no
   longer a count of turns (see "Rage's elapsed time"). (c) Rage uses are
   spent but not yet recovered: rests are not

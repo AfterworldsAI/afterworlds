@@ -204,6 +204,9 @@ class PreparedCheck:
     #: The same check made with the other ability a feature lets the player
     #: choose (Primal Knowledge's Strength while raging, CRD Issue 15d).
     option: PreparedCheck | None = None
+    #: With ``option``: the ability the player's standing preference gives a
+    #: hidden check (``Dnd5eCharacterState.primal_strength_skills``).
+    preferred: AbilityScore | None = None
 
     @property
     def expression(self) -> str:
@@ -807,8 +810,14 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedCheck:
     if spec.alternative is None:
         return prepared
     other = replace(spec, ability=spec.alternative, alternative=None)
+    assert spec.skill is not None  # only a skill check offers the option
+    usual = SKILL_ABILITY[spec.skill]
+    strength = spec.alternative if spec.ability is usual else spec.ability
+    opted = spec.skill in (_state(character).primal_strength_skills or ())
     return replace(
-        prepared, option=_prepared(operation, other, character, index, certificate)
+        prepared,
+        option=_prepared(operation, other, character, index, certificate),
+        preferred=strength if opted else usual,
     )
 
 
@@ -997,8 +1006,10 @@ def roll(
     offer: bool = True,
 ) -> RolledCheck:
     """Roll *prepared*. With a Primal Knowledge alternative, the player
-    first chooses the ability (when *offer*); without a decision source,
-    or for a hidden check, the GameMaster's proposed ability stands."""
+    first chooses the ability (when *offer*); without a decision source the
+    GameMaster's proposed ability stands. A hidden check (*offer* false)
+    never asks: the player's standing preference for the skill decides
+    (#231 Owner ruling on hidden checks), so nothing reveals the check."""
     options: tuple[AbilityScore, ...] = ()
     chosen_by = None
     alternative = prepared.option
@@ -1026,9 +1037,12 @@ def roll(
             else None
         )
         chosen_by = "gamemaster" if choice is None else "player"
+        if not offer and prepared.preferred is not None:
+            # Hidden: never asked; the player's standing preference decides.
+            choice, chosen_by = prepared.preferred.value, "standing_preference"
         if choice is not None:
             prepared = by_ability[AbilityScore(choice)]
-        prepared = replace(prepared, option=None)
+        prepared = replace(prepared, option=None, preferred=None)
     result = request(dice, prepared.expression, describe(prepared, roller))
     return RolledCheck(
         prepared,

@@ -897,6 +897,11 @@ class Dnd5eCharacterState(_SharedState):
     skill_proficiencies: tuple[SkillGrant, ...] | None = None
     #: Optional: absent on every sheet that never needed one.
     skill_specializations: tuple[SkillSpecialization, ...] | None = None
+    #: Primal Knowledge's standing hidden-check preference (CRD Issue 15d,
+    #: #231 Owner ruling on hidden checks): the option's skills whose hidden
+    #: checks the player makes with Strength while raging. Any other option
+    #: skill, and every skill when absent, keeps its usual ability.
+    primal_strength_skills: tuple[Skill, ...] | None = None
     saving_throw_proficiencies: tuple[SavingThrowGrant, ...] | None = None
     weapon_proficiencies: tuple[WeaponProficiencyGrant, ...] | None = None
     armor_training: tuple[ArmorTrainingGrant, ...] | None = None
@@ -924,6 +929,10 @@ class Dnd5eCharacterState(_SharedState):
     def character_invariants(self) -> Self:
         classes = self.classes or ()
         _unique("classes", [c.class_record_key for c in classes])
+        _unique(
+            "primal_strength_skills",
+            [s.value for s in self.primal_strength_skills or ()],
+        )
         _unique("spell_slot_pools", [p.pool_id for p in self.spell_slot_pools or ()])
         if self.level_history is not None and self.classes is not None:
             per_class: dict[str, int] = {}

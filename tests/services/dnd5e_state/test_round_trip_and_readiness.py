@@ -75,8 +75,14 @@ def test_a_complete_character_of_every_class_round_trips_every_family(
     )
     unset = [n for n in type(state).model_fields if getattr(state, n) is None]
     # Only families the class makes inapplicable may be unset; a specialization
-    # exists only where Primal Knowledge had no new skill (Owner ruling C).
-    assert set(unset) <= {"spell_slot_pools", "spell_access", "skill_specializations"}
+    # exists only where Primal Knowledge had no new skill (Owner ruling C), and
+    # an unset Primal Knowledge hidden-check preference is the usual ability.
+    assert set(unset) <= {
+        "spell_slot_pools",
+        "spell_access",
+        "skill_specializations",
+        "primal_strength_skills",
+    }
     binding = _binding(table)
     with table.factory() as s, s.begin():
         sheet = new_character(s, new_story(s))

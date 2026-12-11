@@ -1112,7 +1112,8 @@ class D20RulesSystemAdapter:
             checks.prepare(proposal, character),
             dice_service,
             ("character", str(character.subject_id)),
-            # A hidden check could not offer its ability choice unrevealed.
+            # A hidden check could not offer its ability choice unrevealed: the
+            # player's standing preference decides it (#231 Owner ruling).
             offer=proposal.visibility is not RollVisibility.HIDDEN,
         )
         outcomes: dict[str, _Outcome] = {

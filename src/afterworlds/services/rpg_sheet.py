@@ -54,7 +54,7 @@ from uuid import UUID, uuid4
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from afterworlds.ingestion.mechanical.representation import RecordKind
+from afterworlds.ingestion.mechanical.representation import RecordKind, Skill
 from afterworlds.models.dnd5e_state import (
     DeathState,
     Dnd5eCharacterState,
@@ -117,6 +117,7 @@ __all__ = [
     "repair",
     "review",
     "revise_character",
+    "set_primal_strength",
     "settle",
     "settled_state",
     "turn_ruling",
@@ -275,6 +276,10 @@ class LevelOffer:
     #: forgoing the choice (Owner ruling C).
     primal_knowledge_fallback: bool = False
     primal_knowledge_specialize: tuple[SkillSpecialization, ...] = ()
+    #: The skills whose hidden checks the player may set to Strength with
+    #: the level (#231 Owner ruling on hidden checks), sent as
+    #: ``primal_strength``; none chosen keeps each skill's usual ability.
+    primal_strength_options: tuple[Skill, ...] = ()
 
 
 #: The picks of :class:`advancement.LevelPicks`, as stored and returned.
@@ -287,6 +292,7 @@ _PICKS = (
     "specialize",
     "domain",
     "forgo",
+    "primal_strength",
 )
 #: Any Hit Point evidence: what a level's picks record does not depend on it.
 FIXED_GAIN = HitPointGain(method="fixed")
@@ -320,6 +326,7 @@ class DieRequest:
     specialize: str | None = None
     domain: str | None = None
     forgo: bool = False
+    primal_strength: tuple[str, ...] = ()
     #: What those picks record, in words, as reviewed when the request was made.
     grants: tuple[str, ...] = ()
 
@@ -354,6 +361,7 @@ class LevelGain:
     specialize: str | None = None
     domain: str | None = None
     forgo: bool = False
+    primal_strength: tuple[str, ...] = ()
     grants: tuple[str, ...] = ()
 
 
@@ -415,6 +423,10 @@ class SheetReview:
     #: be completed first.
     specialize: tuple[SkillSpecialization, ...] | None = None
     fallback_blocked: str | None = None
+    #: Primal Knowledge's standing hidden-check preference: the skills it may
+    #: set to Strength (empty when the feature is not gained); the sheet's
+    #: ``primal_strength_skills`` are those set.
+    primal_strength_options: tuple[Skill, ...] = ()
 
 
 def _blocking(
@@ -522,6 +534,7 @@ def _offers(
                 primal_knowledge_exchanges=picks.exchanges,
                 primal_knowledge_fallback=picks.fallback,
                 primal_knowledge_specialize=picks.specialize,
+                primal_strength_options=picks.strength_options,
             )
         )
     return tuple(offers)
@@ -551,6 +564,7 @@ def _open_die_request(
     payload["weapon_mastery"] = tuple(payload.get("weapon_mastery", ()))
     payload["grants"] = tuple(payload.get("grants", ()))
     payload["chain"] = tuple(payload.get("chain", ()))
+    payload["primal_strength"] = tuple(payload.get("primal_strength", ()))
     request = DieRequest(**payload, event_id=last.event_id)
     if request.level != len(stored.state.level_history or ()) + 1:
         return None
@@ -1037,6 +1051,7 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         exchanges=exchanges,
         specialize=specialize,
         fallback_blocked=fallback_blocked,
+        primal_strength_options=validation.primal_strength_options(index, state),
         overlaps=(
             tuple(
                 proficiency_legality.overlap(pick, other)
@@ -1467,6 +1482,7 @@ def advance(
         for k in (
             *proficiency_legality.GRANT_FIELDS,
             "skill_specializations",
+            "primal_strength_skills",
             "choices",
             "classes",
         )
@@ -1506,7 +1522,15 @@ def advance(
 
 
 def _dump(values: tuple[Any, ...] | None) -> list[Any] | None:
-    return None if values is None else [v.model_dump(mode="json") for v in values]
+    return (
+        None
+        if values is None
+        # ``primal_strength_skills`` holds plain skills, not models.
+        else [
+            v.value if isinstance(v, Skill) else v.model_dump(mode="json")
+            for v in values
+        ]
+    )
 
 
 def repair(
@@ -1609,3 +1633,53 @@ def repair(
             now=now,
         )
     return _proposal(stored.state, state, held, changes, warnings)
+
+
+def set_primal_strength(
+    session: Session,
+    story_id: UUID,
+    strength: tuple[str, ...],
+    *,
+    expected_revision: int,
+    now: str,
+) -> StoredCharacter:
+    """Set Primal Knowledge's standing hidden-check preference between
+    checks (#231 Owner ruling on hidden checks): *strength* names the
+    option's skills (values) whose hidden checks are made with Strength while
+    raging; every other keeps its usual ability, and none named is the
+    unset default. A hidden check never asks: it reads this as stored.
+
+    Refused, with nothing written: a revision other than the one reviewed;
+    a roll or turn of the story in progress, with the same refusal whatever
+    it holds, so it reveals no hidden check; a character that has not gained
+    the feature; a skill it does not offer, or one named twice. The
+    preference already stored writes nothing."""
+    stored, index = _load(session, story_id, now=now)
+    if stored.revision != expected_revision:
+        raise StaleRevisionError(
+            f"the sheet is at revision {stored.revision}, not {expected_revision}"
+        )
+    if blocking_events(session, {str(story_id)}):
+        raise AffectedEventsPendingError(
+            "finish the roll or turn in progress before changing the sheet"
+        )
+    options = validation.primal_strength_options(index, stored.state)
+    refused = advancement.strength_refusal(options, strength) or (
+        None
+        if options
+        else "This character has no Primal Knowledge hidden-check preference to set."
+    )
+    if refused is not None:
+        raise InvalidStateError(
+            (StateFailure(FailureCode.INCONSISTENT, "primal_strength_skills", refused),)
+        )
+    chosen = tuple(s for s in options if s.value in strength) or None
+    if chosen == stored.state.primal_strength_skills:
+        return stored
+    return revise_character(
+        session,
+        stored.sheet_id,
+        stored.state.model_copy(update={"primal_strength_skills": chosen}),
+        expected_revision=expected_revision,
+        now=now,
+    )

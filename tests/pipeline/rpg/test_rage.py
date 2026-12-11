@@ -1023,21 +1023,16 @@ def test_the_player_keeps_the_usual_ability_without_advantage() -> None:
 
 
 def test_the_gamemaster_proposal_stands_without_a_decision() -> None:
-    # A hidden check cannot ask; a plain dice source cannot either.
-    for proposal, dice in (
-        (_check("stealth", "strength", hidden=True), _Deciding("dexterity", 7, 15)),
-        (_check("stealth", "strength"), MagicMock()),
-    ):
-        if isinstance(dice, MagicMock):
-            dice.roll.side_effect = lambda e: DiceResult(
-                expression=e, raw_rolls=(7, 15), chosen=15
-            )
-        record = _resolve(_barbarian(raging=True), proposal, dice=dice)
-        provenance = json.loads(record.modifiers_json)
-        assert provenance["ability"] == "strength"
-        assert provenance["ability_chosen_by"] == "gamemaster"
-        if isinstance(dice, _Deciding):
-            assert dice.asked == []
+    # A plain dice source cannot ask. A hidden check applies the player's
+    # standing preference instead (test_primal_hidden_preference.py).
+    dice = MagicMock()
+    dice.roll.side_effect = lambda e: DiceResult(
+        expression=e, raw_rolls=(7, 15), chosen=15
+    )
+    record = _resolve(_barbarian(raging=True), _check("stealth", "strength"), dice=dice)
+    provenance = json.loads(record.modifiers_json)
+    assert provenance["ability"] == "strength"
+    assert provenance["ability_chosen_by"] == "gamemaster"
 
 
 def test_athletics_has_rage_advantage_and_no_choice() -> None:

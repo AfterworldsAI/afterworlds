@@ -29,6 +29,7 @@ from afterworlds.api.dto import (
     RpgHitPointAskDTO,
     RpgLevelGainDTO,
     RpgLevelOfferDTO,
+    RpgPrimalPreferenceRequest,
     RpgSheetAdvanceRequest,
     RpgSheetProblemDTO,
     RpgSheetRepairProposalDTO,
@@ -136,6 +137,7 @@ def _offer(o: rpg_sheet.LevelOffer) -> RpgLevelOfferDTO:
             _exchange(e) for e in o.primal_knowledge_exchanges
         ],
         "primal_knowledge_specialize": _domains(o.primal_knowledge_specialize),
+        "primal_strength_options": [s.value for s in o.primal_strength_options],
     }
     return RpgLevelOfferDTO.model_validate(fields)
 
@@ -196,6 +198,8 @@ def _view(
         grant_specializations=[
             pl.describe_specialization(s) for s in state.skill_specializations or ()
         ],
+        primal_strength_options=[s.value for s in review.primal_strength_options],
+        primal_strength=[s.value for s in state.primal_strength_skills or ()],
         asks=[RpgHitPointAskDTO(**vars(a)) for a in review.asks],
         proposal=(
             None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))
@@ -333,6 +337,7 @@ def run_sheet_advance(
                     relinquish=body.exchange.relinquish if body.exchange else None,
                     replacement=body.exchange.replacement if body.exchange else None,
                     chain=tuple(body.exchange.chain) if body.exchange else (),
+                    primal_strength=tuple(body.primal_strength),
                 ),
             )
             review = rpg_sheet.review(session, story_id, now=now())
@@ -344,6 +349,34 @@ def run_sheet_advance(
             raise
         session.commit()
         return _view(review, None, gain)
+
+
+def run_primal_preference(
+    session_factory: sessionmaker[Session],
+    story_id: UUID,
+    body: RpgPrimalPreferenceRequest,
+) -> RpgSheetViewDTO:
+    """Set Primal Knowledge's standing hidden-check preference in its own
+    transaction (#231 Owner ruling on hidden checks)."""
+    with session_factory() as session:
+        require_rpg_story(session, story_id)
+        try:
+            rpg_sheet.set_primal_strength(
+                session,
+                story_id,
+                tuple(body.primal_strength),
+                expected_revision=body.expected_sheet_revision,
+                now=now(),
+            )
+            review = rpg_sheet.review(session, story_id, now=now())
+        except StateServiceError as exc:
+            session.rollback()
+            raise _refusal(exc) from exc
+        except Exception:
+            session.rollback()
+            raise
+        session.commit()
+        return _view(review, None)
 
 
 class RpgSheet:
@@ -364,3 +397,8 @@ class RpgSheet:
 
     def advance(self, story_id: UUID, body: RpgSheetAdvanceRequest) -> RpgSheetViewDTO:
         return run_sheet_advance(self._factory, story_id, body, self._dice)
+
+    def primal_preference(
+        self, story_id: UUID, body: RpgPrimalPreferenceRequest
+    ) -> RpgSheetViewDTO:
+        return run_primal_preference(self._factory, story_id, body)

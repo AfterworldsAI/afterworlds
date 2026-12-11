@@ -834,6 +834,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stories/{story_id}/rpg/sheet/primal-preference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Rpg Primal Preference */
+        post: operations["set_rpg_primal_preference_api_stories__story_id__rpg_sheet_primal_preference_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/personas": {
         parameters: {
             query?: never;
@@ -3023,6 +3040,8 @@ export interface components {
              * @default false
              */
             forgo: boolean;
+            /** Primal Strength */
+            primal_strength?: string[];
             /** Grants */
             grants?: string[];
             /**
@@ -3231,6 +3250,8 @@ export interface components {
              * @default false
              */
             forgo: boolean;
+            /** Primal Strength */
+            primal_strength?: string[];
             /** Grants */
             grants?: string[];
             /**
@@ -3279,6 +3300,27 @@ export interface components {
             primal_knowledge_fallback: boolean;
             /** Primal Knowledge Specialize */
             primal_knowledge_specialize?: components["schemas"]["RpgSpecializationOptionDTO"][];
+            /** Primal Strength Options */
+            primal_strength_options?: string[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgPrimalPreferenceRequest
+         * @description Set Primal Knowledge's standing hidden-check preference between
+         *     checks, against the reviewed revision: the skills of the view's
+         *     ``primal_strength_options`` whose hidden checks are made with Strength
+         *     while raging (empty: the usual ability for each).
+         */
+        RpgPrimalPreferenceRequest: {
+            /** Expected Sheet Revision */
+            expected_sheet_revision: number;
+            /** Primal Strength */
+            primal_strength?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3481,6 +3523,8 @@ export interface components {
             primal_knowledge?: string | null;
             exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
             specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
+            /** Primal Strength */
+            primal_strength?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3614,6 +3658,10 @@ export interface components {
             grant_fallback_blocked?: string | null;
             /** Grant Specializations */
             grant_specializations?: string[];
+            /** Primal Strength Options */
+            primal_strength_options?: string[];
+            /** Primal Strength */
+            primal_strength?: string[];
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
@@ -7575,6 +7623,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RpgSheetAdvanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RpgSheetViewDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    set_rpg_primal_preference_api_stories__story_id__rpg_sheet_primal_preference_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RpgPrimalPreferenceRequest"];
             };
         };
         responses: {
