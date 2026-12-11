@@ -145,8 +145,12 @@ def test_the_player_is_asked_about_hit_point_dice_on_a_short_rest() -> None:
     _refused(RefusalKind.INVALID_SELECTION, barbarian, bad)
 
 
-def test_a_rest_needs_one_hit_point_and_a_conscious_character() -> None:
-    _refused(RefusalKind.INVALID_SELECTION, _hurt(_barbarian(), 0), _rest())
+def test_a_rest_at_0_hit_points_or_unconscious_is_refused() -> None:
+    # The 1-Hit-Point start is prose on C18: refused as untyped, not ruled.
+    detail = _refused(
+        RefusalKind.UNSUPPORTED_CAPABILITY, _hurt(_barbarian(), 0), _rest()
+    )
+    assert "prose" in detail
     unconscious = ConditionInstance(
         instance_id="ko",
         condition=ConditionKind.UNCONSCIOUS,
@@ -247,6 +251,20 @@ def test_another_active_effect_refuses_the_rest() -> None:
         _with_state(barbarian, active_effects=(sap,)),
         _rest(),
     )
+
+
+def test_a_house_rule_on_the_feature_refuses_its_regain_while_not_raging() -> None:
+    """The regain rests on the feature record holding ``feature_uses``, not
+    only on the class: an override there is refused as an override."""
+    from tests.pipeline.rpg.test_rage import c18_index
+
+    touched = dataclasses.replace(c18_index(), overridden=frozenset({rage.RAGE}))
+    detail = _refused(
+        RefusalKind.INCOMPATIBLE_CERTIFICATION,
+        _barbarian(expended=1, index=touched),
+        _rest(),
+    )
+    assert f"an override changed {rage.RAGE}" in detail
 
 
 def test_a_rest_is_not_finished_in_combat_or_on_a_turn() -> None:

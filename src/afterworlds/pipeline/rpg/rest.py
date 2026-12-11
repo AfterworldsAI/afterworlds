@@ -22,8 +22,9 @@ change this character it is refused by name before anything is written,
 never skipped: spending Hit Point Dice on a Short Rest (the player's choice
 is asked; declining is executed), a Long Rest's spent Hit Point Dice, a
 reduced Hit Point maximum or ability score, Exhaustion, temporary Hit
-Points, spell slots, and a use whose recovery is not typed. A rest is not
-finished at 0 Hit Points or while an encounter is tracked (:mod:`.economy`).
+Points, spell slots, a use whose recovery is not typed, and a rest at 0 Hit
+Points (the 1-Hit-Point start is prose). A rest is not finished while an
+encounter is tracked (:mod:`.economy`).
 """
 
 from __future__ import annotations
@@ -98,12 +99,15 @@ class PreparedRest:
     hit_points_before: int | None = None
 
 
-def _uses_of(index: AuthorityIndex, counter: UsageCounter) -> FeatureUsesFact | None:
-    """The typed ``feature_uses`` counting *counter*: on a feature its class
-    grants, counted from that class's column of the counter's key."""
+def _uses_of(
+    index: AuthorityIndex, counter: UsageCounter
+) -> tuple[FeatureUsesFact, str] | None:
+    """The typed ``feature_uses`` counting *counter*, with the feature record
+    it is on: a feature its class grants, counted from that class's column of
+    the counter's key."""
     owner = counter.source.record_key
     found = [
-        f
+        (f, entry.entitlement_key)
         for entry in index.progression(owner)
         for f in facts_of(index, entry.entitlement_key)
         if isinstance(f, FeatureUsesFact)
@@ -128,13 +132,14 @@ def _regained(
     for counter in state.usage_counters or ():
         if counter.expended == 0:
             continue
-        uses = None if counter.item_id is not None else _uses_of(index, counter)
-        if uses is None:
+        found = None if counter.item_id is not None else _uses_of(index, counter)
+        if found is None:
             raise _untyped(f"the character has expended uses of {counter.counter_id}")
+        uses, feature = found
         regain = [r for r in uses.regain if r.on is kind]
-        authorities[f"source:{counter.source.record_key}"] = certify_template(
-            index, counter.source.record_key
-        )
+        # The regain rests on the class (the count) and the feature (the fact).
+        for record in (counter.source.record_key, feature):
+            authorities[f"source:{record}"] = certify_template(index, record)
         if not regain:
             continue  # this rest gives none back (the source says when)
         back = counter.expended if regain[0].all_uses else regain[0].uses or 0
@@ -232,10 +237,15 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
             RefusalKind.MISSING_STATE,
             "the character records no hit points, death state or conditions",
         )
-    if death.dead or hp.current < 1:
+    if death.dead:
+        raise _refuse(RefusalKind.INVALID_SELECTION, "the character is dead")
+    if hp.current < 1:
+        # ``glossary.*_rest/starting`` (at least 1 Hit Point) is prose on C18:
+        # refused as untyped, not executed as a rule.
         raise _refuse(
-            RefusalKind.INVALID_SELECTION,
-            "a rest is started with at least 1 Hit Point",
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "the character has 0 Hit Points, and whether a rest starts there is "
+            "prose under this binding; nothing was written",
         )
     anchors = state.rest_anchors or RestAnchors()
     last = (
