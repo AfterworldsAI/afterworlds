@@ -149,6 +149,8 @@ _OTHER_SELECTIONS = (
     "reaction_to",
     "creature_move",
     "ready",
+    "rest",
+    "hit_point_dice",
 )
 
 #: The turn edge Rage's duration and each extension last to.

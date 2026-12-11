@@ -339,6 +339,15 @@ def costs(
         return _ready_costs(proposal, actor, subjects, document)
     if operation == Operation.RAGE.value:
         return _rage_costs(proposal, actor, document)
+    if operation == Operation.REST.value:
+        # Rolling Initiative interrupts a rest (``glossary.short_rest``
+        # /interruptions); one is not finished in combat or on a turn.
+        if document.encounter is not None or document.active is not None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "a rest is finished outside combat and outside any turn",
+            )
+        return []
     # A readied door response spends the Reaction, which the coordination
     # records (issue #211 M2c), not an action.
     return []

@@ -321,7 +321,8 @@ def _superseded_c17_index() -> Any:
 
 def test_every_executable_operation_certifies_on_the_selected_c18_successor() -> None:
     index = real_index()
-    assert len(EXECUTABLE) == 23  # CRD Issue 15d adds join_encounter, then rage
+    # CRD Issue 15d adds join_encounter, then rage, then rest
+    assert len(EXECUTABLE) == 24
     assert (
         index.binding.package_uuid,
         index.binding.release_version,

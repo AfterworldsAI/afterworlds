@@ -724,6 +724,23 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                             " turns; elapsed time is never counted from turns"
                             " or rounds. Null otherwise.",
                         ),
+                        "rest": _selection(
+                            ["short", "long"],
+                            "For rest: the acting character has finished a"
+                            " Short or Long Rest in the story, outside combat"
+                            " and any turn, uninterrupted. attestation names"
+                            " this rest (a new instance_id each rest); for a"
+                            " Long Rest when the scene shows an earlier one,"
+                            " attestation.elapsed_seconds is the game time from"
+                            " that one's end to this one's start. Null"
+                            " otherwise.",
+                        ),
+                        "hit_point_dice": _selection(
+                            ["spend", "decline"],
+                            "For a short rest only: whether the player says"
+                            " the character spends Hit Point Dice. Ask them;"
+                            " never assume. Null otherwise.",
+                        ),
                         "reaction_to": {
                             "oneOf": [{"type": "string"}, {"type": "null"}],
                             "description": (

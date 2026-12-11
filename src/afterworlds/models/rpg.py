@@ -540,6 +540,14 @@ class RollProposal(BaseModel):
     #: game time elapsed since it was entered (``elapsed``, with
     #: ``attestation``).
     rage: Literal["enter", "extend", "elapsed"] | None = None
+    #: CRD Issue 15d: for ``rest``, the GameMaster attests that the acting
+    #: character finished a Short or Long Rest (``attestation`` names the
+    #: rest, once; for a Long Rest after an earlier one, ``elapsed_seconds``
+    #: is the game time from that one's end to this one's start).
+    rest: Literal["short", "long"] | None = None
+    #: For a Short Rest: the player's own decision whether the character
+    #: spends Hit Point Dice (asked, never assumed).
+    hit_point_dice: Literal["spend", "decline"] | None = None
 
     @field_validator("sunlight", mode="before")
     @classmethod

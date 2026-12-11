@@ -536,3 +536,84 @@ def test_a_story_bound_before_c18_cannot_enter_rage(
         assert document.active is None and document.uses == ()
     finally:
         story.rig.orch.close()
+
+
+# ---------------------------------------------------------------------------
+# Rests give Rage's uses back (CRD Issue 15d)
+# ---------------------------------------------------------------------------
+
+
+def _rest(kind: str, instance: str, **kw: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "check_label": "Rest",
+        "subsystem_tag": "rest",
+        "visibility": "shown",
+        "operation": "rest",
+        "rest": kind,
+        "attestation": {"instance_id": instance, **kw},
+    }
+    if kind == "short":
+        out["hit_point_dice"] = "decline"
+    return out
+
+
+def test_rests_end_a_standing_rage_and_give_its_uses_back(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Delivered Turns on the selected C18, the sheet reloaded each Turn: a
+    Rage entered twice spends two uses; a Short Rest finished while the second
+    stands ends it and gives one back; the same rest again fails closed; a
+    Long Rest gives back the rest and every lost Hit Point; a second Long
+    Rest is timed from the first's end."""
+    story = _Spanning(session_factory, monkeypatch)
+    me = story.me
+    before = story.expended()
+    try:
+        story.turn(_edge("begin_turn", me), _json(_rage()))
+        story.turn(_edge("end_turn", me))
+        story.turn(_edge("begin_turn", me), _edge("end_turn", me))
+        assert story.rage() is None  # lapsed, unextended
+        story.turn(_edge("begin_turn", me), _json(_rage()))
+        story.turn(_edge("end_turn", me))
+        assert story.rage() is not None and story.expended() == before + 2
+        # Combat or a turn in progress: no rest is finished.
+        story.coordinate(("begin", me))
+        assert "outside any turn" in story.refused(_rest("short", "nap-1"))
+        story.coordinate(("end", me))
+
+        adj = story.turn(_rest("short", "nap-1"))
+        (record,) = adj.proposals
+        provenance = json.loads(record.modifiers_json)
+        assert provenance["operation"] == "rest" and "rage_ended" in provenance
+        assert record.raw_rolls == ()
+        assert story.rage() is None and story.expended() == before + 1
+        assert story.stored().rest_anchors.last_short_rest_marker == "nap-1"
+        assert "already finished" in story.refused(_rest("short", "nap-1"))
+        assert story.expended() == before + 1
+
+        hp = story.stored().hit_points
+        with story.factory() as s:
+            stored = state_store.get_character(s, story.rig.sheet.sheet_id)
+            assert stored is not None
+            hurt = stored.state.model_copy(
+                update={"hit_points": hp.model_copy(update={"current": 3})}
+            )
+            state_store.save_state(
+                s,
+                "character",
+                story.rig.sheet.sheet_id,
+                hurt,
+                expected_revision=stored.revision,
+                expected_binding=stored.binding,
+                now="t",
+            )
+            s.commit()
+        story.turn(_rest("long", "night-1"))
+        assert story.expended() == 0
+        assert story.stored().hit_points.current == hp.maximum
+        assert "attest the game time" in story.refused(_rest("long", "night-2"))
+        story.refused(_rest("long", "night-2", elapsed_seconds=3600))
+        story.turn(_rest("long", "night-2", elapsed_seconds=16 * 3600))
+        assert story.stored().rest_anchors.last_long_rest_marker == "night-2"
+    finally:
+        story.rig.orch.close()

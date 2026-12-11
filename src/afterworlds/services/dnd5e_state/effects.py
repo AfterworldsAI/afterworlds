@@ -34,6 +34,7 @@ from afterworlds.models.dnd5e_state import (
     CreatureState,
     DeathState,
     Dnd5eCharacterState,
+    RestAnchors,
     UsageCounter,
 )
 from afterworlds.models.rpg import SheetEffect
@@ -171,6 +172,12 @@ def _apply(state: _State, effects: tuple[SheetEffect, ...]) -> _State:
                 state = _usage_counter(state, effect, value)
             elif effect.target == "creature_species":
                 state = _creature_species(state, effect, value)
+            elif effect.target == "rest_anchors":
+                if effect.operation != "set" or not isinstance(value, dict):
+                    raise ValueError("rest_anchors: set a JSON object")
+                state = state.model_copy(
+                    update={"rest_anchors": RestAnchors.model_validate(value)}
+                )
             elif effect.target.startswith("spell_slot."):
                 if not isinstance(state, Dnd5eCharacterState):
                     raise ValueError(f"{effect.target}: a creature records no slots")

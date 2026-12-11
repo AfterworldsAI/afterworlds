@@ -93,8 +93,14 @@ __all__ = [
 #: Primal Knowledge preference. Behaviour only: the adapter version moves to
 #: 15 with C18's recording integrated, the inventory regenerated and proofs
 #: re-bound.
-MANIFEST_VERSION = "15b-manifest-11"
-ADAPTER_VERSION = "15b-d20-15"
+#: CRD Issue 15d (#231): the ``rest`` operation finishes a GameMaster-attested
+#: Short or Long Rest, giving back typed feature uses (Rage's), ending a
+#: standing Rage and, on a Long Rest, restoring Hit Points; every untyped rest
+#: benefit that would change the character refuses by name. No existing
+#: governing set or fingerprint moved; the manifest gains one operation and
+#: the adapter's behaviour changed, so both versions move.
+MANIFEST_VERSION = "15b-manifest-12"
+ADAPTER_VERSION = "15b-d20-16"
 
 
 class RefusalKind(StrEnum):
@@ -148,6 +154,7 @@ class Operation(StrEnum):
     READY = "ready"
     CLOSE_DOOR = "close_door"
     RAGE = "rage"
+    REST = "rest"
 
 
 class CapabilityStatus(StrEnum):
@@ -374,6 +381,17 @@ _DOOR_PROCEDURE: tuple[tuple[str, str], ...] = (("play.combat", "interacting"),)
 _RAGE_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.actions", "one_bonus_action"),
     ("play.combat", "rounds_and_turns"),
+)
+#: Finishing a rest: its length and interruptions, the Long Rest's benefits
+#: and the interval between Long Rests.
+_REST_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.short_rest", "short_rest"),
+    ("glossary.short_rest", "benefits"),
+    ("glossary.short_rest", "interruptions"),
+    ("glossary.long_rest", "long_rest"),
+    ("glossary.long_rest", "benefits"),
+    ("glossary.long_rest", "frequency"),
+    ("glossary.long_rest", "interruptions"),
 )
 
 #: Actor-turn edges (contract G1): the turn structure they mark.
@@ -874,9 +892,31 @@ MANIFEST: dict[Operation, Capability] = {
             "rolled. Not executed (refused before any effect): Rage Damage, "
             "Damage Resistance, attacks by or against the character, a save "
             "whose failure imposes a condition, spells, the attack and "
-            "saving-throw extension means, and rest recovery of its uses"
+            "saving-throw extension means (rest recovery of its uses: ``rest``)"
         ),
         fingerprint="6326ccfedc30dd99e280674ad2e3b4846380eff807134cbe005872e6ed078570",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.REST: Capability(
+        Operation.REST,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the GameMaster's attestation that the acting character finished a "
+            "named Short or Long Rest outside combat and any turn, once per "
+            "rest (OD-15c-2 pattern); for a Long Rest after an earlier one, the "
+            "game time from that one's end to this one's start; for a Short "
+            "Rest, the player's decision on spending Hit Point Dice"
+        ),
+        effects=(
+            "a standing Rage ends; expended feature uses whose typed regain "
+            "names the rest are given back; a Long Rest restores all lost Hit "
+            "Points after the typed interval; the rest is recorded. No die "
+            "rolled. Refused before any effect: 0 Hit Points, Unconscious, "
+            "another active effect, and each untyped benefit that would change "
+            "the character (spending Hit Point Dice, a Long Rest's spent Hit "
+            "Point Dice, reduced maximum or ability score, Exhaustion, "
+            "temporary Hit Points, spell slots, untyped use recovery)"
+        ),
+        fingerprint="9228fead05ad7aa61ae97e4855d66c31b14f9984b5b9b1e1b634f39ea28c1c81",  # noqa: E501  # pragma: allowlist secret
     ),
 }
 
@@ -890,7 +930,9 @@ EXCLUSIONS: tuple[str, ...] = (
     "legendary actions and other usage kinds (legendary uses, form-only, "
     "required entries)",
     "general spell and feature execution",
-    "general healing, rests and resurrection",
+    # CRD Issue 15d: ``rest`` executes the typed rest benefits and refuses
+    # each untyped one that would change the character.
+    "general healing, untyped rest benefits and resurrection",
     # Issue #211 M2 (ADR-015b 15b-48) records the Initiative order, whose
     # turn is next and movement spent. CRD Issue 15d executes an ordinary
     # arrival joining at the start of a round (join_encounter).
@@ -1004,6 +1046,7 @@ def _governing(
         Operation.READY: (*_READY_PROCEDURE, *_ECONOMY_PROCEDURE),
         Operation.CLOSE_DOOR: (*_READY_PROCEDURE, *_DOOR_PROCEDURE),
         Operation.RAGE: _RAGE_PROCEDURE,
+        Operation.REST: _REST_PROCEDURE,
     }.get(operation, ())
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):

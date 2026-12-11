@@ -59,6 +59,7 @@ from afterworlds.pipeline.rpg import (
     lifecycle,
     mastery,
     rage,
+    rest,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -419,6 +420,8 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
         if mode == "elapsed":
             return "Rage ends" if provenance.get("result") == "ended" else "Raging"
         return "Rages" if mode == "enter" else "Keeps raging"
+    if operation == Operation.REST.value:
+        return "Short Rest" if provenance.get("rest") == "short_rest" else "Long Rest"
     if operation == Operation.WEAPON_ATTACK.value:
         return f"{_title(provenance.get('weapon', 'weapon'))} attack"
     if operation in (
@@ -531,6 +534,9 @@ class D20RulesSystemAdapter:
         if proposal.operation == Operation.RAGE.value:
             rage.prepare(proposal, character)
             return
+        if proposal.operation == Operation.REST.value:
+            rest.prepare(proposal, character)
+            return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
             return
@@ -571,6 +577,8 @@ class D20RulesSystemAdapter:
         *coordination* is the turn document as the operation will read it."""
         if proposal.operation in _EDGES:
             return _expired(proposal, character, subjects, coordination)
+        if proposal.operation == Operation.REST.value:
+            return rest.resolve(rest.prepare(proposal, character))[0]
         if proposal.operation != Operation.RAGE.value:
             return ()
         effects, _ = rage.resolve(
@@ -937,9 +945,11 @@ class D20RulesSystemAdapter:
                     )
                 ),
             )
-        if proposal.operation == Operation.RAGE.value:
-            effects, provenance = rage.resolve(
-                rage.prepare(proposal, character), coordination
+        if proposal.operation in (Operation.RAGE.value, Operation.REST.value):
+            effects, provenance = (
+                rage.resolve(rage.prepare(proposal, character), coordination)
+                if proposal.operation == Operation.RAGE.value
+                else rest.resolve(rest.prepare(proposal, character))
             )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
