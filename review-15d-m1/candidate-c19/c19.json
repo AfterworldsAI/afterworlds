@@ -1,0 +1,947 @@
+{
+ "anchored_successor_sha256": "970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f",
+ "baseline": {
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c18.json",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-30",
+  "successor": "C18"
+ },
+ "batches": {
+  "character-origins-feats": [
+   "character_origins.elf/trance"
+  ],
+  "checks-actions-rests": [
+   "glossary.long_rest/interruptions",
+   "glossary.long_rest/long_rest",
+   "glossary.long_rest/resuming",
+   "glossary.long_rest/starting",
+   "glossary.short_rest/interruptions",
+   "glossary.short_rest/short_rest",
+   "glossary.short_rest/starting"
+  ],
+  "classes": [
+   "classes.barbarian.rage/damage_resistance",
+   "classes.barbarian.rage/no_concentration_or_spells",
+   "classes.barbarian.rage/rage_damage"
+  ]
+ },
+ "candidate_id": "15d-C19-rage-benefits-and-rests",
+ "dry_run_base": false,
+ "effective_source": {
+  "rage_benefits": "Within the Classes chapter, Rage's three benefits are stated once each, at :242, :244 and :248, under 'While active, your Rage follows the rules below' (:240). The later Barbarian features above level 3 (Brutal Strike, Relentless Rage, Persistent Rage, Indomitable Might) do not change them and are unreachable by the delivered advancement; untyped and unchanged",
+  "rests": "The Rules Glossary's 'Long Rest' (:1027-:1052) and 'Short Rest' (:1277-:1293) are the rests' only statements of start, length, activity, interruption and resumption. validate_c19.py sweeps both sections line by line",
+  "rules_package_overrides": "Every family here goes through validation.feature_effect_placement_violations, which the Rules Package override path (services/rules_authority/application.py) already asks with its final state, so an override cannot leave a rest rule on a class feature or a Rage benefit on a glossary rule. Whether the runtime reads these from the effective view is the runtime integration's to prove",
+  "trance": "Character Origins' 'Elf' (:180-:234) states the Trance once, at :233. No other playable species in the delivered list (pipeline/rpg/capability.py) prints a way to finish a rest; validate_c19.py checks that no other Character Species line mentions finishing a Long Rest"
+ },
+ "enemy": {
+  "asked": "enemy extension",
+  "authority": "This is the SRD, not an Afterworlds ruling: glossary.enemy/enemy stays prose_bound / gamemaster_latitude, byte-identical. The runtime must take the GameMaster's determination; it never infers 'enemy' from prose or from hostility flags",
+  "disposition": "No new fact. The extension means themselves (classes.md :252 'Make an attack roll against an enemy', :253 'Force an enemy to make a saving throw') are already typed by C17 as effect_extension by_one_of [attack_roll_against_enemy, force_enemy_saving_throw, bonus_action] on rage/duration, unchanged here",
+  "per_clause": {
+   "actively works to harm you": "likewise a judgment about intent",
+   "fights against you in combat": "a judgment about conduct, not a quantity or a recorded state; no typed field could test it",
+   "or is designated as your enemy by the rules or GM": "the SRD itself leaves the determination to the GM (the component is accepted prose_bound with gamemaster_latitude); no rule in the SRD designates an enemy for Rage"
+  },
+  "source": {
+   "file": "rules-glossary.md",
+   "line": 772,
+   "quote": "A creature is your enemy if it fights against you in combat, actively works to harm you, or is designated as your enemy by the rules or GM."
+  }
+ },
+ "facts": [
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "damage_type": "bludgeoning",
+    "except_types": [],
+    "family": "damage_response",
+    "response": "resistance",
+    "scope": "specific"
+   },
+   "record_key": "classes.barbarian.rage",
+   "source": {
+    "clause": "Resistance to Bludgeoning, Piercing, and Slashing damage.",
+    "file": "classes.md",
+    "line": 242,
+    "quote": "_Damage Resistance._ You have Resistance to Bludgeoning, Piercing, and Slashing damage."
+   }
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "damage_type": "piercing",
+    "except_types": [],
+    "family": "damage_response",
+    "response": "resistance",
+    "scope": "specific"
+   },
+   "record_key": "classes.barbarian.rage",
+   "source": {
+    "clause": "Resistance to Bludgeoning, Piercing, and Slashing damage.",
+    "file": "classes.md",
+    "line": 242,
+    "quote": "_Damage Resistance._ You have Resistance to Bludgeoning, Piercing, and Slashing damage."
+   }
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "damage_type": "slashing",
+    "except_types": [],
+    "family": "damage_response",
+    "response": "resistance",
+    "scope": "specific"
+   },
+   "record_key": "classes.barbarian.rage",
+   "source": {
+    "clause": "Resistance to Bludgeoning, Piercing, and Slashing damage.",
+    "file": "classes.md",
+    "line": 242,
+    "quote": "_Damage Resistance._ You have Resistance to Bludgeoning, Piercing, and Slashing damage."
+   }
+  },
+  {
+   "column_source": {
+    "file": "classes.md",
+    "header": "Rage Damage",
+    "header_line": 66,
+    "rows": [
+     {
+      "bonus": 2,
+      "bonus_line": 76,
+      "cell": "+2",
+      "level": 1,
+      "level_line": 72
+     },
+     {
+      "bonus": 2,
+      "bonus_line": 84,
+      "cell": "+2",
+      "level": 2,
+      "level_line": 80
+     },
+     {
+      "bonus": 2,
+      "bonus_line": 92,
+      "cell": "+2",
+      "level": 3,
+      "level_line": 88
+     },
+     {
+      "bonus": 2,
+      "bonus_line": 100,
+      "cell": "+2",
+      "level": 4,
+      "level_line": 96
+     },
+     {
+      "bonus": 2,
+      "bonus_line": 108,
+      "cell": "+2",
+      "level": 5,
+      "level_line": 104
+     },
+     {
+      "bonus": 2,
+      "bonus_line": 116,
+      "cell": "+2",
+      "level": 6,
+      "level_line": 112
+     },
+     {
+      "bonus": 2,
+      "bonus_line": 124,
+      "cell": "+2",
+      "level": 7,
+      "level_line": 120
+     },
+     {
+      "bonus": 2,
+      "bonus_line": 132,
+      "cell": "+2",
+      "level": 8,
+      "level_line": 128
+     },
+     {
+      "bonus": 3,
+      "bonus_line": 140,
+      "cell": "+3",
+      "level": 9,
+      "level_line": 136
+     },
+     {
+      "bonus": 3,
+      "bonus_line": 148,
+      "cell": "+3",
+      "level": 10,
+      "level_line": 144
+     },
+     {
+      "bonus": 3,
+      "bonus_line": 156,
+      "cell": "+3",
+      "level": 11,
+      "level_line": 152
+     },
+     {
+      "bonus": 3,
+      "bonus_line": 164,
+      "cell": "+3",
+      "level": 12,
+      "level_line": 160
+     },
+     {
+      "bonus": 3,
+      "bonus_line": 172,
+      "cell": "+3",
+      "level": 13,
+      "level_line": 168
+     },
+     {
+      "bonus": 3,
+      "bonus_line": 180,
+      "cell": "+3",
+      "level": 14,
+      "level_line": 176
+     },
+     {
+      "bonus": 3,
+      "bonus_line": 188,
+      "cell": "+3",
+      "level": 15,
+      "level_line": 184
+     },
+     {
+      "bonus": 4,
+      "bonus_line": 196,
+      "cell": "+4",
+      "level": 16,
+      "level_line": 192
+     },
+     {
+      "bonus": 4,
+      "bonus_line": 204,
+      "cell": "+4",
+      "level": 17,
+      "level_line": 200
+     },
+     {
+      "bonus": 4,
+      "bonus_line": 212,
+      "cell": "+4",
+      "level": 18,
+      "level_line": 208
+     },
+     {
+      "bonus": 4,
+      "bonus_line": 220,
+      "cell": "+4",
+      "level": 19,
+      "level_line": 216
+     },
+     {
+      "bonus": 4,
+      "bonus_line": 228,
+      "cell": "+4",
+      "level": 20,
+      "level_line": 224
+     }
+    ]
+   },
+   "component_key": "rage_damage",
+   "fact": {
+    "ability": "strength",
+    "bonus_by_level": [
+     {
+      "bonus": 2,
+      "level": 1
+     },
+     {
+      "bonus": 2,
+      "level": 2
+     },
+     {
+      "bonus": 2,
+      "level": 3
+     },
+     {
+      "bonus": 2,
+      "level": 4
+     },
+     {
+      "bonus": 2,
+      "level": 5
+     },
+     {
+      "bonus": 2,
+      "level": 6
+     },
+     {
+      "bonus": 2,
+      "level": 7
+     },
+     {
+      "bonus": 2,
+      "level": 8
+     },
+     {
+      "bonus": 3,
+      "level": 9
+     },
+     {
+      "bonus": 3,
+      "level": 10
+     },
+     {
+      "bonus": 3,
+      "level": 11
+     },
+     {
+      "bonus": 3,
+      "level": 12
+     },
+     {
+      "bonus": 3,
+      "level": 13
+     },
+     {
+      "bonus": 3,
+      "level": 14
+     },
+     {
+      "bonus": 3,
+      "level": 15
+     },
+     {
+      "bonus": 4,
+      "level": 16
+     },
+     {
+      "bonus": 4,
+      "level": 17
+     },
+     {
+      "bonus": 4,
+      "level": 18
+     },
+     {
+      "bonus": 4,
+      "level": 19
+     },
+     {
+      "bonus": 4,
+      "level": 20
+     }
+    ],
+    "family": "attack_damage_bonus",
+    "made_with": [
+     "weapon",
+     "unarmed_strike"
+    ]
+   },
+   "record_key": "classes.barbarian.rage",
+   "source": {
+    "clause": "When you make an attack using Strength—with either a weapon or an Unarmed Strike—and deal damage to the target, you gain a bonus to the damage that increases as you gain levels as a Barbarian, as shown in the Rage Damage column of the Barbarian Features table.",
+    "file": "classes.md",
+    "line": 244,
+    "quote": "_Rage Damage._ When you make an attack using Strength—with either a weapon or an Unarmed Strike—and deal damage to the target, you gain a bonus to the damage that increases as you gain levels as a Barbarian, as shown in the Rage Damage column of the Barbarian Features table."
+   }
+  },
+  {
+   "component_key": "no_concentration_or_spells",
+   "fact": {
+    "cannot": [
+     "maintain_concentration",
+     "cast_spells"
+    ],
+    "family": "effect_prohibition"
+   },
+   "record_key": "classes.barbarian.rage",
+   "source": {
+    "clause": "You can't maintain Concentration, and you can't cast spells.",
+    "file": "classes.md",
+    "line": 248,
+    "quote": "_No Concentration or Spells._ You can't maintain Concentration, and you can't cast spells."
+   }
+  },
+  {
+   "component_key": "long_rest",
+   "fact": {
+    "at_least_hours": 8,
+    "family": "rest_minimum_duration",
+    "rest": "long_rest"
+   },
+   "record_key": "glossary.long_rest",
+   "source": {
+    "clause": "A Long Rest is a period of extended downtime—at least 8 hours—available to any creature.",
+    "file": "rules-glossary.md",
+    "line": 1029,
+    "quote": "A Long Rest is a period of extended downtime—at least 8 hours—available to any creature. During a Long Rest, you sleep for at least 6 hours and perform no more than 2 hours of light activity, such as reading, talking, eating, or standing watch."
+   }
+  },
+  {
+   "component_key": "starting",
+   "fact": {
+    "family": "rest_start_requirement",
+    "minimum_hit_points": 1,
+    "rest": "long_rest"
+   },
+   "record_key": "glossary.long_rest",
+   "source": {
+    "clause": "To start a Long Rest, you must have at least 1 Hit Point.",
+    "file": "rules-glossary.md",
+    "line": 1033,
+    "quote": "_Benefits of the Rest._ To start a Long Rest, you must have at least 1 Hit Point. When you finish the rest, you gain the following benefits:"
+   }
+  },
+  {
+   "component_key": "starting",
+   "fact": {
+    "family": "rest_start_requirement",
+    "minimum_hit_points": 1,
+    "rest": "short_rest"
+   },
+   "record_key": "glossary.short_rest",
+   "source": {
+    "clause": "To start a Short Rest, you must have at least 1 Hit Point.",
+    "file": "rules-glossary.md",
+    "line": 1279,
+    "quote": "A Short Rest is a 1-hour period of downtime, during which a creature does nothing more strenuous than reading, talking, eating, or standing watch. To start a Short Rest, you must have at least 1 Hit Point."
+   }
+  },
+  {
+   "component_key": "interruptions",
+   "fact": {
+    "benefits_of": "short_rest",
+    "family": "rest_interruption",
+    "if_rested_at_least_hours": 1,
+    "rest": "long_rest",
+    "stopped_by": [
+     {
+      "event": "rolling_initiative",
+      "hours": null
+     },
+     {
+      "event": "casting_spell_other_than_cantrip",
+      "hours": null
+     },
+     {
+      "event": "taking_damage",
+      "hours": null
+     },
+     {
+      "event": "physical_exertion",
+      "hours": 1
+     }
+    ]
+   },
+   "more_sources": [
+    {
+     "clause": "Rolling Initiative",
+     "file": "rules-glossary.md",
+     "line": 1045,
+     "quote": "- Rolling Initiative"
+    },
+    {
+     "clause": "Casting a spell other than a cantrip",
+     "file": "rules-glossary.md",
+     "line": 1046,
+     "quote": "- Casting a spell other than a cantrip"
+    },
+    {
+     "clause": "Taking any damage",
+     "file": "rules-glossary.md",
+     "line": 1047,
+     "quote": "- Taking any damage"
+    },
+    {
+     "clause": "1 hour of walking or other physical exertion",
+     "file": "rules-glossary.md",
+     "line": 1048,
+     "quote": "- 1 hour of walking or other physical exertion"
+    },
+    {
+     "clause": "If you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest.",
+     "file": "rules-glossary.md",
+     "line": 1050,
+     "quote": "If you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest. _See also_ \"Short Rest.\""
+    }
+   ],
+   "record_key": "glossary.long_rest",
+   "source": {
+    "clause": "A Long Rest is stopped by the following interruptions:",
+    "file": "rules-glossary.md",
+    "line": 1043,
+    "quote": "_Interrupting the Rest._ A Long Rest is stopped by the following interruptions:"
+   }
+  },
+  {
+   "component_key": "interruptions",
+   "fact": {
+    "benefits_of": null,
+    "family": "rest_interruption",
+    "if_rested_at_least_hours": null,
+    "rest": "short_rest",
+    "stopped_by": [
+     {
+      "event": "rolling_initiative",
+      "hours": null
+     },
+     {
+      "event": "casting_spell_other_than_cantrip",
+      "hours": null
+     },
+     {
+      "event": "taking_damage",
+      "hours": null
+     }
+    ]
+   },
+   "more_sources": [
+    {
+     "clause": "Rolling Initiative",
+     "file": "rules-glossary.md",
+     "line": 1289,
+     "quote": "- Rolling Initiative"
+    },
+    {
+     "clause": "Casting a spell other than a cantrip",
+     "file": "rules-glossary.md",
+     "line": 1290,
+     "quote": "- Casting a spell other than a cantrip"
+    },
+    {
+     "clause": "Taking any damage",
+     "file": "rules-glossary.md",
+     "line": 1291,
+     "quote": "- Taking any damage"
+    },
+    {
+     "clause": "An interrupted Short Rest confers no benefits.",
+     "file": "rules-glossary.md",
+     "line": 1293,
+     "quote": "An interrupted Short Rest confers no benefits."
+    }
+   ],
+   "record_key": "glossary.short_rest",
+   "source": {
+    "clause": "A Short Rest is stopped by the following interruptions:",
+    "file": "rules-glossary.md",
+    "line": 1287,
+    "quote": "_Interrupting the Rest._ A Short Rest is stopped by the following interruptions:"
+   }
+  },
+  {
+   "component_key": "resuming",
+   "fact": {
+    "added_hours_per_interruption": 1,
+    "family": "rest_resumption",
+    "rest": "long_rest"
+   },
+   "record_key": "glossary.long_rest",
+   "source": {
+    "clause": "You can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish.",
+    "file": "rules-glossary.md",
+    "line": 1052,
+    "quote": "You can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish."
+   }
+  },
+  {
+   "component_key": "long_rest",
+   "fact": {
+    "family": "rest_activity",
+    "light_activity_at_most_hours": 2,
+    "nothing_more_strenuous_than": null,
+    "rest": "long_rest",
+    "sleep_at_least_hours": 6
+   },
+   "record_key": "glossary.long_rest",
+   "source": {
+    "clause": "During a Long Rest, you sleep for at least 6 hours and perform no more than 2 hours of light activity, such as reading, talking, eating, or standing watch.",
+    "file": "rules-glossary.md",
+    "line": 1029,
+    "quote": "A Long Rest is a period of extended downtime—at least 8 hours—available to any creature. During a Long Rest, you sleep for at least 6 hours and perform no more than 2 hours of light activity, such as reading, talking, eating, or standing watch."
+   }
+  },
+  {
+   "component_key": "short_rest",
+   "fact": {
+    "family": "rest_activity",
+    "light_activity_at_most_hours": null,
+    "nothing_more_strenuous_than": "light_activity",
+    "rest": "short_rest",
+    "sleep_at_least_hours": null
+   },
+   "record_key": "glossary.short_rest",
+   "source": {
+    "clause": "during which a creature does nothing more strenuous than reading, talking, eating, or standing watch.",
+    "file": "rules-glossary.md",
+    "line": 1279,
+    "quote": "A Short Rest is a 1-hour period of downtime, during which a creature does nothing more strenuous than reading, talking, eating, or standing watch. To start a Short Rest, you must have at least 1 Hit Point."
+   }
+  },
+  {
+   "component_key": "trance",
+   "fact": {
+    "family": "rest_alternative",
+    "finish_in_hours": 4,
+    "rest": "long_rest",
+    "retains_consciousness": true,
+    "spent_in": "trancelike_meditation"
+   },
+   "record_key": "character_origins.elf",
+   "source": {
+    "clause": "You can finish a Long Rest in 4 hours if you spend those hours in a trancelike meditation, during which you retain consciousness.",
+    "file": "character-origins.md",
+    "line": 233,
+    "quote": "_Trance._ You don't need to sleep, and magic can't put you to sleep. You can finish a Long Rest in 4 hours if you spend those hours in a trancelike meditation, during which you retain consciousness."
+   }
+  }
+ ],
+ "facts_added_to_mixed": [
+  {
+   "component_key": "short_rest",
+   "held": [
+    {
+     "family": "rest_duration",
+     "hours": 1,
+     "rest": "short_rest"
+    }
+   ],
+   "record_key": "glossary.short_rest"
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "damage_resistance",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.rage",
+   "to": "mixed"
+  },
+  {
+   "component_key": "rage_damage",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.rage",
+   "to": "mixed"
+  },
+  {
+   "component_key": "no_concentration_or_spells",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.rage",
+   "to": "mixed"
+  },
+  {
+   "component_key": "long_rest",
+   "from": "prose_bound",
+   "record_key": "glossary.long_rest",
+   "to": "mixed"
+  },
+  {
+   "component_key": "starting",
+   "from": "prose_bound",
+   "record_key": "glossary.long_rest",
+   "to": "mixed"
+  },
+  {
+   "component_key": "interruptions",
+   "from": "prose_bound",
+   "record_key": "glossary.long_rest",
+   "to": "mixed"
+  },
+  {
+   "component_key": "resuming",
+   "from": "prose_bound",
+   "record_key": "glossary.long_rest",
+   "to": "mixed"
+  },
+  {
+   "component_key": "starting",
+   "from": "prose_bound",
+   "record_key": "glossary.short_rest",
+   "to": "mixed"
+  },
+  {
+   "component_key": "interruptions",
+   "from": "prose_bound",
+   "record_key": "glossary.short_rest",
+   "to": "mixed"
+  },
+  {
+   "component_key": "trance",
+   "from": "prose_bound",
+   "record_key": "character_origins.elf",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "why": "Flavor; no mechanical consequence"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1027,
+    1277
+   ],
+   "why": "The two glossary headings, 'Long Rest' and 'Short Rest'. Each record is already keyed by them"
+  },
+  {
+   "clause": "such as reading, talking, eating, or standing watch",
+   "file": "rules-glossary.md",
+   "lines": [
+    1029
+   ],
+   "why": "The examples of light activity. The typed bound is the level (light_activity); the examples illustrate it and add no field. :1279 names the same four, which is how its 'nothing more strenuous than' reads as light_activity (readings_to_check.activity_is_not_interruption)"
+  },
+  {
+   "clause": "_See also_ \"Short Rest.\"",
+   "file": "rules-glossary.md",
+   "lines": [
+    1050
+   ],
+   "why": "A cross-reference; the benefits it points at are typed as benefits_of: short_rest"
+  },
+  {
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "file": "character-origins.md",
+   "lines": [
+    233
+   ],
+   "why": "Left on character_origins.elf/trance beside the typed alternative. The first sentence says the Elf needs no sleep; the trance's own Long Rest is typed as rest_alternative, so the glossary's 6-hour sleep bound is not what an Elf finishing a Long Rest in trance must meet. Immunity to magical sleep is a condition rule of another kind, not a rest fact, and is not typed here"
+  }
+ ],
+ "nearest_accepted_families": [
+  {
+   "clause": "Rage Damage (:244 and the column)",
+   "mismatch": "damage and scaling name no attack ability, means or per-level column; progression_entry is an entitlement and delivered readers count every row (see rage_damage_column); feature_uses counts uses. New attack_damage_bonus {ability, made_with, bonus_by_level}",
+   "nearest": [
+    "damage",
+    "scaling",
+    "progression_entry",
+    "feature_uses"
+   ]
+  },
+  {
+   "clause": "No Concentration or Spells (:248)",
+   "mismatch": "action_restriction bans an action-economy slot; condition_effect needs a condition; effect_ends_early ends the effect. New effect_prohibition {cannot}",
+   "nearest": [
+    "action_restriction",
+    "condition_effect",
+    "effect_ends_early"
+   ]
+  },
+  {
+   "clause": "Damage Resistance (:242)",
+   "mismatch": "none: reused as accepted",
+   "nearest": [
+    "damage_response"
+   ]
+  },
+  {
+   "clause": "rest start, least length, interruptions, resuming",
+   "mismatch": "rest_duration is an exact length; retry_restriction is the wait before another rest; none states a Hit Point minimum, stopping events, partial benefits or added hours. Four new rest families, each only on a glossary rule",
+   "nearest": [
+    "rest_duration",
+    "retry_restriction",
+    "condition_effect"
+   ]
+  },
+  {
+   "clause": "rest activity (:1029, :1279)",
+   "mismatch": "the durations state the rest's length, not what fills it; rest_interruption states what stops it; condition_effect states the sleep's Unconscious condition (long_rest/sleep) but no hours. New rest_activity {rest, sleep_at_least_hours, light_activity_at_most_hours, nothing_more_strenuous_than}, only on a glossary rule",
+   "nearest": [
+    "rest_duration",
+    "rest_minimum_duration",
+    "rest_interruption",
+    "condition_effect"
+   ]
+  },
+  {
+   "clause": "Elf Trance (character-origins.md:233)",
+   "mismatch": "both sit only on a glossary rule and state the rest itself; the trance is a species's alternative way to finish it. New rest_alternative {rest, finish_in_hours, spent_in, retains_consciousness}, only on a species",
+   "nearest": [
+    "rest_minimum_duration",
+    "rest_duration"
+   ]
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "file": "classes.md",
+   "lines": [
+    331
+   ],
+   "what": "Persistent Rage (Barbarian 15)",
+   "why": "Unchanged from C18: untyped, above the delivered advancement"
+  },
+  {
+   "what": "every C17 and C18 fact",
+   "why": "carried from recorded C18 unchanged; C19 adds facts on ten prose_bound components and moves only their handling, and adds one rest_activity to the already-mixed short_rest/short_rest beside its unchanged rest_duration"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1031
+   ],
+   "what": "The Long Rest's sleep and frequency",
+   "why": "Accepted and unchanged: long_rest/sleep condition_effect {unconscious, applies}; long_rest/frequency retry_restriction {16, hour}"
+  },
+  {
+   "clause": "When you finish the rest, you gain the following benefits:",
+   "file": "rules-glossary.md",
+   "lines": [
+    1033,
+    1035,
+    1037,
+    1039,
+    1041
+   ],
+   "what": "The Long Rest's benefits",
+   "why": "Accepted and unchanged on long_rest/benefits (healing restores_all_hit_points; the rest as accepted). :1033's first sentence is C19's start requirement; its second introduces these. Rage's own Long Rest recovery is C17's feature_uses.regain"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1281,
+    1283,
+    1285
+   ],
+   "what": "The Short Rest's benefits",
+   "why": "Accepted prose on short_rest/benefits, unchanged: spending Hit Point Dice and 'Special Feature'. Rage's own Short Rest recovery is C17's feature_uses.regain"
+  },
+  {
+   "what": "An Unarmed Strike's own damage",
+   "why": "A different rule (the Unarmed Strike glossary entry, another batch). attack_damage_bonus states only the bonus added to an attack's damage; a runtime with no typed Unarmed Strike damage must refuse it rather than add a bonus to nothing"
+  },
+  {
+   "what": "The Owner's fresh-hour ruling",
+   "why": "An Afterworlds ruling, not source text (see owner_ruling): the runtime's to apply"
+  },
+  {
+   "what": "any delivered runtime, mapper or player-facing reader",
+   "why": "no runtime code is added here. The runtime binds to the committed schema-31 types"
+  }
+ ],
+ "owner_ruling": {
+  "ruling": "After a Long Rest is resumed following an interruption, a later interruption confers the benefits of a Short Rest, and so restores one Rage use, only if the character has rested a fresh, uninterrupted hour since that resumption. Time rested before an earlier interruption does not count toward it. Each interruption adds one hour to the time the Long Rest needs to finish.",
+  "srd_versus_ruling": "The SRD (:1050) prints only 'If you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest', with no counting basis. C19 types exactly that: if_rested_at_least_hours: 1, and no field saying from when the hour counts. The Owner's choice of counting from the latest resumption is an Afterworlds ruling, applied by the runtime and not written into the oracle. The ruling's last sentence restates :1052, which C19 types as rest_resumption added_hours_per_interruption: 1",
+  "what": "Fresh uninterrupted hour since the latest resumption (Owner, as relayed)",
+  "where": "docs/architecture/issue-15d-srd-playability.md at 0dbd5ff0, section 'Rage use recovery across an interrupted Long Rest: Owner ruling'. That section says it is relayed in the 11 December 2026 assignment and that no Owner text is recorded in the repository or on #231"
+ },
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md": "3fa8904be1e84bfafda24bf673c5e30ad899bd4135809a4c4dfd1d738f0d5ead",
+  "review-15d-m1/candidate-c17/c17.json": "0802ad76d421356f1e988ce8cab67d1107c344d2c61f7db2ca18bbcd8f593bfd",
+  "review-15d-m1/candidate-c18/c18.json": "0bf62b43f16eaf2dafc30c27c275bf02372ef067f7408e382e4fca32f3d1840e",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c18.json": "970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f"
+ },
+ "rage_damage_column": {
+  "precedent": "WeaponMasteryChoiceFact.count_by_level (LevelCount rows) carries the Weapon Mastery column on its fact the same way; LevelBonus is its sibling for an amount",
+  "provenance": "The fact's claims are on :244's span and on the class table's span (bound to classes.barbarian/progression). A fact claim is not chunk-local (validation._validate_provenance checks chunk coverage for prose bindings only); recorded C18 already holds 148 fact claims on spans not bound to the fact's own component",
+  "reading": "classes.md :244 says the bonus is 'as shown in the Rage Damage column of the Barbarian Features table'. The column's twenty cells (+2 at levels 1-8, +3 at 9-15, +4 at 16-20) ride on the fact as bonus_by_level, each row as printed, with its own cell line in column_source",
+  "why_not_progression_entry_rows": [
+   "ProgressionEntryFact is documented as 'One level-indexed entitlement'; the accepted classes packet kept this exact column as prose for being 'a damage bonus, not an entitlement count' (REVIEW-PACKET.md:171), beside Unarmored Movement ('a distance, not a count'). C19 does not reverse that ruling",
+   "Delivered readers take every progression_entry of a level as something gained there: pipeline/rpg/advancement.py:297 compares a level's whole key set with REVIEWED_LEVELS, and services/dnd5e_state/validation.py:712 requires a usage counter for every row with a quantity. Twenty rage_damage rows would refuse every Barbarian level and demand a counter no sheet holds",
+   "classes.barbarian/progression therefore stays byte-identical, and so does every governing fingerprint that reads it"
+  ]
+ },
+ "readings_to_check": {
+  "activity_is_not_interruption": "rest_activity states what a resting creature may do; rest_interruption states what stops the rest. They are separate facts on separate components. Long Rest (:1029): 'you sleep for at least 6 hours and perform no more than 2 hours of light activity' is sleep_at_least_hours 6, light_activity_at_most_hours 2, nothing_more_strenuous_than null. Short Rest (:1279): 'does nothing more strenuous than reading, talking, eating, or standing watch' is nothing_more_strenuous_than light_activity, both hour bounds null; the four activities are exactly those :1029 calls light activity, which is the only reading of the level, and the derivation asserts the two lists match. The SRD does not say what follows from exceeding an activity bound other than the printed interruptions (1 hour of walking or other physical exertion stops a Long Rest), so the fact states the bound and says nothing of its breach",
+  "at_least_is_not_exactly": "'at least 8 hours' is rest_minimum_duration, not rest_duration: the accepted Short Rest length ('a 1-hour period') is exact, this is a floor, and resumption (:1052) lengthens it",
+  "column_as_printed": "Each '+N' cell is bonus N at that row's level. Twenty rows, +2 at 1-8, +3 at 9-15, +4 at 16-20; no band or 'non-decreasing' rule is invented",
+  "deal_damage_to_the_target": "The bonus applies only when the attack deals damage to the target; a miss adds nothing. The fact states a bonus to damage dealt, not to the attack roll",
+  "interruptions_in_printed_order": "Long Rest: rolling Initiative, casting a spell other than a cantrip, taking any damage, 1 hour of walking or other physical exertion (hours: 1 on exertion only). Short Rest: the first three. The Short Rest's 'confers no benefits' is benefits_of null; the Long Rest's 'If you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest' is benefits_of short_rest, if_rested_at_least_hours 1",
+  "no_concentration_or_spells_is_two_prohibitions": "'You can't maintain Concentration, and you can't cast spells' is effect_prohibition cannot [maintain_concentration, cast_spells]. It prohibits; it does not say what happens to Concentration already held when Rage begins. That consequence (Concentration ends) comes from the Concentration rules, not this line, and is the runtime's to read from them or refuse",
+  "optional_and_mandatory_benefits_stay_apart": "No fact merges a rest's benefits. benefits_of names only a rest kind (short_rest) as printed at :1050; the Long Rest's own benefits stay on long_rest/benefits and the Short Rest's on short_rest/benefits, unchanged, and Rage's recovery stays C17's feature_uses.regain. Whether a benefit is optional (spending Hit Point Dice: 'can spend') or automatic (regaining all Hit Points) is read from those accepted components, not from any C19 field",
+  "resistance_is_three_specific_responses": "'Resistance to Bludgeoning, Piercing, and Slashing damage' is three damage_response {resistance, specific, type} in printed order, the shape every accepted stat-block resistance uses. While Rage is active is the component's, not the fact's: a character's damage responses are read from the sheet (pipeline/rpg/defense.damage_responses), never from a class feature, so typing them does not make a Barbarian resistant outside Rage",
+  "resumption": "'You can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish' is rest_resumption added_hours_per_interruption 1. Nothing prints a Short Rest resumption, so none is typed",
+  "start_requirement": "'To start a Long Rest, you must have at least 1 Hit Point' (and the Short Rest's) is checked when the rest starts; neither line says a rest ends at 0 Hit Points. Taking damage, which is how a resting creature drops to 0, is already an interruption",
+  "strength_and_two_means": "'an attack using Strength—with either a weapon or an Unarmed Strike—' is ability strength, made_with [weapon, unarmed_strike]. Melee or ranged is not printed and not stated; a thrown weapon attack using Strength qualifies by the line's own words",
+  "trance_is_a_species_alternative": "'You can finish a Long Rest in 4 hours if you spend those hours in a trancelike meditation, during which you retain consciousness' (character-origins.md:233) is rest_alternative {rest long_rest, finish_in_hours 4, spent_in trancelike_meditation, retains_consciousness true}, on character_origins.elf/trance only. It does not edit or override the glossary Long Rest's facts; placement refuses it on a glossary rule or a class feature. 'can' makes it the Elf's option, so the ordinary Long Rest stays available to an Elf. The SRD does not say how the glossary's 8-hour floor, its activity bounds or its interruptions apply to a 4-hour trance; the runtime must take those from the printed rules it can apply or refuse, and C19 types no combination"
+ },
+ "schema_delta": {
+  "new_families": [
+   "attack_damage_bonus",
+   "effect_prohibition",
+   "rest_activity",
+   "rest_alternative",
+   "rest_interruption",
+   "rest_minimum_duration",
+   "rest_resumption",
+   "rest_start_requirement"
+  ],
+  "new_value_objects": [
+   "LevelBonus",
+   "RestInterrupter"
+  ],
+  "new_vocabulary": {
+   "AttackMadeWith": [
+    "weapon",
+    "unarmed_strike"
+   ],
+   "EffectProhibition": [
+    "maintain_concentration",
+    "cast_spells"
+   ],
+   "RestActivityLevel": [
+    "light_activity"
+   ],
+   "RestAlternativeActivity": [
+    "trancelike_meditation"
+   ],
+   "RestInterruptionEvent": [
+    "rolling_initiative",
+    "casting_spell_other_than_cantrip",
+    "taking_damage",
+    "physical_exertion"
+   ]
+  },
+  "reused_families": [
+   "damage_response"
+  ],
+  "to": "5d-representation-schema-31"
+ },
+ "settled_by_authority": [
+  "Every typed fact: printed in the SRD, no Owner choice",
+  "The fresh-hour counting basis: the Owner's relayed ruling (owner_ruling), kept out of the oracle",
+  "Enemy: the SRD's own GM determination (enemy)",
+  "Rage's elapsed time and 10-minute cap: the Owner's GameMaster-attested elapsed-time ruling (see undecided_policy)"
+ ],
+ "status": "RAW CANDIDATE: not accepted, recorded or published",
+ "supersedes_c18_prose": {
+  "c18_disposition": "three left_prose_bound entries (candidate-c18/c18.json, carried from C17): Damage Resistance, Rage Damage and No Concentration or Spells, each with a runtime refusal",
+  "c19_disposition": "typed: damage_response x3 on rage/damage_resistance, attack_damage_bonus on rage/rage_damage, effect_prohibition on rage/no_concentration_or_spells; each component moves prose_bound -> mixed",
+  "everything_else": "C18's other left_prose_bound and not_in_this_candidate entries stand unchanged; validate_c19.py checks this against the pinned c18.json",
+  "false_note_corrected": "C17's and C18's :244 entry says 'The bonus amounts are already typed by the Rage Damage column'. They were not: recorded C18 holds no progression_entry of any Rage Damage key, and the accepted classes packet (.claude/review-notes/issue-5d-classes-REVIEW-PACKET.md:171) kept the column as prose ('Rage Damage. A damage bonus, not an entitlement count'). C19 types the column on the attack_damage_bonus fact itself. The pinned C17 and C18 files are not edited",
+  "file": "classes.md",
+  "lines": [
+   242,
+   244,
+   248
+  ]
+ },
+ "undecided_policy": [
+  "None opened by C19, and none carried. Rage outside turn order and its 10-minute cap are settled: the Owner chose GameMaster-attested elapsed game time, the same Rage across exploration and combat, with code enforcing the ten minutes (review-15d-m1/candidate-c18/ELAPSED-TIME-ADDENDUM.md; docs/architecture/issue-15d-srd-playability.md, 'Rage's elapsed time' and 'Surfaced for the Owner' (b) and (e)). C17's and C18's raw notes listing them as undecided predate that ruling; the pinned files are not edited. docs/architecture/known_unknowns.md names no rest, resistance, concentration or damage-bonus unknown"
+ ]
+}
