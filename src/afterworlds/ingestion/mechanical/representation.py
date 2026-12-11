@@ -3583,6 +3583,11 @@ class FactFamily(StrEnum):
     REST_INTERRUPTION = "rest_interruption"
     #: Schema 31, CRD Issue 15d C19. Resuming a rest after an interruption.
     REST_RESUMPTION = "rest_resumption"
+    #: Schema 31, CRD Issue 15d C19. What a resting creature may do: its least
+    #: sleep, its most light activity, or the most strenuous activity allowed.
+    REST_ACTIVITY = "rest_activity"
+    #: Schema 31, CRD Issue 15d C19. Another way to finish a rest (Trance).
+    REST_ALTERNATIVE = "rest_alternative"
 
 
 # ---------------------------------------------------------------------------
@@ -7744,6 +7749,66 @@ class RestResumptionFact:
     added_hours_per_interruption: int
 
 
+class RestActivityLevel(StrEnum):
+    """Schema 31 (CRD Issue 15d C19): how strenuous a resting creature's
+    activity may be. *"reading, talking, eating, or standing watch"*."""
+
+    LIGHT_ACTIVITY = "light_activity"
+
+
+@dataclass(frozen=True, kw_only=True)
+class RestActivityFact:
+    """Schema 31 (CRD Issue 15d C19): what a creature does during ``rest``,
+    each bound only as printed. Long Rest: *"you sleep for at least 6 hours and
+    perform no more than 2 hours of light activity"* (``sleep_at_least_hours``,
+    ``light_activity_at_most_hours``). Short Rest: *"a creature does nothing
+    more strenuous than reading, talking, eating, or standing watch"*
+    (``nothing_more_strenuous_than``, a ceiling on kind with no hours).
+
+    **Separate from** :class:`RestInterruptionFact`: these say what the rest
+    is made of, not what stops it (1 hour of exertion stops a Long Rest; that
+    trigger stays there). Separate from :class:`RestMinimumDurationFact` and
+    :class:`RestDurationFact`, the rest's length.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.REST_ACTIVITY
+
+    rest: RestKind
+    sleep_at_least_hours: int | None
+    light_activity_at_most_hours: int | None
+    nothing_more_strenuous_than: RestActivityLevel | None
+
+
+class RestAlternativeActivity(StrEnum):
+    """Schema 31 (CRD Issue 15d C19): what an alternative rest's hours are
+    spent in. *"a trancelike meditation"*."""
+
+    TRANCELIKE_MEDITATION = "trancelike_meditation"
+
+
+@dataclass(frozen=True, kw_only=True)
+class RestAlternativeFact:
+    """Schema 31 (CRD Issue 15d C19): a species trait lets its bearer finish
+    ``rest`` in ``finish_in_hours`` hours, all spent in ``spent_in``. Elf
+    Trance: *"You can finish a Long Rest in 4 hours if you spend those hours in
+    a trancelike meditation, during which you retain consciousness."*
+
+    It is an alternative, not an amendment: such a rest is the stated hours of
+    that activity, in place of the glossary rule's least length and its sleep
+    and light activity. ``retains_consciousness`` is printed, so the sleep's
+    Unconscious condition does not apply to it. Interruptions and resuming are
+    the rest's own rules, unchanged. *"You don't need to sleep, and magic can't
+    put you to sleep"* is not stated here.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.REST_ALTERNATIVE
+
+    rest: RestKind
+    finish_in_hours: int
+    spent_in: RestAlternativeActivity
+    retains_consciousness: bool
+
+
 @dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
@@ -8969,6 +9034,8 @@ MechanicalFact = (
     | RestMinimumDurationFact
     | RestInterruptionFact
     | RestResumptionFact
+    | RestActivityFact
+    | RestAlternativeFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -13428,6 +13495,8 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     LevelBonus: {"level": 1, "bonus": 1},
     RestInterruptionFact: {"if_rested_at_least_hours": 1},
     RestResumptionFact: {"added_hours_per_interruption": 1},
+    RestActivityFact: {"sleep_at_least_hours": 1, "light_activity_at_most_hours": 1},
+    RestAlternativeFact: {"finish_in_hours": 1},
 }
 
 
@@ -13912,6 +13981,16 @@ def _rule_rest_interruption(fact: RestInterruptionFact) -> list[str]:
     return findings
 
 
+def _rule_rest_activity(fact: RestActivityFact) -> list[str]:
+    if (
+        fact.sleep_at_least_hours is None
+        and fact.light_activity_at_most_hours is None
+        and fact.nothing_more_strenuous_than is None
+    ):
+        return ["a rest's activity states at least one bound"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -13948,6 +14027,7 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.ATTACK_DAMAGE_BONUS: _rule_attack_damage_bonus,
     FactFamily.EFFECT_PROHIBITION: _rule_effect_prohibition,
     FactFamily.REST_INTERRUPTION: _rule_rest_interruption,
+    FactFamily.REST_ACTIVITY: _rule_rest_activity,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -14179,7 +14259,7 @@ _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_30_FACT_CLASSES}
 )
 
-#: The six families schema 31 admitted (CRD Issue 15d C19), on the same terms.
+#: The eight families schema 31 admitted (CRD Issue 15d C19), on the same terms.
 _SCHEMA_31_FACT_CLASSES: tuple[type[Any], ...] = (
     AttackDamageBonusFact,
     EffectProhibitionFact,
@@ -14187,6 +14267,8 @@ _SCHEMA_31_FACT_CLASSES: tuple[type[Any], ...] = (
     RestMinimumDurationFact,
     RestInterruptionFact,
     RestResumptionFact,
+    RestActivityFact,
+    RestAlternativeFact,
 )
 _FACT_TYPES.update(
     {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_31_FACT_CLASSES}
@@ -14506,13 +14588,15 @@ assert (
 #: accepted fact key and provenance coordinate has the same canonical form
 #: under 29 and 30.
 #:
-#: Version ``31`` admits six fact families for the rest of Rage and the rests
+#: Version ``31`` admits eight fact families for the rest of Rage and the rests
 #: that give its uses back (CRD Issue 15d C19): :class:`AttackDamageBonusFact`,
 #: :class:`EffectProhibitionFact`, :class:`RestStartRequirementFact`,
-#: :class:`RestMinimumDurationFact`, :class:`RestInterruptionFact` and
-#: :class:`RestResumptionFact`, with the three vocabularies minted for them
+#: :class:`RestMinimumDurationFact`, :class:`RestInterruptionFact`,
+#: :class:`RestResumptionFact`, :class:`RestActivityFact` and
+#: :class:`RestAlternativeFact`, with the five vocabularies minted for them
 #: (:class:`AttackMadeWith`, :class:`EffectProhibition`,
-#: :class:`RestInterruptionEvent`) and two value objects (:class:`LevelBonus`,
+#: :class:`RestInterruptionEvent`, :class:`RestActivityLevel`,
+#: :class:`RestAlternativeActivity`) and two value objects (:class:`LevelBonus`,
 #: :class:`RestInterrupter`). No field on any accepted family and no
 #: component key, so every accepted fact key and provenance coordinate has the
 #: same canonical form under 30 and 31.
@@ -16219,15 +16303,21 @@ _SCHEMA_30_FAMILIES: tuple[FactFamily, ...] = tuple(
 
 SCHEMA_31 = "5d-representation-schema-31"
 
-#: The six families schema 31 admitted, CRD Issue 15d C19.
+#: The eight families schema 31 admitted, CRD Issue 15d C19.
 _SCHEMA_31_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_31_FACT_CLASSES
 )
 
-#: The three vocabularies minted with them, wholly new.
+#: The five vocabularies minted with them, wholly new.
 _SCHEMA_31_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
     cls.__name__: tuple(sorted(m.value for m in cls))
-    for cls in (AttackMadeWith, EffectProhibition, RestInterruptionEvent)
+    for cls in (
+        AttackMadeWith,
+        EffectProhibition,
+        RestInterruptionEvent,
+        RestActivityLevel,
+        RestAlternativeActivity,
+    )
 }
 
 _SCHEMA_31_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(

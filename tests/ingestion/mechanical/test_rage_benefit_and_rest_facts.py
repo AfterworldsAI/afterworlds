@@ -38,6 +38,7 @@ from tests.ingestion.mechanical.conftest import bound_corpus, build_ledger
 
 RAGE, BARBARIAN = "classes.barbarian.rage", "classes.barbarian"
 LONG, SHORT = "glossary.long_rest", "glossary.short_rest"
+ELF = "character_origins.elf"
 
 #: Rage Damage: "When you make an attack using Strength—with either a weapon or
 #: an Unarmed Strike—and deal damage to the target, you gain a bonus to the
@@ -97,6 +98,33 @@ LONG_RESUMPTION: dict[str, Any] = {
     "rest": "long_rest",
     "added_hours_per_interruption": 1,
 }
+#: "During a Long Rest, you sleep for at least 6 hours and perform no more than
+#: 2 hours of light activity"
+LONG_ACTIVITY: dict[str, Any] = {
+    "family": "rest_activity",
+    "rest": "long_rest",
+    "sleep_at_least_hours": 6,
+    "light_activity_at_most_hours": 2,
+    "nothing_more_strenuous_than": None,
+}
+#: "a creature does nothing more strenuous than reading, talking, eating, or
+#: standing watch"
+SHORT_ACTIVITY: dict[str, Any] = {
+    "family": "rest_activity",
+    "rest": "short_rest",
+    "sleep_at_least_hours": None,
+    "light_activity_at_most_hours": None,
+    "nothing_more_strenuous_than": "light_activity",
+}
+#: Elf Trance: "You can finish a Long Rest in 4 hours if you spend those hours
+#: in a trancelike meditation, during which you retain consciousness."
+TRANCE: dict[str, Any] = {
+    "family": "rest_alternative",
+    "rest": "long_rest",
+    "finish_in_hours": 4,
+    "spent_in": "trancelike_meditation",
+    "retains_consciousness": True,
+}
 ALL = [
     RAGE_DAMAGE,
     NO_CONCENTRATION,
@@ -106,6 +134,9 @@ ALL = [
     LONG_INTERRUPTION,
     SHORT_INTERRUPTION,
     LONG_RESUMPTION,
+    LONG_ACTIVITY,
+    SHORT_ACTIVITY,
+    TRANCE,
 ]
 IDS = [
     "rage-damage",
@@ -116,6 +147,9 @@ IDS = [
     "long-interruption",
     "short-interruption",
     "long-resumption",
+    "long-activity",
+    "short-activity",
+    "trance",
 ]
 
 
@@ -180,6 +214,16 @@ def test_each_payload_round_trips_and_is_schema_31_only(
         ({**SHORT_INTERRUPTION, "benefits_of": "long_rest"}, "stated together"),
         ({**LONG_INTERRUPTION, "benefits_of": "long_rest"}, "its own benefits"),
         ({**LONG_INTERRUPTION, "if_rested_at_least_hours": 0}, "below its least"),
+        (
+            {
+                **LONG_ACTIVITY,
+                "sleep_at_least_hours": None,
+                "light_activity_at_most_hours": None,
+            },
+            "at least one bound",
+        ),
+        ({**LONG_ACTIVITY, "sleep_at_least_hours": 0}, "below its least"),
+        ({**TRANCE, "finish_in_hours": 0}, "below its least"),
     ],
     ids=[
         "means-none",
@@ -202,6 +246,9 @@ def test_each_payload_round_trips_and_is_schema_31_only(
         "hours-without-benefits",
         "own-benefits",
         "rested-zero",
+        "activity-unbounded",
+        "sleep-zero",
+        "trance-zero",
     ],
 )
 def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
@@ -228,6 +275,10 @@ def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
         # cannot be stated with its field.
         {**LONG_LENGTH, "hours": 8},
         {k: v for k, v in LONG_RESUMPTION.items() if k != "rest"},
+        {**SHORT_ACTIVITY, "nothing_more_strenuous_than": "exertion"},
+        {**TRANCE, "spent_in": "sleep"},
+        # The trance's no-sleep clause is not stated on this fact.
+        {**TRANCE, "needs_no_sleep": True},
     ],
     ids=[
         "bad-ability",
@@ -240,6 +291,9 @@ def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
         "bad-event",
         "length-as-exact",
         "resume-no-rest",
+        "bad-activity-level",
+        "bad-alternative",
+        "trance-extra",
     ],
 )
 def test_a_malformed_payload_does_not_build(payload: dict[str, Any]) -> None:
@@ -279,13 +333,14 @@ SHORT_REST_LENGTH = {"family": "rest_duration", "rest": "short_rest", "hours": 1
 TYPED = (
     (RAGE, FEATURE, "rage_damage", [RAGE_DAMAGE]),
     (RAGE, FEATURE, "no_concentration_or_spells", [NO_CONCENTRATION]),
-    (LONG, GLOSSARY, "long_rest", [LONG_LENGTH]),
+    (LONG, GLOSSARY, "long_rest", [LONG_LENGTH, LONG_ACTIVITY]),
     (LONG, GLOSSARY, "starting", [LONG_START]),
     (LONG, GLOSSARY, "interruptions", [LONG_INTERRUPTION]),
     (LONG, GLOSSARY, "resuming", [LONG_RESUMPTION]),
-    (SHORT, GLOSSARY, "short_rest", [SHORT_REST_LENGTH]),
+    (SHORT, GLOSSARY, "short_rest", [SHORT_REST_LENGTH, SHORT_ACTIVITY]),
     (SHORT, GLOSSARY, "starting", [SHORT_START]),
     (SHORT, GLOSSARY, "interruptions", [SHORT_INTERRUPTION]),
+    (ELF, RecordKind.SPECIES, "trance", [TRANCE]),
 )
 
 
@@ -308,14 +363,55 @@ def test_the_rage_families_sit_only_on_a_class_feature() -> None:
 def test_the_rest_families_sit_only_on_a_glossary_rule() -> None:
     found = _findings(
         (LONG, GLOSSARY, "interruptions", [LONG_INTERRUPTION]),
-        (RAGE, FEATURE, "x", [LONG_START, LONG_LENGTH, LONG_RESUMPTION]),
+        (
+            RAGE,
+            FEATURE,
+            "x",
+            [LONG_START, LONG_LENGTH, LONG_RESUMPTION, LONG_ACTIVITY],
+        ),
+        (ELF, RecordKind.SPECIES, "y", [SHORT_ACTIVITY]),
     )
     # The misplaced resumption also lacks its interruption; that rule has its own test.
     found = [f for f in found if "sits only on a glossary rule" in f]
     assert sorted(found) == sorted(
-        f"component {RAGE}/x: {f} sits only on a glossary rule"
-        for f in ("rest_start_requirement", "rest_minimum_duration", "rest_resumption")
+        [
+            *(
+                f"component {RAGE}/x: {f} sits only on a glossary rule"
+                for f in (
+                    "rest_start_requirement",
+                    "rest_minimum_duration",
+                    "rest_resumption",
+                    "rest_activity",
+                )
+            ),
+            f"component {ELF}/y: rest_activity sits only on a glossary rule",
+        ]
     )
+
+
+@pytest.mark.parametrize(
+    "placed",
+    [(LONG, GLOSSARY, "long_rest"), (RAGE, FEATURE, "rage")],
+    ids=["glossary", "class-feature"],
+)
+def test_a_rest_alternative_sits_only_on_a_species(
+    placed: tuple[str, RecordKind, str],
+) -> None:
+    (finding,) = _findings((*placed, [TRANCE]))
+    assert finding == (
+        f"component {placed[0]}/{placed[2]}: rest_alternative sits only on a species"
+    )
+
+
+def test_the_trance_is_kept_apart_from_the_glossary_long_rest() -> None:
+    """Elf Trance is an alternative on the species, not an amendment of the
+    Long Rest's own least length or activity, which stay as printed."""
+    clean = _findings(
+        (LONG, GLOSSARY, "long_rest", [LONG_LENGTH, LONG_ACTIVITY]),
+        (ELF, RecordKind.SPECIES, "trance", [TRANCE]),
+    )
+    assert clean == []
+    assert fact_from_payload(TRANCE).retains_consciousness is True
 
 
 def test_a_component_states_each_at_most_once() -> None:

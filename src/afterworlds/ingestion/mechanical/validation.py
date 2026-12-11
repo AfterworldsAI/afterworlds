@@ -81,6 +81,8 @@ from afterworlds.ingestion.mechanical.representation import (
     RelationshipDraft,
     RelationshipKind,
     RepresentationDraft,
+    RestActivityFact,
+    RestAlternativeFact,
     RestDurationFact,
     RestInterruptionFact,
     RestKind,
@@ -1299,7 +1301,14 @@ _REST_RULE_TYPES: tuple[type, ...] = (
     RestMinimumDurationFact,
     RestInterruptionFact,
     RestResumptionFact,
+    RestActivityFact,
 )
+#: Where each rest family sits: the glossary rule of its rest, or (a rest
+#: alternative such as Elf Trance) the species trait that grants it.
+_REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
+    **{cls: (RecordKind.GLOSSARY_RULE, "a glossary rule") for cls in _REST_RULE_TYPES},
+    RestAlternativeFact: (RecordKind.SPECIES, "a species"),
+}
 #: Families that qualify a duration, so sit beside an ``effect_lasts``.
 _DURATION_QUALIFIERS: tuple[type, ...] = (
     EffectEndsEarlyFact,
@@ -1397,23 +1406,24 @@ def feature_effect_placement_violations(
     family only on a class feature, at most once per component, a duration
     qualifier beside its ``effect_lasts`` and an entry restriction beside its
     ``action_economy``; and (schema 31) each rest family only on a glossary
-    rule, at most once per component. Single-sourced: the corpus validator and
+    rule (a rest alternative only on a species), at most once per component.
+    Single-sourced: the corpus validator and
     the Rules Package override path (``rules_authority.application``) both ask
     it, so an override cannot leave a state the corpus would refuse. Only
     structurally admitted facts are read."""
     admitted = [
         f
         for f in facts
-        if type(f) in (*_FEATURE_EFFECT_TYPES, *_REST_RULE_TYPES)
+        if type(f) in (*_FEATURE_EFFECT_TYPES, *_REST_PLACEMENT)
         and not fact_invariant_violations(f)
     ]
     lasts = any(type(f) is EffectLastsFact for f in admitted)
     findings: list[str] = []
-    for cls in _REST_RULE_TYPES:
+    for cls, (kind, label) in _REST_PLACEMENT.items():
         family = cls.FAMILY.value  # type: ignore[attr-defined]
         stated = [f for f in admitted if type(f) is cls]
-        if stated and record_kind is not RecordKind.GLOSSARY_RULE:
-            findings.append(f"{where}: {family} sits only on a glossary rule")
+        if stated and record_kind is not kind:
+            findings.append(f"{where}: {family} sits only on {label}")
         if len(stated) > 1:
             findings.append(
                 f"{where}: states {len(stated)} {family} facts; a component "

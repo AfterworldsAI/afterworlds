@@ -256,12 +256,14 @@ from tests.ingestion.mechanical.test_multiclass_entry_facts import (
     ROWS as MULTICLASS_ENTRY_ROWS,
 )
 from tests.ingestion.mechanical.test_rage_benefit_and_rest_facts import (
+    LONG_ACTIVITY,
     LONG_INTERRUPTION,
     LONG_LENGTH,
     LONG_RESUMPTION,
     LONG_START,
     NO_CONCENTRATION,
     RAGE_DAMAGE,
+    TRANCE,
 )
 
 #: One honest exemplar per family, each annotated with the production-corpus
@@ -830,6 +832,8 @@ for _payload in (
     LONG_LENGTH,
     LONG_INTERRUPTION,
     LONG_RESUMPTION,
+    LONG_ACTIVITY,
+    TRANCE,
 ):
     _fact = fact_from_payload(_payload)
     EXEMPLARS.setdefault(_fact.FAMILY, _fact)  # type: ignore[union-attr]

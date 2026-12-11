@@ -213,7 +213,7 @@ SCHEMA_29_HASH = "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699ab
 SCHEMA_30_VERSION = "5d-representation-schema-30"
 SCHEMA_30_HASH = "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_31_VERSION = "5d-representation-schema-31"
-SCHEMA_31_HASH = "80b69f702bce942faca44819190916df5124b20e7baddd040939f8350cbe9935"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_31_HASH = "39a7e170f89b0016b3dcb30b02735a6d5e901fefd13f2671943a5a20d2e5ace0"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1111,14 +1111,15 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
         to_version=SCHEMA_31_VERSION,
         to_hash=SCHEMA_31_HASH,
         rationale=(
-            "Schema 31 admits six families for the rest of Rage and the rests "
+            "Schema 31 admits eight families for the rest of Rage and the rests "
             "that give its uses back (CRD Issue 15d C19): attack_damage_bonus, "
             "effect_prohibition, rest_start_requirement, rest_minimum_duration, "
-            "rest_interruption and rest_resumption, with three wholly new "
-            "vocabularies (AttackMadeWith, EffectProhibition, "
-            "RestInterruptionEvent) and two new value objects (LevelBonus, a "
-            "printed bonus column's row, and RestInterrupter). It adds no field "
-            "to any accepted family, no "
+            "rest_interruption, rest_resumption, rest_activity and "
+            "rest_alternative, with five wholly new vocabularies "
+            "(AttackMadeWith, EffectProhibition, RestInterruptionEvent, "
+            "RestActivityLevel, RestAlternativeActivity) and two new value "
+            "objects (LevelBonus, a printed bonus column's row, and "
+            "RestInterrupter). It adds no field to any accepted family, no "
             "member to any accepted vocabulary, no value shape on an accepted "
             "family and no component key. Nothing accepted moves. No accepted "
             "component states a fact of a new family, so every accepted payload "
