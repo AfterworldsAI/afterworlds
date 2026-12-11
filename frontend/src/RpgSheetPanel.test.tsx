@@ -1437,6 +1437,49 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     );
   });
 
+  it("discards a preference draft when a refresh shows another revision", async () => {
+    // Another tab saved Stealth (revision 2) while this one drafted Survival.
+    const first = view({ level: 3, primal_strength_options: OPTIONS });
+    const moved = { ...first, sheet_revision: 2, primal_strength: ["stealth"] };
+    mocks.getRpgSheet.mockResolvedValueOnce(first).mockResolvedValue(moved);
+    mocks.setRpgPrimalPreference.mockResolvedValueOnce({
+      ...moved,
+      sheet_revision: 3,
+      primal_strength: ["stealth", "survival"],
+    });
+    const panel = (refreshKey: number) => (
+      <RpgSheetPanel
+        storyId={STORY}
+        refreshKey={refreshKey}
+        disabled={false}
+        onSheetChanged={vi.fn()}
+      />
+    );
+    const { rerender } = render(panel(0));
+    fireEvent.click(await screen.findByLabelText("Survival"));
+    rerender(panel(1));
+    const stealth = screen.getByLabelText("Stealth") as HTMLInputElement;
+    await waitFor(() => expect(stealth.checked).toBe(true));
+    // The stale draft is gone: the stored preference shows and nothing is
+    // pending, so no save can overwrite the other tab's choice.
+    expect(
+      (screen.getByLabelText("Survival") as HTMLInputElement).checked,
+    ).toBe(false);
+    const save = screen.getByRole("button", {
+      name: "Save hidden-check preference",
+    }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    // A new draft starts on the shown revision and keeps the other choice.
+    fireEvent.click(screen.getByLabelText("Survival"));
+    fireEvent.click(save);
+    await screen.findByRole("status");
+    expect(mocks.setRpgPrimalPreference).toHaveBeenCalledTimes(1);
+    expect(mocks.setRpgPrimalPreference).toHaveBeenCalledWith(STORY, {
+      expected_sheet_revision: 2,
+      primal_strength: ["stealth", "survival"],
+    });
+  });
+
   it("sets the preference with the level that gains Primal Knowledge", async () => {
     const eligible = view({
       experience_points: 900,

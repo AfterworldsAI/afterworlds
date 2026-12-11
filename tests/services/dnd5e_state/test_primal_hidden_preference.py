@@ -25,6 +25,7 @@ from afterworlds.models.dnd5e_state import Dnd5eCharacterState
 from afterworlds.models.enums import DiceHandling
 from afterworlds.models.rpg import DiceResult
 from afterworlds.pipeline.rpg import advancement
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.errors import (
@@ -34,6 +35,7 @@ from afterworlds.services.dnd5e_state.errors import (
 )
 from afterworlds.services.dnd5e_state.store import StoredCharacter
 from tests.pipeline.rpg.test_rage import (
+    LEATHER,
     _barbarian,
     _check,
     _Deciding,
@@ -168,6 +170,28 @@ def test_not_raging_a_hidden_check_has_no_option() -> None:
     record = _resolve(character, _check("stealth", "dexterity", hidden=True), dice=dice)
     provenance = json.loads(record.modifiers_json)
     assert provenance["ability"] == "dexterity" and "ability_options" not in provenance
+
+
+def test_a_hidden_check_prepares_only_the_preferred_ability() -> None:
+    """Wearing Light armor, an ordinary hidden Wisdom (Survival) check rolls:
+    the unchosen Strength path is never prepared, so nothing it alone would
+    need can refuse the check. The visible check still prepares both."""
+    character = _barbarian(raging=True, items=(LEATHER,), index=real_index())
+    dice = _Deciding("strength", 7)
+    record = _resolve(character, _check("survival", "wisdom", hidden=True), dice=dice)
+    provenance = json.loads(record.modifiers_json)
+    assert (provenance["ability"], provenance["ability_chosen_by"]) == (
+        "wisdom",
+        "standing_preference",
+    )
+    assert provenance["ability_options"] == ["wisdom", "strength"]
+    assert dice.asked == [] and dice.rolled == ["1d20"]
+    # Visible: both paths are still prepared, so the unproved Strength path
+    # refuses before any die or question.
+    visible = _Deciding("wisdom", 7)
+    with pytest.raises(AdjudicationRefusal, match="leather_armor"):
+        _resolve(character, _check("survival", "wisdom"), dice=visible)
+    assert visible.asked == [] and visible.rolled == []
 
 
 # ---------------------------------------------------------------------------

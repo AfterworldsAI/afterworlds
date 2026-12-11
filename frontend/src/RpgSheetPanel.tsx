@@ -60,6 +60,8 @@ type LevelPick = {
   // hidden checks while raging use Strength (the rest keep their ability).
   primal_strength?: string[];
 };
+// A hidden-check preference edit, bound to the sheet revision it started on.
+type StrengthDraft = { revision: number; skills: string[] };
 type GainReview = {
   revision: number;
   class_record_key: string;
@@ -401,8 +403,9 @@ export default function RpgSheetPanel({
   const [exchange, setExchange] = useState<LevelPick>({});
   const [gainReview, setGainReview] = useState<GainReview | null>(null);
   const [dieResult, setDieResult] = useState("");
-  // The standing hidden-check preference being edited; null: as stored.
-  const [strength, setStrength] = useState<string[] | null>(null);
+  // The standing hidden-check preference being edited, with the revision it
+  // was started on; null: as stored.
+  const [strength, setStrength] = useState<StrengthDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -415,6 +418,8 @@ export default function RpgSheetPanel({
     // A review belongs to the revision it was made against.
     setReview((r) => (r && r.revision === next.sheet_revision ? r : null));
     setGainReview((r) => (r && r.revision === next.sheet_revision ? r : null));
+    // So is a preference draft: another tab's change is shown, not overwritten.
+    setStrength((s) => (s && s.revision === next.sheet_revision ? s : null));
   }
 
   useEffect(() => {
@@ -691,15 +696,15 @@ export default function RpgSheetPanel({
 
   // Between checks only: while a roll or turn is in progress the server
   // refuses it with the same answer every sheet change gets.
-  async function saveStrength(next: string[]) {
+  async function saveStrength(draft: StrengthDraft) {
     if (view === null || busy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const updated = await api.setRpgPrimalPreference(storyId, {
-        expected_sheet_revision: view.sheet_revision,
-        primal_strength: next,
+        expected_sheet_revision: draft.revision,
+        primal_strength: draft.skills,
       });
       setStrength(null);
       show(updated);
@@ -1135,11 +1140,17 @@ export default function RpgSheetPanel({
           <StrengthPicker
             name="sheet-strength"
             options={view.primal_strength_options ?? []}
-            value={strength ?? view.primal_strength ?? []}
-            onChange={setStrength}
-            disabled={locked}
+            value={strength?.skills ?? view.primal_strength ?? []}
+            onChange={(skills) =>
+              setStrength({
+                revision: strength?.revision ?? view.sheet_revision,
+                skills,
+              })
+            }
+            // A change would write a revision, lapsing the held correction.
+            disabled={locked || held}
           />
-          <button type="submit" disabled={locked || strength === null}>
+          <button type="submit" disabled={locked || held || strength === null}>
             Save hidden-check preference
           </button>
         </form>

@@ -755,6 +755,23 @@ def _held_event(
     return last
 
 
+def _refuse_while_held(
+    session: Session, story_id: UUID, stored: StoredCharacter
+) -> None:
+    # A revision lapses the hold (:func:`_held_event`): no write may cancel it.
+    if _held_event(session, story_id, stored) is not None:
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "hit_points.maximum_reduction",
+                    "a correction of this sheet is already waiting for the "
+                    "GameMaster, who settles it in the story's next turn",
+                ),
+            )
+        )
+
+
 def _append(
     session: Session,
     story_id: UUID,
@@ -1579,17 +1596,7 @@ def repair(
         raise AffectedEventsPendingError(
             "finish the roll or turn in progress before changing the sheet"
         )
-    if _held_event(session, story_id, stored) is not None:
-        raise InvalidStateError(
-            (
-                StateFailure(
-                    FailureCode.INCONSISTENT,
-                    "hit_points.maximum_reduction",
-                    "a correction of this sheet is already waiting for the "
-                    "GameMaster, who settles it in the story's next turn",
-                ),
-            )
-        )
+    _refuse_while_held(session, story_id, stored)
     state, held, changes, warnings = _full_repair(
         index, stored.state, evidence, choose, remove, exchange, specialization
     )
@@ -1652,8 +1659,9 @@ def set_primal_strength(
     Refused, with nothing written: a revision other than the one reviewed;
     a roll or turn of the story in progress, with the same refusal whatever
     it holds, so it reveals no hidden check; a character that has not gained
-    the feature; a skill it does not offer, or one named twice. The
-    preference already stored writes nothing."""
+    the feature; a skill it does not offer, or one named twice; a change
+    while a correction waits for the GameMaster (the new revision would
+    cancel it). The preference already stored writes nothing."""
     stored, index = _load(session, story_id, now=now)
     if stored.revision != expected_revision:
         raise StaleRevisionError(
@@ -1676,6 +1684,7 @@ def set_primal_strength(
     chosen = tuple(s for s in options if s.value in strength) or None
     if chosen == stored.state.primal_strength_skills:
         return stored
+    _refuse_while_held(session, story_id, stored)
     return revise_character(
         session,
         stored.sheet_id,
