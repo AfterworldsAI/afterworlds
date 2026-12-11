@@ -11,7 +11,8 @@ authority each Turn.
 
 Entry, Heavy armor, elapsed time (Owner ruling A), extension, the lapse at
 the end of the next turn, the ten-minute end and an encounter crossing are
-each proved on the delivered path.
+each proved on the delivered path, as is a house rule on the Rage record
+activated through the shared-change path and refused as an override.
 """
 
 from __future__ import annotations
@@ -23,16 +24,30 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 
-from afterworlds.models.enums import DiceHandling, RpgPlayStatus
+from afterworlds.ingestion.mechanical.representation import EffectEntryRestrictionFact
+from afterworlds.models.enums import DiceHandling, OverrideOperationEnum, RpgPlayStatus
 from afterworlds.persistence.crud.session_state import (
     get_rpg_session_state_by_story,
     update_rpg_session_state,
 )
 from afterworlds.services.dnd5e_state import coordination, service, store
+from afterworlds.services.dnd5e_state.authority import authority_index
 from afterworlds.services.dnd5e_state.holdings import Holder, HolderKind, create_item
+from afterworlds.services.dnd5e_state.shared_changes import (
+    ChangeStatus,
+    OverrideSpec,
+    activate,
+    request_change,
+)
+from afterworlds.services.rules_authority.override_set import EMPTY_OVERRIDE_SET_UUID
+from afterworlds.services.rules_authority.targets import (
+    MechanicalTarget,
+    MechanicalTargetKind,
+)
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     NOW,
     PACKAGE,
+    RELEASE,
     _edge_roll,
     _rows,
     _turn,
@@ -72,7 +87,7 @@ def _story(client: TestClient, *armor: str) -> tuple[str, str]:
         state = get_rpg_session_state_by_story(s, UUID(story))
         assert state is not None
         sheet = state.character_sheet_id
-        service.create_character(
+        stored = service.create_character(
             s,
             sheet,
             PACKAGE,
@@ -82,7 +97,7 @@ def _story(client: TestClient, *armor: str) -> tuple[str, str]:
         for record in armor:
             create_item(
                 s,
-                real_index(),
+                authority_index(s, stored.binding, now=NOW),  # the sheet's own
                 Holder(HolderKind.CHARACTER, sheet),
                 record,
                 now=NOW,
@@ -353,6 +368,86 @@ def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
     _delivered(client, gm, story, _elapsed(rage_id, 600))
     assert _standing(client, sheet) is None
     assert _expended(client, sheet) == before + 1
+
+
+def _restriction_key() -> str:
+    """The selected C18's typed entry restriction on ``rage/rage``, by key."""
+    component = real_index().component(RAGE, "rage")
+    assert component is not None
+    [key] = [
+        f.fact_key
+        for f in component.facts
+        if isinstance(f.fact, EffectEntryRestrictionFact)
+    ]
+    return key
+
+
+def _activate_house_rule(client: TestClient) -> None:
+    """A house rule removing only the entry restriction, requested and
+    activated through the shared-change path: ``request_change`` trials it
+    through the package resolver and refuses an inapplicable override."""
+    rule = OverrideSpec(
+        override_id="house-rage-in-any-armor",
+        target=MechanicalTarget(
+            kind=MechanicalTargetKind.FACT,
+            record_key=RAGE,
+            component_key="rage",
+            fact_key=_restriction_key(),
+        ),
+        operation=OverrideOperationEnum.DISABLE,
+        payload={"patch": "disable"},
+    )
+    with client.app.state.session_factory() as s, s.begin():
+        change = request_change(
+            s, PACKAGE, RELEASE, (rule,), requested_by="owner", now=NOW
+        )
+    with client.app.state.session_factory() as s, s.begin():
+        assert activate(s, change, now=NOW).status is ChangeStatus.ACTIVE
+
+
+@pytest.mark.parametrize(
+    ("house_rule", "armor"),
+    [(False, ()), (False, (PLATE,)), (True, ()), (True, (PLATE,))],
+    ids=["c18-unarmored", "c18-plate", "house-rule-unarmored", "house-rule-plate"],
+)
+def test_a_house_rule_on_rage_is_refused_before_any_use_on_the_delivered_turn(
+    client: TestClient, gm: GM, house_rule: bool, armor: tuple[str, ...]
+) -> None:
+    """The override applied through the rules authority, against its
+    counterpart on the selected C18. The sheet is bound after activation, so
+    the Turn reads the override-applied authority. Rage's changed template is
+    refused as an override before any use is spent or Rage granted: it is
+    not read as pre-C18, and plate is not admitted by the removed
+    restriction. Without the rule, C18 enters unarmored and refuses plate."""
+    if house_rule:
+        _activate_house_rule(client)
+    story, sheet = _story(client, *armor)
+    binding = _state(client, sheet).binding
+    with client.app.state.session_factory() as s:
+        index = authority_index(s, binding, now=NOW)
+    component = index.component(RAGE, "rage")
+    assert component is not None
+    restricted = any(f.fact_key == _restriction_key() for f in component.facts)
+    assert (RAGE in index.overridden, restricted) == (house_rule, not house_rule)
+    assert (str(binding.override_set_uuid) != EMPTY_OVERRIDE_SET_UUID) == house_rule
+    before = _expended(client, sheet)
+    _delivered(client, gm, story, _begin(sheet))  # the binding itself plays
+    if not house_rule and not armor:
+        _delivered(client, gm, story, _rage())
+        assert _standing(client, sheet) is not None
+        assert _expended(client, sheet) == before + 1
+        return
+    summary = _failed(client, gm, story, _rage())
+    if house_rule:
+        assert "incompatible_certification" in summary
+        assert f"an override changed {RAGE}" in summary
+        assert "types no entry restriction" not in summary
+        assert "certified for release" not in summary
+    else:
+        assert "invalid_selection" in summary and "heavy armor" in summary
+    assert _standing(client, sheet) is None
+    assert _expended(client, sheet) == before
+    assert _rage_audits(client, story) == []
 
 
 def test_heavy_armor_donned_while_raging_holds_the_rage_as_an_unrecorded_end(
