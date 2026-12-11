@@ -263,7 +263,11 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_26_VERSION,
     SCHEMA_27_HASH,
     SCHEMA_27_VERSION,
+    SCHEMA_28_HASH,
     SCHEMA_28_VERSION,
+    SCHEMA_29_HASH,
+    SCHEMA_29_VERSION,
+    SCHEMA_30_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -278,6 +282,13 @@ from tests.ingestion.mechanical.conftest import (
     build_ledger,
     build_representation,
     candidate_of,
+)
+from tests.ingestion.mechanical.test_feature_effect_facts import (
+    RAGE_CAP,
+    RAGE_ENDS_EARLY,
+    RAGE_ENTRY,
+    RAGE_EXTENSION,
+    RAGE_USES,
 )
 
 #: The **legacy specimen**: the committed accepted artifact exactly as it stood
@@ -1116,6 +1127,52 @@ SCHEMA_28_ONLY = [
     ),
 ]
 
+#: Schema 29 (CRD Issue 15d C17): Rage's uses and duration and Primal
+#: Knowledge's Strength option, as the candidate types them, and the one
+#: vocabulary minted with them (EffectExtensionMeans, on the extension).
+SCHEMA_29_ONLY = [
+    *(
+        pytest.param(fact_from_payload(p), id=f"schema-29-{p['family']}")
+        for p in (RAGE_USES, RAGE_ENDS_EARLY, RAGE_EXTENSION, RAGE_CAP)
+    ),
+    pytest.param(
+        fact_from_payload(
+            {
+                "family": "effect_lasts",
+                "duration": {
+                    "until": "end_of_turn",
+                    "turn": "next",
+                    "turn_of": "subject",
+                },
+            }
+        ),
+        id="schema-29-0",
+    ),
+    pytest.param(
+        fact_from_payload(
+            {
+                "family": "check_ability_option",
+                "ability": "strength",
+                "skills": [
+                    "acrobatics",
+                    "intimidation",
+                    "perception",
+                    "stealth",
+                    "survival",
+                ],
+                "while_active": {
+                    "record_key": "classes.barbarian.rage",
+                    "component_key": "rage",
+                },
+            }
+        ),
+        id="schema-29-1",
+    ),
+]
+
+#: Schema 30 (CRD Issue 15d C18): Rage's entry restriction. No vocabulary.
+SCHEMA_30_ONLY = [pytest.param(fact_from_payload(RAGE_ENTRY), id="schema-30-0")]
+
 
 # ---------------------------------------------------------------------------
 # The contract, driven from the manifest rather than from a hand-written list
@@ -1153,6 +1210,8 @@ def test_every_manifest_row_has_an_exemplar_here() -> None:
         *SCHEMA_26_ONLY,
         *SCHEMA_27_ONLY,
         *SCHEMA_28_ONLY,
+        *SCHEMA_29_ONLY,
+        *SCHEMA_30_ONLY,
     ):
         (obj,) = param.values
         exercised |= _groups_exercised_by(obj)
@@ -1544,6 +1603,30 @@ def test_schema_27_refuses_the_schema_28_only_family(obj: object) -> None:
 @pytest.mark.parametrize("obj", [*SCHEMA_28_ONLY, *SCHEMA_27_ONLY, *SCHEMA_26_ONLY])
 def test_schema_28_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
     assert post_schema_3_violations(obj, SCHEMA_28_VERSION) == []
+
+
+@pytest.mark.parametrize("obj", SCHEMA_29_ONLY)
+def test_schema_28_refuses_the_schema_29_only_families(obj: object) -> None:
+    """Schema 28 cannot state Rage's uses or duration or Primal Knowledge's
+    option (CRD Issue 15d C17)."""
+    assert post_schema_3_violations(obj, SCHEMA_28_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_29_ONLY, *SCHEMA_28_ONLY, *SCHEMA_27_ONLY])
+def test_schema_29_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_29_VERSION) == []
+
+
+@pytest.mark.parametrize("obj", SCHEMA_30_ONLY)
+def test_schema_29_refuses_the_schema_30_only_family(obj: object) -> None:
+    """Schema 29, the approved C17 contract, cannot state Rage's entry
+    restriction (CRD Issue 15d C18)."""
+    assert post_schema_3_violations(obj, SCHEMA_29_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_30_ONLY, *SCHEMA_29_ONLY, *SCHEMA_28_ONLY])
+def test_schema_30_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_30_VERSION) == []
 
 
 def test_schema_16_leaves_every_pre_existing_relationship_kind_readable() -> None:
@@ -2065,6 +2148,10 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_26_VERSION, SCHEMA_26_HASH),
         # ... and schema 27 at schema 28.
         (SCHEMA_27_VERSION, SCHEMA_27_HASH),
+        # ... and schema 28 at schema 29.
+        (SCHEMA_28_VERSION, SCHEMA_28_HASH),
+        # ... and schema 29 at schema 30.
+        (SCHEMA_29_VERSION, SCHEMA_29_HASH),
     }
 
 

@@ -23,6 +23,7 @@ from afterworlds.api.deps import (
     run_under_story_lock,
 )
 from afterworlds.api.dto import (
+    RpgPrimalPreferenceRequest,
     RpgSheetAdvanceRequest,
     RpgSheetRepairRequest,
     RpgSheetViewDTO,
@@ -73,4 +74,21 @@ async def advance_rpg_sheet(
 ) -> RpgSheetViewDTO:
     return await run_under_story_lock(
         lock, request.app.state.rpg_sheet.advance, story_id, body
+    )
+
+
+@router.post(
+    "/{story_id}/rpg/sheet/primal-preference",
+    response_model=RpgSheetViewDTO,
+    responses=API_ERROR_RESPONSES,
+)
+async def set_rpg_primal_preference(
+    story_id: UUID,
+    body: RpgPrimalPreferenceRequest,
+    request: Request,
+    lock: asyncio.Lock = Depends(get_story_lock),
+) -> RpgSheetViewDTO:
+    # Between checks only: under the turn lock, like every sheet change.
+    return await run_under_story_lock(
+        lock, request.app.state.rpg_sheet.primal_preference, story_id, body
     )

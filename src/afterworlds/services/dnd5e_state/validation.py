@@ -22,8 +22,10 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 
 from afterworlds.ingestion.mechanical.representation import (
+    CheckAbilityOptionFact,
     CreatureTypeFact,
     RecordKind,
+    Skill,
     ToolVariant,
     ToolVariantsFact,
     WeaponCategoryFact,
@@ -50,6 +52,7 @@ __all__ = [
     "FAMILIAR_SOURCES",
     "KNOWN_COUNT_ENTITLEMENTS",
     "character_readiness",
+    "primal_strength_options",
     "tool_variant_failure",
     "tool_variants",
     "creature_readiness",
@@ -65,6 +68,31 @@ KNOWN_COUNT_ENTITLEMENTS = frozenset(
 )
 
 _ITEM_KINDS = frozenset({RecordKind.EQUIPMENT, RecordKind.MAGIC_ITEM})
+
+#: Primal Knowledge's check option (CRD Issue 15d, C17).
+_PRIMAL_OPTION = ("classes.barbarian.primal_knowledge", "primal_knowledge")
+
+
+def primal_strength_options(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[Skill, ...]:
+    """The skills whose hidden checks the player may set to Strength: the
+    Primal Knowledge option's typed skills, once a class level of *state* has
+    gained the feature; empty otherwise (#231 Owner ruling on hidden checks)."""
+    record, component = _PRIMAL_OPTION
+    if not any(
+        e.entitlement_key == record and e.level <= c.level
+        for c in state.classes or ()
+        for e in index.progression(c.class_record_key)
+    ):
+        return ()
+    found = index.component(record, component)
+    facts = [
+        f.fact
+        for f in (found.facts if found else ())
+        if isinstance(f.fact, CheckAbilityOptionFact)
+    ]
+    return tuple(facts[0].skills) if len(facts) == 1 else ()
 
 
 def _fail(code: FailureCode, path: str, detail: str) -> StateFailure:
@@ -444,6 +472,18 @@ def validate_character(
     for name, grants in grant_lists:
         for i, grant in enumerate(grants):
             out += _source(index, grant.source, f"{name}[{i}]")  # type: ignore[attr-defined]
+    if state.primal_strength_skills:
+        allowed = primal_strength_options(index, state)
+        out += [
+            _fail(
+                FailureCode.INCONSISTENT,
+                "primal_strength_skills",
+                f"{s.value} is not a Primal Knowledge option skill this character "
+                "has gained",
+            )
+            for s in state.primal_strength_skills
+            if s not in allowed
+        ]
     for i, w in enumerate(state.weapon_proficiencies or ()):
         if w.weapon_record_key is not None:
             path = f"weapon_proficiencies[{i}]"

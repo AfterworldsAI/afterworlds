@@ -318,7 +318,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                         "skill": _selection(
                             [k.value for k in Skill],
                             "For difficulty_check: the skill that applies, if any;"
-                            " it must be one the ability governs.",
+                            " it must be one the ability governs, except that"
+                            " while a character's Rage is active Primal"
+                            " Knowledge lets Strength be named for its skills"
+                            " (the player then chooses the ability).",
                         ),
                         "difficulty": _selection(
                             [d.value for d in Difficulty],
@@ -657,6 +660,12 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                                 {"type": "null"},
                                             ]
                                         },
+                                        "elapsed_seconds": {
+                                            "oneOf": [
+                                                {"type": "integer", "minimum": 0},
+                                                {"type": "null"},
+                                            ]
+                                        },
                                     },
                                     "required": ["instance_id"],
                                     "additionalProperties": False,
@@ -667,8 +676,11 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "For stable_recovery: the recovery instance and the"
                                 " total hours since it began (4 means four or more)."
                                 " For knockout_recovery: the knockout's condition"
-                                " instance, whose Short Rest was completed. Null"
-                                " otherwise."
+                                " instance, whose Short Rest was completed. For"
+                                " rage: elapsed, the Rage's instance_id from the"
+                                " scene and elapsed_seconds, the total game time"
+                                " since it was entered, as the fiction"
+                                " establishes it. Null otherwise."
                             ),
                         },
                         "sunlight": {
@@ -698,6 +710,20 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " basis. Null otherwise."
                             ),
                         },
+                        "rage": _selection(
+                            ["enter", "extend", "elapsed"],
+                            "For rage: enter, the acting character starts its"
+                            " Rage with its Bonus Action on its turn; extend,"
+                            " on its next turn it keeps raging with that"
+                            " turn's Bonus Action, only when the player says"
+                            " so in this turn's input (never assumed);"
+                            " elapsed, with attestation, the total game time"
+                            " since the Rage was entered, whenever time"
+                            " passes, in or out of combat. Turns are the"
+                            " character's turns you begin and end, never chat"
+                            " turns; elapsed time is never counted from turns"
+                            " or rounds. Null otherwise.",
+                        ),
                         "reaction_to": {
                             "oneOf": [{"type": "string"}, {"type": "null"}],
                             "description": (

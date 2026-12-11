@@ -1,0 +1,1149 @@
+{
+ "base": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c16.json",
+  "oracle_identity": "7a305841a6e052c950cc08b629d6468ac0fd9838b31a8e872213fa607f31d37a",
+  "schema": [
+   "5d-representation-schema-28",
+   "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d"
+  ],
+  "sha256": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5"
+ },
+ "base_code_revision": "8842d01f",
+ "batches": {
+  "classes": {
+   "accepted_from_schema": "5d-representation-schema-27",
+   "accepted_proposal_identity": "a1da46fa68ce12d89bf4cec2e76b3d5c088a0d12e5a971fed78040878c122581",
+   "accepted_proposal_legal_under_schema_29": true,
+   "accepted_rendered_sha256": "52e9acde99a2107edd9956b0cfb13a95a8222fb7939ddccda5113866dfd0dbe7",
+   "claimed_spans": {
+    "classes.barbarian.primal_knowledge/primal_knowledge:check_ability_option": [
+     "343b1755-b6bb-50a7-a59f-a6720c669ab9"
+    ],
+    "classes.barbarian.rage/duration:effect_ends_early": [
+     "349ffdd0-7301-599a-be11-a4dad95b9405"
+    ],
+    "classes.barbarian.rage/duration:effect_extension": [
+     "345f62af-cdf8-542a-9b35-059b6fddda8b",
+     "349ffdd0-7301-599a-be11-a4dad95b9405",
+     "a7ea2279-9764-5432-960e-5651a7ff06e7"
+    ],
+    "classes.barbarian.rage/duration:effect_lasts": [
+     "349ffdd0-7301-599a-be11-a4dad95b9405"
+    ],
+    "classes.barbarian.rage/duration:effect_maximum_duration": [
+     "345f62af-cdf8-542a-9b35-059b6fddda8b"
+    ],
+    "classes.barbarian.rage/rage:action_economy": [
+     "b95bbb21-8027-5a7f-852b-7117cfb317ab"
+    ],
+    "classes.barbarian.rage/rage:feature_uses": [
+     "337b0444-e254-5988-81f4-7188b2523018"
+    ],
+    "classes.barbarian.rage/strength_advantage:advantage": [
+     "ceaf529d-e224-570d-a568-1aba1a0c6ecd"
+    ]
+   },
+   "claims_added": 11,
+   "components_touched": [
+    "classes.barbarian.primal_knowledge/primal_knowledge",
+    "classes.barbarian.rage/duration",
+    "classes.barbarian.rage/rage",
+    "classes.barbarian.rage/strength_advantage"
+   ],
+   "expected_rules_added": 8,
+   "facts_added": 9,
+   "handling_changed": [
+    "classes.barbarian.rage/duration",
+    "classes.barbarian.rage/rage",
+    "classes.barbarian.rage/strength_advantage"
+   ],
+   "proposal_identity": "8656fa037be57d89493947aa32d54c88b9376f3ae133dadcb2ef1c8569b24b22",
+   "rendered_proposal_bytes": 3043446,
+   "rendered_proposal_sha256": "b9e6a3ff4124cf6db9a9bb53d38c6fc6df3bc00542b13a466897545e36e76ff2",
+   "review_units_given_rules": [
+    "classes/barbarian"
+   ]
+  }
+ },
+ "builder_sha256": "fd9c9316f2a0b8053a23bee4eaf689010e0216860f9b6e653d2c8cef5378bb70",
+ "candidate_id": "15d-C17-rage-primal-knowledge",
+ "committed_oracle_files": {
+  "srd-5-2-1-corpus-3fe24ff6-4e3.json": "e6f5f36aa3af13807bbff721797d971dcf0d8e588a97483c7d769cf88cbd1308",
+  "srd-5-2-1-corpus-574662e9-0ef.json": "fc62c47cde83cd341f714b7e51660354a22b69dc59f214c0a6e5ec379dee5a62",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json": "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c7.json": "2853f30a832ca581c9d4169b82d0c360f3d6a2d78f0ad8980de9997eef51f373",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c8.json": "ead7fa9d4fde484098f71221ca5ef82dfb2c82229d8fca80ab5feeb4e4d62d0d",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c.json": "23e5d8e0fac60e3f5417b3a41e40e6f475366dd385856f38c42104f4dd264f69",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c10.json": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c11.json": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c12.json": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c13.json": "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c14.json": "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c15.json": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c16.json": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+  "srd-5-2-1-corpus-8781d4e0-a3b-g1.json": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+  "srd-5-2-1-corpus-8781d4e0-a3b.json": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c"
+ },
+ "committed_oracle_files_unchanged_by_run": true,
+ "label": "SIMULATION - review-only native preview; not an Owner acceptance",
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25",
+  "5d-lift-schema-25-to-26",
+  "5d-lift-schema-26-to-27",
+  "5d-lift-schema-27-to-28",
+  "5d-lift-schema-28-to-29"
+ ],
+ "native": {
+  "c16_lifted_own_gate_passes": true,
+  "c16_lifted_payload_hash": "ba7f743cd90960d565c72c1725e85e699e31ad87ecc30be81272c074e8045dfc",
+  "c16_lifted_projection": "f62faabd-f8eb-55dc-8a70-f856033c2ecb",
+  "c16_lifted_reconstruction_clean": true,
+  "c16_lifted_refused_against_preview": true,
+  "feature_cases": {
+   "a_primal_strength_check_is_a_strength_check_with_advantage": true,
+   "an_extension_renews_the_typed_duration": true,
+   "athletics_already_strength_and_not_offered": true,
+   "duration": {
+    "turn": "next",
+    "turn_of": "subject",
+    "until": "end_of_turn"
+   },
+   "ends_early_when_any_of": [
+    [
+     "dons_armor",
+     "heavy"
+    ],
+    [
+     "has_condition",
+     "incapacitated"
+    ]
+   ],
+   "entry_cost": "bonus_action",
+   "extension": {
+    "by_one_of": [
+     "attack_roll_against_enemy",
+     "force_enemy_saving_throw",
+     "bonus_action"
+    ],
+    "then_lasts": {
+     "turn": "next",
+     "turn_of": "subject",
+     "until": "end_of_turn"
+    },
+    "while_active_on": [
+     "next",
+     "subject"
+    ]
+   },
+   "maintained_at_most": [
+    10,
+    "minute"
+   ],
+   "option_waits_on": [
+    "classes.barbarian.rage",
+    "rage"
+   ],
+   "option_waits_on_the_typed_entry": true,
+   "strength_advantage_rolls": [
+    [
+     "subject",
+     "ability_check",
+     "strength",
+     "advantage"
+    ],
+    [
+     "subject",
+     "saving_throw",
+     "strength",
+     "advantage"
+    ]
+   ],
+   "strength_offered_by_skill": {
+    "acrobatics": true,
+    "animal_handling": false,
+    "arcana": false,
+    "athletics": false,
+    "deception": false,
+    "history": false,
+    "insight": false,
+    "intimidation": true,
+    "investigation": false,
+    "medicine": false,
+    "nature": false,
+    "perception": true,
+    "performance": false,
+    "persuasion": false,
+    "religion": false,
+    "sleight_of_hand": false,
+    "stealth": true,
+    "survival": true
+   },
+   "strength_offered_for_exactly_the_five": true,
+   "the_five_normally_use": {
+    "acrobatics": "dexterity",
+    "intimidation": "charisma",
+    "perception": "wisdom",
+    "stealth": "dexterity",
+    "survival": "wisdom"
+   },
+   "uses_by_barbarian_level": {
+    "1": 2,
+    "10": 4,
+    "11": 4,
+    "12": 5,
+    "13": 5,
+    "14": 5,
+    "15": 5,
+    "16": 5,
+    "17": 6,
+    "18": 6,
+    "19": 6,
+    "2": 2,
+    "20": 6,
+    "3": 3,
+    "4": 3,
+    "5": 3,
+    "6": 4,
+    "7": 4,
+    "8": 4,
+    "9": 4
+   },
+   "uses_count_from": [
+    "classes.barbarian",
+    "progression",
+    "rages"
+   ],
+   "uses_expended_per_entry": 1,
+   "uses_regained": {
+    "long_rest": "all",
+    "short_rest": 1
+   }
+  },
+  "malformed_variants": {
+   "a_regain_of_one_and_all": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.rage/rage: regain[0] states exactly one of ['uses', 'all_uses'], got ['uses', 'all_uses']",
+     "component classes.barbarian.rage/rage: regain[0] states exactly one of ['uses', 'all_uses'], got ['uses', 'all_uses']"
+    ]
+   },
+   "a_second_cap": {
+    "findings": 2,
+    "refused_for": [
+     "component classes.barbarian.rage/duration: states 2 effect_maximum_duration facts; a component has at most one"
+    ]
+   },
+   "a_second_duration": {
+    "findings": 2,
+    "refused_for": [
+     "component classes.barbarian.rage/duration: states 2 effect_lasts facts; a component has at most one"
+    ]
+   },
+   "a_second_option": {
+    "findings": 2,
+    "refused_for": [
+     "component classes.barbarian.primal_knowledge/primal_knowledge: states 2 check_ability_option facts; a component has at most one"
+    ]
+   },
+   "athletics_added": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.primal_knowledge/primal_knowledge: a check ability option names no skill its ability already governs",
+     "component classes.barbarian.primal_knowledge/primal_knowledge: a check ability option names no skill its ability already governs"
+    ]
+   },
+   "bonus_action_means_dropped": {
+    "findings": 5,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_extension' read from ['345f62af-cdf8-542a-9b35-059b6fddda8b', '349ffdd0-7301-599a-be11-a4dad95b9405', 'a7ea2279-9764-5432-960e-5651a7ff06e7'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'duration', '57c07ff1846ce36b']: claim for an undeclared element",
+     "provenance fact['classes.barbarian.rage', 'duration', '57c07ff1846ce36b']: claim for an undeclared element"
+    ]
+   },
+   "cap_made_ten_rounds": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_maximum_duration' read from ['345f62af-cdf8-542a-9b35-059b6fddda8b'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'duration', '501f25383a4f86b7']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'duration', 'f17201d08aa22803']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "cap_with_an_alternative_end": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.rage/duration: a longest duration names no alternative end",
+     "component classes.barbarian.rage/duration: a longest duration names no alternative end"
+    ]
+   },
+   "dexterity_option_names_acrobatics": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.primal_knowledge/primal_knowledge: a check ability option names no skill its ability already governs",
+     "component classes.barbarian.primal_knowledge/primal_knowledge: a check ability option names no skill its ability already governs"
+    ]
+   },
+   "duration_left_prose_bound_while_holding_its_fact": {
+    "findings": 1,
+    "refused_for": [
+     "component classes.barbarian.rage/duration: prose_bound handling with typed facts"
+    ]
+   },
+   "duration_made_the_start_of_next_turn": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_lasts' read from ['349ffdd0-7301-599a-be11-a4dad95b9405'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'duration', '7c3deaa7da4675bb']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'duration', '1b9266d20c2babf7']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "duration_made_this_turn": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_lasts' read from ['349ffdd0-7301-599a-be11-a4dad95b9405'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'duration', '7c3deaa7da4675bb']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'duration', '11a18817deef1015']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "duration_on_a_glossary_rule": {
+    "findings": 4,
+    "refused_for": [
+     "component glossary.dash/extra_movement: effect_lasts sits only on a class feature"
+    ]
+   },
+   "duration_to_the_end_of_a_day": {
+    "findings": 8,
+    "refused_for": [
+     "component classes.barbarian.rage/duration: an effect lasts to the start or end of a turn, not of a day",
+     "component classes.barbarian.rage/duration: an effect lasts to the start or end of a turn, not of a day"
+    ]
+   },
+   "early_end_naming_armor_and_condition_at_once": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.rage/duration: when[0] states exactly one of ['dons_armor', 'has_condition'], got ['dons_armor', 'has_condition']",
+     "component classes.barbarian.rage/duration: when[0] states exactly one of ['dons_armor', 'has_condition'], got ['dons_armor', 'has_condition']"
+    ]
+   },
+   "early_end_on_medium_armor": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_ends_early' read from ['349ffdd0-7301-599a-be11-a4dad95b9405'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'duration', '159a2656f22e5cee']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'duration', 'f717a53039eca03b']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "early_end_without_its_duration": {
+    "findings": 2,
+    "refused_for": [
+     "component classes.barbarian.rage/rage: effect_ends_early sits beside the effect_lasts it qualifies"
+    ]
+   },
+   "entry_made_an_action": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'action_economy' read from ['b95bbb21-8027-5a7f-852b-7117cfb317ab'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'rage', '1056e171e801eb7c']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'rage', 'fe97b30136297ea9']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "entry_spends_two_uses": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'feature_uses' read from ['337b0444-e254-5988-81f4-7188b2523018'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'rage', 'f5e7c5d3d2e421ad']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'rage', '25f292a2ade62fe2']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "extension_renews_only_to_this_turn": {
+    "findings": 5,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_extension' read from ['345f62af-cdf8-542a-9b35-059b6fddda8b', '349ffdd0-7301-599a-be11-a4dad95b9405', 'a7ea2279-9764-5432-960e-5651a7ff06e7'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'duration', '57c07ff1846ce36b']: claim for an undeclared element",
+     "provenance fact['classes.barbarian.rage', 'duration', '57c07ff1846ce36b']: claim for an undeclared element"
+    ]
+   },
+   "extension_window_on_this_turn": {
+    "findings": 5,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_extension' read from ['345f62af-cdf8-542a-9b35-059b6fddda8b', '349ffdd0-7301-599a-be11-a4dad95b9405', 'a7ea2279-9764-5432-960e-5651a7ff06e7'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'duration', '57c07ff1846ce36b']: claim for an undeclared element",
+     "provenance fact['classes.barbarian.rage', 'duration', '57c07ff1846ce36b']: claim for an undeclared element"
+    ]
+   },
+   "extension_without_its_duration": {
+    "findings": 2,
+    "refused_for": [
+     "component classes.barbarian.rage/rage: effect_extension sits beside the effect_lasts it qualifies"
+    ]
+   },
+   "extension_without_its_means_claim": {
+    "findings": 1,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_extension' read from ['a7ea2279-9764-5432-960e-5651a7ff06e7'], and the component carries no fact of that family read from there"
+    ]
+   },
+   "extension_without_its_renewal_claim": {
+    "findings": 1,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_extension' read from ['345f62af-cdf8-542a-9b35-059b6fddda8b'], and the component carries no fact of that family read from there"
+    ]
+   },
+   "heavy_armor_end_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_ends_early' read from ['349ffdd0-7301-599a-be11-a4dad95b9405'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'duration', '159a2656f22e5cee']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'duration', '768757b3f1ff4ef1']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "incapacitated_end_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/duration requires fact family 'effect_ends_early' read from ['349ffdd0-7301-599a-be11-a4dad95b9405'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'duration', '159a2656f22e5cee']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'duration', '8f012db3607f80e7']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "long_rest_before_short_rest": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.rage/rage: feature uses regain once per rest, in rest order",
+     "component classes.barbarian.rage/rage: feature uses regain once per rest, in rest order"
+    ]
+   },
+   "long_rest_recovery_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'feature_uses' read from ['337b0444-e254-5988-81f4-7188b2523018'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'rage', 'f5e7c5d3d2e421ad']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'rage', '0af208dafa4a3417']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "long_rest_regains_only_one": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'feature_uses' read from ['337b0444-e254-5988-81f4-7188b2523018'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'rage', 'f5e7c5d3d2e421ad']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'rage', '602b36195858b277']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "means_out_of_printed_order": {
+    "findings": 7,
+    "refused_for": [
+     "component classes.barbarian.rage/duration: an extension names each means once, in printed order",
+     "component classes.barbarian.rage/duration: an extension names each means once, in printed order"
+    ]
+   },
+   "no_skills": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.primal_knowledge/primal_knowledge: a check ability option names at least one skill",
+     "component classes.barbarian.primal_knowledge/primal_knowledge: a check ability option names at least one skill"
+    ]
+   },
+   "option_on_a_glossary_rule": {
+    "findings": 4,
+    "refused_for": [
+     "component glossary.dash/extra_movement: check_ability_option sits only on a class feature"
+    ]
+   },
+   "option_waits_on_a_glossary_rule": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.barbarian.primal_knowledge/primal_knowledge: check_ability_option waits on glossary.dash/extra_movement, which is no class feature component of this release"
+    ]
+   },
+   "option_waits_on_a_missing_component": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.barbarian.primal_knowledge/primal_knowledge: check_ability_option waits on classes.barbarian.rage/frenzy, which is no class feature component of this release"
+    ]
+   },
+   "option_without_its_claim": {
+    "findings": 2,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.primal_knowledge/primal_knowledge requires fact family 'check_ability_option' read from ['343b1755-b6bb-50a7-a59f-a6720c669ab9'], and the component carries no fact of that family read from there",
+     "fact ['classes.barbarian.primal_knowledge', 'primal_knowledge', '99dda558351af3e4']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "short_rest_regains_all": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'feature_uses' read from ['337b0444-e254-5988-81f4-7188b2523018'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.rage', 'rage', 'f5e7c5d3d2e421ad']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'rage', 'ea690d393d722911']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "skills_out_of_order": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.primal_knowledge/primal_knowledge: a check ability option names each skill once, in alphabetical order",
+     "component classes.barbarian.primal_knowledge/primal_knowledge: a check ability option names each skill once, in alphabetical order"
+    ]
+   },
+   "stealth_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.primal_knowledge/primal_knowledge requires fact family 'check_ability_option' read from ['343b1755-b6bb-50a7-a59f-a6720c669ab9'], and the component carries no fact of that family read from there",
+     "provenance fact['classes.barbarian.primal_knowledge', 'primal_knowledge', '99dda558351af3e4']: claim for an undeclared element",
+     "fact ['classes.barbarian.primal_knowledge', 'primal_knowledge', 'a0bce0e04ae971d4']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "strength_saves_made_disadvantage": {
+    "findings": 2,
+    "refused_for": [
+     "provenance fact['classes.barbarian.rage', 'strength_advantage', 'd86973b0b8701f23']: claim for an undeclared element",
+     "fact ['classes.barbarian.rage', 'strength_advantage', 'd11d74aecc683160']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "strength_saves_without_their_claim": {
+    "findings": 1,
+    "refused_for": [
+     "fact ['classes.barbarian.rage', 'strength_advantage', 'd86973b0b8701f23']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "uses_counted_from_a_missing_column": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.barbarian.rage/rage: feature_uses counts from classes.barbarian/progression 'ki_points', which holds no progression_entry of that key in this release"
+    ]
+   },
+   "uses_counted_from_the_rage_component": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.barbarian.rage/rage: feature_uses counts from classes.barbarian.rage/rage 'rages', which holds no progression_entry of that key in this release"
+    ]
+   },
+   "uses_on_a_glossary_rule": {
+    "findings": 4,
+    "refused_for": [
+     "component glossary.dash/extra_movement: feature_uses sits only on a class feature"
+    ]
+   },
+   "uses_without_its_claim": {
+    "findings": 2,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.rage/rage requires fact family 'feature_uses' read from ['337b0444-e254-5988-81f4-7188b2523018'], and the component carries no fact of that family read from there",
+     "fact ['classes.barbarian.rage', 'rage', 'f5e7c5d3d2e421ad']: no provenance to a 5c leaf subspan"
+    ]
+   }
+  },
+  "own_gate_failures": [],
+  "own_gate_passed": true,
+  "payload_hash": "f9deee91e415bcd3b8f1841aad9a117069c35a193762dc4bbc2c61d58c836baa",
+  "preview_reconstruction_clean": true,
+  "preview_refused_against_c16_lifted": true,
+  "projection": "e43087f2-c27a-5508-83e5-9b1fd6081252",
+  "schema_28_declaration": {
+   "every_new_family_fact_admitted_under_29": true,
+   "every_new_family_fact_refused_under_28": true,
+   "every_reused_family_fact_admitted_under_28_and_29": true,
+   "preview_declared_at_28_first": [
+    "components[2678].facts[0]: declares schema '5d-representation-schema-28', whose closed union has no 'check_ability_option' family \u2014 that arrived with 5d-representation-schema-29; refusing to read authority the declared contract cannot state",
+    "components[3205].facts[0]: declares schema '5d-representation-schema-28', whose closed union has no 'effect_extension' family \u2014 that arrived with 5d-representation-schema-29; refusing to read authority the declared contract cannot state"
+   ],
+   "preview_declared_at_28_violations": 9,
+   "preview_declared_at_29_violations": 0,
+   "reused_family_facts": 3,
+   "schema_29_family_facts": 6
+  },
+  "validate_candidate_findings": []
+ },
+ "older_schemas": {
+  "accepted_proposals_declared_schema": {
+   "classes": "5d-representation-schema-27"
+  },
+  "anchored_schemas_and_their_lift_paths_to_29": {
+   "5d-representation-schema-15": [
+    "5d-lift-schema-15-to-16",
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29"
+   ],
+   "5d-representation-schema-16": [
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29"
+   ],
+   "5d-representation-schema-19": [
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29"
+   ],
+   "5d-representation-schema-20": [
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29"
+   ],
+   "5d-representation-schema-25": [
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29"
+   ],
+   "5d-representation-schema-27": [
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29"
+   ],
+   "5d-representation-schema-28": [
+    "5d-lift-schema-28-to-29"
+   ]
+  },
+  "c16_as_committed_is_legal_under_28_and_under_29": true,
+  "c16_lift_ids": [
+   "5d-lift-schema-28-to-29"
+  ],
+  "c16_lifted_representation_unchanged": true,
+  "verify_lift": {
+   "from": [
+    "5d-representation-schema-28",
+    "bc74d62bff5d48f6a5ca3cb6e046a8b83461b5a02ac25887c08154a3d89c432d"
+   ],
+   "lift_id": "5d-lift-schema-28-to-29",
+   "to": [
+    "5d-representation-schema-29",
+    "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd"
+   ],
+   "verified_collections": [
+    "components",
+    "prose_bindings",
+    "provenance",
+    "records",
+    "references",
+    "relationships"
+   ]
+  }
+ },
+ "oracle_identity": "b231e9d1962cdb82390cc3cdb454a7bf2918c0c8aef22f344efa7928dd5a8d1d",
+ "pins": {
+  ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+  ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "review-15d-m1/candidate-c17/c17.json": "0802ad76d421356f1e988ce8cab67d1107c344d2c61f7db2ca18bbcd8f593bfd",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c16.json": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5"
+ },
+ "pins_after": true,
+ "preservation": {
+  "acceptance.batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.other_batches": 23,
+  "acceptance.batches.other_batches_identical_in_order": true,
+  "acceptance.records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    1028,
+    1028
+   ]
+  },
+  "acceptance.records.other_batches": 23,
+  "acceptance.records.other_batches_identical_in_order": true,
+  "acceptance.review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    36,
+    36
+   ]
+  },
+  "acceptance.review_unit_records.other_batches": 23,
+  "acceptance.review_unit_records.other_batches_identical_in_order": true,
+  "acceptance.schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.order_is_c16s_with_the_touched_moved_last": true,
+  "acceptance.schema_anchors.other_batches": 23,
+  "acceptance.schema_anchors.other_batches_identical_in_order": true,
+  "acceptance.touched_anchors": [
+   {
+    "batch_id": "classes",
+    "proposal_identity": "8656fa037be57d89493947aa32d54c88b9376f3ae133dadcb2ef1c8569b24b22",
+    "schema_hash": "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd",
+    "schema_version": "5d-representation-schema-29"
+   }
+  ],
+  "file.acceptance_keys_differing": [
+   "batches",
+   "lifts",
+   "records",
+   "review_unit_records",
+   "schema_anchors"
+  ],
+  "file.components.a_dropped_fact_is_detected": true,
+  "file.components.changed": [
+   "classes.barbarian.primal_knowledge/primal_knowledge",
+   "classes.barbarian.rage/duration",
+   "classes.barbarian.rage/rage",
+   "classes.barbarian.rage/strength_advantage"
+  ],
+  "file.components.changed_are_exactly_the_candidate_components": true,
+  "file.components.count_before_after": [
+   3956,
+   3956
+  ],
+  "file.components.each_changed_only_by_its_candidate_facts": true,
+  "file.components.facts_before_after": [
+   9628,
+   9637
+  ],
+  "file.components.handling_changes": [
+   [
+    "classes.barbarian.rage/duration",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.barbarian.rage/rage",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.barbarian.rage/strength_advantage",
+    "prose_bound",
+    "mixed"
+   ]
+  ],
+  "file.lift_verified_collections": [
+   "components",
+   "prose_bindings",
+   "provenance",
+   "records",
+   "references",
+   "relationships"
+  ],
+  "file.lifts_are_c16s_plus_exactly_28_to_29": true,
+  "file.obligations.changed_records": [
+   "classes.barbarian.primal_knowledge",
+   "classes.barbarian.rage"
+  ],
+  "file.obligations.each_gains_only_its_new_families": true,
+  "file.provenance.added": 11,
+  "file.provenance.added_is_one_contextual_claim_per_fact_and_span": true,
+  "file.provenance.count_before_after": [
+   52376,
+   52387
+  ],
+  "file.provenance.removed": 0,
+  "file.reference_resolutions.identical": true,
+  "file.representation_keys_differing": [
+   "components",
+   "provenance"
+  ],
+  "file.representation_schema": {
+   "hash": "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd",
+   "version": "5d-representation-schema-29"
+  },
+  "file.representation_schema_is_schema_29": true,
+  "file.review_units.changed": [
+   "classes/barbarian"
+  ],
+  "file.review_units.changed_only_by_added_rules": true,
+  "file.review_units.rules_added": 8,
+  "file.review_units.rules_added_are_one_per_component_family_and_spans": true,
+  "file.spans.identical": true,
+  "file.top_level_keys_differing": [
+   "acceptance",
+   "obligations",
+   "representation",
+   "representation_schema",
+   "review_units"
+  ],
+  "named.accepted_families_only_gain_the_candidates": true,
+  "named.family_counts_before_after": {
+   "action_economy": [
+    4,
+    5
+   ],
+   "advantage": [
+    38,
+    40
+   ],
+   "character_advancement_row": [
+    20,
+    20
+   ],
+   "progression_entry": [
+    810,
+    810
+   ],
+   "skill_proficiency_choice": [
+    17,
+    17
+   ]
+  },
+  "named.primal_knowledge_skill_choice_kept": true,
+  "named.untouched_rage_components_identical_and_prose_bound": true,
+  "representation.candidate_facts_before": 0,
+  "representation.candidate_facts_equal_the_candidate": true,
+  "representation.components.removed_added": [
+   4,
+   4
+  ],
+  "representation.new_family_facts_after": {
+   "check_ability_option": 1,
+   "effect_ends_early": 1,
+   "effect_extension": 1,
+   "effect_lasts": 1,
+   "effect_maximum_duration": 1,
+   "feature_uses": 1
+  },
+  "representation.new_family_facts_before": 0,
+  "representation.prose_bindings.removed_added": [
+   0,
+   0
+  ],
+  "representation.provenance.removed_added": [
+   0,
+   11
+  ],
+  "representation.records.removed_added": [
+   0,
+   0
+  ],
+  "representation.references.removed_added": [
+   0,
+   0
+  ],
+  "representation.relationships.removed_added": [
+   0,
+   0
+  ]
+ },
+ "preview_bytes": 45972575,
+ "preview_file": "srd-5-2-1-corpus-8781d4e0-a3b-c17-PREVIEW.json",
+ "preview_sha256": "c4a2c82f19800acdefe36f6f2569af60f3290dac1485b80fc16591188960f9a3",
+ "private_inputs": {
+  "accepted_proposals": {
+   "classes": {
+    "declared_schema": "5d-representation-schema-27",
+    "file": "classes-C15-PROPOSAL.json (the C15 packet's rendered output)",
+    "proposal_identity": "a1da46fa68ce12d89bf4cec2e76b3d5c088a0d12e5a971fed78040878c122581",
+    "rendered_sha256": "52e9acde99a2107edd9956b0cfb13a95a8222fb7939ddccda5113866dfd0dbe7"
+   }
+  },
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
+ },
+ "replay_control": {
+  "c16_lifted_oracle_identity": "40ccc37cc021e5daff0e50e36b54b16fd06a791a7ab436993a8fcae9baf44588",
+  "everything_outside_acceptance_equals_c16_lifted": true,
+  "lifts": [
+   "5d-lift-schema-27-to-28",
+   "5d-lift-schema-28-to-29"
+  ],
+  "oracle_identity_equals_c16_lifted": true,
+  "replayed_oracle_identity": "40ccc37cc021e5daff0e50e36b54b16fd06a791a7ab436993a8fcae9baf44588",
+  "representation_equals_recorded_c16": true
+ },
+ "schema": [
+  "5d-representation-schema-29",
+  "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd"
+ ],
+ "selection": {
+  "c16": {
+   "certify": {
+    "begin_turn": "certified",
+    "close_door": "certified",
+    "contest": "missing_authority",
+    "creature_attack": "certified",
+    "creature_move": "certified",
+    "creature_save_effect": "certified",
+    "creature_species": "certified",
+    "death_saving_throw": "certified",
+    "decline_reaction": "certified",
+    "difficulty_check": "certified",
+    "end_encounter": "certified",
+    "end_turn": "certified",
+    "fixed_dc_check": "certified",
+    "initiative": "certified",
+    "join_encounter": "certified",
+    "knockout_recovery": "certified",
+    "leave_encounter": "certified",
+    "ready": "certified",
+    "stabilize": "certified",
+    "stable_recovery": "certified",
+    "start_encounter": "certified",
+    "tool_check": "certified",
+    "weapon_attack": "certified"
+   },
+   "equals_certified_release": true,
+   "projection": "ef142713-f553-5673-8cc7-8317c0947081"
+  },
+  "c16_is_the_only_unsuperseded_claimant": true,
+  "c16_not_superseded": true,
+  "certified_release": [
+   "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+   "5.2.1-corpus.8781d4e0-a3b",
+   "ef142713-f553-5673-8cc7-8317c0947081"
+  ],
+  "fingerprints_moved": [],
+  "governing_components": {
+   "begin_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "close_door": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "contest": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_move": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_save_effect": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_species": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "death_saving_throw": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "decline_reaction": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "difficulty_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "fixed_dc_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "initiative": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "join_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "knockout_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "leave_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "ready": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stabilize": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stable_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "start_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "tool_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "weapon_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   }
+  },
+  "governing_sets_moved": [],
+  "preview": {
+   "certify": {
+    "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
+    "contest": "incompatible_certification",
+    "creature_attack": "incompatible_certification",
+    "creature_move": "incompatible_certification",
+    "creature_save_effect": "incompatible_certification",
+    "creature_species": "incompatible_certification",
+    "death_saving_throw": "incompatible_certification",
+    "decline_reaction": "incompatible_certification",
+    "difficulty_check": "incompatible_certification",
+    "end_encounter": "incompatible_certification",
+    "end_turn": "incompatible_certification",
+    "fixed_dc_check": "incompatible_certification",
+    "initiative": "incompatible_certification",
+    "join_encounter": "incompatible_certification",
+    "knockout_recovery": "incompatible_certification",
+    "leave_encounter": "incompatible_certification",
+    "ready": "incompatible_certification",
+    "stabilize": "incompatible_certification",
+    "stable_recovery": "incompatible_certification",
+    "start_encounter": "incompatible_certification",
+    "tool_check": "incompatible_certification",
+    "weapon_attack": "incompatible_certification"
+   },
+   "equals_certified_release": false,
+   "projection": "e43087f2-c27a-5508-83e5-9b1fd6081252"
+  },
+  "preview_not_in_committed_oracles": true,
+  "readers": {
+   "every_other_fact_on_the_touched_records_identical": true,
+   "facts_seen_before_after": [
+    1,
+    10
+   ]
+  },
+  "records_with_changed_components": [
+   "classes.barbarian.primal_knowledge",
+   "classes.barbarian.rage"
+  ],
+  "selected_declares_schema_28_under_the_schema_29_build": true,
+  "selected_is_recorded_c16_byte_for_byte": true,
+  "selected_oracle_identity": "7a305841a6e052c950cc08b629d6468ac0fd9838b31a8e872213fa607f31d37a",
+  "selector_files_sha256": {
+   "MANIFEST.in": "14e8e81af4f58e34e6d9484ddc67d21c67da9b6583c7111a924dc1d9330a0974",
+   "pyproject.toml": "fc28f30ddd68b4d0b1a18cd8ef07f092ae730cd3507bfd02fc5a566aa4b0e19f",
+   "src/afterworlds/ingestion/mechanical/oracle.py": "4d96eaef9e2e8f9e5a20e47bfc7636d2e2c829ec8f412e7ff0d8161453f38f72",
+   "src/afterworlds/pipeline/rpg/capability.py": "67ccdb1aa1550d50494a184c38fe59f6ac277c8fd6d68fb8cece0951ac17d7c8"
+  }
+ },
+ "selector_files_unchanged_by_run": true,
+ "simulated_evidence": {
+  "accepted_at": "2026-12-09T00:00:00Z",
+  "reviewer": "SIMULATION - not an Owner approval",
+  "rule": "SIMULATION ONLY - CRD Issue 15d C17 native preview; not an Owner acceptance or authorization"
+ },
+ "sweep": {
+  "every_feature_line_is_typed_left_prose_or_already_typed": true,
+  "every_other_line_naming_rage_is_listed_outside": true,
+  "feature_lines": 16,
+  "lines_naming_your_rage_or_the_rage": [
+   238,
+   240,
+   244,
+   250,
+   254,
+   256,
+   284,
+   304,
+   315,
+   331,
+   357,
+   361,
+   371
+  ],
+  "other_lines_naming_rage_by_feature": {
+   "304": "#### Level 7: Instinctive Pounce",
+   "315": "#### Level 11: Relentless Rage",
+   "331": "#### Level 15: Persistent Rage",
+   "357": "#### Level 3: Frenzy",
+   "361": "#### Level 6: Mindless Rage",
+   "371": "#### Level 14: Intimidating Presence"
+  },
+  "partially_typed_lines_name_their_prose_clause": true
+ },
+ "touched_batches": [
+  "classes"
+ ]
+}

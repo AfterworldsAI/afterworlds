@@ -65,6 +65,7 @@ from afterworlds.ingestion.mechanical.representation import (
     MulticlassPrerequisiteFact,
     ProgressionEntryFact,
     RecordKind,
+    Skill,
     WeaponCategoryFact,
     WeaponMasteryChoiceFact,
 )
@@ -86,7 +87,10 @@ from afterworlds.services.dnd5e_state.authority import (
     AuthorityIndex,
     component_schema_id,
 )
-from afterworlds.services.dnd5e_state.validation import KNOWN_COUNT_ENTITLEMENTS
+from afterworlds.services.dnd5e_state.validation import (
+    KNOWN_COUNT_ENTITLEMENTS,
+    primal_strength_options,
+)
 
 __all__ = [
     "ALTERNATIVE_BASE_AC",
@@ -105,6 +109,7 @@ __all__ = [
     "mastery_refusal",
     "picks_refusal",
     "reached_level",
+    "strength_refusal",
     "thresholds",
 ]
 
@@ -601,6 +606,10 @@ class LevelChoices:
     #: With neither, the narrower domains of proficient skills offered (Owner
     #: ruling C); forgoing the choice is offered beside them.
     specialize: tuple[SkillSpecialization, ...] = ()
+    #: The skills whose hidden checks the player may set to Strength while
+    #: raging (#231 Owner ruling on hidden checks); none chosen is the usual
+    #: ability for each.
+    strength_options: tuple[Skill, ...] = ()
 
     @property
     def fallback(self) -> bool:
@@ -627,6 +636,9 @@ class LevelPicks:
     specialize: str | None = None
     domain: str | None = None
     forgo: bool = False
+    #: The standing hidden-check preference: skills (values) of
+    #: ``strength_options`` made with Strength; the rest keep their ability.
+    primal_strength: tuple[str, ...] = ()
 
     def specialization(self) -> SkillSpecialization:
         """The fallback answer as recorded; raises pydantic's
@@ -732,7 +744,14 @@ def _level_choices(
         if unplaced:
             return proficiency_legality.unplaced_refusal(unplaced)
         fallback = proficiency_legality.primal_fallback(index, raised)
-    return LevelChoices(tuple(subclasses), True, options, exchanges, fallback)
+    return LevelChoices(
+        tuple(subclasses),
+        True,
+        options,
+        exchanges,
+        fallback,
+        primal_strength_options(index, raised),
+    )
 
 
 def level_choices(
@@ -763,6 +782,8 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
         if picks != LevelPicks():
             return "This level takes no subclass or Primal Knowledge choice."
         return None
+    if refused := strength_refusal(found.strength_options, picks.primal_strength):
+        return refused
     if found.subclasses and picks.subclass not in found.subclasses:
         named = ", ".join(_printed(k) for k in found.subclasses)
         return f"Choose this level's subclass: {named}."
@@ -985,4 +1006,31 @@ def gained(
             index, result, picks.specialization()
         )
         told.append(made)
+    if picks.primal_strength:
+        assert found is not None
+        strength = tuple(
+            s for s in found.strength_options if s.value in picks.primal_strength
+        )
+        result = result.model_copy(update={"primal_strength_skills": strength})
+        told.append(_strength_told(strength))
     return result, tuple(told)
+
+
+def strength_refusal(options: tuple[Skill, ...], chosen: tuple[str, ...]) -> str | None:
+    """Why *chosen* (skill values) is not a standing hidden-check preference
+    Primal Knowledge's *options* admit; ``None`` when it is (none chosen
+    always is)."""
+    if not chosen:
+        return None
+    if not options:
+        return "This character has no Primal Knowledge hidden-check preference to set."
+    if len(set(chosen)) != len(chosen) or not set(chosen) <= {s.value for s in options}:
+        named = ", ".join(s.value.title() for s in options)
+        return f"Choose Strength for hidden checks only with {named}, each once."
+    return None
+
+
+def _strength_told(chosen: tuple[Skill, ...]) -> str:
+    """The standing hidden-check preference, in the player's words."""
+    named = ", ".join(s.value.title() for s in chosen)
+    return f"Hidden checks while raging made with Strength (Primal Knowledge): {named}"

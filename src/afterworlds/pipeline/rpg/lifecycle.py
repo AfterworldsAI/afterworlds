@@ -569,6 +569,11 @@ def attest(
         raise _refuse(
             RefusalKind.INVALID_SELECTION, f"{operation.value} names no attestation"
         )
+    if attestation.elapsed_seconds is not None:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "elapsed seconds are attested for a Rage only",
+        )
     state = subject.stored.state
     if operation is Operation.STABLE_RECOVERY:
         death = state.death_state

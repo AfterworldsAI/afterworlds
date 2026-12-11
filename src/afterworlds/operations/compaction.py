@@ -134,14 +134,13 @@ def export_vectors(client: ClientAPI, path: Path) -> dict[str, int]:
 def import_vectors(export: Path, target: Path, operation_id: str) -> dict[str, int]:
     """Build a fresh store from an export. Run only in a fresh process
     (``python -m afterworlds.operations.compaction``)."""
-    import chromadb
-
+    from afterworlds.pipeline.retrieval.client import open_persistent_chroma_client
     from afterworlds.pipeline.retrieval.embedding import (
         resolve_default_embedding_function,
     )
 
     collections = json.loads(export.read_text(encoding="utf-8"))
-    client = chromadb.PersistentClient(path=str(target))
+    client = open_persistent_chroma_client(str(target))
     counts: dict[str, int] = {}
     for item in collections:
         configuration: Any = {"hnsw": item["hnsw"]} if item.get("hnsw") else None

@@ -55,6 +55,8 @@ from tests.ingestion.mechanical.test_oracle_succession import (
     _ACCEPTED_C14_PROPOSALS,
     _ACCEPTED_C15_PROPOSALS,
     _ACCEPTED_C16_PROPOSALS,
+    _ACCEPTED_C17_PROPOSALS,
+    _ACCEPTED_C18_PROPOSALS,
 )
 
 #: The retired original release, refused rather than resolved.
@@ -97,6 +99,14 @@ C15_RECEIPT = (
 #: The recorded CRD Issue 15d C16 approval receipt, likewise Codex's.
 C16_RECEIPT = (
     NOTES.parents[1] / "review-15d-m1" / "recording-c16" / "codex-approval.json"
+)
+#: The recorded CRD Issue 15d C17 approval receipt, likewise Codex's.
+C17_RECEIPT = (
+    NOTES.parents[1] / "review-15d-m1" / "recording-c17" / "codex-approval.json"
+)
+#: The recorded CRD Issue 15d C18 approval receipt, likewise Codex's.
+C18_RECEIPT = (
+    NOTES.parents[1] / "review-15d-m1" / "recording-c18" / "codex-approval.json"
 )
 CONDITIONS_PILOT_PROPOSAL = proposal_path("conditions-pilot")
 ACTIONS_PILOT_PROPOSAL = proposal_path("actions-pilot")
@@ -278,6 +288,14 @@ def test_no_refused_candidate_is_selectable() -> None:
         # Codex approved (2026-12-08, under the Owner's standing delegation)
         # with the native C16 packet at ``d51179ea``.
         *_ACCEPTED_C16_PROPOSALS.values(),
+        # The same-release CRD Issue 15d C17 successor: the one proposal Codex
+        # approved (2026-12-10, under the Owner's standing delegation) with the
+        # native C17 revision-2 packet at ``1f109196`` (receipts ``4b2667ce``).
+        *_ACCEPTED_C17_PROPOSALS.values(),
+        # The same-release CRD Issue 15d C18 successor: the one proposal Codex
+        # approved (2026-12-10, under the Owner's standing delegation) with the
+        # native C18 packet at ``ac79c004``.
+        *_ACCEPTED_C18_PROPOSALS.values(),
     }
     assert proposal_identity(load_proposal(G1_PROPOSAL)) == G1_PROPOSAL_IDENTITY
     # The identity is the one the Owner's recorded receipt accepted.
@@ -329,3 +347,22 @@ def test_no_refused_candidate_is_selectable() -> None:
         batch: entry["proposal_identity"]
         for batch, entry in c16_receipt["proposals"].items()
     } == _ACCEPTED_C16_PROPOSALS
+    # And the C17 identity the one the recorded C17 receipt approved, with
+    # Codex, not the Owner, as the approver.
+    c17_receipt = json.loads(C17_RECEIPT.read_text("utf-8"))
+    assert c17_receipt["approved_code_commit"].startswith("1f109196")
+    assert c17_receipt["approved_receipts_commit"].startswith("4b2667ce")
+    assert c17_receipt["approver_is_owner"] is False
+    assert {
+        batch: entry["proposal_identity"]
+        for batch, entry in c17_receipt["proposals"].items()
+    } == _ACCEPTED_C17_PROPOSALS
+    # And the C18 identity the one the recorded C18 receipt approved, with
+    # Codex, not the Owner, as the approver.
+    c18_receipt = json.loads(C18_RECEIPT.read_text("utf-8"))
+    assert c18_receipt["approved_commit"].startswith("ac79c004")
+    assert c18_receipt["approver_is_owner"] is False
+    assert {
+        batch: entry["proposal_identity"]
+        for batch, entry in c18_receipt["proposals"].items()
+    } == _ACCEPTED_C18_PROPOSALS

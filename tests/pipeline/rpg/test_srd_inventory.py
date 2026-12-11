@@ -156,10 +156,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5"
+        "sha256:970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f"
     )
-    assert header["projection_uuid"] == "ef142713-f553-5673-8cc7-8317c0947081"
-    assert header["representation_schema"] == "5d-representation-schema-28"
+    assert header["projection_uuid"] == "9fd11116-626e-53dc-bd57-3c55374e5cb1"
+    assert header["representation_schema"] == "5d-representation-schema-30"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)
@@ -237,7 +237,7 @@ def test_certificate_inputs_are_labelled_and_never_credit_a_row() -> None:
     supplement-bound operations marked; S1's authored component is not in the
     base binding and is listed in the header instead of being dropped."""
     statuses = [c.status for c in MANIFEST.values()]
-    assert len(statuses) == 24  # CRD Issue 15d adds join_encounter
+    assert len(statuses) == 25  # CRD Issue 15d adds join_encounter, then rage
     assert statuses.count(CapabilityStatus.HELD) == 1
     assert MANIFEST[Operation.SAVING_THROW].status is CapabilityStatus.HELD
     rows, header = _membership().rows, _membership().header

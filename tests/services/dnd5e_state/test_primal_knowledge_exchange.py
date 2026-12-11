@@ -20,7 +20,7 @@ refused by name when evidence the sheet lacks would open one; when the chain
 is not there, ruling C offers a narrower domain or forgoing the choice
 (``test_primal_specialization``).
 
-Proved on the recorded C16 package (``real_index``) and, for the player's
+Proved on the recorded C18 package (``real_index``) and, for the player's
 path, on a real database through ``rpg_sheet`` and the API seam, reloaded.
 """
 
@@ -58,7 +58,6 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.models.enums import DiceHandling
 from afterworlds.pipeline.rpg import advancement, checks, sheet_legality
 from afterworlds.pipeline.rpg import proficiency_legality as pl
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.errors import (
@@ -1225,13 +1224,16 @@ def test_the_exchange_gains_barbarian_3_through_the_player_sheet_flow(
         seam.run_sheet_advance(table.factory, story, request(True))
     assert getattr(caught.value, "status_code", None) == 409
     assert reloaded(table, sheet)[0] == 2 and len(events(table, story)) == 1
-    # Level 2 refused checks for Rage; level 3 holds Primal Knowledge, whose
-    # Rage clause can change a check, and the guard names it before any die.
-    for sheet_state, feature in ((old, "rage"), (state, "primal_knowledge")):
-        with pytest.raises(AdjudicationRefusal) as refusal:
-            checks.prepare(check_proposal(), srd_character(sheet_state))
-        assert refusal.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
-        assert f"classes.barbarian.{feature}" in refusal.value.detail
+    # On the recorded C17 Rage and Primal Knowledge are typed and executed by
+    # the check: not raging, the check runs, citing each feature it read.
+    for sheet_state, features in (
+        (old, ("rage",)),
+        (state, ("rage", "primal_knowledge")),
+    ):
+        prepared = checks.prepare(check_proposal(), srd_character(sheet_state))
+        for feature in features:
+            assert f"feature:classes.barbarian.{feature}" in prepared.authorities
+        assert not prepared.advantage_sources
 
 
 @pytest.mark.parametrize(
@@ -1549,9 +1551,8 @@ def test_an_elf_soldier_ranger_gains_barbarian_3_through_the_player_sheet_flow(
         seam.run_sheet_advance(table.factory, story, request(True))
     assert getattr(caught.value, "status_code", None) == 409
     assert reloaded(table, sheet)[0] == 2 and len(events(table, story)) == 1
-    with pytest.raises(AdjudicationRefusal) as refusal:
-        checks.prepare(check_proposal(), srd_character(state))
-    assert "classes.barbarian.primal_knowledge" in refusal.value.detail
+    prepared = checks.prepare(check_proposal(), srd_character(state))
+    assert "feature:classes.barbarian.primal_knowledge" in prepared.authorities
 
 
 def test_an_elf_soldier_ranger_legacy_repair_moves_keen_senses(

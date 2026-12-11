@@ -58,6 +58,7 @@ from afterworlds.pipeline.rpg import (
     familiars,
     lifecycle,
     mastery,
+    rage,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -111,6 +112,26 @@ def _edge_subject(
     certify(Operation(proposal.operation or ""), subject.index)
     familiars.require_present(subject)
     return subject
+
+
+def _expired(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+    coordination: TurnCoordination | None,
+) -> tuple[SheetEffect, ...]:
+    """What an actor-turn edge ends on any subject the turn read: every
+    turn-bounded effect and condition due at it (contract G2), on the turn
+    *coordination* holds active. Certain, whatever the edge's dice."""
+    kind = "begin" if proposal.operation == Operation.BEGIN_TURN.value else "end"
+    ref = mastery.reference(_edge_subject(proposal, character, subjects))
+    active = coordination.active if coordination is not None else None
+    instance = active.instance if active is not None else 0
+    return tuple(
+        e
+        for holder in (character, *subjects.values())
+        for e in mastery.expiring(holder, kind, ref, instance)
+    )
 
 
 def _decline_subject(
@@ -393,6 +414,11 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
     operation = provenance.get("operation", "")
     if operation in _OPERATION_LABELS:
         return _OPERATION_LABELS[operation]
+    if operation == Operation.RAGE.value:
+        mode = provenance.get("rage")
+        if mode == "elapsed":
+            return "Rage ends" if provenance.get("result") == "ended" else "Raging"
+        return "Rages" if mode == "enter" else "Keeps raging"
     if operation == Operation.WEAPON_ATTACK.value:
         return f"{_title(provenance.get('weapon', 'weapon'))} attack"
     if operation in (
@@ -502,6 +528,9 @@ class D20RulesSystemAdapter:
         if proposal.operation == Operation.CLOSE_DOOR.value:
             _door_selection(proposal, character, subjects)
             return
+        if proposal.operation == Operation.RAGE.value:
+            rage.prepare(proposal, character)
+            return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
             return
@@ -527,6 +556,27 @@ class D20RulesSystemAdapter:
                 "(begin_turn), never named alone",
             )
         checks.prepare(proposal, character)
+
+    def preview_effects(
+        self,
+        proposal: RollProposal,
+        character: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+        coordination: TurnCoordination | None,
+    ) -> tuple[SheetEffect, ...]:
+        """The certain effects of an operation the preflight just checked,
+        for checking the turn's later operations against them: a Rage
+        entered this Turn stands for a check after it, and an actor-turn edge
+        ends what it expires, whatever its death save or recharge rolls.
+        *coordination* is the turn document as the operation will read it."""
+        if proposal.operation in _EDGES:
+            return _expired(proposal, character, subjects, coordination)
+        if proposal.operation != Operation.RAGE.value:
+            return ()
+        effects, _ = rage.resolve(
+            rage.prepare(proposal, character), coordination, instance_id="preflight"
+        )
+        return effects
 
     def possible_conditions(
         self,
@@ -887,6 +937,22 @@ class D20RulesSystemAdapter:
                     )
                 ),
             )
+        if proposal.operation == Operation.RAGE.value:
+            effects, provenance = rage.resolve(
+                rage.prepare(proposal, character), coordination
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=provenance,
+                total=0,
+                outcome="undetermined",
+                sheet_effects=effects,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
         if proposal.operation == Operation.DECLINE_REACTION.value:
             reactor = _decline_subject(proposal, character, subjects or {})
             assert proposal.reaction_to is not None
@@ -1046,6 +1112,9 @@ class D20RulesSystemAdapter:
             checks.prepare(proposal, character),
             dice_service,
             ("character", str(character.subject_id)),
+            # A hidden check could not offer its ability choice unrevealed: the
+            # player's standing preference decides it (#231 Owner ruling).
+            offer=proposal.visibility is not RollVisibility.HIDDEN,
         )
         outcomes: dict[str, _Outcome] = {
             "success": "success",
@@ -1183,14 +1252,7 @@ class D20RulesSystemAdapter:
         source: Literal["hidden", "ai"] = (
             "hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai"
         )
-        ref = mastery.reference(subject)
-        active = coordination.active if coordination is not None else None
-        instance = active.instance if active is not None else 0
-        expired: tuple[SheetEffect, ...] = tuple(
-            e
-            for holder in (character, *subjects.values())
-            for e in mastery.expiring(holder, kind, ref, instance)
-        )
+        expired = _expired(proposal, character, subjects, coordination)
         recharges: list[dict[str, object]] = []
         if kind == "begin" and isinstance(subject, TurnCreature):
             recharged, recharges = creature_effects.recharge(subject, dice_service)

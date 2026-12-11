@@ -9,7 +9,8 @@ is rolled; anything that could change the save and is not executed refuses.
 * a character: ability modifier from validated scores; the Proficiency Bonus
   when a validated grant gives the save (``play.proficiency/
   saving_throw_proficiency``); Disadvantage on Strength and Dexterity saves in
-  armor it lacks training with (``equipment.armor``);
+  armor it lacks training with (``equipment.armor``); while raging, Rage's
+  typed Advantage on Strength saves (C17; untyped, a Rage refuses the save);
 * a creature: its template's printed saving-throw column (the Mummy's Wisdom
   ``+3`` is not derivable from its score, so no other column substitutes);
 * both: Advantage/Disadvantage and automatic failure from typed facts of the
@@ -42,6 +43,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RollContext,
 )
 from afterworlds.models.enums import RollPurpose
+from afterworlds.pipeline.rpg import rage
 from afterworlds.pipeline.rpg.capability import (
     SAVE_PROCEDURE,
     AdjudicationRefusal,
@@ -299,11 +301,12 @@ def refuse_contributors(
     ability: AbilityScore | None,
     imposes: frozenset[ConditionKind],
     extra: frozenset[str] = frozenset(),
+    executed: frozenset[str] = frozenset(),
 ) -> None:
     """Refuse when anything not executed here could change *subject*'s save:
-    an active effect, a relevant feature, feat, trait or *extra* key, a
-    magical contagion or magic item; a creature's save override or a standing
-    trait that changes saves."""
+    an active effect (but the *executed* instances), a relevant feature,
+    feat, trait or *extra* key, a magical contagion or magic item; a
+    creature's save override or a standing trait that changes saves."""
     from afterworlds.pipeline.rpg.defense import facts_of
 
     def unsupported(what: str) -> AdjudicationRefusal:
@@ -315,7 +318,7 @@ def refuse_contributors(
     state = subject.stored.state
     if state.active_effects is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the saver records no active effects")
-    unexecuted = other_effects(subject)
+    unexecuted = [e for e in other_effects(subject) if e.instance_id not in executed]
     if unexecuted:
         raise unsupported(f"active effect {unexecuted[0].source.record_key}")
     if isinstance(subject, TurnCreature):
@@ -362,7 +365,7 @@ def _character(
     index: AuthorityIndex,
     ability: AbilityScore,
     imposes: frozenset[ConditionKind],
-) -> tuple[int, dict[str, int], list[str], dict[str, str]]:
+) -> tuple[int, dict[str, int], list[str], list[str], dict[str, str]]:
     from afterworlds.pipeline.rpg.checks import proficiency_bonus
     from afterworlds.pipeline.rpg.defense import (
         facts_of,
@@ -389,12 +392,28 @@ def _character(
             RefusalKind.MISSING_STATE, f"the saver records no {', '.join(missing)}"
         )
 
-    refuse_contributors(character, index, ability, imposes)
+    # Rage, when C17 types it, is executed by this save (CRD Issue 15d): its
+    # Strength Advantage applies, and its standing effect is no longer held.
+    raging = rage.for_check(
+        character, index, ability, frozenset({RollContext.SAVING_THROW})
+    )
+    # shortcut: a save whose failure imposes any condition keeps the Rage
+    # held, since applying one of its typed early-end conditions (Stunned
+    # includes Incapacitated) records no end; narrow to those conditions
+    # when applying a condition ends the Rage.
+    refuse_contributors(
+        character,
+        index,
+        ability,
+        imposes,
+        executed=raging.effects if raging is not None and not imposes else frozenset(),
+    )
 
     score, _ = ability_score(index, state, ability)
     modifier = (score - 10) // 2
     breakdown = {f"{ability.value}_modifier": modifier}
-    authorities: dict[str, str] = {}
+    authorities: dict[str, str] = dict(raging.authorities) if raging else {}
+    advantage = list(raging.advantage) if raging else []
     if save_proficiency(index, state, ability):
         component = index.component("play.proficiency", "saving_throw_proficiency")
         if not any(
@@ -412,7 +431,7 @@ def _character(
         bonus = proficiency_bonus(index, level)
         modifier += bonus
         breakdown["proficiency_bonus"] = bonus
-        authorities = {
+        authorities |= {
             f"source:{g.source.record_key}": certify_template(
                 index, g.source.record_key
             )
@@ -435,7 +454,7 @@ def _character(
     ):
         # The worn armor's training is what spares this save the penalty.
         authorities |= worn_training(character, index)
-    return modifier, breakdown, disadvantage, authorities
+    return modifier, breakdown, advantage, disadvantage, authorities
 
 
 def _creature_trait(
@@ -581,7 +600,7 @@ def prepare(
         trait_advantage, disadvantage = _creature_traits(subject, index, ability)
         kind = "creature"
     else:
-        modifier, breakdown, disadvantage, authorities = _character(
+        modifier, breakdown, trait_advantage, disadvantage, authorities = _character(
             subject, index, ability, imposes
         )
         kind = "character"

@@ -946,6 +946,9 @@ class RpgLevelOfferDTO(BaseModel):
     primal_knowledge_specialize: list[RpgSpecializationOptionDTO] = Field(
         default_factory=list
     )
+    #: The skills (values) whose hidden checks the player may set to Strength
+    #: while raging, sent as ``primal_strength``; unset keeps the usual ability.
+    primal_strength_options: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -973,6 +976,7 @@ class RpgDieRequestDTO(BaseModel):
     specialize: str | None = None
     domain: str | None = None
     forgo: bool = False
+    primal_strength: list[str] = Field(default_factory=list)
     #: What those picks record, in words.
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
@@ -1006,6 +1010,7 @@ class RpgLevelGainDTO(BaseModel):
     specialize: str | None = None
     domain: str | None = None
     forgo: bool = False
+    primal_strength: list[str] = Field(default_factory=list)
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
@@ -1043,6 +1048,12 @@ class RpgSheetViewDTO(BaseModel):
     grant_fallback_blocked: str | None = None
     #: Each recorded specialization or forgone choice, in words.
     grant_specializations: list[str] = Field(default_factory=list)
+    #: Primal Knowledge's standing hidden-check preference (#231 Owner
+    #: ruling): the skills (values) it may set to Strength, empty when the
+    #: feature is not gained, and those set. Changed between checks with a
+    #: ``primal-preference`` request; a hidden check never asks.
+    primal_strength_options: list[str] = Field(default_factory=list)
+    primal_strength: list[str] = Field(default_factory=list)
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a
@@ -1129,6 +1140,26 @@ class RpgSheetAdvanceRequest(BaseModel):
     exchange: RpgExchangeRequestDTO | None = None
     #: With neither offered: a specialization or forgoing the choice.
     specialization: RpgSpecializationRequestDTO | None = None
+    #: With Primal Knowledge: its skills (of ``primal_strength_options``)
+    #: whose hidden checks are made with Strength while raging.
+    primal_strength: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
+        default_factory=list, max_length=10
+    )
+    schema_version: Literal[1] = 1
+
+
+class RpgPrimalPreferenceRequest(BaseModel):
+    """Set Primal Knowledge's standing hidden-check preference between
+    checks, against the reviewed revision: the skills of the view's
+    ``primal_strength_options`` whose hidden checks are made with Strength
+    while raging (empty: the usual ability for each)."""
+
+    model_config = {"extra": "forbid"}
+
+    expected_sheet_revision: StrictInt
+    primal_strength: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
+        default_factory=list, max_length=10
+    )
     schema_version: Literal[1] = 1
 
 

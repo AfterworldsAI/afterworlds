@@ -1,0 +1,159 @@
+{
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    236
+   ],
+   "clause": "if you aren't wearing Heavy armor",
+   "why": "The entry restriction on the typed Bonus Action. Not typed in this candidate (not among the requested facts; the typed early end covers donning Heavy armor while raging, not entering while wearing it). A runtime reader must refuse to enter Rage while the character wears any body armor it cannot prove is not Heavy; it never decides the restriction from this prose"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    242
+   ],
+   "why": "Damage Resistance. Not typed in this candidate. A runtime reader must refuse damage to a raging character rather than apply or ignore Resistance"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    244
+   ],
+   "why": "Rage Damage. The bonus amounts are already typed by the Rage Damage column; the rule that adds them is not. A runtime reader must refuse a Strength attack by a raging character"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    248
+   ],
+   "why": "No Concentration or Spells. Not typed. A Barbarian has no spellcasting in the SRD; a runtime reader must refuse to enter Rage while the character is concentrating"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "why": "Flavor; no mechanical consequence"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "file": "classes.md",
+   "lines": [
+    282
+   ],
+   "why": "Primal Knowledge's skill proficiency choice, already typed (skill_proficiency_choice on classes.barbarian.primal_knowledge) and unchanged"
+  },
+  {
+   "what": "the Barbarian Features table's Rages and Rage Damage columns",
+   "why": "already typed as progression_entry rows on classes.barbarian / progression; unchanged. feature_uses counts from the Rages rows; it does not restate them"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    357
+   ],
+   "what": "Path of the Berserker's Frenzy (a Barbarian 3 subclass feature)",
+   "why": "Untyped and unchanged. It adds damage to the first Strength-based hit on the turn when Reckless Attack is used while Rage is active. A runtime reader must refuse a Strength attack by a raging character (as for Rage Damage), which also refuses Frenzy; it never applies or ignores the extra damage"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    304,
+    315,
+    331,
+    361,
+    371
+   ],
+   "what": "Instinctive Pounce (7), Relentless Rage (11), Persistent Rage (15), Mindless Rage (Berserker 6) and Intimidating Presence (Berserker 14)",
+   "why": "features above Barbarian 3 that name Rage; outside this batch, unreachable by the delivered advancement, and unchanged"
+  },
+  {
+   "what": "any delivered runtime, mapper or player-facing reader of these facts",
+   "why": "no runtime or mapper code is added or changed here; the facts are authority only until recorded"
+  }
+ ],
+ "readings_to_check": {
+  "bonus_action_is_the_entry_cost": "'You can enter it as a Bonus Action' is typed action_economy bonus_action on classes.barbarian.rage / rage, the same shape as the accepted Opportunity Attack (reaction) and Burning (action) facts. The Heavy armor restriction in the same sentence stays prose.",
+  "strength_advantage_is_two_rolls": "'Advantage on Strength checks and Strength saving throws' is two advantage facts with actor subject and ability strength, one for context ability_check and one for saving_throw, the same shape as the accepted Dodge fact (Dexterity saving throws). A Strength check made with a skill is a Strength check, so the ability_check fact names no skill.",
+  "duration_is_end_of_next_turn": "'lasts until the end of your next turn' is effect_lasts with the accepted TurnBoundary {until: end_of_turn, turn: next, turn_of: subject}, the shape the accepted clause_effect_lasts facts already use (Slowing Breath: turn_of target). effect_duration cannot say 'next'; its accepted Dash and Disengage facts mean the current turn.",
+  "primal_knowledge_is_an_option": "'you can make it as a Strength check even if it normally uses a different ability' is check_ability_option {ability: strength, skills: [acrobatics, intimidation, perception, stealth, survival], while_active: classes.barbarian.rage / rage}. 'you can' is an option: the normal ability stays available, and the fact replaces nothing.",
+  "untrained_checks_included": "'whenever you make an ability check using one of the following skills' does not require proficiency. An untrained check with one of the five skills may be made with Strength, and adds no Proficiency Bonus, as any untrained check does.",
+  "strength_advantage_applies": "A check made with Strength under Primal Knowledge is a Strength check, so the typed Strength Advantage applies to it while Rage is active. This is read from the two facts together; nothing types it separately.",
+  "five_skills_none_strength": "None of the five skills is normally a Strength skill (Acrobatics is Dexterity; Intimidation is Charisma; Perception and Survival are Wisdom; Stealth is Dexterity). The family's rule refuses a skill its ability already governs.",
+  "one_use_per_entry": "'You can enter your Rage the number of times shown ... in the Rages column' is feature_uses on classes.barbarian.rage / rage, counting from the column's progression_entry rows (classes.barbarian / progression, key rages). Entering once is one of those times, so expended_per_use is 1. The count at a level is the column's row, unchanged.",
+  "rest_recovery_one_and_all": "'You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest' is two regain rows on the same fact: short_rest uses 1, long_rest all_uses. 'expended': only spent uses come back; the count never exceeds the column's row.",
+  "early_end_is_one_disjunction": "'it ends early if you don Heavy armor or have the Incapacitated condition' is one effect_ends_early with both alternatives, dons_armor heavy and has_condition incapacitated. Either one ends Rage. 'don' is putting the armor on while Rage is active; entering while already wearing it is the entry restriction (:236), which stays prose.",
+  "extension_window_means_and_renewal": "'If your Rage is still active on your next turn, you can extend the Rage ... by doing one of the following' with the three bullets and 'Each time the Rage is extended, it lasts until the end of your next turn' is one effect_extension: on_turn next, turn_of subject, by_one_of [attack_roll_against_enemy, force_enemy_saving_throw, bonus_action] (printed order), lasts end_of_turn / next / subject. 'your next turn' in the window is the turn the current duration ends at, so each extension opens the next window. 'for another round' is the lead-in's informal phrasing of the renewal the last sentence states; the fact carries the stated boundary.",
+  "enemy_is_named_not_typed": "The two means that name 'an enemy' carry the word in their members. Who is an enemy is not typed: rules-glossary.md:772 defines it ('fights against you in combat, actively works to harm you, or is designated as your enemy by the rules or GM').",
+  "cap_is_ten_minutes_of_rage": "'You can maintain a Rage for up to 10 minutes' is effect_maximum_duration with the accepted ElapsedSpan {amount: 10, unit: minute, or_until: null}: the whole Rage from entry, however often extended. It is stated in minutes; converting rounds to minutes is not typed (see undecided_policy)."
+ },
+ "undecided_policy": [
+  "Rage with no turn order. GENUINELY OPEN, needs the Owner. Duration, the extension window and the renewal are all turn edges. Outside a tracked encounter no approved authority says what a turn is: OD-15c-2 (.claude/review-notes/issue-15c-implementation/owner-context-decisions-2026-10-12.md:13, :21) approves only instance-bound GameMaster timing attestations 'without a general healing/rest-resource engine or story clock' and rejects 'the proposed automatic round-advance rule'; ADR-015b 15b-48 (docs/decisions/adr-015b-structured-rpg-roll-lifecycle.md:1199-1207) orders begin_turn/end_turn only inside an encounter; src/afterworlds/services/dnd5e_state/coordination.py:12 'Outside an encounter nothing decides whose turn is next' (begin_turn for a GameMaster-named creature with no active turn exists as implementation only, src/afterworlds/pipeline/rpg/capability.py:574). Until decided, a reader must refuse entry outside the character's own turn in a tracked encounter, so out-of-combat checks get no Primal Knowledge benefit",
+  "Measuring the 10-minute cap against rounds. Touches an open Known Unknown: docs/architecture/known_unknowns.md:541 'A round and a turn have no length this layer may read' ('the question is where a round's length is stated'); the source prints only 'A round represents about 6 seconds in the game world' (playing-the-game.md:875). The cap is typed in minutes; a reader must refuse to decide it is reached rather than convert rounds. It is unreachable before about 100 rounds of continuous extension",
+  "Regaining uses needs a rest operation, which is out of scope, not a rules choice. The SRD amounts are typed. No rest operation exists: src/afterworlds/pipeline/rpg/capability.py:817 lists 'general healing, rests and resurrection' among the exclusions, and OD-15c-2 excludes 'a general healing/rest-resource engine'. Executing the typed recovery needs Owner authorization of a rest operation; until then spent uses do not return"
+ ],
+ "settled_by_authority": [
+  "Who is an 'enemy' for the two extension means: the GameMaster's identification, per operation. rules-glossary.md:772 makes 'designated as your enemy by the rules or GM' part of the definition; docs/architecture/issue-15c-bounded-d20.md:76 'which named creature is an enemy or an ally is the GameMaster's identification; no accepted state records allegiance'; the prompt contract already has the GameMaster name enemies per operation (docs/prompts/rpg_adjudication.md:396, :473). No Owner choice is needed; a reader takes the enemy as the GameMaster names it in the operation and never derives allegiance",
+  "Partial typing of the early end: moot. Both alternatives are typed, as the SRD prints them"
+ ],
+ "nearest_accepted_families": [
+  {
+   "clause": "the number of uses, one per entry; regain one on a Short Rest, all on a Long Rest (:238)",
+   "nearest": [
+    "resource_recovery",
+    "resource_expenditure",
+    "usage_limit_rule"
+   ],
+   "mismatch": "resource_recovery {resource_key, recovers_on, uses} has short_rest and long_rest, but resource_key is a bare string nothing resolves, it cannot say 'all' (uses is a positive count or unset, and unset is not defined as 'all'), and it states no use's cost; no accepted component instantiates it. resource_expenditure names only spell_slot and casting_resources. usage_limit_rule's kinds are the stat-block notations, and its regain lists rests without an amount. New feature_uses: count_from a resolved progression component and key, expended_per_use, regain rows with exactly one of uses / all_uses (ConditionLevelFact's amount / all_levels precedent)"
+  },
+  {
+   "clause": "ends early if you don Heavy armor or have the Incapacitated condition (:250)",
+   "nearest": [
+    "effect_termination",
+    "clause_effect_ends"
+   ],
+   "mismatch": "effect_termination carries no trigger. clause_effect_ends is a creature stat-block clause addressed by entry, and its EndingEvent kinds (target_takes_damage, ends_turn_out_of_line_of_sight, woken_by_an_action) name no armor or condition. New effect_ends_early reuses ArmorCategory and ConditionKind"
+  },
+  {
+   "clause": "extend by an attack roll against an enemy, forcing an enemy's save or a Bonus Action; each extension lasts to the end of the next turn (:250-:256)",
+   "nearest": [
+    "recurring_action_requirement",
+    "action_economy"
+   ],
+   "mismatch": "recurring_action_requirement {cost, per: turn} is a compulsory per-turn cost (Magic's long casting), not an optional extension, and states no renewed duration. action_economy on the duration component would say the duration costs a Bonus Action. New effect_extension, with the accepted TurnBoundary and one new closed vocabulary (EffectExtensionMeans, three members, one per printed line)"
+  },
+  {
+   "clause": "up to 10 minutes (:256)",
+   "nearest": [
+    "effect_duration",
+    "retry_restriction"
+   ],
+   "mismatch": "effect_duration states a turn or day boundary, not an elapsed span. retry_restriction's amount and unit bar a repeat. New effect_maximum_duration reuses the accepted ElapsedSpan"
+  },
+  {
+   "clause": "You can't maintain Concentration (:248)",
+   "nearest": [
+    "sustained_state_requirement"
+   ],
+   "mismatch": "sustained_state_requirement states that a state must be kept (concentration); Rage states the opposite, a prohibition. Not typed in this candidate"
+  }
+ ]
+}

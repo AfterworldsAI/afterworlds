@@ -277,6 +277,7 @@ def _ledger(
     ready_check: ReadyChecker | None = None,
     charge_read: ChargeReader | None = None,
     charged: dict[int, RollProposal] | None = None,
+    before: dict[int, TurnCoordination] | None = None,
 ) -> TurnCoordination:
     """*document* after the proposals' actor-turn edges and action/once-per-
     turn uses, in order, or a typed refusal for the first that is not legal
@@ -294,7 +295,9 @@ def _ledger(
     A ``creature_attack`` whose extra effect turns on a charge reads it
     from the route its attacker travelled, by *charge_read* on the map
     (M2c3, ADR-015b 15b-46), and goes in *charged* by index with the charge
-    settled. An attack by the active combatant ends the route before it."""
+    settled. An attack by the active combatant ends the route before it.
+
+    *before* gets, by index, the document each operation is checked on."""
     begun = started = False
     # The proposals as checked so far, each charge settled (issue #211 M2c3):
     # a follow-up's check reads the attack before it as settled here.
@@ -304,6 +307,8 @@ def _ledger(
             started = started or proposal.operation in _ORDERING
             begun = begun or proposal.operation == "begin_turn"
             continue
+        if before is not None:
+            before[index] = document
         if started and proposal.operation in _COORDINATED:
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
@@ -2538,6 +2543,7 @@ class RpgAdjudicationPassService:
                 "coordination is read",
             )
         moves: dict[int, CreatureMovePlan] = {}
+        documents: dict[int, TurnCoordination] = {}
         if delivered and any(p.operation == _MOVE for p in proposals[delivered:]):
             # A move a checkpoint applied (issue #211 M2b3c2) is in the state
             # read; one still ahead would need planning again.
@@ -2556,6 +2562,7 @@ class RpgAdjudicationPassService:
                 ready_check,
                 charge_read,
                 charged,
+                documents,
             )
             proposals = [charged.get(i, p) for i, p in enumerate(proposals)]
         _offered(proposals, moves, sheet, delivered, decisions)
@@ -2595,6 +2602,7 @@ class RpgAdjudicationPassService:
         # reads: `changed`, less a turn the mover opens without a death save
         # (issue #211 M2b3c1), which leaves it as the Turn read it.
         reprice: set[tuple[str, str]] = set()
+        ahead_sheet, ahead_subjects = sheet, subjects
         for offset, proposal in enumerate(ahead):
             # Whether a subject is dying, knocked out or has a recovery
             # instance is not monotone like conditions: an earlier operation
@@ -2669,7 +2677,7 @@ class RpgAdjudicationPassService:
                 # to: what later operations state about where it is was
                 # judged on the planned route, so they need a later Turn.
                 moved.add(("creature", str(plan.mover.subject_id)))
-            view, view_subjects = with_possible(sheet, subjects, possible)
+            view, view_subjects = with_possible(ahead_sheet, ahead_subjects, possible)
             # Dice-free: whether it is in sunlight changes no refusal, so an
             # ``ambiguous`` or ``established`` call stands in as exposed here.
             view_subjects = encounters.lit(view_subjects, exposure)
@@ -2681,6 +2689,16 @@ class RpgAdjudicationPassService:
                 raise AdjudicationPassError(
                     f"Unsupported proposal {proposal.check_label!r}: {exc}"
                 ) from exc
+            # An operation's certain effects (a Rage, a turn edge's expiry):
+            # later proposals are checked on the state after them, on the
+            # turn the ledger found active (CRD Issue 15d, Rage).
+            previewed = self._adapter.preview_effects(
+                proposal, view, view_subjects, documents.get(delivered + offset)
+            )
+            if previewed:
+                ahead_sheet, ahead_subjects = advanced(
+                    ahead_sheet, ahead_subjects, previewed
+                )
             for key, kinds in self._adapter.possible_conditions(
                 proposal, view, view_subjects
             ).items():

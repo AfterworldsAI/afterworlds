@@ -1,0 +1,34 @@
+{
+ "added": {
+  "classes.barbarian.rage/rage": [
+   "{\"family\": \"effect_entry_restriction\", \"refused_while_wearing\": \"heavy\"}"
+  ]
+ },
+ "added_equal_the_reviewed_candidate": true,
+ "bindings": {
+  "c17": "e43087f2-c27a-5508-83e5-9b1fd6081252",
+  "c18": "9fd11116-626e-53dc-bd57-3c55374e5cb1"
+ },
+ "checks_hold_rage": true,
+ "components_compared": 7,
+ "donning_early_end_on_the_duration": {
+  "c17": true,
+  "c18": true
+ },
+ "duration_facts_identical": true,
+ "facts_on_the_records": {
+  "c17": 10,
+  "c18": 11
+ },
+ "new_family_facts_in_the_release": {
+  "c17": 0,
+  "c18": 1
+ },
+ "records": [
+  "classes.barbarian.primal_knowledge",
+  "classes.barbarian.rage"
+ ],
+ "removed": {},
+ "saves_name_no_rage_contributor": true,
+ "src_modules_outside_ingestion_naming_the_new_fact_type": []
+}

@@ -137,7 +137,14 @@ jobs:
 
       - name: Type checking — mypy (strict)
         if: env.FULL == 'true'
-        run: mypy src/
+        # mypy uses orjson for its cache whenever it can import it, and that
+        # cache write calls orjson.dumps (see the orjson advisories in the
+        # pip-audit step). Blocking the import in this process only makes mypy
+        # fall back to the standard json module; config, plugins, exit code and
+        # the src/ target are those of plain `mypy src/`.
+        run: >-
+          python -c "import sys; sys.modules['orjson'] = None;
+          from mypy.__main__ import console_entry; console_entry()" src/
 
       - name: SRD inventory — transitions against the accepted base (CRD Issue 15d)
         if: env.FULL == 'true'
@@ -191,9 +198,11 @@ jobs:
         # business invariant): the vulnerable surface is chromadb's standalone HTTP
         # server (`chromadb run` / `HttpClient`) plus trust_remote_code=True on an
         # embedding function. Afterworlds never runs that server process and never
-        # sets trust_remote_code=True anywhere — every client is constructed via
-        # `pipeline/retrieval/client.py::build_chroma_client`, which only ever
-        # returns an embedded `PersistentClient`/`EphemeralClient`. See that module
+        # sets trust_remote_code=True anywhere — every client (compaction's rebuild
+        # included) is constructed in `pipeline/retrieval/client.py`, which only
+        # ever returns an embedded `PersistentClient`/`EphemeralClient`, with the
+        # backend pinned so CHROMA_API_IMPL in the environment or ./.env cannot
+        # select the HTTP client (the hostile_chroma_settings tests). See that module
         # and `pipeline/retrieval/config.py::RetrievalMemoryConfig` for the enforced
         # boundary, and this PR's Architecture Notes for the full write-up. Re-justified
         # (not silently preserved) per ADR-018's Phase 2 CVE-closure requirement.
@@ -239,12 +248,43 @@ jobs:
         #     flag for it would be dead configuration today. If that record gains
         #     a PyPI entry this step will fail on it, and the fix is to add it
         #     here with this same rationale — not to widen any flag above.
+        #
+        # orjson PYSEC-2026-4403/-4404/-4405/-4406 (CRD Issue 15d PR #247, Owner
+        # decision 2026-12-11). TEMPORARY. No fixed release exists: OSV gives
+        # last_affected 3.13.0, the resolved version. chromadb requires orjson
+        # (orjson>=3.9.12), so it cannot be dropped. Each advisory needs a call to
+        # orjson.loads or orjson.dumps.
+        #   PYSEC-2026-4403 — loads: object keys with colliding hashes are swapped.
+        #   PYSEC-2026-4404 — dumps: compact list/tuple of strings then numbers
+        #     overflows the heap.
+        #   PYSEC-2026-4405 — loads: a released memoryview is read after free.
+        #   PYSEC-2026-4406 — dumps: closing nested arrays overflows the heap.
+        # Every installed module that imports orjson was reviewed. chromadb calls
+        # it only in its HTTP client and server; Afterworlds builds only embedded
+        # clients (pipeline/retrieval/client.py) and runs no server. FastAPI calls
+        # it only in ORJSONResponse, which src/ never uses. No other runtime
+        # dependency imports it. The enforcing check is tests/conftest.py, which
+        # fails any test that reaches either function, plus
+        # tests/test_orjson_advisories.py: a negative control, the pinned
+        # consumer list, a src/ scan and real embedded Chroma I/O.
+        # Outside product runtime, mypy uses orjson for its cache whenever it can
+        # import it, so a plain `mypy src/` calls orjson.dumps. The mypy step
+        # blocks that import in its own process, so mypy falls back to the
+        # standard json module and the step calls neither function.
+        # Remove all four when CI resolves a fixed orjson release, or when no
+        # installed package requires orjson. If either test fails, a runtime path
+        # reaches orjson and this exception no longer holds: remove it and fix the
+        # path. Do not change the test to make it pass.
         run: >-
           pip-audit
           --ignore-vuln CVE-2026-45829
           --ignore-vuln CVE-2026-45830
           --ignore-vuln CVE-2026-45831
           --ignore-vuln CVE-2026-45833
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406
 
   frontend:
     name: Frontend — Typecheck, Lint, Format, Test, Audit, Build

@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   getRpgSheet: vi.fn(),
   repairRpgSheet: vi.fn(),
   advanceRpgSheet: vi.fn(),
+  setRpgPrimalPreference: vi.fn(),
 }));
 
 vi.mock("./api/client", async () => {
@@ -1364,6 +1365,162 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     renderPanel();
     for (const line of lines)
       expect(await screen.findByText(line)).toBeTruthy();
+  });
+
+  const OPTIONS = [
+    "acrobatics",
+    "intimidation",
+    "perception",
+    "stealth",
+    "survival",
+  ];
+
+  it("changes the standing hidden-check preference between checks", async () => {
+    // Legacy or unset: no skill is checked, so each keeps its usual ability.
+    const stored = view({ level: 3, primal_strength_options: OPTIONS });
+    mocks.getRpgSheet.mockResolvedValue(stored);
+    mocks.setRpgPrimalPreference.mockResolvedValueOnce({
+      ...stored,
+      sheet_revision: 2,
+      primal_strength: ["stealth", "survival"],
+    });
+    renderPanel();
+    const save = await screen.findByRole("button", {
+      name: "Save hidden-check preference",
+    });
+    expect((screen.getByLabelText("Stealth") as HTMLInputElement).checked).toBe(
+      false,
+    );
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Survival"));
+    fireEvent.click(screen.getByLabelText("Stealth"));
+    fireEvent.click(save);
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Hidden-check preference saved.",
+    );
+    // Sent in the offered order, against the revision shown.
+    expect(mocks.setRpgPrimalPreference).toHaveBeenCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      primal_strength: ["stealth", "survival"],
+    });
+    expect(
+      (screen.getByLabelText("Survival") as HTMLInputElement).checked,
+    ).toBe(true);
+  });
+
+  it("shows the server's in-flight refusal and the stored preference again", async () => {
+    const stored = view({
+      level: 3,
+      primal_strength_options: OPTIONS,
+      primal_strength: ["stealth"],
+    });
+    mocks.getRpgSheet.mockResolvedValue(stored);
+    mocks.setRpgPrimalPreference.mockRejectedValueOnce(
+      refusal(
+        409,
+        "turn_in_flight",
+        "finish the roll or turn in progress before changing the sheet",
+      ),
+    );
+    renderPanel();
+    fireEvent.click(await screen.findByLabelText("Stealth"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save hidden-check preference" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "finish the roll or turn in progress",
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText("Stealth") as HTMLInputElement).checked,
+      ).toBe(true),
+    );
+  });
+
+  it("discards a preference draft when a refresh shows another revision", async () => {
+    // Another tab saved Stealth (revision 2) while this one drafted Survival.
+    const first = view({ level: 3, primal_strength_options: OPTIONS });
+    const moved = { ...first, sheet_revision: 2, primal_strength: ["stealth"] };
+    mocks.getRpgSheet.mockResolvedValueOnce(first).mockResolvedValue(moved);
+    mocks.setRpgPrimalPreference.mockResolvedValueOnce({
+      ...moved,
+      sheet_revision: 3,
+      primal_strength: ["stealth", "survival"],
+    });
+    const panel = (refreshKey: number) => (
+      <RpgSheetPanel
+        storyId={STORY}
+        refreshKey={refreshKey}
+        disabled={false}
+        onSheetChanged={vi.fn()}
+      />
+    );
+    const { rerender } = render(panel(0));
+    fireEvent.click(await screen.findByLabelText("Survival"));
+    rerender(panel(1));
+    const stealth = screen.getByLabelText("Stealth") as HTMLInputElement;
+    await waitFor(() => expect(stealth.checked).toBe(true));
+    // The stale draft is gone: the stored preference shows and nothing is
+    // pending, so no save can overwrite the other tab's choice.
+    expect(
+      (screen.getByLabelText("Survival") as HTMLInputElement).checked,
+    ).toBe(false);
+    const save = screen.getByRole("button", {
+      name: "Save hidden-check preference",
+    }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    // A new draft starts on the shown revision and keeps the other choice.
+    fireEvent.click(screen.getByLabelText("Survival"));
+    fireEvent.click(save);
+    await screen.findByRole("status");
+    expect(mocks.setRpgPrimalPreference).toHaveBeenCalledTimes(1);
+    expect(mocks.setRpgPrimalPreference).toHaveBeenCalledWith(STORY, {
+      expected_sheet_revision: 2,
+      primal_strength: ["stealth", "survival"],
+    });
+  });
+
+  it("sets the preference with the level that gains Primal Knowledge", async () => {
+    const eligible = view({
+      experience_points: 900,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 3,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          primal_knowledge_options: [
+            { key: "survival-key", label: "Survival", schema_version: 1 },
+          ],
+          primal_knowledge_fallback: false,
+          primal_strength_options: OPTIONS,
+          schema_version: 1,
+        },
+      ],
+    });
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet.mockResolvedValueOnce(eligible);
+    renderPanel();
+    fireEvent.click(
+      await screen.findByLabelText("Survival", { selector: "[type=radio]" }),
+    );
+    fireEvent.click(screen.getByLabelText("Intimidation"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review Barbarian level 3" }),
+    );
+    await waitFor(() =>
+      expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+        expected_sheet_revision: 1,
+        class_record_key: "classes.barbarian",
+        method: "fixed",
+        confirm: false,
+        primal_knowledge: "survival-key",
+        primal_strength: ["intimidation"],
+      }),
+    );
   });
 
   it("sends a correction the reduction would empty to the GameMaster, with no outcome to choose", async () => {

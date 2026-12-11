@@ -65,6 +65,7 @@ def test_the_player_gains_a_level_and_never_awards_experience(client) -> None:  
     assert sheet == {
         "/api/stories/{story_id}/rpg/sheet": ["get"],
         "/api/stories/{story_id}/rpg/sheet/advance": ["post"],
+        "/api/stories/{story_id}/rpg/sheet/primal-preference": ["post"],
         "/api/stories/{story_id}/rpg/sheet/repair": ["post"],
     }
     assert not [p for p in paths if "experience" in p or "award" in p]

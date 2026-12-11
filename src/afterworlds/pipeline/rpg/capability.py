@@ -74,8 +74,27 @@ __all__ = [
 #: choice's Melee restriction (Barbarian) is executed in play. Runtime behaviour
 #: changed under unchanged fingerprints and manifest, so only the adapter
 #: version moves.
-MANIFEST_VERSION = "15b-manifest-10"
-ADAPTER_VERSION = "15b-d20-11"
+#: CRD Issue 15d (#231): the ``rage`` operation enters and extends a
+#: Barbarian's Rage, and checks execute Rage's Strength Advantage and Primal
+#: Knowledge's Strength option instead of holding every Barbarian's checks.
+#: No existing governing set or fingerprint moved; the manifest gains one
+#: operation and the adapter's behaviour changed, so both versions move.
+#: CRD Issue 15d (#231, Owner ruling A): ``rage`` reads C17 revision 2's
+#: uses, early end, extension and longest duration, and the GameMaster
+#: attests the Rage's elapsed game time (``rage: elapsed``); the guessed
+#: count of turns against the cap is removed. Runtime behaviour changed under
+#: an unchanged governing set and manifest, so only the adapter version moves.
+#: CRD Issue 15d (#231): a raging character's saving throws execute Rage's
+#: typed Strength Advantage instead of refusing, and Rage entry requires C18's
+#: typed entry restriction (``effect_entry_restriction``): entry in worn armor
+#: of its category is refused before a use is spent, and a binding without
+#: the fact (C17 and earlier) is refused entry on certification; no prose
+#: clause is executed. With it, hidden checks apply the player's standing
+#: Primal Knowledge preference. Behaviour only: the adapter version moves to
+#: 15 with C18's recording integrated, the inventory regenerated and proofs
+#: re-bound.
+MANIFEST_VERSION = "15b-manifest-11"
+ADAPTER_VERSION = "15b-d20-15"
 
 
 class RefusalKind(StrEnum):
@@ -128,6 +147,7 @@ class Operation(StrEnum):
     CREATURE_MOVE = "creature_move"
     READY = "ready"
     CLOSE_DOOR = "close_door"
+    RAGE = "rage"
 
 
 class CapabilityStatus(StrEnum):
@@ -348,6 +368,14 @@ _READY_PROCEDURE: tuple[tuple[str, str], ...] = (
 #: Shutting a door as a readied response: an object interaction.
 _DOOR_PROCEDURE: tuple[tuple[str, str], ...] = (("play.combat", "interacting"),)
 
+#: Entering or extending Rage (CRD Issue 15d): the one Bonus Action it
+#: spends and the turns its duration counts. The feature's own records are
+#: subject-specific authority, certified per subject (:func:`certify_template`).
+_RAGE_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("play.actions", "one_bonus_action"),
+    ("play.combat", "rounds_and_turns"),
+)
+
 #: Actor-turn edges (contract G1): the turn structure they mark.
 _TURN_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.combat", "rounds_and_turns"),
@@ -368,9 +396,25 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C16 successor (schema 28), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C15
-#: (projection ``82d3eacc-…``): C16 adds only the 336 creature profiles'
+#: Issue 15d C18 successor (schema 30), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C17
+#: (projection ``e43087f2-…``): C18 adds only Rage's Heavy armor entry
+#: restriction on ``classes.barbarian.rage/rage`` (certified per subject by
+#: :func:`certify_template`, in no shared governing set and read by no
+#: operation on the recording head), so no fingerprint moved and the versions
+#: stayed (``review-15d-m1/recording-c18/recert/``). Integrated here, ``rage``
+#: reads it through :func:`.rage.terms` for entry, under adapter
+#: ``15b-d20-15``; ``rage``'s fingerprint is unchanged. C17 was itself
+#: recertified from
+#: C16 (projection ``ef142713-…``): C17 adds only the nine Rage and Primal
+#: Knowledge facts on four components of ``classes.barbarian.rage`` and
+#: ``classes.barbarian.primal_knowledge`` (certified per subject by
+#: :func:`certify_template`, in no shared governing set), so no fingerprint
+#: moved (``review-15d-m1/recording-c17/recert/``). On the recording head no
+#: operation read them; integrated here, ``rage``, checks and saves read them
+#: through :func:`.rage.terms`, and ``rage``'s fingerprint is unchanged on
+#: C17. C16 was itself recertified from
+#: C15 (projection ``82d3eacc-…``): C16 adds only the 336 creature profiles'
 #: printed Experience Points (certified per subject by
 #: :func:`certify_template`, in no shared governing set and read by no
 #: operation), so no fingerprint moved and the versions stay
@@ -405,7 +449,7 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("ef142713-f553-5673-8cc7-8317c0947081"),
+    UUID("9fd11116-626e-53dc-bd57-3c55374e5cb1"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -802,6 +846,38 @@ MANIFEST: dict[Operation, Capability] = {
         ),
         fingerprint="9ac79185da87d2051294249f49b323fde4eda9bb4e844ffd491b982e46ae918a",  # noqa: E501  # pragma: allowlist secret
     ),
+    Operation.RAGE: Capability(
+        Operation.RAGE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character, on its own turn (outside initiative, a turn "
+            "the GameMaster began), entering its Rage or extending it on the "
+            "next turn at the player's direction; or the GameMaster's "
+            "attestation of the total game time since a named standing Rage "
+            "was entered (Owner ruling A, on OD-15c-2), at any time; the Rage "
+            "facts typed under the binding (entry cost and uses, duration, "
+            "early end, extension, longest duration, Strength Advantage), "
+            "refused while any is prose; the typed entry restriction (C18): "
+            "entry in worn armor of its category refused before any use is "
+            "spent, and entry refused on a binding that does not type it"
+        ),
+        effects=(
+            "entering or extending spends its Bonus Action; entering spends "
+            "the typed uses (an absolute counter write) and records the Rage "
+            "until the end of its next turn with no time elapsed; extending "
+            "moves that end one turn on. Its turn edges end it. An attestation "
+            "spends nothing, records a greater total on that Rage, changes "
+            "nothing for the same total, refuses a lower one, and at the "
+            "longest duration ends the Rage. While it stands, Strength checks "
+            "and saving throws have Advantage and Primal Knowledge's skills "
+            "may be checked with Strength at the player's choice. No die "
+            "rolled. Not executed (refused before any effect): Rage Damage, "
+            "Damage Resistance, attacks by or against the character, a save "
+            "whose failure imposes a condition, spells, the attack and "
+            "saving-throw extension means, and rest recovery of its uses"
+        ),
+        fingerprint="6326ccfedc30dd99e280674ad2e3b4846380eff807134cbe005872e6ed078570",  # noqa: E501  # pragma: allowlist secret
+    ),
 }
 
 #: Explicit exclusions (unsupported capability, never coverage).
@@ -927,6 +1003,7 @@ def _governing(
         ),
         Operation.READY: (*_READY_PROCEDURE, *_ECONOMY_PROCEDURE),
         Operation.CLOSE_DOOR: (*_READY_PROCEDURE, *_DOOR_PROCEDURE),
+        Operation.RAGE: _RAGE_PROCEDURE,
     }.get(operation, ())
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):

@@ -242,6 +242,15 @@ from tests.ingestion.mechanical.test_character_advancement_facts import (
 from tests.ingestion.mechanical.test_creature_experience_points_facts import (
     RED as CREATURE_EXPERIENCE_POINTS_RED,
 )
+from tests.ingestion.mechanical.test_feature_effect_facts import (
+    PRIMAL_STRENGTH,
+    RAGE_CAP,
+    RAGE_ENDS_EARLY,
+    RAGE_ENTRY,
+    RAGE_EXTENSION,
+    RAGE_LASTS,
+    RAGE_USES,
+)
 from tests.ingestion.mechanical.test_hit_point_facts import ROWS as HIT_POINT_ROWS
 from tests.ingestion.mechanical.test_multiclass_entry_facts import (
     ROWS as MULTICLASS_ENTRY_ROWS,
@@ -792,6 +801,19 @@ EXEMPLARS.setdefault(
     FactFamily.CREATURE_EXPERIENCE_POINTS,
     fact_from_payload(CREATURE_EXPERIENCE_POINTS_RED),
 )
+
+#: Schema 29 (CRD Issue 15d C17): Rage's uses and duration and Primal
+#: Knowledge's Strength option, as the raw candidate types them.
+EXEMPLARS.setdefault(FactFamily.EFFECT_LASTS, fact_from_payload(RAGE_LASTS))
+EXEMPLARS.setdefault(
+    FactFamily.CHECK_ABILITY_OPTION, fact_from_payload(PRIMAL_STRENGTH)
+)
+EXEMPLARS.setdefault(FactFamily.FEATURE_USES, fact_from_payload(RAGE_USES))
+EXEMPLARS.setdefault(FactFamily.EFFECT_ENDS_EARLY, fact_from_payload(RAGE_ENDS_EARLY))
+EXEMPLARS.setdefault(FactFamily.EFFECT_EXTENSION, fact_from_payload(RAGE_EXTENSION))
+EXEMPLARS.setdefault(FactFamily.EFFECT_MAXIMUM_DURATION, fact_from_payload(RAGE_CAP))
+#: Schema 30 (CRD Issue 15d C18): Rage's entry restriction.
+EXEMPLARS.setdefault(FactFamily.EFFECT_ENTRY_RESTRICTION, fact_from_payload(RAGE_ENTRY))
 
 FAMILY_IDS = [f.value for f in EXEMPLARS]
 

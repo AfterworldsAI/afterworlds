@@ -26,6 +26,7 @@ here means the representation is internally honest, not that it is finished.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from afterworlds.ingestion.mechanical.bound_corpus import BoundCorpusSnapshot
@@ -42,9 +43,11 @@ from afterworlds.ingestion.mechanical.policy import (
 from afterworlds.ingestion.mechanical.representation import (
     PROVENANCE_REQUIRED_KINDS,
     RECORD_OWNED_REFERENCE,
+    ActionEconomyFact,
     AmmunitionKind,
     AmmunitionSupplyFact,
     CharacterAdvancementRowFact,
+    CheckAbilityOptionFact,
     ClassHitPointsFact,
     ClassPrimaryAbilityFact,
     ComponentDraft,
@@ -55,12 +58,19 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureSkillsFact,
     CreatureSpeedFact,
     CreatureTypeFact,
+    EffectEndsEarlyFact,
+    EffectEntryRestrictionFact,
+    EffectExtensionFact,
+    EffectLastsFact,
+    EffectMaximumDurationFact,
     FactFamily,
+    FeatureUsesFact,
     HitPointDieFact,
     HitPointMaximumIncreaseFact,
     LevelHitPointGainFact,
     MulticlassHitPointsFact,
     MulticlassPrerequisiteFact,
+    ProgressionEntryFact,
     ProseBindingDraft,
     ProvenanceRole,
     ProvenanceTargetKind,
@@ -91,6 +101,7 @@ from afterworlds.ingestion.mechanical.representation import (
 
 __all__ = [
     "catalogue_parts",
+    "feature_effect_placement_violations",
     "relationship_and_reference_violations",
     "validate_representation",
 ]
@@ -1263,6 +1274,119 @@ def _validate_creature_skills(
     return findings
 
 
+_FEATURE_EFFECT_TYPES: tuple[type, ...] = (
+    EffectLastsFact,
+    CheckAbilityOptionFact,
+    FeatureUsesFact,
+    EffectEndsEarlyFact,
+    EffectExtensionFact,
+    EffectMaximumDurationFact,
+    EffectEntryRestrictionFact,
+)
+#: Families that qualify a duration, so sit beside an ``effect_lasts``.
+_DURATION_QUALIFIERS: tuple[type, ...] = (
+    EffectEndsEarlyFact,
+    EffectExtensionFact,
+    EffectMaximumDurationFact,
+)
+
+
+def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
+    """Schema 29 (CRD Issue 15d C17) and 30 (C18): their seven families sit
+    only on a class feature's component, each at most once there. A
+    ``check_ability_option`` names a component of this release on a class
+    feature record as the effect it waits on; a ``feature_uses`` names a
+    component of this release holding its column's ``progression_entry`` rows;
+    an early end, extension or longest duration sits beside the
+    ``effect_lasts`` it qualifies; an entry restriction sits beside the
+    ``action_economy`` entry it restricts. Only structurally admitted facts
+    are read."""
+    kinds = {r.semantic_key: r.kind for r in draft.records}
+    present = {(c.record_key, c.semantic_key) for c in draft.components}
+    columns = {
+        (c.record_key, c.semantic_key, f.entitlement_key)
+        for c in draft.components
+        for f in c.all_facts()
+        if type(f) is ProgressionEntryFact
+    }
+    findings: list[str] = []
+    for component in draft.components:
+        facts = (*component.facts, *(f for o in component.options for f in o.facts))
+        where = f"component {component.record_key}/{component.semantic_key}"
+        findings += feature_effect_placement_violations(
+            facts, kinds.get(component.record_key), where
+        )
+        for fact in facts:
+            if fact_invariant_violations(fact):
+                continue
+            if isinstance(fact, FeatureUsesFact):
+                pool = fact.count_from
+                if (
+                    pool.record_key,
+                    pool.component_key,
+                    fact.entitlement_key,
+                ) not in columns:
+                    findings.append(
+                        f"{where}: feature_uses counts from "
+                        f"{pool.record_key}/{pool.component_key} "
+                        f"{fact.entitlement_key!r}, which holds no progression_entry "
+                        "of that key in this release"
+                    )
+            if isinstance(fact, CheckAbilityOptionFact):
+                ref = fact.while_active
+                if (ref.record_key, ref.component_key) not in present or kinds.get(
+                    ref.record_key
+                ) is not RecordKind.CLASS_FEATURE:
+                    findings.append(
+                        f"{where}: check_ability_option waits on "
+                        f"{ref.record_key}/{ref.component_key}, which is no class "
+                        "feature component of this release"
+                    )
+    return findings
+
+
+def feature_effect_placement_violations(
+    facts: Sequence[object], record_kind: RecordKind | None, where: str
+) -> list[str]:
+    """The component-local half of the schema 29/30 feature-effect rules: each
+    family only on a class feature, at most once per component, a duration
+    qualifier beside its ``effect_lasts`` and an entry restriction beside its
+    ``action_economy``. Single-sourced: the corpus validator and the Rules
+    Package override path (``rules_authority.application``) both ask it, so an
+    override cannot leave a state the corpus would refuse. Only structurally
+    admitted facts are read."""
+    admitted = [
+        f
+        for f in facts
+        if type(f) in _FEATURE_EFFECT_TYPES and not fact_invariant_violations(f)
+    ]
+    lasts = any(type(f) is EffectLastsFact for f in admitted)
+    findings: list[str] = []
+    for cls in _FEATURE_EFFECT_TYPES:
+        family = cls.FAMILY.value  # type: ignore[attr-defined]
+        stated = [f for f in admitted if type(f) is cls]
+        if not stated:
+            continue
+        if cls in _DURATION_QUALIFIERS and not lasts:
+            findings.append(
+                f"{where}: {family} sits beside the effect_lasts it qualifies"
+            )
+        if cls is EffectEntryRestrictionFact and not any(
+            type(f) is ActionEconomyFact for f in facts
+        ):
+            findings.append(
+                f"{where}: {family} sits beside the action_economy entry it restricts"
+            )
+        if record_kind is not RecordKind.CLASS_FEATURE:
+            findings.append(f"{where}: {family} sits only on a class feature")
+        if len(stated) > 1:
+            findings.append(
+                f"{where}: states {len(stated)} {family} facts; a component "
+                "has at most one"
+            )
+    return findings
+
+
 def _validate_created_creature_turns(draft: RepresentationDraft) -> list[str]:
     """A ``created_creature_turn`` fact sits on a creating effect's component,
     at most once, and never on a creature profile (a component carrying
@@ -1474,6 +1598,8 @@ def validate_representation(
     findings.extend(_validate_creature_skills(draft, CreatureInitiativeFact))
     # Schema 28 (CRD Issue 15d C16): printed XP, on the same profile terms.
     findings.extend(_validate_creature_skills(draft, CreatureExperiencePointsFact))
+    # Schema 29 (CRD Issue 15d C17): Rage's uses, duration, and Primal Knowledge.
+    findings.extend(_validate_feature_effects(draft))
     findings.extend(_validate_created_creature_turns(draft))
     findings.extend(_validate_hit_point_rules(draft))
     findings.extend(_validate_character_advancement_rows(draft))
