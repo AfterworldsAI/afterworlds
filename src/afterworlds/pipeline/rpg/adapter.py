@@ -114,6 +114,26 @@ def _edge_subject(
     return subject
 
 
+def _expired(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+    coordination: TurnCoordination | None,
+) -> tuple[SheetEffect, ...]:
+    """What an actor-turn edge ends on any subject the turn read: every
+    turn-bounded effect and condition due at it (contract G2), on the turn
+    *coordination* holds active. Certain, whatever the edge's dice."""
+    kind = "begin" if proposal.operation == Operation.BEGIN_TURN.value else "end"
+    ref = mastery.reference(_edge_subject(proposal, character, subjects))
+    active = coordination.active if coordination is not None else None
+    instance = active.instance if active is not None else 0
+    return tuple(
+        e
+        for holder in (character, *subjects.values())
+        for e in mastery.expiring(holder, kind, ref, instance)
+    )
+
+
 def _decline_subject(
     proposal: RollProposal,
     character: TurnCharacter,
@@ -538,15 +558,23 @@ class D20RulesSystemAdapter:
         checks.prepare(proposal, character)
 
     def preview_effects(
-        self, proposal: RollProposal, character: TurnCharacter
+        self,
+        proposal: RollProposal,
+        character: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+        coordination: TurnCoordination | None,
     ) -> tuple[SheetEffect, ...]:
-        """The effects a dice-free operation the preflight just checked will
-        have, for checking the turn's later operations against them: a Rage
-        entered this Turn stands for a check after it."""
+        """The certain effects of an operation the preflight just checked,
+        for checking the turn's later operations against them: a Rage
+        entered this Turn stands for a check after it, and an actor-turn edge
+        ends what it expires, whatever its death save or recharge rolls.
+        *coordination* is the turn document as the operation will read it."""
+        if proposal.operation in _EDGES:
+            return _expired(proposal, character, subjects, coordination)
         if proposal.operation != Operation.RAGE.value:
             return ()
         effects, _ = rage.resolve(
-            rage.prepare(proposal, character), None, instance_id="preflight"
+            rage.prepare(proposal, character), coordination, instance_id="preflight"
         )
         return effects
 
@@ -1223,14 +1251,7 @@ class D20RulesSystemAdapter:
         source: Literal["hidden", "ai"] = (
             "hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai"
         )
-        ref = mastery.reference(subject)
-        active = coordination.active if coordination is not None else None
-        instance = active.instance if active is not None else 0
-        expired: tuple[SheetEffect, ...] = tuple(
-            e
-            for holder in (character, *subjects.values())
-            for e in mastery.expiring(holder, kind, ref, instance)
-        )
+        expired = _expired(proposal, character, subjects, coordination)
         recharges: list[dict[str, object]] = []
         if kind == "begin" and isinstance(subject, TurnCreature):
             recharged, recharges = creature_effects.recharge(subject, dice_service)
