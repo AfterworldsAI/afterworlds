@@ -10,9 +10,17 @@ its revision stand. Callers own the transaction.
 
 The player's surface (``api/routes/rpg_sheet.py``) is :func:`review` and
 :func:`repair`. A repair takes only the evidence a sheet does not record yet;
-the maximum is computed here, and no other field of the sheet can change
-through it. :func:`revise_character` replaces a whole state and stays
-internal: it judges Hit Points only, so it is never handed a player's sheet.
+the maximum is computed here. Besides the Hit Points, only proficiencies and
+training change through it: what the sheet's own sources determine (a lost
+source restored, a missing fixed grant added), a pick the player names from
+the legal picks of a choice not fully made, and a grant no held source
+entitles that the player names for removal. Nothing is chosen or removed
+for the player. With no Hit Point evidence recorded or offered, a repair
+changes grants only. :func:`revise_character` replaces a whole state and stays
+internal: it judges Hit Points, and lets no revision add a proficiency or
+training failure the sheet did not carry, so it is never handed a player's
+sheet. A repair also puts right what the sheet's sources determine about its
+proficiencies and training (:func:`proficiency_legality.repaired`).
 
 A repair whose corrected maximum a recorded reduction would leave at 0 or
 less is not the player's to finish (Owner ruling of 2026-12-07): confirming it
@@ -51,6 +59,8 @@ from afterworlds.models.dnd5e_state import (
     DeathState,
     Dnd5eCharacterState,
     HitPointGain,
+    SkillGrant,
+    SkillSpecialization,
 )
 from afterworlds.models.enums import DiceHandling
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
@@ -61,7 +71,12 @@ from afterworlds.persistence.orm.dnd5e_state import (
     RpgXpSettlementORM,
     RpgXpShareORM,
 )
-from afterworlds.pipeline.rpg import advancement, encounter_rewards, sheet_legality
+from afterworlds.pipeline.rpg import (
+    advancement,
+    encounter_rewards,
+    proficiency_legality,
+    sheet_legality,
+)
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.services.dnd5e_state import service as character_service
 from afterworlds.services.dnd5e_state import validation
@@ -129,6 +144,16 @@ def hit_point_problems(
     return sheet_legality.hit_point_failures(index, stored.state)
 
 
+def _judge_revision(
+    index: AuthorityIndex, stored: Dnd5eCharacterState, state: Dnd5eCharacterState
+) -> None:
+    failures = sheet_legality.revision_failures(
+        index, stored, state
+    ) + proficiency_legality.revision_failures(index, stored, state)
+    if failures:
+        raise InvalidStateError(failures)
+
+
 def revise_character(
     session: Session,
     sheet_id: UUID,
@@ -141,9 +166,7 @@ def revise_character(
     stored = character_service.read_character(session, sheet_id)
     require_current(session, stored.binding, now=now)
     index = authority_index(session, stored.binding, now=now)
-    failures = sheet_legality.revision_failures(index, stored.state, state)
-    if failures:
-        raise InvalidStateError(failures)
+    _judge_revision(index, stored.state, state)
     return character_service.update_character(
         session, sheet_id, state, expected_revision=expected_revision, now=now
     )
@@ -183,6 +206,14 @@ class RepairProposal:
     #: correction and changes nothing. ``current_to`` is then
     #: ``current_from``; what becomes of the character is not known yet.
     held: bool = False
+    #: Proficiencies and training put right: from the sheet's own sources (a
+    #: lost source restored, a missing fixed grant added), and the player's
+    #: own picks and named removals. Never with a held correction, which
+    #: writes no field.
+    grants: tuple[str, ...] = ()
+    #: A pick another source already gives (Owner option A): legal, both
+    #: kept, counted once. Shown before the player confirms.
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -230,6 +261,35 @@ class LevelOffer:
     #: ``player_rolls`` the player, against a stored request (:class:`DieRequest`).
     rolled_by: Literal["server", "player"]
     refusal: str | None = None
+    #: How many kinds of weapon the level's Weapon Mastery has the player
+    #: choose (``None``: none), and every kind it admits, by record key.
+    weapon_mastery_count: int | None = None
+    weapon_mastery_options: tuple[str, ...] = ()
+    #: The level's subclass choice (record keys; empty: none).
+    subclass_options: tuple[str, ...] = ()
+    #: Primal Knowledge's skills the character is not proficient in yet;
+    #: with none, the earlier choices' picks that may move to it (Owner ruling).
+    primal_knowledge_options: tuple[SkillGrant, ...] = ()
+    primal_knowledge_exchanges: tuple[proficiency_legality.Exchange, ...] = ()
+    #: With neither: one of these narrower domains of proficient skills, or
+    #: forgoing the choice (Owner ruling C).
+    primal_knowledge_fallback: bool = False
+    primal_knowledge_specialize: tuple[SkillSpecialization, ...] = ()
+
+
+#: The picks of :class:`advancement.LevelPicks`, as stored and returned.
+_PICKS = (
+    "subclass",
+    "primal_knowledge",
+    "relinquish",
+    "replacement",
+    "chain",
+    "specialize",
+    "domain",
+    "forgo",
+)
+#: Any Hit Point evidence: what a level's picks record does not depend on it.
+FIXED_GAIN = HitPointGain(method="fixed")
 
 
 @dataclass(frozen=True)
@@ -248,6 +308,20 @@ class DieRequest:
     #: The ``pending`` event's own id: tells this request from a later one
     #: for the same class, level and die. Not part of the stored payload.
     event_id: str
+    #: The Weapon Mastery kinds chosen with the request, gained with its result.
+    weapon_mastery: tuple[str, ...] = ()
+    #: The subclass and Primal Knowledge picks made with the request (keys
+    #: the offer gave), gained with its result.
+    subclass: str | None = None
+    primal_knowledge: str | None = None
+    relinquish: str | None = None
+    replacement: str | None = None
+    chain: tuple[str, ...] = ()
+    specialize: str | None = None
+    domain: str | None = None
+    forgo: bool = False
+    #: What those picks record, in words, as reviewed when the request was made.
+    grants: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -268,6 +342,19 @@ class LevelGain:
     maximum_to: int | None
     #: Current Hit Points, which gaining a level does not move.
     current_hp: int
+    #: The Weapon Mastery kinds chosen with the level, if it takes any.
+    weapon_mastery: tuple[str, ...] = ()
+    #: The subclass and Primal Knowledge picks, as sent, and what they
+    #: record, in words: every skill chosen or moved, with its source.
+    subclass: str | None = None
+    primal_knowledge: str | None = None
+    relinquish: str | None = None
+    replacement: str | None = None
+    chain: tuple[str, ...] = ()
+    specialize: str | None = None
+    domain: str | None = None
+    forgo: bool = False
+    grants: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -308,6 +395,26 @@ class SheetReview:
     offers: tuple[LevelOffer, ...] = ()
     #: The player's open Hit Point Die request, awaiting its result.
     die_request: DieRequest | None = None
+    #: Why the recorded proficiencies and training are not the ones the
+    #: sheet's sources state (``proficiency_legality``); empty when they are.
+    #: They do not block a level: a sheet is never refused for what it was.
+    grant_problems: tuple[StateFailure, ...] = ()
+    #: After the repair the sources determine: the choices still to make,
+    #: with their legal picks, and the recorded grants no held source
+    #: entitles, with the evidence that would establish each.
+    choices: tuple[proficiency_legality.OpenChoice, ...] = ()
+    findings: tuple[proficiency_legality.Finding, ...] = ()
+    #: Recorded picks another source also gives: legal, counted once.
+    overlaps: tuple[str, ...] = ()
+    #: Primal Knowledge's choice is open and every skill it offers is held:
+    #: the earlier choices' picks that may move to it (Owner ruling).
+    exchanges: tuple[proficiency_legality.Exchange, ...] = ()
+    #: With no exchange either (Owner ruling C): the narrower domains of
+    #: proficient skills offered, forgoing being offered beside them; ``None``
+    #: when not offered. ``fallback_blocked``: why the sheet's evidence must
+    #: be completed first.
+    specialize: tuple[SkillSpecialization, ...] | None = None
+    fallback_blocked: str | None = None
 
 
 def _blocking(
@@ -395,6 +502,10 @@ def _offers(
     offers = []
     for key, level in (*held.items(), *((k, 0) for k in new)):
         die = rules.dice.get(key)
+        mastery = advancement.mastery_choice(index, state, key)
+        picks = advancement.level_choices(index, state, key) or (
+            advancement.LevelChoices()
+        )
         offers.append(
             LevelOffer(
                 class_record_key=key,
@@ -404,9 +515,20 @@ def _offers(
                 rolled_by="server" if dice is DiceHandling.AI_ROLLS else "player",
                 refusal=advancement.gain_refusal(index, state, key)
                 or (None if die is not None else "This class states no Hit Point Die."),
+                weapon_mastery_count=mastery.count if mastery else None,
+                weapon_mastery_options=mastery.kinds if mastery else (),
+                subclass_options=picks.subclasses,
+                primal_knowledge_options=picks.primal_options,
+                primal_knowledge_exchanges=picks.exchanges,
+                primal_knowledge_fallback=picks.fallback,
+                primal_knowledge_specialize=picks.specialize,
             )
         )
     return tuple(offers)
+
+
+def _request_picks(request: DieRequest) -> advancement.LevelPicks:
+    return advancement.LevelPicks(**{k: getattr(request, k) for k in _PICKS})
 
 
 def _open_die_request(
@@ -425,7 +547,11 @@ def _open_die_request(
     ).scalar_one_or_none()
     if last is None or last.kind != "pending" or last.sheet_id != str(stored.sheet_id):
         return None
-    request = DieRequest(**last.payload, event_id=last.event_id)
+    payload = dict(last.payload)
+    payload["weapon_mastery"] = tuple(payload.get("weapon_mastery", ()))
+    payload["grants"] = tuple(payload.get("grants", ()))
+    payload["chain"] = tuple(payload.get("chain", ()))
+    request = DieRequest(**payload, event_id=last.event_id)
     if request.level != len(stored.state.level_history or ()) + 1:
         return None
     return request
@@ -520,8 +646,60 @@ def _repaired(
     return state.model_copy(update={"hit_points": hit_points}), held
 
 
+def _full_repair(
+    index: AuthorityIndex,
+    stored: Dnd5eCharacterState,
+    evidence: tuple[HitPointGain, ...] | None,
+    choose: tuple[str, ...] = (),
+    remove: tuple[str, ...] = (),
+    exchange: tuple[str, ...] | None = None,
+    specialization: SkillSpecialization | None = None,
+) -> tuple[Dnd5eCharacterState, bool, tuple[str, ...], tuple[str, ...]]:
+    """:func:`_repaired`, then the proficiencies and training the sheet's
+    sources determine, then the player's named picks, removals and Primal
+    Knowledge exchange (:func:`proficiency_legality.edited`): the state,
+    whether it is held, what changed, and the overlap warnings of the picks.
+
+    With no evidence offered and a maximum the sheet cannot establish yet
+    (no Hit Point evidence recorded), the Hit Points are left as stored and
+    only the grants are repaired; with no grant to repair either, the Hit
+    Point refusal stands. A held correction writes no field, so it takes no
+    grant change either; picks or removals sent with one are refused."""
+    unestablished: InvalidStateError | None = None
+    try:
+        state, held = _repaired(index, stored, evidence)
+    except InvalidStateError as exc:
+        if evidence is not None:
+            raise
+        state, held, unestablished = stored, False, exc
+    if held:
+        if choose or remove or exchange or specialization:
+            raise InvalidStateError(
+                (
+                    StateFailure(
+                        FailureCode.INCONSISTENT,
+                        "hit_points.maximum_reduction",
+                        "this correction goes to the GameMaster and changes no "
+                        "field; send proficiency changes once it is settled",
+                    ),
+                )
+            )
+        return state, held, (), ()
+    state, changes = proficiency_legality.repaired(index, state)
+    state, edits, warnings = proficiency_legality.edited(
+        index, state, choose, remove, exchange, specialization
+    )
+    if unestablished is not None and not changes + edits:
+        raise unestablished
+    return state, held, changes + edits, warnings
+
+
 def _proposal(
-    before: Dnd5eCharacterState, after: Dnd5eCharacterState, held: bool
+    before: Dnd5eCharacterState,
+    after: Dnd5eCharacterState,
+    held: bool,
+    grants: tuple[str, ...] = (),
+    warnings: tuple[str, ...] = (),
 ) -> RepairProposal:
     assert before.hit_points is not None and after.hit_points is not None
     return RepairProposal(
@@ -531,6 +709,8 @@ def _proposal(
         current_to=after.hit_points.current,
         maximum_reduction=after.hit_points.maximum_reduction or 0,
         held=held,
+        grants=grants,
+        warnings=warnings,
     )
 
 
@@ -793,12 +973,21 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     stored, index = _load(session, story_id, now=now)
     state = stored.state
     problems = sheet_legality.hit_point_failures(index, state)
+    grant_problems = proficiency_legality.grant_failures(index, state)
     waiting = _held_event(session, story_id, stored) is not None
     proposal = None
-    if problems and state.hit_point_gains is not None and not waiting:
+    if (
+        (problems and state.hit_point_gains is not None) or grant_problems
+    ) and not waiting:
         # Not established: ``problems`` says why already.
         with contextlib.suppress(InvalidStateError):
-            proposal = _proposal(state, *_repaired(index, state, None))
+            after, held, changes, _ = _full_repair(index, state, None)
+            assert after.hit_points is not None and state.hit_points is not None
+            if changes or after.hit_points != state.hit_points:
+                proposal = _proposal(state, after, held, changes)
+    # What is left to the player once the sources' own repair is made.
+    closed = waiting or (proposal is not None and proposal.held)
+    base = state if closed else proficiency_legality.repaired(index, state)[0]
     blockers = advancement_blockers(index, state, problems, waiting)
     table = advancement.thresholds(index)
     level = len(state.level_history or ())
@@ -807,6 +996,23 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         if table is None or state.experience_points is None
         else advancement.reached_level(table, state.experience_points)
     )
+    exchanges = () if closed else proficiency_legality.primal_exchanges(index, base)
+    specialize: tuple[SkillSpecialization, ...] | None = None
+    fallback_blocked = None
+    primal = next(
+        (
+            c
+            for c in (() if closed else proficiency_legality.open_choices(index, base))
+            if c.source == proficiency_legality.PRIMAL_KNOWLEDGE
+        ),
+        None,
+    )
+    if primal is not None and not primal.options and not exchanges:
+        unplaced = proficiency_legality.primal_unplaced(index, base)
+        if unplaced:
+            fallback_blocked = proficiency_legality.unplaced_refusal(unplaced)
+        else:
+            specialize = proficiency_legality.primal_fallback(index, base)
     return SheetReview(
         stored=stored,
         problems=problems,
@@ -823,6 +1029,22 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
             () if blockers else _offers(index, state, _dice_handling(session, story_id))
         ),
         die_request=_open_die_request(session, story_id, stored),
+        grant_problems=grant_problems,
+        # Nothing is offered while the GameMaster's ruling waits, or when the
+        # repair on offer is one (it writes no field, so takes no pick).
+        choices=() if closed else proficiency_legality.open_choices(index, base),
+        findings=() if closed else proficiency_legality.findings(index, base),
+        exchanges=exchanges,
+        specialize=specialize,
+        fallback_blocked=fallback_blocked,
+        overlaps=(
+            tuple(
+                proficiency_legality.overlap(pick, other)
+                for pick, other in proficiency_legality.report(index, state).overlaps
+            )
+            if proficiency_legality.stated(index, state)
+            else ()
+        ),
     )
 
 
@@ -1013,10 +1235,19 @@ def advance(
     dice: DiceService,
     now: str,
     roll: int | None = None,
+    weapon_mastery: tuple[str, ...] = (),
+    picks: advancement.LevelPicks = advancement.LevelPicks(),  # noqa: B008
 ) -> LevelGain:
     """Gain the next level in *class_record_key* (``character-creation.md``
     "Gaining a Level"), one level per confirmed request. With *confirm*
-    false nothing is written and nothing is rolled.
+    false nothing is written and nothing is rolled. A level whose offer has
+    a Weapon Mastery choice takes *weapon_mastery*, that many distinct kinds
+    it admits (:func:`advancement.mastery_refusal`), and one whose offer has
+    a subclass or Primal Knowledge choice takes *picks*, by the keys offered
+    (:func:`advancement.picks_refusal`; with every Barbarian skill held, the
+    Owner's exchange of an earlier choice's pick); both are recorded with the
+    level, and under ``player_rolls`` they are stored with the request and
+    its result gains the level with them. Nothing is chosen for the player.
 
     The Hit Points are the class's fixed value or its Hit Point Die, and
     no die result is ever replaced:
@@ -1042,10 +1273,10 @@ def advance(
     :func:`advancement_blockers` names; a key that is not a class, a new
     class whose prerequisite or entry grants are not met or recordable, or a
     class level not admitted (:func:`advancement.gain_refusal`); the fixed
-    value where the
-    rules state none; anything the open request excludes; a *roll* with no
-    open request, in a preview, or outside the die; or a level the 2b
-    validator would refuse.
+    value where the rules state none; a Weapon Mastery selection the level
+    does not take, or one other than the open request's; anything the open
+    request excludes; a *roll* with no open request, in a preview, or
+    outside the die; or a level the 2b validator would refuse.
     """
     stored, index = _load(session, story_id, now=now)
     if stored.revision != expected_revision:
@@ -1093,6 +1324,31 @@ def advance(
                 "A die result is accepted only on confirmation, for a roll "
                 "requested first."
             )
+        elif request is not None and weapon_mastery not in ((), request.weapon_mastery):
+            refusal = (
+                "The Weapon Mastery choice was made with the roll request and "
+                "cannot be changed now."
+            )
+        elif request is not None and picks not in (
+            advancement.LevelPicks(),
+            _request_picks(request),
+        ):
+            refusal = (
+                "The subclass and Primal Knowledge choices were made with the "
+                "roll request and cannot be changed now."
+            )
+        else:
+            if request is not None:
+                weapon_mastery = request.weapon_mastery
+                picks = _request_picks(request)
+            # Judged before any die and before a request is stored, and again
+            # at the result: a stored pick the sheet no longer offers refuses.
+            refusal = advancement.mastery_refusal(
+                advancement.mastery_choice(index, state, class_record_key),
+                weapon_mastery,
+            ) or advancement.picks_refusal(
+                advancement.level_choices(index, state, class_record_key), picks
+            )
     if refusal is not None or offer is None:
         raise InvalidStateError(
             (StateFailure(FailureCode.INCONSISTENT, "level_history", str(refusal)),)
@@ -1115,7 +1371,24 @@ def advance(
         maximum_from=state.hit_points.maximum,
         maximum_to=None,
         current_hp=state.hit_points.current,
+        weapon_mastery=weapon_mastery,
+        **{k: getattr(picks, k) for k in _PICKS},
     )
+    # The proficiencies the level records do not depend on its Hit Points:
+    # judged by the revision gate's grant half now, before any die or stored
+    # request (the whole gate runs again on the gained state).
+    granted_state, told = advancement.gained(
+        index, state, class_record_key, FIXED_GAIN, weapon_mastery, picks
+    )
+    failures = proficiency_legality.revision_failures(index, state, granted_state)
+    if failures:
+        raise InvalidStateError(failures)
+    preview = replace(preview, grants=told)
+    stored_picks = {
+        k: list(v) if isinstance(v, tuple) else v
+        for k in _PICKS
+        if (v := getattr(picks, k)) not in (None, (), False)
+    }
     if method == "rolled" and not confirm:
         return preview
     if rolled_by == "player" and roll is None:
@@ -1130,6 +1403,13 @@ def advance(
                     "class_level": offer.class_level,
                     "level": level,
                     "die": offer.die,
+                    **(
+                        {"weapon_mastery": list(weapon_mastery)}
+                        if weapon_mastery
+                        else {}
+                    ),
+                    **stored_picks,
+                    **({"grants": list(told)} if told else {}),
                 },
                 now=now,
                 log=RpgSheetAdvancementORM,
@@ -1152,7 +1432,9 @@ def advance(
         gain = HitPointGain(method="rolled", roll=dice.roll(f"1{offer.die}").chosen)
     else:
         gain = HitPointGain(method="fixed")
-    after = advancement.gained_state(index, state, class_record_key, gain)
+    after = advancement.gained_state(
+        index, state, class_record_key, gain, weapon_mastery, picks
+    )
     maximum, failures = sheet_legality.stated_maximum(index, after)
     if maximum is None:
         raise InvalidStateError(failures)
@@ -1176,6 +1458,21 @@ def advance(
     revise_character(
         session, stored.sheet_id, after, expected_revision=expected_revision, now=now
     )
+    # A first level in a new class records its multiclass grants, and any
+    # Weapon Mastery choice; a subclass is recorded on its class, and a
+    # Primal Knowledge skill (or an earlier choice's pick moved to it) in its
+    # field.
+    granted = [
+        k
+        for k in (
+            *proficiency_legality.GRANT_FIELDS,
+            "skill_specializations",
+            "choices",
+            "classes",
+        )
+        if getattr(state, k) != getattr(after, k)
+        and (k != "classes" or picks.subclass is not None)
+    ]
     _append(
         session,
         story_id,
@@ -1188,15 +1485,18 @@ def advance(
             "hit_point_gain": gain.model_dump(mode="json"),
             "rolled_by": rolled_by,
             "experience_points": state.experience_points,
+            **({"picks": stored_picks, "recorded": list(told)} if told else {}),
             "before": {
                 "hit_points": _hit_points_json(state),
                 "hit_point_dice": _dump(state.hit_point_dice),
                 "usage_counters": _dump(state.usage_counters),
+                **{k: _dump(getattr(state, k)) for k in granted},
             },
             "after": {
                 "hit_points": _hit_points_json(after),
                 "hit_point_dice": _dump(after.hit_point_dice),
                 "usage_counters": _dump(after.usage_counters),
+                **{k: _dump(getattr(after, k)) for k in granted},
             },
         },
         now=now,
@@ -1217,10 +1517,22 @@ def repair(
     expected_revision: int,
     confirm: bool,
     now: str,
+    choose: tuple[str, ...] = (),
+    remove: tuple[str, ...] = (),
+    exchange: tuple[str, ...] | None = None,
+    specialization: SkillSpecialization | None = None,
 ) -> RepairProposal:
     """Supply the evidence the sheet lacks and store the maximum its build
-    states. With *confirm* false nothing is written: the proposal is what
-    confirming the same request at the same revision would do.
+    states, put right the grants its sources determine, and make the
+    player's picks (*choose*), removals (*remove*) and Primal Knowledge
+    *exchange* (an offered chain's keys: the pick moved to Primal Knowledge,
+    each pick moved after it, then the new skill; :attr:`SheetReview.exchanges`
+    offers them) or *specialization* (a domain :attr:`SheetReview.specialize`
+    offered, or forgoing the choice), each named by a
+    :func:`proficiency_legality.grant_key` the review offered. With
+    *confirm* false nothing is written: the proposal is what confirming the
+    same request at the same revision would do. With no evidence and none
+    recorded, the Hit Points stay as stored and only grants change.
 
     Refused, with nothing written, when the revision the player reviewed is
     no longer current, when an unresolved roll or turn of the story is still
@@ -1254,13 +1566,17 @@ def repair(
                 ),
             )
         )
-    state, held = _repaired(index, stored.state, evidence)
+    state, held, changes, warnings = _full_repair(
+        index, stored.state, evidence, choose, remove, exchange, specialization
+    )
     assert state.hit_points is not None and stored.state.hit_points is not None
-    # A repair corrects the maximum or records its evidence; it is not a way
-    # to move current Hit Points alone.
+    # A repair corrects the maximum, records its evidence or puts right the
+    # proficiencies and training; it is not a way to move current Hit Points
+    # alone.
     if (
         state.hit_point_gains == stored.state.hit_point_gains
         and state.hit_points.maximum == stored.state.hit_points.maximum
+        and not changes
     ):
         raise InvalidStateError(
             (
@@ -1271,6 +1587,10 @@ def repair(
                 ),
             )
         )
+    if not held:
+        # The gate ``revise_character`` applies on confirmation, run on the
+        # preview too, so a preview never shows a change its confirmation refuses.
+        _judge_revision(index, stored.state, state)
     if confirm and held:
         _append(
             session,
@@ -1288,4 +1608,4 @@ def repair(
             expected_revision=expected_revision,
             now=now,
         )
-    return _proposal(stored.state, state, held)
+    return _proposal(stored.state, state, held, changes, warnings)

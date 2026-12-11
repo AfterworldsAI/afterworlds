@@ -99,6 +99,7 @@ from afterworlds.pipeline.rpg import (
     encounter_rewards,
     encounters,
     reactions,
+    specialty,
 )
 from afterworlds.pipeline.rpg.caller import (
     DETERMINE_REDUCTION_TOOL_NAME,
@@ -1723,6 +1724,19 @@ class RpgAdjudicationPassService:
         result = self._adjudicate(
             built_context, session_state, sheet, dice_service, **options
         )
+        if result.specialty_recall is not None:
+            # Code's words with the Sojourner's own sheet line (#231): nothing
+            # the GameMaster wrote reaches the Writer here. Beside any roll,
+            # whose own view is unchanged.
+            [known] = specialty.specialties(sheet)
+            result = result.model_copy(
+                update={
+                    "writer_views": (
+                        *result.writer_views,
+                        specialty.recall_view(known, result.specialty_recall),
+                    )
+                }
+            )
         award = result.experience_award
         # A share of 0 changes nothing the Sojourner owns: nothing to say.
         # An encounter's pool, helpers and defeats are never published
@@ -1899,9 +1913,18 @@ class RpgAdjudicationPassService:
                 RefusalKind.INVALID_SELECTION,
                 "Experience Points are awarded in a Turn that proposes no roll",
             )
+        # #231 Owner ruling: the specialty deepens what the character knows,
+        # beside a roll or not; it never touches one (each roll is checked and
+        # resolved below exactly as without it).
+        if output.specialty_recall is not None and not specialty.specialties(sheet):
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                "the character has no Primal Knowledge specialty to recall",
+            )
         usage = AdjudicationPassResult(
             proposals=(),
             writer_views=(),
+            specialty_recall=output.specialty_recall,
             experience_award=(
                 creature_award
                 if award is None or award.amount is None

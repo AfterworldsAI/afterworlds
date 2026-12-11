@@ -12,7 +12,15 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, SecretStr, StrictBool, StrictInt, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    SecretStr,
+    StrictBool,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 from afterworlds.api.errors import ApiErrorCode
 from afterworlds.entitlement.enums import HostedUnavailableReason, RuntimeAccessPath
@@ -662,6 +670,9 @@ class RpgCharacterCandidateDTO(BaseModel):
     sheet: list[RpgSheetRowDTO]
     unresolved: list[str]
     problems: list[str]
+    #: Shown before Accept and not blocking it: a choice that repeats a
+    #: proficiency another source gives, to keep or choose again.
+    notes: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -786,7 +797,121 @@ class RpgSheetRepairProposalDTO(BaseModel):
     #: and sends the correction to the GameMaster, who verifies the reduction
     #: in the story's next turn. ``current_to`` is then ``current_from``.
     held: bool = False
+    #: Proficiencies and training put right by the same repair: what the
+    #: sheet's own sources determine (a lost source restored, a missing fixed
+    #: grant added), and the player's named picks and removals.
+    grants: list[str] = Field(default_factory=list)
+    #: A pick another source already gives: legal, both kept, counted once.
+    #: Shown before confirming; the player may keep it or pick another.
+    warnings: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
+
+
+class RpgGrantOptionDTO(BaseModel):
+    """One legal pick. ``key`` names it in a repair request."""
+
+    model_config = {"extra": "forbid"}
+
+    key: str
+    label: str
+    #: Another source already gives this value (legal; counted once).
+    overlap: str | None = None
+    schema_version: Literal[1] = 1
+
+
+class RpgGrantChoiceDTO(BaseModel):
+    """A choice not fully made: its source, picks left, and legal picks."""
+
+    model_config = {"extra": "forbid"}
+
+    source: str
+    kind: str
+    remaining: int
+    options: list[RpgGrantOptionDTO]
+    schema_version: Literal[1] = 1
+
+
+class RpgGrantFindingDTO(BaseModel):
+    """A recorded grant no held source entitles. ``key`` names it in a
+    repair request's removals, when ``removable``."""
+
+    model_config = {"extra": "forbid"}
+
+    key: str
+    label: str
+    problem: str
+    #: What would establish it as held; the sheet records none of it.
+    evidence: str
+    removable: bool
+    schema_version: Literal[1] = 1
+
+
+class RpgGrantExchangeDTO(BaseModel):
+    """An earlier choice's skill pick (``key``) that may move in the Owner's
+    exchange when the character holds every skill Primal Knowledge offers:
+    to Primal Knowledge itself (``first``), or into the choice another
+    offered pick leaves (that pick's ``then`` lists it). The choice it
+    leaves (``choice``) then takes one of ``replacements`` (new skills) or
+    one of the picks keyed in ``then``; a chain changes each choice once."""
+
+    model_config = {"extra": "forbid"}
+
+    key: str
+    label: str
+    choice: str
+    first: bool
+    then: list[str]
+    replacements: list[RpgGrantOptionDTO]
+    schema_version: Literal[1] = 1
+
+
+class RpgExchangeRequestDTO(BaseModel):
+    """One offered chain, by the keys offered: the pick moved to Primal
+    Knowledge (``relinquish``), each pick moved into the choice the one
+    before it leaves (``chain``, in order; empty for a single move), and the
+    new skill the last one's choice takes (``replacement``)."""
+
+    model_config = {"extra": "forbid"}
+
+    relinquish: str = Field(min_length=1, max_length=2000)
+    chain: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(
+        default_factory=list, max_length=20
+    )
+    replacement: str = Field(min_length=1, max_length=2000)
+    schema_version: Literal[1] = 1
+
+
+class RpgSpecializationOptionDTO(BaseModel):
+    """A narrower domain offered for Primal Knowledge (Owner ruling C): sent
+    back, as offered, as a request's ``specialization``."""
+
+    model_config = {"extra": "forbid"}
+
+    skill: str
+    domain: str
+    schema_version: Literal[1] = 1
+
+
+class RpgSpecializationRequestDTO(BaseModel):
+    """Primal Knowledge with no new skill and no exchange (Owner ruling C):
+    one offered ``skill`` and ``domain``, or ``forgo``. It changes no number:
+    the GameMaster grants its deeper knowledge in play."""
+
+    model_config = {"extra": "forbid"}
+
+    skill: str | None = Field(default=None, min_length=1, max_length=40)
+    domain: str | None = Field(default=None, min_length=1, max_length=60)
+    forgo: StrictBool = False
+    schema_version: Literal[1] = 1
+
+    @model_validator(mode="after")
+    def one_answer(self) -> RpgSpecializationRequestDTO:
+        # Never read an incomplete or mixed answer as forgoing.
+        if self.forgo != (self.skill is None and self.domain is None) or (
+            (self.skill is None) != (self.domain is None)
+        ):
+            raise ValueError("send an offered skill and domain, or forgo alone")
+        return self
 
 
 class RpgLevelOfferDTO(BaseModel):
@@ -804,6 +929,23 @@ class RpgLevelOfferDTO(BaseModel):
     #: against a stored request (``player_rolls``).
     rolled_by: Literal["server", "player"]
     refusal: str | None = None
+    #: The level's Weapon Mastery: how many distinct kinds of weapon to choose
+    #: (null: none) from these record keys, sent with the request.
+    weapon_mastery_count: int | None = None
+    weapon_mastery_options: list[str] = Field(default_factory=list)
+    #: The level's subclass choice (record keys), sent as ``subclass``.
+    subclass_options: list[str] = Field(default_factory=list)
+    #: Primal Knowledge's skills the character lacks, one sent as
+    #: ``primal_knowledge``; with none, the exchanges offered instead (one
+    #: sent as ``exchange``).
+    primal_knowledge_options: list[RpgGrantOptionDTO] = Field(default_factory=list)
+    primal_knowledge_exchanges: list[RpgGrantExchangeDTO] = Field(default_factory=list)
+    #: With neither: one of these narrower domains, or forgoing the choice,
+    #: sent as ``specialization``.
+    primal_knowledge_fallback: bool = False
+    primal_knowledge_specialize: list[RpgSpecializationOptionDTO] = Field(
+        default_factory=list
+    )
     schema_version: Literal[1] = 1
 
 
@@ -820,6 +962,19 @@ class RpgDieRequestDTO(BaseModel):
     #: The stored request's own id: a later request for the same class, level
     #: and die has another.
     event_id: str
+    #: The Weapon Mastery kinds chosen with the request.
+    weapon_mastery: list[str] = Field(default_factory=list)
+    #: The subclass and Primal Knowledge picks made with the request.
+    subclass: str | None = None
+    primal_knowledge: str | None = None
+    relinquish: str | None = None
+    replacement: str | None = None
+    chain: list[str] = Field(default_factory=list)
+    specialize: str | None = None
+    domain: str | None = None
+    forgo: bool = False
+    #: What those picks record, in words.
+    grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -839,6 +994,19 @@ class RpgLevelGainDTO(BaseModel):
     #: Null in a preview of a roll: it depends on the die.
     maximum_to: int | None
     current_hp: int
+    #: The Weapon Mastery kinds chosen with the level, if it takes any.
+    weapon_mastery: list[str] = Field(default_factory=list)
+    #: The subclass and Primal Knowledge picks as sent, and what they record:
+    #: each skill chosen or moved, with its source.
+    subclass: str | None = None
+    primal_knowledge: str | None = None
+    relinquish: str | None = None
+    replacement: str | None = None
+    chain: list[str] = Field(default_factory=list)
+    specialize: str | None = None
+    domain: str | None = None
+    forgo: bool = False
+    grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -854,6 +1022,27 @@ class RpgSheetViewDTO(BaseModel):
     current_hp: int | None
     #: Empty when the stored maximum is the one the build states.
     problems: list[RpgSheetProblemDTO]
+    #: Empty when the recorded proficiencies and training are the ones the
+    #: character's sources state. They do not block a level.
+    grant_problems: list[RpgSheetProblemDTO] = Field(default_factory=list)
+    #: Choices still to make, with their legal picks.
+    grant_choices: list[RpgGrantChoiceDTO] = Field(default_factory=list)
+    #: Recorded grants no held source entitles, and what would establish each.
+    grant_findings: list[RpgGrantFindingDTO] = Field(default_factory=list)
+    #: Recorded picks another source also gives: legal, counted once.
+    grant_overlaps: list[str] = Field(default_factory=list)
+    #: Primal Knowledge is open and every skill it offers is held: the
+    #: earlier choices' picks that may move to it, each with the new skills
+    #: that choice may then take (a repair request's ``exchange``).
+    grant_exchanges: list[RpgGrantExchangeDTO] = Field(default_factory=list)
+    #: With no exchange either (Owner ruling C): the narrower domains offered,
+    #: forgoing offered beside them (a repair request's ``specialization``);
+    #: null when not offered. ``grant_fallback_blocked``: why the sheet's
+    #: evidence must be completed first.
+    grant_specialize: list[RpgSpecializationOptionDTO] | None = None
+    grant_fallback_blocked: str | None = None
+    #: Each recorded specialization or forgone choice, in words.
+    grant_specializations: list[str] = Field(default_factory=list)
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a
@@ -892,8 +1081,10 @@ class RpgHitPointEvidenceDTO(BaseModel):
 
 class RpgSheetRepairRequest(BaseModel):
     """Evidence for the levels that record none (one entry per level, in
-    order), against the reviewed revision. Nothing else is accepted: the
-    maximum is computed by the server. ``confirm`` false previews."""
+    order), and the picks and removals the player names by the keys the
+    view offered, against the reviewed revision. The maximum is computed by
+    the server; a key it did not offer is refused. ``confirm`` false
+    previews."""
 
     model_config = {"extra": "forbid"}
 
@@ -901,6 +1092,12 @@ class RpgSheetRepairRequest(BaseModel):
     hit_point_evidence: list[RpgHitPointEvidenceDTO] | None = Field(
         default=None, max_length=20
     )
+    choose: list[str] = Field(default_factory=list, max_length=40)
+    remove: list[str] = Field(default_factory=list, max_length=40)
+    #: An exchange the view offered (``grant_exchanges``).
+    exchange: RpgExchangeRequestDTO | None = None
+    #: A specialization or forgoing (``grant_specialize``).
+    specialization: RpgSpecializationRequestDTO | None = None
     confirm: StrictBool
     schema_version: Literal[1] = 1
 
@@ -921,6 +1118,17 @@ class RpgSheetAdvanceRequest(BaseModel):
     method: Literal["fixed", "rolled"]
     confirm: StrictBool
     roll: StrictInt | None = None
+    #: The Weapon Mastery kinds (record keys) the offer asks for, if any.
+    weapon_mastery: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        default_factory=list, max_length=10
+    )
+    #: The subclass (record key) and Primal Knowledge skill (option key) the
+    #: offer asks for, if any; or, when it offers exchanges, one of them.
+    subclass: str | None = Field(default=None, min_length=1, max_length=200)
+    primal_knowledge: str | None = Field(default=None, min_length=1, max_length=2000)
+    exchange: RpgExchangeRequestDTO | None = None
+    #: With neither offered: a specialization or forgoing the choice.
+    specialization: RpgSpecializationRequestDTO | None = None
     schema_version: Literal[1] = 1
 
 

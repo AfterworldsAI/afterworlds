@@ -29,6 +29,17 @@ export type RpgSheetEvidence = Omit<
   components["schemas"]["RpgHitPointEvidenceDTO"],
   "schema_version"
 >;
+// The Owner's Primal Knowledge exchange: the earlier choice's skill pick moved
+// to it, any picks moved after it (chain), and the last choice's new skill.
+export type RpgExchange = Omit<
+  components["schemas"]["RpgExchangeRequestDTO"],
+  "schema_version"
+>;
+// Owner ruling C: one of the narrower domains offered, or forgoing.
+export type RpgSpecialization = Omit<
+  components["schemas"]["RpgSpecializationRequestDTO"],
+  "schema_version"
+>;
 export type VisibleState =
   | components["schemas"]["RpgVisibleState"]
   | components["schemas"]["BranchingVisibleState"]
@@ -299,8 +310,9 @@ export const api = {
       }),
     }),
 
-  // CRD Issue 15d. The repair sends evidence only, against the reviewed
-  // revision; the server computes the maximum. `confirm: false` previews.
+  // CRD Issue 15d. The repair sends evidence, and the picks and removals the
+  // view offered (by key), against the reviewed revision; the server
+  // computes the maximum. `confirm: false` previews.
   getRpgSheet: (storyId: string) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet`),
 
@@ -309,6 +321,12 @@ export const api = {
     body: {
       expected_sheet_revision: number;
       hit_point_evidence: RpgSheetEvidence[] | null;
+      choose?: string[];
+      remove?: string[];
+      // An exchange the view offered (grant_exchanges), by its keys.
+      exchange?: RpgExchange;
+      // A domain or forgoing (grant_specialize).
+      specialization?: RpgSpecialization;
       confirm: boolean;
     },
   ) =>
@@ -328,6 +346,15 @@ export const api = {
       method: "fixed" | "rolled";
       confirm: boolean;
       roll?: number;
+      // The kinds of weapon an offer's Weapon Mastery asks for.
+      weapon_mastery?: string[];
+      // The subclass and Primal Knowledge skill an offer asks for; or, when
+      // it offers exchanges instead, one of them.
+      subclass?: string;
+      primal_knowledge?: string;
+      exchange?: RpgExchange;
+      // With neither offered (primal_knowledge_fallback): a domain or forgoing.
+      specialization?: RpgSpecialization;
     },
   ) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/advance`, {

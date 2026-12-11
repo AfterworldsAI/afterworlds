@@ -31,17 +31,278 @@ type Draft = { method: "" | "fixed" | "rolled"; roll: string };
 type Review = {
   revision: number;
   evidence: RpgSheetEvidence[] | null;
+  // Picks and removals by the keys the view offered; the server refuses any
+  // other. A choice is sent whole (all its remaining picks) or not at all.
+  choose: string[];
+  remove: string[];
+  exchange: LevelPick;
   proposal: NonNullable<RpgSheetView["proposal"]>;
 };
 type Method = "fixed" | "rolled";
 type RolledBy = "server" | "player";
+// A level's subclass and Primal Knowledge picks, by the keys its offer gave.
+// When Primal Knowledge offers no new skill, the Owner's exchange: an earlier
+// choice's skill moved to it (relinquish), any skills moved in turn into the
+// choice the one before left (chain), and a new skill for the last choice
+// that changes (replacement).
+// With no exchange either (Owner ruling C), one of the narrower domains
+// offered (specialize: its skill, domain), or forgoing the choice.
+type LevelPick = {
+  subclass?: string;
+  primal_knowledge?: string;
+  relinquish?: string;
+  chain?: string[];
+  replacement?: string;
+  specialize?: string;
+  domain?: string;
+  forgo?: boolean;
+};
 type GainReview = {
   revision: number;
   class_record_key: string;
   method: Method;
   rolledBy: RolledBy;
+  weaponMastery: string[];
+  picks: LevelPick;
   gain: NonNullable<RpgSheetView["level_gain"]>;
 };
+
+type Exchange = NonNullable<RpgSheetView["grant_exchanges"]>[number];
+
+// Whether a chain that has changed the choices in `changed` can still end in a
+// new skill through `node` (each choice changes once): the picker offers no
+// step that cannot.
+function completes(
+  byKey: Map<string, Exchange>,
+  node: Exchange,
+  changed: Set<string>,
+): boolean {
+  if (node.replacements.length > 0) return true;
+  const next = new Set([...changed, node.choice]);
+  return node.then.some((k) => {
+    const n = byKey.get(k);
+    return n !== undefined && !next.has(n.choice) && completes(byKey, n, next);
+  });
+}
+
+// The picks of the chain chosen so far, by the keys offered, first one first.
+function chainPath(exchanges: Exchange[], p: LevelPick): Exchange[] {
+  const byKey = new Map(exchanges.map((e) => [e.key, e]));
+  const path: Exchange[] = [];
+  for (const k of [p.relinquish, ...(p.chain ?? [])]) {
+    const n = k === undefined ? undefined : byKey.get(k);
+    const before = path[path.length - 1];
+    if (
+      n === undefined ||
+      (before === undefined ? !n.first : !before.then.includes(n.key)) ||
+      path.some((m) => m.choice === n.choice)
+    )
+      return [];
+    path.push(n);
+  }
+  return path;
+}
+
+// Whether `p` names a chain the exchanges offer whole, ending in a new skill.
+function offeredChain(exchanges: Exchange[], p: LevelPick): boolean {
+  const path = chainPath(exchanges, p);
+  const last = path[path.length - 1];
+  return (
+    last !== undefined && last.replacements.some((r) => r.key === p.replacement)
+  );
+}
+
+// The Owner's exchange: which earlier choice's skill moves to Primal Knowledge,
+// then, for the choice it leaves, a new skill or (a linked exchange) a skill
+// another earlier choice gave, whose choice is then asked the same, until a
+// new skill ends the chain. Each label names its source, so the player sees
+// every choice that changes; the review lists every move before confirming.
+function ExchangePicker({
+  name,
+  exchanges,
+  value,
+  onChange,
+}: {
+  name: string;
+  exchanges: Exchange[];
+  value: LevelPick;
+  onChange: (next: LevelPick) => void;
+}) {
+  const byKey = new Map(exchanges.map((e) => [e.key, e]));
+  const path = chainPath(exchanges, value);
+  return (
+    <fieldset>
+      <legend>
+        This character already has every skill Primal Knowledge offers. Choose a
+        skill an earlier choice gave to move to Primal Knowledge
+      </legend>
+      {exchanges
+        .filter((e) => e.first)
+        .map((e) => (
+          <label key={e.key}>
+            <input
+              type="radio"
+              name={`${name}-relinquish`}
+              checked={value.relinquish === e.key}
+              onChange={() =>
+                onChange({
+                  ...value,
+                  relinquish: e.key,
+                  chain: undefined,
+                  replacement: undefined,
+                })
+              }
+            />
+            {e.label}
+          </label>
+        ))}
+      {path.map((node, i) => {
+        const changed = new Set(path.slice(0, i + 1).map((n) => n.choice));
+        const onward = node.then
+          .map((k) => byKey.get(k))
+          .filter(
+            (n): n is Exchange =>
+              n !== undefined &&
+              !changed.has(n.choice) &&
+              completes(byKey, n, changed),
+          );
+        const before = (value.chain ?? []).slice(0, i);
+        const last = i === path.length - 1;
+        return (
+          <fieldset key={node.key}>
+            <legend>Then choose a new skill in place of {node.label}</legend>
+            {node.replacements.map((r) => (
+              <label key={r.key}>
+                <input
+                  type="radio"
+                  name={`${name}-step-${i}`}
+                  checked={last && value.replacement === r.key}
+                  onChange={() =>
+                    onChange({ ...value, chain: before, replacement: r.key })
+                  }
+                />
+                {r.label}
+              </label>
+            ))}
+            {onward.length > 0 && (
+              <p>Or move another choice&apos;s skill into {node.choice}:</p>
+            )}
+            {onward.map((n) => (
+              <label key={n.key}>
+                <input
+                  type="radio"
+                  name={`${name}-step-${i}`}
+                  checked={value.chain?.[i] === n.key}
+                  onChange={() =>
+                    onChange({
+                      ...value,
+                      chain: [...before, n.key],
+                      replacement: undefined,
+                    })
+                  }
+                />
+                Move {n.label}
+              </label>
+            ))}
+          </fieldset>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+type Domain = NonNullable<RpgSheetView["grant_specialize"]>[number];
+
+// Whether `p` answers the fallback with what was offered: forgone, or one of
+// the offered domains.
+function offeredFallback(domains: Domain[], p: LevelPick): boolean {
+  return (
+    !!p.forgo ||
+    domains.some((d) => d.skill === p.specialize && d.domain === p.domain)
+  );
+}
+
+// Primal Knowledge with no new skill and no exchange (Owner ruling C): one of
+// the narrower domains offered, or forgoing the choice. The GameMaster grants
+// its deeper knowledge in play; no number on the sheet changes.
+function FallbackPicker({
+  name,
+  domains,
+  value,
+  onChange,
+}: {
+  name: string;
+  domains: Domain[];
+  value: LevelPick;
+  onChange: (next: LevelPick) => void;
+}) {
+  const answer = (next: LevelPick) =>
+    onChange({
+      ...value,
+      specialize: undefined,
+      domain: undefined,
+      forgo: undefined,
+      ...next,
+    });
+  return (
+    <fieldset>
+      <legend>
+        Primal Knowledge has no new skill to give this character. Choose a
+        narrower specialty within a skill you already know, or forgo the choice.
+        The GameMaster grants deeper knowledge of a specialty in play; checks
+        use the usual skill modifier
+      </legend>
+      {domains.map((d) => (
+        <label key={`${d.skill}/${d.domain}`}>
+          <input
+            type="radio"
+            name={`${name}-specialize`}
+            checked={value.specialize === d.skill && value.domain === d.domain}
+            onChange={() => answer({ specialize: d.skill, domain: d.domain })}
+          />
+          {d.domain} ({className(d.skill)})
+        </label>
+      ))}
+      <label>
+        <input
+          type="radio"
+          name={`${name}-specialize`}
+          checked={!!value.forgo}
+          onChange={() => answer({ forgo: true })}
+        />
+        Forgo this choice
+      </label>
+    </fieldset>
+  );
+}
+
+function pickFields(p: LevelPick) {
+  const chain = p.chain ?? [];
+  return {
+    ...(p.subclass ? { subclass: p.subclass } : {}),
+    ...(p.primal_knowledge ? { primal_knowledge: p.primal_knowledge } : {}),
+    ...(p.relinquish && p.replacement
+      ? {
+          exchange: {
+            relinquish: p.relinquish,
+            ...(chain.length > 0 ? { chain } : {}),
+            replacement: p.replacement,
+          },
+        }
+      : {}),
+    ...(p.forgo
+      ? { specialization: { forgo: true } }
+      : p.specialize && p.domain
+        ? {
+            specialization: {
+              skill: p.specialize,
+              domain: p.domain,
+              forgo: false,
+            },
+          }
+        : {}),
+  };
+}
 
 function className(recordKey: string): string {
   const name = recordKey.split(".").pop() ?? recordKey;
@@ -76,8 +337,15 @@ export default function RpgSheetPanel({
 }) {
   const [view, setView] = useState<RpgSheetView | null>(null);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [picked, setPicked] = useState<string[]>([]);
+  const [removing, setRemoving] = useState<string[]>([]);
   const [review, setReview] = useState<Review | null>(null);
   const [methods, setMethods] = useState<Record<string, Method>>({});
+  // The Weapon Mastery kinds picked per offer, sent with its review.
+  const [masteries, setMasteries] = useState<Record<string, string[]>>({});
+  const [levelPicks, setLevelPicks] = useState<Record<string, LevelPick>>({});
+  // The exchange picked in the repair form (grant_exchanges), by its keys.
+  const [exchange, setExchange] = useState<LevelPick>({});
   const [gainReview, setGainReview] = useState<GainReview | null>(null);
   const [dieResult, setDieResult] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -176,7 +444,61 @@ export default function RpgSheetPanel({
     );
   });
 
-  async function preview() {
+  const choices = view.grant_choices ?? [];
+  const findings = view.grant_findings ?? [];
+  // Each choice is taken whole or not at all (the server refuses a part).
+  const picksWhole = choices.every((c) => {
+    const n = c.options.filter((o) => picked.includes(o.key)).length;
+    return n === 0 || n === c.remaining;
+  });
+  const exchanges = view.grant_exchanges ?? [];
+  const specialize = view.grant_specialize ?? null;
+  // Only an exchange the current view still offers, picked whole; or, when
+  // it offers the fallback, an offered domain or forgoing. Never both.
+  const offeredExchange: LevelPick = offeredChain(exchanges, exchange)
+    ? {
+        relinquish: exchange.relinquish,
+        chain: exchange.chain,
+        replacement: exchange.replacement,
+      }
+    : specialize !== null && offeredFallback(specialize, exchange)
+      ? exchange.forgo
+        ? { forgo: true }
+        : { specialize: exchange.specialize, domain: exchange.domain }
+      : {};
+  const grantEdits =
+    picked.length > 0 ||
+    removing.length > 0 ||
+    offeredExchange.relinquish !== undefined ||
+    !!offeredExchange.forgo ||
+    offeredExchange.domain !== undefined;
+  const grantRepair = (view.proposal?.grants ?? []).length > 0;
+  const grantForm =
+    choices.length > 0 ||
+    findings.length > 0 ||
+    exchanges.length > 0 ||
+    specialize !== null ||
+    grantRepair;
+
+  function toggle(list: string[], key: string, on: boolean): string[] {
+    return on ? [...list, key] : list.filter((k) => k !== key);
+  }
+
+  // Picks, removals and an exchange are sent only when there are some.
+  function edits(choose: string[], remove: string[], swap: LevelPick) {
+    return {
+      ...(choose.length > 0 ? { choose } : {}),
+      ...(remove.length > 0 ? { remove } : {}),
+      ...pickFields(swap),
+    };
+  }
+
+  async function preview(
+    sent: RpgSheetEvidence[] | null,
+    choose: string[] = [],
+    remove: string[] = [],
+    swap: LevelPick = {},
+  ) {
     if (view === null || busy) return;
     setBusy(true);
     setError(null);
@@ -184,14 +506,18 @@ export default function RpgSheetPanel({
     try {
       const next = await api.repairRpgSheet(storyId, {
         expected_sheet_revision: view.sheet_revision,
-        hit_point_evidence: evidence,
+        hit_point_evidence: sent,
+        ...edits(choose, remove, swap),
         confirm: false,
       });
       setView(next);
       if (next.proposal) {
         setReview({
           revision: next.sheet_revision,
-          evidence,
+          evidence: sent,
+          choose,
+          remove,
+          exchange: swap,
           proposal: next.proposal,
         });
       }
@@ -210,11 +536,16 @@ export default function RpgSheetPanel({
       const next = await api.repairRpgSheet(storyId, {
         expected_sheet_revision: review.revision,
         hit_point_evidence: review.evidence,
+        ...edits(review.choose, review.remove, review.exchange),
         confirm: true,
       });
       setReview(null);
       setDrafts({});
-      setView(next);
+      setPicked([]);
+      setRemoving([]);
+      setExchange({});
+      // The response's proposal is the one just applied, not one to offer.
+      setView({ ...next, proposal: null });
       if (next.correction_held) {
         // Nothing on the sheet moved: the GameMaster settles it in a turn.
         setNotice("Sent to the GameMaster. Nothing on the sheet has changed.");
@@ -235,6 +566,8 @@ export default function RpgSheetPanel({
     classKey: string,
     method: Method,
     rolledBy: RolledBy,
+    weaponMastery: string[],
+    picks: LevelPick,
   ) {
     if (view === null || busy) return;
     setBusy(true);
@@ -246,6 +579,8 @@ export default function RpgSheetPanel({
         class_record_key: classKey,
         method,
         confirm: false,
+        ...(weaponMastery.length ? { weapon_mastery: weaponMastery } : {}),
+        ...pickFields(picks),
       });
       setView(next);
       if (next.level_gain) {
@@ -254,6 +589,8 @@ export default function RpgSheetPanel({
           class_record_key: classKey,
           method,
           rolledBy,
+          weaponMastery,
+          picks,
           gain: next.level_gain,
         });
       }
@@ -274,9 +611,15 @@ export default function RpgSheetPanel({
         class_record_key: gainReview.class_record_key,
         method: gainReview.method,
         confirm: true,
+        ...(gainReview.weaponMastery.length
+          ? { weapon_mastery: gainReview.weaponMastery }
+          : {}),
+        ...pickFields(gainReview.picks),
       });
       setGainReview(null);
       setMethods({});
+      setMasteries({});
+      setLevelPicks({});
       setView(next);
       if (next.die_request) {
         // player_rolls: the request is stored; the level waits for the die.
@@ -386,7 +729,17 @@ export default function RpgSheetPanel({
             {request.class_level}. Your {request.die} roll is requested; the Hit
             Point maximum rises by it, plus your Constitution modifier (at least
             1).
+            {request.weapon_mastery?.length
+              ? ` Weapon Mastery: ${request.weapon_mastery.map(className).join(", ")}.`
+              : ""}
           </p>
+          {(request.grants ?? []).length > 0 && (
+            <ul>
+              {(request.grants ?? []).map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+          )}
           <button
             type="button"
             disabled={locked}
@@ -437,7 +790,16 @@ export default function RpgSheetPanel({
                   gainReview.gain.maximum_to,
                 )}{" "}
             Current Hit Points stay {gainReview.gain.current_hp}.
+            {gainReview.weaponMastery.length > 0 &&
+              ` Weapon Mastery: ${gainReview.weaponMastery.map(className).join(", ")}.`}
           </p>
+          {(gainReview.gain.grants ?? []).length > 0 && (
+            <ul>
+              {(gainReview.gain.grants ?? []).map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+          )}
           <p>
             {gainReview.rolledBy === "player" && gainReview.method === "rolled"
               ? "Once confirmed, the roll is requested and the method cannot be changed."
@@ -477,6 +839,30 @@ export default function RpgSheetPanel({
               (offer.fixed_allowed ? "fixed" : "rolled");
             const pick = (next: Method) =>
               setMethods((m) => ({ ...m, [offer.class_record_key]: next }));
+            const wanted = offer.weapon_mastery_count ?? 0;
+            const chosen = masteries[offer.class_record_key] ?? [];
+            const toggle = (kind: string) =>
+              setMasteries((m) => ({
+                ...m,
+                [offer.class_record_key]: chosen.includes(kind)
+                  ? chosen.filter((k) => k !== kind)
+                  : [...chosen, kind],
+              }));
+            const subclasses = offer.subclass_options ?? [];
+            const primal = offer.primal_knowledge_options ?? [];
+            const offeredExchanges = offer.primal_knowledge_exchanges ?? [];
+            const fallback = !!offer.primal_knowledge_fallback;
+            const domains = offer.primal_knowledge_specialize ?? [];
+            const levelPick = levelPicks[offer.class_record_key] ?? {};
+            const setPick = (next: LevelPick) =>
+              setLevelPicks((p) => ({ ...p, [offer.class_record_key]: next }));
+            // Every choice this level asks for is made before it is reviewed.
+            const picksMade =
+              (subclasses.length === 0 || !!levelPick.subclass) &&
+              (primal.length === 0 || !!levelPick.primal_knowledge) &&
+              (offeredExchanges.length === 0 ||
+                offeredChain(offeredExchanges, levelPick)) &&
+              (!fallback || offeredFallback(domains, levelPick));
             return (
               <fieldset key={offer.class_record_key} disabled={locked}>
                 <legend>{label}</legend>
@@ -501,13 +887,91 @@ export default function RpgSheetPanel({
                   Roll {offer.die}
                   {offer.rolled_by === "player" && " yourself"}
                 </label>
+                {wanted > 0 && (
+                  <fieldset>
+                    <legend>
+                      Weapon Mastery: choose {wanted} kinds of weapon
+                    </legend>
+                    {(offer.weapon_mastery_options ?? []).map((kind) => (
+                      <label key={kind}>
+                        <input
+                          type="checkbox"
+                          checked={chosen.includes(kind)}
+                          disabled={
+                            !chosen.includes(kind) && chosen.length >= wanted
+                          }
+                          onChange={() => toggle(kind)}
+                        />
+                        {className(kind)}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                {subclasses.length > 0 && (
+                  <fieldset>
+                    <legend>Choose a subclass</legend>
+                    {subclasses.map((key) => (
+                      <label key={key}>
+                        <input
+                          type="radio"
+                          name={`subclass-${offer.class_record_key}`}
+                          checked={levelPick.subclass === key}
+                          onChange={() =>
+                            setPick({ ...levelPick, subclass: key })
+                          }
+                        />
+                        {className(key)}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                {primal.length > 0 && (
+                  <fieldset>
+                    <legend>
+                      Primal Knowledge: choose a skill you are not yet
+                      proficient in
+                    </legend>
+                    {primal.map((o) => (
+                      <label key={o.key}>
+                        <input
+                          type="radio"
+                          name={`primal-${offer.class_record_key}`}
+                          checked={levelPick.primal_knowledge === o.key}
+                          onChange={() =>
+                            setPick({ ...levelPick, primal_knowledge: o.key })
+                          }
+                        />
+                        {o.label}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                {offeredExchanges.length > 0 && (
+                  <ExchangePicker
+                    name={`level-${offer.class_record_key}`}
+                    exchanges={offeredExchanges}
+                    value={levelPick}
+                    onChange={setPick}
+                  />
+                )}
+                {fallback && (
+                  <FallbackPicker
+                    name={`level-${offer.class_record_key}`}
+                    domains={domains}
+                    value={levelPick}
+                    onChange={setPick}
+                  />
+                )}
                 <button
                   type="button"
+                  disabled={chosen.length !== wanted || !picksMade}
                   onClick={() =>
                     void previewLevel(
                       offer.class_record_key,
                       method,
                       offer.rolled_by,
+                      chosen,
+                      levelPick,
                     )
                   }
                 >
@@ -540,6 +1004,161 @@ export default function RpgSheetPanel({
             <li key={`${problem.path}:${problem.detail}`}>{problem.detail}</li>
           ))}
         </ul>
+      )}
+
+      {((view.grant_problems ?? []).length > 0 ||
+        (view.grant_overlaps ?? []).length > 0) && (
+        <>
+          <h4>Proficiencies and training</h4>
+          <ul>
+            {(view.grant_problems ?? []).map((problem) => (
+              <li key={`${problem.path}:${problem.detail}`}>
+                {problem.detail}
+              </li>
+            ))}
+          </ul>
+          {(view.grant_overlaps ?? []).length > 0 && (
+            <ul className="rpg-sheet-overlaps">
+              {(view.grant_overlaps ?? []).map((o) => (
+                <li key={o}>{o}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {(view.grant_specializations ?? []).length > 0 && (
+        <ul className="rpg-sheet-specializations">
+          {(view.grant_specializations ?? []).map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      )}
+
+      {!review && grantForm && (
+        <form
+          className="rpg-sheet-grants"
+          onSubmit={(e) => {
+            e.preventDefault();
+            // Only keys the current view still offers: a re-read may drop some.
+            const offered = new Set([
+              ...choices.flatMap((c) => c.options.map((o) => o.key)),
+              ...findings.filter((f) => f.removable).map((f) => f.key),
+            ]);
+            void preview(
+              null,
+              picked.filter((k) => offered.has(k)),
+              removing.filter((k) => offered.has(k)),
+              offeredExchange,
+            );
+          }}
+        >
+          {choices.map((choice) => {
+            const chosen = choice.options.filter((o) =>
+              picked.includes(o.key),
+            ).length;
+            return (
+              <fieldset
+                key={`${choice.source}:${choice.kind}`}
+                disabled={locked}
+              >
+                <legend>
+                  {choice.source}: choose {choice.remaining} {choice.kind}{" "}
+                  proficiency
+                </legend>
+                {choice.options.map((option) => {
+                  const on = picked.includes(option.key);
+                  return (
+                    <label key={option.key}>
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        disabled={!on && chosen >= choice.remaining}
+                        onChange={(e) =>
+                          setPicked((p) =>
+                            toggle(p, option.key, e.target.checked),
+                          )
+                        }
+                      />
+                      {option.label}
+                      {option.overlap && (
+                        <span className="rpg-sheet-warning">
+                          {" "}
+                          (already given by another source: it counts once)
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </fieldset>
+            );
+          })}
+          {findings.map((finding) => (
+            <fieldset key={finding.key} disabled={locked}>
+              <legend>{finding.label}</legend>
+              <p>{finding.problem}</p>
+              <p>Evidence needed: {finding.evidence}.</p>
+              {finding.removable ? (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={removing.includes(finding.key)}
+                    onChange={(e) =>
+                      setRemoving((r) =>
+                        toggle(r, finding.key, e.target.checked),
+                      )
+                    }
+                  />
+                  Remove this grant from the sheet
+                </label>
+              ) : (
+                <p>It stays on the sheet.</p>
+              )}
+            </fieldset>
+          ))}
+          {exchanges.length > 0 && (
+            <fieldset disabled={locked}>
+              <ExchangePicker
+                name="repair"
+                exchanges={exchanges}
+                value={exchange}
+                onChange={setExchange}
+              />
+            </fieldset>
+          )}
+          {specialize !== null && (
+            <fieldset disabled={locked}>
+              <FallbackPicker
+                name="repair"
+                domains={specialize}
+                value={exchange}
+                onChange={setExchange}
+              />
+            </fieldset>
+          )}
+          {view.grant_fallback_blocked && <p>{view.grant_fallback_blocked}</p>}
+          {!picksWhole && (
+            <p>Make every pick a choice offers, or none of them.</p>
+          )}
+          {exchange.relinquish && !offeredExchange.relinquish && (
+            <p>
+              Finish the exchange: choose a new skill for the last choice that
+              changes.
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={
+              locked ||
+              !picksWhole ||
+              (exchange.relinquish !== undefined &&
+                offeredExchange.relinquish === undefined) ||
+              !(grantEdits || grantRepair)
+            }
+          >
+            Review proficiency changes
+          </button>
+        </form>
       )}
 
       {view.correction_held && (
@@ -602,8 +1221,34 @@ export default function RpgSheetPanel({
               }, so they can have at most ${
                 review.proposal.maximum_to - review.proposal.maximum_reduction
               } Hit Points until it ends. `}
-            Nothing else on the sheet changes.
+            {(review.proposal.grants ?? []).length === 0 &&
+              "Nothing else on the sheet changes."}
           </p>
+          {(review.proposal.grants ?? []).length > 0 && (
+            <>
+              <p>These proficiencies and training are put right:</p>
+              <ul>
+                {(review.proposal.grants ?? []).map((g) => (
+                  <li key={g}>{g}</li>
+                ))}
+              </ul>
+              <p>Nothing else on the sheet changes.</p>
+            </>
+          )}
+          {(review.proposal.warnings ?? []).length > 0 && (
+            <div className="rpg-sheet-warning" role="alert">
+              <p>Another source already gives:</p>
+              <ul>
+                {(review.proposal.warnings ?? []).map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+              <p>
+                Both are kept and the proficiency counts once. Confirm to keep
+                this pick, or go back and pick another.
+              </p>
+            </div>
+          )}
           {review.evidence && (
             <p>
               Once saved, the recorded Hit Point evidence cannot be changed.
@@ -621,7 +1266,7 @@ export default function RpgSheetPanel({
           className="rpg-sheet-evidence"
           onSubmit={(e) => {
             e.preventDefault();
-            void preview();
+            void preview(evidence);
           }}
         >
           <p>Record how each level&apos;s Hit Points were gained.</p>
@@ -691,6 +1336,9 @@ export default function RpgSheetPanel({
               setReview({
                 revision: view.sheet_revision,
                 evidence: null,
+                choose: [],
+                remove: [],
+                exchange: {},
                 proposal: view.proposal as Review["proposal"],
               })
             }

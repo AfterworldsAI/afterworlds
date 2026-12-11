@@ -58,8 +58,9 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
     certify_template,
 )
-from afterworlds.pipeline.rpg.grants import ability_score, armor_training
+from afterworlds.pipeline.rpg.grants import ability_score
 from afterworlds.pipeline.rpg.mastery import other_effects
+from afterworlds.pipeline.rpg.proficiency_legality import armor_training
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
@@ -74,6 +75,7 @@ __all__ = [
     "damage_responses",
     "facts_of",
     "untrained_armor",
+    "worn_training",
 ]
 
 #: Features and feats that change their holder's Armor Class or the attacks
@@ -189,6 +191,31 @@ class ArmorClass:
     value: int
     source: str
     breakdown: dict[str, int] = field(default_factory=dict)
+    #: Certified sources of the training the value rests on (a Shield's).
+    authorities: dict[str, str] = field(default_factory=dict)
+
+
+def _training_source(
+    index: AuthorityIndex, state: Dnd5eCharacterState, category: ArmorCategory
+) -> dict[str, str]:
+    """The certified source of the *category* training ``armor_training``
+    admitted (the first grant of it): subject-specific authority outside
+    any fingerprint."""
+    grant = next(g for g in state.armor_training or () if g.category is category)
+    key = grant.source.record_key
+    return {f"source:{key}": certify_template(index, key)}
+
+
+def worn_training(character: TurnCharacter, index: AuthorityIndex) -> dict[str, str]:
+    """The certified sources of the training that spares *character* the
+    untrained-armor penalty for each armor worn (none untrained)."""
+    state = character.stored.state
+    out: dict[str, str] = {}
+    for _, formula in _worn_armor(character, index):
+        category = ArmorCategory(formula.category.value)
+        if armor_training(index, state, category):
+            out |= _training_source(index, state, category)
+    return out
 
 
 def _held_features(character: TurnCharacter, index: AuthorityIndex) -> set[str]:
@@ -296,6 +323,7 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
         raise _refuse(
             RefusalKind.INVALID_SELECTION, "the target holds more than one Shield"
         )
+    authorities: dict[str, str] = {}
     if shields and armor_training(index, state, ArmorCategory.SHIELD):
         bonus = [
             f
@@ -305,7 +333,8 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
         if len(bonus) != 1:
             raise _refuse(RefusalKind.MISSING_AUTHORITY, "no typed Shield bonus")
         breakdown["shield"] = bonus[0].bonus
-    return ArmorClass(sum(breakdown.values()), source, breakdown)
+        authorities = _training_source(index, state, ArmorCategory.SHIELD)
+    return ArmorClass(sum(breakdown.values()), source, breakdown, authorities)
 
 
 def template(creature: TurnCreature) -> str:

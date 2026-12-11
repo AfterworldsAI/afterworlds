@@ -2930,6 +2930,8 @@ export interface components {
             unresolved: string[];
             /** Problems */
             problems: string[];
+            /** Notes */
+            notes?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3000,6 +3002,140 @@ export interface components {
             die: string;
             /** Event Id */
             event_id: string;
+            /** Weapon Mastery */
+            weapon_mastery?: string[];
+            /** Subclass */
+            subclass?: string | null;
+            /** Primal Knowledge */
+            primal_knowledge?: string | null;
+            /** Relinquish */
+            relinquish?: string | null;
+            /** Replacement */
+            replacement?: string | null;
+            /** Chain */
+            chain?: string[];
+            /** Specialize */
+            specialize?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo: boolean;
+            /** Grants */
+            grants?: string[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgExchangeRequestDTO
+         * @description One offered chain, by the keys offered: the pick moved to Primal
+         *     Knowledge (``relinquish``), each pick moved into the choice the one
+         *     before it leaves (``chain``, in order; empty for a single move), and the
+         *     new skill the last one's choice takes (``replacement``).
+         */
+        RpgExchangeRequestDTO: {
+            /** Relinquish */
+            relinquish: string;
+            /** Chain */
+            chain?: string[];
+            /** Replacement */
+            replacement: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgGrantChoiceDTO
+         * @description A choice not fully made: its source, picks left, and legal picks.
+         */
+        RpgGrantChoiceDTO: {
+            /** Source */
+            source: string;
+            /** Kind */
+            kind: string;
+            /** Remaining */
+            remaining: number;
+            /** Options */
+            options: components["schemas"]["RpgGrantOptionDTO"][];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgGrantExchangeDTO
+         * @description An earlier choice's skill pick (``key``) that may move in the Owner's
+         *     exchange when the character holds every skill Primal Knowledge offers:
+         *     to Primal Knowledge itself (``first``), or into the choice another
+         *     offered pick leaves (that pick's ``then`` lists it). The choice it
+         *     leaves (``choice``) then takes one of ``replacements`` (new skills) or
+         *     one of the picks keyed in ``then``; a chain changes each choice once.
+         */
+        RpgGrantExchangeDTO: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Choice */
+            choice: string;
+            /** First */
+            first: boolean;
+            /** Then */
+            then: string[];
+            /** Replacements */
+            replacements: components["schemas"]["RpgGrantOptionDTO"][];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgGrantFindingDTO
+         * @description A recorded grant no held source entitles. ``key`` names it in a
+         *     repair request's removals, when ``removable``.
+         */
+        RpgGrantFindingDTO: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Problem */
+            problem: string;
+            /** Evidence */
+            evidence: string;
+            /** Removable */
+            removable: boolean;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgGrantOptionDTO
+         * @description One legal pick. ``key`` names it in a repair request.
+         */
+        RpgGrantOptionDTO: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Overlap */
+            overlap?: string | null;
             /**
              * Schema Version
              * @default 1
@@ -3074,6 +3210,29 @@ export interface components {
             maximum_to: number | null;
             /** Current Hp */
             current_hp: number;
+            /** Weapon Mastery */
+            weapon_mastery?: string[];
+            /** Subclass */
+            subclass?: string | null;
+            /** Primal Knowledge */
+            primal_knowledge?: string | null;
+            /** Relinquish */
+            relinquish?: string | null;
+            /** Replacement */
+            replacement?: string | null;
+            /** Chain */
+            chain?: string[];
+            /** Specialize */
+            specialize?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo: boolean;
+            /** Grants */
+            grants?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3103,6 +3262,23 @@ export interface components {
             rolled_by: "server" | "player";
             /** Refusal */
             refusal?: string | null;
+            /** Weapon Mastery Count */
+            weapon_mastery_count?: number | null;
+            /** Weapon Mastery Options */
+            weapon_mastery_options?: string[];
+            /** Subclass Options */
+            subclass_options?: string[];
+            /** Primal Knowledge Options */
+            primal_knowledge_options?: components["schemas"]["RpgGrantOptionDTO"][];
+            /** Primal Knowledge Exchanges */
+            primal_knowledge_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
+            /**
+             * Primal Knowledge Fallback
+             * @default false
+             */
+            primal_knowledge_fallback: boolean;
+            /** Primal Knowledge Specialize */
+            primal_knowledge_specialize?: components["schemas"]["RpgSpecializationOptionDTO"][];
             /**
              * Schema Version
              * @default 1
@@ -3297,6 +3473,14 @@ export interface components {
             confirm: boolean;
             /** Roll */
             roll?: number | null;
+            /** Weapon Mastery */
+            weapon_mastery?: string[];
+            /** Subclass */
+            subclass?: string | null;
+            /** Primal Knowledge */
+            primal_knowledge?: string | null;
+            exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
+            specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /**
              * Schema Version
              * @default 1
@@ -3342,6 +3526,10 @@ export interface components {
              * @default false
              */
             held: boolean;
+            /** Grants */
+            grants?: string[];
+            /** Warnings */
+            warnings?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3352,14 +3540,22 @@ export interface components {
         /**
          * RpgSheetRepairRequest
          * @description Evidence for the levels that record none (one entry per level, in
-         *     order), against the reviewed revision. Nothing else is accepted: the
-         *     maximum is computed by the server. ``confirm`` false previews.
+         *     order), and the picks and removals the player names by the keys the
+         *     view offered, against the reviewed revision. The maximum is computed by
+         *     the server; a key it did not offer is refused. ``confirm`` false
+         *     previews.
          */
         RpgSheetRepairRequest: {
             /** Expected Sheet Revision */
             expected_sheet_revision: number;
             /** Hit Point Evidence */
             hit_point_evidence?: components["schemas"]["RpgHitPointEvidenceDTO"][] | null;
+            /** Choose */
+            choose?: string[];
+            /** Remove */
+            remove?: string[];
+            exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
+            specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /** Confirm */
             confirm: boolean;
             /**
@@ -3402,6 +3598,22 @@ export interface components {
             current_hp: number | null;
             /** Problems */
             problems: components["schemas"]["RpgSheetProblemDTO"][];
+            /** Grant Problems */
+            grant_problems?: components["schemas"]["RpgSheetProblemDTO"][];
+            /** Grant Choices */
+            grant_choices?: components["schemas"]["RpgGrantChoiceDTO"][];
+            /** Grant Findings */
+            grant_findings?: components["schemas"]["RpgGrantFindingDTO"][];
+            /** Grant Overlaps */
+            grant_overlaps?: string[];
+            /** Grant Exchanges */
+            grant_exchanges?: components["schemas"]["RpgGrantExchangeDTO"][];
+            /** Grant Specialize */
+            grant_specialize?: components["schemas"]["RpgSpecializationOptionDTO"][] | null;
+            /** Grant Fallback Blocked */
+            grant_fallback_blocked?: string | null;
+            /** Grant Specializations */
+            grant_specializations?: string[];
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
@@ -3422,6 +3634,46 @@ export interface components {
             offers?: components["schemas"]["RpgLevelOfferDTO"][];
             die_request?: components["schemas"]["RpgDieRequestDTO"] | null;
             level_gain?: components["schemas"]["RpgLevelGainDTO"] | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSpecializationOptionDTO
+         * @description A narrower domain offered for Primal Knowledge (Owner ruling C): sent
+         *     back, as offered, as a request's ``specialization``.
+         */
+        RpgSpecializationOptionDTO: {
+            /** Skill */
+            skill: string;
+            /** Domain */
+            domain: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * RpgSpecializationRequestDTO
+         * @description Primal Knowledge with no new skill and no exchange (Owner ruling C):
+         *     one offered ``skill`` and ``domain``, or ``forgo``. It changes no number:
+         *     the GameMaster grants its deeper knowledge in play.
+         */
+        RpgSpecializationRequestDTO: {
+            /** Skill */
+            skill?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /**
+             * Forgo
+             * @default false
+             */
+            forgo: boolean;
             /**
              * Schema Version
              * @default 1

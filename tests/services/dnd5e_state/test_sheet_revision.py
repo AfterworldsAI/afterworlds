@@ -37,7 +37,10 @@ from afterworlds.services.dnd5e_state.errors import (
     StaleRevisionError,
 )
 from tests.pipeline.rpg.c13_rules import c13  # noqa: F401 - fixture
-from tests.services.dnd5e_state.builders import complete_character, real_index
+from tests.services.dnd5e_state.builders import (
+    legal_character,
+    real_index,
+)
 from tests.services.dnd5e_state.conftest import NOW, Table, new_character, new_story
 
 Seeder = Callable[..., None]
@@ -53,8 +56,9 @@ def fighter(
     current: int | None = None,
     level: int | None = None,
 ) -> Dnd5eCharacterState:
-    """A complete Fighter (Constitution 13, so +1) with this evidence."""
-    base = complete_character(
+    """A complete Fighter (Constitution 13, so +1) with this evidence and
+    the proficiencies and training its sources state."""
+    base = legal_character(
         real_index(), FIGHTER, level or len(gains or ()), hit_die=DieSize.D10
     )
     hit_points = HitPoints(

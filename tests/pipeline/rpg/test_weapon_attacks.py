@@ -38,6 +38,7 @@ from afterworlds.models.rpg import (
 from afterworlds.pipeline.rpg import attacks
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.proficiency_legality import repaired
 from afterworlds.services.dnd5e_state.holdings import ItemInstance
 from afterworlds.services.dnd5e_state.store import StoredCreature
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
@@ -83,7 +84,10 @@ def _creature(
 
 
 def _attacker(*items: ItemInstance, **state: Any) -> TurnCharacter:
-    base = complete_character(real_index(), "classes.wizard", 3)
+    # Its Wisdom save restored: an omitted fixed grant refuses that save.
+    base, _ = repaired(
+        real_index(), complete_character(real_index(), "classes.wizard", 3)
+    )
     return srd_character(base.model_copy(update=state), items=items)
 
 

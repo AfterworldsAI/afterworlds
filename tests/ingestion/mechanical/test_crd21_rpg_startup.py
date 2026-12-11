@@ -30,7 +30,7 @@ from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     g1_store,
 )
 from tests.ingestion.mechanical.test_crd21_rpg_spine import rpg_spine
-from tests.services.dnd5e_state.builders import complete_character, real_index
+from tests.services.dnd5e_state.builders import legal_character, real_index
 
 __all__ = ["g1_store", "rpg_spine"]  # fixtures used by pytest
 
@@ -46,8 +46,9 @@ _CONFIG = {
 
 def _character() -> dict[str, Any]:
     # C13 states the Hit Point rules, so setup judges the maximum and needs
-    # the evidence for it.
-    sheet = complete_character(real_index(), "classes.wizard", 1)
+    # the evidence for it; the proficiencies and training are the cohort the
+    # Wizard, Sage and Elf state (CRD Issue 15d AC2).
+    sheet = legal_character(real_index(), "classes.wizard", 1)
     return sheet.model_copy(
         update={"hit_point_gains": (HitPointGain(method="level_1"),)}
     ).model_dump(mode="json")
@@ -183,8 +184,27 @@ def test_fresh_story_completes_setup_and_plays_through_both_paths(
     assert refused.status_code == 422
     assert "ability_scores" in refused.json()["detail"]["problems"]
 
-    _propose(s, path, _character())
+    # CRD Issue 15d AC2: a proficiency the character's sources grant and the
+    # candidate omits is named, and the candidate cannot be accepted.
+    omitted = _character()
+    omitted["saving_throw_proficiencies"] = [
+        g for g in omitted["saving_throw_proficiencies"] if g["ability"] != "wisdom"
+    ]
+    _propose(s, path, omitted)
     s.turn(story, "Ability scores: 8, 14, 13, 15, 12, 10.")
+    candidate = _view(s, story)["candidate"]
+    assert candidate["problems"] == [
+        "missing_state at saving_throw_proficiencies: classes.wizard/core_traits "
+        "grants wisdom saving throw proficiency, which is not recorded"
+    ]
+    refused = _op(
+        s, story, "accept-character",
+        {"expected_candidate_revision": candidate["revision"]},
+    )  # fmt: skip
+    assert refused.status_code == 422
+
+    _propose(s, path, _character())
+    s.turn(story, "That's the wisdom save as well.")
     candidate = _view(s, story)["candidate"]
     assert candidate["problems"] == [], candidate
     # Every populated proposed value is reviewable in full before acceptance:

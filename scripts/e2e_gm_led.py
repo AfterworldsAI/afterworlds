@@ -32,9 +32,17 @@ REQUIRED = (
     "alignment",
     "ability scores",
     "cantrip",
+    "class skills",
+    "keen senses",
     "equipment",
     "backstory hooks",
 )
+#: The label for each proficiency choice the supported build leaves open, by
+#: the source offering it: those picks are the Sojourner's, never filled here.
+_PICKS = {
+    ("classes.wizard", "core_traits"): "class skills",
+    ("character_origins.elf", "keen_senses"): "keen senses",
+}
 _SUPPORTED = {
     "class": {"wizard": "classes.wizard"},
     "background": {"sage": "character_origins.sage"},
@@ -75,6 +83,35 @@ def _scores(value: str) -> tuple[dict[str, int] | None, str | None]:
     return scores, None
 
 
+def _picks(
+    index: Any, state: Any, stated: dict[str, str]
+) -> tuple[list[str], list[str]]:
+    """The offered grant keys for each open choice's stated picks, or the
+    questions asking again where a pick is not one that choice offers."""
+    from afterworlds.pipeline.rpg import proficiency_legality as pl
+
+    keys: list[str] = []
+    questions: list[str] = []
+    for open_choice in pl.open_choices(index, state):
+        src = open_choice.source
+        label = _PICKS[(src.record_key, src.component_key)]
+        offered = {
+            o.grant.skill.value.replace("_", " "): pl.grant_key(o.grant)  # type: ignore[union-attr]
+            for o in open_choice.options
+        }
+        names = [n.strip().lower() for n in re.split(r",|\band\b", stated[label])]
+        names = [n for n in names if n]
+        if len(names) != open_choice.remaining or not set(names) <= set(offered):
+            questions.append(
+                f"For {label}, choose {open_choice.remaining} of: "
+                + ", ".join(offered)
+                + "."
+            )
+        else:
+            keys += [offered[n] for n in names]
+    return keys, questions
+
+
 def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[str]]:
     """``(character, [])`` from the stated choices, or ``(None, questions)``."""
     from afterworlds.models.dnd5e_state import (
@@ -86,6 +123,8 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
         VocabularyChoice,
     )
     from afterworlds.models.dnd5e_vocabulary import Alignment
+    from afterworlds.pipeline.rpg import proficiency_legality as pl
+    from afterworlds.services.dnd5e_state.errors import InvalidStateError
     from tests.services.dnd5e_state.builders import choice, complete_character
 
     stated = stated_choices(texts)
@@ -167,6 +206,19 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
     assert (
         character.classes is not None and character.classes[0].class_record_key == cls
     )
+    # The fixed grants its sources state (CRD Issue 15d); each open choice is
+    # taken only as stated, through the sheet's own judge of a pick.
+    character, _ = pl.repaired(index, character)
+    keys, questions = _picks(index, character, stated)
+    if not questions:
+        try:
+            character, _, _ = pl.edited(index, character, tuple(keys), ())
+        except InvalidStateError as refused:
+            questions = [
+                f"I can't record those picks: {f.detail}." for f in refused.failures
+            ]
+    if questions or pl.open_choices(index, character):
+        return None, questions or ["Some proficiency choices are still open."]
     return character.model_dump(mode="json"), []
 
 

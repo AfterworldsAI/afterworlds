@@ -15,6 +15,7 @@ from afterworlds.models.enums import ConditionVisibility
 from afterworlds.models.rpg import DiceResult
 from afterworlds.pipeline.rpg import saves
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.proficiency_legality import repaired
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 from tests.rpg_characters import srd_character
@@ -31,7 +32,10 @@ def _condition(kind: str, level: int | None = None) -> ConditionInstance:
 
 
 def _wizard(**state: Any) -> TurnCharacter:
-    base = complete_character(real_index(), "classes.wizard", 3)
+    # Its Wisdom save restored: an omitted fixed grant refuses that save.
+    base, _ = repaired(
+        real_index(), complete_character(real_index(), "classes.wizard", 3)
+    )
     return srd_character(base.model_copy(update=state))
 
 

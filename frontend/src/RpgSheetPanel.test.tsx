@@ -144,6 +144,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           die: "d10",
           fixed_allowed: true,
           rolled_by: "server",
+          primal_knowledge_fallback: false,
           schema_version: 1,
         },
       ],
@@ -157,6 +158,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       maximum_from: 11,
       maximum_to: null,
       current_hp: 4,
+      forgo: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(eligible);
@@ -200,6 +202,500 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     expect(onSheetChanged).toHaveBeenCalledTimes(1);
   });
 
+  it("takes a first Weapon Mastery's kinds with the level and sends them on preview and confirm", async () => {
+    const eligible = view({
+      level: 1,
+      experience_points: 300,
+      maximum_hp: 9,
+      current_hp: 9,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 1,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          weapon_mastery_count: 2,
+          weapon_mastery_options: [
+            "equipment.weapons.club",
+            "equipment.weapons.greataxe",
+            "equipment.weapons.handaxe",
+          ],
+          primal_knowledge_fallback: false,
+          schema_version: 1,
+        },
+      ],
+    });
+    const picks = ["equipment.weapons.greataxe", "equipment.weapons.handaxe"];
+    const gain = {
+      class_record_key: "classes.barbarian",
+      level: 2,
+      class_level: 1,
+      method: "fixed" as const,
+      roll: null,
+      maximum_from: 9,
+      maximum_to: 17,
+      current_hp: 9,
+      weapon_mastery: picks,
+      forgo: false,
+      schema_version: 1 as const,
+    };
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet
+      .mockResolvedValueOnce({ ...eligible, level_gain: gain })
+      .mockResolvedValueOnce(
+        view({ sheet_revision: 2, maximum_hp: 17, level_gain: gain }),
+      );
+    const onSheetChanged = renderPanel();
+    const review = await screen.findByRole("button", {
+      name: "Review Barbarian level 1",
+    });
+    // Two kinds exactly: nothing is sent until both are chosen, and a third
+    // cannot be ticked.
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Greataxe"));
+    fireEvent.click(screen.getByLabelText("Handaxe"));
+    expect((screen.getByLabelText("Club") as HTMLInputElement).disabled).toBe(
+      true,
+    );
+    expect((review as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(review);
+    await screen.findByText(/Weapon Mastery: Greataxe, Handaxe\./);
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: false,
+      weapon_mastery: picks,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm level" }));
+    await screen.findByRole("status");
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: true,
+      weapon_mastery: picks,
+    });
+    expect(onSheetChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes Barbarian 3's subclass and the Owner's exchange of an earlier choice, shown before confirming", async () => {
+    const option = (key: string, label: string) => ({
+      key,
+      label,
+      schema_version: 1 as const,
+    });
+    const eligible = view({
+      experience_points: 900,
+      maximum_hp: 25,
+      current_hp: 25,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 3,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          subclass_options: ["classes.barbarian.path_of_the_berserker"],
+          primal_knowledge_options: [],
+          primal_knowledge_exchanges: [
+            {
+              key: "nature",
+              label: "Nature proficiency from classes.ranger/core_traits",
+              choice: "classes.ranger/core_traits",
+              first: true,
+              then: [],
+              replacements: [
+                option(
+                  "insight",
+                  "Insight proficiency for classes.ranger/core_traits",
+                ),
+              ],
+              schema_version: 1,
+            },
+          ],
+          primal_knowledge_fallback: false,
+          schema_version: 1,
+        },
+      ],
+    });
+    const grants = [
+      "Barbarian subclass Path of the Berserker chosen",
+      "Nature proficiency from classes.ranger/core_traits moved to Primal Knowledge",
+      "Insight proficiency from classes.ranger/core_traits chosen in its place",
+    ];
+    const gain = {
+      class_record_key: "classes.barbarian",
+      level: 3,
+      class_level: 3,
+      method: "fixed" as const,
+      roll: null,
+      maximum_from: 25,
+      maximum_to: 32,
+      current_hp: 25,
+      grants,
+      forgo: false,
+      schema_version: 1 as const,
+    };
+    const sent = {
+      subclass: "classes.barbarian.path_of_the_berserker",
+      exchange: { relinquish: "nature", replacement: "insight" },
+    };
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet
+      .mockResolvedValueOnce({ ...eligible, level_gain: gain })
+      .mockResolvedValueOnce(
+        view({ sheet_revision: 2, level: 3, level_gain: gain }),
+      );
+    renderPanel();
+    const review = await screen.findByRole("button", {
+      name: "Review Barbarian level 3",
+    });
+    // Nothing is sent until the subclass, the pick that moves and its new
+    // skill are all chosen.
+    fireEvent.click(screen.getByLabelText("Path of the berserker"));
+    fireEvent.click(
+      screen.getByLabelText(
+        "Nature proficiency from classes.ranger/core_traits",
+      ),
+    );
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    // The replacement step names the choice that changes.
+    expect(
+      screen.getByText(
+        "Then choose a new skill in place of Nature proficiency from classes.ranger/core_traits",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByLabelText(
+        "Insight proficiency for classes.ranger/core_traits",
+      ),
+    );
+    fireEvent.click(review);
+    for (const line of grants)
+      expect(await screen.findByText(line)).toBeTruthy();
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: false,
+      ...sent,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm level" }));
+    await screen.findByRole("status");
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: true,
+      ...sent,
+    });
+  });
+
+  it("offers narrower domains or forgoing when no chain yields a skill, with no free text", async () => {
+    const domain = (skill: string, text: string) => ({
+      skill,
+      domain: text,
+      schema_version: 1 as const,
+    });
+    const eligible = view({
+      experience_points: 900,
+      maximum_hp: 25,
+      current_hp: 25,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 3,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          subclass_options: ["classes.barbarian.path_of_the_berserker"],
+          primal_knowledge_fallback: true,
+          primal_knowledge_specialize: [
+            domain("survival", "Tracking"),
+            domain("survival", "Weather signs"),
+            domain("nature", "Wild plants and fungi"),
+          ],
+          schema_version: 1,
+        },
+      ],
+    });
+    const gain = {
+      class_record_key: "classes.barbarian",
+      level: 3,
+      class_level: 3,
+      method: "fixed" as const,
+      roll: null,
+      maximum_from: 25,
+      maximum_to: 32,
+      current_hp: 25,
+      grants: [
+        "Barbarian subclass Path of the Berserker chosen",
+        "Tracking chosen as a survival specialty for Primal Knowledge (no new skill was left to give): the GameMaster grants deeper knowledge of it in play, and checks use the usual survival modifier",
+      ],
+      schema_version: 1 as const,
+    };
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet.mockResolvedValueOnce({
+      ...eligible,
+      level_gain: gain,
+    });
+    renderPanel();
+    const review = await screen.findByRole("button", {
+      name: "Review Barbarian level 3",
+    });
+    // The player chooses among the domains offered; none is typed.
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Path of the berserker"));
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Tracking (Survival)"));
+    fireEvent.click(review);
+    for (const line of gain.grants)
+      expect(await screen.findByText(line)).toBeTruthy();
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: false,
+      subclass: "classes.barbarian.path_of_the_berserker",
+      specialization: { skill: "survival", domain: "Tracking", forgo: false },
+    });
+  });
+
+  it("sends forgoing alone when the player forgoes Primal Knowledge's choice", async () => {
+    const eligible = view({
+      experience_points: 900,
+      maximum_hp: 25,
+      current_hp: 25,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 3,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          subclass_options: ["classes.barbarian.path_of_the_berserker"],
+          primal_knowledge_fallback: true,
+          primal_knowledge_specialize: [
+            { skill: "survival", domain: "Tracking", schema_version: 1 },
+          ],
+          schema_version: 1,
+        },
+      ],
+    });
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet.mockResolvedValueOnce({
+      ...eligible,
+      level_gain: {
+        class_record_key: "classes.barbarian",
+        level: 3,
+        class_level: 3,
+        method: "fixed",
+        roll: null,
+        maximum_from: 25,
+        maximum_to: 32,
+        current_hp: 25,
+        grants: [],
+        schema_version: 1,
+      },
+    });
+    renderPanel();
+    const review = await screen.findByRole("button", {
+      name: "Review Barbarian level 3",
+    });
+    fireEvent.click(screen.getByLabelText("Path of the berserker"));
+    fireEvent.click(screen.getByLabelText("Tracking (Survival)"));
+    fireEvent.click(screen.getByLabelText("Forgo this choice"));
+    fireEvent.click(review);
+    await waitFor(() =>
+      expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+        expected_sheet_revision: 1,
+        class_record_key: "classes.barbarian",
+        method: "fixed",
+        confirm: false,
+        subclass: "classes.barbarian.path_of_the_berserker",
+        specialization: { forgo: true },
+      }),
+    );
+  });
+
+  it("builds a linked exchange step by step and sends the whole chain once", async () => {
+    const option = (key: string, label: string) => ({
+      key,
+      label,
+      schema_version: 1 as const,
+    });
+    const ranger = "classes.ranger/core_traits";
+    const skilled = "feats.skilled/skilled (choice skilled-1)";
+    const skillful = "character_origins.human/skillful";
+    const node = (
+      key: string,
+      label: string,
+      choice: string,
+      first: boolean,
+      then: string[],
+      replacements: ReturnType<typeof option>[],
+    ) => ({
+      key,
+      label,
+      choice,
+      first,
+      then,
+      replacements,
+      schema_version: 1 as const,
+    });
+    const eligible = view({
+      experience_points: 2700,
+      maximum_hp: 30,
+      current_hp: 30,
+      advancement_available: true,
+      advancement_blockers: [],
+      offers: [
+        {
+          class_record_key: "classes.barbarian",
+          class_level: 3,
+          die: "d12",
+          fixed_allowed: true,
+          rolled_by: "server",
+          subclass_options: ["classes.barbarian.path_of_the_berserker"],
+          primal_knowledge_options: [],
+          primal_knowledge_exchanges: [
+            node(
+              "nature",
+              `Nature proficiency from ${ranger}`,
+              ranger,
+              true,
+              ["stealth", "survival", "perception"],
+              [],
+            ),
+            node(
+              "survival",
+              `Survival proficiency from ${ranger}`,
+              ranger,
+              true,
+              ["stealth"],
+              [],
+            ),
+            node(
+              "stealth",
+              `Stealth proficiency from ${skilled}`,
+              skilled,
+              false,
+              ["nature"],
+              [option("arcana", `Arcana proficiency for ${skilled}`)],
+            ),
+            // Its only onward pick is of the Ranger's choice, which a chain
+            // from Nature has already changed: a dead end there.
+            node(
+              "perception",
+              `Perception proficiency from ${skillful}`,
+              skillful,
+              false,
+              ["survival"],
+              [],
+            ),
+          ],
+          primal_knowledge_fallback: false,
+          schema_version: 1,
+        },
+      ],
+    });
+    const grants = [
+      "Barbarian subclass Path of the Berserker chosen",
+      `Nature proficiency from ${ranger} moved to Primal Knowledge`,
+      `Stealth proficiency from ${skilled} moved to ${ranger}`,
+      `Arcana proficiency from ${skilled} chosen in its place`,
+    ];
+    const gain = {
+      class_record_key: "classes.barbarian",
+      level: 4,
+      class_level: 3,
+      method: "fixed" as const,
+      roll: null,
+      maximum_from: 30,
+      maximum_to: 37,
+      current_hp: 30,
+      grants,
+      forgo: false,
+      schema_version: 1 as const,
+    };
+    mocks.getRpgSheet.mockResolvedValue(eligible);
+    mocks.advanceRpgSheet
+      .mockResolvedValueOnce({ ...eligible, level_gain: gain })
+      .mockResolvedValueOnce(
+        view({ sheet_revision: 2, level: 4, level_gain: gain }),
+      );
+    renderPanel();
+    const review = await screen.findByRole("button", {
+      name: "Review Barbarian level 3",
+    });
+    fireEvent.click(screen.getByLabelText("Path of the berserker"));
+    // A pick that moves only into another choice is not offered first.
+    expect(
+      screen.queryByLabelText(`Stealth proficiency from ${skilled}`),
+    ).toBeNull();
+    fireEvent.click(screen.getByLabelText(`Nature proficiency from ${ranger}`));
+    // The Ranger's choice is already changed, and Perception leads only back
+    // to it: neither is offered as the next move.
+    expect(
+      screen.queryByLabelText(`Move Survival proficiency from ${ranger}`),
+    ).toBeNull();
+    expect(
+      screen.queryByLabelText(`Move Perception proficiency from ${skillful}`),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByLabelText(`Move Stealth proficiency from ${skilled}`),
+    );
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.getByText(
+        `Then choose a new skill in place of Stealth proficiency from ${skilled}`,
+      ),
+    ).toBeTruthy();
+    // Nature's choice is already changed: it is not offered again.
+    expect(
+      screen.queryAllByLabelText(`Move Nature proficiency from ${ranger}`),
+    ).toHaveLength(0);
+    fireEvent.click(screen.getByLabelText(`Arcana proficiency for ${skilled}`));
+    fireEvent.click(review);
+    for (const line of grants)
+      expect(await screen.findByText(line)).toBeTruthy();
+    const sent = {
+      subclass: "classes.barbarian.path_of_the_berserker",
+      exchange: {
+        relinquish: "nature",
+        chain: ["stealth"],
+        replacement: "arcana",
+      },
+    };
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: false,
+      ...sent,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm level" }));
+    await screen.findByRole("status");
+    expect(mocks.advanceRpgSheet).toHaveBeenCalledTimes(2);
+    expect(mocks.advanceRpgSheet).toHaveBeenLastCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      class_record_key: "classes.barbarian",
+      method: "fixed",
+      confirm: true,
+      ...sent,
+    });
+  });
+
   it("with the player's dice, requests the roll first and sends the result once", async () => {
     const eligible = view({
       level: 1,
@@ -215,6 +711,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           die: "d10",
           fixed_allowed: true,
           rolled_by: "player",
+          primal_knowledge_fallback: false,
           schema_version: 1,
         },
       ],
@@ -225,6 +722,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       level: 2,
       die: "d10",
       event_id: "pending-1",
+      forgo: false,
       schema_version: 1 as const,
     };
     const gain = {
@@ -236,6 +734,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       maximum_from: 11,
       maximum_to: null,
       current_hp: 11,
+      forgo: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(eligible);
@@ -295,6 +794,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       level: 2,
       die: "d10",
       event_id: "pending-1",
+      forgo: false,
       schema_version: 1 as const,
     };
     const waiting = {
@@ -328,6 +828,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             maximum_from: 11,
             maximum_to: 18,
             current_hp: 11,
+            forgo: false,
             schema_version: 1,
           },
         }),
@@ -378,6 +879,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       level: 2,
       die: "d10",
       event_id: "pending-1",
+      forgo: false,
       schema_version: 1 as const,
     };
     const GAINED = view({
@@ -391,6 +893,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
         maximum_from: 11,
         maximum_to: 18,
         current_hp: 11,
+        forgo: false,
         schema_version: 1,
       },
     });
@@ -530,6 +1033,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       level: 2,
       die: "d10",
       event_id: "pending-1",
+      forgo: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSheet.mockResolvedValue(
@@ -569,6 +1073,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             fixed_allowed: true,
             rolled_by: "server",
             refusal: "Level 3 in this class brings a subclass.",
+            primal_knowledge_fallback: false,
             schema_version: 1,
           },
         ],
@@ -679,6 +1184,186 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       hit_point_evidence: null,
       confirm: true,
     });
+  });
+
+  it("names proficiency faults and previews the grants a repair puts right", async () => {
+    const faulty = view({
+      grant_problems: [
+        {
+          code: "missing_state",
+          path: "armor_training",
+          detail:
+            "classes.fighter/core_traits grants heavy training, which is not recorded",
+          schema_version: 1,
+        },
+      ],
+      proposal: {
+        ...PROPOSAL,
+        maximum_from: 11,
+        maximum_to: 11,
+        current_from: 11,
+        current_to: 11,
+        grants: ["heavy training from classes.fighter/core_traits added"],
+      },
+    });
+    mocks.getRpgSheet.mockResolvedValue(faulty);
+    renderPanel();
+    expect(
+      await screen.findByText(/grants heavy training, which is not recorded/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Review repair" }));
+    expect(
+      screen.getByText("heavy training from classes.fighter/core_traits added"),
+    ).toBeTruthy();
+    expect(screen.getByText("Nothing else on the sheet changes.")).toBeTruthy();
+    expect(mocks.repairRpgSheet).not.toHaveBeenCalled();
+  });
+
+  it("offers no applied grant repair again once it is confirmed", async () => {
+    const applied = {
+      ...PROPOSAL,
+      maximum_from: 11,
+      maximum_to: 11,
+      current_from: 11,
+      current_to: 11,
+      grants: ["heavy training from classes.fighter/core_traits added"],
+    };
+    const faulty = view({
+      grant_problems: [
+        {
+          code: "missing_state",
+          path: "armor_training",
+          detail:
+            "classes.fighter/core_traits grants heavy training, which is not recorded",
+          schema_version: 1,
+        },
+      ],
+      proposal: applied,
+    });
+    mocks.getRpgSheet.mockResolvedValue(faulty);
+    // As the API answers: the preview, then the saved sheet carrying the
+    // proposal it just applied.
+    mocks.repairRpgSheet
+      .mockResolvedValueOnce({ ...faulty, proposal: applied })
+      .mockResolvedValueOnce(
+        view({ sheet_revision: 2, grant_problems: [], proposal: applied }),
+      );
+    const onSheetChanged = renderPanel();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review proficiency changes" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirm repair" }),
+    );
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Sheet repaired and saved.",
+    );
+    expect(onSheetChanged).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("button", { name: "Review proficiency changes" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review repair" })).toBeNull();
+    expect(mocks.repairRpgSheet).toHaveBeenCalledTimes(2);
+  });
+
+  it("warns before keeping a pick another source gives, and sends only offered keys", async () => {
+    const overlap =
+      "classes.fighter/core_traits is chosen as history proficiency, which character_origins.sage/skill_proficiencies already gives; both are kept and it counts once";
+    const open = view({
+      grant_choices: [
+        {
+          source: "classes.fighter/core_traits",
+          kind: "skill",
+          remaining: 1,
+          options: [
+            {
+              key: "k-athletics",
+              label: "athletics proficiency",
+              schema_version: 1,
+            },
+            {
+              key: "k-history",
+              label: "history proficiency",
+              overlap,
+              schema_version: 1,
+            },
+          ],
+          schema_version: 1,
+        },
+      ],
+    });
+    mocks.getRpgSheet.mockResolvedValue(open);
+    mocks.repairRpgSheet.mockResolvedValue({
+      ...open,
+      proposal: {
+        ...PROPOSAL,
+        maximum_from: 18,
+        maximum_to: 18,
+        current_from: 18,
+        current_to: 18,
+        grants: ["history proficiency from classes.fighter/core_traits chosen"],
+        warnings: [overlap],
+      },
+    });
+    renderPanel();
+    fireEvent.click(await screen.findByLabelText(/history proficiency/));
+    // The other option is closed: the choice takes one pick.
+    expect(
+      (screen.getByLabelText(/athletics proficiency/) as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review proficiency changes" }),
+    );
+    expect(await screen.findByText(overlap)).toBeTruthy();
+    expect(
+      screen.getByText(/Both are kept and the proficiency counts once/),
+    ).toBeTruthy();
+    expect(mocks.repairRpgSheet).toHaveBeenCalledWith(STORY, {
+      expected_sheet_revision: 1,
+      hit_point_evidence: null,
+      choose: ["k-history"],
+      confirm: false,
+    });
+    // Back: nothing confirmed, so the player can pick another.
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(mocks.repairRpgSheet).toHaveBeenCalledTimes(1);
+  });
+
+  it("repairs a recorded Primal Knowledge with an offered domain, no free text", async () => {
+    const open = view({
+      grant_specialize: [
+        { skill: "survival", domain: "Tracking", schema_version: 1 },
+        { skill: "survival", domain: "Weather signs", schema_version: 1 },
+      ],
+    });
+    mocks.getRpgSheet.mockResolvedValue(open);
+    mocks.repairRpgSheet.mockResolvedValueOnce(open);
+    renderPanel();
+    fireEvent.click(await screen.findByLabelText("Tracking (Survival)"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review proficiency changes" }),
+    );
+    await waitFor(() =>
+      expect(mocks.repairRpgSheet).toHaveBeenCalledWith(STORY, {
+        expected_sheet_revision: 1,
+        hit_point_evidence: null,
+        specialization: { skill: "survival", domain: "Tracking", forgo: false },
+        confirm: false,
+      }),
+    );
+  });
+
+  it("shows each recorded Primal Knowledge domain or forgone choice", async () => {
+    const lines = [
+      "Tracking chosen as a survival specialty for Primal Knowledge",
+      "Primal Knowledge forgone: no new skill was left to give",
+    ];
+    mocks.getRpgSheet.mockResolvedValue(view({ grant_specializations: lines }));
+    renderPanel();
+    for (const line of lines)
+      expect(await screen.findByText(line)).toBeTruthy();
   });
 
   it("sends a correction the reduction would empty to the GameMaster, with no outcome to choose", async () => {

@@ -36,48 +36,74 @@ package: the C15 prerequisite (:class:`MulticlassPrerequisiteFact`: the
 stated least score in each class's :class:`ClassPrimaryAbilityFact`, one of
 an ``any_of`` row or all of an ``all_of`` row, for the new class and every
 current one); what the class's ``as_a_multiclass_character`` record grants
-(only some of its starting proficiencies, never the level 1 set; any grant
-is refused, as the sheet cannot yet record one); and a second way to
+(only some of its starting proficiencies, never the level 1 set: its fixed
+grants are recorded with that record as their source, and one that needs a
+choice is refused, as a gain takes no proficiency selection yet); and a second way to
 calculate Armor Class (:data:`ALTERNATIVE_BASE_AC`), which is a choice. The
 class level 1 roster must then be reviewed like any other. The Hit Points are
 those for a level after 1 (:class:`MulticlassHitPointsFact`, applied by
 ``sheet_legality``). A further level in a class already held has no
 prerequisite.
+
+**A first Weapon Mastery** is the one known-count choice a gain takes
+(:func:`mastery_choice`): at class level 1, when the bound rule's count
+agrees with the progression's and every restriction it states is executed
+(``grants.mastery_kind_refusal``), the player picks that many distinct kinds
+from the admitted ones and the pick is recorded with the gain, under the
+rule's component and schema, so play reads it as any other mastery choice.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from afterworlds.ingestion.mechanical.representation import (
     CharacterAdvancementRowFact,
     ClassPrimaryAbilityFact,
     HitPointDieFact,
     MulticlassPrerequisiteFact,
-    MulticlassProficiencyGrantFact,
-    MulticlassSkillProficiencyChoiceFact,
+    ProgressionEntryFact,
     RecordKind,
+    WeaponCategoryFact,
+    WeaponMasteryChoiceFact,
 )
 from afterworlds.models.dnd5e_state import (
+    ChoiceRecord,
     ClassLevel,
     Dnd5eCharacterState,
     GrantSource,
     HitPointDicePool,
     HitPointGain,
+    RecordChoice,
+    SkillGrant,
+    SkillSpecialization,
     UsageCounter,
 )
-from afterworlds.pipeline.rpg import grants
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
-from afterworlds.services.dnd5e_state.authority import AuthorityIndex
+from afterworlds.pipeline.rpg import grants, proficiency_legality
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.services.dnd5e_state.authority import (
+    AuthorityIndex,
+    component_schema_id,
+)
 from afterworlds.services.dnd5e_state.validation import KNOWN_COUNT_ENTITLEMENTS
 
 __all__ = [
     "ALTERNATIVE_BASE_AC",
     "LEVEL_ADVANCEMENT",
     "REVIEWED_LEVELS",
+    "REVIEWED_SUBCLASSES",
     "SPECIES_LEVEL_GRANTS",
+    "LevelChoices",
+    "LevelPicks",
+    "MasteryChoice",
     "gain_refusal",
+    "gained",
     "gained_state",
+    "level_choices",
+    "mastery_choice",
+    "mastery_refusal",
+    "picks_refusal",
     "reached_level",
     "thresholds",
 ]
@@ -94,10 +120,15 @@ LEVEL_ADVANCEMENT = ("character_creation.level_advancement", "character_advancem
 #: made per use) and Uncanny Dodge (Rogue 5) are applied in play, if at all,
 #: from the class level. Monk 1, reachable only as a new class: Martial Arts
 #: and Unarmored Defense, neither a choice nor a recorded field (both refused
-#: in play by the attack and Armor Class guards). Not admitted, with the
-#: reason: every other level 1 (Fighting Style, Weapon Mastery, Expertise,
+#: in play by the attack and Armor Class guards). Barbarian 1, likewise only
+#: as a new class: Rage (its uses a counter; activation is not executed),
+#: Unarmored Defense (as Monk's) and Weapon Mastery, two Simple or Martial
+#: Melee kinds chosen with the gain (:func:`mastery_choice`). Not admitted,
+#: with the reason: every other level 1 (Fighting Style, Rogue's Weapon
+#: Mastery, whose proficiency restriction is not executed, Expertise,
 #: Thieves' Cant, Divine or Primal Order, spells, Eldritch Invocations);
-#: every level 3 (subclass), 4 (Ability Score Improvement); Barbarian 5 and
+#: every level 3 but Barbarian's (subclass; :data:`REVIEWED_SUBCLASSES`),
+#: 4 (Ability Score Improvement); Barbarian 5 and
 #: Monk 2 (Speed); casters (cantrips, prepared spells, slots); Paladin and
 #: Ranger 2 (Fighting Style, Deft Explorer); every level above 5 (not
 #: reviewed).
@@ -105,10 +136,31 @@ REVIEWED_LEVELS: Mapping[tuple[str, int], frozenset[str]] = {
     ("classes.monk", 1): frozenset(
         {"classes.monk.martial_arts", "classes.monk.unarmored_defense"}
     ),
+    ("classes.barbarian", 1): frozenset(
+        {
+            "classes.barbarian.rage",
+            "classes.barbarian.unarmored_defense",
+            "classes.barbarian.weapon_mastery",
+            "rages",
+            "weapon_mastery",
+        }
+    ),
     ("classes.barbarian", 2): frozenset(
         {
             "classes.barbarian.danger_sense",
             "classes.barbarian.reckless_attack",
+            "rages",
+            "weapon_mastery",
+        }
+    ),
+    # A third Rage (a counter), a subclass and Primal Knowledge's skill, both
+    # chosen with the gain (:func:`level_choices`). Primal Knowledge's Rage
+    # clause (Strength for some checks while raging) is read in play from the
+    # class level; the check guard refuses it, as it refuses Rage.
+    ("classes.barbarian", 3): frozenset(
+        {
+            "classes.barbarian.barbarian_subclass",
+            "classes.barbarian.primal_knowledge",
             "rages",
             "weapon_mastery",
         }
@@ -132,6 +184,26 @@ REVIEWED_LEVELS: Mapping[tuple[str, int], frozenset[str]] = {
     ("classes.rogue", 2): frozenset({"classes.rogue.cunning_action"}),
     ("classes.rogue", 5): frozenset(
         {"classes.rogue.cunning_strike", "classes.rogue.uncanny_dodge"}
+    ),
+}
+
+#: The subclass entitlement each admitted level brings, with every subclass
+#: the player may choose there and the subclass features it gives at that
+#: class level, reviewed against ``classes.md`` (December 2026). The bound
+#: package must state exactly those features (their typed gain levels) for a
+#: subclass to be offered. Path of the Berserker's Frenzy adds damage only
+#: when Reckless Attack is used while Rage is active; no operation activates
+#: either, so it never applies yet.
+REVIEWED_SUBCLASSES: Mapping[
+    tuple[str, int], tuple[str, Mapping[str, frozenset[str]]]
+] = {
+    ("classes.barbarian", 3): (
+        "classes.barbarian.barbarian_subclass",
+        {
+            "classes.barbarian.path_of_the_berserker": frozenset(
+                {"classes.barbarian.path_of_the_berserker.frenzy"}
+            )
+        },
     ),
 }
 
@@ -245,6 +317,12 @@ def gain_refusal(
         if e.entitlement_key in KNOWN_COUNT_ENTITLEMENTS
         and (e.quantity or 0) > (before.get(e.entitlement_key) or 0)
     )
+    if grown == ["weapon_mastery"] and level == 1:
+        # A first Weapon Mastery is chosen with the gain (``mastery_choice``).
+        found = _mastery(index, class_key)
+        if isinstance(found, str):
+            return found
+        grown = []
     if grown:
         return (
             f"Level {level} in this class adds a choice of "
@@ -293,7 +371,8 @@ def gain_refusal(
             f"{granted[character_level]} from this character's species, which "
             "this sheet cannot record yet."
         )
-    return None
+    chosen = _level_choices(index, state, class_key, level)
+    return chosen if isinstance(chosen, str) else None
 
 
 def _name(key: str) -> str:
@@ -302,6 +381,11 @@ def _name(key: str) -> str:
 
 def _title(class_key: str) -> str:
     return _name(class_key).title()
+
+
+def _printed(key: str) -> str:
+    """``...path_of_the_berserker`` -> ``Path of the Berserker``."""
+    return proficiency_legality._title(key.rsplit(".", 1)[-1])
 
 
 def _facts[F](index: AuthorityIndex, record_key: str, kind: type[F]) -> list[F]:
@@ -372,39 +456,376 @@ def _entry_refusal(
 
 
 def _entry_grants(index: AuthorityIndex, class_key: str) -> str | None:
-    """What a first level in *class_key* grants besides its Hit Point Die
-    and level 1 features (``as_a_multiclass_character``), as a refusal:
-    the sheet cannot record a grant made at a gain yet."""
-    entry = f"{class_key}.as_a_multiclass_character"
-    proficiencies = _facts(index, entry, MulticlassProficiencyGrantFact)
-    skills = _facts(index, entry, MulticlassSkillProficiencyChoiceFact)
+    """Why what a first level in *class_key* grants besides its Hit Point
+    Die and level 1 features (``as_a_multiclass_character``) cannot be
+    recorded here: it is unstated, or it includes a choice (a level gain
+    takes no selection yet). Its fixed grants are recorded by
+    :func:`gained_state`."""
     title = _title(class_key)
-    if len(proficiencies) != 1 or len(skills) != 1:
+    stated = proficiency_legality.entry_grants(index, class_key)
+    if stated is None:
         return (
             f"What a first level in {title} grants a multiclass character is "
             "not stated in this story's Rules Package."
         )
-    grant, skill = proficiencies[0], skills[0]
-    needs = [
-        what
-        for what, present in (
-            ("saving throw proficiencies", grant.saving_throws),
-            ("weapon proficiencies", grant.weapons.categories),
-            ("armor training", grant.armor_training.armor),
-            ("Shield training", grant.armor_training.shields),
-            ("a tool proficiency choice", grant.tool_choice),
-            ("tool proficiencies", grant.tool_grant),
-            ("a skill proficiency choice", skill.count),
-        )
-        if present
-    ]
-    if not needs:
+    _, choices = stated
+    if not choices:
         return None
     return (
         f"A first level in {title} grants a multiclass character "
-        f"{', '.join(needs)}, which this sheet cannot record at a level gain "
-        "yet."
+        f"{' and '.join(choices)}, which a level gain cannot take yet."
     )
+
+
+@dataclass(frozen=True)
+class MasteryChoice:
+    """The Weapon Mastery kinds a first level in a class has the player
+    choose, recorded under :attr:`source` with :attr:`schema_id`."""
+
+    source: GrantSource
+    schema_id: str
+    count: int
+    #: Every weapon kind (record key) the bound rule admits.
+    kinds: tuple[str, ...]
+
+
+def _mastery(index: AuthorityIndex, class_key: str) -> MasteryChoice | str | None:
+    """The Weapon Mastery choice class level 1 of *class_key* takes, why it
+    cannot be taken here, or ``None`` when that level takes none."""
+    quantity = next(
+        (
+            e.quantity or 0
+            for e in index.progression(class_key)
+            if e.level == 1 and e.entitlement_key == "weapon_mastery"
+        ),
+        0,
+    )
+    if not quantity:
+        return None
+    title = _title(class_key)
+    keys = {e.entitlement_key for e in index.progression(class_key) if e.level == 1}
+    found = [
+        (key, c, f.fact)
+        for key in sorted(keys)
+        for record in (index.record(key),)
+        for c in (record.components if record is not None else ())
+        for f in c.facts
+        if isinstance(f.fact, WeaponMasteryChoiceFact)
+    ]
+    if len(found) != 1:
+        return (
+            f"{title}'s Weapon Mastery is not stated once in this story's Rules "
+            "Package, so its choice cannot be offered."
+        )
+    key, component, rule = found[0]
+    count = max(
+        (c.count for c in rule.count_by_level if c.level <= 1),
+        default=rule.kinds_of_weapons,
+    )
+    if count != quantity:
+        return (
+            f"{title}'s Weapon Mastery states {count} kinds of weapon where its "
+            f"table states {quantity}, so its choice cannot be offered."
+        )
+    kinds = []
+    for weapon, record in sorted(index.records.items()):
+        if not any(
+            isinstance(f.fact, WeaponCategoryFact)
+            for c in record.components
+            for f in c.facts
+        ):
+            continue
+        refusal = grants.mastery_kind_refusal(index, rule, weapon)
+        if refusal is None:
+            kinds.append(weapon)
+        elif refusal.kind is RefusalKind.MISSING_AUTHORITY:
+            return (
+                f"{title}'s Weapon Mastery limits its kinds of weapon in a way "
+                f"this sheet cannot check yet ({refusal.detail})."
+            )
+    if len(kinds) < count:
+        return (
+            f"{title}'s Weapon Mastery admits fewer kinds of weapon than it "
+            "grants in this story's Rules Package."
+        )
+    return MasteryChoice(
+        source=GrantSource(record_key=key, component_key=component.semantic_key),
+        schema_id=component_schema_id(component),
+        count=count,
+        kinds=tuple(kinds),
+    )
+
+
+def mastery_choice(
+    index: AuthorityIndex, state: Dnd5eCharacterState, class_key: str
+) -> MasteryChoice | None:
+    """The Weapon Mastery choice the next level in *class_key* takes, when
+    :func:`gain_refusal` admits that level; ``None`` when it takes none."""
+    if any(c.class_record_key == class_key for c in state.classes or ()):
+        return None  # only a first level is admitted with one
+    if gain_refusal(index, state, class_key) is not None:
+        return None
+    found = _mastery(index, class_key)
+    return found if isinstance(found, MasteryChoice) else None
+
+
+def mastery_refusal(choice: MasteryChoice | None, picks: tuple[str, ...]) -> str | None:
+    """Why *picks* is not a selection *choice* takes, as a player-facing
+    sentence; ``None`` when it is (or when neither is given)."""
+    if choice is None:
+        return "This level takes no Weapon Mastery choice." if picks else None
+    if len(picks) != choice.count or len(set(picks)) != len(picks):
+        return f"Choose {choice.count} different kinds of weapon for Weapon Mastery."
+    wrong = [_name(k) for k in picks if k not in choice.kinds]
+    if wrong:
+        return (
+            f"Weapon Mastery here cannot take {', '.join(wrong)}: choose from the "
+            "kinds of weapon offered."
+        )
+    return None
+
+
+@dataclass(frozen=True)
+class LevelChoices:
+    """What the next level in a class has the player choose besides Weapon
+    Mastery: a subclass, and Primal Knowledge's skill."""
+
+    #: The subclasses offered (record keys); empty when the level brings none.
+    subclasses: tuple[str, ...] = ()
+    #: The level brings Primal Knowledge's skill.
+    primal_knowledge: bool = False
+    #: Its skills the character is not proficient in (Owner Decision B).
+    primal_options: tuple[SkillGrant, ...] = ()
+    #: With none, the earlier choices' picks that may move to it (Owner ruling).
+    exchanges: tuple[proficiency_legality.Exchange, ...] = ()
+    #: With neither, the narrower domains of proficient skills offered (Owner
+    #: ruling C); forgoing the choice is offered beside them.
+    specialize: tuple[SkillSpecialization, ...] = ()
+
+    @property
+    def fallback(self) -> bool:
+        """Primal Knowledge has no new skill and no exchange to give."""
+        return self.primal_knowledge and not self.primal_options and not self.exchanges
+
+
+@dataclass(frozen=True)
+class LevelPicks:
+    """The player's answer to :class:`LevelChoices`, by the keys offered
+    (``proficiency_legality.grant_key`` for grants)."""
+
+    subclass: str | None = None
+    #: One of ``primal_options``.
+    primal_knowledge: str | None = None
+    #: An exchange: the earlier choice's pick moved to Primal Knowledge, each
+    #: pick of ``chain`` moved into the choice the one before it leaves, and
+    #: the new skill the last one's choice takes instead.
+    relinquish: str | None = None
+    replacement: str | None = None
+    chain: tuple[str, ...] = ()
+    #: The fallback (``LevelChoices.fallback``): one offered domain (its
+    #: skill's value and its text), or ``forgo``.
+    specialize: str | None = None
+    domain: str | None = None
+    forgo: bool = False
+
+    def specialization(self) -> SkillSpecialization:
+        """The fallback answer as recorded; raises pydantic's
+        ``ValidationError`` for a skill or domain the record refuses."""
+        return SkillSpecialization.model_validate(
+            {
+                "source": proficiency_legality.PRIMAL_KNOWLEDGE,
+                "skill": None if self.forgo else self.specialize,
+                "domain": None if self.forgo else self.domain,
+            }
+        )
+
+
+def _raised(state: Dnd5eCharacterState, class_key: str) -> Dnd5eCharacterState:
+    """*state* one level higher in *class_key*, for judging what that level's
+    features take: nothing else is changed."""
+    return state.model_copy(
+        update={
+            "classes": tuple(
+                (
+                    c.model_copy(update={"level": c.level + 1})
+                    if c.class_record_key == class_key
+                    else c
+                )
+                for c in state.classes or ()
+            ),
+            "level_history": (
+                None
+                if state.level_history is None
+                else (*state.level_history, class_key)
+            ),
+        }
+    )
+
+
+def _level_choices(
+    index: AuthorityIndex, state: Dnd5eCharacterState, class_key: str, level: int
+) -> LevelChoices | str | None:
+    """The subclass and Primal Knowledge picks class level *level* of
+    *class_key* takes, why it cannot be taken here, or ``None`` when it
+    takes neither. Primal Knowledge offers the skills the character lacks
+    (Decision B); with none, the Owner's exchange of an earlier choice's
+    pick; with neither, an offered domain or forgoing the choice (ruling C),
+    unless the sheet's evidence is incomplete
+    (``proficiency_legality.unplaced_refusal``)."""
+    stated = {
+        e.entitlement_key for e in index.progression(class_key) if e.level == level
+    }
+    reviewed = REVIEWED_SUBCLASSES.get((class_key, level))
+    takes_primal = proficiency_legality.PRIMAL_KNOWLEDGE.record_key in stated
+    if not takes_primal and (reviewed is None or reviewed[0] not in stated):
+        return None
+    subclasses: list[str] = []
+    for key, features in sorted(reviewed[1].items()) if reviewed else ():
+        bound = {
+            k
+            for k, record in index.records.items()
+            if k.startswith(f"{key}.")
+            and any(
+                isinstance(f.fact, ProgressionEntryFact) and f.fact.level <= level
+                for c in record.components
+                for f in c.facts
+            )
+        }
+        touched = any(k in index.overridden for k in (key, *features))
+        if index.is_member(class_key, key) and bound == features and not touched:
+            subclasses.append(key)
+    if reviewed is not None and not subclasses:
+        return (
+            f"Level {level} in this class brings a subclass, and this story's "
+            "Rules Package states none this sheet can record yet."
+        )
+    if not takes_primal:
+        return LevelChoices(subclasses=tuple(subclasses))
+    primal = proficiency_legality.PRIMAL_KNOWLEDGE
+    if any(g.source == primal for g in state.skill_proficiencies or ()) or any(
+        s.source == primal for s in state.skill_specializations or ()
+    ):
+        return (
+            "This sheet already records a choice for Primal Knowledge, which it "
+            "has not gained yet; repair the sheet before gaining this level."
+        )
+    raised = _raised(state, class_key)
+    choice = next(
+        (
+            c
+            for c in proficiency_legality.open_choices(index, raised)
+            if c.source == primal
+        ),
+        None,
+    )
+    if choice is None:
+        return (
+            "Primal Knowledge's skill cannot be judged under this story's Rules "
+            "Package, so this sheet cannot record it yet."
+        )
+    options = tuple(o.grant for o in choice.options if isinstance(o.grant, SkillGrant))
+    exchanges = () if options else proficiency_legality.primal_exchanges(index, raised)
+    fallback: tuple[SkillSpecialization, ...] = ()
+    if not options and not exchanges:
+        # Missing evidence is not "no path": ruling C waits for it.
+        unplaced = proficiency_legality.primal_unplaced(index, raised)
+        if unplaced:
+            return proficiency_legality.unplaced_refusal(unplaced)
+        fallback = proficiency_legality.primal_fallback(index, raised)
+    return LevelChoices(tuple(subclasses), True, options, exchanges, fallback)
+
+
+def level_choices(
+    index: AuthorityIndex, state: Dnd5eCharacterState, class_key: str
+) -> LevelChoices | None:
+    """The subclass and Primal Knowledge picks the next level in *class_key*
+    takes, when :func:`gain_refusal` admits that level; ``None`` when it
+    takes neither."""
+    if gain_refusal(index, state, class_key) is not None:
+        return None
+    level = next(
+        (c.level + 1 for c in state.classes or () if c.class_record_key == class_key),
+        1,
+    )
+    found = _level_choices(index, state, class_key, level)
+    return found if isinstance(found, LevelChoices) else None
+
+
+def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
+    """Why *picks* is not what *found* takes, as a player-facing sentence;
+    ``None`` when it is."""
+    key = proficiency_legality.grant_key
+    exchange = picks.relinquish is not None or picks.replacement is not None
+    exchange = exchange or bool(picks.chain)
+    skill_picks = (picks.primal_knowledge, exchange or None)
+    fallback_picks = (picks.specialize, picks.domain, picks.forgo or None)
+    if found is None:
+        if picks != LevelPicks():
+            return "This level takes no subclass or Primal Knowledge choice."
+        return None
+    if found.subclasses and picks.subclass not in found.subclasses:
+        named = ", ".join(_printed(k) for k in found.subclasses)
+        return f"Choose this level's subclass: {named}."
+    if not found.subclasses and picks.subclass is not None:
+        return "This level takes no subclass choice."
+    if not found.primal_knowledge:
+        if skill_picks + fallback_picks != (None,) * 5:
+            return "This level takes no Primal Knowledge choice."
+        return None
+    if found.fallback:
+        return _fallback_refusal(found, picks, skill_picks)
+    if fallback_picks != (None, None, None):
+        return (
+            "Primal Knowledge has a new skill to give, or an earlier choice's "
+            "skill to move to it, so it takes no specialization and cannot be "
+            "forgone."
+        )
+    if found.primal_options:
+        if exchange:
+            return (
+                "Primal Knowledge offers a skill this character is not "
+                "proficient in yet, so no earlier choice's skill moves to it."
+            )
+        if picks.primal_knowledge not in {key(g) for g in found.primal_options}:
+            return "Choose one of the skills offered for Primal Knowledge."
+        return None
+    if picks.primal_knowledge is not None:
+        return (
+            "This character holds every skill Primal Knowledge offers: choose "
+            "an earlier choice's skill to move to it, and a new skill for that "
+            "choice."
+        )
+    return proficiency_legality.exchange_refusal(
+        found.exchanges, picks.relinquish, picks.chain, picks.replacement
+    )
+
+
+def _fallback_refusal(
+    found: LevelChoices, picks: LevelPicks, skill_picks: tuple[object, ...]
+) -> str | None:
+    """Owner ruling C: with no new skill and no exchange, the player accepts
+    one of the narrower domains offered, or explicitly forgoes the choice;
+    either completes the level. Nothing is chosen for the player."""
+    if skill_picks != (None, None):
+        return (
+            "This character holds every skill Primal Knowledge offers and no "
+            "earlier choice's skill can move to it: choose one of the narrower "
+            "domains offered, or forgo the choice."
+        )
+    if picks.forgo:
+        if picks.specialize is not None or picks.domain is not None:
+            return "Either choose a domain for Primal Knowledge or forgo it, not both."
+        return None
+    if picks.specialize is None and picks.domain is None:
+        return (
+            "Primal Knowledge has no new skill to give: choose one of the "
+            "narrower domains offered, or forgo the choice."
+        )
+    if (picks.specialize, picks.domain) not in {
+        (s.skill.value if s.skill else None, s.domain) for s in found.specialize
+    }:
+        return "Choose one of the domains offered for Primal Knowledge."
+    return None
 
 
 def _held_features(index: AuthorityIndex, state: Dnd5eCharacterState) -> set[str]:
@@ -427,24 +848,66 @@ def gained_state(
     state: Dnd5eCharacterState,
     class_key: str,
     gain: HitPointGain,
+    mastery: tuple[str, ...] = (),
+    picks: LevelPicks = LevelPicks(),  # noqa: B008 -- frozen, never mutated
 ) -> Dnd5eCharacterState:
+    """:func:`gained`'s state."""
+    return gained(index, state, class_key, gain, mastery, picks)[0]
+
+
+def gained(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    class_key: str,
+    gain: HitPointGain,
+    mastery: tuple[str, ...] = (),
+    picks: LevelPicks = LevelPicks(),  # noqa: B008 -- frozen, never mutated
+) -> tuple[Dnd5eCharacterState, tuple[str, ...]]:
     """*state* one level higher in *class_key* (admitted by
     :func:`gain_refusal`; a class not held is entered at level 1 with its
-    bound Hit Point Die), with *gain* as that level's Hit Point evidence.
-    The Hit Point maximum is left for the caller to take from
+    bound Hit Point Die and the fixed grants of its multiclass traits,
+    sourced to them), with *gain* as that level's Hit Point evidence,
+    *mastery* the kinds chosen for its Weapon Mastery (admitted by
+    :func:`mastery_refusal`) and *picks* its subclass and Primal Knowledge
+    skill (admitted by :func:`picks_refusal`); and, in words, what those
+    picks recorded. The Hit Point maximum is left for the caller to take from
     ``sheet_legality.stated_maximum``; current Hit Points are not moved."""
     assert state.classes is not None and state.level_history is not None
     assert state.hit_point_gains is not None
+    choice = mastery_choice(index, state, class_key)
+    assert mastery_refusal(choice, mastery) is None
+    found = level_choices(index, state, class_key)
+    assert picks_refusal(found, picks) is None
+    choices = state.choices
+    if choice is not None:
+        choices = (
+            *(state.choices or ()),
+            ChoiceRecord(
+                choice_id=f"{class_key}:weapon_mastery",
+                source=choice.source,
+                schema_id=choice.schema_id,
+                selected=tuple(RecordChoice(record_key=k) for k in mastery),
+            ),
+        )
+    entered: tuple[proficiency_legality.Grant, ...] = ()
     if all(c.class_record_key != class_key for c in state.classes):
+        # Only the multiclass traits, never the level 1 set; their choices
+        # were refused by ``gain_refusal``.
+        stated = proficiency_legality.entry_grants(index, class_key)
+        assert stated is not None and not stated[1]
+        entered = stated[0]
         (die,) = _facts(index, class_key, HitPointDieFact)
         classes = (
             *state.classes,
             ClassLevel(class_record_key=class_key, level=1, hit_die=die.die),
         )
     else:
+        chosen = (
+            {} if picks.subclass is None else {"subclass_record_key": picks.subclass}
+        )
         classes = tuple(
             (
-                c.model_copy(update={"level": c.level + 1})
+                c.model_copy(update={**chosen, "level": c.level + 1})
                 if c.class_record_key == class_key
                 else c
             )
@@ -483,12 +946,13 @@ def gained_state(
                     expended=0,
                 )
             )
-    return state.model_copy(
+    gained_level = state.model_copy(
         update={
             "classes": classes,
             "level_history": (*state.level_history, class_key),
             "hit_point_gains": (*state.hit_point_gains, gain),
             "hit_point_dice": tuple(pools),
+            "choices": choices,
             "usage_counters": (
                 tuple(counters)
                 if counters or state.usage_counters is not None
@@ -496,3 +960,29 @@ def gained_state(
             ),
         }
     )
+    result = proficiency_legality.with_grants(gained_level, entered)
+    told: list[str] = []
+    if picks.subclass is not None:
+        told.append(f"{_title(class_key)} subclass {_printed(picks.subclass)} chosen")
+    if found is not None and picks.primal_knowledge is not None:
+        (pick,) = (
+            g
+            for g in found.primal_options
+            if proficiency_legality.grant_key(g) == picks.primal_knowledge
+        )
+        result = proficiency_legality.with_grants(result, (pick,))
+        told.append(
+            f"{proficiency_legality.describe(pick)} from "
+            f"{proficiency_legality.where(pick.source)} chosen"
+        )
+    elif picks.relinquish is not None and picks.replacement is not None:
+        result, moved = proficiency_legality.exchanged(
+            index, result, picks.relinquish, picks.replacement, picks.chain
+        )
+        told += moved
+    elif found is not None and found.fallback:
+        result, made = proficiency_legality.specialized(
+            index, result, picks.specialization()
+        )
+        told.append(made)
+    return result, tuple(told)

@@ -30,6 +30,7 @@ from afterworlds.pipeline.rpg import (
     creature_clauses,
     creature_effects,
     encounters,
+    specialty,
 )
 from afterworlds.pipeline.rpg.capability import TOOL_COMPONENTS, AdjudicationRefusal
 from afterworlds.pipeline.rpg.defense import facts_of
@@ -113,6 +114,9 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
     else:
         out["name"] = subject.stored.character_name
         out["acting"] = acting
+        # CRD Issue 15d (#231): Primal Knowledge specialties, the subject in
+        # the Sojourner's own words; a JSON string here, never an instruction.
+        out["specialties"] = list(specialty.specialties(subject))
         # It can change other creatures' saves (an aura, Improve Fate).
         out["save_aura"] = bool(bystanders.aura_holders([subject]))
         out["weapons"] = [

@@ -11,8 +11,9 @@ die the server rolls only on confirmation, or under ``player_rolls`` a die
 the player rolls against a request stored before the result; a maximum from
 the C13 rules (minimum 1 after Constitution), one more Hit Point Die and the
 counters the class states; a level in either class of a multiclass sheet;
-a first level in a new class under the bound C15 prerequisite (Monk, the one
-class whose entry grants and level 1 features need nothing unrecordable);
+a first level in a new class under the bound C15 prerequisite (Monk, whose
+entry grants and level 1 features need nothing unrecordable, and Barbarian,
+whose Weapon Mastery kinds the player chooses with the gain);
 no die result is rolled or accepted twice on a retry; every refusal (below
 the threshold, a level this path cannot record, an unmet prerequisite or an
 unrecordable new-class grant, an illegal
@@ -23,6 +24,7 @@ an open request or its die) writes nothing. No inventory row closes here.
 from __future__ import annotations
 
 import dataclasses
+import json
 from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID
@@ -34,9 +36,16 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     ClassPrimaryAbilityFact,
     DieSize,
+    LevelCount,
     MulticlassPrerequisiteFact,
+    WeaponCategory,
+    WeaponMasteryChoiceFact,
+    WeaponPropertyFact,
+    WeaponRangeClassFact,
 )
 from afterworlds.models.dnd5e_state import (
+    ArmorTrainingGrant,
+    ChoiceRecord,
     ClassLevel,
     Dnd5eCharacterState,
     GrantSource,
@@ -44,9 +53,13 @@ from afterworlds.models.dnd5e_state import (
     HitPointGain,
     HitPoints,
     OriginSelection,
+    RecordChoice,
     SenseGrant,
+    UsageCounter,
     VocabularyChoice,
+    WeaponProficiencyGrant,
 )
+from afterworlds.models.dnd5e_vocabulary import ArmorCategory
 from afterworlds.models.enums import DiceHandling
 from afterworlds.models.rpg import DiceResult
 from afterworlds.persistence.crud.session_state import (
@@ -54,7 +67,14 @@ from afterworlds.persistence.crud.session_state import (
     update_rpg_session_state,
 )
 from afterworlds.persistence.orm.dnd5e_state import RpgSheetAdvancementORM
-from afterworlds.pipeline.rpg import advancement, checks, defense, saves
+from afterworlds.pipeline.rpg import (
+    advancement,
+    checks,
+    defense,
+    grants,
+    proficiency_legality,
+    saves,
+)
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state import validation
@@ -69,9 +89,11 @@ from tests.pipeline.rpg.test_bounded_checks import _proposal as check_proposal
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import (
     ELF,
+    choice,
     complete_character,
     counters_for,
     real_index,
+    with_legal_grants,
 )
 from tests.services.dnd5e_state.conftest import (
     NOW,
@@ -152,6 +174,7 @@ def advance(
     confirm: bool = True,
     dice: Dice | None = None,
     roll: int | None = None,
+    weapon_mastery: tuple[str, ...] = (),
 ) -> rpg_sheet.LevelGain:
     with table.factory() as s, s.begin():
         return rpg_sheet.advance(
@@ -164,6 +187,7 @@ def advance(
             dice=dice or Dice(1),
             now=NOW,
             roll=roll,
+            weapon_mastery=weapon_mastery,
         )
 
 
@@ -737,10 +761,19 @@ def test_every_admitted_cell_gains_a_valid_sheet(class_key: str, level: int) -> 
     if level in advancement.SPECIES_LEVEL_GRANTS[ELF]:
         before = as_orc(before)
     assert advancement.gain_refusal(index, before, class_key) is None
-    after = advancement.gained_state(index, before, class_key, FIXED)
-    assert [(c.class_record_key, c.level) for c in after.classes or ()] == [
-        (class_key, level)
-    ]
+    # Barbarian 3's subclass and Primal Knowledge skill: the first offered.
+    found = advancement.level_choices(index, before, class_key)
+    picks = advancement.LevelPicks()
+    if found is not None:
+        picks = advancement.LevelPicks(
+            subclass=found.subclasses[0],
+            primal_knowledge=proficiency_legality.grant_key(found.primal_options[0]),
+        )
+    after = advancement.gained_state(index, before, class_key, FIXED, picks=picks)
+    assert [
+        (c.class_record_key, c.level, c.subclass_record_key)
+        for c in after.classes or ()
+    ] == [(class_key, level, picks.subclass)]
     assert after.level_history == (class_key,) * level
     assert after.hit_point_dice == (
         HitPointDicePool(die=HIT_DIE[class_key], total=level, expended=0),
@@ -757,6 +790,9 @@ def test_every_admitted_cell_gains_a_valid_sheet(class_key: str, level: int) -> 
     assert validation.validate_character(index, after) == ()
     moved = {"classes", "level_history", "hit_point_gains", "hit_point_dice"}
     moved |= {"usage_counters"}
+    if picks.primal_knowledge is not None:
+        moved |= {"skill_proficiencies"}
+        assert (after.skill_proficiencies or ())[:-1] == before.skill_proficiencies
     assert after.model_dump(exclude=moved) == before.model_dump(exclude=moved)
 
 
@@ -917,10 +953,13 @@ def test_a_new_class_needs_the_bound_prerequisite_for_every_class() -> None:
 
 
 def test_each_other_class_is_refused_for_its_own_reason() -> None:
-    """With every score at 13, each class's first level is refused for what
-    its ``as_a_multiclass_character`` record grants and its level 1 features
-    need, both named, except Monk's, which grants only its Hit Point Die and
-    brings neither a choice nor a recorded field."""
+    """With every score at 13, each class's first level is refused for its
+    level 1 features, and also for its ``as_a_multiclass_character`` choice
+    where it has one (Bard, Ranger, Rogue), both named, except Monk's, which
+    grants only its Hit Point Die and brings neither a choice nor a recorded
+    field, and Barbarian's, whose one choice (Weapon Mastery) is taken with
+    the gain. Fixed multiclass grants are no longer a reason: a gain records
+    them (``tests/pipeline/rpg/test_proficiency_legality.py``)."""
     index = real_index()
     thirteen = {a.value: 13 for a in AbilityScore}
     state = scored(as_orc(complete_character(index, FIGHTER, 1)), **thirteen)
@@ -928,18 +967,14 @@ def test_each_other_class_is_refused_for_its_own_reason() -> None:
     refusals = {
         k: advancement.gain_refusal(index, state, k) for k in classes if k != FIGHTER
     }
-    assert [k for k, r in refusals.items() if r is None] == [MONK]
+    assert [k for k, r in refusals.items() if r is None] == [BARBARIAN, MONK]
     rogue = refusals[ROGUE]
     assert rogue is not None
     assert (
-        "grants a multiclass character armor training, tool proficiencies, a "
-        "skill proficiency choice" in rogue
+        "A first level in Rogue grants a multiclass character 1 skill "
+        "proficiency choice(s), which a level gain cannot take yet." in rogue
     )
     assert "expertise" in rogue and "weapon mastery" in rogue
-    barbarian = refusals[BARBARIAN]
-    assert barbarian is not None
-    assert "weapon proficiencies, Shield training" in barbarian
-    assert "weapon mastery" in barbarian
     wizard = refusals["classes.wizard"]
     assert wizard is not None and "grants a multiclass" not in wizard
     assert "cantrips" in wizard
@@ -1104,6 +1139,489 @@ def test_an_ineligible_new_class_leaves_the_sheet_intact(
     assert "not a class" in refused(table, story, "animals.wolf")
     assert dice.asked == [] and events(table, story) == []
     assert reloaded(table, sheet) == (1, old)
+
+
+# ---------------------------------------------------------------------------
+# A first level in Barbarian: Weapon Mastery chosen with the gain
+# ---------------------------------------------------------------------------
+
+WEAPONS = "equipment.weapons."
+GREATAXE, HANDAXE = f"{WEAPONS}greataxe", f"{WEAPONS}handaxe"
+PICKS = (GREATAXE, HANDAXE)
+#: ``equipment.md`` Weapons table, transcribed by hand: the Simple Melee and
+#: Martial Melee rows, the kinds "Simple or Martial Melee weapons" admits
+#: (``classes.md`` Barbarian "Level 1: Weapon Mastery").
+SIMPLE_MELEE = ["club", "dagger", "greatclub", "handaxe", "javelin"]
+SIMPLE_MELEE += ["light_hammer", "mace", "quarterstaff", "sickle", "spear"]
+MARTIAL_MELEE = ["battleaxe", "flail", "glaive", "greataxe", "greatsword"]
+MARTIAL_MELEE += ["halberd", "lance", "longsword", "maul", "morningstar", "pike"]
+MARTIAL_MELEE += ["rapier", "scimitar", "shortsword", "trident", "warhammer"]
+MARTIAL_MELEE += ["war_pick", "whip"]
+SRD_MELEE = tuple(sorted(WEAPONS + n for n in SIMPLE_MELEE + MARTIAL_MELEE))
+ENTRY = f"{BARBARIAN}.as_a_multiclass_character"
+MASTERY = f"{BARBARIAN}.weapon_mastery"
+
+
+def _orc_rogue() -> Dnd5eCharacterState:
+    """An Orc Rogue 1 (Strength 13 and Dexterity 14: Barbarian's and
+    Rogue's primary abilities met; Constitution 13, so +1) with the cohort
+    its sources state, 300 Experience Points and 9 Hit Points (8 + 1)."""
+    index = real_index()
+    base = as_orc(complete_character(index, ROGUE, 1, hit_die=DieSize.D8))
+    return with_legal_grants(index, scored(base, strength=13)).model_copy(
+        update={
+            "experience_points": 300,
+            "hit_point_gains": (LEVEL_1,),
+            "hit_points": HitPoints(current=9, maximum=9, temporary=0),
+        }
+    )
+
+
+def _entered(table: Table, srd_content: Seeder) -> tuple[UUID, UUID]:
+    return in_story(table, srd_content, _orc_rogue())
+
+
+def test_barbarians_first_level_offers_its_weapon_mastery_from_the_binding() -> None:
+    """The offer is read from the bound package, not written here: two kinds
+    (the Weapon Mastery column and the feature's own count agree), from
+    exactly the Simple and Martial Melee weapons of the SRD table. Ranged
+    kinds are excluded by each weapon's own Melee or Ranged group."""
+    index = real_index()
+    choice = advancement.mastery_choice(index, _orc_rogue(), BARBARIAN)
+    assert choice is not None
+    assert (choice.source, choice.count, choice.kinds) == (
+        GrantSource(record_key=MASTERY, component_key="weapon_mastery"),
+        2,
+        SRD_MELEE,
+    )
+    # A further level in a class held, and a class level with no Weapon
+    # Mastery growth, take none.
+    assert advancement.mastery_choice(index, _orc_rogue(), ROGUE) is None
+    assert advancement.mastery_refusal(None, PICKS) == (
+        "This level takes no Weapon Mastery choice."
+    )
+
+
+@pytest.mark.parametrize(
+    ("picks", "reason"),
+    [
+        ((), "Choose 2 different kinds"),
+        ((GREATAXE,), "Choose 2 different kinds"),
+        ((GREATAXE, GREATAXE), "Choose 2 different kinds"),
+        ((GREATAXE, HANDAXE, f"{WEAPONS}club"), "Choose 2 different kinds"),
+        ((GREATAXE, f"{WEAPONS}longbow"), "cannot take longbow"),
+        ((GREATAXE, f"{WEAPONS}dart"), "cannot take dart"),
+        ((GREATAXE, "equipment.armor.chain_mail"), "cannot take chain mail"),
+        ((GREATAXE, f"{WEAPONS}no_such_axe"), "cannot take no such axe"),
+    ],
+    ids=[
+        "none",
+        "one",
+        "twice",
+        "three",
+        "ranged",
+        "simple-ranged",
+        "armor",
+        "unknown",
+    ],
+)
+def test_an_invalid_weapon_mastery_selection_writes_nothing(
+    table: Table, srd_content: Seeder, picks: tuple[str, ...], reason: str
+) -> None:
+    """Refused before any die, in preview and on confirmation, under either
+    dice mode and method: no revision, event, request or roll."""
+    story, sheet = _entered(table, srd_content)
+    old = reloaded(table, sheet)
+    dice = Dice(6)
+    for handling in DiceHandling:
+        set_dice(table, story, handling)
+        for method in ("fixed", "rolled"):
+            for confirm in (False, True):
+                assert reason in refused(
+                    table,
+                    story,
+                    BARBARIAN,
+                    method,
+                    confirm=confirm,
+                    dice=dice,
+                    weapon_mastery=picks,
+                )
+    # A level that takes no choice refuses one sent with it.
+    assert "takes no Weapon Mastery" in refused(
+        table, story, ROGUE, weapon_mastery=PICKS
+    )
+    assert dice.asked == [] and events(table, story) == []
+    assert reloaded(table, sheet) == old
+    assert review(table, story).die_request is None
+
+
+def test_an_orc_rogue_enters_barbarian_with_two_melee_masteries(
+    table: Table, srd_content: Seeder
+) -> None:
+    """The normal player path, read, previewed, confirmed and reloaded:
+    Barbarian 1 with the Hit Points for a level after the first (Barbarian's
+    fixed 7, Constitution +1), a separate d12 pool, two Rages, Martial
+    weapons and Shields from the multiclass traits only (not Simple weapons,
+    Light or Medium armor, its saves or skills), and the two kinds chosen,
+    recorded under the feature's component so play reads them. Nothing else
+    moves; the gained sheet validates whole; a retried confirmation is stale
+    and nothing is applied twice."""
+    story, sheet = _entered(table, srd_content)
+    old = reloaded(table, sheet)[1]
+    found = review(table, story)
+    assert found.problems == () and found.grant_problems == ()
+    assert found.advancement_blockers == ()
+    offers = {o.class_record_key: o for o in found.offers}
+    assert [k for k, o in offers.items() if o.refusal is None] == [ROGUE, BARBARIAN]
+    barbarian = offers[BARBARIAN]
+    assert (barbarian.class_level, barbarian.die, barbarian.fixed_allowed) == (
+        1,
+        "d12",
+        True,
+    )
+    assert barbarian.weapon_mastery_count == 2
+    assert barbarian.weapon_mastery_options == SRD_MELEE
+    assert offers[ROGUE].weapon_mastery_count is None
+    dice = Dice(12)
+    preview = advance(table, story, BARBARIAN, confirm=False, weapon_mastery=PICKS)
+    assert (preview.class_level, preview.maximum_to, preview.weapon_mastery) == (
+        1,
+        17,
+        PICKS,
+    )
+    assert reloaded(table, sheet) == (1, old) and events(table, story) == []
+    advance(table, story, BARBARIAN, dice=dice, weapon_mastery=PICKS)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and dice.asked == []
+    assert state.classes == (
+        ClassLevel(class_record_key=ROGUE, level=1, hit_die=DieSize.D8),
+        ClassLevel(class_record_key=BARBARIAN, level=1, hit_die=DieSize.D12),
+    )
+    assert state.level_history == (ROGUE, BARBARIAN)
+    assert state.hit_point_gains == (LEVEL_1, FIXED)
+    assert state.hit_points == HitPoints(current=9, maximum=17, temporary=0)
+    assert state.hit_point_dice == (
+        HitPointDicePool(die=DieSize.D8, total=1, expended=0),
+        HitPointDicePool(die=DieSize.D12, total=1, expended=0),
+    )
+    assert state.usage_counters == (
+        *(old.usage_counters or ()),
+        UsageCounter(
+            counter_id=f"{BARBARIAN}:rages",
+            source=GrantSource(record_key=BARBARIAN),
+            entitlement_key="rages",
+            maximum=2,
+            expended=0,
+        ),
+    )
+    entry = GrantSource(record_key=ENTRY, component_key="as_a_multiclass_character")
+    assert state.weapon_proficiencies == (
+        *(old.weapon_proficiencies or ()),
+        WeaponProficiencyGrant(category=WeaponCategory.MARTIAL, source=entry),
+    )
+    assert state.armor_training == (
+        *(old.armor_training or ()),
+        ArmorTrainingGrant(category=ArmorCategory.SHIELD, source=entry),
+    )
+    index = real_index()
+    schema = advancement.mastery_choice(index, old, BARBARIAN)
+    assert schema is not None
+    assert state.choices == (
+        *(old.choices or ()),
+        ChoiceRecord(
+            choice_id=f"{BARBARIAN}:weapon_mastery",
+            source=GrantSource(record_key=MASTERY, component_key="weapon_mastery"),
+            schema_id=schema.schema_id,
+            selected=(
+                RecordChoice(record_key=GREATAXE),
+                RecordChoice(record_key=HANDAXE),
+            ),
+        ),
+    )
+    moved = {"classes", "level_history", "hit_point_gains", "hit_points"}
+    moved |= {"hit_point_dice", "usage_counters", "weapon_proficiencies"}
+    moved |= {"armor_training", "choices"}
+    assert state.model_dump(exclude=moved) == old.model_dump(exclude=moved)
+    assert validation.validate_character(index, state) == ()
+    assert validation.character_readiness(index, state) == ()
+    assert proficiency_legality.grant_failures(index, state) == ()
+    after = review(table, story)
+    assert after.problems == () and after.grant_problems == ()
+    ((kind, _, _, payload),) = events(table, story)
+    assert (kind, payload["class_record_key"], payload["class_level"]) == (
+        "advanced",
+        BARBARIAN,
+        1,
+    )
+    assert len(payload["after"]["choices"]) == len(payload["before"]["choices"]) + 1
+    # Retried: stale, and nothing doubled.
+    with pytest.raises(StaleRevisionError):
+        advance(table, story, BARBARIAN, dice=dice, weapon_mastery=PICKS)
+    assert reloaded(table, sheet) == (2, state) and len(events(table, story)) == 1
+    # In play the chosen kinds' masteries are the character's; others are not.
+    assert grants.weapon_mastery(index, state, HANDAXE, None) is True
+    assert grants.weapon_mastery(index, state, f"{WEAPONS}longsword", None) is False
+
+
+def test_a_player_rolled_entry_keeps_its_masteries_with_the_request(
+    table: Table, srd_content: Seeder
+) -> None:
+    """``player_rolls``: the kinds are stored with the d12 request; another
+    selection is refused while it is open; the result alone gains the level
+    with the request's kinds."""
+    story, sheet = _entered(table, srd_content)
+    set_dice(table, story, DiceHandling.PLAYER_ROLLS)
+    advance(table, story, BARBARIAN, "rolled", weapon_mastery=PICKS)
+    request = review(table, story).die_request
+    assert request == rpg_sheet.DieRequest(
+        class_record_key=BARBARIAN,
+        class_level=1,
+        level=2,
+        die="d12",
+        event_id=pending_id(table, story),
+        weapon_mastery=PICKS,
+    )
+    assert reloaded(table, sheet)[0] == 1
+    other = (GREATAXE, f"{WEAPONS}maul")
+    assert "cannot be changed now" in refused(
+        table, story, BARBARIAN, "rolled", roll=5, weapon_mastery=other
+    )
+    done = advance(table, story, BARBARIAN, "rolled", roll=5)
+    assert (done.roll, done.maximum_to, done.weapon_mastery) == (5, 15, PICKS)
+    state = reloaded(table, sheet)[1]
+    assert state.choices is not None
+    assert [s.record_key for s in state.choices[-1].selected] == list(PICKS)  # type: ignore[union-attr]
+
+
+def _without_range(index: AuthorityIndex, weapon: str) -> AuthorityIndex:
+    record = index.records[weapon]
+    components = tuple(
+        dataclasses.replace(
+            c,
+            facts=tuple(
+                f for f in c.facts if not isinstance(f.fact, WeaponRangeClassFact)
+            ),
+        )
+        for c in record.components
+    )
+    records = {
+        **index.records,
+        weapon: dataclasses.replace(record, components=components),
+    }
+    return dataclasses.replace(index, records=records)
+
+
+def test_barbarians_entry_keeps_every_other_gate() -> None:
+    """The prerequisite (Strength 13, and each current class's), the species
+    grant at the character level reached, a second Armor Class calculation,
+    an override on a record the review rests on, and a Weapon Mastery rule
+    this path cannot execute each still refuse Barbarian 1, by name."""
+    index = real_index()
+    rogue = _orc_rogue()
+    assert advancement.gain_refusal(index, rogue, BARBARIAN) is None
+    weak = advancement.gain_refusal(index, scored(rogue, strength=12), BARBARIAN)
+    assert weak is not None and weak.endswith("falls short for Barbarian (Strength).")
+    clumsy = advancement.gain_refusal(index, scored(rogue, dexterity=12), BARBARIAN)
+    assert clumsy is not None and clumsy.endswith("falls short for Rogue (Dexterity).")
+    # A High Elf Rogue 2 reaches character level 3: Elven Lineage.
+    elf = scored(complete_character(index, ROGUE, 2, hit_die=DieSize.D8), strength=13)
+    assert "Elven Lineage" in (advancement.gain_refusal(index, elf, BARBARIAN) or "")
+    # A Monk's Unarmored Defense beside Barbarian's: one at a time, a choice.
+    monk = scored(
+        as_orc(complete_character(index, MONK, 1, hit_die=DieSize.D8)),
+        strength=13,
+        wisdom=13,
+    )
+    assert advancement.gain_refusal(index, monk, BARBARIAN) == (
+        "A first level in Barbarian brings another way to calculate Armor Class "
+        "beside unarmored defense; only one applies at a time, a choice this "
+        "sheet cannot record yet."
+    )
+    for touched in (MASTERY, ENTRY, f"{BARBARIAN}.rage"):
+        changed = dataclasses.replace(index, overridden=frozenset({touched}))
+        refusal = advancement.gain_refusal(changed, rogue, BARBARIAN)
+        assert refusal is not None and "override" in refusal, touched
+        assert advancement.mastery_choice(changed, rogue, BARBARIAN) is None
+    # The rule's own count must agree with the table's; a restriction this
+    # path cannot check refuses rather than offering unchecked kinds.
+    three = restated(
+        index,
+        MASTERY,
+        WeaponMasteryChoiceFact,
+        count_by_level=(LevelCount(level=1, count=3),),
+    )
+    refusal = advancement.gain_refusal(three, rogue, BARBARIAN)
+    assert refusal is not None and "states 3 kinds" in refusal
+    proficient = restated(
+        index, MASTERY, WeaponMasteryChoiceFact, requires_weapon_proficiency=True
+    )
+    refusal = advancement.gain_refusal(proficient, rogue, BARBARIAN)
+    assert refusal is not None and "cannot check yet" in refusal
+    unranged = _without_range(index, GREATAXE)
+    refusal = advancement.gain_refusal(unranged, rogue, BARBARIAN)
+    assert refusal is not None and "greataxe states no single Melee" in refusal
+
+
+def test_entry_keeps_a_recorded_rogue_mastery_choice() -> None:
+    """A Rogue's own Weapon Mastery choice on the sheet does not block the
+    entry: it is kept as recorded, the Barbarian choice is added beside it,
+    and the gained sheet adds no validation failure. (Using either mastery
+    in play with a Rogue choice recorded is a documented residual.)"""
+    index = real_index()
+    rogue_choice = choice(
+        index,
+        "rogue-wm",
+        f"{ROGUE}.weapon_mastery",
+        "weapon_mastery",
+        RecordChoice(record_key=f"{WEAPONS}dagger"),
+        RecordChoice(record_key=f"{WEAPONS}shortbow"),
+    )
+    base = _orc_rogue()
+    before = base.model_copy(update={"choices": (*(base.choices or ()), rogue_choice)})
+    assert advancement.gain_refusal(index, before, BARBARIAN) is None
+    after = advancement.gained_state(index, before, BARBARIAN, FIXED, PICKS)
+    assert after.choices is not None and after.choices[:-1] == before.choices
+    assert after.choices[-1].source.record_key == MASTERY
+    assert set(validation.validate_character(index, after)) <= set(
+        validation.validate_character(index, before)
+    )
+
+
+def test_melee_only_is_executed_in_play_from_each_weapons_group() -> None:
+    """``grants.weapon_mastery`` reads the Barbarian rule's Melee restriction
+    from the chosen kinds' own Melee or Ranged group: a recorded Melee kind
+    is used, a Ranged one is an invalid selection, and a kind whose group the
+    binding does not state refuses as missing authority."""
+    index = real_index()
+    entered = advancement.gained_state(index, _orc_rogue(), BARBARIAN, FIXED, PICKS)
+    assert grants.weapon_mastery(index, entered, GREATAXE, None) is True
+    assert entered.choices is not None
+    *rest, chosen = entered.choices
+    ranged = chosen.model_copy(
+        update={"selected": (RecordChoice(record_key=f"{WEAPONS}longbow"),)}
+    )
+    bow = entered.model_copy(update={"choices": (*rest, ranged)})
+    with pytest.raises(AdjudicationRefusal) as caught:
+        grants.weapon_mastery(index, bow, f"{WEAPONS}longbow", None)
+    assert caught.value.kind is RefusalKind.INVALID_SELECTION
+    assert "not a Melee weapon" in caught.value.detail
+    with pytest.raises(AdjudicationRefusal) as caught:
+        grants.weapon_mastery(_without_range(index, GREATAXE), entered, GREATAXE, None)
+    assert caught.value.kind is RefusalKind.MISSING_AUTHORITY
+
+
+def test_a_weapon_both_classes_train_adds_the_proficiency_bonus_once() -> None:
+    """A weapon two sources train is recorded once per source (Owner
+    Decision A) and read as one proficiency. The Orc Rogue's Rapier grant
+    and Barbarian's Martial weapons both cover a Rapier: the reader answers
+    a boolean. (A Rogue's attack is refused in play before any roll by the
+    Sneak Attack guard, so the attack is shown on a Fighter, whose Martial
+    weapons Barbarian's entry grants again: the character level 2
+    Proficiency Bonus, +2, is added once beside Strength.)"""
+    from tests.pipeline.rpg.test_weapon_attacks import (
+        _creature,
+        _dice,
+        _proposal,
+        _run,
+    )
+    from tests.rpg_characters import item
+
+    index = real_index()
+    rapier, longsword = f"{WEAPONS}rapier", f"{WEAPONS}longsword"
+    rogue = advancement.gained_state(index, _orc_rogue(), BARBARIAN, FIXED, PICKS)
+    sources = sorted(
+        g.source.record_key
+        for g in rogue.weapon_proficiencies or ()
+        if g.weapon_record_key == rapier or g.category is WeaponCategory.MARTIAL
+    )
+    assert sources == [ENTRY, ROGUE]
+    properties = frozenset(
+        f.fact.weapon_property
+        for c in index.records[rapier].components
+        for f in c.facts
+        if isinstance(f.fact, WeaponPropertyFact)
+    )
+    assert (
+        grants.weapon_proficiency(
+            index, rogue, rapier, WeaponCategory.MARTIAL, properties
+        )
+        is True
+    )
+    fighter_1 = scored(fighter((LEVEL_1,), 11), strength=13)
+    assert advancement.gain_refusal(index, fighter_1, BARBARIAN) is None
+    entered = advancement.gained_state(index, fighter_1, BARBARIAN, FIXED, PICKS)
+    martial = [
+        g.source.record_key
+        for g in entered.weapon_proficiencies or ()
+        if g.category is WeaponCategory.MARTIAL
+    ]
+    assert sorted(martial) == [ENTRY, FIGHTER]
+    wielded = dataclasses.replace(item(longsword), equipped=True)
+    wolf = _creature()
+    record = _run(
+        srd_character(entered, items=(wielded,)),
+        wolf,
+        _proposal(wolf, wielded),
+        _dice((10,), (3,)),
+    )
+    breakdown = json.loads(record.modifiers_json)["breakdown"]
+    assert breakdown == {"strength_modifier": 1, "proficiency_bonus": 2}
+    assert record.total == 13
+
+
+def test_barbarians_first_level_is_gained_over_http(
+    table: Table, srd_content: Seeder, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real routes: the offer carries the count and options; a wrong
+    selection is a ``422`` that writes nothing; the confirmed selection is
+    gained and shown; the retry is a ``409``."""
+    from fastapi.testclient import TestClient
+
+    from afterworlds.api.app import create_app
+    from afterworlds.api.config import ApiSettings
+    from afterworlds.api.rpg_sheet import RpgSheet
+
+    story, sheet = _entered(table, srd_content)
+    monkeypatch.setenv(
+        "AFTERWORLDS_RETRIEVAL_PERSIST_DIRECTORY", str(tmp_path / "chroma")
+    )
+    app = create_app(
+        ApiSettings(
+            database_url=f"sqlite:///{(tmp_path / 'app.db').as_posix()}",
+            frontend_dist_dir=tmp_path / "no_dist",
+        )
+    )
+    url = f"/api/stories/{story}/rpg/sheet"
+    body = {
+        "expected_sheet_revision": 1,
+        "class_record_key": BARBARIAN,
+        "method": "fixed",
+        "confirm": True,
+    }
+    with TestClient(app) as client:
+        app.state.rpg_sheet = RpgSheet(table.factory, Dice(6))
+        (offer,) = [
+            o
+            for o in client.get(url).json()["offers"]
+            if o["class_record_key"] == BARBARIAN
+        ]
+        assert (offer["weapon_mastery_count"], offer["refusal"]) == (2, None)
+        assert offer["weapon_mastery_options"] == list(SRD_MELEE)
+        bad = client.post(
+            f"{url}/advance",
+            json={**body, "weapon_mastery": [GREATAXE, f"{WEAPONS}longbow"]},
+        )
+        assert bad.status_code == 422 and "longbow" in bad.json()["detail"]["problems"]
+        assert reloaded(table, sheet)[0] == 1 and events(table, story) == []
+        resp = client.post(f"{url}/advance", json={**body, "weapon_mastery": PICKS})
+        assert resp.status_code == 200
+        view = resp.json()
+        assert (view["level"], view["maximum_hp"], view["sheet_revision"]) == (2, 17, 2)
+        assert view["level_gain"]["weapon_mastery"] == list(PICKS)
+        retried = client.post(f"{url}/advance", json={**body, "weapon_mastery": PICKS})
+        assert retried.status_code == 409
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and state.level_history == (ROGUE, BARBARIAN)
 
 
 # ---------------------------------------------------------------------------

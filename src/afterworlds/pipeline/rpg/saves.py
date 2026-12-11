@@ -46,12 +46,14 @@ from afterworlds.pipeline.rpg.capability import (
     SAVE_PROCEDURE,
     AdjudicationRefusal,
     RefusalKind,
+    certify_template,
 )
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
-from afterworlds.pipeline.rpg.grants import ability_score, save_proficiency
+from afterworlds.pipeline.rpg.grants import ability_score
 from afterworlds.pipeline.rpg.mastery import other_effects
+from afterworlds.pipeline.rpg.proficiency_legality import save_proficiency
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
@@ -158,6 +160,10 @@ class PreparedSave:
     #: Typed automatic failures; when present, no die is rolled.
     automatic_failure: tuple[str, ...]
     breakdown: dict[str, int] = field(default_factory=dict)
+    #: Certified digests of the sources of the saving-throw proficiency and
+    #: worn-armor training grants the save uses (subject-specific, outside
+    #: any fingerprint).
+    authorities: dict[str, str] = field(default_factory=dict)
 
     @property
     def expression(self) -> str:
@@ -186,7 +192,10 @@ class RolledSave:
 
     def provenance(self) -> dict[str, object]:
         p = self.prepared
+        # Only saves that rest on such sources carry the key.
+        authorities = {"authorities": p.authorities} if p.authorities else {}
         return {
+            **authorities,
             "subject_kind": p.subject_kind,
             "subject_id": p.subject_id,
             "ability": p.ability.value,
@@ -353,9 +362,13 @@ def _character(
     index: AuthorityIndex,
     ability: AbilityScore,
     imposes: frozenset[ConditionKind],
-) -> tuple[int, dict[str, int], list[str]]:
+) -> tuple[int, dict[str, int], list[str], dict[str, str]]:
     from afterworlds.pipeline.rpg.checks import proficiency_bonus
-    from afterworlds.pipeline.rpg.defense import facts_of, untrained_armor
+    from afterworlds.pipeline.rpg.defense import (
+        facts_of,
+        untrained_armor,
+        worn_training,
+    )
 
     state = character.stored.state
     missing = [
@@ -381,6 +394,7 @@ def _character(
     score, _ = ability_score(index, state, ability)
     modifier = (score - 10) // 2
     breakdown = {f"{ability.value}_modifier": modifier}
+    authorities: dict[str, str] = {}
     if save_proficiency(index, state, ability):
         component = index.component("play.proficiency", "saving_throw_proficiency")
         if not any(
@@ -398,6 +412,13 @@ def _character(
         bonus = proficiency_bonus(index, level)
         modifier += bonus
         breakdown["proficiency_bonus"] = bonus
+        authorities = {
+            f"source:{g.source.record_key}": certify_template(
+                index, g.source.record_key
+            )
+            for g in state.saving_throw_proficiencies or ()
+            if g.ability is ability
+        }
     disadvantage: list[str] = []
     if untrained_armor(character, index):
         for f in facts_of(index, "equipment.armor", "light_medium_or_heavy_armor"):
@@ -408,7 +429,13 @@ def _character(
                         "the armor training penalty is not typed as Disadvantage",
                     )
                 disadvantage.append("equipment.armor/light_medium_or_heavy_armor")
-    return modifier, breakdown, disadvantage
+    elif any(
+        isinstance(f, ArmorTrainingPenaltyFact) and ability in f.abilities
+        for f in facts_of(index, "equipment.armor", "light_medium_or_heavy_armor")
+    ):
+        # The worn armor's training is what spares this save the penalty.
+        authorities |= worn_training(character, index)
+    return modifier, breakdown, disadvantage, authorities
 
 
 def _creature_trait(
@@ -548,12 +575,15 @@ def prepare(
         )
     disadvantage: list[str] = []
     trait_advantage: list[str] = []
+    authorities: dict[str, str] = {}
     if isinstance(subject, TurnCreature):
         modifier, breakdown = _creature(subject, index, ability)
         trait_advantage, disadvantage = _creature_traits(subject, index, ability)
         kind = "creature"
     else:
-        modifier, breakdown, disadvantage = _character(subject, index, ability, imposes)
+        modifier, breakdown, disadvantage, authorities = _character(
+            subject, index, ability, imposes
+        )
         kind = "character"
     advantage, dis2, failure = condition_modifiers(subject, index, ability)
     return PreparedSave(
@@ -567,6 +597,7 @@ def prepare(
         disadvantage_sources=tuple(disadvantage + dis2),
         automatic_failure=tuple(failure),
         breakdown=breakdown,
+        authorities=authorities,
     )
 
 

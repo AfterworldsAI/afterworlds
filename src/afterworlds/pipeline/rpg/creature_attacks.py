@@ -741,7 +741,11 @@ def prepare(
         disadvantage_sources=tuple(mods.disadvantage),
         automatic_critical=tuple(mods.automatic_critical),
         certificate=certificate,
-        templates=template_digests(attacker, target),
+        templates={
+            **template_digests(attacker, target),
+            # A character target's Shield training the AC rests on.
+            **{f"target_{k}": v for k, v in ac.authorities.items()},
+        },
         rider_save=rider_save,
         ac_breakdown=ac_breakdown,
         usage=creature_effects.usable(attacker, fact.entry),

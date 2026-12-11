@@ -340,6 +340,32 @@ class SkillGrant(_Model):
     source: GrantSource
 
 
+class SkillSpecialization(_Model):
+    """A feature's answer when it would give a new skill and no legal path
+    yields one (Owner ruling C for Primal Knowledge, #231, relayed by the 10
+    December 2026 assignment): a narrower domain of a skill the character is
+    proficient in, chosen from those offered, or, with ``skill`` and
+    ``domain`` both ``None``, the player's explicit choice to forgo it.
+    Either completes the feature's choice. Owner ruling: the narrower the
+    subject, the deeper the knowledge the GameMaster grants of it in play;
+    checks use the usual skill modifier (Expertise included when held). It
+    adds no bonus and is not itself Expertise."""
+
+    source: GrantSource
+    skill: Skill | None = None
+    domain: str | None = Field(default=None, min_length=1, max_length=60)
+
+    @model_validator(mode="after")
+    def both_or_neither(self) -> Self:
+        if (self.skill is None) != (self.domain is None):
+            raise ValueError("a specialization names a skill and a domain, or neither")
+        if self.domain is not None and (
+            self.domain != self.domain.strip() or not self.domain.isprintable()
+        ):
+            raise ValueError("a domain is one line of printable text, trimmed")
+        return self
+
+
 class SavingThrowGrant(_Model):
     ability: AbilityScore
     source: GrantSource
@@ -864,6 +890,8 @@ class Dnd5eCharacterState(_SharedState):
     experience_points: int | None = Field(default=None, ge=0)
     ability_scores: Dnd5eAbilityScores | None = None
     skill_proficiencies: tuple[SkillGrant, ...] | None = None
+    #: Optional: absent on every sheet that never needed one.
+    skill_specializations: tuple[SkillSpecialization, ...] | None = None
     saving_throw_proficiencies: tuple[SavingThrowGrant, ...] | None = None
     weapon_proficiencies: tuple[WeaponProficiencyGrant, ...] | None = None
     armor_training: tuple[ArmorTrainingGrant, ...] | None = None
