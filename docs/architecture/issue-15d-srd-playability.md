@@ -15,7 +15,7 @@ Every figure and check below is against:
 | Representation schema | `5d-representation-schema-24` |
 | Projection | `b6f63629-5934-50cb-b5fd-169681743dba` |
 | Override set | empty (the base binding every certificate pins) |
-| Adapter / manifest | `15b-d20-14` / `15b-manifest-11` (Rage on the recorded C17, projection `e43087f2-…`, local) |
+| Adapter / manifest | `15b-d20-15` / `15b-manifest-11` (Rage on the recorded C18, projection `9fd11116-…`, local) |
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
 The inventory header records the same values and the check fails when any of
@@ -1042,14 +1042,14 @@ Limits of the delivered proof: the selected index is `real_index()` built from t
 
 **Identity.** Adapter `15b-d20-14` is deliberately held for this behaviour change, with its comment corrected. The move to `15b-d20-15` waits for the recording's integration, which regenerates the inventory and re-binds the proofs anyway. The manifest and the `rage` fingerprint are unchanged. The inventory's Rage row stays `open` with no proof, so no inventory change.
 
-**After the recording lands** (not done):
-* merge it locally;
-* move the adapter to `15b-d20-15`, regenerate the inventory, re-bind the two order-bonus proofs and the three test pins (`test_bounded_checks`, `test_order_bonus_turn`, `test_roll_source_turn`), and recompute fingerprints;
-* point `c18_index()` at `real_index()` (C18 selected), with C17 as the superseded control (the C17 parameter of the 599/600 test becomes that control, since `certify` will refuse it);
-* prove an override of the Rage record applied through the rules-authority path;
-* rerun the 599/600 and the delivered Initiative tests.
+**After the recording lands:**
+* merge it locally — done (`5e59c012`, the inventory the only conflict);
+* move the adapter to `15b-d20-15`, regenerate the inventory, re-bind the two order-bonus proofs and the three test pins (`test_bounded_checks`, `test_order_bonus_turn`, `test_roll_source_turn`), and recompute fingerprints — done. The 31 linked proof tests passed before the re-bind, no row's disposition, transition or proof list changed relative to either parent, and the Rage row stays `open`. `test_certification` confirms the fingerprints are unchanged;
+* point `c18_index()` at `real_index()` (C18 selected), with C17 as the superseded control — done. `c17_index()` loads the committed C17 file under its own projection. It is now refused at the release (`incompatible_certification`, "certified for release … 9fd11116-…") before Rage's entry gate: in the 599/600 control, entry (`test_rage`, `test_rage_entry_guards`) and the delivered Turn (`test_rage_turn`, at `begin_turn`). The entry gate's no-fact branch ("types no entry restriction") is no longer reachable from any committed release. It is proved on the selected binding with the fact removed in memory, with no override marked;
+* `tests/ingestion/mechanical/test_rage_on_published_release.py` runs entry, Heavy armor, elapsed time, extension, the lapse, the ten-minute end and an encounter crossing through `POST /turns` on the published, selected C18 store;
+* prove an override of the Rage record applied through the rules-authority path — **not done**.
 
-Only then are selected-release claims made.
+Selected-release claims wait on that override proof.
 
 ### Primal Knowledge's standing hidden-check preference (local, `crd-15d/rage-elapsed`)
 
@@ -1092,6 +1092,23 @@ Only then are selected-release claims made.
 `test_rage.py`'s hidden half of `test_the_gamemaster_proposal_stands_without_a_decision` was removed as superseded. Route inventory, remote fencing and isolation tests list the new route.
 
 **Not proven here.** The frontend's tsc, vitest and eslint were not run in this checkout (only Prettier). A Turn retry's replay of a recorded hidden roll rests on the existing sequence and record path, not re-proven. Hidden contest checks with the option stay refused (`contest_check`). The adapter version is not bumped and the inventory is not regenerated: the hidden branch's behaviour changed, and that is left for the recording integration (`15b-d20-15`, above).
+
+## Rage entry restriction (C18)
+
+The [C18 recording](../../review-15d-m1/recording-c18/README.md) applies Codex's December 10 acceptance of the native preview at `ac79c004`. Codex gave it under the Owner's standing delegation to approve recordings of verified SRD data; the Owner did not approve C18 personally.
+
+The recorded package is selected, at schema 30. It types one fact, on `classes.barbarian.rage/rage`, beside the Bonus Action entry: `effect_entry_restriction {refused_while_wearing: heavy}`. Entering Rage is refused while wearing Heavy armor (`classes.md`:236, "if you aren't wearing Heavy armor").
+
+This differs from C17's early end:
+
+* **Wearing at entry (C18):** refuses entering Rage at all. It is typed on the entry component.
+* **Donning while raging (C17):** ends a Rage early. It is typed on `rage/duration`.
+
+C18 carries C17's facts unchanged.
+
+[`ELAPSED-TIME-ADDENDUM.md`](../../review-15d-m1/candidate-c18/ELAPSED-TIME-ADDENDUM.md) corrects the wording C18 carried from C17. As relayed by Codex's handoff, the Owner chose GM-determined elapsed game time, the same Rage across exploration and combat, with code enforcing the ten minutes. No further Owner decision is needed on Rage outside turn order or on the 10-minute cap.
+
+No delivered code on this head reads the new fact, so entering Rage is not yet executable. Whether a sheet records the armor worn is runtime state, and the runtime integration must prove it before it may admit entry. Recertification found no governing set or fingerprint moved; only Rage's template digest moved ([governing components](../../review-15d-m1/recording-c18/recert/governing-components.json), [behaviour matrix](../../review-15d-m1/recording-c18/recert/behaviour-matrix.json)).
 
 ## Surfaced for the Owner
 

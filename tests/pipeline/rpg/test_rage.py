@@ -1,17 +1,17 @@
 """CRD Issue 15d (#231) — Rage and Primal Knowledge in an ordinary turn.
 
-The recorded, selected C17 successor (``real_index``, projection
-``e43087f2-…``) carries the nine Rage and Primal Knowledge facts, checked
-equal to the approved candidate's (``review-15d-m1/candidate-c17/c17.json``,
-pinned by SHA-256). It predates C18, so Rage entry is refused on it; its
-elapsed-time behaviour is kept as the historical baseline.
+Every Rage behaviour runs on the recorded, selected C18 successor
+(``real_index``, projection ``9fd11116-…``). It carries C17's nine Rage and
+Primal Knowledge facts, checked equal to the approved candidate's
+(``review-15d-m1/candidate-c17/c17.json``, pinned by SHA-256), and the one
+``EffectEntryRestrictionFact`` of the accepted C18 candidate
+(``review-15d-m1/candidate-c18/c18.json``, pinned by SHA-256).
 
-Entry is proved on an *interim* C18 index: the recorded C17 plus the one
-``EffectEntryRestrictionFact`` of the accepted candidate
-(``review-15d-m1/candidate-c18/c18.json``, pinned by SHA-256), in memory. It
-is not the recorded C18. The superseded C16, which types none of Rage, is
-the negative control. Other in-memory variants (a changed early end, a cap
-in rounds, revision 1 alone) are named as such.
+The superseded C17 (its committed file, projection ``e43087f2-…``) predates
+C18: the negative control for entry and for the 599/600 elapsed-time test.
+The superseded C16, which types none of Rage, is refused every operation.
+Other in-memory variants (a changed early end, a cap in rounds, revision 1
+alone) are named as such.
 """
 
 from __future__ import annotations
@@ -129,15 +129,18 @@ def _with_facts(
     return dataclasses.replace(index, records=records)
 
 
-#: The recorded C17 successor's projection, selected in ``CERTIFIED_RELEASE``.
+#: The superseded C17 successor's projection.
 C17_PROJECTION = "e43087f2-c27a-5508-83e5-9b1fd6081252"
+#: The recorded C18 successor's projection, selected in ``CERTIFIED_RELEASE``.
+C18_PROJECTION = "9fd11116-626e-53dc-bd57-3c55374e5cb1"
 
 
 def c17_index() -> AuthorityIndex:
-    """The recorded, selected C17 (``real_index``): nothing injected. It
-    predates C18, so Rage entry is refused on it (the historical baseline
-    for elapsed time and the pre-C18 control)."""
-    index = real_index()
+    """The superseded C17, from its committed file under the projection it
+    derives: nothing injected. It predates C18 (the pre-C18 control)."""
+    from tests.pipeline.rpg.test_certification import _superseded_c17_index
+
+    index: AuthorityIndex = _superseded_c17_index()
     assert str(index.binding.mechanical_projection_uuid) == C17_PROJECTION
     return index
 
@@ -159,18 +162,11 @@ def c18_fact() -> EffectEntryRestrictionFact:
     return fact
 
 
-@lru_cache(maxsize=1)
 def c18_index() -> AuthorityIndex:
-    """Interim C18: the recorded C17 with the accepted candidate's entry
-    restriction beside rage/rage's facts, in memory.
-    shortcut: not the recorded C18 (successor 970426d2…, recording in
-    progress); switch to ``real_index()`` once it is recorded and selected."""
-    rage_facts = c17_index().component(RAGE, "rage")
-    assert rage_facts is not None
-    return _with_facts(
-        {(RAGE, "rage"): (*(f.fact for f in rage_facts.facts), c18_fact())},
-        base=c17_index(),
-    )
+    """The recorded, selected C18 (``real_index``): nothing injected."""
+    index = real_index()
+    assert str(index.binding.mechanical_projection_uuid) == C18_PROJECTION
+    return index
 
 
 @lru_cache(maxsize=1)
@@ -372,6 +368,20 @@ def test_the_recorded_c17_carries_exactly_the_candidates_facts() -> None:
     assert caught.value.kind is RefusalKind.MISSING_AUTHORITY
 
 
+def test_the_recorded_c18_adds_exactly_the_candidates_restriction() -> None:
+    """The selected C18 is C17 plus the accepted candidate's one fact on
+    rage/rage; every other C17 Rage and Primal Knowledge component is equal."""
+    recorded, control = c18_index(), c17_index()
+    for record, component in {*c17_facts(), (RAGE, "rage")}:
+        found = recorded.component(record, component)
+        before = control.component(record, component)
+        assert found is not None and before is not None
+        added = (c18_fact(),) if (record, component) == (RAGE, "rage") else ()
+        assert sorted(map(repr, (f.fact for f in found.facts))) == sorted(
+            map(repr, (*(f.fact for f in before.facts), *added))
+        )
+
+
 def test_entering_spends_a_use_and_records_a_turn_bounded_rage() -> None:
     barbarian = _barbarian(expended=1)
     record = _resolve(barbarian, _rage(), _coordination(barbarian, 4))
@@ -431,17 +441,25 @@ def _attest(character: TurnCharacter, seconds: int, **kw: Any) -> Any:
     return _resolve(character, _rage(seconds=seconds, **kw), TurnCoordination())
 
 
-@pytest.mark.parametrize(
-    "index",
-    [
-        pytest.param(c17_index, id="c17-historical-baseline"),
-        pytest.param(c18_index, id="interim-c18"),
-    ],
-)
-def test_attested_time_accumulates_and_ends_the_rage_at_600_seconds(
-    index: Any,
-) -> None:
-    barbarian = _barbarian(raging=True, elapsed=0, index=index())
+def test_the_superseded_c17_is_refused_a_time_attestation() -> None:
+    """The 599/600 control: a Rage standing on a C17 binding is refused at
+    the release, before any time is read or recorded."""
+    barbarian = _barbarian(raging=True, elapsed=0, index=c17_index())
+    refusal = _refused(
+        RefusalKind.INCOMPATIBLE_CERTIFICATION,
+        barbarian,
+        _rage(seconds=599),
+        TurnCoordination(),
+    )
+    assert refusal.detail.endswith(f"projection {C17_PROJECTION}")
+    assert (
+        f"certified for release 5.2.1-corpus.8781d4e0-a3b projection {C18_PROJECTION}"
+        in refusal.detail
+    )
+
+
+def test_attested_time_accumulates_and_ends_the_rage_at_600_seconds() -> None:
+    barbarian = _barbarian(raging=True, elapsed=0, index=c18_index())
     record = _attest(barbarian, 599)
     provenance = json.loads(record.modifiers_json)
     assert provenance["result"] == "recorded"
@@ -851,20 +869,29 @@ def test_donning_heavy_armor_while_raging_is_the_early_end_not_the_entry_bar() -
 def test_the_pre_c18_binding_is_refused_entry_on_certification(
     items: tuple[Any, ...],
 ) -> None:
-    """The recorded C17 types no entry restriction (its donning early end is
-    not one): entry is not certified on it, armor or not, and no prose
-    clause stands in."""
+    """The superseded C17 types no entry restriction (its donning early end
+    is not one); it is no longer the selected release, so entry is refused
+    at the release, armor or not, and no prose clause stands in. The
+    restriction's own no-fact branch is proved on the selected binding with
+    the fact removed in memory (no override marked)."""
     assert rage.terms(c17_index()).entry_refused_in is None
     refusal = _refused(
         RefusalKind.INCOMPATIBLE_CERTIFICATION,
         _barbarian(items=items, index=c17_index()),
         _rage(),
     )
+    assert refusal.detail.endswith(f"projection {C17_PROJECTION}")
+    without = _with_facts({(RAGE, "rage"): c17_facts()[(RAGE, "rage")]})
+    refusal = _refused(
+        RefusalKind.INCOMPATIBLE_CERTIFICATION,
+        _barbarian(items=items, index=without),
+        _rage(),
+    )
     assert "types no entry restriction" in refusal.detail
 
 
 def test_an_override_removing_the_restriction_is_refused_as_an_override() -> None:
-    """In-memory variant: the interim C18 with the restriction removed and
+    """In-memory variant: the selected C18 with the restriction removed and
     the Rage record marked as override-touched (as ``from_authority`` marks
     any applied override, suppression included). It is refused as an
     override before the no-fact branch, never read as pre-C18 or as no

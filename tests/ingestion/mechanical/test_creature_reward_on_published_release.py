@@ -2,7 +2,7 @@
 creatures' printed Experience Points, pooled per encounter and divided
 equally among the party members the GameMaster names, rounded down once.
 
-``sequence_stack``: a private copy of the published C17 release store and the
+``sequence_stack``: a private copy of the published C18 release store and the
 production ``build_orchestrator`` wiring (the settlement reader included),
 with the fake provider; only the GameMaster's proposals and the backend dice
 are scripted. The Wolf prints 50 XP and no in-lair value.

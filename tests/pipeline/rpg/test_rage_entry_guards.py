@@ -34,6 +34,7 @@ from afterworlds.pipeline.rpg import rage
 from afterworlds.pipeline.rpg.capability import RefusalKind
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 from tests.pipeline.rpg.test_rage import (
+    C17_PROJECTION,
     LEATHER,
     PLATE,
     RAGE,
@@ -115,14 +116,13 @@ def test_entry_in_unverifiable_magic_armor_is_refused_before_a_use(
 
 
 @pytest.mark.parametrize("worn", _MAGIC_ARMOR)
-@pytest.mark.parametrize("index", [c17_index, c18_index], ids=["real", "c18"])
 @pytest.mark.parametrize("mode", ["extend", "elapsed"])
 def test_a_standing_rage_in_unverifiable_armor_is_not_read_as_raging(
-    worn: Any, index: Any, mode: str
+    worn: Any, mode: str
 ) -> None:
     """The early end (donning Heavy armor) cannot be ruled out, so extension
-    and time attestation refuse. On the selected real package too."""
-    raging = _barbarian(raging=True, items=(worn,), index=index())
+    and time attestation refuse, on the selected recorded C18."""
+    raging = _barbarian(raging=True, items=(worn,), index=c18_index())
     proposal = _rage("extend") if mode == "extend" else _rage(seconds=60)
     refusal = _refused(
         RefusalKind.UNSUPPORTED_CAPABILITY, raging, proposal, TurnCoordination()
@@ -207,12 +207,14 @@ def test_an_override_removing_plates_formula_no_longer_passes_as_unarmored() -> 
 
 
 def test_the_pre_c18_certification_refusal_still_comes_first() -> None:
+    """The superseded C17 is refused at the release before the armor guard."""
     refusal = _refused(
         RefusalKind.INCOMPATIBLE_CERTIFICATION,
         _barbarian(items=(DWARVEN,), index=c17_index()),
         _rage(),
     )
-    assert "types no entry restriction" in refusal.detail
+    assert refusal.detail.endswith(f"projection {C17_PROJECTION}")
+    assert DWARVEN.record_key not in refusal.detail
 
 
 @pytest.mark.parametrize(

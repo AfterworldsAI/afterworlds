@@ -8,11 +8,9 @@ use and the Bonus Action. Then one Rage instance spans exploration, combat
 and exploration again under the GameMaster's elapsed-time attestations
 (Owner ruling A), each Turn reloading the sheet from the store.
 
-Every Turn reads the interim C18 index (``test_rage.c18_index``): the
-recorded, selected C17 (``real_index``, projection ``e43087f2-…``) plus the
-accepted C18 candidate's one entry restriction, in memory; it is not the
-recorded C18. Characters bound to the recorded C17 alone (which predates
-C18) and to the superseded C16 are refused entry: the controls.
+Every Turn reads the recorded, selected C18 (``test_rage.c18_index``,
+``real_index``, projection ``9fd11116-…``). Characters bound to the
+superseded C17 (which predates C18) and C16 are refused entry: the controls.
 
 In the first spanning test encounter start and end are seeded coordination
 events; in the second they are the GameMaster's own
@@ -430,7 +428,7 @@ _END_ENCOUNTER = {
 def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On the interim C18, the GameMaster's own ``start_encounter``
+    """On the recorded C18, the GameMaster's own ``start_encounter``
     (Initiative rolled through the pass on the rig's seeded dice service, for
     the raging character and an in-memory goblin) and ``end_encounter``
     proposals, on delivered Turns, cross one standing Rage: its instance,
@@ -510,19 +508,20 @@ def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
 @pytest.mark.parametrize(
     ("index", "detail"),
     [
-        # C16 is refused on its superseded binding, at ``begin_turn`` itself.
+        # Each is refused on its superseded binding, at ``begin_turn`` itself.
         pytest.param(
             c16_index, "begin_turn is certified for release", id="superseded-c16"
         ),
-        # C17 is the selected binding; entry is refused at the entry gate.
-        pytest.param(c17_index, "types no entry restriction", id="pre-c18-c17"),
+        pytest.param(
+            c17_index, "begin_turn is certified for release", id="superseded-c17"
+        ),
     ],
 )
 def test_a_story_bound_before_c18_cannot_enter_rage(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch, index: Any, detail: str
 ) -> None:
     """Negative controls: the same delivered path with the character bound to
-    C16 (which types none of Rage) or to the recorded C17 (which types no
+    C16 (which types none of Rage) or to the superseded C17 (which types no
     entry restriction) fails the whole Turn on certification; no Rage, use,
     Bonus Action or turn edge is applied."""
     story = _Spanning(session_factory, monkeypatch, index=index())

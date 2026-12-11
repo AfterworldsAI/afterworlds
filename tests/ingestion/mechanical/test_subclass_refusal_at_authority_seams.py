@@ -1286,8 +1286,10 @@ _ACCEPTED_SOURCES = (
     ("classes.barbarian.rage", "rage"),
     ("classes.barbarian.rage", "duration"),
     ("classes.barbarian.primal_knowledge", "primal_knowledge"),
+    # Schema 30's entry restriction (C18) adds no tuple field: its one field,
+    # ``refused_while_wearing``, is a single ArmorCategory.
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c17.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c18.json"
 
 
 @cache

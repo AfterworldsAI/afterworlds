@@ -1,6 +1,6 @@
 """CRD Issue 15d, AC2 -- proficiencies and weapon, armor and tool training
 reconciled against the sources a character holds (``proficiency_legality``),
-on the recorded C17 package (``real_index``).
+on the recorded C18 package (``real_index``).
 
 The expected cohorts are transcribed from the SRD text below, not read from
 the package, so the package's typed grants are checked against the source:
