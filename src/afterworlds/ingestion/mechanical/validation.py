@@ -67,6 +67,8 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectProhibitionFact,
     FactFamily,
     FeatureUsesFact,
+    HeroicInspirationGainFact,
+    HeroicInspirationLimitFact,
     HitPointDieFact,
     HitPointMaximumIncreaseFact,
     LevelHitPointGainFact,
@@ -90,6 +92,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RestResumptionFact,
     RestStartRequirementFact,
     SummonedCreatureTypeFact,
+    UnarmoredArmorClassFact,
     UnknownFactFamilyError,
     WeaponProperty,
     WeaponPropertyFact,
@@ -1294,6 +1297,7 @@ _FEATURE_EFFECT_TYPES: tuple[type, ...] = (
     EffectEntryRestrictionFact,
     AttackDamageBonusFact,
     EffectProhibitionFact,
+    UnarmoredArmorClassFact,
 )
 #: Schema 31 (CRD Issue 15d C19): rest rules, each only on a glossary rule.
 _REST_RULE_TYPES: tuple[type, ...] = (
@@ -1304,10 +1308,14 @@ _REST_RULE_TYPES: tuple[type, ...] = (
     RestActivityFact,
 )
 #: Where each rest family sits: the glossary rule of its rest, or (a rest
-#: alternative such as Elf Trance) the species trait that grants it.
+#: alternative such as Elf Trance, a gain on finishing one such as Human
+#: Resourceful) the species trait that grants it; and the Heroic Inspiration
+#: limit, the general rule that states it.
 _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     **{cls: (RecordKind.GLOSSARY_RULE, "a glossary rule") for cls in _REST_RULE_TYPES},
     RestAlternativeFact: (RecordKind.SPECIES, "a species"),
+    HeroicInspirationGainFact: (RecordKind.SPECIES, "a species"),
+    HeroicInspirationLimitFact: (RecordKind.GENERAL_RULE, "a general rule"),
 }
 #: Families that qualify a duration, so sit beside an ``effect_lasts``.
 _DURATION_QUALIFIERS: tuple[type, ...] = (

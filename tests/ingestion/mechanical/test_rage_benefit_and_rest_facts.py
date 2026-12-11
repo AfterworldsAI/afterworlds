@@ -1,7 +1,10 @@
 """Schema 31 families (CRD Issue 15d, raw candidate C19): the rest of Rage's
-benefits (``attack_damage_bonus``, ``effect_prohibition``) and the rest rules
+benefits (``attack_damage_bonus``, ``effect_prohibition``), the rest rules
 that give its uses back (``rest_start_requirement``, ``rest_minimum_duration``,
-``rest_interruption``, ``rest_resumption``).
+``rest_interruption``, ``rest_resumption``, ``rest_activity``,
+``rest_alternative``), Human Resourceful and the Heroic Inspiration limit
+(``heroic_inspiration_gain``, ``heroic_inspiration_limit``) and Barbarian
+Unarmored Defense (``unarmored_armor_class``).
 
 Covers the payload boundary, the intrinsic invariants, schema legality and the
 relational rules, on the payloads the candidate types and on wrong versions of
@@ -125,6 +128,31 @@ TRANCE: dict[str, Any] = {
     "spent_in": "trancelike_meditation",
     "retains_consciousness": True,
 }
+HUMAN, D20 = "character_origins.human", "play.d20_tests"
+UNARMORED = "classes.barbarian.unarmored_defense"
+#: Human Resourceful: "You gain Heroic Inspiration whenever you finish a Long
+#: Rest."
+RESOURCEFUL: dict[str, Any] = {
+    "family": "heroic_inspiration_gain",
+    "on_finishing": "long_rest",
+}
+#: "You can never have more than one instance of Heroic Inspiration. If
+#: something gives you Heroic Inspiration and you already have it, you can give
+#: it to a player character in your group who lacks it."
+INSPIRATION_LIMIT: dict[str, Any] = {
+    "family": "heroic_inspiration_limit",
+    "at_most": 1,
+    "duplicate_may_go_to": "player_character_in_group_who_lacks_it",
+}
+#: Barbarian Unarmored Defense: "While you aren't wearing any armor, your base
+#: Armor Class equals 10 plus your Dexterity and Constitution modifiers. You
+#: can use a Shield and still gain this benefit."
+UNARMORED_DEFENSE: dict[str, Any] = {
+    "family": "unarmored_armor_class",
+    "base": 10,
+    "adds_modifiers": ["dexterity", "constitution"],
+    "shield_allowed": True,
+}
 ALL = [
     RAGE_DAMAGE,
     NO_CONCENTRATION,
@@ -137,6 +165,9 @@ ALL = [
     LONG_ACTIVITY,
     SHORT_ACTIVITY,
     TRANCE,
+    RESOURCEFUL,
+    INSPIRATION_LIMIT,
+    UNARMORED_DEFENSE,
 ]
 IDS = [
     "rage-damage",
@@ -150,6 +181,9 @@ IDS = [
     "long-activity",
     "short-activity",
     "trance",
+    "resourceful",
+    "inspiration-limit",
+    "unarmored-defense",
 ]
 
 
@@ -224,6 +258,13 @@ def test_each_payload_round_trips_and_is_schema_31_only(
         ),
         ({**LONG_ACTIVITY, "sleep_at_least_hours": 0}, "below its least"),
         ({**TRANCE, "finish_in_hours": 0}, "below its least"),
+        ({**INSPIRATION_LIMIT, "at_most": 0}, "below its least"),
+        ({**UNARMORED_DEFENSE, "base": 0}, "below its least"),
+        ({**UNARMORED_DEFENSE, "adds_modifiers": []}, "each once"),
+        (
+            {**UNARMORED_DEFENSE, "adds_modifiers": ["dexterity", "dexterity"]},
+            "each once",
+        ),
     ],
     ids=[
         "means-none",
@@ -249,6 +290,10 @@ def test_each_payload_round_trips_and_is_schema_31_only(
         "activity-unbounded",
         "sleep-zero",
         "trance-zero",
+        "limit-zero",
+        "unarmored-base-zero",
+        "unarmored-no-modifier",
+        "unarmored-repeated-modifier",
     ],
 )
 def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
@@ -279,6 +324,11 @@ def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
         {**TRANCE, "spent_in": "sleep"},
         # The trance's no-sleep clause is not stated on this fact.
         {**TRANCE, "needs_no_sleep": True},
+        {**RESOURCEFUL, "on_finishing": "nap"},
+        {**INSPIRATION_LIMIT, "duplicate_may_go_to": "anyone"},
+        {**UNARMORED_DEFENSE, "adds_modifiers": ["luck"]},
+        # Wearing no armor is the family's meaning, not a field.
+        {**UNARMORED_DEFENSE, "while_wearing": "none"},
     ],
     ids=[
         "bad-ability",
@@ -294,6 +344,10 @@ def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
         "bad-activity-level",
         "bad-alternative",
         "trance-extra",
+        "gain-bad-rest",
+        "limit-bad-recipient",
+        "unarmored-bad-ability",
+        "unarmored-extra",
     ],
 )
 def test_a_malformed_payload_does_not_build(payload: dict[str, Any]) -> None:
@@ -341,7 +395,37 @@ TYPED = (
     (SHORT, GLOSSARY, "starting", [SHORT_START]),
     (SHORT, GLOSSARY, "interruptions", [SHORT_INTERRUPTION]),
     (ELF, RecordKind.SPECIES, "trance", [TRANCE]),
+    (HUMAN, RecordKind.SPECIES, "resourceful", [RESOURCEFUL]),
+    (D20, RecordKind.GENERAL_RULE, "only_one_heroic_inspiration", [INSPIRATION_LIMIT]),
+    (UNARMORED, FEATURE, "unarmored_defense", [UNARMORED_DEFENSE]),
 )
+
+
+@pytest.mark.parametrize(
+    ("payload", "kind", "label"),
+    [
+        (RESOURCEFUL, RecordKind.SPECIES, "a species"),
+        (INSPIRATION_LIMIT, RecordKind.GENERAL_RULE, "a general rule"),
+        (UNARMORED_DEFENSE, RecordKind.CLASS_FEATURE, "a class feature"),
+    ],
+    ids=["resourceful", "inspiration-limit", "unarmored-defense"],
+)
+def test_the_playability_families_sit_only_where_printed(
+    payload: dict[str, Any], kind: RecordKind, label: str
+) -> None:
+    """Each sits clean on its own record kind and is refused on the others."""
+    assert _findings(("x.home", kind, "c", [payload])) == []
+    for other in (
+        RecordKind.SPECIES,
+        RecordKind.GENERAL_RULE,
+        RecordKind.CLASS_FEATURE,
+        RecordKind.GLOSSARY_RULE,
+    ):
+        if other is not kind:
+            found = _findings(("x.away", other, "c", [payload]))
+            assert found == [
+                f"component x.away/c: {payload['family']} sits only on {label}"
+            ], (other, found)
 
 
 def test_the_candidate_as_typed_is_relationally_clean() -> None:

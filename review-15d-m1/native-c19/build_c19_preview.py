@@ -143,7 +143,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union
 
 SCHEMA = (
     "5d-representation-schema-31",
-    "39a7e170f89b0016b3dcb30b02735a6d5e901fefd13f2671943a5a20d2e5ace0",  # pragma: allowlist secret  # noqa: E501
+    "a7a29f4e1f8e55453fd4cf2cc365adcfb5d027ffe39f6a392754f5443e33234c",  # pragma: allowlist secret  # noqa: E501
 )
 #: The recorded schema 30 is the frozen, registered lift source.
 BASE_SCHEMA = (

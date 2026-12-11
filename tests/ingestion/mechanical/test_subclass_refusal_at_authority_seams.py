@@ -1232,6 +1232,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "ToolProficiencyChoiceFact.options",
     "ToolProficiencyGrantFact.tools",
     "ToolVariantsFact.variants",
+    "UnarmoredArmorClassFact.adds_modifiers",
     "UsageLimitRuleFact.also_regain",
     "UsageLimitRuleFact.regain",
     "WeaponCategories.categories",
@@ -1293,8 +1294,8 @@ _ACCEPTED_SOURCES = (
     # Schema 30's entry restriction (C18) adds no tuple field: its one field,
     # ``refused_while_wearing``, is a single ArmorCategory.
     # Schema 31's tuple fields (C19: ``made_with``, ``cannot``,
-    # ``stopped_by``) are reached through the first-family exemplars until a
-    # successor records them.
+    # ``stopped_by``, ``adds_modifiers``) are reached through the
+    # first-family exemplars until a successor records them.
 )
 _ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c18.json"
 

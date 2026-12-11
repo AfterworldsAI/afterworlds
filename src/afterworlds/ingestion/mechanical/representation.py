@@ -3588,6 +3588,9 @@ class FactFamily(StrEnum):
     REST_ACTIVITY = "rest_activity"
     #: Schema 31, CRD Issue 15d C19. Another way to finish a rest (Trance).
     REST_ALTERNATIVE = "rest_alternative"
+    HEROIC_INSPIRATION_GAIN = "heroic_inspiration_gain"
+    HEROIC_INSPIRATION_LIMIT = "heroic_inspiration_limit"
+    UNARMORED_ARMOR_CLASS = "unarmored_armor_class"
 
 
 # ---------------------------------------------------------------------------
@@ -7810,6 +7813,56 @@ class RestAlternativeFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class HeroicInspirationGainFact:
+    """Schema 31 (CRD Issue 15d C19): a species trait gives its bearer Heroic
+    Inspiration each time they finish ``on_finishing``. Human Resourceful:
+    *"You gain Heroic Inspiration whenever you finish a Long Rest."* Holding
+    more than one is the limit's to settle, not this fact's."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HEROIC_INSPIRATION_GAIN
+
+    on_finishing: RestKind
+
+
+class InspirationRecipient(StrEnum):
+    """Schema 31 (CRD Issue 15d C19): who may take a Heroic Inspiration its
+    gainer cannot hold. *"a player character in your group who lacks it"*."""
+
+    PLAYER_CHARACTER_IN_GROUP_WHO_LACKS_IT = "player_character_in_group_who_lacks_it"
+
+
+@dataclass(frozen=True, kw_only=True)
+class HeroicInspirationLimitFact:
+    """Schema 31 (CRD Issue 15d C19): a character holds at most ``at_most``
+    Heroic Inspiration; one gained at the limit may be given to
+    ``duplicate_may_go_to``, and is otherwise not held. *"You can never have
+    more than one instance of Heroic Inspiration. If something gives you Heroic
+    Inspiration and you already have it, you can give it to a player character
+    in your group who lacks it."*"""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HEROIC_INSPIRATION_LIMIT
+
+    at_most: int
+    duplicate_may_go_to: InspirationRecipient | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class UnarmoredArmorClassFact:
+    """Schema 31 (CRD Issue 15d C19): while its bearer wears no armor, a class
+    feature's base Armor Class is ``base`` plus the modifiers of
+    ``adds_modifiers``; ``shield_allowed`` says whether a Shield keeps it.
+    Barbarian Unarmored Defense: *"While you aren't wearing any armor, your base
+    Armor Class equals 10 plus your Dexterity and Constitution modifiers. You
+    can use a Shield and still gain this benefit."*"""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.UNARMORED_ARMOR_CLASS
+
+    base: int
+    adds_modifiers: tuple[AbilityScore, ...]
+    shield_allowed: bool
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -9036,6 +9089,9 @@ MechanicalFact = (
     | RestResumptionFact
     | RestActivityFact
     | RestAlternativeFact
+    | HeroicInspirationGainFact
+    | HeroicInspirationLimitFact
+    | UnarmoredArmorClassFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -13497,6 +13553,8 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     RestResumptionFact: {"added_hours_per_interruption": 1},
     RestActivityFact: {"sleep_at_least_hours": 1, "light_activity_at_most_hours": 1},
     RestAlternativeFact: {"finish_in_hours": 1},
+    HeroicInspirationLimitFact: {"at_most": 1},
+    UnarmoredArmorClassFact: {"base": 1},
 }
 
 
@@ -13991,6 +14049,13 @@ def _rule_rest_activity(fact: RestActivityFact) -> list[str]:
     return []
 
 
+def _rule_unarmored_armor_class(fact: UnarmoredArmorClassFact) -> list[str]:
+    mods = fact.adds_modifiers
+    if not mods or len(set(mods)) != len(mods):
+        return ["an unarmored Armor Class adds at least one modifier, each once"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -14028,6 +14093,7 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.EFFECT_PROHIBITION: _rule_effect_prohibition,
     FactFamily.REST_INTERRUPTION: _rule_rest_interruption,
     FactFamily.REST_ACTIVITY: _rule_rest_activity,
+    FactFamily.UNARMORED_ARMOR_CLASS: _rule_unarmored_armor_class,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -14259,7 +14325,7 @@ _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_30_FACT_CLASSES}
 )
 
-#: The eight families schema 31 admitted (CRD Issue 15d C19), on the same terms.
+#: The eleven families schema 31 admitted (CRD Issue 15d C19), on the same terms.
 _SCHEMA_31_FACT_CLASSES: tuple[type[Any], ...] = (
     AttackDamageBonusFact,
     EffectProhibitionFact,
@@ -14269,6 +14335,9 @@ _SCHEMA_31_FACT_CLASSES: tuple[type[Any], ...] = (
     RestResumptionFact,
     RestActivityFact,
     RestAlternativeFact,
+    HeroicInspirationGainFact,
+    HeroicInspirationLimitFact,
+    UnarmoredArmorClassFact,
 )
 _FACT_TYPES.update(
     {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_31_FACT_CLASSES}
@@ -16303,12 +16372,12 @@ _SCHEMA_30_FAMILIES: tuple[FactFamily, ...] = tuple(
 
 SCHEMA_31 = "5d-representation-schema-31"
 
-#: The eight families schema 31 admitted, CRD Issue 15d C19.
+#: The eleven families schema 31 admitted, CRD Issue 15d C19.
 _SCHEMA_31_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_31_FACT_CLASSES
 )
 
-#: The five vocabularies minted with them, wholly new.
+#: The six vocabularies minted with them, wholly new.
 _SCHEMA_31_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
     cls.__name__: tuple(sorted(m.value for m in cls))
     for cls in (
@@ -16317,6 +16386,7 @@ _SCHEMA_31_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
         RestInterruptionEvent,
         RestActivityLevel,
         RestAlternativeActivity,
+        InspirationRecipient,
     )
 }
 
