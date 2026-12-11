@@ -34,7 +34,11 @@ typed, never from prose: entry in armor of its category is refused before
 any use is spent. A source record without it predates C18, and entry there is
 refused on certification; an override cannot reach this reader, since
 :func:`.capability.certify_template` refuses a Rage record any override
-touched. Rest recovery is typed but has no rest operation to execute it.
+touched. An equipped item whose armor category the binding does not type (a
+prose-bound magic armor) refuses entry and the early-end read alike, never
+passing as unarmored. Rage's effect on Concentration is not executed, so a
+character its own state records as concentrating is refused entry and
+extension. Rest recovery is typed but has no rest operation to execute it.
 
 Everything else Rage changes is refused before any mutation by the readers
 that already refuse an unexecuted active effect (:func:`.mastery.other_effects`):
@@ -72,9 +76,11 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectLastsFact,
     EffectMaximumDurationFact,
     FeatureUsesFact,
+    RecordKind,
     RecurrenceBoundary,
     RollActor,
     RollContext,
+    ShieldBonusFact,
     Skill,
     TurnBoundary,
     TurnOwner,
@@ -279,7 +285,10 @@ def _holds(index: AuthorityIndex, state: Dnd5eCharacterState, feature: str) -> b
 
 
 def active(subject: TurnSubject) -> ActiveEffect | None:
-    """*subject*'s standing Rage, if any."""
+    """*subject*'s standing Rage, if any. A stored Rage not of the shape
+    :func:`resolve` records (the subject's own, ending at the end of its own
+    turn, nothing else set) is refused: read as standing, it would grant its
+    benefits without the turn edge that lapses it."""
     found = [
         e
         for e in subject.stored.state.active_effects or ()
@@ -287,7 +296,42 @@ def active(subject: TurnSubject) -> ActiveEffect | None:
     ]
     if len(found) > 1:
         raise _refuse(RefusalKind.MISSING_STATE, "the subject records two Rages")
-    return found[0] if found else None
+    if not found:
+        return None
+    standing = found[0]
+    me = SubjectReference(kind="character", subject_id=subject.subject_id)
+    turn = standing.ends.turn if standing.ends is not None else None
+    # Kept as stored: created_in_turn is None in the preflight's preview, and
+    # elapsed_seconds None reads as 0 attested; either still lapses at the edge.
+    expected = ActiveEffect(
+        instance_id=standing.instance_id,
+        source=GrantSource(record_key=RAGE, component_key="rage"),
+        concentration=False,
+        caster=me,
+        ends=EffectEnd(
+            kind="special",  # type: ignore[arg-type]
+            turn=TurnBoundEnd(
+                boundary="end",
+                of=me,
+                created_in_turn=None if turn is None else turn.created_in_turn,
+            ),
+        ),
+        elapsed_seconds=standing.elapsed_seconds,
+    )
+    if standing != expected:
+        wrong = [
+            name
+            for name in ActiveEffect.model_fields
+            if getattr(standing, name) != getattr(expected, name)
+        ]
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"the stored Rage {standing.instance_id!r} is not one this runtime "
+            f"records ({', '.join(wrong)}: it must be the character's own, "
+            "ending at the end of its own turn); it is not read as standing. "
+            "Correct or remove it in the saved character state",
+        )
+    return standing
 
 
 def _ref(character: TurnCharacter) -> SubjectReference:
@@ -297,20 +341,55 @@ def _ref(character: TurnCharacter) -> SubjectReference:
 def _armor(
     character: TurnCharacter, index: AuthorityIndex, category: str
 ) -> str | None:
-    """The worn armor of *category*, if any (a Shield is not armor)."""
+    """The worn armor of *category*, if any. A Shield and equipment outside
+    the armor table are not armor; any other equipped item whose category
+    the binding does not type (a prose-bound magic armor, an armor record
+    without its formula, a record it lacks) refuses, unless armor of
+    *category* is proved worn."""
+    unproved = None
     for item in character.items:
-        if not item.equipped or not item.record_key.startswith("equipment.armor."):
+        key = item.record_key
+        if not item.equipped:
             continue
-        record = index.record(item.record_key)
-        for c in record.components if record is not None else ():
-            for f in c.facts:
-                fact = f.fact
-                if (
-                    isinstance(fact, ArmorClassFormulaFact)
-                    and fact.category.value == category
-                ):
-                    return item.record_key
+        record = index.record(key)
+        facts = [f.fact for c in record.components for f in c.facts] if record else []
+        formulas = [f for f in facts if isinstance(f, ArmorClassFormulaFact)]
+        if len(formulas) == 1:
+            if formulas[0].category.value == category:
+                return key
+            continue
+        if not formulas and (
+            any(isinstance(f, ShieldBonusFact) for f in facts)
+            or (
+                index.kind(key) is RecordKind.EQUIPMENT
+                and not index.is_member("equipment.armor", key)
+            )
+        ):
+            continue
+        unproved = unproved or key
+    if unproved is not None:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the character has {unproved} equipped, and whether it is "
+            f"{category} armor is not typed under this binding",
+        )
     return None
+
+
+def _concentrating(character: TurnCharacter) -> None:
+    """Refuse while the character's own state records it concentrating:
+    Rage's effect on Concentration is not executed. Another caster's
+    concentration effect on it, or a spell it merely receives, is not its
+    own; one recording no caster is not proved another's."""
+    me = _ref(character)
+    for e in character.stored.state.active_effects or ():
+        if e.concentration and e.caster in (me, None):
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"the character's state records Concentration on "
+                f"{e.source.record_key}, and Rage's effect on Concentration "
+                "is not executed",
+            )
 
 
 def _still_standing(
@@ -538,6 +617,7 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
                 f"the character wears {armor}, and {RAGE}/rage is not entered "
                 f"in {refused_in.value} armor",
             )
+        _concentrating(character)
         counter = _counter(state, found.uses.entitlement_key)
         assert counter.maximum is not None  # noqa: S101 — _counter checked
         if counter.expended + found.uses.expended_per_use > counter.maximum:
@@ -552,6 +632,7 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
             RefusalKind.INVALID_SELECTION, "the character has no Rage to extend"
         )
     _still_standing(character, index, found, standing)
+    _concentrating(character)
     return PreparedRage(mode, character, found, certificate, standing=standing)
 
 
