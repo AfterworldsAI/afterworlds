@@ -198,9 +198,11 @@ jobs:
         # business invariant): the vulnerable surface is chromadb's standalone HTTP
         # server (`chromadb run` / `HttpClient`) plus trust_remote_code=True on an
         # embedding function. Afterworlds never runs that server process and never
-        # sets trust_remote_code=True anywhere — every client is constructed via
-        # `pipeline/retrieval/client.py::build_chroma_client`, which only ever
-        # returns an embedded `PersistentClient`/`EphemeralClient`. See that module
+        # sets trust_remote_code=True anywhere — every client (compaction's rebuild
+        # included) is constructed in `pipeline/retrieval/client.py`, which only
+        # ever returns an embedded `PersistentClient`/`EphemeralClient`, with the
+        # backend pinned so CHROMA_API_IMPL in the environment or ./.env cannot
+        # select the HTTP client (the hostile_chroma_settings tests). See that module
         # and `pipeline/retrieval/config.py::RetrievalMemoryConfig` for the enforced
         # boundary, and this PR's Architecture Notes for the full write-up. Re-justified
         # (not silently preserved) per ADR-018's Phase 2 CVE-closure requirement.

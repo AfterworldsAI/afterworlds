@@ -26,6 +26,7 @@ from afterworlds.pipeline.retrieval.collections import (
 from afterworlds.pipeline.retrieval.config import RetrievalMemoryConfig
 from afterworlds.remote.storage import StoreRefused
 from tests.operations._data import files_with
+from tests.test_orjson_advisories import select_chroma_http_client
 
 MARK = "COMPACTIONERASEMARK"
 STORE_ID = "11111111-2222-3333-4444-555555555555"
@@ -115,6 +116,24 @@ def test_rebuild_preserves_records_and_guards_and_removes_deleted_text(
         embeddings=[_vec(5)],
     )
     assert get_story_memory_collection(client, config).count() == 3
+    _release()
+
+
+@pytest.mark.parametrize("channel", ["environment", "dotenv"])
+def test_compaction_stays_embedded_under_hostile_chroma_settings(
+    channel: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The rebuild subprocess inherits this environment and working directory.
+    select_chroma_http_client(channel, tmp_path, monkeypatch)
+    vector_dir = tmp_path / "chroma"
+    config = _seed(vector_dir, monkeypatch)
+    before = _snapshot(config)
+    _release()
+    evidence = compact_vector_store(vector_dir, lambda: build_chroma_client(config))
+    _release()
+    assert evidence["collections"] == {"story_memory": 2, RULES: 2}
+    assert files_with(vector_dir, MARK) == []
+    assert _snapshot(config) == before
     _release()
 
 

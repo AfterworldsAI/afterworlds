@@ -10,14 +10,30 @@ repository and ``trust_remote_code=True``). Afterworlds never runs that
 server component and never sets ``trust_remote_code=True`` anywhere, so the
 vulnerable code path is never reached. See this PR's Architecture Notes and
 the CI pip-audit step for the full re-justification.
+
+chromadb's client functions otherwise build ``Settings()`` from ``CHROMA_*``
+environment variables and ``./.env``, where ``CHROMA_API_IMPL`` alone turns
+"Persistent"/"Ephemeral" into the HTTP client. Every client built here pins
+the embedded backend, and no other module constructs one.
 """
 
 from __future__ import annotations
 
 from chromadb import EphemeralClient, PersistentClient
 from chromadb.api import ClientAPI
+from chromadb.config import Settings
 
 from afterworlds.pipeline.retrieval.config import RetrievalMemoryConfig
+
+
+def _embedded() -> Settings:
+    # Constructor arguments outrank the environment and .env (pydantic-settings).
+    return Settings(chroma_api_impl="chromadb.api.rust.RustBindingsAPI")
+
+
+def open_persistent_chroma_client(path: str) -> ClientAPI:
+    """Return the embedded on-disk client rooted at *path*."""
+    return PersistentClient(path=path, settings=_embedded())
 
 
 def build_chroma_client(config: RetrievalMemoryConfig) -> ClientAPI:
@@ -27,7 +43,7 @@ def build_chroma_client(config: RetrievalMemoryConfig) -> ClientAPI:
     ``HttpClient``. Use :func:`build_ephemeral_chroma_client` for tests that
     need a throwaway in-memory client.
     """
-    return PersistentClient(path=config.persist_directory)
+    return open_persistent_chroma_client(config.persist_directory)
 
 
 def build_ephemeral_chroma_client() -> ClientAPI:
@@ -41,7 +57,7 @@ def build_ephemeral_chroma_client() -> ClientAPI:
     against the same collection name) must use
     :func:`build_isolated_test_chroma_client` instead.
     """
-    return EphemeralClient()
+    return EphemeralClient(settings=_embedded())
 
 
 def build_isolated_test_chroma_client(path: str) -> ClientAPI:
@@ -51,4 +67,4 @@ def build_isolated_test_chroma_client(path: str) -> ClientAPI:
     guarantee no shared state between tests, unlike
     :func:`build_ephemeral_chroma_client`.
     """
-    return PersistentClient(path=path)
+    return open_persistent_chroma_client(path)
