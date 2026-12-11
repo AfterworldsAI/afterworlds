@@ -1025,6 +1025,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "ArmorTrainingPenaltyFact.applies_to",
     "AttackAbilityOptionFact.abilities",
     "AttackDamageBonusFact.made_with",
+    "AttackDamageBonusFact.bonus_by_level",
     "CheckAbilityOptionFact.skills",
     "ClassPrimaryAbilityFact.all_of",
     "ClassPrimaryAbilityFact.any_of",

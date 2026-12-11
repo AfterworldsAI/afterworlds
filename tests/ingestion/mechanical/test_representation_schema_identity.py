@@ -652,7 +652,7 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: Restamped at schema 31 the same way: the rest of Rage and its rests, raw
 #: candidate C19 (CRD Issue 15d, preview only). Schema 30 (``SCHEMA_30_HASH``,
 #: bound into the recorded C18) stays its historical anchor.
-EXPECTED_SCHEMA_HASH = "861db5ea9a98a6d549ef70b022b44b8958ce54770ddd3699a56b7a2cfd6f24ae"  # noqa: E501  # pragma: allowlist secret
+EXPECTED_SCHEMA_HASH = "80b69f702bce942faca44819190916df5124b20e7baddd040939f8350cbe9935"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

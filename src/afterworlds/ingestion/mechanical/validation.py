@@ -1320,8 +1320,8 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
     are read.
 
     Schema 31 (C19) adds two class-feature families on the same terms (an
-    ``attack_damage_bonus`` counts from its column as ``feature_uses`` does)
-    and four rest families, each only on a glossary rule. The rest facts of
+    ``attack_damage_bonus`` carries its own column, so names no other
+    component) and four rest families, each only on a glossary rule. The rest facts of
     one record name one rest, and a ``rest_resumption``'s record states a
     ``rest_interruption`` of that rest."""
     kinds = {r.semantic_key: r.kind for r in draft.records}
@@ -1352,7 +1352,7 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                     interrupted.add((component.record_key, rest))
                 if isinstance(fact, RestResumptionFact):
                     resumed.append((component.record_key, rest, where))
-            if isinstance(fact, (FeatureUsesFact, AttackDamageBonusFact)):
+            if isinstance(fact, FeatureUsesFact):
                 pool = fact.count_from
                 if (
                     pool.record_key,
@@ -1360,7 +1360,7 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                     fact.entitlement_key,
                 ) not in columns:
                     findings.append(
-                        f"{where}: {fact.FAMILY.value} counts from "
+                        f"{where}: feature_uses counts from "
                         f"{pool.record_key}/{pool.component_key} "
                         f"{fact.entitlement_key!r}, which holds no progression_entry "
                         "of that key in this release"

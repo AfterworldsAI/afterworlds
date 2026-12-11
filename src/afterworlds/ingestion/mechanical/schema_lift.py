@@ -213,7 +213,7 @@ SCHEMA_29_HASH = "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699ab
 SCHEMA_30_VERSION = "5d-representation-schema-30"
 SCHEMA_30_HASH = "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_31_VERSION = "5d-representation-schema-31"
-SCHEMA_31_HASH = "861db5ea9a98a6d549ef70b022b44b8958ce54770ddd3699a56b7a2cfd6f24ae"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_31_HASH = "80b69f702bce942faca44819190916df5124b20e7baddd040939f8350cbe9935"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1116,7 +1116,9 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "effect_prohibition, rest_start_requirement, rest_minimum_duration, "
             "rest_interruption and rest_resumption, with three wholly new "
             "vocabularies (AttackMadeWith, EffectProhibition, "
-            "RestInterruptionEvent). It adds no field to any accepted family, no "
+            "RestInterruptionEvent) and two new value objects (LevelBonus, a "
+            "printed bonus column's row, and RestInterrupter). It adds no field "
+            "to any accepted family, no "
             "member to any accepted vocabulary, no value shape on an accepted "
             "family and no component key. Nothing accepted moves. No accepted "
             "component states a fact of a new family, so every accepted payload "

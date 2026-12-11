@@ -42,12 +42,14 @@ LONG, SHORT = "glossary.long_rest", "glossary.short_rest"
 #: Rage Damage: "When you make an attack using Strength—with either a weapon or
 #: an Unarmed Strike—and deal damage to the target, you gain a bonus to the
 #: damage ... as shown in the Rage Damage column of the Barbarian Features table."
+#: The column as printed: +2 at levels 1-8, +3 at 9-15, +4 at 16-20.
 RAGE_DAMAGE: dict[str, Any] = {
     "family": "attack_damage_bonus",
     "ability": "strength",
     "made_with": ["weapon", "unarmed_strike"],
-    "count_from": {"record_key": BARBARIAN, "component_key": "progression"},
-    "entitlement_key": "rage_damage",
+    "bonus_by_level": [
+        {"level": n, "bonus": 2 if n < 9 else 3 if n < 16 else 4} for n in range(1, 21)
+    ],
 }
 #: "You can't maintain Concentration, and you can't cast spells."
 NO_CONCENTRATION: dict[str, Any] = {
@@ -134,7 +136,19 @@ def test_each_payload_round_trips_and_is_schema_31_only(
         ({**RAGE_DAMAGE, "made_with": []}, "each means once"),
         ({**RAGE_DAMAGE, "made_with": ["unarmed_strike", "weapon"]}, "printed order"),
         ({**RAGE_DAMAGE, "made_with": ["weapon", "weapon"]}, "each means once"),
-        ({**RAGE_DAMAGE, "entitlement_key": " "}, "entitlement key"),
+        ({**RAGE_DAMAGE, "bonus_by_level": []}, "each level once, ascending"),
+        (
+            {**RAGE_DAMAGE, "bonus_by_level": RAGE_DAMAGE["bonus_by_level"][::-1]},
+            "each level once, ascending",
+        ),
+        (
+            {**RAGE_DAMAGE, "bonus_by_level": RAGE_DAMAGE["bonus_by_level"][:1] * 2},
+            "each level once, ascending",
+        ),
+        (
+            {**RAGE_DAMAGE, "bonus_by_level": [{"level": 1, "bonus": 0}]},
+            "below its least",
+        ),
         ({**NO_CONCENTRATION, "cannot": []}, "each activity once"),
         (
             {**NO_CONCENTRATION, "cannot": ["cast_spells", "maintain_concentration"]},
@@ -171,7 +185,10 @@ def test_each_payload_round_trips_and_is_schema_31_only(
         "means-none",
         "means-order",
         "means-repeated",
-        "blank-key",
+        "levels-none",
+        "levels-descending",
+        "levels-repeated",
+        "bonus-zero",
         "prohibition-none",
         "prohibition-order",
         "start-zero",
@@ -198,7 +215,12 @@ def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
         {**RAGE_DAMAGE, "ability": "might"},
         {**RAGE_DAMAGE, "made_with": ["spell"]},
         {**RAGE_DAMAGE, "melee": True},
-        {k: v for k, v in RAGE_DAMAGE.items() if k != "count_from"},
+        {k: v for k, v in RAGE_DAMAGE.items() if k != "bonus_by_level"},
+        # The column is on the fact, not addressed in a progression table.
+        {
+            **RAGE_DAMAGE,
+            "count_from": {"record_key": BARBARIAN, "component_key": "progression"},
+        },
         {**NO_CONCENTRATION, "cannot": ["concentration_broken"]},
         {**LONG_START, "rest": "nap"},
         {**LONG_INTERRUPTION, "stopped_by": [{"event": "walking", "hours": 1}]},
@@ -212,6 +234,7 @@ def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
         "bad-means",
         "extra",
         "no-column",
+        "column-addressed",
         "bad-activity",
         "bad-rest",
         "bad-event",
@@ -252,23 +275,8 @@ def _findings(*placed: tuple[str, RecordKind, str, list[dict[str, Any]]]) -> lis
 
 
 FEATURE, GLOSSARY = RecordKind.CLASS_FEATURE, RecordKind.GLOSSARY_RULE
-#: The Rage Damage column C19 types.
-COLUMN = (
-    BARBARIAN,
-    RecordKind.CLASS,
-    "progression",
-    [
-        {
-            "family": "progression_entry",
-            "level": 1,
-            "entitlement_key": "rage_damage",
-            "quantity": 2,
-        }
-    ],
-)
 SHORT_REST_LENGTH = {"family": "rest_duration", "rest": "short_rest", "hours": 1}
 TYPED = (
-    COLUMN,
     (RAGE, FEATURE, "rage_damage", [RAGE_DAMAGE]),
     (RAGE, FEATURE, "no_concentration_or_spells", [NO_CONCENTRATION]),
     (LONG, GLOSSARY, "long_rest", [LONG_LENGTH]),
@@ -287,7 +295,7 @@ def test_the_candidate_as_typed_is_relationally_clean() -> None:
 
 def test_the_rage_families_sit_only_on_a_class_feature() -> None:
     found = _findings(
-        COLUMN, ("glossary.dodge", GLOSSARY, "x", [RAGE_DAMAGE, NO_CONCENTRATION])
+        ("glossary.dodge", GLOSSARY, "x", [RAGE_DAMAGE, NO_CONCENTRATION])
     )
     assert sorted(found) == [
         "component glossary.dodge/x: attack_damage_bonus sits only on a class "
@@ -312,7 +320,6 @@ def test_the_rest_families_sit_only_on_a_glossary_rule() -> None:
 
 def test_a_component_states_each_at_most_once() -> None:
     found = _findings(
-        COLUMN,
         (
             RAGE,
             FEATURE,
@@ -334,29 +341,17 @@ def test_a_component_states_each_at_most_once() -> None:
     ]
 
 
-@pytest.mark.parametrize(
-    "column",
-    [
-        {"record_key": BARBARIAN, "component_key": "missing"},
-        {"record_key": RAGE, "component_key": "rage_damage"},
-    ],
-    ids=["no-such-component", "no-progression-there"],
-)
-def test_the_damage_column_must_resolve(column: dict[str, str]) -> None:
-    (finding,) = _findings(
-        COLUMN, (RAGE, FEATURE, "rage_damage", [{**RAGE_DAMAGE, "count_from": column}])
-    )
-    assert "attack_damage_bonus counts from" in finding
-    assert "holds no progression_entry of that key" in finding
-
-
-def test_the_damage_key_must_be_the_columns() -> None:
-    """The Rages column is not the Rage Damage column."""
-    (finding,) = _findings(
-        COLUMN,
-        (RAGE, FEATURE, "rage_damage", [{**RAGE_DAMAGE, "entitlement_key": "rages"}]),
-    )
-    assert "'rages'" in finding and "holds no progression_entry" in finding
+def test_the_damage_column_rides_on_the_fact() -> None:
+    """Not ``progression_entry`` rows: delivered readers take every row of a
+    level as something gained there, and the classes packet kept this column
+    as prose for being a bonus, not an entitlement."""
+    fact = fact_from_payload(RAGE_DAMAGE)
+    assert [(r.level, r.bonus) for r in fact.bonus_by_level][7:10] == [
+        (8, 2),
+        (9, 3),
+        (10, 3),
+    ]
+    assert "progression_entry" not in str(fact_payload(fact))
 
 
 def test_a_rests_record_names_one_rest() -> None:

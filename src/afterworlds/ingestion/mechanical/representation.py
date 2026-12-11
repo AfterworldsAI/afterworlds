@@ -3569,7 +3569,7 @@ class FactFamily(StrEnum):
     #: enter the effect a class feature is about.
     EFFECT_ENTRY_RESTRICTION = "effect_entry_restriction"
     #: Schema 31, CRD Issue 15d C19. A bonus to the damage of an attack made
-    #: with an ability while an effect is active, from a class table column.
+    #: with an ability while an effect is active, its class column on the fact.
     ATTACK_DAMAGE_BONUS = "attack_damage_bonus"
     #: Schema 31, CRD Issue 15d C19. What the subject can't do while an effect
     #: is active.
@@ -7578,32 +7578,44 @@ class AttackMadeWith(StrEnum):
 
 
 @dataclass(frozen=True, kw_only=True)
+class LevelBonus:
+    """Schema 31 (CRD Issue 15d C19): one row of a Features-table bonus column,
+    as printed (``+2`` is ``bonus=2``). :class:`LevelCount`'s sibling for a
+    column that is an amount, not a count."""
+
+    level: int
+    bonus: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class AttackDamageBonusFact:
     """Schema 31 (CRD Issue 15d C19): while the effect a class feature is about
     is active, an attack the subject makes using ``ability``, with any one of
     ``made_with``, that deals damage to the target gains a bonus to that
-    damage. The amount is the class table column ``count_from`` and
-    ``entitlement_key`` address, at the subject's level in that class. Rage
-    Damage: *"When you make an attack using Strength—with either a weapon or an
-    Unarmed Strike—and deal damage to the target, you gain a bonus to the
+    damage: the ``bonus_by_level`` row of the subject's level in that class.
+    Rage Damage: *"When you make an attack using Strength—with either a weapon
+    or an Unarmed Strike—and deal damage to the target, you gain a bonus to the
     damage that increases as you gain levels as a Barbarian, as shown in the
     Rage Damage column of the Barbarian Features table."*
+
+    **The column rides on the fact**, as Weapon Mastery's does
+    (:attr:`WeaponMasteryChoiceFact.count_by_level`). It is not
+    ``progression_entry`` rows: that family is a level-indexed *entitlement*,
+    the accepted classes packet kept this column as prose for being "a damage
+    bonus, not an entitlement count", and delivered readers take every
+    ``progression_entry`` of a level as something gained there.
 
     **What it deliberately does not state.** Melee or ranged (the line names
     neither), a die, a damage type, or the attack's own damage: an Unarmed
     Strike's damage is its own rule. **Why not** :class:`DamageFact` or
-    :class:`ScalingFact`: neither names an attack ability or a class column.
-    That the column holds ``progression_entry`` rows of that key, and that the
-    fact sits on a class feature, are relational and checked by the
-    representation validator, as for :class:`FeatureUsesFact`.
+    :class:`ScalingFact`: neither names an attack ability or a level column.
     """
 
     FAMILY: ClassVar[FactFamily] = FactFamily.ATTACK_DAMAGE_BONUS
 
     ability: AbilityScore
     made_with: tuple[AttackMadeWith, ...]
-    count_from: ComponentReference
-    entitlement_key: str
+    bonus_by_level: tuple[LevelBonus, ...]
 
 
 class EffectProhibition(StrEnum):
@@ -13413,6 +13425,7 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     RestStartRequirementFact: {"minimum_hit_points": 1},
     RestMinimumDurationFact: {"at_least_hours": 1},
     RestInterrupter: {"hours": 1},
+    LevelBonus: {"level": 1, "bonus": 1},
     RestInterruptionFact: {"if_rested_at_least_hours": 1},
     RestResumptionFact: {"added_hours_per_interruption": 1},
 }
@@ -13866,8 +13879,9 @@ def _rule_attack_damage_bonus(fact: AttackDamageBonusFact) -> list[str]:
         findings.append(
             "an attack damage bonus names each means once, in printed order"
         )
-    if not fact.entitlement_key.strip():
-        findings.append("an attack damage bonus names the column's entitlement key")
+    levels = [row.level for row in fact.bonus_by_level]
+    if not levels or levels != sorted(set(levels)):
+        findings.append("an attack damage bonus names each level once, ascending")
     return findings
 
 
@@ -14498,7 +14512,8 @@ assert (
 #: :class:`RestMinimumDurationFact`, :class:`RestInterruptionFact` and
 #: :class:`RestResumptionFact`, with the three vocabularies minted for them
 #: (:class:`AttackMadeWith`, :class:`EffectProhibition`,
-#: :class:`RestInterruptionEvent`). No field on any accepted family and no
+#: :class:`RestInterruptionEvent`) and two value objects (:class:`LevelBonus`,
+#: :class:`RestInterrupter`). No field on any accepted family and no
 #: component key, so every accepted fact key and provenance coordinate has the
 #: same canonical form under 30 and 31.
 REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-31"
@@ -17925,8 +17940,8 @@ _CLOSED_TYPES |= frozenset(
 #: Schema 22's one nested value object (CRD Issue 15b C9).
 _CLOSED_TYPES |= frozenset({CreatureSkillBonus})
 
-#: Schema 31's one nested value object (CRD Issue 15d C19).
-_CLOSED_TYPES |= frozenset({RestInterrupter})
+#: Schema 31's nested value objects (CRD Issue 15d C19).
+_CLOSED_TYPES |= frozenset({LevelBonus, RestInterrupter})
 
 
 #: Applicability fields whose emptiness is an empty container rather than
