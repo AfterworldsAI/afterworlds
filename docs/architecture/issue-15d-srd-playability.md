@@ -1038,7 +1038,7 @@ Limits of the delivered proof: the selected index is `real_index()` built from t
   * 599/600 runs on both C17 (the historical baseline) and the interim C18.
 * `tests/pipeline/orchestrator/test_rage_turn.py`: the delivered entry, the spanning Rage (599/600) and the GameMaster's `start_encounter`/`end_encounter` with real Initiative run on the interim C18. The superseded C16 and the recorded C17 each fail the delivered entry Turn as `incompatible_certification`. C16 fails on its binding at `begin_turn`. C17 fails at the entry gate ("types no entry restriction"), and the whole Turn applies nothing.
 
-**C17 elapsed-time evidence (historical baseline).** The sections above were proven on C17 and stand as its record: "Rage's elapsed time", the encounter crossing and "Rage on the recorded C17". On C17 entry is now refused, so the delivered spanning tests moved to the interim C18. The unit 599/600 test still also runs on C17 with a standing Rage.
+**C17 elapsed-time evidence (historical baseline).** The sections above were proven on C17 and stand as its record: "Rage's elapsed time", the encounter crossing and "Rage on the recorded C17". On C17 entry is now refused, so the delivered spanning tests moved to the interim C18. *(Since the merge, `c18_index()` is the selected C18 itself (`real_index()`), so these "interim C18" runs are now on the selected release.)* The unit 599/600 test still also runs on C17 with a standing Rage.
 
 **Identity.** Adapter `15b-d20-14` is deliberately held for this behaviour change, with its comment corrected. The move to `15b-d20-15` waits for the recording's integration, which regenerates the inventory and re-binds the proofs anyway. The manifest and the `rage` fingerprint are unchanged. The inventory's Rage row stays `open` with no proof, so no inventory change.
 
@@ -1093,7 +1093,7 @@ With that proof the after-recording list is complete. The selected-release claim
   * the gain sets it (previewed, confirmed, event, retry stale); a gain without it leaves it unset; inadmissible gain picks are refused;
   * the `player_rolls` request carries it.
 
-`tests/pipeline/orchestrator/test_primal_hidden_turn.py` runs it on a delivered Turn through the real adjudication pass (provider stubbed, interim C18 index). A raging Barbarian 3 makes a hidden Survival check that the GameMaster names as Strength. Opted in, it rolls `2d20kh1` with Strength; unset, it rolls `1d20` with Wisdom. In both cases it is chosen by `standing_preference`, the Turn is delivered with no pending redirect, and the Writer's view names no skill, total, outcome or preference. `RpgSheetPanel.test.tsx` covers changing the preference, the in-flight refusal and setting it with the level.
+`tests/pipeline/orchestrator/test_primal_hidden_turn.py` runs it on a delivered Turn through the real adjudication pass (provider stubbed, `c18_index()`, now the selected C18). A raging Barbarian 3 makes a hidden Survival check that the GameMaster names as Strength. Opted in, it rolls `2d20kh1` with Strength; unset, it rolls `1d20` with Wisdom. In both cases it is chosen by `standing_preference`, the Turn is delivered with no pending redirect, and the Writer's view names no skill, total, outcome or preference. `RpgSheetPanel.test.tsx` covers changing the preference, the in-flight refusal and setting it with the level.
 
 `test_rage.py`'s hidden half of `test_the_gamemaster_proposal_stands_without_a_decision` was removed as superseded. Route inventory, remote fencing and isolation tests list the new route.
 
