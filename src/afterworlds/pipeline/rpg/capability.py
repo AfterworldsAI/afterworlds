@@ -89,8 +89,10 @@ __all__ = [
 #: typed entry restriction (``effect_entry_restriction``): entry in worn armor
 #: of its category is refused before a use is spent, and a binding without
 #: the fact (C17 and earlier) is refused entry on certification; no prose
-#: clause is executed. Behaviour only: the adapter version moves to 15 with
-#: C18's recording integrated, the inventory regenerated and proofs re-bound.
+#: clause is executed. With it, hidden checks apply the player's standing
+#: Primal Knowledge preference. Behaviour only: the adapter version moves to
+#: 15 with C18's recording integrated, the inventory regenerated and proofs
+#: re-bound.
 MANIFEST_VERSION = "15b-manifest-11"
 ADAPTER_VERSION = "15b-d20-15"
 
