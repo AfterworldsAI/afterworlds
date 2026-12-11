@@ -1,0 +1,405 @@
+"""Schema 31 families (CRD Issue 15d, raw candidate C19): the rest of Rage's
+benefits (``attack_damage_bonus``, ``effect_prohibition``) and the rest rules
+that give its uses back (``rest_start_requirement``, ``rest_minimum_duration``,
+``rest_interruption``, ``rest_resumption``).
+
+Covers the payload boundary, the intrinsic invariants, schema legality and the
+relational rules, on the payloads the candidate types and on wrong versions of
+them.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from afterworlds.ingestion.mechanical.models import ComponentHandling
+from afterworlds.ingestion.mechanical.representation import (
+    ComponentDraft,
+    MalformedFactPayloadError,
+    RecordDraft,
+    RecordKind,
+    RepresentationDraft,
+    fact_from_payload,
+    fact_invariant_violations,
+    fact_payload,
+    post_schema_3_violations,
+)
+from afterworlds.ingestion.mechanical.schema_lift import (
+    SCHEMA_30_VERSION,
+    SCHEMA_31_VERSION,
+)
+from afterworlds.ingestion.mechanical.validation import (
+    feature_effect_placement_violations,
+    validate_representation,
+)
+from tests.ingestion.mechanical.conftest import bound_corpus, build_ledger
+
+RAGE, BARBARIAN = "classes.barbarian.rage", "classes.barbarian"
+LONG, SHORT = "glossary.long_rest", "glossary.short_rest"
+
+#: Rage Damage: "When you make an attack using Strength—with either a weapon or
+#: an Unarmed Strike—and deal damage to the target, you gain a bonus to the
+#: damage ... as shown in the Rage Damage column of the Barbarian Features table."
+RAGE_DAMAGE: dict[str, Any] = {
+    "family": "attack_damage_bonus",
+    "ability": "strength",
+    "made_with": ["weapon", "unarmed_strike"],
+    "count_from": {"record_key": BARBARIAN, "component_key": "progression"},
+    "entitlement_key": "rage_damage",
+}
+#: "You can't maintain Concentration, and you can't cast spells."
+NO_CONCENTRATION: dict[str, Any] = {
+    "family": "effect_prohibition",
+    "cannot": ["maintain_concentration", "cast_spells"],
+}
+#: "To start a Long Rest, you must have at least 1 Hit Point."
+LONG_START: dict[str, Any] = {
+    "family": "rest_start_requirement",
+    "rest": "long_rest",
+    "minimum_hit_points": 1,
+}
+SHORT_START: dict[str, Any] = {**LONG_START, "rest": "short_rest"}
+#: "A Long Rest is a period of extended downtime—at least 8 hours—"
+LONG_LENGTH: dict[str, Any] = {
+    "family": "rest_minimum_duration",
+    "rest": "long_rest",
+    "at_least_hours": 8,
+}
+#: Long Rest interruptions, and ":1050" as printed.
+LONG_INTERRUPTION: dict[str, Any] = {
+    "family": "rest_interruption",
+    "rest": "long_rest",
+    "stopped_by": [
+        {"event": "rolling_initiative", "hours": None},
+        {"event": "casting_spell_other_than_cantrip", "hours": None},
+        {"event": "taking_damage", "hours": None},
+        {"event": "physical_exertion", "hours": 1},
+    ],
+    "benefits_of": "short_rest",
+    "if_rested_at_least_hours": 1,
+}
+#: "An interrupted Short Rest confers no benefits."
+SHORT_INTERRUPTION: dict[str, Any] = {
+    "family": "rest_interruption",
+    "rest": "short_rest",
+    "stopped_by": LONG_INTERRUPTION["stopped_by"][:3],
+    "benefits_of": None,
+    "if_rested_at_least_hours": None,
+}
+#: "You can resume a Long Rest immediately after an interruption. If you do
+#: so, the rest requires 1 additional hour per interruption to finish."
+LONG_RESUMPTION: dict[str, Any] = {
+    "family": "rest_resumption",
+    "rest": "long_rest",
+    "added_hours_per_interruption": 1,
+}
+ALL = [
+    RAGE_DAMAGE,
+    NO_CONCENTRATION,
+    LONG_START,
+    SHORT_START,
+    LONG_LENGTH,
+    LONG_INTERRUPTION,
+    SHORT_INTERRUPTION,
+    LONG_RESUMPTION,
+]
+IDS = [
+    "rage-damage",
+    "no-concentration",
+    "long-start",
+    "short-start",
+    "long-length",
+    "long-interruption",
+    "short-interruption",
+    "long-resumption",
+]
+
+
+@pytest.mark.parametrize("payload", ALL, ids=IDS)
+def test_each_payload_round_trips_and_is_schema_31_only(
+    payload: dict[str, Any],
+) -> None:
+    fact = fact_from_payload(payload)
+    assert fact_invariant_violations(fact) == ()
+    assert fact_payload(fact) == payload
+    assert post_schema_3_violations(fact, SCHEMA_31_VERSION) == []
+    assert post_schema_3_violations(fact, SCHEMA_30_VERSION)
+
+
+@pytest.mark.parametrize(
+    ("payload", "needle"),
+    [
+        ({**RAGE_DAMAGE, "made_with": []}, "each means once"),
+        ({**RAGE_DAMAGE, "made_with": ["unarmed_strike", "weapon"]}, "printed order"),
+        ({**RAGE_DAMAGE, "made_with": ["weapon", "weapon"]}, "each means once"),
+        ({**RAGE_DAMAGE, "entitlement_key": " "}, "entitlement key"),
+        ({**NO_CONCENTRATION, "cannot": []}, "each activity once"),
+        (
+            {**NO_CONCENTRATION, "cannot": ["cast_spells", "maintain_concentration"]},
+            "printed order",
+        ),  # noqa: E501
+        ({**LONG_START, "minimum_hit_points": 0}, "below its least"),
+        ({**LONG_LENGTH, "at_least_hours": 0}, "below its least"),
+        ({**LONG_RESUMPTION, "added_hours_per_interruption": 0}, "below its least"),
+        ({**LONG_INTERRUPTION, "stopped_by": []}, "each event once"),
+        (
+            {**LONG_INTERRUPTION, "stopped_by": LONG_INTERRUPTION["stopped_by"][::-1]},
+            "printed order",
+        ),
+        (
+            {
+                **LONG_INTERRUPTION,
+                "stopped_by": [{"event": "physical_exertion", "hours": None}],
+            },
+            "hours exactly for exertion",
+        ),
+        (
+            {
+                **SHORT_INTERRUPTION,
+                "stopped_by": [{"event": "taking_damage", "hours": 1}],
+            },
+            "hours exactly for exertion",
+        ),
+        ({**LONG_INTERRUPTION, "if_rested_at_least_hours": None}, "stated together"),
+        ({**SHORT_INTERRUPTION, "benefits_of": "long_rest"}, "stated together"),
+        ({**LONG_INTERRUPTION, "benefits_of": "long_rest"}, "its own benefits"),
+        ({**LONG_INTERRUPTION, "if_rested_at_least_hours": 0}, "below its least"),
+    ],
+    ids=[
+        "means-none",
+        "means-order",
+        "means-repeated",
+        "blank-key",
+        "prohibition-none",
+        "prohibition-order",
+        "start-zero",
+        "length-zero",
+        "resume-zero",
+        "interrupt-none",
+        "interrupt-order",
+        "exertion-no-hours",
+        "damage-with-hours",
+        "benefits-without-hours",
+        "hours-without-benefits",
+        "own-benefits",
+        "rested-zero",
+    ],
+)
+def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
+    findings = fact_invariant_violations(fact_from_payload(payload))
+    assert any(needle in f for f in findings), findings
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {**RAGE_DAMAGE, "ability": "might"},
+        {**RAGE_DAMAGE, "made_with": ["spell"]},
+        {**RAGE_DAMAGE, "melee": True},
+        {k: v for k, v in RAGE_DAMAGE.items() if k != "count_from"},
+        {**NO_CONCENTRATION, "cannot": ["concentration_broken"]},
+        {**LONG_START, "rest": "nap"},
+        {**LONG_INTERRUPTION, "stopped_by": [{"event": "walking", "hours": 1}]},
+        # The exact length of a rest stays rest_duration; the least length
+        # cannot be stated with its field.
+        {**LONG_LENGTH, "hours": 8},
+        {k: v for k, v in LONG_RESUMPTION.items() if k != "rest"},
+    ],
+    ids=[
+        "bad-ability",
+        "bad-means",
+        "extra",
+        "no-column",
+        "bad-activity",
+        "bad-rest",
+        "bad-event",
+        "length-as-exact",
+        "resume-no-rest",
+    ],
+)
+def test_a_malformed_payload_does_not_build(payload: dict[str, Any]) -> None:
+    with pytest.raises((MalformedFactPayloadError, ValueError, KeyError, TypeError)):
+        fact = fact_from_payload(payload)
+        assert not fact_invariant_violations(fact)
+
+
+def _findings(*placed: tuple[str, RecordKind, str, list[dict[str, Any]]]) -> list[str]:
+    """Relational findings naming a schema-31 family or a rest."""
+    draft = RepresentationDraft(
+        records=tuple(
+            RecordDraft(semantic_key=k, kind=v)
+            for k, v in {p[0]: p[1] for p in placed}.items()
+        ),
+        components=tuple(
+            ComponentDraft(
+                record_key=record,
+                semantic_key=component,
+                handling=ComponentHandling.MIXED,
+                facts=tuple(fact_from_payload(p) for p in payloads),
+            )
+            for record, _, component, payloads in placed
+        ),
+        prose_bindings=(),
+        relationships=(),
+        references=(),
+        provenance=(),
+    )
+    found = validate_representation(draft, build_ledger(), bound_corpus())
+    needles = {p["family"] for p in ALL} | {"a rest's record names one rest"}
+    return [f for f in found if any(x in f for x in needles)]
+
+
+FEATURE, GLOSSARY = RecordKind.CLASS_FEATURE, RecordKind.GLOSSARY_RULE
+#: The Rage Damage column C19 types.
+COLUMN = (
+    BARBARIAN,
+    RecordKind.CLASS,
+    "progression",
+    [
+        {
+            "family": "progression_entry",
+            "level": 1,
+            "entitlement_key": "rage_damage",
+            "quantity": 2,
+        }
+    ],
+)
+SHORT_REST_LENGTH = {"family": "rest_duration", "rest": "short_rest", "hours": 1}
+TYPED = (
+    COLUMN,
+    (RAGE, FEATURE, "rage_damage", [RAGE_DAMAGE]),
+    (RAGE, FEATURE, "no_concentration_or_spells", [NO_CONCENTRATION]),
+    (LONG, GLOSSARY, "long_rest", [LONG_LENGTH]),
+    (LONG, GLOSSARY, "starting", [LONG_START]),
+    (LONG, GLOSSARY, "interruptions", [LONG_INTERRUPTION]),
+    (LONG, GLOSSARY, "resuming", [LONG_RESUMPTION]),
+    (SHORT, GLOSSARY, "short_rest", [SHORT_REST_LENGTH]),
+    (SHORT, GLOSSARY, "starting", [SHORT_START]),
+    (SHORT, GLOSSARY, "interruptions", [SHORT_INTERRUPTION]),
+)
+
+
+def test_the_candidate_as_typed_is_relationally_clean() -> None:
+    assert _findings(*TYPED) == []
+
+
+def test_the_rage_families_sit_only_on_a_class_feature() -> None:
+    found = _findings(
+        COLUMN, ("glossary.dodge", GLOSSARY, "x", [RAGE_DAMAGE, NO_CONCENTRATION])
+    )
+    assert sorted(found) == [
+        "component glossary.dodge/x: attack_damage_bonus sits only on a class "
+        "feature",
+        "component glossary.dodge/x: effect_prohibition sits only on a class "
+        "feature",
+    ]
+
+
+def test_the_rest_families_sit_only_on_a_glossary_rule() -> None:
+    found = _findings(
+        (LONG, GLOSSARY, "interruptions", [LONG_INTERRUPTION]),
+        (RAGE, FEATURE, "x", [LONG_START, LONG_LENGTH, LONG_RESUMPTION]),
+    )
+    # The misplaced resumption also lacks its interruption; that rule has its own test.
+    found = [f for f in found if "sits only on a glossary rule" in f]
+    assert sorted(found) == sorted(
+        f"component {RAGE}/x: {f} sits only on a glossary rule"
+        for f in ("rest_start_requirement", "rest_minimum_duration", "rest_resumption")
+    )
+
+
+def test_a_component_states_each_at_most_once() -> None:
+    found = _findings(
+        COLUMN,
+        (
+            RAGE,
+            FEATURE,
+            "rage_damage",
+            [RAGE_DAMAGE, {**RAGE_DAMAGE, "made_with": ["weapon"]}],
+        ),  # noqa: E501
+        (
+            LONG,
+            GLOSSARY,
+            "starting",
+            [LONG_START, {**LONG_START, "minimum_hit_points": 2}],
+        ),  # noqa: E501
+    )
+    assert sorted(found) == [
+        f"component {RAGE}/rage_damage: states 2 attack_damage_bonus facts; a "
+        "component has at most one",
+        f"component {LONG}/starting: states 2 rest_start_requirement facts; a "
+        "component has at most one",
+    ]
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        {"record_key": BARBARIAN, "component_key": "missing"},
+        {"record_key": RAGE, "component_key": "rage_damage"},
+    ],
+    ids=["no-such-component", "no-progression-there"],
+)
+def test_the_damage_column_must_resolve(column: dict[str, str]) -> None:
+    (finding,) = _findings(
+        COLUMN, (RAGE, FEATURE, "rage_damage", [{**RAGE_DAMAGE, "count_from": column}])
+    )
+    assert "attack_damage_bonus counts from" in finding
+    assert "holds no progression_entry of that key" in finding
+
+
+def test_the_damage_key_must_be_the_columns() -> None:
+    """The Rages column is not the Rage Damage column."""
+    (finding,) = _findings(
+        COLUMN,
+        (RAGE, FEATURE, "rage_damage", [{**RAGE_DAMAGE, "entitlement_key": "rages"}]),
+    )
+    assert "'rages'" in finding and "holds no progression_entry" in finding
+
+
+def test_a_rests_record_names_one_rest() -> None:
+    (finding,) = _findings(
+        (LONG, GLOSSARY, "starting", [SHORT_START]),
+        (LONG, GLOSSARY, "long_rest", [LONG_LENGTH]),
+    )
+    assert finding == (
+        f"record {LONG}: its rest facts name ['long_rest', 'short_rest']; a rest's "
+        "record names one rest"
+    )
+
+
+def test_a_resumption_needs_its_interruption() -> None:
+    (finding,) = _findings((LONG, GLOSSARY, "resuming", [LONG_RESUMPTION]))
+    assert "resumes long_rest after an interruption its record does not state" in (
+        finding
+    )
+
+
+def test_the_override_path_asks_the_same_placement() -> None:
+    """``rules_authority.application`` asks this function with the final
+    state; a rest rule left on a class feature is refused there too."""
+    found = feature_effect_placement_violations(
+        [fact_from_payload(LONG_RESUMPTION)], RecordKind.CLASS_FEATURE, "here"
+    )
+    assert found == ["here: rest_resumption sits only on a glossary rule"]
+    assert (
+        feature_effect_placement_violations(
+            [fact_from_payload(RAGE_DAMAGE)], RecordKind.CLASS_FEATURE, "here"
+        )
+        == []
+    )
+
+
+def test_the_hour_threshold_carries_no_counting_basis() -> None:
+    """``:1050`` as printed: one hour, with no field saying from when it is
+    counted. The Owner's fresh-hour-since-resumption ruling is runtime's."""
+    fact = fact_from_payload(LONG_INTERRUPTION)
+    assert set(fact_payload(fact)) == {
+        "family",
+        "rest",
+        "stopped_by",
+        "benefits_of",
+        "if_rested_at_least_hours",
+    }

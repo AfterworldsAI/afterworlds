@@ -137,6 +137,8 @@ __all__ = [
     "SCHEMA_29_VERSION",
     "SCHEMA_30_HASH",
     "SCHEMA_30_VERSION",
+    "SCHEMA_31_HASH",
+    "SCHEMA_31_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -210,6 +212,8 @@ SCHEMA_29_VERSION = "5d-representation-schema-29"
 SCHEMA_29_HASH = "ed6ff27fe85be0593a3bc4746f47f96846b7dbf499615688d35ec1fcf699abcd"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_30_VERSION = "5d-representation-schema-30"
 SCHEMA_30_HASH = "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_31_VERSION = "5d-representation-schema-31"
+SCHEMA_31_HASH = "861db5ea9a98a6d549ef70b022b44b8958ce54770ddd3699a56b7a2cfd6f24ae"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1098,6 +1102,29 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "asserting. A schema-29 declaration carrying the new family is "
             "refused by the introduction manifest, never flattened. The policy "
             "contract does not move with it."
+        ),
+    ),
+    (SCHEMA_30_VERSION, SCHEMA_30_HASH): SchemaLift(
+        lift_id="5d-lift-schema-30-to-31",
+        from_version=SCHEMA_30_VERSION,
+        from_hash=SCHEMA_30_HASH,
+        to_version=SCHEMA_31_VERSION,
+        to_hash=SCHEMA_31_HASH,
+        rationale=(
+            "Schema 31 admits six families for the rest of Rage and the rests "
+            "that give its uses back (CRD Issue 15d C19): attack_damage_bonus, "
+            "effect_prohibition, rest_start_requirement, rest_minimum_duration, "
+            "rest_interruption and rest_resumption, with three wholly new "
+            "vocabularies (AttackMadeWith, EffectProhibition, "
+            "RestInterruptionEvent). It adds no field to any accepted family, no "
+            "member to any accepted vocabulary, no value shape on an accepted "
+            "family and no component key. Nothing accepted moves. No accepted "
+            "component states a fact of a new family, so every accepted payload "
+            "-- and its fact key and provenance coordinate -- is byte-identical "
+            "under both contracts, which verify_lift proves element by element "
+            "rather than asserting. A schema-30 declaration carrying a new "
+            "family or member is refused by the introduction manifest, never "
+            "flattened. The policy contract does not move with it."
         ),
     ),
 }

@@ -3568,6 +3568,21 @@ class FactFamily(StrEnum):
     #: Schema 30, CRD Issue 15d C18. Armor the subject cannot be wearing to
     #: enter the effect a class feature is about.
     EFFECT_ENTRY_RESTRICTION = "effect_entry_restriction"
+    #: Schema 31, CRD Issue 15d C19. A bonus to the damage of an attack made
+    #: with an ability while an effect is active, from a class table column.
+    ATTACK_DAMAGE_BONUS = "attack_damage_bonus"
+    #: Schema 31, CRD Issue 15d C19. What the subject can't do while an effect
+    #: is active.
+    EFFECT_PROHIBITION = "effect_prohibition"
+    #: Schema 31, CRD Issue 15d C19. The Hit Points a rest requires to start.
+    REST_START_REQUIREMENT = "rest_start_requirement"
+    #: Schema 31, CRD Issue 15d C19. The least length of a rest.
+    REST_MINIMUM_DURATION = "rest_minimum_duration"
+    #: Schema 31, CRD Issue 15d C19. What stops a rest, and what an
+    #: interrupted rest confers.
+    REST_INTERRUPTION = "rest_interruption"
+    #: Schema 31, CRD Issue 15d C19. Resuming a rest after an interruption.
+    REST_RESUMPTION = "rest_resumption"
 
 
 # ---------------------------------------------------------------------------
@@ -7554,6 +7569,169 @@ class EffectEntryRestrictionFact:
     refused_while_wearing: ArmorCategory
 
 
+class AttackMadeWith(StrEnum):
+    """Schema 31 (CRD Issue 15d C19): what an attack is made with, as Rage
+    Damage prints its two: *"with either a weapon or an Unarmed Strike"*."""
+
+    WEAPON = "weapon"
+    UNARMED_STRIKE = "unarmed_strike"
+
+
+@dataclass(frozen=True, kw_only=True)
+class AttackDamageBonusFact:
+    """Schema 31 (CRD Issue 15d C19): while the effect a class feature is about
+    is active, an attack the subject makes using ``ability``, with any one of
+    ``made_with``, that deals damage to the target gains a bonus to that
+    damage. The amount is the class table column ``count_from`` and
+    ``entitlement_key`` address, at the subject's level in that class. Rage
+    Damage: *"When you make an attack using Strength—with either a weapon or an
+    Unarmed Strike—and deal damage to the target, you gain a bonus to the
+    damage that increases as you gain levels as a Barbarian, as shown in the
+    Rage Damage column of the Barbarian Features table."*
+
+    **What it deliberately does not state.** Melee or ranged (the line names
+    neither), a die, a damage type, or the attack's own damage: an Unarmed
+    Strike's damage is its own rule. **Why not** :class:`DamageFact` or
+    :class:`ScalingFact`: neither names an attack ability or a class column.
+    That the column holds ``progression_entry`` rows of that key, and that the
+    fact sits on a class feature, are relational and checked by the
+    representation validator, as for :class:`FeatureUsesFact`.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ATTACK_DAMAGE_BONUS
+
+    ability: AbilityScore
+    made_with: tuple[AttackMadeWith, ...]
+    count_from: ComponentReference
+    entitlement_key: str
+
+
+class EffectProhibition(StrEnum):
+    """Schema 31 (CRD Issue 15d C19): something the subject can't do while an
+    effect is active, as Rage prints its two: *"You can't maintain
+    Concentration, and you can't cast spells."*"""
+
+    MAINTAIN_CONCENTRATION = "maintain_concentration"
+    CAST_SPELLS = "cast_spells"
+
+
+@dataclass(frozen=True, kw_only=True)
+class EffectProhibitionFact:
+    """Schema 31 (CRD Issue 15d C19): while the effect a class feature is about
+    is active, the subject can't do any of ``cannot``. Rage: *"No
+    Concentration or Spells. You can't maintain Concentration, and you can't
+    cast spells."*
+
+    **A standing bar, not an event.** :attr:`StateEffectKind.CONCENTRATION_BROKEN`
+    is *"Your Concentration is broken"*, something that happens once;
+    this holds for as long as the effect is active. **Why not**
+    :class:`ActionRestrictionFact`: it bans an action-economy slot, and casting
+    a spell is not one. ``cannot`` is non-empty and in printed order.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_PROHIBITION
+
+    cannot: tuple[EffectProhibition, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class RestStartRequirementFact:
+    """Schema 31 (CRD Issue 15d C19): to start ``rest`` a creature must have at
+    least ``minimum_hit_points`` Hit Points. *"To start a Long Rest, you must
+    have at least 1 Hit Point."* and the same of a Short Rest.
+
+    **Why not** :class:`HitPointBoundFact`: it bounds the current value, not
+    what starting something requires."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.REST_START_REQUIREMENT
+
+    rest: RestKind
+    minimum_hit_points: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class RestMinimumDurationFact:
+    """Schema 31 (CRD Issue 15d C19): ``rest`` lasts at least
+    ``at_least_hours``. *"A Long Rest is a period of extended downtime—at least
+    8 hours—available to any creature."*
+
+    **Why not** :class:`RestDurationFact`: it states how long a rest *is*
+    (*"A Short Rest is a 1-hour period"*); this states a least length, and
+    reusing that family would erase *"at least"*. What a creature does during
+    the rest (sleep, light activity) is not stated here.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.REST_MINIMUM_DURATION
+
+    rest: RestKind
+    at_least_hours: int
+
+
+class RestInterruptionEvent(StrEnum):
+    """Schema 31 (CRD Issue 15d C19): an event that stops a rest, as the Rules
+    Glossary lists them: *"Rolling Initiative"*, *"Casting a spell other than a
+    cantrip"*, *"Taking any damage"* and (Long Rest only) *"1 hour of walking or
+    other physical exertion"*."""
+
+    ROLLING_INITIATIVE = "rolling_initiative"
+    CASTING_SPELL_OTHER_THAN_CANTRIP = "casting_spell_other_than_cantrip"
+    TAKING_DAMAGE = "taking_damage"
+    PHYSICAL_EXERTION = "physical_exertion"
+
+
+@dataclass(frozen=True, kw_only=True)
+class RestInterrupter:
+    """Schema 31 (CRD Issue 15d C19): one interruption. ``hours`` is stated
+    exactly for :attr:`RestInterruptionEvent.PHYSICAL_EXERTION`, the only one
+    printed with an amount (*"1 hour of walking or other physical
+    exertion"*)."""
+
+    event: RestInterruptionEvent
+    hours: int | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class RestInterruptionFact:
+    """Schema 31 (CRD Issue 15d C19): ``rest`` is stopped by any one of
+    ``stopped_by``, and what the interrupted rest confers.
+
+    ``benefits_of`` and ``if_rested_at_least_hours`` are stated together or
+    not at all. Long Rest: *"If you rested at least 1 hour before the
+    interruption, you gain the benefits of a Short Rest"*, so ``short_rest``
+    and ``1``; otherwise nothing. Short Rest: *"An interrupted Short Rest
+    confers no benefits"*, so neither.
+
+    **What it deliberately does not state.** From when the hour is counted
+    after an earlier interruption: the source does not say, and that is an
+    Owner ruling the runtime applies, not a printed fact. Resuming is
+    :class:`RestResumptionFact`. ``stopped_by`` is non-empty, names each event
+    once and is in printed order.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.REST_INTERRUPTION
+
+    rest: RestKind
+    stopped_by: tuple[RestInterrupter, ...]
+    benefits_of: RestKind | None
+    if_rested_at_least_hours: int | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class RestResumptionFact:
+    """Schema 31 (CRD Issue 15d C19): ``rest`` may be resumed immediately
+    after an interruption, and then needs ``added_hours_per_interruption`` more
+    hours per interruption to finish. *"You can resume a Long Rest immediately
+    after an interruption. If you do so, the rest requires 1 additional hour per
+    interruption to finish."* That its record also states the interruption it
+    resumes from is relational and checked by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.REST_RESUMPTION
+
+    rest: RestKind
+    added_hours_per_interruption: int
+
+
 @dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
@@ -8773,6 +8951,12 @@ MechanicalFact = (
     | EffectExtensionFact
     | EffectMaximumDurationFact
     | EffectEntryRestrictionFact
+    | AttackDamageBonusFact
+    | EffectProhibitionFact
+    | RestStartRequirementFact
+    | RestMinimumDurationFact
+    | RestInterruptionFact
+    | RestResumptionFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -13225,6 +13409,12 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     # Schema 29 (CRD Issue 15d C17): a use expends and a rest regains at least one.
     FeatureUsesFact: {"expended_per_use": 1},
     UseRegain: {"uses": 1},
+    # Schema 31 (CRD Issue 15d C19): Hit Points and hours a rest prints.
+    RestStartRequirementFact: {"minimum_hit_points": 1},
+    RestMinimumDurationFact: {"at_least_hours": 1},
+    RestInterrupter: {"hours": 1},
+    RestInterruptionFact: {"if_rested_at_least_hours": 1},
+    RestResumptionFact: {"added_hours_per_interruption": 1},
 }
 
 
@@ -13665,6 +13855,49 @@ def _rule_effect_maximum_duration(fact: EffectMaximumDurationFact) -> list[str]:
     return []
 
 
+def _in_order(values: tuple[Any, ...], order: list[Any]) -> bool:
+    """Non-empty, each once, in *order*."""
+    return bool(values) and list(values) == sorted(set(values), key=order.index)
+
+
+def _rule_attack_damage_bonus(fact: AttackDamageBonusFact) -> list[str]:
+    findings = []
+    if not _in_order(fact.made_with, list(AttackMadeWith)):
+        findings.append(
+            "an attack damage bonus names each means once, in printed order"
+        )
+    if not fact.entitlement_key.strip():
+        findings.append("an attack damage bonus names the column's entitlement key")
+    return findings
+
+
+def _rule_effect_prohibition(fact: EffectProhibitionFact) -> list[str]:
+    if not _in_order(fact.cannot, list(EffectProhibition)):
+        return ["a prohibition names each activity once, in printed order"]
+    return []
+
+
+def _rule_rest_interruption(fact: RestInterruptionFact) -> list[str]:
+    findings = []
+    if not _in_order(
+        tuple(x.event for x in fact.stopped_by), list(RestInterruptionEvent)
+    ):
+        findings.append("a rest interruption names each event once, in printed order")
+    for i, x in enumerate(fact.stopped_by):
+        if (x.hours is not None) is not (
+            x.event is RestInterruptionEvent.PHYSICAL_EXERTION
+        ):
+            findings.append(f"stopped_by[{i}] states hours exactly for exertion")
+    if (fact.benefits_of is None) is not (fact.if_rested_at_least_hours is None):
+        findings.append(
+            "an interrupted rest's benefits and the hours they need are stated "
+            "together"
+        )
+    if fact.benefits_of is fact.rest:
+        findings.append("an interrupted rest does not confer its own benefits")
+    return findings
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -13697,6 +13930,10 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.EFFECT_ENDS_EARLY: _rule_effect_ends_early,
     FactFamily.EFFECT_EXTENSION: _rule_effect_extension,
     FactFamily.EFFECT_MAXIMUM_DURATION: _rule_effect_maximum_duration,
+    # Schema 31 (CRD Issue 15d C19), likewise.
+    FactFamily.ATTACK_DAMAGE_BONUS: _rule_attack_damage_bonus,
+    FactFamily.EFFECT_PROHIBITION: _rule_effect_prohibition,
+    FactFamily.REST_INTERRUPTION: _rule_rest_interruption,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -13926,6 +14163,28 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_30_FACT_CLASSES}
+)
+
+#: The six families schema 31 admitted (CRD Issue 15d C19), on the same terms.
+_SCHEMA_31_FACT_CLASSES: tuple[type[Any], ...] = (
+    AttackDamageBonusFact,
+    EffectProhibitionFact,
+    RestStartRequirementFact,
+    RestMinimumDurationFact,
+    RestInterruptionFact,
+    RestResumptionFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_31_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_31_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_31_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -14232,7 +14491,17 @@ assert (
 #: vocabulary, no field on any accepted family and no component key, so every
 #: accepted fact key and provenance coordinate has the same canonical form
 #: under 29 and 30.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-30"
+#:
+#: Version ``31`` admits six fact families for the rest of Rage and the rests
+#: that give its uses back (CRD Issue 15d C19): :class:`AttackDamageBonusFact`,
+#: :class:`EffectProhibitionFact`, :class:`RestStartRequirementFact`,
+#: :class:`RestMinimumDurationFact`, :class:`RestInterruptionFact` and
+#: :class:`RestResumptionFact`, with the three vocabularies minted for them
+#: (:class:`AttackMadeWith`, :class:`EffectProhibition`,
+#: :class:`RestInterruptionEvent`). No field on any accepted family and no
+#: component key, so every accepted fact key and provenance coordinate has the
+#: same canonical form under 30 and 31.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-31"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -14913,6 +15182,16 @@ def _introductions() -> tuple[_Introduction, ...]:
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_30)
         for family in _SCHEMA_30_FAMILIES
     )
+    # Schema 31 adds six families and the three vocabularies minted with them.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_31)
+        for family in _SCHEMA_31_FAMILIES
+    )
+    for vocabulary, members in _SCHEMA_31_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_31)
+            for member in members
+        )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -14983,6 +15262,7 @@ def _vocabulary_shape(owner: str) -> list[str] | None:
         or _SCHEMA_24_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_25_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_29_VOCABULARY_MEMBERS.get(owner)
+        or _SCHEMA_31_VOCABULARY_MEMBERS.get(owner)
     )
     return None if members is None else sorted(members)
 
@@ -15088,6 +15368,7 @@ def _collect_post_schema_3(
             (_SCHEMA_24_MEMBER_INDEX, SCHEMA_24),
             (_SCHEMA_25_MEMBER_INDEX, SCHEMA_25),
             (_SCHEMA_29_MEMBER_INDEX, SCHEMA_29),
+            (_SCHEMA_31_MEMBER_INDEX, SCHEMA_31),
         ):
             if (
                 type(value).__name__,
@@ -15921,6 +16202,25 @@ _SCHEMA_30_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_30_FACT_CLASSES
 )
 
+SCHEMA_31 = "5d-representation-schema-31"
+
+#: The six families schema 31 admitted, CRD Issue 15d C19.
+_SCHEMA_31_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_31_FACT_CLASSES
+)
+
+#: The three vocabularies minted with them, wholly new.
+_SCHEMA_31_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    cls.__name__: tuple(sorted(m.value for m in cls))
+    for cls in (AttackMadeWith, EffectProhibition, RestInterruptionEvent)
+}
+
+_SCHEMA_31_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_31_VOCABULARY_MEMBERS.items()
+    for member in members
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -16011,6 +16311,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_28_FAMILIES, SCHEMA_28),
     (_SCHEMA_29_FAMILIES, SCHEMA_29),
     (_SCHEMA_30_FAMILIES, SCHEMA_30),
+    (_SCHEMA_31_FAMILIES, SCHEMA_31),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -16545,6 +16846,38 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_28,
             SCHEMA_29,
             SCHEMA_30,
+        }
+    ),
+    SCHEMA_31: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
+            SCHEMA_31,
         }
     ),
 }
@@ -17591,6 +17924,9 @@ _CLOSED_TYPES |= frozenset(
 
 #: Schema 22's one nested value object (CRD Issue 15b C9).
 _CLOSED_TYPES |= frozenset({CreatureSkillBonus})
+
+#: Schema 31's one nested value object (CRD Issue 15d C19).
+_CLOSED_TYPES |= frozenset({RestInterrupter})
 
 
 #: Applicability fields whose emptiness is an empty container rather than

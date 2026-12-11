@@ -255,6 +255,14 @@ from tests.ingestion.mechanical.test_hit_point_facts import ROWS as HIT_POINT_RO
 from tests.ingestion.mechanical.test_multiclass_entry_facts import (
     ROWS as MULTICLASS_ENTRY_ROWS,
 )
+from tests.ingestion.mechanical.test_rage_benefit_and_rest_facts import (
+    LONG_INTERRUPTION,
+    LONG_LENGTH,
+    LONG_RESUMPTION,
+    LONG_START,
+    NO_CONCENTRATION,
+    RAGE_DAMAGE,
+)
 
 #: One honest exemplar per family, each annotated with the production-corpus
 #: text it represents. ``EXEMPLARS`` is asserted to cover the whole union below,
@@ -814,6 +822,17 @@ EXEMPLARS.setdefault(FactFamily.EFFECT_EXTENSION, fact_from_payload(RAGE_EXTENSI
 EXEMPLARS.setdefault(FactFamily.EFFECT_MAXIMUM_DURATION, fact_from_payload(RAGE_CAP))
 #: Schema 30 (CRD Issue 15d C18): Rage's entry restriction.
 EXEMPLARS.setdefault(FactFamily.EFFECT_ENTRY_RESTRICTION, fact_from_payload(RAGE_ENTRY))
+#: Schema 31 (CRD Issue 15d C19): the rest of Rage and its rests.
+for _payload in (
+    RAGE_DAMAGE,
+    NO_CONCENTRATION,
+    LONG_START,
+    LONG_LENGTH,
+    LONG_INTERRUPTION,
+    LONG_RESUMPTION,
+):
+    _fact = fact_from_payload(_payload)
+    EXEMPLARS.setdefault(_fact.FAMILY, _fact)  # type: ignore[union-attr]
 
 FAMILY_IDS = [f.value for f in EXEMPLARS]
 
