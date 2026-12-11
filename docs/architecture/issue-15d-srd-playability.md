@@ -1069,7 +1069,77 @@ With that proof the after-recording list is complete. The selected-release claim
 
 **What the ruling settles.** `:1050` does not say whether the hour is counted from the start of the Long Rest or from the latest resumption. The Owner chose the latter, so repeated short interruptions late in a long rest cannot each restore a use.
 
-**Status.** Decision only. No rest operation exists (see "Rage's elapsed time", *Rest recovery*), so nothing executes this yet; spent uses stay spent until the rest path is built on this branch.
+**Status.** Decision only, still not executed. The `rest` operation (next section) runs only *finished* rests. Interruptions, resumption and the Short Rest benefits of an interrupted Long Rest are prose on C18. They wait for C19's `RestInterruptionFact` / `RestResumptionFact` (successor, peer-owned, Codex review pending). The fresh-hour reading is in no fact; the runtime will apply it when it reads those facts.
+
+### Finished Short and Long Rests: Rage's uses come back (local, `crd-15d/rage-mechanics`, `86a9f86f`)
+
+**What runs.** A new dice-free operation, `rest` (manifest `15b-manifest-12`, adapter `15b-d20-16`, fingerprint `9228fead…`, governing `glossary.short_rest/{short_rest, benefits, interruptions}` and `glossary.long_rest/{long_rest, benefits, frequency, interruptions}`), in `pipeline/rpg/rest.py`.
+* The GameMaster names `rest: short|long` and attests that the acting character finished it (`attestation`: the rest's own instance). It is refused during an encounter or any turn (`economy.costs`, `invalid_selection`).
+* `RestAnchors` records the last marker of each kind. The same rest is applied once; a replay is refused "already finished".
+* One mutation, in this order:
+  1. a standing Rage ends (`end_effect`);
+  2. each expended counter whose typed `feature_uses.regain` names this rest regains (Rage: one on a Short Rest, all on a Long Rest, C17/C18 `classes.barbarian.rage/rage`);
+  3. on a Long Rest, Hit Points are set to the maximum (`long_rest/benefits`' typed `HealingFact`);
+  4. `rest_anchors` is set.
+* Long Rest frequency: `long_rest/frequency`'s typed 16 hours. After an earlier Long Rest, the GameMaster attests `elapsed_seconds` since it ended: absent is `missing_state`; under 16 hours is `invalid_selection`. The first Long Rest takes none.
+
+**Refused by name before any write.** Each of these is an untyped rest benefit or a precondition that would otherwise change the character silently:
+* Hit Point Dice. On a Short Rest the player's decision is asked, never assumed (`hit_point_dice`). `decline` runs; `spend` is refused because spending is prose. On a Long Rest, spent dice are refused because their regain is prose.
+* A reduced Hit Point maximum or ability score, temporary Hit Points, Exhaustion on a Long Rest, and expended spell slots.
+* A counter whose recovery is untyped, or an item's counter.
+* 0 Hit Points, Unconscious, death state, and an active effect other than the standing Rage.
+
+**Timing across combat and exploration.** A rest happens only outside turn order and outside any turn, so a Rage standing in exploration ends at the rest. The ten-minute ceiling and the GameMaster's elapsed-time attestations are unchanged; a rest attests its own span.
+
+**Legacy state.** `rest_anchors` is optional. A sheet without it has never rested: the first Long Rest needs no gap, and the scene shows `rests` only once one exists.
+
+**Evidence** (focused diagnostics only, not a full gate; `pytest --no-cov`, this worktree's `src`): 459 passed across `test_rest`, `test_rage`, `test_rage_turn`, `test_certification`, `test_bounded_checks`, `test_order_bonus_turn`, `test_roll_source_turn` and `test_saves`. Black, Ruff and mypy are clean on the changed files.
+* `tests/pipeline/rpg/test_rest.py` (16 tests) covers every refusal and ordering above.
+* `test_rage_turn.py::test_rests_end_a_standing_rage_and_give_its_uses_back` runs on delivered Turns with the sheet reloaded each time:
+  * two uses are spent;
+  * a rest inside a turn is refused;
+  * a Short Rest ends the Rage and regains one use;
+  * a replay is refused;
+  * a Long Rest restores all Hit Points and every use;
+  * a second Long Rest is refused without an attestation and at one hour, and runs at 16 hours.
+* The inventory is not regenerated on this head (see *Inventory*).
+
+**Effective overrides.** Regain authority is certified per source with `certify_template`, so an override of the class or of Rage is refused as an override, as for every other reader. No override-specific test was added for the rest.
+
+**Inventory.** Regenerating the inventory and re-binding proofs is deferred. The shared checkout carried a peer session's uncommitted schema-31 (C19) work, which made the re-bind subprocess fail ("declares no component key set"). The Rage row stays `open`.
+
+### Remaining base Rage mechanics: dependencies and open readings (local, `crd-15d/rage-mechanics`)
+
+**Source gap and its successor.** On C18, `rage/damage_resistance`, `rage/rage_damage` and `rage/no_concentration_or_spells` are prose. No Rage Damage progression rows exist. C17/C18's `left_prose_bound` note says the Rage Damage amounts were typed; that is false. Successor C19 is owned by another session and awaits Codex review before recording. As proposed, it types:
+* `attack_damage_bonus` (Strength; weapon or Unarmed Strike; counted from 20 new `classes.barbarian/progression` "rage_damage" rows);
+* `damage_response` ×3 (Resistance to Bludgeoning, Piercing and Slashing);
+* `effect_prohibition` (maintain Concentration, cast spells);
+* the rest start, minimum duration, interruption and resumption facts.
+
+Nothing here reads C19 until it is recorded.
+
+**Blocked on C19's recording.** While raging, a character's attacks, its damage taken and its Armor Class stay refused by today's `other_effects` guards (`attacks.prepare`, `damage.preflight`, `defense.armor_class`). This is a refusal, not a wrong result. With C19 recorded, the planned work is:
+* narrow those guards for Rage;
+* add Rage Damage as its own term: Strength attacks with a weapon; Barbarian class level; not doubled on a Critical Hit; not on Graze;
+* add Resistance in `defense.damage_responses`;
+* end the Rage in the same mutation as damage that leaves the character Unconscious;
+* extend the Rage by an attack roll against an enemy;
+* read the prohibition.
+
+**Precise dependencies beyond C19.**
+* *Unarmed Strike.* No Unarmed Strike attack path exists, so its Rage Damage waits for it.
+* *Spellcasting.* No cast operation exists. "You can't cast spells" has nothing to restrict yet.
+* *Forced saves.* Topple's save is the only save a character forces, and an attack roll always precedes it, so extension by attack covers it. No independent forced-save path exists.
+
+**Strength checks (audit).** Every check entry point runs `checks._prepared` and so `rage.for_check`: fixed DC, difficulty, tool, contest and Initiative (Dexterity, untouched). Raging Strength checks get the typed Advantage. A raging Strength contest is now proved by `test_a_raging_strength_contest_has_rage_advantage`. A contest that Primal Knowledge would offer stays refused (Surfaced, (d)). No eligible Strength check path is left unreached.
+
+**Readings to confirm.**
+* *Extension by attacking (plain reading taken).* `effect_extension.by_one_of` names `attack_roll_against_enemy`. The act of making the roll extends the Rage, hit or miss. Who is an enemy will follow the existing `bystanders.enemies` determination (not built yet).
+* *Concentration on entry (open; nothing is reachable today).* The source is `classes.md`, Rage, "No Concentration or Spells": "you can't maintain Concentration". There are two outcomes:
+  * (A) entry is refused while concentrating, today's behaviour through the active-effect guard;
+  * (B) entry ends the Concentration and its effects, a write across other subjects' state.
+
+  The text favours (B). No executable path can start Concentration for a character (there is no cast operation), so the choice does not block. It should be ruled before a cast path lands.
 
 ### Primal Knowledge's standing hidden-check preference (local, `crd-15d/rage-elapsed`)
 
@@ -1140,11 +1210,12 @@ At the recording head no delivered code read the new fact, so entering Rage was 
   the GameMaster's proposal (see "Primal Knowledge's standing hidden-check
   preference"). (b) *Resolved by Owner ruling A:* the
   10-minute cap is the GameMaster's attested elapsed time for the Rage, no
-  longer a count of turns (see "Rage's elapsed time"). (c) Rage uses are
-  spent but not yet recovered: rests are not
-  executed, so a character who spends every use stays out until a rest path
-  exists. How an interrupted Long Rest restores a use is ruled (see "Rage
-  use recovery across an interrupted Long Rest"). (d) A contest check that Primal Knowledge would offer is refused
+  longer a count of turns (see "Rage's elapsed time"). (c) *Built for
+  finished rests:* a GameMaster-attested Short or Long Rest regains Rage's
+  typed uses (see "Finished Short and Long Rests"). An interrupted Long Rest
+  is ruled (see "Rage use recovery across an interrupted Long Rest") but waits
+  for C19's interruption facts. Hit Point Dice spending and other untyped rest
+  benefits are refused by name. (d) A contest check that Primal Knowledge would offer is refused
   until a contest can ask. (e) Outside initiative, Rage's time is the turns
   the GameMaster begins and ends, the existing pattern for every
   turn-bounded effect.

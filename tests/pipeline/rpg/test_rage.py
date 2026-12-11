@@ -1119,6 +1119,13 @@ def test_a_raging_contest_with_the_option_is_refused() -> None:
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
 
 
+def test_a_raging_strength_contest_has_rage_advantage() -> None:
+    prepared = checks.contest_check(
+        _barbarian(raging=True), AbilityScore.STRENGTH, Skill.ATHLETICS, MagicMock()
+    )
+    assert f"{RAGE}/strength_advantage" in prepared.advantage_sources
+
+
 # ---------------------------------------------------------------------------
 # Through the adjudication turn service
 # ---------------------------------------------------------------------------
