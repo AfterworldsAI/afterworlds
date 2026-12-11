@@ -312,13 +312,17 @@ async function rpgStartup(
     );
     await expect(narration(page).last()).toContainText("once each");
     await expect(page.getByText(/Character for review/)).toHaveCount(0);
+    const asked = await narration(page).count();
     await say(
       "Ability scores: standard array, Str 8 Dex 14 Con 13 Int 15 Wis 12 " +
         "Cha 10. Cantrip: fire bolt. Equipment: 15 gp. Backstory hooks: " +
         "owes the Lamplighters a debt, hunts a drowned library.",
     );
-    // Proficiency picks are the Sojourner's: asked for, never filled.
+    // Proficiency picks are the Sojourner's: asked for, never filled. (The
+    // reply before this one also asked, so wait for this turn's own reply.)
+    await expect(narration(page)).toHaveCount(asked + 1);
     await expect(narration(page).last()).toContainText("class skills");
+    await expect(narration(page).last()).not.toContainText("once each");
     await expect(page.getByText(/Character for review/)).toHaveCount(0);
     await say("Class skills: religion, stealth. Keen senses: survival.");
     await expect(narration(page).last()).toContainText(
@@ -472,6 +476,9 @@ test("RPG on hosted: GM-led creation, player roll and resume", async ({
   page,
   request,
 }) => {
+  // Each hosted RPG test funds its own turns: credit an earlier test left is
+  // not a budget (exhaustion stops a turn, as it should).
+  expect((await request.post("/__e2e__/access/hosted")).ok()).toBe(true);
   const before = (await calls(request)).length;
   await rpgStartup(page, request, "Wet Stone", "gm_led", "player_rolls");
   await rpgPlayerRoll(page, request);
@@ -485,6 +492,7 @@ test("RPG on hosted: completed-sheet entry, then backend checks", async ({
   page,
   request,
 }) => {
+  expect((await request.post("/__e2e__/access/hosted")).ok()).toBe(true);
   await rpgStartup(page, request, "Dry Stone", "completed_sheet", "ai_rolls");
   await rpgTurn(page, request, "shown");
   await rpgTurn(page, request, "hidden");
