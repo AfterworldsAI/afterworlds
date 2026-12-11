@@ -27,7 +27,9 @@ operations.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from typing import Concatenate
 
 from afterworlds.ingestion.mechanical.representation import (
     ConditionKind,
@@ -56,7 +58,11 @@ from afterworlds.pipeline.rpg.defense import damage_responses, facts_of
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
-from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
+from afterworlds.services.dnd5e_state.turn import (
+    TurnCharacter,
+    TurnCreature,
+    TurnSubject,
+)
 
 __all__ = [
     "DAMAGE_PROCEDURE",
@@ -216,7 +222,10 @@ def preflight(target: TurnSubject, damage_type: DamageType) -> None:
             RefusalKind.MISSING_STATE, f"the target records no {', '.join(missing)}"
         )
     _as_character(target)
-    unexecuted = other_effects(target)
+    from afterworlds.pipeline.rpg import rage
+
+    done = rage.executed(target)  # its Resistance is a damage response
+    unexecuted = [e for e in other_effects(target) if e.instance_id not in done]
     if unexecuted:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -264,6 +273,28 @@ def knockout_rule(target: TurnSubject) -> KnockoutAlternativeFact:
     return rule
 
 
+def _ends_rage[**P](
+    resolve: Callable[Concatenate[TurnSubject, P], DamageTaken],
+) -> Callable[Concatenate[TurnSubject, P], DamageTaken]:
+    """Damage that leaves a raging character with a condition Rage's typed
+    early end names (Unconscious brings Incapacitated) ends the Rage in the
+    same mutation (CRD Issue 15d, ``classes.md``:250)."""
+
+    def ending(
+        target: TurnSubject, /, *args: P.args, **kwargs: P.kwargs
+    ) -> DamageTaken:
+        from afterworlds.pipeline.rpg import rage
+
+        done = resolve(target, *args, **kwargs)
+        if not isinstance(target, TurnCharacter):
+            return done
+        ended = rage.ended_by(target, done.effects)
+        return replace(done, effects=(*done.effects, ended)) if ended else done
+
+    return ending
+
+
+@_ends_rage
 def take_damage(
     target: TurnSubject,
     amount: int,

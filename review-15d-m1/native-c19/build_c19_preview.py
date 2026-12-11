@@ -1505,7 +1505,8 @@ def assert_native(nat: dict[str, Any]) -> None:
     }
     s30 = nat["schema_30_declaration"]
     assert s30["schema_31_family_facts"] == sum(NEW_TYPES.values())
-    assert s30["c17_c18_facts"] == 10
+    # On Rage's own record; Primal Knowledge's tenth sits on its own record.
+    assert s30["c17_c18_facts"] == 9
     assert s30["reused_damage_response_facts"] == REUSED["damage_response"]
     assert s30["every_new_family_fact_refused_under_30"]
     assert s30["every_new_family_fact_admitted_under_31"]
@@ -1767,7 +1768,7 @@ def checkout() -> dict[str, Any]:
     def git(*args: str) -> str:
         return subprocess.run(
             ["git", *args], cwd=REPO, capture_output=True, check=True, text=True
-        ).stdout.strip()
+        ).stdout.rstrip()  # keep porcelain's leading status column
 
     dirty = [
         line[3:]

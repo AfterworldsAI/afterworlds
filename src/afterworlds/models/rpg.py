@@ -165,6 +165,10 @@ class WeaponAttackSelection(BaseModel):
     #: the weapon's Nick mastery, as part of the Attack action (``nick``).
     extra: Literal["light", "nick"] | None = None
     cleave_within_5_feet: bool | None = None
+    #: Whether the GameMaster identifies the target as the attacker's enemy,
+    #: for a rule that turns on it (an attack roll against an enemy extends
+    #: Rage, CRD Issue 15d). Code derives no allegiance; null: not stated.
+    target_is_enemy: bool | None = None
 
 
 class CreatureAttackSelection(BaseModel):

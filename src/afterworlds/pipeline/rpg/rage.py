@@ -9,7 +9,7 @@
   already expire: :func:`~.mastery.expiring`), with no game time elapsed;
 * extending it with a Bonus Action (``extend``) on that next turn, on the
   player's explicit direction only: it then lasts until the end of the
-  following turn. The attack and forced-save means are not executed;
+  following turn. The attack means is below;
 * the GameMaster's attestation (``elapsed``) of the total game time since
   this Rage was entered (Owner ruling A of #231, on the OD-15c-2 pattern):
   persisted on the instance, never moving back, a repeat adding nothing; at
@@ -40,20 +40,38 @@ passing as unarmored. Rage's effect on Concentration is not executed, so a
 character its own state records as concentrating is refused entry and
 extension. Rest recovery is typed but has no rest operation to execute it.
 
-Everything else Rage changes is refused before any mutation by the readers
-that already refuse an unexecuted active effect (:func:`.mastery.other_effects`):
-attacks by or against the character (Rage Damage, Damage Resistance), damage
-it takes, and spells. So the attack and saving-throw extension means are
-unreachable, and enemy determination does not arise yet. The character's own
-saving throws are executed (:mod:`.saves`): Strength saves have the typed
-Advantage, as Strength checks do; one whose failure imposes a condition
-still refuses.
+The character's own saving throws are executed (:mod:`.saves`): Strength
+saves have the typed Advantage, as Strength checks do; one whose failure
+imposes a condition still refuses.
+
+Rage's combat benefits (C19, schema 31, :func:`benefits`) are executed only
+when the binding types all three; otherwise the readers that refuse an
+unexecuted active effect (:func:`.mastery.other_effects`) refuse the raging
+character's attacks, the damage it takes and attacks against it, as before
+(:func:`executed`). Typed:
+
+* Rage Damage (:func:`for_attack`): a weapon attack made using the typed
+  ability adds the class column's amount at the Barbarian level; a flat
+  bonus, never doubled on a Critical Hit, and not added to Graze, whose damage
+  "can be increased only by increasing the ability modifier";
+* Damage Resistance (:func:`resistances`), read with the target's other
+  damage responses, so resistances never stack past one halving;
+* an attack roll against an enemy on a later turn of the character's own
+  (:func:`attack_extension`): the GameMaster identifies the enemy, the player
+  chooses, hit or miss, with no Bonus Action. Reactions and other off-turn
+  attacks never extend. The only forced save a character makes (Topple)
+  follows an attack roll, so it adds no second means;
+* damage leaving the character with a condition the typed early end names
+  ends the Rage in the same mutation (:func:`ended_by`).
+
+No Concentration or Spells is read but has no path to bind: there is no cast
+operation, and entry or extension while concentrating stays refused.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from afterworlds.ingestion.mechanical.models import ComponentHandling
@@ -66,8 +84,15 @@ from afterworlds.ingestion.mechanical.representation import (
     AdvantageState,
     ArmorCategory,
     ArmorClassFormulaFact,
+    AttackDamageBonusFact,
+    AttackMadeWith,
     CheckAbilityOptionFact,
     ComponentReference,
+    ConditionKind,
+    DamageResponseFact,
+    DamageResponseKind,
+    DamageScope,
+    DamageType,
     EarlyEnd,
     EffectEndsEarlyFact,
     EffectEntryRestrictionFact,
@@ -75,6 +100,8 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectExtensionMeans,
     EffectLastsFact,
     EffectMaximumDurationFact,
+    EffectProhibition,
+    EffectProhibitionFact,
     FeatureUsesFact,
     RecordKind,
     RecurrenceBoundary,
@@ -88,6 +115,7 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.models.dnd5e_state import (
     ActiveEffect,
+    ConditionInstance,
     Dnd5eCharacterState,
     EffectEnd,
     GrantSource,
@@ -96,7 +124,8 @@ from afterworlds.models.dnd5e_state import (
     TurnCoordination,
     UsageCounter,
 )
-from afterworlds.models.rpg import RollProposal, SheetEffect
+from afterworlds.models.enums import ConditionVisibility, RollVisibility
+from afterworlds.models.rpg import RollProposal, SheetEffect, WeaponAttackSelection
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -108,17 +137,34 @@ from afterworlds.pipeline.rpg.capability import (
 from afterworlds.pipeline.rpg.conditions import cannot_act, effective
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
-from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnSubject
+from afterworlds.services.dnd5e_state.turn import (
+    TurnCharacter,
+    TurnSubject,
+    with_effects,
+)
 
 __all__ = [
     "PRIMAL_KNOWLEDGE",
     "RAGE",
+    "PERSISTENT_RAGE",
+    "RELENTLESS_RAGE",
+    "AttackRage",
+    "Benefits",
     "CheckRage",
     "PreparedRage",
     "Terms",
     "active",
+    "attack_extension",
+    "benefits",
+    "ended_by",
+    "executed",
+    "extension_window",
+    "for_attack",
+    "kept_through",
     "for_check",
     "prepare",
+    "require_enemy_fact",
+    "resistances",
     "resolve",
     "strength_option",
     "terms",
@@ -495,6 +541,7 @@ def for_check(
     authorities = {f"feature:{f}": certify_template(index, f) for f in sorted(held)}
     if standing is None:
         return CheckRage(features=frozenset(held), authorities=authorities)
+    _not_persistent(character, index)
     _still_standing(character, index, found, standing)
     if PRIMAL_KNOWLEDGE in held:
         _option_fact(index)
@@ -512,6 +559,349 @@ def for_check(
         advantage=(f"{RAGE}/strength_advantage",) if applies else (),
         authorities=authorities,
     )
+
+
+# ---------------------------------------------------------------------------
+# Rage's combat benefits (C19, schema 31)
+# ---------------------------------------------------------------------------
+
+_DAMAGE = (RAGE, "rage_damage")
+_RESISTANCE = (RAGE, "damage_resistance")
+_PROHIBITION = (RAGE, "no_concentration_or_spells")
+
+
+@dataclass(frozen=True)
+class Benefits:
+    """Rage Damage, Damage Resistance and No Concentration or Spells as one
+    binding types them (``classes.md``:242-248)."""
+
+    damage: AttackDamageBonusFact
+    resists: frozenset[DamageType]
+    cannot: tuple[EffectProhibition, ...]
+
+
+def benefits(index: AuthorityIndex) -> Benefits:
+    """Rage's combat benefits under *index*, or a typed refusal: up to C18
+    all three are prose, and a reader executing one while another stays prose
+    would drop it silently."""
+    damage = [
+        f for f in _facts(index, *_DAMAGE) if isinstance(f, AttackDamageBonusFact)
+    ]
+    resist = [
+        f for f in _facts(index, *_RESISTANCE) if isinstance(f, DamageResponseFact)
+    ]
+    cannot = [
+        f for f in _facts(index, *_PROHIBITION) if isinstance(f, EffectProhibitionFact)
+    ]
+    if len(damage) != 1 or not resist or len(cannot) != 1:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            f"{RAGE}'s Rage Damage, Damage Resistance and No Concentration or "
+            "Spells are not all typed under this binding (C19, schema 31)",
+        )
+    if any(
+        f.response is not DamageResponseKind.RESISTANCE
+        or f.scope is not DamageScope.SPECIFIC
+        or f.damage_type is None
+        or f.except_types
+        for f in resist
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{RAGE}'s typed damage response is not the plain Resistance this "
+            "runtime executes",
+        )
+    return Benefits(
+        damage=damage[0],
+        resists=frozenset(f.damage_type for f in resist if f.damage_type),
+        cannot=cannot[0].cannot,
+    )
+
+
+def executed(subject: TurnSubject) -> frozenset[str]:
+    """The standing Rage of *subject* when its binding types every combat
+    benefit, so the attack, damage and Armor Class readers execute it rather
+    than refuse it as an unexecuted effect; empty otherwise."""
+    index = subject.index
+    if not isinstance(subject, TurnCharacter) or index is None:
+        return frozenset()
+    standing = active(subject)
+    if standing is None:
+        return frozenset()
+    try:
+        benefits(index)
+    except AdjudicationRefusal:
+        return frozenset()
+    return frozenset({standing.instance_id})
+
+
+#: Higher-level Barbarian features that change what Rage does and are not
+#: executed (``classes.md``:313-331). Persistent Rage changes how long a Rage
+#: lasts and what ends it, so a holder neither enters nor reads one. Relentless
+#: Rage refuses only where it applies: a raging holder dropping to 0 Hit Points.
+PERSISTENT_RAGE = "classes.barbarian.persistent_rage"
+RELENTLESS_RAGE = "classes.barbarian.relentless_rage"
+
+
+def _not_persistent(character: TurnCharacter, index: AuthorityIndex) -> None:
+    if _holds(index, character.stored.state, PERSISTENT_RAGE):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{PERSISTENT_RAGE} changes how long the character's Rage lasts and "
+            "what ends it, and is not executed",
+        )
+
+
+def _standing_benefits(
+    character: TurnCharacter, standing: ActiveEffect
+) -> tuple[Terms, Benefits]:
+    index = character.index
+    assert index is not None  # noqa: S101 — callers hold a resolved binding
+    _not_persistent(character, index)
+    found = terms(index)
+    _still_standing(character, index, found, standing)
+    return found, benefits(index)
+
+
+def _owner(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[str, int]:
+    """The class whose progression grants Rage to *state*, and its level."""
+    found = [
+        (cl.class_record_key, cl.level)
+        for cl in state.classes or ()
+        if any(
+            e.entitlement_key == RAGE and e.level <= cl.level
+            for e in index.progression(cl.class_record_key)
+        )
+    ]
+    if len(found) != 1:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            "the character records no single class level granting its Rage",
+        )
+    return found[0]
+
+
+def _bonus(fact: AttackDamageBonusFact, level: int) -> int:
+    """The printed column row of *level* (``classes.md``:66-232)."""
+    rows = [r.bonus for r in fact.bonus_by_level if r.level == level]
+    if len(rows) != 1:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            f"{RAGE}/rage_damage states no single bonus at level {level}",
+        )
+    return rows[0]
+
+
+@dataclass(frozen=True)
+class AttackRage:
+    """What the attacker's standing Rage does to one weapon attack."""
+
+    instance_id: str
+    #: Rage Damage added to the attack's damage (0: not made using its
+    #: ability, or not with a weapon).
+    damage_bonus: int
+    #: The GameMaster's identification of the target as an enemy: private,
+    #: never shown to the player or asked about.
+    target_is_enemy: bool | None
+    #: The typed means of extension an attack can carry (attack roll, forced
+    #: saving throw).
+    means: frozenset[EffectExtensionMeans] = frozenset()
+    #: A hidden roll never asks the player anything.
+    hidden: bool = False
+    authorities: dict[str, str] = field(default_factory=dict)
+
+
+#: The means an attack can carry: its roll, and a save it forces (Topple).
+_ATTACK_MEANS = frozenset(
+    {
+        EffectExtensionMeans.ATTACK_ROLL_AGAINST_ENEMY,
+        EffectExtensionMeans.FORCE_ENEMY_SAVING_THROW,
+    }
+)
+
+
+def for_attack(
+    character: TurnCharacter,
+    ability: AbilityScore,
+    selection: WeaponAttackSelection,
+    hidden: bool,
+) -> AttackRage | None:
+    """Rage's part in *character*'s weapon attack made using *ability*, or
+    ``None`` when it is not raging. The bonus is added only to an attack made
+    using the typed ability with a weapon; it is not a die, so a Critical Hit
+    does not double it."""
+    standing = active(character)
+    if standing is None:
+        return None
+    index = character.index
+    assert index is not None  # noqa: S101 — attacks.prepare checked
+    found, typed = _standing_benefits(character, standing)
+    owner, level = _owner(index, character.stored.state)  # the row's level
+    bonus = 0
+    if typed.damage.ability is ability and AttackMadeWith.WEAPON in (
+        typed.damage.made_with
+    ):
+        bonus = _bonus(typed.damage, level)
+    return AttackRage(
+        instance_id=standing.instance_id,
+        damage_bonus=bonus,
+        target_is_enemy=selection.target_is_enemy,
+        means=frozenset(found.extension.by_one_of) & _ATTACK_MEANS,
+        hidden=hidden,
+        authorities={
+            f"feature:{RAGE}": certify_template(index, RAGE),
+            f"source:{owner}": certify_template(index, owner),
+        },
+    )
+
+
+def extension_window(
+    character: TurnCharacter, coordination: TurnCoordination | None
+) -> ActiveEffect | None:
+    """The standing Rage an attack may extend now, or ``None``: on the
+    character's own turn after the one the Rage was entered or last extended
+    in (``classes.md``:250 "on your next turn"), with an attack means typed.
+    A Reaction or another subject's turn is never in it."""
+    turn = coordination.active if coordination is not None else None
+    standing = active(character)
+    index = character.index
+    if (
+        turn is None
+        or turn.subject != _ref(character)
+        or standing is None
+        or index is None
+        or standing.ends is None
+        or standing.ends.turn is None
+        or standing.ends.turn.created_in_turn is None
+        or standing.ends.turn.created_in_turn >= turn.instance
+    ):
+        return None
+    try:
+        means = frozenset(terms(index).extension.by_one_of) & _ATTACK_MEANS
+    except AdjudicationRefusal:
+        return None
+    return standing if means else None
+
+
+def require_enemy_fact(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    coordination: TurnCoordination | None,
+) -> None:
+    """Before any die: a non-Reaction attack inside the extension window
+    names whether its target is an enemy. Outside it, or for a hidden roll
+    (which never asks the player, so never extends), nothing is asked of the
+    GameMaster."""
+    sel = proposal.weapon_attack
+    if (
+        sel is not None
+        and proposal.reaction_to is None
+        and proposal.visibility is not RollVisibility.HIDDEN
+        and sel.target_is_enemy is None
+        and extension_window(character, coordination) is not None
+        and executed(character)  # else the attack refuses on the Rage itself
+    ):
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            "the attacker's Rage can be extended by this attack: name whether "
+            "the target is an enemy (target_is_enemy)",
+        )
+
+
+def _lasting(
+    character: TurnCharacter, standing: ActiveEffect, instance: int | None
+) -> ActiveEffect:
+    """*standing* lasting until the end of the character's next turn after
+    turn *instance*."""
+    me = _ref(character)
+    ends = EffectEnd(
+        kind="special",  # type: ignore[arg-type]
+        turn=TurnBoundEnd(boundary="end", of=me, created_in_turn=instance),
+    )
+    return standing.model_copy(update={"ends": ends})
+
+
+def attack_extension(
+    character: TurnCharacter,
+    coordination: TurnCoordination | None,
+) -> tuple[SheetEffect, SheetEffect]:
+    """The effects extending the Rage in the window: it then lasts until the
+    end of the character's next turn. No Bonus Action is spent."""
+    standing = extension_window(character, coordination)
+    assert standing is not None and coordination is not None  # noqa: S101
+    assert coordination.active is not None  # noqa: S101 — the window's turn
+    lasting = _lasting(character, standing, coordination.active.instance)
+    return (
+        _end(character, standing),
+        _effect(character, "apply_effect", lasting.model_dump_json()),
+    )
+
+
+def resistances(
+    character: TurnCharacter, damage_type: DamageType
+) -> tuple[DamageResponseKind, ...]:
+    """Rage's Resistance to *damage_type* while it stands, or a typed refusal
+    when the binding does not type it: damage to a raging character is never
+    taken unresisted on prose."""
+    standing = active(character)
+    if standing is None:
+        return ()
+    _, typed = _standing_benefits(character, standing)
+    return (DamageResponseKind.RESISTANCE,) if damage_type in typed.resists else ()
+
+
+def ended_by(
+    character: TurnCharacter, effects: tuple[SheetEffect, ...]
+) -> SheetEffect | None:
+    """The end of *character*'s standing Rage when *effects* give it a
+    condition its typed early end names (Unconscious brings Incapacitated),
+    recorded in the same mutation so nothing reads it as standing."""
+    standing = active(character)
+    index = character.index
+    if standing is None or index is None:
+        return None
+    after = with_effects(character, list(effects))
+    hp, death = after.stored.state.hit_points, after.stored.state.death_state
+    if (
+        hp is not None
+        and hp.current <= 0
+        and not (death is not None and death.dead)
+        and _holds(index, character.stored.state, RELENTLESS_RAGE)
+    ):
+        # Before any mutation: its optional save would change this result.
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the raging character drops to 0 Hit Points, where {RELENTLESS_RAGE}'s "
+            "Constitution saving throw applies, and it is not executed",
+        )
+    held = {c.condition for c in effective(after, index)}
+    if any(
+        e.has_condition is not None and e.has_condition in held
+        for e in terms(index).ends_early
+    ):
+        return _end(character, standing)
+    return None
+
+
+def kept_through(character: TurnCharacter, imposes: frozenset[ConditionKind]) -> bool:
+    """Whether the conditions *imposes* leave *character*'s Rage standing:
+    none is, or brings, a condition its typed early end names (Unconscious,
+    Paralyzed, Petrified and Stunned bring Incapacitated)."""
+    index = character.index
+    assert index is not None  # noqa: S101 — callers hold a resolved binding
+    probe = tuple(
+        ConditionInstance(
+            instance_id=f"probe-{kind.value}",
+            condition=kind,
+            visibility=ConditionVisibility.HIDDEN,
+            level=1 if kind is ConditionKind.EXHAUSTION else None,
+        )
+        for kind in imposes
+    )
+    state = character.stored.state.model_copy(update={"conditions": probe})
+    subject = replace(character, stored=replace(character.stored, state=state))
+    held = {c.condition for c in effective(subject, index)}
+    return not any(e.has_condition in held for e in terms(index).ends_early)
 
 
 # ---------------------------------------------------------------------------
@@ -580,6 +970,7 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
     if not _holds(index, state, RAGE):
         raise _refuse(RefusalKind.INVALID_SELECTION, "the character has no Rage")
     found = terms(index)
+    _not_persistent(character, index)
     if found.entry_cost is not ActionCost.BONUS_ACTION:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -767,7 +1158,7 @@ def resolve(
         turn=TurnBoundEnd(boundary="end", of=me, created_in_turn=instance),
     )
     effect = (
-        standing.model_copy(update={"ends": ends})
+        _lasting(character, standing, instance)
         if standing is not None
         else ActiveEffect(
             instance_id=instance_id if instance_id is not None else new_id(),
