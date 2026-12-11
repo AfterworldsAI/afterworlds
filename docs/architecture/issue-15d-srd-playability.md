@@ -1057,6 +1057,20 @@ Limits of the delivered proof: the selected index is `real_index()` built from t
 
 With that proof the after-recording list is complete. The selected-release claims above rest on those focused runs; nothing is pushed or published. Executing such a house rule remains unbuilt and unclaimed (see "No-fact semantics and overrides").
 
+### Rage use recovery across an interrupted Long Rest: Owner ruling (local, `crd-15d/rage-mechanics`)
+
+**Ruling (Owner, as relayed in the 11 December 2026 assignment for the larger 15d Rage batch; no Owner text is recorded in the repository or on #231 at the last check).** After a Long Rest is resumed following an interruption, a later interruption confers the benefits of a Short Rest, and so restores one Rage use, only if the character has rested a fresh, uninterrupted hour since that resumption. Time rested before an earlier interruption does not count toward it. Each interruption adds one hour to the time the Long Rest needs to finish.
+
+**Worked case (the Owner's).** A character rests 70 minutes and is interrupted: that interruption confers Short Rest benefits (one Rage use regained). The rest is resumed immediately, and 10 minutes later a second interruption comes: it confers nothing, although 80 minutes have been rested in all. Only the first interruption granted recovery. Had the character rested a further uninterrupted hour after resuming, the next interruption would qualify again. The Long Rest, if resumed again and finished, needs 8 hours plus 2 (one per interruption).
+
+**Underlying rule (SRD 5.2.1).**
+* Rules Glossary, "Long Rest", *Interrupting the Rest* (`rules-glossary.md:1043`–`:1052`): the four interruptions (rolling Initiative, casting a spell other than a cantrip, taking any damage, 1 hour of walking or other physical exertion); "If you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest" (`:1050`); "You can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish" (`:1052`).
+* Barbarian, "Rage" (`classes.md:238`): "You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest." C17 types this as `feature_uses.regain`.
+
+**What the ruling settles.** `:1050` does not say whether the hour is counted from the start of the Long Rest or from the latest resumption. The Owner chose the latter, so repeated short interruptions late in a long rest cannot each restore a use.
+
+**Status.** Decision only. No rest operation exists (see "Rage's elapsed time", *Rest recovery*), so nothing executes this yet; spent uses stay spent until the rest path is built on this branch.
+
 ### Primal Knowledge's standing hidden-check preference (local, `crd-15d/rage-elapsed`)
 
 **Ruling.** This is the Owner's ruling A on hidden Primal Knowledge checks, as relayed by the 10 December 2026 assignment. No Owner text is recorded in the repository or on #231. It is distinct from "Owner ruling A" on Rage's elapsed time, above.
@@ -1129,7 +1143,8 @@ At the recording head no delivered code read the new fact, so entering Rage was 
   longer a count of turns (see "Rage's elapsed time"). (c) Rage uses are
   spent but not yet recovered: rests are not
   executed, so a character who spends every use stays out until a rest path
-  exists. (d) A contest check that Primal Knowledge would offer is refused
+  exists. How an interrupted Long Rest restores a use is ruled (see "Rage
+  use recovery across an interrupted Long Rest"). (d) A contest check that Primal Knowledge would offer is refused
   until a contest can ask. (e) Outside initiative, Rage's time is the turns
   the GameMaster begins and ends, the existing pattern for every
   turn-bounded effect.
