@@ -13,7 +13,7 @@ own legal options; the other Skilled picks and their provenance stay. A
 Human's Skillful pick is the species' own choice, not a Skilled pick, and
 never moves. A list exhausted with no Skilled pick awaits an Owner ruling.
 
-Proved on the recorded C17 package (``real_index``) and, for the player's
+Proved on the recorded C18 package (``real_index``) and, for the player's
 path, on a real database through ``rpg_sheet`` and the API seam, reloaded.
 """
 

@@ -368,9 +368,14 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C17 successor (schema 29), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C16
-#: (projection ``ef142713-…``): C17 adds only the nine Rage and Primal
+#: Issue 15d C18 successor (schema 30), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C17
+#: (projection ``e43087f2-…``): C18 adds only Rage's Heavy armor entry
+#: restriction on ``classes.barbarian.rage/rage`` (certified per subject by
+#: :func:`certify_template`, in no shared governing set and read by no
+#: operation on this head), so no fingerprint moved and the versions stay
+#: (``review-15d-m1/recording-c18/recert/``). C17 was itself recertified from
+#: C16 (projection ``ef142713-…``): C17 adds only the nine Rage and Primal
 #: Knowledge facts on four components of ``classes.barbarian.rage`` and
 #: ``classes.barbarian.primal_knowledge`` (certified per subject by
 #: :func:`certify_template`, in no shared governing set and read by no
@@ -412,7 +417,7 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("e43087f2-c27a-5508-83e5-9b1fd6081252"),
+    UUID("9fd11116-626e-53dc-bd57-3c55374e5cb1"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:

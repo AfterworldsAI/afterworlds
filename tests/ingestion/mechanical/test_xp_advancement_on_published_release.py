@@ -2,7 +2,7 @@
 ordinary Turn reaches level 2, and the player gains it from the sheet routes.
 
 ``create_app`` on a private copy of the published-release store (the
-recorded C17 successor), the fake provider and an entitled Sojourner (the
+recorded C18 successor), the fake provider and an entitled Sojourner (the
 15c ``client`` fixture). Only the GameMaster's adjudication output is
 scripted; the Turn, the award, the sheet read and the level gain are the
 production ones, over HTTP, on real persistence.
@@ -35,11 +35,11 @@ from tests.services.dnd5e_state.test_sheet_revision import FIXED, LEVEL_1, fight
 
 __all__ = ["client", "g1_store", "gm"]  # fixtures used by pytest
 
-#: The recorded C17 successor's projection, pinned independently in
-#: ``tests/pipeline/rpg/test_certification`` (``C17_PROJECTION``). This witness
+#: The recorded C18 successor's projection, pinned independently in
+#: ``tests/pipeline/rpg/test_certification`` (``C18_PROJECTION``). This witness
 #: first ran on C14 (``0c04114b-…``, see EVIDENCE.md "In-play HTTP proof"),
-#: then on C15 (``82d3eacc-…``) and C16 (``ef142713-…``).
-C17_PROJECTION = UUID("e43087f2-c27a-5508-83e5-9b1fd6081252")
+#: then on C15 (``82d3eacc-…``), C16 (``ef142713-…``) and C17 (``e43087f2-…``).
+C18_PROJECTION = UUID("9fd11116-626e-53dc-bd57-3c55374e5cb1")
 REASON = "Recovered the stolen reliquary and returned it to the shrine"
 
 
@@ -200,7 +200,7 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C17_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C18_PROJECTION
         service.update_character(
             s,
             rpg.character_sheet_id,
@@ -258,11 +258,11 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
     revision, state = _stored(client, story)
     assert state.hit_point_gains == (LEVEL_1, FIXED)
     assert (state.hit_points.maximum, state.experience_points) == (18, 300)
-    with client.app.state.session_factory() as s:  # still bound to C17
+    with client.app.state.session_factory() as s:  # still bound to C18
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C17_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C18_PROJECTION
 
     # Repeating the confirmed request gains nothing more.
     again = client.post(
@@ -295,7 +295,7 @@ def _fighter_at_300(client: TestClient, story: str, wisdom: int) -> None:
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C17_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C18_PROJECTION
         state = fighter((LEVEL_1,), 11)
         assert state.ability_scores is not None
         scores = state.ability_scores.model_copy(update={"wisdom": wisdom})
@@ -319,7 +319,7 @@ def _offer(view: dict[str, Any], class_key: str) -> dict[str, Any]:
 def test_a_first_level_in_monk_is_offered_and_gained_over_http(
     client: TestClient,
 ) -> None:
-    """On the published C17 release: a Fighter (Dexterity 14, Wisdom 13)
+    """On the published C18 release: a Fighter (Dexterity 14, Wisdom 13)
     sees Monk level 1 offered beside Fighter 2 and gains it with the fixed
     value; the reread sheet is Fighter 1 / Monk 1, maximum 11 + 5 + 1."""
     story = _rpg_story(client)
@@ -355,7 +355,7 @@ def test_a_first_level_in_monk_is_offered_and_gained_over_http(
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C17_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C18_PROJECTION
     assert [e[0] for e in _events(client, story)] == ["advanced"]
 
 

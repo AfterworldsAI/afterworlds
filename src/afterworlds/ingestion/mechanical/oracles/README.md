@@ -13,7 +13,24 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c17.json`** (SHA-256 `cd9c2d58…cda3`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c18.json`** (SHA-256 `970426d2…a80f`)
+— the CRD Issue 15d C18 successor for the same official-order release at
+representation schema 30 (`520db38e…5f78`, registered lift
+`5d-lift-schema-29-to-30`), oracle identity `f7dc123e…94c6`, projection
+`9fd11116-626e-53dc-bd57-3c55374e5cb1`. On 10 December 2026 Codex accepted C18
+for recording (the native packet at `ac79c004`) under the Owner's standing
+delegation to approve recordings of verified SRD data; the Owner did not
+approve it personally. `review-15d-m1/recording-c18/record_successor.py`
+recorded it natively on the C17 successor: the `classes` batch was excised
+and its exact approved C18 proposal accepted in its place, adding one fact,
+Rage's entry refused while wearing Heavy armor, on
+`classes.barbarian.rage/rage`. Only that batch's reviewer, time and rule
+differ from the reviewed preview (`3ef499d0…`, a simulation, preserved); the
+other twenty-three batches' rows equal C17's. Record:
+`review-15d-m1/recording-c18/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c17.json`** (SHA-256
+`cd9c2d58…cda3`). What follows describes it as it was accepted
 — the CRD Issue 15d C17 successor for the same official-order release at
 representation schema 29 (`ed6ff27f…abcd`, registered lift
 `5d-lift-schema-28-to-29`), oracle identity `b231e9d1…8d1d`, projection

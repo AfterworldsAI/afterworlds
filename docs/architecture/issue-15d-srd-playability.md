@@ -875,6 +875,23 @@ C17 carries C16's facts unchanged.
 
 No delivered code on this head reads the new facts. A Barbarian's checks are still refused by `CHECK_CONTRIBUTING_FEATURES`, and saves read no Rage contributor. Recertification found no governing set or fingerprint moved; only the two records' template digests moved ([governing components](../../review-15d-m1/recording-c17/recert/governing-components.json), [behaviour matrix](../../review-15d-m1/recording-c17/recert/behaviour-matrix.json)). The Rage runtime (`crd-15d/rage-elapsed`) is integrated separately; the recording README names the exact integration.
 
+## Rage entry restriction (C18)
+
+The [C18 recording](../../review-15d-m1/recording-c18/README.md) applies Codex's December 10 acceptance of the native preview at `ac79c004`. Codex gave it under the Owner's standing delegation to approve recordings of verified SRD data; the Owner did not approve C18 personally.
+
+The recorded package is selected, at schema 30. It types one fact, on `classes.barbarian.rage/rage`, beside the Bonus Action entry: `effect_entry_restriction {refused_while_wearing: heavy}`. Entering Rage is refused while wearing Heavy armor (`classes.md`:236, "if you aren't wearing Heavy armor").
+
+This differs from C17's early end:
+
+* **Wearing at entry (C18):** refuses entering Rage at all. It is typed on the entry component.
+* **Donning while raging (C17):** ends a Rage early. It is typed on `rage/duration`.
+
+C18 carries C17's facts unchanged.
+
+[`ELAPSED-TIME-ADDENDUM.md`](../../review-15d-m1/candidate-c18/ELAPSED-TIME-ADDENDUM.md) corrects the wording C18 carried from C17. As relayed by Codex's handoff, the Owner chose GM-determined elapsed game time, the same Rage across exploration and combat, with code enforcing the ten minutes. No further Owner decision is needed on Rage outside turn order or on the 10-minute cap.
+
+No delivered code on this head reads the new fact, so entering Rage is not yet executable. Whether a sheet records the armor worn is runtime state, and the runtime integration must prove it before it may admit entry. Recertification found no governing set or fingerprint moved; only Rage's template digest moved ([governing components](../../review-15d-m1/recording-c18/recert/governing-components.json), [behaviour matrix](../../review-15d-m1/recording-c18/recert/behaviour-matrix.json)).
+
 ## Surfaced for the Owner
 
 * **Primal Knowledge when every list skill is held without a Human's
