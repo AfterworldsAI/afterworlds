@@ -1295,9 +1295,10 @@ _ACCEPTED_SOURCES = (
     # ``refused_while_wearing``, is a single ArmorCategory.
     # Schema 31's tuple fields (C19: ``made_with``, ``cannot``,
     # ``stopped_by``, ``adds_modifiers``) are reached through the
-    # first-family exemplars until a successor records them.
+    # first-family exemplars; C19 records them, but none is yet among the
+    # accepted sources above.
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c18.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c19.json"
 
 
 @cache

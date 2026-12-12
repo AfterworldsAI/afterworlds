@@ -57,6 +57,7 @@ from tests.ingestion.mechanical.test_oracle_succession import (
     _ACCEPTED_C16_PROPOSALS,
     _ACCEPTED_C17_PROPOSALS,
     _ACCEPTED_C18_PROPOSALS,
+    _ACCEPTED_C19_PROPOSALS,
 )
 
 #: The retired original release, refused rather than resolved.
@@ -107,6 +108,10 @@ C17_RECEIPT = (
 #: The recorded CRD Issue 15d C18 approval receipt, likewise Codex's.
 C18_RECEIPT = (
     NOTES.parents[1] / "review-15d-m1" / "recording-c18" / "codex-approval.json"
+)
+#: The recorded CRD Issue 15d C19 approval receipt, likewise Codex's.
+C19_RECEIPT = (
+    NOTES.parents[1] / "review-15d-m1" / "recording-c19" / "codex-approval.json"
 )
 CONDITIONS_PILOT_PROPOSAL = proposal_path("conditions-pilot")
 ACTIONS_PILOT_PROPOSAL = proposal_path("actions-pilot")
@@ -296,6 +301,10 @@ def test_no_refused_candidate_is_selectable() -> None:
         # approved (2026-12-10, under the Owner's standing delegation) with the
         # native C18 packet at ``ac79c004``.
         *_ACCEPTED_C18_PROPOSALS.values(),
+        # The same-release CRD Issue 15d C19 successor: the three proposals
+        # Codex approved (2026-12-11, under the Owner's standing delegation)
+        # with the native C19 packet at ``0087018d``.
+        *_ACCEPTED_C19_PROPOSALS.values(),
     }
     assert proposal_identity(load_proposal(G1_PROPOSAL)) == G1_PROPOSAL_IDENTITY
     # The identity is the one the Owner's recorded receipt accepted.
@@ -366,3 +375,12 @@ def test_no_refused_candidate_is_selectable() -> None:
         batch: entry["proposal_identity"]
         for batch, entry in c18_receipt["proposals"].items()
     } == _ACCEPTED_C18_PROPOSALS
+    # And the C19 identities the ones the recorded C19 receipt approved, with
+    # Codex, not the Owner, as the approver.
+    c19_receipt = json.loads(C19_RECEIPT.read_text("utf-8"))
+    assert c19_receipt["approved_commit"].startswith("0087018d")
+    assert c19_receipt["approver_is_owner"] is False
+    assert {
+        batch: entry["proposal_identity"]
+        for batch, entry in c19_receipt["proposals"].items()
+    } == _ACCEPTED_C19_PROPOSALS

@@ -13,7 +13,26 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c18.json`** (SHA-256 `970426d2…a80f`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c19.json`** (SHA-256 `bac6df17…10e7`)
+— the CRD Issue 15d C19 successor for the same official-order release at
+representation schema 31 (`a7a29f4e…234c`, registered lift
+`5d-lift-schema-30-to-31`), oracle identity `245a05a4…0007`, projection
+`4b8a3123-4f46-55f8-9692-fa6e31a940ae`. On 11 December 2026 Codex approved C19
+for recording (the native packet at `0087018d`) under the Owner's standing
+delegation to approve recordings of verified SRD data; the Owner did not
+approve it personally. `review-15d-m1/recording-c19/record_successor.py`
+recorded it natively on the C18 successor: the `checks-actions-rests`,
+`character-origins-feats` and `classes` batches were excised and their exact
+approved C19 proposals accepted in their place, adding seventeen facts on
+fourteen components (Rage's Damage Resistance, Rage Damage and its
+prohibitions, the Long and Short Rest rules, the Elf's Trance, the Human's
+Resourceful, Only One at a Time and Barbarian Unarmored Defense). Only those
+batches' reviewer, time and rule differ from the reviewed preview
+(`d8415e0e…`, a simulation, preserved); the other twenty-one batches' rows
+equal C18's. Record: `review-15d-m1/recording-c19/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c18.json`** (SHA-256
+`970426d2…a80f`). What follows describes it as it was accepted
 — the CRD Issue 15d C18 successor for the same official-order release at
 representation schema 30 (`520db38e…5f78`, registered lift
 `5d-lift-schema-29-to-30`), oracle identity `f7dc123e…94c6`, projection

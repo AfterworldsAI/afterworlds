@@ -1,0 +1,76 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "I approve C19 at commit 0087018d5bb8e7632cd5b1d1ebff9a12bf641328 for recording under schema 31 with preview SHA-256 d8415e0e4d78a98b307ae07fb0462eee8a19c0de437380f95371d84d44bf57a1.",
+  "approval_sentence_source": "Codex handoff of 2026-12-11, relayed exactly; Codex's words in its first person, not the Owner's",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-11",
+  "receipt": "review-15d-m1/recording-c19/codex-approval-2026-12-11.md",
+  "receipt_sha256": "54862b410a09b337dc6e843d4b57da09caffbcf58c5b6ce5498144d573ce1dab",
+  "approved_commit": "0087018d5bb8e7632cd5b1d1ebff9a12bf641328",
+  "approved_branch": "crd-15d/rage-mechanics",
+  "recording_branch": "crd-15d/rage-mechanics",
+  "approved_packet": "review-15d-m1/native-c19/",
+  "approved_packet_report_sha256": "9c9c3c48007c3d4af31a722e32101a1d986dcc3ea85bf73c3fbe62a2e92abd08",
+  "approved_delta_report_sha256": "42690a9889a22c958050459f5e744bd87ef8d67a6994a3ffbe69f0a24ca93af2",
+  "approved_builder_sha256": "8af7f623998645b31ce8fe87b23377262f0bbf87e648255608a2d953a9f94236",
+  "approved_delta_check_sha256": "d75a36b20b542b61c743732f790814f082aa5b6bc5b2592d04f660675925b00c",
+  "codex_reported_checks": "independently ran the full C18 delta and raw validator; native report clean under schema 31",
+  "c19_sha256": "14e61d2e5217bc901dbcb812624e352f84dd6a35c2f50b510adf987c9170dc7d",
+  "reviewed_preview_sha256": "d8415e0e4d78a98b307ae07fb0462eee8a19c0de437380f95371d84d44bf57a1",
+  "proposals": {
+    "checks-actions-rests": {
+      "proposal_identity": "850774468a6b36efd48186656e2f685c1024ccd622660ae14f5181b8471549e5",
+      "rendered_sha256": "0d505a283611c9dd79ac8494730bf51aab6f050785c307ee93418f29f13a35f6"
+    },
+    "character-origins-feats": {
+      "proposal_identity": "6f4d4c4e58d709d673fd2cf4eb0fad990ffabfb51dbbfe82658d4cd52465f34c",
+      "rendered_sha256": "ef110cc40fdb86733323591bba87200cb6baf1df4c7f572bf446f418f331ba70"
+    },
+    "classes": {
+      "proposal_identity": "de3ef5ac0959fc10172b3c284da1bea215c7f6748adbaf7b18bfc9ef17c93e49",
+      "rendered_sha256": "88b54e94a58c3bb82b12d70531ac78c3e18a6d6f961186d99830515054dd4af8"
+    }
+  },
+  "replaced_proposals": {
+    "checks-actions-rests": {
+      "proposal_identity": "f459a65ded7f0f5eab59c6e57a357e8015efff973976aa17a89fb42c9422096d",
+      "rendered_sha256": "b9be25d90ee4fb998b298059eed9158808660a90775451e82548ace8a4ba7fe6"
+    },
+    "character-origins-feats": {
+      "proposal_identity": "236f1cb75e2a44f8075718586425cf60bc380903d0ffc5b8f8feabc5aba14150",
+      "rendered_sha256": "2aa58b5ddc5d85c0640b08d823165ef2383bd8bb73ceb3685994f16228a578b1"
+    },
+    "classes": {
+      "proposal_identity": "0c1b0b18591f865d11a782dca9c5946cd191eef8e3ad3b154ca8df65097fff8a",
+      "rendered_sha256": "2ee172fc66397faba90e82ae306bc67d13bd5bedc87e8bea3ecdb900128bc728"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-31",
+    "a7a29f4e1f8e55453fd4cf2cc365adcfb5d027ffe39f6a392754f5443e33234c"
+  ],
+  "lift": "5d-lift-schema-30-to-31",
+  "oracle_identity": "245a05a432918905a19c3e7a9a646c0591ba8679cefba83390d2f3e9425a0007",
+  "projection": "4b8a3123-4f46-55f8-9692-fa6e31a940ae",
+  "projection_payload_hash": "b3e751bf0d5384b42b114b880b7bdea0680344a7917b07306eb26871e938a173",
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c18.json",
+  "prior_oracle_sha256": "970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c19.json",
+  "permits": [
+    "recording the C19 successor on the unchanged recorded C18 successor under schema 31",
+    "selecting the recorded C19 successor",
+    "recertifying the affected authority and behaviour",
+    "verifying publication by the C18 procedure in a private store copy"
+  ],
+  "does_not_permit": [
+    "pushing",
+    "publishing to an external shared store",
+    "production activation",
+    "merging to main",
+    "rewriting the accepted packet or older releases",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the three touched batches. Not publication or activation. Publication proof, runtime fixture migration, inventory and remaining CI are coordinated by Codex with peers."
+}

@@ -422,8 +422,16 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C18 successor (schema 30), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C17
+#: Issue 15d C19 successor (schema 31), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C18
+#: (projection ``9fd11116-…``): C19 adds seventeen facts on fourteen
+#: components (Rage's three benefits, the rest rules, Trance, Resourceful,
+#: Only One at a Time and Barbarian Unarmored Defense). The rest components
+#: are in shared governing sets, so the ``rest``, ``knockout_recovery`` and
+#: ``stable_recovery`` fingerprints moved and are re-pinned; the manifest and
+#: adapter versions this unpublished branch introduced stay
+#: (``review-15d-m1/recording-c19/recert/``). C18 was itself recertified
+#: from C17
 #: (projection ``e43087f2-…``): C18 adds only Rage's Heavy armor entry
 #: restriction on ``classes.barbarian.rage/rage`` (certified per subject by
 #: :func:`certify_template`, in no shared governing set and read by no
@@ -475,7 +483,7 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("9fd11116-626e-53dc-bd57-3c55374e5cb1"),
+    UUID("4b8a3123-4f46-55f8-9692-fa6e31a940ae"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -625,7 +633,7 @@ MANIFEST: dict[Operation, Capability] = {
             "once the rolled interval has elapsed: 1 Hit Point regained, "
             "Unconscious ended, Prone; the instance consumed"
         ),
-        fingerprint="9a74de52d3437d0207127f21872ef0efa21aa734acb20f89e2463356a2a5f43f",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="a5d3c3c9f8a6f6c4fbffea8f9f68a0502474c35d4f8eae8cf93040149f375bd0",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.KNOCKOUT_RECOVERY: Capability(
         Operation.KNOCKOUT_RECOVERY,
@@ -635,7 +643,7 @@ MANIFEST: dict[Operation, Capability] = {
             "began was completed (OD-15c-2)"
         ),
         effects="the knockout's Unconscious ends, leaving the creature Prone",
-        fingerprint="9a74de52d3437d0207127f21872ef0efa21aa734acb20f89e2463356a2a5f43f",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="a5d3c3c9f8a6f6c4fbffea8f9f68a0502474c35d4f8eae8cf93040149f375bd0",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.BEGIN_TURN: Capability(
         Operation.BEGIN_TURN,
@@ -944,7 +952,7 @@ MANIFEST: dict[Operation, Capability] = {
             "not anchored to the rest, and abandoning a rest with an "
             "interruption unsettled"
         ),
-        fingerprint="a7035eb7d9930664b03953a05b6b573e7432f73bc25ca45e90c56ac4fdc8f06d",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="8b02095b75a4ea5b5fd21690a6a46e23e508a8d6e2d82a4548bcf24655f17bc4",  # noqa: E501  # pragma: allowlist secret
     ),
 }
 
