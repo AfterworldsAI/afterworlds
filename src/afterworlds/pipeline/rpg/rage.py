@@ -14,6 +14,8 @@
   this Rage was entered (Owner ruling A of #231, on the OD-15c-2 pattern):
   persisted on the instance, never moving back, a repeat adding nothing; at
   the typed longest duration code ends the Rage;
+* the player's standing election (``elect``) of whether the character's
+  attacks extend it, asked openly on entry and changeable while it stands;
 * while it stands, the character's Strength checks have its typed Advantage,
   and with Primal Knowledge a check using one of the option's skills may be
   made as a Strength check: the player chooses (:mod:`.checks`).
@@ -21,9 +23,10 @@
 Two clocks, neither derived from the other. Turns (contract G1): outside
 initiative the GameMaster begins and ends the character's turns, so a Rage
 lapses unless the player directs an extension; a chat Turn is never a game
-turn. Elapsed time: only the GameMaster's attestation counts toward the cap;
-no round or turn is converted to seconds (``known_unknowns.md``, a round has
-no length this layer may read).
+turn. Elapsed time: only GameMaster-attested time counts toward the cap,
+``elapsed`` here and the timed steps of a rest begun or resumed while it
+stood (:mod:`.rest`); no round or turn is converted to seconds
+(``known_unknowns.md``, a round has no length this layer may read).
 
 Authority comes through one seam, :func:`terms`, reading the effective view's
 typed facts: C17's entry cost and uses, duration, early end, extension,
@@ -38,11 +41,17 @@ touched. An equipped item whose armor category the binding does not type (a
 prose-bound magic armor) refuses entry and the early-end read alike, never
 passing as unarmored. Rage's effect on Concentration is not executed, so a
 character its own state records as concentrating is refused entry and
-extension. Rest recovery is typed but has no rest operation to execute it.
+extension. Recovery of its uses runs in ``rest`` (:mod:`.rest`): a rest's
+benefits give them back through the typed ``feature_uses`` regains (one on a
+Short Rest, all on a Long Rest), after the rest's attested time has ended a
+standing Rage at its longest duration; they are refused while the Rage could
+outlast that time.
 
 The character's own saving throws are executed (:mod:`.saves`): Strength
-saves have the typed Advantage, as Strength checks do; one whose failure
-imposes a condition still refuses.
+saves have the typed Advantage, as Strength checks do. One whose failure
+imposes a condition runs only when that condition leaves the Rage standing
+(:func:`kept_through`); a condition its typed early end names, or one
+bringing it, still refuses, as does such a hit effect of a creature's attack.
 
 Rage's combat benefits (C19, schema 31, :func:`benefits`) are executed only
 when the binding types all three; otherwise the readers that refuse an

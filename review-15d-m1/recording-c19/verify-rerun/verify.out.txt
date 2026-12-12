@@ -1,0 +1,70 @@
+approval, receipt and approved packet bound
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c18.json
+pin True review-15d-m1/candidate-c17/c17.json
+pin True review-15d-m1/candidate-c18/c18.json
+pin True .claude/review-notes/issue-15b-c9-native/scripts/common.py
+pin True .claude/review-notes/issue-15b-c9-native/scripts/excise.py
+pin True review-15d-m1/candidate-c19/c19.json
+pin True docs/sources/community/dnd-5e-srd-markdown/character-origins.md
+pin True docs/sources/community/dnd-5e-srd-markdown/classes.md
+pin True docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md
+pin True docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-g1.json
+pin True src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b.json
+pin True review-15d-m1/recording-c19/codex-approval-2026-12-11.md
+pin True review-15d-m1/native-c19/build_c19_preview.py
+pin True review-15d-m1/native-c19/delta_check.py
+packet, delta report and in-repository pins verified
+pin True review-15d-m1/native-c19/preview/srd-5-2-1-corpus-8781d4e0-a3b-c19-PREVIEW.json
+pin True review-15d-m1/native-c19/preview/checks-actions-rests-C19-PROPOSAL.json
+pin True review-15d-m1/native-c19/preview/character-origins-feats-C19-PROPOSAL.json
+pin True review-15d-m1/native-c19/preview/classes-C19-PROPOSAL.json
+mode verify recording time 2026-12-12T01:36:46Z
+{
+ "outside_acceptance_differences": [],
+ "acceptance_equal_after_blanking_evidence": true,
+ "other_acceptance_collections_equal": [
+  "lifts",
+  "reference_resolution_records",
+  "schema_anchors"
+ ],
+ "non_evidence_differences": [],
+ "untouched_rows_in_same_order": {
+  "batches": true,
+  "records": true,
+  "review_unit_records": true
+ },
+ "evidence_changed": {
+  "batches.rule": 3,
+  "records.reviewer": 1325,
+  "records.accepted_at": 1325,
+  "review_unit_records.reviewer": 76,
+  "review_unit_records.accepted_at": 76
+ },
+ "evidence_rows_changed": {
+  "batches": 3,
+  "records": 1325,
+  "review_unit_records": 76
+ },
+ "evidence_changed_outside_touched": []
+}
+{
+ "untouched_batches": 21,
+ "batches": true,
+ "records": true,
+ "review_unit_records": true,
+ "schema_anchors": true
+}
+{
+ "validate_candidate_findings": [],
+ "validate_candidate_finding_count": 0,
+ "verify_reconstruction": [],
+ "reconstructed_payload_identical": true,
+ "reidentified_projection": "4b8a3123-4f46-55f8-9692-fa6e31a940ae",
+ "projection": "4b8a3123-4f46-55f8-9692-fa6e31a940ae",
+ "payload_hash": "b3e751bf0d5384b42b114b880b7bdea0680344a7917b07306eb26871e938a173",
+ "gate_passed": true,
+ "gate_failures": []
+}
+follow-up review-15d-m1/recording-c19/verify-rerun/recorded-followup.verify.json
+successor sha256 bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7
