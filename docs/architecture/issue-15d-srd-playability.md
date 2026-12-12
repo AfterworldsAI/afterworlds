@@ -9,13 +9,13 @@ Every figure and check below is against:
 
 | Item | Value |
 | --- | --- |
-| Base code revision | `113c2ff` (main after #230), with the C11 recording (`review-15d-m1/recording-c11/`) |
+| Base code revision | `113c2ff` (main after #230), with the C19 recording (`a0615137`, `review-15d-m1/recording-c19/`) |
 | Package / release | `1299484e-c72d-509b-bd8d-d0169ee1f8d2` / `5.2.1-corpus.8781d4e0-a3b` |
-| Accepted successor | C11, `srd-5-2-1-corpus-8781d4e0-a3b-c11.json`, SHA-256 `787e3068…28af` (C10 `ebaf532c…59d3` superseded by digest) |
-| Representation schema | `5d-representation-schema-24` |
-| Projection | `b6f63629-5934-50cb-b5fd-169681743dba` |
+| Accepted successor | C19, `srd-5-2-1-corpus-8781d4e0-a3b-c19.json`, SHA-256 `bac6df17…10e7` (C18 `970426d2…a80f` and every earlier successor superseded by digest) |
+| Representation schema | `5d-representation-schema-31` |
+| Projection | `4b8a3123-4f46-55f8-9692-fa6e31a940ae` (C18's `9fd11116-…` superseded) |
 | Override set | empty (the base binding every certificate pins) |
-| Adapter / manifest | `15b-d20-15` / `15b-manifest-11` (Rage on the recorded C18, projection `9fd11116-…`, local) |
+| Adapter / manifest | `15b-d20-16` / `15b-manifest-12` |
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
 The inventory header records the same values and the check fails when any of

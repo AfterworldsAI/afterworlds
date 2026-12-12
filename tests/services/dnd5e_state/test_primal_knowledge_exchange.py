@@ -20,7 +20,7 @@ refused by name when evidence the sheet lacks would open one; when the chain
 is not there, ruling C offers a narrower domain or forgoing the choice
 (``test_primal_specialization``).
 
-Proved on the recorded C18 package (``real_index``) and, for the player's
+Proved on the recorded C19 package (``real_index``) and, for the player's
 path, on a real database through ``rpg_sheet`` and the API seam, reloaded.
 """
 

@@ -1,5 +1,5 @@
 """CRD Issue 15d, AC2 -- proficiencies and training through the owning
-paths, on a real database with the recorded C18 records behind the binding:
+paths, on a real database with the recorded C19 records behind the binding:
 setup's candidate validation (what Accept re-runs before it writes), the
 player's sheet view and repair through the API seam, the revision gate, and
 a level gained on a sheet stored before this check.

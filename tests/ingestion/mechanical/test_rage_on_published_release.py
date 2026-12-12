@@ -452,7 +452,8 @@ def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
 
 
 def _restriction_key() -> str:
-    """The selected C18's typed entry restriction on ``rage/rage``, by key."""
+    """C18's typed entry restriction on ``rage/rage``, as the selected C19
+    carries it, by key."""
     component = real_index().component(RAGE, "rage")
     assert component is not None
     [key] = [
@@ -517,11 +518,12 @@ def test_a_house_rule_on_rage_is_refused_before_any_use_on_the_delivered_turn(
     client: TestClient, gm: GM, house_rule: bool, armor: tuple[str, ...]
 ) -> None:
     """The override applied through the rules authority, against its
-    counterpart on the selected C18. The sheet is bound after activation, so
-    the Turn reads the override-applied authority. Rage's changed template is
-    refused as an override before any use is spent or Rage granted: it is
-    not read as pre-C18, and plate is not admitted by the removed
-    restriction. Without the rule, C18 enters unarmored and refuses plate."""
+    counterpart on the selected C19, which carries C18's restriction. The
+    sheet is bound after activation, so the Turn reads the override-applied
+    authority. Rage's changed template is refused as an override before any
+    use is spent or Rage granted: it is not read as pre-C18, and plate is not
+    admitted by the removed restriction. Without the rule, the restriction
+    lets Rage enter unarmored and refuses plate."""
     if house_rule:
         _activate_house_rule(client)
     story, sheet = _story(client, *armor)
