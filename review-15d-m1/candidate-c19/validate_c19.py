@@ -28,6 +28,8 @@ SRC = REPO / "docs/sources/community/dnd-5e-srd-markdown"
 RAGE = "classes.barbarian.rage"
 LONG, SHORT = "glossary.long_rest", "glossary.short_rest"
 ELF = "character_origins.elf"
+HUMAN, D20 = "character_origins.human", "play.d20_tests"
+UNARMORED = "classes.barbarian.unarmored_defense"
 RULING_AT = "0dbd5ff0"
 PLAYABILITY = "docs/architecture/issue-15d-srd-playability.md"
 #: (record, component) -> (batch, irreducibility code kept on the move).
@@ -42,6 +44,9 @@ TARGETS = {
     (SHORT, "starting"): ("checks-actions-rests", None),
     (SHORT, "interruptions"): ("checks-actions-rests", "contextual_applicability"),
     (ELF, "trance"): ("character-origins-feats", None),
+    (HUMAN, "resourceful"): ("character-origins-feats", None),
+    (D20, "only_one_heroic_inspiration"): ("checks-actions-rests", None),
+    (UNARMORED, "unarmored_defense"): ("classes", None),
 }
 #: Already-mixed components C19 adds to: (batch, the facts the base holds).
 MIXED = {
@@ -56,10 +61,28 @@ SIBLINGS = {
     (LONG, "benefits"): "healing",
     (LONG, "frequency"): "retry_restriction",
     (LONG, "sleep"): "condition_effect",
+    (D20, "base_ac"): "base_armor_class",
+    (D20, "only_one_base_ac"): "base_armor_class_exclusivity",
+}
+#: Every SRD line naming Heroic Inspiration.
+HEROIC_INSPIRATION_LINES = {
+    ("character-origins.md", 303),
+    ("playing-the-game.md", 415),
+    ("playing-the-game.md", 417),
+    ("playing-the-game.md", 419),
+    ("playing-the-game.md", 421),
+    ("playing-the-game.md", 423),
+    ("playing-the-game.md", 425),
+    ("rules-glossary.md", 865),
+    ("rules-glossary.md", 867),
+    ("rules-glossary.md", 869),
+    ("classes.md", 4807),
 }
 
 
 def check(out: Path, results: dict[str, object], name: str, ok: bool) -> None:
+    """Records check N (numbered in run order, so a reviewer can cite it)."""
+    name = f"V{len(results) + 1:02d} {name}"
     results[name] = ok
     if not ok:
         out.write_text(json.dumps(results, indent=1, sort_keys=True) + "\n", "utf-8")
@@ -109,7 +132,8 @@ def main() -> None:
         and cand["anchored_successor_sha256"] == cand["pins"][base_rel]
     )
     if args.dry_run and not recorded:
-        results["base_is_the_recorded_c18"] = "NOT CHECKED: dry-run base"
+        name = f"V{len(results) + 1:02d} base_is_the_recorded_c18"
+        results[name] = "NOT CHECKED: dry-run base"
     else:
         ok("base_is_the_recorded_c18", recorded)
     base_path = Path(base_rel) if Path(base_rel).is_absolute() else REPO / base_rel
@@ -157,7 +181,13 @@ def main() -> None:
     cl = (SRC / "classes.md").read_text(encoding="utf-8").splitlines()
     gl = (SRC / "rules-glossary.md").read_text(encoding="utf-8").splitlines()
     og = (SRC / "character-origins.md").read_text(encoding="utf-8").splitlines()
-    files = {"classes.md": cl, "rules-glossary.md": gl, "character-origins.md": og}
+    pg = (SRC / "playing-the-game.md").read_text(encoding="utf-8").splitlines()
+    files = {
+        "classes.md": cl,
+        "rules-glossary.md": gl,
+        "character-origins.md": og,
+        "playing-the-game.md": pg,
+    }
     facts = cand["facts"]
     ok(
         "every_source_quotes_its_line_and_holds_its_clause",
@@ -171,7 +201,7 @@ def main() -> None:
     for f in facts:
         placed.setdefault((f["record_key"], f["component_key"]), []).append(f)
     ok(
-        "facts_sit_on_exactly_the_ten_targets_and_the_one_mixed",
+        "facts_sit_on_exactly_the_thirteen_targets_and_the_one_mixed",
         set(placed) == set(TARGETS) | set(MIXED),
     )
     ok(
@@ -187,7 +217,7 @@ def main() -> None:
         },
     )
     ok(
-        "handling_moves_are_the_ten_prose_bound_to_mixed",
+        "handling_moves_are_the_thirteen_prose_bound_to_mixed",
         sorted(
             (m["record_key"], m["component_key"], m["from"], m["to"])
             for m in cand["handling_moves"]
@@ -418,6 +448,102 @@ def main() -> None:
         == [ELF],
     )
 
+    def only_on(family: str, key: tuple[str, str]) -> bool:
+        return [
+            (f["record_key"], f["component_key"])
+            for f in facts
+            if f["fact"]["family"] == family
+        ] == [key]
+
+    # Human Resourceful: :303 under '#### Human'.
+    ok(
+        "resourceful_is_a_long_rest_gain_on_the_human_only",
+        og[302]
+        == "_Resourceful._ You gain Heroic Inspiration whenever you finish a Long Rest."
+        and 303 in heading_block(og, "#### Human")
+        and payloads((HUMAN, "resourceful"))
+        == [{"family": "heroic_inspiration_gain", "on_finishing": "long_rest"}]
+        and only_on("heroic_inspiration_gain", (HUMAN, "resourceful")),
+    )
+    # Only One at a Time: :421 in the d20 chapter's sidebar.
+    ok(
+        "only_one_is_at_most_one_and_the_printed_recipient",
+        pg[420]
+        == "> _Only One at a Time._ You can never have more than one instance of "
+        "Heroic Inspiration. If something gives you Heroic Inspiration and you "
+        "already have it, you can give it to a player character in your group who "
+        "lacks it."
+        and 421 in heading_block(pg, "#### Interactions with Rerolls")
+        and payloads((D20, "only_one_heroic_inspiration"))
+        == [
+            {
+                "family": "heroic_inspiration_limit",
+                "at_most": 1,
+                "duplicate_may_go_to": "player_character_in_group_who_lacks_it",
+            }
+        ]
+        and only_on("heroic_inspiration_limit", (D20, "only_one_heroic_inspiration")),
+    )
+    ok(
+        "the_glossary_says_the_duplicate_is_otherwise_lost",
+        "it's lost unless you give it to a player character who lacks it" in gl[868]
+        and "lost" in cand["readings_to_check"]["only_one_and_its_duplicate"],
+    )
+    srd = {p.name: p.read_text(encoding="utf-8").splitlines() for p in SRC.glob("*.md")}
+    named = {
+        (name, n)
+        for name, text in srd.items()
+        for n, line in enumerate(text, 1)
+        if "Heroic Inspiration" in line
+    }
+    outside_by_file = {
+        (g["file"], n)
+        for g in cand["not_in_this_candidate"]
+        if "file" in g
+        for n in g["lines"]
+    }
+    typed_by_file = {(s["file"], s["line"]) for f in facts for s in sources(f)}
+    ok(
+        "every_srd_heroic_inspiration_line_is_typed_or_listed_outside",
+        named == HEROIC_INSPIRATION_LINES
+        and named <= typed_by_file | outside_by_file
+        and named & typed_by_file
+        == {("character-origins.md", 303), ("playing-the-game.md", 421)},
+    )
+    # Barbarian Unarmored Defense: :260, the first such heading, in Barbarian.
+    ud = heading_block(cl, "#### Level 1: Unarmored Defense")
+    ok(
+        "unarmored_defense_is_10_dex_con_with_a_shield_on_the_barbarian_only",
+        ud[0] == 258
+        and ud[-1] < cl.index("## Bard")
+        and cl[259]
+        == "While you aren't wearing any armor, your base Armor Class equals 10 plus "
+        "your Dexterity and Constitution modifiers. You can use a Shield and still "
+        "gain this benefit."
+        and payloads((UNARMORED, "unarmored_defense"))
+        == [
+            {
+                "family": "unarmored_armor_class",
+                "base": 10,
+                "adds_modifiers": ["dexterity", "constitution"],
+                "shield_allowed": True,
+            }
+        ]
+        and only_on("unarmored_armor_class", (UNARMORED, "unarmored_defense")),
+    )
+    ok(
+        "base_armor_class_equals_is_printed_on_exactly_three_class_lines",
+        {n for n, line in enumerate(cl, 1) if "base Armor Class equals" in line}
+        == {260, 5072, 8572}
+        and {("classes.md", 5072), ("classes.md", 8572)} <= outside_by_file,
+    )
+    ok(
+        "unarmed_strike_damage_is_deferred_by_name",
+        "Bludgeoning damage equal to 1 plus your Strength modifier" in gl[1496]
+        and ("rules-glossary.md", 1497) in outside_by_file
+        and not [f for f in facts if "unarmed_strike" in f["record_key"]],
+    )
+
     def listed(where: range) -> list[str]:
         return [gl[n - 1][2:] for n in where if gl[n - 1].startswith("- ")]
 
@@ -602,6 +728,11 @@ def main() -> None:
     }
     ok("every_line_of_rage_is_accounted_for", rage_lines <= t_cl | lp)
     ok("rage_benefit_lines_are_wholly_typed_now", not {242, 244, 248} & lp)
+    ud_lines = {n for n in ud if cl[n - 1].strip()}
+    ok(
+        "every_line_of_unarmored_defense_is_accounted_for",
+        ud_lines == {258, 260} and 260 in t_cl and 258 in lp and 260 not in lp,
+    )
     t_gl = typed([cand], "rules-glossary.md")
     lp, outside, clauses = accounted("rules-glossary.md")
     rest_lines = {n for n in [*long_, *short] if gl[n - 1].strip()}
@@ -612,7 +743,14 @@ def main() -> None:
     )
     t_og = typed([cand], "character-origins.md")
     lp, outside, clauses = accounted("character-origins.md")
-    ok("trance_line_names_its_other_clause", t_og == {233} and 233 in clauses)
+    ok(
+        "trance_line_names_its_other_clause_and_resourceful_is_whole",
+        t_og == {233, 303} and 233 in clauses and 303 not in clauses | lp,
+    )
+    ok(
+        "only_one_line_is_the_one_typed_d20_line",
+        typed([cand], "playing-the-game.md") == {421},
+    )
     results["counts"] = {
         "facts": len(facts),
         "components": len(placed),
@@ -622,7 +760,7 @@ def main() -> None:
         "typed_rest_lines": sorted(t_gl),
     }
     out.write_text(json.dumps(results, indent=1, sort_keys=True) + "\n", "utf-8")
-    print("all", sum(v is True for v in results.values()), "checks passed")
+    print("all", sum(v is True for v in results.values()), "numbered checks passed")
 
 
 if __name__ == "__main__":

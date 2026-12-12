@@ -6,14 +6,14 @@ only, so it reads no project code. Run from the checkout's root:
 
     python review-15d-m1/candidate-c19/derive_c19.py
 
-Reads the pinned classes.md, rules-glossary.md and character-origins.md, the C17
-and C18 raw candidates and the **recorded** C18 successor, and writes
-``c19.json``: fourteen facts on eleven components of three batches
-(``classes``, ``checks-actions-rests`` and ``character-origins-feats``), each
-parsed from its source line. Ten components move prose_bound -> mixed; the
-already-mixed ``short_rest/short_rest`` gains one fact. Lines are found by
-section and wording, never by number; the Rage Damage column is read by its
-header's index.
+Reads the pinned classes.md, rules-glossary.md, character-origins.md and
+playing-the-game.md, the C17 and C18 raw candidates and the **recorded** C18
+successor, and writes ``c19.json``: seventeen facts on fourteen components of
+three batches (``classes``, ``checks-actions-rests`` and
+``character-origins-feats``), each parsed from its source line. Thirteen
+components move prose_bound -> mixed; the already-mixed
+``short_rest/short_rest`` gains one fact. Lines are found by section and
+wording, never by number; the Rage Damage column is read by its header's index.
 
 No fabricated base. The default base is the recorded ``oracles/...-c18.json``;
 it must be at schema 30, hold every C17 and C18 fact, and hold none of C19's.
@@ -34,6 +34,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 SOURCES = "docs/sources/community/dnd-5e-srd-markdown"
 CLASSES, GLOSSARY, ORIGINS = "classes.md", "rules-glossary.md", "character-origins.md"
+PLAYING = "playing-the-game.md"
 ORACLE = (
     "src/afterworlds/ingestion/mechanical/oracles/"
     "srd-5-2-1-corpus-8781d4e0-a3b-c18.json"
@@ -52,6 +53,8 @@ SCHEMA_31 = "5d-representation-schema-31"
 RAGE = "classes.barbarian.rage"
 LONG, SHORT = "glossary.long_rest", "glossary.short_rest"
 ELF = "character_origins.elf"
+HUMAN, D20 = "character_origins.human", "play.d20_tests"
+UNARMORED = "classes.barbarian.unarmored_defense"
 #: The C18 left-prose lines C19 types.
 SUPERSEDED_LINES = (242, 244, 248)
 #: Already-mixed components C19 adds a fact to, with the facts they hold.
@@ -64,8 +67,8 @@ ALREADY_MIXED = (
         [{"family": "rest_duration", "hours": 1, "rest": "short_rest"}],
     ),
 )
-#: The ten prose-bound components C19 types: (record, component, batch, base
-#: handling, the irreducibility code it keeps).
+#: The thirteen prose-bound components C19 types: (record, component, batch,
+#: base handling, the irreducibility code it keeps).
 TARGETS = (
     (RAGE, "damage_resistance", "classes", "prose_bound", None),
     (RAGE, "rage_damage", "classes", "prose_bound", None),
@@ -95,7 +98,12 @@ TARGETS = (
         "contextual_applicability",
     ),
     (ELF, "trance", "character-origins-feats", "prose_bound", None),
+    (HUMAN, "resourceful", "character-origins-feats", "prose_bound", None),
+    (D20, "only_one_heroic_inspiration", "checks-actions-rests", "prose_bound", None),
+    (UNARMORED, "unarmored_defense", "classes", "prose_bound", None),
 )
+#: Printed number words C19 reads.
+WORDS = {"one": 1}
 #: The examples :1029 calls light activity; :1279 must name exactly these.
 LIGHT_ACTIVITY = "reading, talking, eating, or standing watch"
 EVENTS = {
@@ -475,6 +483,70 @@ def main() -> None:
             src(ORIGINS, og, n, m.group(0)),
         )
     )
+    # Human Resourceful: Heroic Inspiration on finishing a rest.
+    n = one(og, section(og, "#### Human"), "_Resourceful._")
+    m = re.search(
+        r"You gain Heroic Inspiration whenever you finish a (Long|Short) Rest\.",
+        og[n - 1],
+    )
+    assert m, og[n - 1]
+    facts.append(
+        fact(
+            HUMAN,
+            "resourceful",
+            {
+                "family": "heroic_inspiration_gain",
+                "on_finishing": f"{m.group(1).lower()}_rest",
+            },
+            src(ORIGINS, og, n, m.group(0)),
+        )
+    )
+    # Only One at a Time: the d20 chapter's Heroic Inspiration sidebar.
+    pg = (REPO / SOURCES / PLAYING).read_text(encoding="utf-8").splitlines()
+    n = one(pg, section(pg, "#### Interactions with Rerolls"), "_Only One at a Time._")
+    m = re.search(
+        r"You can never have more than (\w+) instance of Heroic Inspiration\. If "
+        r"something gives you Heroic Inspiration and you already have it, you can "
+        r"give it to (a player character in your group who lacks it)\.",
+        pg[n - 1],
+    )
+    assert m and pg[n - 1].startswith("> "), pg[n - 1]
+    facts.append(
+        fact(
+            D20,
+            "only_one_heroic_inspiration",
+            {
+                "family": "heroic_inspiration_limit",
+                "at_most": WORDS[m.group(1)],
+                "duplicate_may_go_to": "player_character_in_group_who_lacks_it",
+            },
+            src(PLAYING, pg, n, m.group(0)),
+        )
+    )
+    # Barbarian Unarmored Defense: the first such heading, right after Rage.
+    where = section(cl, "#### Level 1: Unarmored Defense")
+    assert where.start == rage.stop, "not the Barbarian's Unarmored Defense"
+    n = one(cl, where, "base Armor Class equals")
+    m = re.fullmatch(
+        r"While you aren't wearing any armor, your base Armor Class equals (\d+) "
+        r"plus your (\w+) and (\w+) modifiers\. You can use a Shield and still gain "
+        r"this benefit\.",
+        cl[n - 1],
+    )
+    assert m, cl[n - 1]
+    facts.append(
+        fact(
+            UNARMORED,
+            "unarmored_defense",
+            {
+                "family": "unarmored_armor_class",
+                "base": int(m.group(1)),
+                "adds_modifiers": [m.group(2).lower(), m.group(3).lower()],
+                "shield_allowed": True,
+            },
+            src(CLASSES, cl, n, m.group(0)),
+        )
+    )
 
     # C18's prose list, less exactly the three Rage benefits typed here.
     superseded = [
@@ -511,11 +583,15 @@ def main() -> None:
                     "rest_resumption",
                     "rest_activity",
                     "rest_alternative",
+                    "heroic_inspiration_gain",
+                    "heroic_inspiration_limit",
+                    "unarmored_armor_class",
                 }
             ),
             "new_vocabulary": {
                 "AttackMadeWith": ["weapon", "unarmed_strike"],
                 "EffectProhibition": ["maintain_concentration", "cast_spells"],
+                "InspirationRecipient": ["player_character_in_group_who_lacks_it"],
                 "RestActivityLevel": ["light_activity"],
                 "RestAlternativeActivity": ["trancelike_meditation"],
                 "RestInterruptionEvent": [
@@ -533,6 +609,7 @@ def main() -> None:
             f"{SOURCES}/{CLASSES}": sha(REPO / SOURCES / CLASSES),
             f"{SOURCES}/{GLOSSARY}": sha(REPO / SOURCES / GLOSSARY),
             f"{SOURCES}/{ORIGINS}": sha(REPO / SOURCES / ORIGINS),
+            f"{SOURCES}/{PLAYING}": sha(REPO / SOURCES / PLAYING),
             **CANDIDATE_PINS,
         },
         "batches": {
