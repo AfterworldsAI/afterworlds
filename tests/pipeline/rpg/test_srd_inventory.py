@@ -156,10 +156,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f"
+        "sha256:bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7"
     )
-    assert header["projection_uuid"] == "9fd11116-626e-53dc-bd57-3c55374e5cb1"
-    assert header["representation_schema"] == "5d-representation-schema-30"
+    assert header["projection_uuid"] == "4b8a3123-4f46-55f8-9692-fa6e31a940ae"
+    assert header["representation_schema"] == "5d-representation-schema-31"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)
@@ -237,7 +237,8 @@ def test_certificate_inputs_are_labelled_and_never_credit_a_row() -> None:
     supplement-bound operations marked; S1's authored component is not in the
     base binding and is listed in the header instead of being dropped."""
     statuses = [c.status for c in MANIFEST.values()]
-    assert len(statuses) == 25  # CRD Issue 15d adds join_encounter, then rage
+    # CRD Issue 15d adds join_encounter, then rage, then rest.
+    assert len(statuses) == 26
     assert statuses.count(CapabilityStatus.HELD) == 1
     assert MANIFEST[Operation.SAVING_THROW].status is CapabilityStatus.HELD
     rows, header = _membership().rows, _membership().header
@@ -275,10 +276,47 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
     guarded = {
         r["id"] for r in inventory["rows"] if r["disposition"] == "guarded_refusal"
     }
+    # The two order bonuses (M1), then the C19 Rage batch: executed on the
+    # recorded C19 where play reaches it, refused precisely elsewhere, so
+    # none closes (review-15d-m1/recording-c19/inventory/dispositions.py).
     assert guarded == {
         "classes.cleric.divine_order/thaumaturge",
         "classes.druid.primal_order/magician",
+        "classes.barbarian.unarmored_defense/unarmored_defense",
+        *(
+            f"classes.barbarian.rage/{c}"
+            for c in (
+                "rage",
+                "duration",
+                "strength_advantage",
+                "damage_resistance",
+                "rage_damage",
+                "no_concentration_or_spells",
+            )
+        ),
+        "classes.barbarian.persistent_rage/persistent_rage",
+        "classes.barbarian.relentless_rage/relentless_rage",
+        *(
+            f"glossary.short_rest/{c}"
+            for c in ("short_rest", "starting", "interruptions", "benefits")
+        ),
+        *(
+            f"glossary.long_rest/{c}"
+            for c in (
+                "long_rest",
+                "starting",
+                "interruptions",
+                "resuming",
+                "benefits",
+                "frequency",
+            )
+        ),
+        "character_origins.elf/trance",
+        "character_origins.human/resourceful",
+        "play.d20_tests/only_one_heroic_inspiration",
     }
+    # Nothing in 15d is closed yet.
+    assert not [r for r in inventory["rows"] if r["disposition"] in inv.CLOSED]
 
 
 # ---------------------------------------------------------------------------
