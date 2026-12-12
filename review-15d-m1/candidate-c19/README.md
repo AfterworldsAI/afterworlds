@@ -2,7 +2,7 @@
 
 **Status: raw candidate, derived from recorded C18. Nothing is accepted, recorded, installed or switched on.**
 
-- `c19.json` has SHA-256 `b9838032d270f4b063e7914f0d700195cb5d00f4f064e0c2028583c429ab77f4`.
+- `c19.json` has SHA-256 `14e61d2e5217bc901dbcb812624e352f84dd6a35c2f50b510adf987c9170dc7d`.
   - It was derived from recorded C18 `970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f` (oracle identity `f7dc123e…94c6`).
   - Its schema is 31, `a7a29f4e1f8e55453fd4cf2cc365adcfb5d027ffe39f6a392754f5443e33234c` (commit `f1dacc0`).
 - `validate_c19.py` passes all 58 numbered checks, `V01` to `V58`, including `V08 base_is_the_recorded_c18`.
@@ -83,7 +83,7 @@ All of these are in `reviewed.json`, under `readings_to_check`.
 **Only one at a time, and the duplicate** (`only_one_and_its_duplicate`).
 - `heroic_inspiration_limit` sits only on a general rule, because it binds every holder.
 - "can give it to a player character in your group who lacks it" is permissive. A duplicate not given cannot be kept, so it is lost. The glossary says the same at :869.
-- With the one supported session player character, the duplicate is lost. That is the SRD as printed, not a ruling. The user stated that no Owner ruling is needed.
+- With the one supported session player character, the duplicate is lost. That is the SRD as printed, not a ruling. As relayed by the user, no Owner ruling is needed.
 
 **Unarmored Defense reads as printed** (`unarmored_defense_reads_as_printed`).
 - It is 10 plus Dexterity plus Constitution, with a Shield allowed, on the Barbarian's class feature only. Placement allows at most one per component.
@@ -115,7 +115,7 @@ All of these are in `reviewed.json`, under `readings_to_check`.
 All of these are in `not_in_this_candidate`.
 
 **An Unarmed Strike's own damage** (`rules-glossary.md`:1497, 1 plus Strength).
-- It was asked for only if economical, and it is not. It sits in the `actions-pilot` batch (per recorded C18's acceptance records for its spans), whose accepted proposal is not on disk, so the native preview cannot excise against it.
+- It was asked for only if economical, and it is not. It sits in the `rules-glossary-completion` batch, whose accepted proposal is not on disk, so the native preview cannot excise against it.
 - It is deferred, not decided. The runtime refuses Rage Damage on an Unarmed Strike rather than add a bonus to an untyped amount (`V37`).
 
 **What Heroic Inspiration does** (:413-:419: reroll a die).
@@ -126,7 +126,7 @@ All of these are in `not_in_this_candidate`.
 
 **The glossary's Heroic Inspiration entry** (:865-:869).
 - It restates :419 and :421 and agrees with the typed reading.
-- It sits in `rules-glossary-completion`, another batch whose accepted proposal is not on disk.
+- It sits in `rules-glossary-completion`, like the Unarmed Strike.
 
 **Fighter Champion's Heroic Warrior** (`classes.md`:4807).
 - A subclass feature above the delivered advancement.
