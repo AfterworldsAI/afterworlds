@@ -751,6 +751,15 @@ def main() -> None:
         "only_one_line_is_the_one_typed_d20_line",
         typed([cand], "playing-the-game.md") == {421},
     )
+    # Appended, so earlier numbers stay stable.
+    choice = cand["readings_to_check"]["unarmored_defense_is_one_base_ac_among_several"]
+    ok(
+        "base_ac_choice_applies_whenever_the_formulas_differ",
+        "whenever the Constitution modifier is not 0" in choice
+        and "12 or 15" in choice
+        and "negative" not in choice
+        and "choice" not in json.dumps(payloads((UNARMORED, "unarmored_defense"))),
+    )
     results["counts"] = {
         "facts": len(facts),
         "components": len(placed),

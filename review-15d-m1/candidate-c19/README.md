@@ -2,13 +2,13 @@
 
 **Status: raw candidate, derived from recorded C18. Nothing is accepted, recorded, installed or switched on.**
 
-- `c19.json` has SHA-256 `31ac23a26d110431cf517d23319521d8350bb44668b502d37872a772232648dd`.
+- `c19.json` has SHA-256 `14e61d2e5217bc901dbcb812624e352f84dd6a35c2f50b510adf987c9170dc7d`.
   - It was derived from recorded C18 `970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f` (oracle identity `f7dc123e…94c6`).
   - Its schema is 31, `a7a29f4e1f8e55453fd4cf2cc365adcfb5d027ffe39f6a392754f5443e33234c` (commit `f1dacc0`).
-- `validate_c19.py` passes all 57 numbered checks, `V01` to `V57`, including `V08 base_is_the_recorded_c18`.
-  - Its output is `validation.json`, SHA-256 `ce5d0dd157585bc0bcd6a1b34722f45a6a30c69c601e62c58601350c01919453`.
+- `validate_c19.py` passes all 58 numbered checks, `V01` to `V58`, including `V08 base_is_the_recorded_c18`.
+  - Its output is `validation.json`, SHA-256 `bff0b1cef62ffc1933dbedc6b9f4319575b5dd6c0fd4a8d25870057f1a5473c7`.
   - It shares no code with `derive_c19.py`.
-  - 26 seeded mutations of `c19.json` were each refused by a named check. Examples: a wrong column cell, reordered interruptions, an edited ruling, the Trance moved to the glossary, Resourceful on a Short Rest, a limit of 2, Unarmored Defense with Wisdom or without a Shield, and a dropped Monk, Heroic Warrior or Unarmed Strike disposition.
+  - 27 seeded mutations of `c19.json` were each refused by a named check. One of them restricts the base AC choice to a negative Constitution, which `V58` refuses. Examples: a wrong column cell, reordered interruptions, an edited ruling, the Trance moved to the glossary, Resourceful on a Short Rest, a limit of 2, Unarmored Defense with Wisdom or without a Shield, and a dropped Monk, Heroic Warrior or Unarmed Strike disposition.
   - The unchanged copy passes.
 - The 14 facts of the earlier C19 draft are byte-identical here. The rest runtime pins their payloads.
 
@@ -92,8 +92,8 @@ All of these are in `reviewed.json`, under `readings_to_check`.
 
 **Unarmored Defense is one base AC among several** (`unarmored_defense_is_one_base_ac_among_several`).
 - The accepted `only_one_base_ac` says a character with more than one calculation must choose.
-- When the Constitution modifier is negative, 10 + Dexterity is higher, so that is a real choice.
-- The combat runtime refuses that narrow case and reports it as an Owner Decision candidate. C19 types no choice.
+- An unarmored Barbarian has two legal base ACs, 10 + Dexterity and 10 + Dexterity + Constitution. They differ whenever the Constitution modifier is not 0, in either direction. For example, Dexterity +2 and Constitution +3 give 12 or 15, so an attack total of 14 hits one and misses the other.
+- The choice is the player's. The combat runtime reads the sheet's recorded `base_armor_class`. With none recorded and the two values differing, the player chooses before any die is rolled, or the attack refuses. C19 types no choice, and no payload carries one.
 
 **Why Unarmored Defense is in this package** (`why_unarmored_defense_is_in_this_package`).
 - The combat runtime refuses an attack on a creature whose Armor Class contributors it cannot account for.
@@ -144,7 +144,7 @@ All of these are in `not_in_this_candidate`.
   - C19 types `if_rested_at_least_hours: 1` and no counting basis.
 - **The enemy rule gets no new fact.** It stays `prose_bound` / `gamemaster_latitude`, byte-identical.
 - **Rage's elapsed time and 10-minute cap are settled.** See `../candidate-c18/ELAPSED-TIME-ADDENDUM.md` (`V45`).
-- **No new Known Unknown.** One Owner Decision candidate is surfaced by the combat runtime, not by this packet: an unarmored Barbarian's choice of base AC when the Constitution modifier is negative.
+- **No new Known Unknown or Owner Decision.** An unarmored Barbarian's choice of base AC is the player's, as the SRD prints ("must choose"). The runtime records the choice or asks for it; it is not a ruling.
 
 ## Schema 31
 
