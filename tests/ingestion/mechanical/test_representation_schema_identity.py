@@ -652,7 +652,11 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: Restamped at schema 31 the same way: the rest of Rage and its rests, raw
 #: candidate C19 (CRD Issue 15d, preview only). Schema 30 (``SCHEMA_30_HASH``,
 #: bound into the recorded C18) stays its historical anchor.
-EXPECTED_SCHEMA_HASH = "a7a29f4e1f8e55453fd4cf2cc365adcfb5d027ffe39f6a392754f5443e33234c"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 32 the same way: Relentless and Persistent Rage, raw
+#: candidate C20 (CRD Issue 15d, preview only). Schema 31 (``SCHEMA_31_HASH``,
+#: bound into the recorded C19) stays its historical anchor.
+EXPECTED_SCHEMA_HASH = "0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:
@@ -1175,10 +1179,16 @@ def _wire_type(hint: object) -> str:
 #: source dies*; a conditional defense's ``attack`` and a mastery's
 #: ``damage_type`` are both *weapon*. Equal on the wire and correct; listed so
 #: any further collision still surfaces.
+#:
+#: Schema 32 (CRD Issue 15d C20, raw candidate, for Codex review): Massive
+#: Damage's ``dies_when_remainder_at_least`` and the Hit Point ceiling's
+#: ``at_most`` are both the printed *Hit Point maximum*, a comparison amount in
+#: one and a bound in the other.
 _CONTEXT_DISTINGUISHED_VOCABULARIES = [
     "SaveOverrideOutcome vs SaveEndsOn: ('success',)",
     "SpanEnd vs TriggerOn: ('source_dies',)",
     "DefenseAttack vs MasteryDamageType: ('weapon',)",
+    "DeathThreshold vs HitPointCeiling: ('hit_point_maximum',)",
 ]
 
 

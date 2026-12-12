@@ -139,6 +139,8 @@ __all__ = [
     "SCHEMA_30_VERSION",
     "SCHEMA_31_HASH",
     "SCHEMA_31_VERSION",
+    "SCHEMA_32_HASH",
+    "SCHEMA_32_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -214,6 +216,8 @@ SCHEMA_30_VERSION = "5d-representation-schema-30"
 SCHEMA_30_HASH = "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_31_VERSION = "5d-representation-schema-31"
 SCHEMA_31_HASH = "a7a29f4e1f8e55453fd4cf2cc365adcfb5d027ffe39f6a392754f5443e33234c"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_32_VERSION = "5d-representation-schema-32"
+SCHEMA_32_HASH = "0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1129,6 +1133,30 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "-- and its fact key and provenance coordinate -- is byte-identical "
             "under both contracts, which verify_lift proves element by element "
             "rather than asserting. A schema-30 declaration carrying a new "
+            "family or member is refused by the introduction manifest, never "
+            "flattened. The policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_31_VERSION, SCHEMA_31_HASH): SchemaLift(
+        lift_id="5d-lift-schema-31-to-32",
+        from_version=SCHEMA_31_VERSION,
+        from_hash=SCHEMA_31_HASH,
+        to_version=SCHEMA_32_VERSION,
+        to_hash=SCHEMA_32_HASH,
+        rationale=(
+            "Schema 32 admits five families for Relentless and Persistent Rage "
+            "(CRD Issue 15d C20): zero_hit_point_save_option, "
+            "feature_use_restoration, effect_duration_replacement, "
+            "effect_ends_early_replacement and hit_point_ceiling, with two "
+            "wholly new vocabularies (UseRestorationEvent, HitPointCeiling) and "
+            "one new value object "
+            "(ClassLevelMultiple). It adds no field to any accepted family, no "
+            "member to any accepted vocabulary, no value shape on an accepted "
+            "family and no component key. Nothing accepted moves. No accepted "
+            "component states a fact of a new family, so every accepted payload "
+            "-- and its fact key and provenance coordinate -- is byte-identical "
+            "under both contracts, which verify_lift proves element by element "
+            "rather than asserting. A schema-31 declaration carrying a new "
             "family or member is refused by the introduction manifest, never "
             "flattened. The policy contract does not move with it."
         ),

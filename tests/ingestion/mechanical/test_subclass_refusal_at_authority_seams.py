@@ -1191,6 +1191,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "DamageTypeSelection.vocabulary",
     "DeathSavingThrowFact.reset_on",
     "EffectEndsEarlyFact.when",
+    "EffectEndsEarlyReplacementFact.when",
     "EffectExtensionFact.by_one_of",
     "EffectProhibitionFact.cannot",
     "ExpertiseChoiceFact.from_skills",
@@ -1240,6 +1241,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "WeaponMasteryChoiceFact.count_by_level",
     "WeaponProficiencyGrantFact.categories",
     "WeaponProficiencyGrantFact.qualified",
+    "ZeroHitPointSaveOptionFact.dc_resets_on_finishing",
 )
 
 #: The one optional tuple field among them, refused by its own declared type.
@@ -1297,6 +1299,8 @@ _ACCEPTED_SOURCES = (
     # ``stopped_by``, ``adds_modifiers``) are reached through the
     # first-family exemplars; C19 records them, but none is yet among the
     # accepted sources above.
+    # Schema 32's (C20: ``dc_resets_on_finishing``, the replaced ``when``) are
+    # reached through the first-family exemplars until a successor records them.
 )
 _ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c19.json"
 

@@ -59,16 +59,20 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureSkillsFact,
     CreatureSpeedFact,
     CreatureTypeFact,
+    EffectDurationReplacementFact,
     EffectEndsEarlyFact,
+    EffectEndsEarlyReplacementFact,
     EffectEntryRestrictionFact,
     EffectExtensionFact,
     EffectLastsFact,
     EffectMaximumDurationFact,
     EffectProhibitionFact,
     FactFamily,
+    FeatureUseRestorationFact,
     FeatureUsesFact,
     HeroicInspirationGainFact,
     HeroicInspirationLimitFact,
+    HitPointCeilingFact,
     HitPointDieFact,
     HitPointMaximumIncreaseFact,
     LevelHitPointGainFact,
@@ -96,6 +100,7 @@ from afterworlds.ingestion.mechanical.representation import (
     UnknownFactFamilyError,
     WeaponProperty,
     WeaponPropertyFact,
+    ZeroHitPointSaveOptionFact,
     applicability_violations,
     component_damage_composition_violations,
     component_participant_violations,
@@ -1298,7 +1303,19 @@ _FEATURE_EFFECT_TYPES: tuple[type, ...] = (
     AttackDamageBonusFact,
     EffectProhibitionFact,
     UnarmoredArmorClassFact,
+    ZeroHitPointSaveOptionFact,
+    FeatureUseRestorationFact,
+    EffectDurationReplacementFact,
+    EffectEndsEarlyReplacementFact,
 )
+#: Schema 32 (CRD Issue 15d C20): each names another class feature's component
+#: by its typed reference, holding the named family where one is required.
+_FEATURE_REFERENCE_HOLDS: dict[type, tuple[str, type | None]] = {
+    ZeroHitPointSaveOptionFact: ("while_active", None),
+    FeatureUseRestorationFact: ("uses_of", FeatureUsesFact),
+    EffectDurationReplacementFact: ("of", EffectLastsFact),
+    EffectEndsEarlyReplacementFact: ("of", EffectEndsEarlyFact),
+}
 #: Schema 31 (CRD Issue 15d C19): rest rules, each only on a glossary rule.
 _REST_RULE_TYPES: tuple[type, ...] = (
     RestStartRequirementFact,
@@ -1316,6 +1333,8 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     RestAlternativeFact: (RecordKind.SPECIES, "a species"),
     HeroicInspirationGainFact: (RecordKind.SPECIES, "a species"),
     HeroicInspirationLimitFact: (RecordKind.GENERAL_RULE, "a general rule"),
+    # Schema 32 (C20): the Hit Point ceiling, on the general rule printing it.
+    HitPointCeilingFact: (RecordKind.GENERAL_RULE, "a general rule"),
 }
 #: Families that qualify a duration, so sit beside an ``effect_lasts``.
 _DURATION_QUALIFIERS: tuple[type, ...] = (
@@ -1343,6 +1362,11 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
     ``rest_interruption`` of that rest."""
     kinds = {r.semantic_key: r.kind for r in draft.records}
     present = {(c.record_key, c.semantic_key) for c in draft.components}
+    holds = {
+        (c.record_key, c.semantic_key, type(f))
+        for c in draft.components
+        for f in c.all_facts()
+    }
     columns = {
         (c.record_key, c.semantic_key, f.entitlement_key)
         for c in draft.components
@@ -1381,6 +1405,33 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                         f"{pool.record_key}/{pool.component_key} "
                         f"{fact.entitlement_key!r}, which holds no progression_entry "
                         "of that key in this release"
+                    )
+            if type(fact) in _FEATURE_REFERENCE_HOLDS:
+                name, required = _FEATURE_REFERENCE_HOLDS[type(fact)]
+                ref = getattr(fact, name)
+                target = (ref.record_key, ref.component_key)
+                if (
+                    target not in present
+                    or kinds.get(ref.record_key) is not RecordKind.CLASS_FEATURE
+                    or ref.record_key == component.record_key
+                    or (required and (*target, required) not in holds)
+                ):
+                    findings.append(
+                        f"{where}: {cast(Any, fact).FAMILY.value}.{name} names "
+                        f"{ref.record_key}/{ref.component_key}, which is no other "
+                        "class feature's component of this release"
+                        + (
+                            f" holding {cast(Any, required).FAMILY.value}"
+                            if required
+                            else ""
+                        )
+                    )
+            if isinstance(fact, ZeroHitPointSaveOptionFact):
+                cls_key = fact.hit_points_on_success.class_record_key
+                if kinds.get(cls_key) is not RecordKind.CLASS:
+                    findings.append(
+                        f"{where}: zero_hit_point_save_option counts the level of "
+                        f"{cls_key}, which is no class of this release"
                     )
             if isinstance(fact, CheckAbilityOptionFact):
                 ref = fact.while_active
