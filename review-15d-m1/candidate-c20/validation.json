@@ -31,6 +31,7 @@
  "V30 every_surfaced_reading_is_present": true,
  "V31 initiative_ordering_is_an_owner_decision_and_in_no_fact": true,
  "V32 hidden_damage_timing_is_held_open_and_in_no_fact": true,
+ "V33 the_rest_of_1205_is_named_as_prose": true,
  "counts": {
   "components": 3,
   "facts": 5,
@@ -42,6 +43,7 @@
   "character_level": "V14 payloads_on_relentless_rage_are_the_hand_written_ones",
   "dc_15": "V14 payloads_on_relentless_rage_are_the_hand_written_ones",
   "decided_owner_question": "V31 initiative_ordering_is_an_owner_decision_and_in_no_fact",
+  "dropped_1205_prose": "V33 the_rest_of_1205_is_named_as_prose",
   "dropped_fact": "V13 facts_sit_on_exactly_the_three_targets",
   "dropped_reading": "V30 every_surfaced_reading_is_present",
   "dry_run_base": "V05 base_is_the_recorded_c19",

@@ -19,7 +19,7 @@
 
 ## What it builds
 
-It uses the C19 chain on top of **recorded C19** (schema 31). The raw candidate is `../candidate-c20/c20.json`: SHA-256 `b1f12fc9e9e4d3f7465499beb609405119bac3ae37c5b6d22a26f99116efe003`, passing `V01`-`V32`.
+It uses the C19 chain on top of **recorded C19** (schema 31). The raw candidate is `../candidate-c20/c20.json`: SHA-256 `576cd96b1dbfe600b15be54a8159c7618c716efa816df9cd494ecf30b36dccc9`, passing `V01`-`V33`.
 
 - **Added:** 5 facts on 3 components in 2 batches:
   - `combat-damage-breaking`: `hit_point_ceiling` on `play.damage_and_healing/receiving_healing`;
@@ -84,15 +84,34 @@ Report SHA-256: `7c1bb01a7c3aa2c7c0e8e121237240ea803c93e23091da83121593af63ca03b
 | File | SHA-256 |
 | --- | --- |
 | `build_c20_preview.py` | `c7100f6b0369675ef203bd26da0ee8f6023de8edae15de808ce8b04e4088f87a` (equals the report's `builder_sha256`) |
-| `reports/c20-preview.json` | `c4baa184431be051b5c4c311eba4d744f9d23acc4523ec18e441b6b89ab99352` |
+| `reports/c20-preview.json` | `02f46cabaf60b6d6db6b3b38f41aa72e0129d919eae05841e75f3f475849bf74` |
 | `delta_check.py` | `6cadc4bee7d187ff6d7ce691fd02ba5bac2efa022d95a29fb8d4a12e205e38ba` |
 | `reports/c20-delta.json` | `7c1bb01a7c3aa2c7c0e8e121237240ea803c93e23091da83121593af63ca03b2` |
 
-The first full run stopped on one builder assertion, so no report was written. A self-check counted every release fact equal to any C19 payload, which came to 76 because Resistance payloads recur on other records; it was meant to count only C19's 17 on C19's own components. The count was fixed and the builder formatted, and the rerun reproduced the preview and both proposals byte for byte and passed every proof.
+The first full run stopped on one builder assertion, so no report was written. A self-check counted every release fact equal to any C19 payload, which came to 76 because Resistance payloads recur on other records; it was meant to count only C19's 17 on C19's own components. The count was fixed and the builder formatted, and the rerun reproduced the preview and both proposals byte for byte and passed every proof. The candidate then gained its `:1205` prose row (`c20.json` `b1f12fc9…` → `576cd96b…`; no fact changed). The report pins the candidate, so it was removed and rebuilt; the final run again reproduced the preview and both proposals byte for byte.
 
 ## Known branch consequence until recording
 
-Under the schema-32 build, recorded C19 (schema 31) no longer publishes. The publication gate reports `schema_mismatch`: "candidate declares representation schema '5d-representation-schema-31', build implements '5d-representation-schema-32'". Store-backed suites that publish C19 (`g1_store` users) therefore fail setup with `INCOMPLETE` on this branch. This is the standing effect of a mint before its release is recorded, and it clears when C20 is recorded at schema 32.
+Under the schema-32 build, recorded C19 (schema 31) no longer publishes. The publication gate reports `schema_mismatch`: "candidate declares representation schema '5d-representation-schema-31', build implements '5d-representation-schema-32'". Store-backed suites that publish C19 therefore fail setup with `INCOMPLETE` on this branch. This follows from the gate's schema-binding check reproduced above, and it clears when C20 is recorded at schema 32. Running on `19483560` (before the mint) is no workaround, because the runtime that reads these facts imports the schema-32 classes. Until recording, the only route is a test-only fixture that publishes C19 lifted to 32: its own gate passes, at projection `735c8c14-10ba-587d-8e5d-12c10da5f9cd`, but it is not the certified projection.
+
+The 27 test modules that publish through the committed oracle (`g1_store` or `publish_from_committed_oracle`) are expected to fail and were **not run** here. They are under `tests/ingestion/mechanical/` unless a path is given:
+
+- `test_accepted_release_publication`, `test_accepted_inputs`, `test_publication`, `test_packaging`, `test_source_release_readiness`;
+- `test_delivery_checkpoints`, `test_crd21_rpg_startup`, `test_crd21_rpg_spine`, `sequence_stack.py`;
+- `test_bounded_d20_on_published_release`, `test_rage_on_published_release`, `test_rage_election_sequence`;
+- `test_creature_reward_on_published_release`, `test_creature_reward_family_on_published_release`, `test_xp_advancement_on_published_release`;
+- `test_ooc_anomaly_questions`, `test_ooc_diagnostic_billing`;
+- `test_sunlight_at_entry_on_published_release`, `test_sunlight_at_roll_sequences`, `test_srd_state_on_published_release`;
+- `test_rpg_actions_on_published_release`, `test_route_choice_sequence`;
+- `test_combat_entry_on_published_release`, `test_combat_entry_correction_on_published_release`;
+- `test_action_resolution_lifecycle`, `test_action_resolution_on_published_release`;
+- `tests/test_quarantine_5c_5d.py`.
+
+Some of these may only partly depend on publication.
+
+## The tree the proof ran on
+
+The final proof ran at `efcf858`, with the uncommitted candidate correction and a peer's uncommitted runtime edits under `src/afterworlds/pipeline/rpg/` present (listed in the report's `checkout` block). No file under `ingestion/` or among the selector files was modified, and `capability.py` stayed `a9afb17b…`. The `checkout` block therefore names `efcf858`, not the packet commit that holds this report, and will not reproduce literally at that commit.
 
 ## Reproduce
 

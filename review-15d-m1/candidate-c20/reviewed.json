@@ -10,6 +10,12 @@
    "file": "classes.md",
    "lines": [315],
    "why": "Introductory sentence; states no rule"
+  },
+  {
+   "clause": "When you receive healing, add the restored Hit Points to your current Hit Points.",
+   "file": "playing-the-game.md",
+   "lines": [1205],
+   "why": "The rest of the Healing paragraph beside the typed cap: adding restored Hit Points to current Hit Points, 'so any Hit Points regained in excess of the maximum are lost', and the worked example (8 Hit Points of healing at 14 of 20 restores 6). C20 types only the cap 'Your Hit Points can't exceed your Hit Point maximum'; healing arithmetic is not typed here"
   }
  ],
  "not_in_this_candidate": [

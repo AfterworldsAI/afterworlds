@@ -78,7 +78,7 @@
  "builder_sha256": "c7100f6b0369675ef203bd26da0ee8f6023de8edae15de808ce8b04e4088f87a",
  "candidate_id": "15d-C20-relentless-and-persistent-rage",
  "checkout": {
-  "head": "1713af39473fe9a75b6c39a3134f6d26856dae6b",
+  "head": "efcf858e82fc4d0227b39f5eb5c07dd9f0f0cf7c",
   "uncommitted_under_src_or_tests": [
    "src/afterworlds/pipeline/rpg/adapter.py",
    "src/afterworlds/pipeline/rpg/checks.py",
@@ -459,7 +459,7 @@
   "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
   "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",
   "review-15d-m1/candidate-c19/c19.json": "14e61d2e5217bc901dbcb812624e352f84dd6a35c2f50b510adf987c9170dc7d",
-  "review-15d-m1/candidate-c20/c20.json": "b1f12fc9e9e4d3f7465499beb609405119bac3ae37c5b6d22a26f99116efe003",
+  "review-15d-m1/candidate-c20/c20.json": "576cd96b1dbfe600b15be54a8159c7618c716efa816df9cd494ecf30b36dccc9",
   "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c19.json": "bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7"
  },
  "pins_after": true,

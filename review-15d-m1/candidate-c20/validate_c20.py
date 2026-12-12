@@ -372,6 +372,23 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
             for k in ("timing", "hidden", "visib")
         ),
     )
+    # Appended, so earlier numbers stay stable: :1205 is typed only in part.
+    ok(
+        "the_rest_of_1205_is_named_as_prose",
+        pg[1204].startswith(
+            "When you receive healing, add the restored Hit Points to your current "
+            "Hit Points."
+        )
+        and "regained in excess of the maximum are lost" in pg[1204]
+        and any(
+            g["file"] == "playing-the-game.md"
+            and g["lines"] == [1205]
+            and g.get("clause", "") in pg[1204]
+            and "regained in excess" in g["why"]
+            and "example" in g["why"]
+            for g in left
+        ),
+    )
     results["counts"] = {
         "facts": len(facts),
         "components": len(placed),
@@ -400,6 +417,11 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
 
     def drop_reading(c: dict[str, Any]) -> None:
         del c["readings_to_check"]["dont_die_outright"]
+
+    def drop_1205_prose(c: dict[str, Any]) -> None:
+        c["left_prose_bound"] = [
+            g for g in c["left_prose_bound"] if g.get("lines") != [1205]
+        ]
 
     def decide_initiative(c: dict[str, Any]) -> None:
         c["undecided_policy"]["initiative_regain_vs_rest_interruption"] = "settled"
@@ -454,6 +476,7 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
         ("dropped_reading", drop_reading),
         ("decided_owner_question", decide_initiative),
         ("dry_run_base", dry_run_base),
+        ("dropped_1205_prose", drop_1205_prose),
     ]
 
 

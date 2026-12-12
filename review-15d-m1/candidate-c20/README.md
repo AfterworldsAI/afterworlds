@@ -2,13 +2,13 @@
 
 **Status: raw candidate, derived from recorded C19. Nothing is accepted, recorded, installed or switched on.**
 
-- `c20.json` has SHA-256 `b1f12fc9e9e4d3f7465499beb609405119bac3ae37c5b6d22a26f99116efe003`.
+- `c20.json` has SHA-256 `576cd96b1dbfe600b15be54a8159c7618c716efa816df9cd494ecf30b36dccc9`.
   - It was derived from recorded C19 `bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7` (oracle identity `245a05a4…0007`, projection `4b8a3123-4f46-55f8-9692-fa6e31a940ae`).
   - Its schema is 32, `0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25`, minted in commit `1713af3` with lift `5d-lift-schema-31-to-32`.
-- `validate_c20.py` passes all 32 numbered checks, `V01` to `V32`, including `V05 base_is_the_recorded_c19`.
-  - Its output is `validation.json`, SHA-256 `b37a4ad4b243508934b59a5db05851f5258c7a9b7c145d9bedfe1ff6a6472db8`.
+- `validate_c20.py` passes all 33 numbered checks, `V01` to `V33`, including `V05 base_is_the_recorded_c19` and `V33 the_rest_of_1205_is_named_as_prose`.
+  - Its output is `validation.json`, SHA-256 `9a8871ba65a593944b24c22de55b7e037749b246d9ed1b7d4e93f16790f6ac7f`.
   - It shares no code with `derive_c20.py`. The deriver finds lines by section and wording. The validator reads fixed line numbers and compares against payloads written out by hand.
-  - It also runs 13 seeded mutations, and each is refused by a named check (recorded under `seeded_mutations_refused`). Examples: DC 15, a step of 10, a Long-Rest-only reset, a Fighter level, a Short-Rest regain limit, a 1-minute duration, Incapacitated as the end, the ceiling moved to `hit_points`, a wrong source line, a dropped reading, a decided Owner question and a dry-run base.
+  - It also runs 14 seeded mutations, and each is refused by a named check (recorded under `seeded_mutations_refused`). Examples: DC 15, a step of 10, a Long-Rest-only reset, a Fighter level, a Short-Rest regain limit, a 1-minute duration, Incapacitated as the end, the ceiling moved to `hit_points`, a wrong source line, a dropped reading, a decided Owner question, a dry-run base and a dropped `:1205` prose row.
 
 ## In plain words
 
@@ -42,7 +42,8 @@ Rage's own facts (`rage/rage` `feature_uses`, `rage/duration` `effect_lasts`, `e
 Left as prose:
 
 - the feature headings :313 and :327 (feature gain is already typed by progression rows :154 and :186);
-- the introductory sentence of :315, "Your Rage can keep you fighting despite grievous wounds."
+- the introductory sentence of :315, "Your Rage can keep you fighting despite grievous wounds.";
+- the rest of `playing-the-game.md`:1205 beside the typed cap: adding restored Hit Points to current Hit Points, "so any Hit Points regained in excess of the maximum are lost", and the worked example. Healing arithmetic is not typed here.
 
 ## Source pins
 
@@ -83,5 +84,5 @@ These are in `c20.json` (`readings_to_check`, `undecided_policy`, `not_in_this_c
 
 ```
 python review-15d-m1/candidate-c20/derive_c20.py      # 5 facts, 3 handling moves, recorded base
-python review-15d-m1/candidate-c20/validate_c20.py    # all 32 numbered checks passed; 13 seeded mutations refused
+python review-15d-m1/candidate-c20/validate_c20.py    # all 33 numbered checks passed; 14 seeded mutations refused
 ```
