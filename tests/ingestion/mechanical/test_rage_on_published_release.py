@@ -873,19 +873,21 @@ def test_the_players_election_decides_whether_a_hidden_attack_extends_rage(
     extended: bool,
 ) -> None:
     """The player answers the election on entering Rage, before any target
-    or roll is known. On the next turn the same hidden Club attack on the
+    or roll is known. On the next turn the same hidden thrown Dagger at the
     goblin extends the Rage only when the player opted in: kept, the Rage
     lapses at the end of that turn; extended, it stands past it. Nothing is
-    asked at the attack, and no Bonus Action is spent on it."""
+    asked at the attack, and no Bonus Action is spent on it. (A hidden melee
+    attack is refused before any die, as its knockout decision would reveal
+    the hit, so the proof's hidden attack is a legal thrown one.)"""
     story, sheet = _story(client)
     with client.app.state.session_factory() as s:
         stored = store.get_character(s, UUID(sheet))
         assert stored is not None
-        club = create_item(
+        dagger = create_item(
             s,
             authority_index(s, stored.binding, now=NOW),
             Holder(HolderKind.CHARACTER, UUID(sheet)),
-            "equipment.weapons.club",
+            "equipment.weapons.dagger",
             now=NOW,
             equipped=True,
         )
@@ -902,20 +904,23 @@ def test_the_players_election_decides_whether_a_hidden_attack_extends_rage(
         _edge_roll("begin_turn", goblin),
         _edge_roll("end_turn", goblin),
     )
-    club_id = str(club.item_id)
+    dagger_id = str(dagger.item_id)
     attack = {
-        "check_label": "Club attack",
+        "check_label": "Dagger throw",
         "subsystem_tag": "attack",
         "visibility": "hidden",
         "operation": "weapon_attack",
         "weapon_attack": {
-            "weapon_item_id": club_id,
+            "weapon_item_id": dagger_id,
             "target": _ref(goblin),
-            "range": "within_reach",
+            "range": "within_normal_range",
             "cover": "none",
             "attacker_light": "bright",
             "target_light": "bright",
-            "hands": {"held": [{"item_id": club_id, "hands": 1}], "free_hands": 1},
+            "thrown": True,
+            "hostiles_within_5_feet": [],
+            "ability": "strength",
+            "hands": {"held": [{"item_id": dagger_id, "hands": 1}], "free_hands": 1},
             "target_is_enemy": True,
         },
     }
