@@ -24,7 +24,13 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 
-from afterworlds.ingestion.mechanical.representation import EffectEntryRestrictionFact
+from afterworlds.ingestion.mechanical.representation import (
+    AttackDamageBonusFact,
+    EffectEntryRestrictionFact,
+    HeroicInspirationGainFact,
+    RestInterruptionFact,
+)
+from afterworlds.models.dnd5e_state import BaseArmorClass, GrantSource
 from afterworlds.models.enums import DiceHandling, OverrideOperationEnum, RpgPlayStatus
 from afterworlds.persistence.crud.session_state import (
     get_rpg_session_state_by_story,
@@ -74,9 +80,10 @@ PLATE, SCALE, LEATHER = (
 )
 
 
-def _story(client: TestClient, *armor: str) -> tuple[str, str]:
+def _story(client: TestClient, *armor: str, **sheet_update: Any) -> tuple[str, str]:
     """An in-play story whose character is a Barbarian 1 on the published
-    binding, holding *armor* equipped. (story id, sheet id)."""
+    binding, holding *armor* equipped; *sheet_update* is the player's own
+    sheet choices, validated on creation. (story id, sheet id)."""
     resp = client.post(
         "/api/stories",
         json={"title": "Rage", "mode": "rpg", "character_name": "Brakka"},
@@ -91,7 +98,9 @@ def _story(client: TestClient, *armor: str) -> tuple[str, str]:
             s,
             sheet,
             PACKAGE,
-            legal_character(real_index(), "classes.barbarian", 1),
+            legal_character(real_index(), "classes.barbarian", 1).model_copy(
+                update=sheet_update
+            ),
             now=NOW,
         )
         for record in armor:
@@ -147,9 +156,58 @@ def _play(client: TestClient, gm: GM, story: str, *proposals: dict[str, Any]) ->
     return _turn(client, story, "The fury holds.")
 
 
-def _delivered(client: TestClient, gm: GM, story: str, *proposals: Any) -> None:
+#: The player's standing answer to Rage's extension election (C19), asked
+#: on entry through the decision source: attacks never extend it, so a
+#: historical C18 sequence keeps its meaning on the selected release.
+KEEP = "keep_rage"
+
+
+def _pending(client: TestClient, story: str) -> Any:
+    resp = client.get(f"/api/stories/{story}/rpg/pending-interaction")
+    assert resp.status_code == 200, resp.text
+    return resp.json()["interaction"]
+
+
+def _answered(client: TestClient, story: str, elect: str) -> Any:
+    """The Turn's pending Rage election, answered by the player through the
+    decision route and the sequence resumed to delivery; ``None`` when none
+    is pending (no election typed under the binding)."""
+    pending = _pending(client, story)
+    decision = pending.get("pending_decision") if pending else None
+    if decision is None:
+        return None
+    assert {o["option_id"] for o in decision["options"]} >= {"extend_rage", KEEP}
+    assert "enemy" not in json.dumps(decision).lower()  # nothing secret asked
+    resp = client.post(
+        f"/api/stories/{story}/rpg/decisions",
+        json={
+            "decision_request_id": decision["decision_request_id"],
+            "expected_decision_revision": decision["decision_revision"],
+            "option_id": elect,
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    ready = resp.json()
+    assert ready["interaction_phase"] == "ready_for_narration", ready
+    resumed = client.post(
+        f"/api/stories/{story}/rpg/sequences/{ready['sequence_id']}/resume"
+    )
+    assert resumed.status_code == 200, resumed.text
+    body = resumed.json()
+    assert body["disposition"] == "delivered", body
+    return decision
+
+
+def _delivered(
+    client: TestClient, gm: GM, story: str, *proposals: Any, elect: str = KEEP
+) -> Any:
+    """A delivered Turn; a Rage entry's election, when asked, answered
+    *elect*. The answered decision, or ``None``."""
     body = _play(client, gm, story, *proposals)
-    assert body["disposition"] == "delivered", body["pipeline_error_summary"]
+    decision = _answered(client, story, elect)
+    if decision is None:
+        assert body["disposition"] == "delivered", body["pipeline_error_summary"]
+    return decision
 
 
 def _failed(client: TestClient, gm: GM, story: str, *proposals: Any) -> str:
@@ -386,13 +444,35 @@ def _activate_house_rule(client: TestClient) -> None:
     """A house rule removing only the entry restriction, requested and
     activated through the shared-change path: ``request_change`` trials it
     through the package resolver and refuses an inapplicable override."""
+    _disable(client, "house-rage-in-any-armor", RAGE, "rage", _restriction_key())
+
+
+def _fact_key(record: str, component: str | None, family: type) -> tuple[str, str]:
+    """The selected release's one typed *family* fact on *record* (in
+    *component*, or in whichever component holds it): (component, fact key)."""
+    found = [
+        (c.semantic_key, f.fact_key)
+        for c in real_index().records[record].components
+        if component in (None, c.semantic_key)
+        for f in c.facts
+        if isinstance(f.fact, family)
+    ]
+    assert len(found) == 1, found
+    return found[0]
+
+
+def _disable(
+    client: TestClient, override_id: str, record: str, component: str, fact: str
+) -> None:
+    """A house rule disabling one fact of the selected release, requested
+    and activated through the shared-change path, before any sheet binds."""
     rule = OverrideSpec(
-        override_id="house-rage-in-any-armor",
+        override_id=override_id,
         target=MechanicalTarget(
             kind=MechanicalTargetKind.FACT,
-            record_key=RAGE,
-            component_key="rage",
-            fact_key=_restriction_key(),
+            record_key=record,
+            component_key=component,
+            fact_key=fact,
         ),
         operation=OverrideOperationEnum.DISABLE,
         payload={"patch": "disable"},
@@ -472,3 +552,438 @@ def test_heavy_armor_donned_while_raging_holds_the_rage_as_an_unrecorded_end(
     summary = _failed(client, gm, story, _elapsed(rage_id, 60))
     assert "missing_state" in summary and "plate_armor is worn" in summary
     assert _standing(client, sheet).elapsed_seconds == 0
+
+
+# ---------------------------------------------------------------------------
+# The larger batch on the selected C19: rests, combat benefits, overrides
+# ---------------------------------------------------------------------------
+
+HOUR = 3600
+HUMAN = "character_origins.human"
+SPELL = {"rest_interruption": "casting_spell_other_than_cantrip"}
+SLEPT = {"sleep_seconds": 6 * HOUR, "light_activity_seconds": 2 * HOUR}
+UNARMORED = BaseArmorClass(
+    source=GrantSource(
+        record_key="classes.barbarian.unarmored_defense",
+        component_key="unarmored_defense",
+    )
+)
+
+
+def _rest(
+    step: str, segment: str | None = None, seconds: int | None = None, **kw: Any
+) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "check_label": "Rest",
+        "subsystem_tag": "rest",
+        "visibility": "shown",
+        "operation": "rest",
+        "rest_step": step,
+        **kw,
+    }
+    if segment is not None:
+        out["attestation"] = {"instance_id": segment}
+        if seconds is not None:
+            out["attestation"]["elapsed_seconds"] = seconds
+    return out
+
+
+def _audits(client: TestClient, story: str, operation: str) -> list[dict[str, Any]]:
+    rows = _rows(
+        client,
+        "SELECT modifiers_json FROM rpg_roll_audit WHERE story_id = :s"
+        " ORDER BY global_sequence",
+        s=story,
+    )
+    return [
+        p
+        for r in rows
+        if (p := json.loads(r.modifiers_json)).get("operation") == operation
+    ]
+
+
+def _save(client: TestClient, sheet: str, **update: Any) -> None:
+    """The stored sheet as a prior session left it (its state only; the
+    binding and its authority are untouched)."""
+    with client.app.state.session_factory() as s:
+        stored = store.get_character(s, UUID(sheet))
+        assert stored is not None
+        store.save_state(
+            s,
+            "character",
+            UUID(sheet),
+            stored.state.model_copy(update=update),
+            expected_revision=stored.revision,
+            expected_binding=stored.binding,
+            now=NOW,
+        )
+        s.commit()
+
+
+def _spend_every_rage(client: TestClient, gm: GM, story: str, sheet: str) -> None:
+    """Both of a Barbarian 1's Rages spent in play, each ended at ten
+    minutes, and its Hit Points down to 3 (as a prior fight left them)."""
+    for _ in range(2):
+        _delivered(client, gm, story, _begin(sheet), _rage(), _end(sheet))
+        _delivered(
+            client, gm, story, _elapsed(_standing(client, sheet).instance_id, 600)
+        )
+    assert _standing(client, sheet) is None and _expended(client, sheet) == 2
+    hp = _state(client, sheet).state.hit_points
+    _save(client, sheet, hit_points=hp.model_copy(update={"current": 3}))
+
+
+def _episode(client: TestClient, sheet: str) -> Any:
+    anchors = _state(client, sheet).state.rest_anchors
+    return None if anchors is None else anchors.episode
+
+
+def test_the_published_binding_is_the_selected_c19(client: TestClient) -> None:
+    """Every test below runs on the release the selector names, and that
+    release is C19: it types the rest interruptions, Rage Damage and Human
+    Resourceful the runtime reads. On C18 this fails, by name."""
+    from afterworlds.pipeline.rpg.capability import CERTIFIED_RELEASE
+
+    assert str(CERTIFIED_RELEASE[2]) != "9fd11116-626e-53dc-bd57-3c55374e5cb1"
+    _, sheet = _story(client)
+    binding = _state(client, sheet).binding
+    assert binding.mechanical_projection_uuid == CERTIFIED_RELEASE[2]
+    with client.app.state.session_factory() as s:
+        index = authority_index(s, binding, now=NOW)
+    for record, component, family in (
+        ("glossary.long_rest", "interruptions", RestInterruptionFact),
+        (RAGE, "rage_damage", AttackDamageBonusFact),
+        (HUMAN, None, HeroicInspirationGainFact),
+    ):
+        assert any(
+            isinstance(f.fact, family)
+            for c in index.records[record].components
+            if component in (None, c.semantic_key)
+            for f in c.facts
+        ), (record, family.__name__)
+
+
+def test_a_long_rest_stopped_at_70_then_10_minutes_credits_one_rage_and_inspires(
+    client: TestClient, gm: GM
+) -> None:
+    """The Owner's case on delivered Turns: an ordinary Human Barbarian with
+    both Rages spent starts a Long Rest; a spell stops it after 70 minutes
+    (a Short Rest's benefits: one Rage back); resumed, a second stops it
+    after 10 (nothing more: the hour is fresh since the resumption). The
+    stale first interruption, replayed after the resumption and a reload,
+    changes nothing. It finishes only after 8 + 2 hours, with every Rage and
+    Hit Point back and Resourceful's Heroic Inspiration gained."""
+    story, sheet = _story(client)
+    stored = _state(client, sheet).state
+    assert stored.species.record_key == HUMAN
+    assert stored.heroic_inspiration is False  # an ordinary sheet records it
+    _spend_every_rage(client, gm, story, sheet)
+    maximum = _state(client, sheet).state.hit_points.maximum
+
+    _delivered(client, gm, story, _rest("start", rest="long"))
+    first = _rest("interrupt", "rest-1.1", 70 * 60, hit_point_dice="decline", **SPELL)
+    _delivered(client, gm, story, first)
+    assert _expended(client, sheet) == 1
+    _delivered(client, gm, story, _rest("resume", "rest-1.1"))
+    assert _episode(client, sheet).segment == "rest-1.2"
+    # The stale duplicate: the old segment is named once, so it credits no
+    # second use (3 -> 2 -> 1 is refused before any effect).
+    assert "not the segment" in _failed(client, gm, story, first)
+    assert "not the segment" in _failed(client, gm, story, _rest("resume", "rest-1.1"))
+    assert _expended(client, sheet) == 1
+    _delivered(client, gm, story, _rest("interrupt", "rest-1.2", 10 * 60, **SPELL))
+    assert _expended(client, sheet) == 1
+    _delivered(client, gm, story, _rest("resume", "rest-1.2"))
+
+    last = 10 * HOUR - 80 * 60
+
+    def finish(seconds: int) -> dict[str, Any]:
+        return _rest(
+            "finish", "rest-1.3", seconds, rest_options="decline", rest_activity=SLEPT
+        )
+
+    assert "needs 36000 seconds rested" in _failed(client, gm, story, finish(last - 1))
+    assert _state(client, sheet).state.heroic_inspiration is False
+    _delivered(client, gm, story, finish(last))
+    after = _state(client, sheet).state
+    assert _expended(client, sheet) == 0
+    assert after.hit_points.current == maximum
+    assert after.heroic_inspiration is True
+    assert (after.rest_anchors.episode, after.rest_anchors.last_long_rest_marker) == (
+        None,
+        "rest-1",
+    )
+    records = _audits(client, story, "rest")
+    credited = [r.get("credited") for r in records if r.get("event")]
+    assert credited == [True, False]
+    assert records[-1]["heroic_inspiration"]["duplicate_lost"] is False
+    assert "no rest in progress" in _failed(client, gm, story, finish(last))
+    assert _state(client, sheet).state == after
+
+
+def test_initiative_stops_a_long_rest_and_its_rage_comes_back_before_combat_turns(
+    client: TestClient, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Initiative, rolled by the application, stops the Long Rest. The
+    GameMaster settles it in the next Turn, before any combat turn: 70
+    minutes rested confer a Short Rest's benefits there and then, and the
+    character's first combat turn rages on that use. Giving the rest up
+    first, or settling it twice, is refused. After the fight it resumes and
+    finishes after 8 + 1 hours; the Human, already inspired, loses
+    Resourceful's duplicate unasked, and the Rage is ended by the rest."""
+    story, sheet = _story(client)
+    _spend_every_rage(client, gm, story, sheet)
+    _delivered(client, gm, story, _rest("start", rest="long"))
+
+    creature = _fight(client, gm, monkeypatch, story, sheet)
+    assert _episode(client, sheet).stopped_by == "rolling_initiative"
+
+    # What Initiative earned cannot be dropped by giving the rest up.
+    assert "outside combat" in _failed(client, gm, story, _rest("abandon", "rest-1.1"))
+    settle = _rest("interrupt", "rest-1.1", 70 * 60, hit_point_dice="decline")
+    with client.app.state.session_factory() as s:
+        assert coordination.read(s, UUID(story)).document.active is None
+    _delivered(client, gm, story, settle)  # between Initiative and any turn
+    assert _expended(client, sheet) == 1
+    [settled] = [r for r in _audits(client, story, "rest") if r.get("event")]
+    assert (settled["event"], settled["recorded_by"], settled["credited"]) == (
+        "rolling_initiative",
+        "application",
+        True,
+    )
+    assert "outside combat" in _failed(client, gm, story, settle)  # once only
+    assert _expended(client, sheet) == 1
+
+    _delivered(client, gm, story, _begin(sheet), _rage(), _end(sheet))
+    rage_id = _standing(client, sheet).instance_id
+    assert _expended(client, sheet) == 2
+    _delivered(
+        client,
+        gm,
+        story,
+        _edge_roll("begin_turn", creature),
+        _edge_roll("end_turn", creature),
+        {
+            "check_label": "Combat ends",
+            "subsystem_tag": "combat",
+            "visibility": "shown",
+            "operation": "end_encounter",
+        },
+    )
+    _delivered(client, gm, story, _rest("resume", "rest-1.1"))
+    _save(client, sheet, heroic_inspiration=True)
+    _delivered(
+        client,
+        gm,
+        story,
+        _rest(
+            "finish",
+            "rest-1.2",
+            9 * HOUR - 70 * 60,
+            rest_options="decline",
+            rest_activity=SLEPT,
+        ),
+    )
+    after = _state(client, sheet).state
+    assert _standing(client, sheet) is None and _expended(client, sheet) == 0
+    assert after.heroic_inspiration is True
+    finished = _audits(client, story, "rest")[-1]
+    assert finished["rage_ended"] == rage_id
+    assert finished["heroic_inspiration"]["duplicate_lost"] is True
+    assert not any("resourceful" in d for d in finished.get("options_declined", ()))
+
+
+def _goblin_hits(creature: str, sheet: str) -> dict[str, Any]:
+    return {
+        "check_label": "Scimitar",
+        "subsystem_tag": "attack",
+        "visibility": "shown",
+        "operation": "creature_attack",
+        "creature_attack": {
+            "attacker": _ref(creature),
+            "entry": "Scimitar",
+            "target": _ref(sheet, "character"),
+            "range": "within_reach",
+            "cover": "none",
+            "attacker_light": "bright",
+            "target_light": "bright",
+            "target_within_5_feet": True,
+            "allies_within_5_feet_of_target": [],
+        },
+    }
+
+
+def _fight(
+    client: TestClient, gm: GM, monkeypatch: pytest.MonkeyPatch, story: str, sheet: str
+) -> str:
+    """An encounter with one Goblin Warrior, the character first: the
+    goblin's id."""
+    _d20(monkeypatch, 20, 1)
+    goblin = _new("Grik")
+    refs = [_ref(sheet, "character"), goblin["subject"]]
+    _delivered(client, gm, story, _entry("start_encounter", refs, refs, (goblin,)))
+    with client.app.state.session_factory() as s:
+        encounter = coordination.read(s, UUID(story)).document.encounter
+    assert encounter is not None
+    assert str(encounter.order[0].subject.subject_id) == sheet
+    return str(encounter.order[1].subject.subject_id)
+
+
+def test_rage_resists_an_ordinary_incoming_slashing_hit(
+    client: TestClient, gm: GM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The goblin's Scimitar hits the same Barbarian twice with the same
+    dice: unraged it takes the full damage, raging half (rounded down),
+    from C19's typed Resistance to Bludgeoning, Piercing and Slashing. The
+    player's recorded Unarmored Defense is the AC read."""
+    story, sheet = _story(client, base_armor_class=UNARMORED)
+    goblin = _fight(client, gm, monkeypatch, story, sheet)
+
+    def hp() -> int:
+        return int(_state(client, sheet).state.hit_points.current)
+
+    def goblins_turn() -> int:
+        before = hp()
+        _d20(monkeypatch, 18)  # a hit, not a Critical Hit; every other die 2
+        _delivered(
+            client,
+            gm,
+            story,
+            _edge_roll("begin_turn", goblin),
+            _goblin_hits(goblin, sheet),
+            _edge_roll("end_turn", goblin),
+        )
+        return before - hp()
+
+    _delivered(client, gm, story, _begin(sheet), _end(sheet))
+    full = goblins_turn()
+    assert full > 1
+    _delivered(client, gm, story, _begin(sheet), _rage(), _end(sheet))
+    assert _standing(client, sheet) is not None
+    assert goblins_turn() == full // 2
+    assert _standing(client, sheet) is not None  # damage does not end it
+
+
+@pytest.mark.parametrize(("elect", "extended"), [("extend_rage", True), (KEEP, False)])
+def test_the_players_election_decides_whether_a_hidden_attack_extends_rage(
+    client: TestClient,
+    gm: GM,
+    monkeypatch: pytest.MonkeyPatch,
+    elect: str,
+    extended: bool,
+) -> None:
+    """The player answers the election on entering Rage, before any target
+    or roll is known. On the next turn the same hidden Club attack on the
+    goblin extends the Rage only when the player opted in: kept, the Rage
+    lapses at the end of that turn; extended, it stands past it. Nothing is
+    asked at the attack, and no Bonus Action is spent on it."""
+    story, sheet = _story(client)
+    with client.app.state.session_factory() as s:
+        stored = store.get_character(s, UUID(sheet))
+        assert stored is not None
+        club = create_item(
+            s,
+            authority_index(s, stored.binding, now=NOW),
+            Holder(HolderKind.CHARACTER, UUID(sheet)),
+            "equipment.weapons.club",
+            now=NOW,
+            equipped=True,
+        )
+        s.commit()
+    goblin = _fight(client, gm, monkeypatch, story, sheet)
+    asked = _delivered(
+        client, gm, story, _begin(sheet), _rage(), _end(sheet), elect=elect
+    )
+    assert asked is not None  # asked once, on entry
+    _delivered(
+        client,
+        gm,
+        story,
+        _edge_roll("begin_turn", goblin),
+        _edge_roll("end_turn", goblin),
+    )
+    club_id = str(club.item_id)
+    attack = {
+        "check_label": "Club attack",
+        "subsystem_tag": "attack",
+        "visibility": "hidden",
+        "operation": "weapon_attack",
+        "weapon_attack": {
+            "weapon_item_id": club_id,
+            "target": _ref(goblin),
+            "range": "within_reach",
+            "cover": "none",
+            "attacker_light": "bright",
+            "target_light": "bright",
+            "hands": {"held": [{"item_id": club_id, "hands": 1}], "free_hands": 1},
+            "target_is_enemy": True,
+        },
+    }
+    _d20(monkeypatch, 15)
+    _delivered(client, gm, story, _begin(sheet), attack, _end(sheet))
+    assert _pending(client, story) is None or not _pending(client, story).get(
+        "pending_decision"
+    )
+    assert (_standing(client, sheet) is not None) is extended
+    [record] = _audits(client, story, "weapon_attack")
+    assert record["rage"]["extended"] is extended
+    assert record["rage"]["intent"] == elect
+
+
+@pytest.mark.parametrize(
+    ("override_id", "record", "component", "family", "step"),
+    [
+        (
+            "house-no-rest-interruptions",
+            "glossary.long_rest",
+            "interruptions",
+            RestInterruptionFact,
+            "start",
+        ),
+        (
+            "house-no-resourceful",
+            HUMAN,
+            None,
+            HeroicInspirationGainFact,
+            "finish",
+        ),
+    ],
+    ids=["long-rest-procedure", "human-resourceful"],
+)
+def test_a_house_rule_on_a_rest_authority_fails_closed_before_any_write(
+    client: TestClient,
+    gm: GM,
+    override_id: str,
+    record: str,
+    component: str | None,
+    family: type,
+    step: str,
+) -> None:
+    """A house rule disabling a fact the rest reads, activated through the
+    rules-authority path before the sheet binds: the procedure's own fact
+    refuses the rest at its start (the operation's certificate), and the
+    Human's Resourceful refuses the finish as an override, never as prose or
+    as no gain. Nothing is written either way."""
+    found_component, fact = _fact_key(record, component, family)
+    _disable(client, override_id, record, found_component, fact)
+    story, sheet = _story(client)
+    binding = _state(client, sheet).binding
+    assert str(binding.override_set_uuid) != EMPTY_OVERRIDE_SET_UUID
+    if step == "start":
+        summary = _failed(client, gm, story, _rest("start", rest="long"))
+        assert "incompatible_certification" in summary
+        assert _episode(client, sheet) is None
+        return
+    _delivered(client, gm, story, _rest("start", rest="long"))
+    before = _state(client, sheet).state
+    summary = _failed(
+        client,
+        gm,
+        story,
+        _rest(
+            "finish", "rest-1.1", 8 * HOUR, rest_options="decline", rest_activity=SLEPT
+        ),
+    )
+    assert "incompatible_certification" in summary
+    assert f"an override changed {record}" in summary
+    assert _state(client, sheet).state == before
