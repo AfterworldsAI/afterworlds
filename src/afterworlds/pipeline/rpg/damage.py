@@ -225,6 +225,8 @@ def preflight(target: TurnSubject, damage_type: DamageType) -> None:
     from afterworlds.pipeline.rpg import rage
 
     done = rage.executed(target)  # its Resistance is a damage response
+    if isinstance(target, TurnCharacter):
+        rage.before_damage(target)
     unexecuted = [e for e in other_effects(target) if e.instance_id not in done]
     if unexecuted:
         raise _refuse(

@@ -43,7 +43,12 @@ from afterworlds.models.dnd5e_state import (
     VocabularyChoice,
 )
 from afterworlds.models.enums import ConditionVisibility, RollVisibility
-from afterworlds.models.rpg import LifecycleAttestation, RestActivity, RollProposal
+from afterworlds.models.rpg import (
+    LifecycleAttestation,
+    RestActivity,
+    RollProposal,
+    SheetEffect,
+)
 from afterworlds.pipeline.rpg import capability, damage, economy, rage
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter, _initiative_stops
 from afterworlds.pipeline.rpg.capability import (
@@ -60,6 +65,7 @@ from tests.pipeline.rpg.test_rage import (
     _applied,
     _barbarian,
     _me,
+    _rage,
     _rage_effect,
     _rages,
     _resolve,
@@ -144,17 +150,28 @@ C19_REST: dict[tuple[str, str], list[dict[str, Any]]] = {
             "retains_consciousness": True,
         }
     ],
+    (HUMAN, "resourceful"): [
+        {"family": "heroic_inspiration_gain", "on_finishing": "long_rest"}
+    ],
+    ("play.d20_tests", "only_one_heroic_inspiration"): [
+        {
+            "family": "heroic_inspiration_limit",
+            "at_most": 1,
+            "duplicate_may_go_to": "player_character_in_group_who_lacks_it",
+        }
+    ],
 }
 HOUR = 3600
 C19 = Path(__file__).parents[3] / "review-15d-m1" / "candidate-c19" / "c19.json"
 
 
 def test_the_variant_is_the_c19_candidates_rest_rules() -> None:
-    """:data:`C19_REST` is exactly every ``rest_*`` fact the raw C19
-    candidate adds, where it adds it (drift fails here, not in play)."""
+    """:data:`C19_REST` is exactly every ``rest_*`` and Heroic Inspiration
+    fact the raw C19 candidate adds, where it adds it (drift fails here, not
+    in play)."""
     stated: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for entry in json.loads(C19.read_text(encoding="utf-8"))["facts"]:
-        if entry["fact"]["family"].startswith("rest_"):
+        if entry["fact"]["family"].startswith(("rest_", "heroic_inspiration_")):
             key = (entry["record_key"], entry["component_key"])
             stated.setdefault(key, []).append(entry["fact"])
     assert stated == C19_REST
@@ -764,6 +781,11 @@ def test_a_rages_time_is_not_counted_twice_across_segments() -> None:
     resting, _ = _run(resting, _step("interrupt", "rest-1.1", 200, **SPELL))
     assert _rage_seconds(resting) == 300
     resting, _ = _run(resting, _step("resume", "rest-1.1"))
+    # Re-anchored at the total that already holds the first segment.
+    assert (_episode(resting).rage_seconds, _episode(resting).rage_rested_from) == (
+        300,
+        200,
+    )
     resting, _ = _run(resting, _step("interrupt", "rest-1.2", 250, **SPELL))
     assert _rage_seconds(resting) == 550  # 100 + 200 + 250, not 300 + 450
     # A Rage entered after the rest began is not timed by it.
@@ -783,6 +805,44 @@ def test_a_rages_time_is_not_counted_twice_across_segments() -> None:
         unanchored,
         _step("interrupt", "rest-1.1", 60, **SPELL),
     )
+
+
+def test_rage_time_attested_while_interrupted_is_the_resumed_base() -> None:
+    """The same Rage, its total attested to 500 between segments, is
+    re-anchored at resuming: 100 more seconds rested end it at ten minutes."""
+    resting = _start(_barb(raging=True, elapsed=100, expended=1), "long")
+    resting, _ = _run(resting, _step("interrupt", "rest-1.1", 200, **SPELL))
+    assert _rage_seconds(resting) == 300
+    resting = _applied(
+        resting, _resolve(resting, _rage(seconds=500), TurnCoordination())
+    )
+    assert _rage_seconds(resting) == 500
+    resting, _ = _run(resting, _step("resume", "rest-1.1"))
+    assert _episode(resting).rage_instance == "rage-1"
+    assert (_episode(resting).rage_seconds, _episode(resting).rage_rested_from) == (
+        500,
+        200,
+    )
+    resting, record = _run(resting, _step("interrupt", "rest-1.2", 100, **SPELL))
+    assert rage.active(resting) is None
+    provenance = json.loads(record.modifiers_json)
+    assert provenance["rage_ended"] == "rage-1"
+    assert provenance["rage_time"]["elapsed_seconds"] == 600
+    assert _episode(resting).rested_seconds == 300
+
+
+def test_an_hours_exertion_ends_a_rage_but_is_never_rested() -> None:
+    """A minute's rest, then an hour's exertion: the exertion is game time
+    apart from the rest, so the Rage ends; only the minute is rested, and it
+    earns nothing."""
+    resting = _start(_barb(raging=True, elapsed=0, expended=1), "long")
+    resting, record = _run(resting, _step("interrupt", "rest-1.1", 60, **_exertion()))
+    assert rage.active(resting) is None
+    provenance = json.loads(record.modifiers_json)
+    assert provenance["rage_ended"] == "rage-1"
+    assert provenance["rage_time"]["elapsed_seconds"] == 60 + HOUR
+    assert provenance["credited"] is False and "benefits_of" not in provenance
+    assert _episode(resting).rested_seconds == 60 and _rages(resting).expended == 1
 
 
 def test_the_regain_is_bound_to_the_feature_that_types_it() -> None:
@@ -838,25 +898,156 @@ def _species(
     )
 
 
-def test_human_resourceful_is_refused_or_its_give_away_asked() -> None:
-    """Uninspired, Resourceful's gain is prose: refused by name. Inspired,
-    the new Heroic Inspiration may go to an ally who lacks it: asked as an
-    option, declining keeps the character's own."""
-    resting = _start(_species(_barb(), HUMAN), "long")
-    assert f"{HUMAN}/resourceful" in _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, resting, _long_finish()
-    )
-    inspired = _with_state(resting, heroic_inspiration=True)
-    assert "an ally who lacks it" in _refused(
-        RefusalKind.INVALID_SELECTION, inspired, _long_finish(rest_options=None)
-    )
-    assert "an ally who lacks it" in _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, inspired, _long_finish(rest_options="take")
-    )
-    after, record = _run(inspired, _long_finish())
+def _without(*keys: tuple[str, str]) -> AuthorityIndex:
+    """The variant less the C19 facts at *keys* (a binding not typing them)."""
+    return _added(c18_index(), {k: v for k, v in C19_REST.items() if k not in keys})
+
+
+def test_human_resourceful_gives_heroic_inspiration_in_the_same_record() -> None:
+    """A Human finishing a Long Rest without Heroic Inspiration gains it, in
+    the record that finishes the rest; applying the record again changes
+    nothing and the step itself is not proposed twice."""
+    resting = _start(_species(_barb(expended=1), HUMAN), "long")
+    assert resting.stored.state.heroic_inspiration is False
+    record = _resolve(resting, _long_finish())
+    targets = [e.target for e in record.sheet_effects]
+    assert targets[-2:] == ["heroic_inspiration", "rest_anchors"]
+    assert {e.subject_id for e in record.sheet_effects} == {resting.subject_id}
+    provenance = json.loads(record.modifiers_json)
+    assert provenance["heroic_inspiration"] == {
+        "by": f"{HUMAN}/resourceful",
+        "before": False,
+        "after": True,
+        "duplicate_lost": False,
+    }
+    assert f"source:{HUMAN}" in provenance["authorities"]
+    assert not any("resourceful" in d for d in provenance["options_declined"])
+    after = _applied(resting, record)
     assert after.stored.state.heroic_inspiration is True
-    declined = json.loads(record.modifiers_json)["options_declined"]
-    assert any(d.startswith(f"{HUMAN}/resourceful") for d in declined)
+    assert _rages(after).expended == 0
+    assert _applied(after, record).stored.state == after.stored.state
+    assert "no rest in progress" in _refused(
+        RefusalKind.INVALID_SELECTION, after, _long_finish()
+    )
+
+
+@pytest.mark.parametrize(
+    ("operation", "value"), [("set", "1"), ("set", '"yes"'), ("delta", "true")]
+)
+def test_heroic_inspiration_is_only_set_true_or_false(
+    operation: str, value: str
+) -> None:
+    state = _barb().stored.state
+    bad = SheetEffect(
+        target="heroic_inspiration",
+        operation=operation,  # type: ignore[arg-type]
+        value_json=value,
+    )
+    with pytest.raises(ValueError, match="set true or false"):
+        apply_effects(state, (bad,))
+    good = SheetEffect(target="heroic_inspiration", operation="set", value_json="true")
+    assert apply_effects(state, (good,)).heroic_inspiration is True
+
+
+def test_an_inspired_humans_duplicate_is_lost_unasked() -> None:
+    """Already inspired: the duplicate is lost in the one-character group
+    (ADR-015c), with no prompt and no other subject named."""
+    inspired = _with_state(_species(_barb(), HUMAN), heroic_inspiration=True)
+    resting = _start(inspired, "long")
+    record = _resolve(resting, _long_finish())
+    assert "heroic_inspiration" not in [e.target for e in record.sheet_effects]
+    provenance = json.loads(record.modifiers_json)
+    assert provenance["heroic_inspiration"]["duplicate_lost"] is True
+    assert provenance["certificate"]["fingerprint"] == (
+        capability.MANIFEST[Operation.REST].fingerprint
+    )
+    assert not any("resourceful" in d for d in provenance["options_declined"])
+    assert _applied(resting, record).stored.state.heroic_inspiration is True
+
+
+def test_resourceful_fails_safe_on_its_authority_and_state() -> None:
+    human = _species(_barb(), HUMAN)
+    # A Short Rest, or a Long Rest's credited interruption, gives none.
+    short = _resolve(_start(human), _short_finish())
+    assert "heroic_inspiration" not in json.loads(short.modifiers_json)
+    # An older sheet recording none: held or not, it ends with one under the
+    # typed limit, so the rest completes; its past is recorded as unknown.
+    unknown = _start(
+        _with_state(_species(_barb(expended=1), HUMAN), heroic_inspiration=None),
+        "long",
+    )
+    after, record = _run(unknown, _long_finish())
+    assert after.stored.state.heroic_inspiration is True
+    assert _rages(after).expended == 0
+    provenance = json.loads(record.modifiers_json)
+    assert provenance["heroic_inspiration"] == {
+        "by": f"{HUMAN}/resourceful",
+        "before": None,
+        "after": True,
+        "duplicate_lost": None,
+    }
+    assert f"source:{HUMAN}" in provenance["authorities"]
+    assert _applied(after, record).stored.state == after.stored.state
+    # An override on the Human record is not the certified authority.
+    touched = dataclasses.replace(c19_rest_index(), overridden=frozenset({HUMAN}))
+    overridden = _start(_species(_barb(index=touched), HUMAN), "long")
+    assert f"an override changed {HUMAN}" in _refused(
+        RefusalKind.INCOMPATIBLE_CERTIFICATION, overridden, _long_finish()
+    )
+    # A binding without the typed gain: prose, refused by name when it
+    # would change the character, nothing to refuse when already inspired.
+    untyped = _species(_barb(index=_without((HUMAN, "resourceful"))), HUMAN)
+    assert f"{HUMAN}/resourceful" in _refused(
+        RefusalKind.UNSUPPORTED_CAPABILITY, _start(untyped, "long"), _long_finish()
+    )
+    kept, record = _run(
+        _start(_with_state(untyped, heroic_inspiration=True), "long"), _long_finish()
+    )
+    assert "heroic_inspiration" not in json.loads(record.modifiers_json)
+    assert kept.stored.state.heroic_inspiration is True
+
+
+LIMIT = ("play.d20_tests", "only_one_heroic_inspiration")
+
+
+def _absent(index: AuthorityIndex, key: tuple[str, str]) -> AuthorityIndex:
+    """*index* whose record at *key* lacks that component altogether."""
+    record = index.records[key[0]]
+    kept = tuple(c for c in record.components if c.semantic_key != key[1])
+    assert len(kept) == len(record.components) - 1
+    return dataclasses.replace(
+        index,
+        records={
+            **index.records,
+            key[0]: dataclasses.replace(record, components=kept),
+        },
+    )
+
+
+@pytest.mark.parametrize("held", [True, None, False], ids=["held", "legacy", "not"])
+def test_the_limit_is_a_governing_component_of_rest(held: bool | None) -> None:
+    """Only One Heroic Inspiration governs ``rest`` (pinned in its
+    fingerprint). A binding not typing the limit the pin was taken with, or
+    lacking the component, is not the certified authority: no rest step runs
+    for any character, held, unrecorded or not, before anything is written."""
+    assert LIMIT in capability._REST_PROCEDURE
+    untyped = _added(c18_index(), {k: v for k, v in C19_REST.items() if k != LIMIT})
+    for index, kind, why in (
+        (
+            untyped,
+            RefusalKind.INCOMPATIBLE_CERTIFICATION,
+            "an override changed a governing component",
+        ),
+        (
+            _absent(c19_rest_index(), LIMIT),
+            RefusalKind.MISSING_AUTHORITY,
+            f"governing component {LIMIT[0]}/{LIMIT[1]} is absent",
+        ),
+    ):
+        character = _with_state(
+            _species(_barb(index=index), HUMAN), heroic_inspiration=held
+        )
+        assert why in _refused(kind, character, _step("start", rest="long"))
 
 
 def test_an_elf_finishes_a_long_rest_in_four_hours_of_trance() -> None:

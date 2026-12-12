@@ -1132,15 +1132,16 @@ With that proof the after-recording list is complete. The selected-release claim
 * **Settlement in combat.** An interruption the application recorded is settled at once, inside the encounter and on a turn (the economy gate admits only that step), so a credited Short Rest's uses are the character's before their first combat turn, including a first-turn Rage.
 * **Rage time.** A Rage standing when the rest began or was resumed is anchored on the episode. Every timed step counts the rest's time on it, with or without benefits: elapsed = max(recorded, anchored + rested since the anchor), never counted twice across segments; at the typed longest duration (10 min) it ends. A Rage not anchored (entered during the rest) is refused until the GameMaster attests its time with `rage: elapsed`.
 * `finish`: refused while a code-recorded interruption is unattested. Required time is the typed least length (`rest_duration` or `rest_minimum_duration`, or the species' `rest_alternative`) plus `added_hours_per_interruption` per interruption, over every segment. What the character did is attested in `rest_activity` and judged against the typed `RestActivityFact`: a Long Rest's sleep ≥ 6 h and light activity ≤ 2 h; a Short Rest's nothing more strenuous than light activity. An Elf's Trance (`character_origins.elf/trance`, `rest_alternative`) finishes in 4 hours of `trance_seconds`, certified on the species record.
-* Benefits, on a finish or a credited interruption, are one function, independent of each other. Typed regains come back, certified on the class *and* the feature record (an override on either is refused); a Long Rest restores Hit Points. Optional changes are asked and declined as a set: Weapon Mastery, prepared spells and the others in `REST_OPTIONS`, plus the High Elf cantrip and, for a Human who already has Heroic Inspiration, Resourceful's give-away to an ally. Taking one is refused, naming them all. Human Resourceful's gain is refused by name unless the character already has Heroic Inspiration. Expended slots are refused only by the rest that returns them (class Spellcasting on a Long Rest; any other pool, such as Pact Magic, on either).
+* Benefits, on a finish or a credited interruption, are one function, independent of each other. Typed regains come back, certified on the class *and* the feature record (an override on either is refused); a Long Rest restores Hit Points. Optional changes are asked and declined as a set: Weapon Mastery, prepared spells and the others in `REST_OPTIONS`, plus the High Elf cantrip. Taking one is refused, naming them all.
+* **Human Resourceful.** A Long Rest's finish reads the species' typed `heroic_inspiration_gain` (C19 candidate, `character_origins.human/resourceful`). An uninspired Human gains Heroic Inspiration in the finishing record: one absolute `heroic_inspiration` set on the actor alone, atomic with the rest's other effects. If the character already has it, the typed `heroic_inspiration_limit` (`play.d20_tests/only_one_heroic_inspiration`, at most 1) makes the new one a duplicate. The group is the story's one accepted player character (ADR-015c; the party ORM disclaims membership; an NPC companion or another story sheet is not an eligible PC), so no one lacks it, and it is lost with no prompt. An older sheet that records no `heroic_inspiration` ends inspired either way under the certified gain and limit, so its Long Rest completes, with the before-state recorded as unknown (`before`/`duplicate_lost` null), never as a gain or a loss. An override on either record refuses, as does an inspired or unrecorded Human under a binding without the limit. Without the typed gain, an uninspired Human's Long Rest is refused by name, as before. Credited Short Rest benefits give none. Expended slots are refused only by the rest that returns them (class Spellcasting on a Long Rest; any other pool, such as Pact Magic, on either).
 
-**Not executed (guarded).** Hit Point Dice spending; Long Rest regains other than Hit Points and typed uses; Resourceful; every optional change; Ranger Tireless; the sleep's Unconscious condition during the rest (`long_rest/sleep`, not applied to the sheet while resting). Elf "don't need to sleep" and magic-sleep immunity stay prose.
+**Not executed (guarded).** Hit Point Dice spending; Long Rest regains other than Hit Points and typed uses; giving a duplicate Heroic Inspiration to a group member who lacks it (no multi-character group exists to give it to); every optional change; Ranger Tireless; the sleep's Unconscious condition during the rest (`long_rest/sleep`, not applied to the sheet while resting). Elf "don't need to sleep" and magic-sleep immunity stay prose.
 
 **Replay and reload.** Every step's effect is an absolute `rest_anchors` set. Re-applying a record leaves the same sheet; re-proposing a step is refused by the episode's status or segment. `RestAnchors` JSON without `begun`/`episode` loads.
 
-**Authority.** The C19 rest facts are **not recorded**. Schema 31 carries the families (`2738fdf9`, `38017ca8`, `cc201dc` for `rest_activity`/`rest_alternative`). On the selected C18, every step refuses `missing_authority` (test control). `REST` is re-pinned to `97421f61…` for its new governing components (`short_rest/starting`, `long_rest/starting`, `long_rest/resuming`).
+**Authority.** The C19 rest facts are **not recorded**. Schema 31 carries the families (`2738fdf9`, `38017ca8`, `cc201dc` for `rest_activity`/`rest_alternative`). On the selected C18, every step refuses `missing_authority` (test control). `REST` is re-pinned to `a7035eb7…` (measured on the selected C18) for its new governing components (`short_rest/starting`, `long_rest/starting`, `long_rest/resuming`, and `play.d20_tests/only_one_heroic_inspiration`, the limit a Long Rest's Heroic Inspiration gain is held under).
 
-**Evidence** (focused diagnostics only): `tests/pipeline/rpg/test_rest.py` (34 tests), plus two delivered-Turn tests in `test_rage_turn.py`. They run on an in-memory C19 variant (C18 with the candidate's rest payloads, a drift test pinning them to `review-15d-m1/candidate-c19/c19.json`) with `REST` pinned to that variant:
+**Evidence** (focused diagnostics only): `tests/pipeline/rpg/test_rest.py`, plus three delivered-Turn rest tests in `test_rage_turn.py`. They run on an in-memory C19 variant (C18 with the candidate's rest payloads, a drift test pinning them to `review-15d-m1/candidate-c19/c19.json`) with `REST` pinned to that variant:
 * the Owner's worked case, with segment replay refused;
 * the fresh hour;
 * 59/60-minute exertion;
@@ -1149,11 +1150,11 @@ With that proof the after-recording list is complete. The selected-release claim
 * abandon refused while an interruption is pending;
 * no finish in the same Turn as Initiative, whether combat stands or has ended there;
 * the regain certified on the Rage feature with no Rage standing, and refused when that feature is overridden;
-* the Resourceful give-away offered to an inspired Human;
+* Resourceful: gained in the finishing record (re-applied, nothing changes), a duplicate lost unasked, and fail-safe refusals (override, unrecorded state, untyped gain, missing limit); none on a Short Rest;
 * A/B/A and cross-kind refusal;
 * Trance and its interruptions;
 * reload and replay;
-* the Resourceful refusal on a delivered Human.
+* on delivered Turns: the 70 then 10 minute case credits once, then finishes after 8 + 2 hours with the uninspired Human inspired; and an inspired Human's duplicate is lost with nothing asked.
 
 Related suites (`test_certification`, `test_encounters`, `test_damage_lifecycle_branches`, `test_scene`, `test_bounded_checks`, `test_rage`, `test_rage_combat`, `test_sunlight_at_entry`, `test_adjudication_service`) pass on the shared working tree. mypy was not run in this session (approval unavailable). Same-Turn `start` + `finish` is admitted (each step reads the state the previous one left).
 
@@ -1163,7 +1164,7 @@ Related suites (`test_certification`, `test_encounters`, `test_damage_lifecycle_
 3. Point `test_rest.py`/`test_rage_turn.py` from `c19_rest_index()` to `real_index()`, and drop the `MANIFEST` patch.
 4. Regenerate the inventory.
 
-**Owner decision or source typing needed.** A Human who does not already have Heroic Inspiration cannot finish any Long Rest, because Resourceful's gain is prose and is refused by name. Executing it needs the gain typed, or an Owner decision.
+The Human Resourceful gain and limit facts are C19 candidate facts from the source session. They follow the same recording path.
 
 ### Remaining base Rage mechanics: dependencies and open readings (local, `crd-15d/rage-mechanics`)
 

@@ -386,7 +386,8 @@ _RAGE_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.combat", "rounds_and_turns"),
 )
 #: A rest's episode: starting it, its length and interruptions, resuming a
-#: Long Rest, the Long Rest's benefits and the interval between Long Rests.
+#: Long Rest, the Long Rest's benefits and the interval between Long Rests,
+#: and the limit of one Heroic Inspiration a Long Rest's gain is held under.
 _REST_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("glossary.short_rest", "short_rest"),
     ("glossary.short_rest", "starting"),
@@ -398,6 +399,7 @@ _REST_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("glossary.long_rest", "frequency"),
     ("glossary.long_rest", "interruptions"),
     ("glossary.long_rest", "resuming"),
+    ("play.d20_tests", "only_one_heroic_inspiration"),
 )
 
 #: Actor-turn edges (contract G1): the turn structure they mark.
@@ -928,19 +930,21 @@ MANIFEST: dict[Operation, Capability] = {
             "hours per interruption) within the typed activity bounds, or a "
             "Long Rest interruption after a fresh typed hour: a standing Rage "
             "ends; typed feature-use regains come back; a "
-            "Long Rest restores all lost Hit Points. No die rolled. Refused "
+            "Long Rest restores all lost Hit Points and gives the species' typed "
+            "Heroic Inspiration (a duplicate already held is lost, the story "
+            "having one player character). No die rolled. Refused "
             "before any effect: a binding without the typed rest rules, a start "
             "below the typed Hit Points, Unconscious, another active effect, "
             "each untyped benefit that would change the character (Hit Point "
             "Dice spent or spending, reduced maximum or ability score, "
             "Exhaustion, temporary Hit Points, spell slots this rest returns, "
-            "untyped use recovery, Resourceful's gain, Tireless), an optional "
-            "change taken (Weapon Mastery, prepared spells, the High Elf "
-            "cantrip, Resourceful's give-away and the others named), a Rage "
+            "untyped use recovery, an untyped Resourceful gain, Tireless), an "
+            "optional change taken (Weapon Mastery, prepared spells, the High "
+            "Elf cantrip and the others named), a Rage "
             "not anchored to the rest, and abandoning a rest with an "
             "interruption unsettled"
         ),
-        fingerprint="97421f615574b0df3552bb610ae502c14e31bf767f29482d6a748f084551cc66",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="a7035eb7d9930664b03953a05b6b573e7432f73bc25ca45e90c56ac4fdc8f06d",  # noqa: E501  # pragma: allowlist secret
     ),
 }
 

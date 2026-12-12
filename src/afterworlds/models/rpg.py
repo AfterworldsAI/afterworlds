@@ -278,17 +278,6 @@ class RestActivity(BaseModel):
     exertion_seconds: int | None = Field(default=None, ge=0)
 
 
-class InspirationGift(BaseModel):
-    """The player's answer when a rest gives Heroic Inspiration to a
-    character who already has it (CRD Issue 15d): give it to ``recipient``,
-    a player character of the story who lacks it, or, ``None``, let it be
-    lost. Code checks the recipient and writes both sheets in one record."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    recipient: SubjectRef | None = None
-
-
 class ContestParticipant(BaseModel):
     """One participant of a generic contest (ADR-015b Group 17), as the
     GameMaster selects it: a subject, the ability of its check and optionally
@@ -579,8 +568,9 @@ class RollProposal(BaseModel):
     #: extends it with a Bonus Action on its next turn at the player's
     #: explicit direction (never assumed), or the GameMaster attests the
     #: game time elapsed since it was entered (``elapsed``, with
-    #: ``attestation``).
-    rage: Literal["enter", "extend", "elapsed"] | None = None
+    #: ``attestation``), or the player changes whether attacks extend the
+    #: standing Rage (``elect``: asked through the decision source).
+    rage: Literal["enter", "extend", "elapsed", "elect"] | None = None
     #: CRD Issue 15d: for ``rest``, the step of the acting character's one
     #: rest in progress (code names it; ``attestation.instance_id`` names it
     #: back): ``start`` it, attest an ``interrupt`` and the time rested
@@ -613,9 +603,6 @@ class RollProposal(BaseModel):
     #: For ``finish`` and an exertion ``interrupt``: what the character did
     #: while resting, as the GameMaster attests it.
     rest_activity: RestActivity | None = None
-    #: For a rest step that gives Heroic Inspiration to a character who
-    #: already has it: the player's answer, as :class:`InspirationGift`.
-    inspiration_gift: InspirationGift | None = None
 
     @field_validator("sunlight", mode="before")
     @classmethod

@@ -712,7 +712,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                             ),
                         },
                         "rage": _selection(
-                            ["enter", "extend", "elapsed"],
+                            ["enter", "extend", "elapsed", "elect"],
                             "For rage: enter, the acting character starts its"
                             " Rage with its Bonus Action on its turn; extend,"
                             " on its next turn it keeps raging with that"
@@ -720,7 +720,11 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                             " so in this turn's input (never assumed);"
                             " elapsed, with attestation, the total game time"
                             " since the Rage was entered, whenever time"
-                            " passes, in or out of combat. Turns are the"
+                            " passes, in or out of combat; elect, shown, when"
+                            " the player asks in this turn's input to change"
+                            " whether their attacks extend the standing Rage"
+                            " (the engine asks them; no action, any turn),"
+                            " placed before the attacks it should govern. Turns are the"
                             " character's turns you begin and end, never chat"
                             " turns; elapsed time is never counted from turns"
                             " or rounds. Null otherwise.",

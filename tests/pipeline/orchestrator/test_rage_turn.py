@@ -614,9 +614,10 @@ def test_a_rest_episode_spans_delivered_turns_and_gives_rages_back(
     Rest's benefits there and then (the old Rage ends, one use back), and the
     character rages on that use in the same Turn. After combat the rest is
     resumed, and the new Rage is anchored to it. The Long Rest finishes only
-    after 8 + 1 hours with the typed sleep and light activity, once the
-    Human's Resourceful would change nothing: every use and Hit Point back,
-    the new Rage ended by the rest's time. Every replay fails closed."""
+    after 8 + 1 hours with the typed sleep and light activity: every use and
+    Hit Point back, the new Rage ended by the rest's time, and the already
+    inspired Human's new Heroic Inspiration lost unasked. Every replay fails
+    closed."""
     story = _rest_story(session_factory, monkeypatch)
     me = story.me
     goblin = _creature("monsters.goblins.goblin_warrior")
@@ -713,21 +714,87 @@ def test_a_rest_episode_spans_delivered_turns_and_gives_rages_back(
         done = _rest(
             "finish", "rest-1.2", last, rest_options="decline", rest_activity=_SLEPT
         )
-        # The character is a Human: Resourceful's Heroic Inspiration is
-        # prose, so the finish is refused by name unless it is held already
-        # (then giving it away is an option, declined here).
+        # A Human already inspired: Resourceful's new Heroic Inspiration is a
+        # duplicate, lost in the one-character group; nothing is asked.
         assert story.stored().species.record_key == "character_origins.human"
-        assert "character_origins.human/resourceful" in story.refused(done)
         _store(story, heroic_inspiration=True)
         (record,) = story.turn(done).proposals
         provenance = json.loads(record.modifiers_json)
         assert provenance["rage_ended"] == new_rage
-        assert any("resourceful" in d for d in provenance["options_declined"])
+        assert provenance["heroic_inspiration"]["duplicate_lost"] is True
+        assert not any("resourceful" in d for d in provenance["options_declined"])
+        assert story.stored().heroic_inspiration is True
         assert story.rage() is None and story.expended() == 0
         assert story.stored().hit_points.current == hp.maximum
         anchors = story.stored().rest_anchors
         assert (anchors.episode, anchors.last_long_rest_marker) == (None, "rest-1")
         assert "no rest in progress" in story.refused(done)
+    finally:
+        story.rig.orch.close()
+
+
+def test_a_long_rest_stopped_at_70_then_10_minutes_credits_once_and_inspires(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Owner's case on delivered Turns, the sheet reloaded each Turn, on
+    the C19 candidate's rules: a Long Rest stopped after 70 minutes confers a
+    Short Rest's benefits (one Rage back); resumed and stopped again after 10,
+    the fresh segment confers nothing more. It then finishes only after
+    8 + 2 hours rested, and the uninspired Human gains Heroic Inspiration in
+    the finishing record."""
+    story = _rest_story(session_factory, monkeypatch)
+    spell = {"rest_interruption": "casting_spell_other_than_cantrip"}
+    try:
+        [rages] = [
+            c for c in story.stored().usage_counters if c.entitlement_key == "rages"
+        ]
+        hp = story.stored().hit_points
+        _store(
+            story,
+            heroic_inspiration=False,
+            hit_points=hp.model_copy(update={"current": 3}),
+            usage_counters=tuple(
+                (
+                    c.model_copy(update={"expended": rages.maximum})
+                    if c.entitlement_key == "rages"
+                    else c
+                )
+                for c in story.stored().usage_counters
+            ),
+        )
+        assert story.stored().species.record_key == "character_origins.human"
+        story.turn(_rest("start", rest="long"))
+        story.turn(
+            _rest("interrupt", "rest-1.1", 70 * 60, hit_point_dice="decline", **spell)
+        )
+        assert story.expended() == rages.maximum - 1
+        story.turn(_rest("resume", "rest-1.1"))
+        (late,) = story.turn(_rest("interrupt", "rest-1.2", 10 * 60, **spell)).proposals
+        assert json.loads(late.modifiers_json)["credited"] is False
+        assert story.expended() == rages.maximum - 1
+        story.turn(_rest("resume", "rest-1.2"))
+        last = 10 * HOUR - 80 * 60
+
+        def finish(seconds: int) -> dict[str, Any]:
+            return _rest(
+                "finish",
+                "rest-1.3",
+                seconds,
+                rest_options="decline",
+                rest_activity=_SLEPT,
+            )
+
+        assert "needs 36000 seconds rested" in story.refused(finish(last - 1))
+        assert story.stored().heroic_inspiration is False
+        (record,) = story.turn(finish(last)).proposals
+        provenance = json.loads(record.modifiers_json)
+        assert provenance["heroic_inspiration"]["duplicate_lost"] is False
+        stored = story.stored()
+        assert stored.heroic_inspiration is True
+        assert story.expended() == 0 and stored.hit_points.current == hp.maximum
+        assert stored.rest_anchors.last_long_rest_marker == "rest-1"
+        assert "no rest in progress" in story.refused(finish(last))
+        assert story.stored() == stored
     finally:
         story.rig.orch.close()
 

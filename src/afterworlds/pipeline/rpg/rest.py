@@ -35,18 +35,20 @@ the application recorded is settled in combat or on a turn too
 
 The time each timed step attests also counts on a Rage that stood when the
 rest began or was resumed (anchored on the episode), with or without
-benefits: at least its anchored time plus the rest since, ending it at the
-typed longest duration.
+benefits: at least its anchored time plus the rest since (and an attested
+exertion's own length, which is never rested), ending it at the typed longest
+duration. Each resumption re-anchors it at its current total.
 
 Benefits (a finished rest's, and a Short Rest's on a qualifying interruption)
 run through one function: typed ``feature_uses`` regains come back (bound to
 the feature record that types them), and a Long Rest restores all lost Hit
 Points (typed ``healing``). Every untyped benefit that would change the
 character is refused by name before anything is written; a rest's optional
-changes (:data:`REST_OPTIONS`, the High Elf cantrip, an inspired Human's
-Resourceful give-away) are asked of the player, declining keeps everything,
-taking one is refused by name. Human Resourceful's gain is prose: an
-uninspired Human's Long Rest is refused by name.
+changes (:data:`REST_OPTIONS`, the High Elf cantrip) are asked of the player,
+declining keeps everything, taking one is refused by name. A species' typed
+Heroic Inspiration gain on a Long Rest (Human Resourceful) is written in the
+same record; one already held is a duplicate, lost in the story's
+one-character group (ADR-015c), with nothing asked.
 """
 
 from __future__ import annotations
@@ -60,6 +62,8 @@ from afterworlds.ingestion.mechanical.representation import (
     ConditionKind,
     FeatureUsesFact,
     HealingFact,
+    HeroicInspirationGainFact,
+    HeroicInspirationLimitFact,
     RestActivityFact,
     RestActivityLevel,
     RestAlternativeFact,
@@ -215,6 +219,9 @@ def _untyped(detail: str) -> AdjudicationRefusal:
     )
 
 
+_Inspiration = Literal["gained", "lost", "unknown"]
+
+
 @dataclass(frozen=True)
 class _Benefits:
     """What a rest confers on this character, as it will be written."""
@@ -227,6 +234,8 @@ class _Benefits:
     hit_points_before: int | None
     #: The optional changes the player was asked about and declined.
     declined: tuple[str, ...]
+    #: Human Resourceful on a Long Rest (:func:`_resourceful`).
+    inspired: _Inspiration | None = None
 
 
 @dataclass(frozen=True)
@@ -256,7 +265,8 @@ class PreparedRest:
 def _rage_time(
     index: AuthorityIndex, character: TurnCharacter, episode: RestEpisode, rested: int
 ) -> _RageTime | None:
-    """A standing Rage after *rested* seconds of this rest in all: at least
+    """A standing Rage after *rested* seconds of this rest's game time in
+    all (an interruption's attested exertion included): at least
     its time at the rest's anchor plus the rest since (time between segments
     is not counted, so this is a lower bound; a total already attested higher
     stands). Absolute, so applying it twice changes nothing."""
@@ -279,10 +289,12 @@ def _rage_time(
 
 
 def _anchored(character: TurnCharacter, episode: RestEpisode) -> RestEpisode:
-    """*episode* anchoring a Rage standing now, unless it already anchors
-    that one."""
+    """*episode* anchoring a Rage standing now at its current total, even
+    the one already anchored: time attested on it while the rest was
+    interrupted (``rage: elapsed``) is the new base, the rest's own time
+    already in that total is not counted again."""
     standing = rage.active(character)
-    if standing is None or standing.instance_id == episode.rage_instance:
+    if standing is None:
         return episode
     return episode.model_copy(
         update={
@@ -448,6 +460,59 @@ def _high_elf(state: Dnd5eCharacterState) -> bool:
     )
 
 
+_LIMIT = ("play.d20_tests", "only_one_heroic_inspiration")
+
+
+def _resourceful(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[_Inspiration | None, dict[str, str]]:
+    """A Long Rest's typed Heroic Inspiration gain from the character's
+    species (Human Resourceful): ``gained``; a duplicate ``lost``;
+    ``unknown`` whether held before (an older sheet records nothing; both
+    ways end with one, under the typed limit); ``None`` none typed; with the
+    records it rests on. A species gain not
+    typed under this binding refuses by name when it would change anything.
+
+    shortcut: the group is the story's one accepted player character
+    (ADR-015c), so no one lacks a duplicate and it is lost unasked; a
+    multi-character group would ask the player to give it to one who lacks it.
+    """
+    record = state.species.record_key if state.species is not None else None
+    gains = [
+        f
+        for f in (facts_of(index, record) if record is not None else ())
+        if isinstance(f, HeroicInspirationGainFact)
+        and f.on_finishing is RestKind.LONG_REST
+    ]
+    if len(gains) > 1:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{record} types two Heroic Inspiration gains on a Long Rest",
+        )
+    held = state.heroic_inspiration
+    if not gains:
+        if _human(state) and held is not True:
+            raise _untyped(
+                f"{_HUMAN}/resourceful gives the character Heroic Inspiration"
+            )
+        return None, {}
+    assert record is not None  # noqa: S101 — gains found on it
+    authorities = {f"source:{record}": certify_template(index, record)}
+    if held is False:
+        return "gained", authorities
+    # Held, or (an older sheet) not recorded: either way the character ends
+    # with one, the duplicate lost, but only under the typed limit of one.
+    limit = _one(index, *_LIMIT, HeroicInspirationLimitFact)
+    if limit.at_most != 1:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{_LIMIT[0]}/{_LIMIT[1]} lets a character hold {limit.at_most} "
+            "Heroic Inspiration",
+        )
+    # The limit is a governing component of ``rest``: its certificate covers it.
+    return ("lost" if held else "unknown"), authorities
+
+
 def _options(
     state: Dnd5eCharacterState,
     index: AuthorityIndex,
@@ -464,13 +529,6 @@ def _options(
     ]
     if kind is RestKind.LONG_REST and _high_elf(state):
         offered.append(f"{_ELF}/elven_lineage (replace the High Elf cantrip)")
-    if kind is RestKind.LONG_REST and _human(state):
-        # Reached only already inspired: Resourceful's new Heroic Inspiration
-        # may go to a party member who lacks it (glossary.heroic_inspiration).
-        offered.append(
-            f"{_HUMAN}/resourceful (give the Heroic Inspiration gained to an "
-            "ally who lacks it)"
-        )
     if not offered:
         if answer is not None:
             raise _refuse(
@@ -659,6 +717,7 @@ def _benefits(
     ):
         raise _untyped(f"{_TIRELESS} reduces the character's Exhaustion")
     hit_points_before = None
+    inspired: _Inspiration | None = None
     if kind is RestKind.SHORT_REST:
         if proposal.hit_point_dice is None:
             raise _refuse(
@@ -684,10 +743,8 @@ def _benefits(
             raise _untyped("the character has spent Hit Point Dice")
         if any(a.amount < 0 for a in state.ability_adjustments or ()):
             raise _untyped("an ability score of the character is reduced")
-        if _human(state) and state.heroic_inspiration is not True:
-            raise _untyped(
-                f"{_HUMAN}/resourceful gives the character Heroic Inspiration"
-            )
+        inspired, inspiration = _resourceful(index, state)
+        authorities |= inspiration
         healing = _one(index, "glossary.long_rest", "benefits", HealingFact)
         if not healing.restores_all_hit_points:
             raise _refuse(
@@ -697,7 +754,9 @@ def _benefits(
         hit_points_before = hp.current
     declined = _options(state, index, kind, proposal.rest_options)
     regained, uses = _regained(index, state, kind)
-    return _Benefits(kind, regained, authorities | uses, hit_points_before, declined)
+    return _Benefits(
+        kind, regained, authorities | uses, hit_points_before, declined, inspired
+    )
 
 
 def _selections(proposal: RollProposal, step: str) -> None:
@@ -928,8 +987,13 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
             and rule.if_rested_at_least_hours is not None
             and elapsed >= rule.if_rested_at_least_hours * 3600
         )
+        # The exertion is game time apart from the rest: the Rage's, never
+        # rested (benefits and the episode count only *elapsed*).
         rage_time = _rage_time(
-            index, character, episode, episode.rested_seconds + elapsed
+            index,
+            character,
+            episode,
+            episode.rested_seconds + elapsed + (exertion or 0),
         )
         benefits = None
         if credited:
@@ -1098,6 +1162,18 @@ def resolve(prepared: PreparedRest) -> tuple[tuple[SheetEffect, ...], str]:
             provenance["hit_points"] = {
                 "before": benefits.hit_points_before,
                 "after": state.hit_points.maximum,
+            }
+        if benefits.inspired is not None:
+            # Resourceful: gained, a duplicate lost, or (not recorded before)
+            # held after either way; the unknown is never audited as either.
+            if benefits.inspired != "lost":
+                effects.append(_effect(character, "heroic_inspiration", "true"))
+            held = {"gained": False, "lost": True, "unknown": None}[benefits.inspired]
+            provenance["heroic_inspiration"] = {
+                "by": f"{_HUMAN}/resourceful",
+                "before": held,
+                "after": True,
+                "duplicate_lost": held,
             }
     effects.append(
         _effect(character, "rest_anchors", prepared.anchors.model_dump_json())

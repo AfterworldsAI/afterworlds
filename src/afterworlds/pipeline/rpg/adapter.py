@@ -440,6 +440,8 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
         mode = provenance.get("rage")
         if mode == "elapsed":
             return "Rage ends" if provenance.get("result") == "ended" else "Raging"
+        if mode == "elect":
+            return "Rage choice"
         return "Rages" if mode == "enter" else "Keeps raging"
     if operation == Operation.REST.value:
         name = "Short Rest" if provenance.get("rest") == "short_rest" else "Long Rest"

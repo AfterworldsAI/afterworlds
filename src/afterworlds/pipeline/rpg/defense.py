@@ -6,15 +6,20 @@ Every number comes from the target's own exact binding and recorded state:
   typed ``base_armor_class`` with no armor), the validated Dexterity modifier
   within the formula's cap, and a held Shield's typed ``shield_bonus`` when the
   character has validated Shield training (``shield_training_requirement``:
-  an untrained Shield gives no AC benefit);
+  an untrained Shield gives no AC benefit); with no armor worn, a Barbarian's
+  typed ``unarmored_armor_class`` (CRD Issue 15d C19) when the sheet's
+  ``base_armor_class`` records it, the ordinary base when it records the
+  default, and a refusal before any die when it records neither and the two
+  differ (Only One Base AC: the bearer's choice, never made for them);
 * a creature's AC: its template's typed ``creature_defense``;
 * damage responses: a creature template's typed, unconditional
   ``damage_response`` facts.
 
 Anything that could change these and is not executed here refuses rather than
 being ignored:
-- a recorded alternative base AC (Unarmored Defense, Draconic Resilience,
-  Mage Armor);
+- a recorded alternative base AC other than a typed Barbarian Unarmored
+  Defense (Draconic Resilience, Mage Armor), and an untyped one (Monk's
+  Unarmored Defense, the Barbarian's before C19);
 - an active effect or an equipped or attuned magic item;
 - AC-contributing features and feats;
 - a parameterized or conditional creature defense;
@@ -50,6 +55,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RollActor,
     RollContext,
     ShieldBonusFact,
+    UnarmoredArmorClassFact,
 )
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
@@ -98,6 +104,20 @@ ARMOR_CLASS_CONTRIBUTORS: frozenset[str] = frozenset(
 )
 
 _BASE_AC = ("play.d20_tests", "base_ac")
+BARBARIAN_UNARMORED = "classes.barbarian.unarmored_defense"
+
+
+def _unarmored_defense(index: AuthorityIndex) -> UnarmoredArmorClassFact | None:
+    """Barbarian Unarmored Defense's one typed fact (C19), or ``None`` when it
+    is not typed or a Shield ends it (not executed here), so it refuses."""
+    found = [
+        f
+        for f in facts_of(index, BARBARIAN_UNARMORED, "unarmored_defense")
+        if isinstance(f, UnarmoredArmorClassFact)
+    ]
+    if len(found) != 1 or not found[0].shield_allowed:
+        return None
+    return found[0]
 
 
 def facts_of(
@@ -261,12 +281,8 @@ def _worn_armor(
 
 def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass:
     state: Dnd5eCharacterState = character.stored.state
-    if state.base_armor_class is not None and state.base_armor_class.source is not None:
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            "the target's recorded base AC "
-            f"({state.base_armor_class.source.record_key}) is not executable here",
-        )
+    recorded = state.base_armor_class  # the sheet's Only One Base AC choice
+    chosen = recorded.source if recorded is not None else None
     from afterworlds.pipeline.rpg import rage
 
     done = rage.executed(character)  # Rage types nothing about Armor Class
@@ -285,18 +301,40 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"the target's magic item {item.record_key} is not executable here",
             )
-    found = sorted(_held_features(character, index) & ARMOR_CLASS_CONTRIBUTORS)
+    held = _held_features(character, index) & ARMOR_CLASS_CONTRIBUTORS
+    unarmored = _unarmored_defense(index) if BARBARIAN_UNARMORED in held else None
+    found = sorted(held - ({BARBARIAN_UNARMORED} if unarmored else set()))
     if found:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"the target's {found[0]} can change attacks against it and is not "
             "executable here",
         )
-    dex = (ability_score(index, state, AbilityScore.DEXTERITY)[0] - 10) // 2
+    if chosen is not None and not (
+        unarmored is not None
+        and chosen.record_key == BARBARIAN_UNARMORED
+        and chosen.component_key in (None, "unarmored_defense")
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the target's recorded base AC ({chosen.record_key}) is not "
+            "executable here",
+        )
+
+    def modifier(ability: AbilityScore) -> int:
+        return (ability_score(index, state, ability)[0] - 10) // 2
+
+    dex = modifier(AbilityScore.DEXTERITY)
     worn = _worn_armor(character, index)
     if len(worn) > 1:
         raise _refuse(
             RefusalKind.INVALID_SELECTION, "the target wears more than one armor"
+        )
+    authorities: dict[str, str] = {}
+    if unarmored is not None:
+        # Read even when armor makes it inert: that it is inert rests on it.
+        authorities[f"source:{BARBARIAN_UNARMORED}"] = certify_template(
+            index, BARBARIAN_UNARMORED
         )
     if worn:
         record, formula = worn[0]
@@ -315,6 +353,21 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
             {"base": bases[0].base},
             "/".join(_BASE_AC),
         )
+        if unarmored is not None:
+            adds = {m: modifier(m) for m in unarmored.adds_modifiers}
+            differs = unarmored.base + sum(adds.values()) != bases[0].base + add
+            if recorded is None and differs:
+                # Only One Base AC: the bearer chooses; never picked for them.
+                raise _refuse(
+                    RefusalKind.MISSING_STATE,
+                    f"the target's {BARBARIAN_UNARMORED} and the ordinary base "
+                    "give different Armor Classes, and the sheet records no "
+                    "choice between them (base_armor_class)",
+                )
+        if unarmored is not None and chosen is not None:
+            breakdown = {"unarmored_defense_base": unarmored.base}
+            breakdown |= {f"{m.value}_modifier": v for m, v in adds.items() if v}
+            source, add = BARBARIAN_UNARMORED, 0
     if add:
         breakdown["dexterity_modifier"] = add
     shields = [
@@ -326,7 +379,6 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
         raise _refuse(
             RefusalKind.INVALID_SELECTION, "the target holds more than one Shield"
         )
-    authorities: dict[str, str] = {}
     if shields and armor_training(index, state, ArmorCategory.SHIELD):
         bonus = [
             f
@@ -336,7 +388,7 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
         if len(bonus) != 1:
             raise _refuse(RefusalKind.MISSING_AUTHORITY, "no typed Shield bonus")
         breakdown["shield"] = bonus[0].bonus
-        authorities = _training_source(index, state, ArmorCategory.SHIELD)
+        authorities |= _training_source(index, state, ArmorCategory.SHIELD)
     return ArmorClass(sum(breakdown.values()), source, breakdown, authorities)
 
 

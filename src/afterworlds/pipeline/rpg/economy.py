@@ -411,10 +411,12 @@ def _rage_costs(
     one Bonus Action, on its own turn. Outside initiative that turn is one
     the GameMaster began. An extension is taken on a turn after the one the
     Rage was entered or last extended in. Attesting its elapsed time spends
-    nothing and needs no turn: game time passes outside turns too."""
+    nothing and needs no turn: game time passes outside turns too. Changing
+    the standing extension election (``elect``) is the player's choice, not
+    an action: it spends nothing, on any turn."""
     from afterworlds.pipeline.rpg import rage
 
-    if proposal.rage == "elapsed":
+    if proposal.rage in ("elapsed", "elect"):
         return []
     me = _ref(actor)
     active = document.active

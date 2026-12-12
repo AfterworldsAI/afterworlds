@@ -832,6 +832,16 @@ def election_of(effect: ActiveEffect) -> frozenset[EffectExtensionMeans]:
     )
 
 
+def _electable(index: AuthorityIndex) -> frozenset[EffectExtensionMeans]:
+    """The attack means of extension an election can name: none unless the
+    binding types Rage's combat benefits."""
+    try:
+        benefits(index)
+        return frozenset(terms(index).extension.by_one_of) & _ATTACK_MEANS
+    except AdjudicationRefusal:
+        return frozenset()
+
+
 def _elect(
     character: TurnCharacter, dice: object | None
 ) -> tuple[VocabularyChoice, ...] | None:
@@ -841,11 +851,7 @@ def _elect(
     no roll). ``None``: not asked, or no decision source."""
     index = character.index
     assert index is not None  # noqa: S101 — prepare checked
-    try:
-        benefits(index)
-        means = frozenset(terms(index).extension.by_one_of) & _ATTACK_MEANS
-    except AdjudicationRefusal:
-        return None
+    means = _electable(index)
     if not means or dice is None:
         return None
     force = EffectExtensionMeans.FORCE_ENEMY_SAVING_THROW
@@ -891,18 +897,13 @@ def require_enemy_fact(
     coordination: TurnCoordination | None,
 ) -> None:
     """Before any die: a non-Reaction attack inside the extension window
-    names whether its target is an enemy, unless no answer could extend the
-    Rage: the player declined at entry, or a hidden roll with no election
-    (which never asks)."""
+    names whether its target is an enemy, whatever the standing election: a
+    ``rage: elect`` earlier in the same Turn can change it after this check
+    (preflight cannot know the player's answer)."""
     sel = proposal.weapon_attack
-    elected = election(character)
-    moot = elected is not None and not elected
-    if elected is None and proposal.visibility is RollVisibility.HIDDEN:
-        moot = True
     if (
         sel is not None
         and proposal.reaction_to is None
-        and not moot
         and sel.target_is_enemy is None
         and extension_window(character, coordination) is not None
         and executed(character)  # else the attack refuses on the Rage itself
@@ -989,6 +990,25 @@ def ended_by(
     return None
 
 
+def before_damage(character: TurnCharacter) -> None:
+    """Before any die of damage to *character*: a standing Rage whose holder
+    has Relentless Rage refuses, since any damage might drop them to 0 Hit
+    Points, where its unexecuted save applies (:func:`ended_by` would refuse
+    only after the dice)."""
+    index = character.index
+    if (
+        index is not None
+        and active(character) is not None
+        and _holds(index, character.stored.state, RELENTLESS_RAGE)
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"damage to the raging character could drop it to 0 Hit Points, where "
+            f"{RELENTLESS_RAGE}'s Constitution saving throw applies, and it is "
+            "not executed",
+        )
+
+
 def kept_through(character: TurnCharacter, imposes: frozenset[ConditionKind]) -> bool:
     """Whether the conditions *imposes* leave *character*'s Rage standing:
     none is, or brings, a condition its typed early end names (Unconscious,
@@ -1015,7 +1035,7 @@ def kept_through(character: TurnCharacter, imposes: frozenset[ConditionKind]) ->
 # ---------------------------------------------------------------------------
 
 
-Mode = Literal["enter", "extend", "elapsed"]
+Mode = Literal["enter", "extend", "elapsed", "elect"]
 
 
 @dataclass(frozen=True)
@@ -1053,7 +1073,8 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
     mode = proposal.rage
     if mode is None:
         raise _refuse(
-            RefusalKind.INVALID_SELECTION, "rage names enter, extend or elapsed"
+            RefusalKind.INVALID_SELECTION,
+            "rage names enter, extend, elapsed or elect",
         )
     if (
         proposal.sunlight
@@ -1087,6 +1108,27 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
     standing = active(character)
     if mode == "elapsed":
         return _timed(proposal, character, found, certificate, standing)
+    if mode == "elect":
+        # The player's own standing choice, no action: asked openly whenever
+        # they change it, so a later attack (shown or hidden) applies it.
+        if proposal.visibility is RollVisibility.HIDDEN:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "a Rage election is the player's own choice, asked openly",
+            )
+        if standing is None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "the character has no Rage whose election could change",
+            )
+        _still_standing(character, index, found, standing)
+        if not _electable(index):
+            raise _refuse(
+                RefusalKind.MISSING_AUTHORITY,
+                f"{RAGE} types no combat benefit or attack means of extension "
+                "under this binding: there is nothing to elect",
+            )
+        return PreparedRage(mode, character, found, certificate, standing=standing)
     blocked = cannot_act(character, ActionCost.BONUS_ACTION)
     if blocked:
         raise _refuse(
@@ -1094,6 +1136,14 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
             f"the character cannot take a Bonus Action ({blocked})",
         )
     if mode == "enter":
+        if proposal.visibility is RollVisibility.HIDDEN:
+            # Entry asks the player's standing election (C19): asked for a
+            # hidden proposal, the question would reveal it.
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "entering Rage is the character's own visible Bonus Action; "
+                "it is proposed shown",
+            )
         if standing is not None:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
@@ -1229,6 +1279,37 @@ def _elapsed(
     return effects, json.dumps(provenance, sort_keys=True)
 
 
+def _reelect(
+    character: TurnCharacter,
+    standing: ActiveEffect,
+    dice: object | None,
+    provenance: dict[str, object],
+) -> tuple[tuple[SheetEffect, ...], str]:
+    """``elect``: the player's new standing election, asked as on entry,
+    recorded on the same Rage instance; nothing else about it changes. The
+    preflight (no *dice*), or a call with no decision source (as on entry),
+    cannot ask: it records nothing, never a choice made for the player, and
+    never refuses after the Turn's earlier operations."""
+    chosen = None if dice is None else _elect(character, dice)
+    if chosen is None:
+        provenance |= {"effect": standing.instance_id, "result": "not_asked"}
+        return (), json.dumps(provenance, sort_keys=True)
+    elected = standing.model_copy(update={"selections": chosen})
+    provenance |= {
+        "effect": standing.instance_id,
+        "extension_election_before": (
+            None
+            if standing.selections is None
+            else sorted(m.value for m in election_of(standing))
+        ),
+        "extension_election": sorted(m.value for m in election_of(elected)),
+    }
+    return (
+        _end(character, standing),
+        _effect(character, "apply_effect", elected.model_dump_json()),
+    ), json.dumps(provenance, sort_keys=True)
+
+
 def resolve(
     prepared: PreparedRage,
     coordination: TurnCoordination | None,
@@ -1254,6 +1335,9 @@ def resolve(
     if prepared.mode == "elapsed":
         assert standing is not None and prepared.elapsed is not None  # noqa: S101
         return _elapsed(prepared, standing, prepared.elapsed, provenance)
+    if prepared.mode == "elect":
+        assert standing is not None  # noqa: S101 — prepare checked
+        return _reelect(character, standing, dice, provenance)
     turn = coordination.active if coordination is not None else None
     instance = turn.instance if turn is not None and turn.subject == me else None
     if instance is None and (coordination is not None or instance_id is None):
