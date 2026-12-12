@@ -211,7 +211,8 @@ class ArmorClass:
     value: int
     source: str
     breakdown: dict[str, int] = field(default_factory=dict)
-    #: Certified sources of the training the value rests on (a Shield's).
+    #: Certified records the value rests on: the worn armor's and Shield's
+    #: own records, the Shield training's source, Unarmored Defense.
     authorities: dict[str, str] = field(default_factory=dict)
 
 
@@ -338,6 +339,9 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
         )
     if worn:
         record, formula = worn[0]
+        # The worn armor's own record: only it, so an override of armor this
+        # character does not wear leaves it playable.
+        authorities[f"source:{record}"] = certify_template(index, record)
         add = dex if formula.adds_dexterity_modifier else 0
         if formula.dexterity_maximum is not None:
             add = min(add, formula.dexterity_maximum)
@@ -388,6 +392,9 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
         if len(bonus) != 1:
             raise _refuse(RefusalKind.MISSING_AUTHORITY, "no typed Shield bonus")
         breakdown["shield"] = bonus[0].bonus
+        authorities["source:equipment.armor.shield"] = certify_template(
+            index, "equipment.armor.shield"
+        )
         authorities |= _training_source(index, state, ArmorCategory.SHIELD)
     return ArmorClass(sum(breakdown.values()), source, breakdown, authorities)
 
