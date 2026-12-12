@@ -523,12 +523,22 @@ def condition_immune(target: TurnSubject, condition: ConditionKind) -> bool:
 
 def template_digests(*subjects: TurnSubject) -> dict[str, str]:
     """The certified template digest of every creature among *subjects*,
-    keyed ``creature:<id>``, for the operation's certificate provenance."""
+    keyed ``creature:<id>``, and of the Rage feature of every character among
+    them with a standing Rage, keyed ``character:<id>/<Rage>``: its Resistance
+    and its Armor Class waiver (:func:`rage.executed`) are read for that
+    character, so the operation rests on it and an override of it refuses.
+    A character not raging reads nothing of Rage, so certifies nothing."""
+    from afterworlds.pipeline.rpg import rage
+
     out: dict[str, str] = {}
     for subject in subjects:
         if isinstance(subject, TurnCreature):
             assert subject.index is not None
             out[f"creature:{subject.subject_id}"] = certify_template(
                 subject.index, template(subject)
+            )
+        elif subject.index is not None and rage.active(subject) is not None:
+            out[f"character:{subject.subject_id}/{rage.RAGE}"] = certify_template(
+                subject.index, rage.RAGE
             )
     return out
