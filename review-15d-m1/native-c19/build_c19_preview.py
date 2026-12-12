@@ -13,9 +13,11 @@ handling moves and C18's single-batch base):
 * prior: the recorded C18 successor ``srd-5-2-1-corpus-8781d4e0-a3b-c18.json``
   at schema 30, read only;
 * three touched batches, in the base's anchor order: ``checks-actions-rests``
-  (eight rest facts on seven glossary components), ``character-origins-feats``
-  (the Elf Trance) and ``classes`` (five facts on three Rage components). Ten
-  components move prose_bound -> mixed and keep their irreducibility code; the
+  (eight rest facts on seven glossary components, and the Heroic Inspiration
+  limit on ``play.d20_tests``), ``character-origins-feats`` (the Elf Trance and
+  the Human's Resourceful) and ``classes`` (five facts on three Rage components,
+  and the Barbarian's Unarmored Defense). Thirteen components move
+  prose_bound -> mixed and keep their irreducibility code; the
   already-mixed ``glossary.short_rest/short_rest`` gains its rest_activity
   beside its unchanged rest_duration. Each batch's accepted proposal is the
   one it was last recorded from, pinned by rendered digest and
@@ -103,6 +105,8 @@ from afterworlds.ingestion.mechanical.representation import (  # noqa: E402
     AttackDamageBonusFact,
     DamageResponseFact,
     EffectProhibitionFact,
+    HeroicInspirationGainFact,
+    HeroicInspirationLimitFact,
     ProvenanceClaim,
     ProvenanceRole,
     ProvenanceTargetKind,
@@ -113,6 +117,7 @@ from afterworlds.ingestion.mechanical.representation import (  # noqa: E402
     RestMinimumDurationFact,
     RestResumptionFact,
     RestStartRequirementFact,
+    UnarmoredArmorClassFact,
     fact_from_payload,
     fact_invariant_violations,
     fact_payload,
@@ -239,8 +244,11 @@ SIMULATED_RULE = (
     "SIMULATION ONLY - CRD Issue 15d C19 native preview; not an Owner "
     "acceptance or authorization"
 )
-#: The eight schema-31 families, and how many facts of each C19 adds.
+#: The eleven schema-31 families, and how many facts of each C19 adds.
 NEW_TYPES = {
+    HeroicInspirationGainFact: 1,
+    HeroicInspirationLimitFact: 1,
+    UnarmoredArmorClassFact: 1,
     AttackDamageBonusFact: 1,
     EffectProhibitionFact: 1,
     RestStartRequirementFact: 2,
@@ -253,11 +261,13 @@ NEW_TYPES = {
 FAMILIES = {cls.FAMILY.value: n for cls, n in NEW_TYPES.items()}
 #: The one reused family, and how many facts of it C19 adds.
 REUSED = {"damage_response": 3}
-FACTS, COMPONENTS, MOVES = 14, 11, 10
+FACTS, COMPONENTS, MOVES = 17, 14, 13
 RAGE_REC, BARB = "classes.barbarian.rage", "classes.barbarian"
 LONG, SHORT = "glossary.long_rest", "glossary.short_rest"
-ELF = "character_origins.elf"
+ELF, HUMAN, D20 = "character_origins.elf", "character_origins.human", "play.d20_tests"
 SHORT_LEN, TRANCE = (SHORT, "short_rest"), (ELF, "trance")
+RESOURCEFUL, ONLY_ONE = (HUMAN, "resourceful"), (D20, "only_one_heroic_inspiration")
+UD = ("classes.barbarian.unarmored_defense", "unarmored_defense")
 #: Already-mixed components C19 adds to, with the facts the base holds there.
 ALREADY_MIXED = {
     SHORT_LEN: [{"family": "rest_duration", "hours": 1, "rest": "short_rest"}],
@@ -288,6 +298,9 @@ BATCH_OF = {
     SHORT_INT: "checks-actions-rests",
     SHORT_LEN: "checks-actions-rests",
     TRANCE: "character-origins-feats",
+    RESOURCEFUL: "character-origins-feats",
+    ONLY_ONE: "checks-actions-rests",
+    UD: "classes",
 }
 TOUCHED_RECORDS = sorted({k[0] for k in BATCH_OF})
 MOVED = sorted(k for k in BATCH_OF if k not in ALREADY_MIXED)
@@ -325,6 +338,9 @@ SPANS: dict[tuple[tuple[str, str], str], tuple[str, ...]] = {
     (LONG_LEN, "rest_activity"): ("8db9b71a-1954-506f-bce0-45b2dd1a5128",),
     (SHORT_LEN, "rest_activity"): ("2e5bb938-b405-59b8-9697-72bcf36d6c77",),
     (TRANCE, "rest_alternative"): ("08517472-90f1-5dd9-bde1-7b75e5a808ac",),
+    (RESOURCEFUL, "heroic_inspiration_gain"): ("9c2a9217-378b-5979-ad91-48336f791a32",),
+    (ONLY_ONE, "heroic_inspiration_limit"): ("edfbbf15-35e3-5ed0-bbb4-ae7c1bc471a6",),
+    (UD, "unarmored_armor_class"): ("5af12213-0de1-53ac-8c8a-b4ac2222d198",),
 }
 #: Accepted siblings on the touched records (and C17's other Rage components,
 #: the class table and the enemy rule) that must stay byte-identical.
@@ -339,6 +355,16 @@ SIBLINGS = (
     (ELF, "keen_senses"),
     (ELF, "creature_type"),
     (ELF, "elven_lineage"),
+    (HUMAN, "creature_type"),
+    (HUMAN, "size"),
+    (HUMAN, "speed"),
+    (HUMAN, "skillful"),
+    (HUMAN, "versatile"),
+    (D20, "base_ac"),
+    (D20, "only_one_base_ac"),
+    (D20, "heroic_inspiration"),
+    (D20, "gaining_heroic_inspiration"),
+    (D20, "rerolls"),
     PROGRESSION,
     ENEMY,
 )
@@ -498,12 +524,22 @@ def sweep() -> dict[str, Any]:
             g["lines"] for g in superseded
         ]
         == [[242], [244], [248]]
-        and typed([CANDIDATE], "classes.md") == {242, 244, 248},
-        "the_trance_line_is_typed_and_names_its_prose_clause": typed(
+        and typed([CANDIDATE], "classes.md") == {242, 244, 248, 260},
+        "the_trance_line_names_its_prose_clause_and_resourceful_is_whole": typed(
             [CANDIDATE], "character-origins.md"
         )
-        == {233}
-        and 233 in listed("left_prose_bound", "character-origins.md"),
+        == {233, 303}
+        and 233 in listed("left_prose_bound", "character-origins.md")
+        and 303 not in listed("left_prose_bound", "character-origins.md"),
+        "every_unarmored_defense_line_is_typed_or_left_prose": block(
+            "classes.md", "#### Level 1: Unarmored Defense"
+        )
+        == {258, 260}
+        and 258 in listed("left_prose_bound", "classes.md"),
+        "the_only_one_line_is_the_one_typed_d20_line": typed(
+            [CANDIDATE], "playing-the-game.md"
+        )
+        == {421},
         "typed_rest_lines": sorted(t_gl),
     }
 
@@ -1140,6 +1176,25 @@ def feature_cases(rep: Any) -> dict[str, Any]:
             if type(f) is RestAlternativeFact
         ]
         == [ELF],
+        "resourceful": [gain.on_finishing.value for gain in facts_on(rep, RESOURCEFUL)],
+        "heroic_inspiration_limit": [
+            [x.at_most, x.duplicate_may_go_to.value if x.duplicate_may_go_to else None]
+            for x in facts_on(rep, ONLY_ONE)
+        ],
+        "unarmored_defense": [
+            [x.base, [m.value for m in x.adds_modifiers], x.shield_allowed]
+            for x in facts_on(rep, UD)
+        ],
+        "playability_families_each_on_their_one_component": {
+            cls.FAMILY.value: sorted(
+                "/".join(k) for k, f in new_family_facts(rep) if type(f) is cls
+            )
+            for cls in (
+                HeroicInspirationGainFact,
+                HeroicInspirationLimitFact,
+                UnarmoredArmorClassFact,
+            )
+        },
     }
 
 
@@ -1190,6 +1245,16 @@ def assert_cases(found: dict[str, Any]) -> None:
         "trancelike_meditation",
         True,
     ]
+    assert found["resourceful"] == ["long_rest"]
+    assert found["heroic_inspiration_limit"] == [
+        [1, "player_character_in_group_who_lacks_it"]
+    ]
+    assert found["unarmored_defense"] == [[10, ["dexterity", "constitution"], True]]
+    assert found["playability_families_each_on_their_one_component"] == {
+        "heroic_inspiration_gain": ["/".join(RESOURCEFUL)],
+        "heroic_inspiration_limit": ["/".join(ONLY_ONE)],
+        "unarmored_armor_class": ["/".join(UD)],
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1376,6 +1441,58 @@ MALFORMED: dict[str, tuple[Any, str]] = {
         _drop(TRANCE, _is(RestAlternativeFact)),
         "requires fact family 'rest_alternative', which the component does not "
         "carry",
+    ),
+    "resourceful_on_a_glossary_rule": (
+        _move(RESOURCEFUL, LONG_START, HeroicInspirationGainFact),
+        "heroic_inspiration_gain sits only on a species",
+    ),
+    "resourceful_on_a_class_feature": (
+        _move(RESOURCEFUL, RAGE, HeroicInspirationGainFact),
+        "heroic_inspiration_gain sits only on a species",
+    ),
+    "resourceful_dropped": (
+        _drop(RESOURCEFUL, _is(HeroicInspirationGainFact)),
+        "requires fact family 'heroic_inspiration_gain', which the component does "
+        "not carry",
+    ),
+    "limit_on_a_species": (
+        _move(ONLY_ONE, TRANCE, HeroicInspirationLimitFact),
+        "heroic_inspiration_limit sits only on a general rule",
+    ),
+    "limit_on_a_glossary_rule": (
+        _move(ONLY_ONE, LONG_START, HeroicInspirationLimitFact),
+        "heroic_inspiration_limit sits only on a general rule",
+    ),
+    "limit_of_zero": (
+        _swap(ONLY_ONE, _is(HeroicInspirationLimitFact), at_most=0),
+        "is below its least source-valid value",
+    ),
+    "limit_dropped": (
+        _drop(ONLY_ONE, _is(HeroicInspirationLimitFact)),
+        "requires fact family 'heroic_inspiration_limit', which the component does "
+        "not carry",
+    ),
+    "unarmored_defense_on_a_species": (
+        _move(UD, TRANCE, UnarmoredArmorClassFact),
+        "unarmored_armor_class sits only on a class feature",
+    ),
+    "a_second_unarmored_defense": (
+        _second(UD, UnarmoredArmorClassFact, base=11),
+        "a component has at most one",
+    ),
+    "unarmored_defense_repeats_a_modifier": (
+        lambda rep: _swap(
+            UD,
+            _is(UnarmoredArmorClassFact),
+            adds_modifiers=(_fact(UD, UnarmoredArmorClassFact)(rep).adds_modifiers[0],)
+            * 2,
+        )(rep),
+        "adds at least one modifier, each once",
+    ),
+    "unarmored_defense_dropped": (
+        _drop(UD, _is(UnarmoredArmorClassFact)),
+        "requires fact family 'unarmored_armor_class', which the component does "
+        "not carry",
     ),
 }
 
