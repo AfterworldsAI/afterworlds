@@ -471,7 +471,8 @@ def _resourceful(
     ``unknown`` whether held before (the state records nothing; both ways
     end with one, under the typed limit); ``None`` none typed; with the
     records it rests on. A species gain not
-    typed under this binding refuses by name when it would change anything.
+    typed under this binding refuses by name when it would change anything:
+    as an override when one changed the species record, as prose otherwise.
 
     ``unknown`` is the adapter's own fail-safe reading, not a play path: a
     sheet recording no ``heroic_inspiration`` is not ready (2b F12, missing
@@ -497,6 +498,9 @@ def _resourceful(
     held = state.heroic_inspiration
     if not gains:
         if _human(state) and held is not True:
+            # An override that removed the gain is reported as one; only an
+            # unmodified record without it is prose under this binding.
+            certify_template(index, _HUMAN)
             raise _untyped(
                 f"{_HUMAN}/resourceful gives the character Heroic Inspiration"
             )

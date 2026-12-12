@@ -943,6 +943,23 @@ def test_resourceful_fails_safe_on_its_authority_and_state() -> None:
     assert f"an override changed {HUMAN}" in _refused(
         RefusalKind.INCOMPATIBLE_CERTIFICATION, overridden, _long_finish()
     )
+    # An override that removed the gain is reported as an override, never as
+    # prose; already inspired, there is nothing for it to change.
+    removed = dataclasses.replace(
+        reverted_to_c18((HUMAN, "resourceful")), overridden=frozenset({HUMAN})
+    )
+    by_override = _species(_barb(index=removed), HUMAN)
+    detail = _refused(
+        RefusalKind.INCOMPATIBLE_CERTIFICATION,
+        _start(by_override, "long"),
+        _long_finish(),
+    )
+    assert f"an override changed {HUMAN}" in detail
+    _, record = _run(
+        _start(_with_state(by_override, heroic_inspiration=True), "long"),
+        _long_finish(),
+    )
+    assert "heroic_inspiration" not in json.loads(record.modifiers_json)
     # A binding without the typed gain: prose, refused by name when it
     # would change the character, nothing to refuse when already inspired.
     untyped = _species(_barb(index=reverted_to_c18((HUMAN, "resourceful"))), HUMAN)

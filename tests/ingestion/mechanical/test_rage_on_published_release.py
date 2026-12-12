@@ -1071,9 +1071,9 @@ def test_a_house_rule_on_a_rest_authority_fails_closed_before_any_write(
     rules-authority path before the Human Barbarian's sheet binds. The
     procedure's own fact refuses the rest at its start (the operation's
     certificate). With Resourceful's gain disabled, the finish fails closed
-    and is never read as no gain. As built it is refused as an untyped gain
-    (``unsupported_capability``), not labelled an override: with the fact
-    gone, nothing is left to certify. Nothing is written either way."""
+    and is never read as no gain: it is refused as the override it is
+    (``incompatible_certification`` on the Human record), not as prose.
+    Nothing is written either way."""
     found_component, fact = _fact_key(record, component, family)
     _disable(client, override_id, record, found_component, fact)
     story, sheet = _story(client, character=_human())
@@ -1096,7 +1096,8 @@ def test_a_house_rule_on_a_rest_authority_fails_closed_before_any_write(
             "finish", "rest-1.1", 8 * HOUR, rest_options="decline", rest_activity=SLEPT
         ),
     )
-    assert "unsupported_capability" in summary
-    assert f"{HUMAN}/resourceful" in summary
+    assert "incompatible_certification" in summary
+    assert f"an override changed {HUMAN}" in summary
+    assert "unsupported_capability" not in summary
     assert _state(client, sheet).state == before
     assert _state(client, sheet).state.heroic_inspiration is False

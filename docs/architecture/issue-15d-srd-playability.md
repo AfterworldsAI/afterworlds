@@ -5,21 +5,39 @@ Only the Owner closes #231.
 
 ## Evidence binding
 
-Every figure and check below is against:
+The milestone-1 figures and checks in this document's original body were
+established against the binding below. Later dated sections name their own
+successor; neither table says those figures were rechecked on a later one.
 
 | Item | Value |
 | --- | --- |
-| Base code revision | `113c2ff` (main after #230), with the C19 recording (`a0615137`, `review-15d-m1/recording-c19/`) |
+| Base code revision | `113c2ff` (main after #230), with the C11 recording (`review-15d-m1/recording-c11/`) |
 | Package / release | `1299484e-c72d-509b-bd8d-d0169ee1f8d2` / `5.2.1-corpus.8781d4e0-a3b` |
-| Accepted successor | C19, `srd-5-2-1-corpus-8781d4e0-a3b-c19.json`, SHA-256 `bac6df17…10e7` (C18 `970426d2…a80f` and every earlier successor superseded by digest) |
-| Representation schema | `5d-representation-schema-31` |
-| Projection | `4b8a3123-4f46-55f8-9692-fa6e31a940ae` (C18's `9fd11116-…` superseded) |
+| Accepted successor | C11, `srd-5-2-1-corpus-8781d4e0-a3b-c11.json`, SHA-256 `787e3068…28af` (C10 `ebaf532c…59d3` superseded by digest) |
+| Representation schema | `5d-representation-schema-24` |
+| Projection | `b6f63629-5934-50cb-b5fd-169681743dba` |
 | Override set | empty (the base binding every certificate pins) |
-| Adapter / manifest | `15b-d20-16` / `15b-manifest-12` |
+| Adapter / manifest | `15b-d20-15` / `15b-manifest-11` (Rage on the recorded C18, projection `9fd11116-…`, local) |
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
-The inventory header records the same values and the check fails when any of
-them moves, so evidence cannot silently outlive its binding.
+### Current recorded binding (C19)
+
+The committed inventory and branch head now bind the recorded C19 (`a0615137`,
+`review-15d-m1/recording-c19/`). Only what the inventory header pins, and what
+its check regenerates, is current for C19: the values below. Historical counts
+and proofs elsewhere keep the binding they were dated against.
+
+| Item | Value |
+| --- | --- |
+| Accepted successor | C19, `srd-5-2-1-corpus-8781d4e0-a3b-c19.json`, SHA-256 `bac6df17…10e7` (C18 `970426d2…a80f` superseded by digest) |
+| Representation schema | `5d-representation-schema-31` |
+| Projection | `4b8a3123-4f46-55f8-9692-fa6e31a940ae` |
+| Override set | empty (`521a6242-…`) |
+| Adapter / manifest | `15b-d20-16` / `15b-manifest-12` |
+| Records / components | 1,847 / 3,956 |
+
+The inventory header records the current values, and its check fails when any
+of them moves, so the inventory cannot silently outlive its binding.
 
 ## The source-to-play inventory
 
