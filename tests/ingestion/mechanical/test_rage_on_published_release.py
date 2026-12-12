@@ -246,16 +246,36 @@ def _expended(client: TestClient, sheet: str) -> int:
 
 
 def _rage_audits(client: TestClient, story: str) -> list[dict[str, Any]]:
-    rows = _rows(
+    """Every delivered Rage record's provenance, in Turn order. A Turn
+    resolved directly audits it in ``rpg_roll_audit``; one resumed through
+    an action-resolution sequence (C19's entry election) keeps the dice-free
+    record in the sequence's ``records_json``, whose final audit projects
+    roll events only. A Rage record is dice-free, so it is in exactly one."""
+    direct = _rows(
         client,
-        "SELECT modifiers_json FROM rpg_roll_audit WHERE story_id = :s"
-        " ORDER BY global_sequence",
+        "SELECT t.timestamp AS at, a.global_sequence AS n, a.modifiers_json AS m"
+        " FROM rpg_roll_audit a JOIN turns t ON t.turn_id = a.turn_id"
+        " WHERE a.story_id = :s",
         s=story,
     )
+    sequenced = _rows(
+        client,
+        "SELECT t.timestamp AS at, q.records_json AS records"
+        " FROM action_resolution_sequences q"
+        " JOIN turns t ON t.turn_id = q.originating_turn_id"
+        " WHERE q.story_id = :s",
+        s=story,
+    )
+    found = [(r.at, r.n, json.loads(r.m)) for r in direct]
+    found += [
+        (r.at, i, json.loads(record["modifiers_json"]))
+        for r in sequenced
+        for i, record in enumerate(json.loads(r.records))
+    ]
     return [
         p
-        for r in rows
-        if (p := json.loads(r.modifiers_json)).get("operation") == "rage"
+        for _, _, p in sorted(found, key=lambda f: (f[0], f[1]))
+        if p.get("operation") == "rage"
     ]
 
 
@@ -773,10 +793,10 @@ def test_initiative_stops_a_long_rest_and_its_rage_comes_back_before_combat_turn
     minutes rested confer a Short Rest's benefits there and then, and the
     character's first combat turn rages on that use. Giving the rest up
     first, or settling it twice, is refused. After the fight it resumes and
-    finishes after 8 + 1 hours, the Rage ended by the rest. The Human ends
-    with Heroic Inspiration: already inspired, Resourceful's duplicate is
-    lost unasked; on a legacy sheet that recorded nothing, it is held after
-    either way and audited as neither gained nor lost."""
+    finishes after 8 + 1 hours, the Rage ended by the rest. Already
+    inspired, the Human keeps one and Resourceful's duplicate is lost
+    unasked. A legacy sheet that recorded nothing fails closed before the
+    finish writes anything."""
     story, sheet = _story(client, character=_human())
     rages = _spend_every_rage(client, gm, story, sheet)
     _delivered(client, gm, story, _rest("start", rest="long"))
@@ -818,18 +838,24 @@ def test_initiative_stops_a_long_rest_and_its_rage_comes_back_before_combat_turn
     )
     _delivered(client, gm, story, _rest("resume", "rest-1.1"))
     _save(client, sheet, heroic_inspiration=held)
-    _delivered(
-        client,
-        gm,
-        story,
-        _rest(
-            "finish",
-            "rest-1.2",
-            9 * HOUR - 70 * 60,
-            rest_options="decline",
-            rest_activity=SLEPT,
-        ),
+    finish = _rest(
+        "finish",
+        "rest-1.2",
+        9 * HOUR - 70 * 60,
+        rest_options="decline",
+        rest_activity=SLEPT,
     )
+    if held is None:
+        # A legacy sheet that never recorded it is not ready for its binding:
+        # the Turn fails closed before any rest effect, so Resourceful never
+        # guesses (the rest's ``unknown`` branch is unreachable on play).
+        before = _state(client, sheet).state
+        summary = _failed(client, gm, story, finish)
+        assert "missing_state" in summary and "heroic_inspiration" in summary
+        assert _state(client, sheet).state == before
+        assert _standing(client, sheet).instance_id == rage_id
+        return
+    _delivered(client, gm, story, finish)
     after = _state(client, sheet).state
     assert _standing(client, sheet) is None and _expended(client, sheet) == 0
     assert after.heroic_inspiration is True
