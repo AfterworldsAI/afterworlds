@@ -47,6 +47,7 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageType,
     DieSize,
     DurationKind,
+    EffectExtensionMeans,
     MovementMode,
     Skill,
     TimeUnit,
@@ -97,6 +98,8 @@ __all__ = [
     "ReactionSpent",
     "RecordChoice",
     "RestAnchors",
+    "RestEpisode",
+    "RestEvent",
     "SavingThrowGrant",
     "SenseGrant",
     "SkillGrant",
@@ -167,6 +170,8 @@ VOCABULARIES: dict[str, type[StrEnum]] = {
     "gnomish_lineage": GnomishLineage,
     "giant_ancestry": GiantAncestry,
     "fiendish_legacy": FiendishLegacy,
+    #: The player's standing election on their Rage (CRD Issue 15d).
+    "effect_extension_means": EffectExtensionMeans,
 }
 
 
@@ -793,15 +798,73 @@ class BaseArmorClass(_Model):
 # ---------------------------------------------------------------------------
 
 
-class RestAnchors(_Model):
-    """When rests last finished, as fiction-time markers.
+#: What stops a rest (``rules-glossary.md``:1045-1048, :1289-1291), as
+#: schema 31's ``RestInterruptionEvent`` names them.
+RestEvent = Literal[
+    "rolling_initiative",
+    "casting_spell_other_than_cantrip",
+    "taking_damage",
+    "physical_exertion",
+]
 
-    ``None`` inside a recorded anchor means *recorded: never*. What a rest
-    restores is not a 2b operation.
+
+class RestEpisode(_Model):
+    """One rest in progress (CRD Issue 15d, #231): code-named, one at a time.
+
+    ``running``: being rested now, in a segment that began at the rest's
+    start or its latest resumption. ``interrupted``: a Long Rest stopped,
+    which may be resumed. ``rested_seconds`` is the game time rested in
+    earlier segments, each attested by the GameMaster when it ended;
+    ``interruptions`` counts them. ``stopped_by`` is an interruption the
+    application executed and recorded as it happened (Initiative rolled,
+    damage taken), awaiting the GameMaster's attestation of its time.
+
+    ``segment`` names the segment every later step must name back
+    (``<instance_id>.<n>``): the running one, or the one an interruption
+    ended, so a step proposed again after a resumption is stale.
+
+    ``rage_*`` anchor a Rage standing when the rest began or was resumed:
+    its instance, its attested time then, and the time rested before that
+    point. Each timed step moves that Rage to at least its anchored time
+    plus the time rested since.
+    """
+
+    instance_id: str = Field(min_length=1)
+    rest: Literal["short_rest", "long_rest"]
+    status: Literal["running", "interrupted"] = "running"
+    rested_seconds: int = Field(default=0, ge=0)
+    interruptions: int = Field(default=0, ge=0)
+    stopped_by: RestEvent | None = None
+    segment: str = Field(min_length=1)
+    rage_instance: str | None = Field(default=None, min_length=1)
+    rage_seconds: int = Field(default=0, ge=0)
+    rage_rested_from: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def stopped_while_running(self) -> Self:
+        if self.stopped_by is not None and self.status != "running":
+            raise ValueError("only a running rest records an unsettled interruption")
+        if self.status == "interrupted" and self.rest != "long_rest":
+            raise ValueError("an interrupted Short Rest is over, not held")
+        n = self.interruptions + (1 if self.status == "running" else 0)
+        if self.segment != f"{self.instance_id}.{n}":
+            raise ValueError(f"segment {self.segment!r} is not segment {n}")
+        return self
+
+
+class RestAnchors(_Model):
+    """When rests last finished, as fiction-time markers, and the rest in
+    progress.
+
+    ``None`` inside a recorded anchor means *recorded: never*. ``begun``
+    counts the rests ever started, so each is named once by code
+    (``rest-<n>``); a sheet from before episodes records none (0).
     """
 
     last_short_rest_marker: str | None = Field(default=None, min_length=1)
     last_long_rest_marker: str | None = Field(default=None, min_length=1)
+    begun: int = Field(default=0, ge=0)
+    episode: RestEpisode | None = None
 
 
 # ---------------------------------------------------------------------------

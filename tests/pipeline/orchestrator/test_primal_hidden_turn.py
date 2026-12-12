@@ -23,7 +23,7 @@ from afterworlds.services.dnd5e_state import coordination
 from tests.pipeline.orchestrator import test_spatial_turn as spatial_rig
 from tests.pipeline.orchestrator.test_rage_turn import _integrated, _Pass
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig
-from tests.pipeline.rpg.test_rage import RAGE, _check, _rage, c18_index
+from tests.pipeline.rpg.test_rage import RAGE, _check, _rage, c19_index
 from tests.rpg_characters import srd_character
 
 
@@ -42,7 +42,7 @@ def test_a_hidden_check_applies_the_standing_preference_on_a_delivered_turn(
     dice: str,
 ) -> None:
     state = _integrated().model_copy(update={"primal_strength_skills": opted})
-    barbarian = srd_character(state, index=c18_index())
+    barbarian = srd_character(state, index=c19_index())
     monkeypatch.setattr(spatial_rig, "srd_character", lambda: barbarian)
     adjudication = _Pass(
         session_factory,

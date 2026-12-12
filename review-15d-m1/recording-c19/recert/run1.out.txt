@@ -1,0 +1,8 @@
+RECERTIFICATION REFUSED: re-pin ['knockout_recovery', 'rest', 'stable_recovery']
+governing-components.json df8d3658ffef58087c7d1aff6ff61867707e43132145d8b2c4292720219a8786
+executable operations: 25
+governing sets moved from C18: ['knockout_recovery', 'rest', 'stable_recovery']
+fingerprints moved from C18: ['knockout_recovery', 'rest', 'stable_recovery']
+components changed from C18: ['character_origins.elf/trance', 'character_origins.human/resourceful', 'classes.barbarian.rage/damage_resistance', 'classes.barbarian.rage/no_concentration_or_spells', 'classes.barbarian.rage/rage_damage', 'classes.barbarian.unarmored_defense/unarmored_defense', 'glossary.long_rest/interruptions', 'glossary.long_rest/long_rest', 'glossary.long_rest/resuming', 'glossary.long_rest/starting', 'glossary.short_rest/interruptions', 'glossary.short_rest/short_rest', 'glossary.short_rest/starting', 'play.d20_tests/only_one_heroic_inspiration']
+record templates digest moved: ['character_origins.elf', 'character_origins.human', 'classes.barbarian.rage', 'classes.barbarian.unarmored_defense', 'glossary.long_rest', 'glossary.short_rest', 'play.d20_tests']
+pins differing from evidence: ['knockout_recovery', 'rest', 'stable_recovery']

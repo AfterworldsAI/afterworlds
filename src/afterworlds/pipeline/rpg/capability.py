@@ -93,8 +93,17 @@ __all__ = [
 #: Primal Knowledge preference. Behaviour only: the adapter version moves to
 #: 15 with C18's recording integrated, the inventory regenerated and proofs
 #: re-bound.
-MANIFEST_VERSION = "15b-manifest-11"
-ADAPTER_VERSION = "15b-d20-15"
+#: CRD Issue 15d (#231): the ``rest`` operation finishes a GameMaster-attested
+#: Short or Long Rest, giving back typed feature uses (Rage's), ending a
+#: standing Rage and, on a Long Rest, restoring Hit Points; every untyped rest
+#: benefit that would change the character refuses by name. No existing
+#: governing set or fingerprint moved; the manifest gains one operation and
+#: the adapter's behaviour changed, so both versions move. The ``rest``
+#: operation was then remade as a persistent episode (start, interrupt,
+#: resume, finish, abandon), governing also each rest's ``starting`` and the
+#: Long Rest's ``resuming``; unpublished, so the versions are kept.
+MANIFEST_VERSION = "15b-manifest-12"
+ADAPTER_VERSION = "15b-d20-16"
 
 
 class RefusalKind(StrEnum):
@@ -148,6 +157,7 @@ class Operation(StrEnum):
     READY = "ready"
     CLOSE_DOOR = "close_door"
     RAGE = "rage"
+    REST = "rest"
 
 
 class CapabilityStatus(StrEnum):
@@ -375,6 +385,22 @@ _RAGE_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.actions", "one_bonus_action"),
     ("play.combat", "rounds_and_turns"),
 )
+#: A rest's episode: starting it, its length and interruptions, resuming a
+#: Long Rest, the Long Rest's benefits and the interval between Long Rests,
+#: and the limit of one Heroic Inspiration a Long Rest's gain is held under.
+_REST_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.short_rest", "short_rest"),
+    ("glossary.short_rest", "starting"),
+    ("glossary.short_rest", "benefits"),
+    ("glossary.short_rest", "interruptions"),
+    ("glossary.long_rest", "long_rest"),
+    ("glossary.long_rest", "starting"),
+    ("glossary.long_rest", "benefits"),
+    ("glossary.long_rest", "frequency"),
+    ("glossary.long_rest", "interruptions"),
+    ("glossary.long_rest", "resuming"),
+    ("play.d20_tests", "only_one_heroic_inspiration"),
+)
 
 #: Actor-turn edges (contract G1): the turn structure they mark.
 _TURN_PROCEDURE: tuple[tuple[str, str], ...] = (
@@ -396,8 +422,16 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C18 successor (schema 30), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C17
+#: Issue 15d C19 successor (schema 31), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C18
+#: (projection ``9fd11116-…``): C19 adds seventeen facts on fourteen
+#: components (Rage's three benefits, the rest rules, Trance, Resourceful,
+#: Only One at a Time and Barbarian Unarmored Defense). The rest components
+#: are in shared governing sets, so the ``rest``, ``knockout_recovery`` and
+#: ``stable_recovery`` fingerprints moved and are re-pinned; the manifest and
+#: adapter versions this unpublished branch introduced stay
+#: (``review-15d-m1/recording-c19/recert/``). C18 was itself recertified
+#: from C17
 #: (projection ``e43087f2-…``): C18 adds only Rage's Heavy armor entry
 #: restriction on ``classes.barbarian.rage/rage`` (certified per subject by
 #: :func:`certify_template`, in no shared governing set and read by no
@@ -449,7 +483,7 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("9fd11116-626e-53dc-bd57-3c55374e5cb1"),
+    UUID("4b8a3123-4f46-55f8-9692-fa6e31a940ae"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -599,7 +633,7 @@ MANIFEST: dict[Operation, Capability] = {
             "once the rolled interval has elapsed: 1 Hit Point regained, "
             "Unconscious ended, Prone; the instance consumed"
         ),
-        fingerprint="9a74de52d3437d0207127f21872ef0efa21aa734acb20f89e2463356a2a5f43f",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="a5d3c3c9f8a6f6c4fbffea8f9f68a0502474c35d4f8eae8cf93040149f375bd0",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.KNOCKOUT_RECOVERY: Capability(
         Operation.KNOCKOUT_RECOVERY,
@@ -609,7 +643,7 @@ MANIFEST: dict[Operation, Capability] = {
             "began was completed (OD-15c-2)"
         ),
         effects="the knockout's Unconscious ends, leaving the creature Prone",
-        fingerprint="9a74de52d3437d0207127f21872ef0efa21aa734acb20f89e2463356a2a5f43f",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="a5d3c3c9f8a6f6c4fbffea8f9f68a0502474c35d4f8eae8cf93040149f375bd0",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.BEGIN_TURN: Capability(
         Operation.BEGIN_TURN,
@@ -852,31 +886,90 @@ MANIFEST: dict[Operation, Capability] = {
         inputs=(
             "the acting character, on its own turn (outside initiative, a turn "
             "the GameMaster began), entering its Rage or extending it on the "
-            "next turn at the player's direction; or the GameMaster's "
-            "attestation of the total game time since a named standing Rage "
-            "was entered (Owner ruling A, on OD-15c-2), at any time; the Rage "
-            "facts typed under the binding (entry cost and uses, duration, "
-            "early end, extension, longest duration, Strength Advantage), "
-            "refused while any is prose; the typed entry restriction (C18): "
-            "entry in worn armor of its category refused before any use is "
-            "spent, and entry refused on a binding that does not type it"
+            "next turn at the player's direction; the player's own open "
+            "election, while it stands, of whether its attacks extend it; or "
+            "the GameMaster's attestation of the total game time since a "
+            "named standing Rage was entered (Owner ruling A, on OD-15c-2), "
+            "at any time; the Rage facts typed under the binding (entry cost "
+            "and uses, duration, early end, extension, longest duration, "
+            "Strength Advantage), refused while any is prose; the typed entry "
+            "restriction (C18): entry in worn armor of its category refused "
+            "before any use is spent, and entry refused on a binding that does "
+            "not type it; Rage's combat benefits (C19: Rage Damage, Damage "
+            "Resistance, No Concentration or Spells), executed only where the "
+            "binding types all three"
         ),
         effects=(
             "entering or extending spends its Bonus Action; entering spends "
-            "the typed uses (an absolute counter write) and records the Rage "
-            "until the end of its next turn with no time elapsed; extending "
-            "moves that end one turn on. Its turn edges end it. An attestation "
-            "spends nothing, records a greater total on that Rage, changes "
-            "nothing for the same total, refuses a lower one, and at the "
-            "longest duration ends the Rage. While it stands, Strength checks "
-            "and saving throws have Advantage and Primal Knowledge's skills "
-            "may be checked with Strength at the player's choice. No die "
-            "rolled. Not executed (refused before any effect): Rage Damage, "
-            "Damage Resistance, attacks by or against the character, a save "
-            "whose failure imposes a condition, spells, the attack and "
-            "saving-throw extension means, and rest recovery of its uses"
+            "the typed uses (an absolute counter write), asks the player once, "
+            "openly, whether its attacks extend it (where the binding types an "
+            "attack means), and records the Rage until the end of its next "
+            "turn with no time elapsed; extending moves that end one turn on; "
+            "an election changes only that standing choice. Its turn edges "
+            "end it. An attestation spends nothing, records a greater total on "
+            "that Rage, changes nothing for the same total, refuses a lower "
+            "one, and at the longest duration ends the Rage. While it stands, "
+            "Strength checks and saving throws have Advantage and Primal "
+            "Knowledge's skills may be checked with Strength at the player's "
+            "choice; with the combat benefits typed, a weapon attack using the "
+            "typed ability adds the Rage Damage of the Barbarian level (flat: "
+            "not doubled on a Critical Hit, not added to Graze), damage of a "
+            "typed type is Resisted (never past one halving), an attack roll "
+            "against an enemy on a later turn of its own extends it as the "
+            "player elected, and damage leaving a condition its typed early "
+            "end names ends it in the same mutation. This operation rolls no "
+            "die. Not executed (refused before any effect): on a binding not "
+            "typing all three benefits, attacks by or against the raging "
+            "character and damage to it; a save or hit effect imposing a "
+            "condition that ends the Rage; Persistent Rage; damage to a "
+            "raging holder of Relentless Rage; entry or extension while "
+            "concentrating; Rage Damage on an Unarmed Strike (no such attack "
+            "runs); spells (no cast operation). Rest recovery of its uses: "
+            "``rest``"
         ),
         fingerprint="6326ccfedc30dd99e280674ad2e3b4846380eff807134cbe005872e6ed078570",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.REST: Capability(
+        Operation.REST,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the GameMaster's steps of the acting character's one code-named "
+            "rest, each naming its code-named current segment, outside combat "
+            "and any turn (an interruption the application recorded is settled "
+            "anywhere): start (a Long Rest: the game "
+            "time since the last one ended, naming it), interrupt (the time "
+            "rested in the running segment before it, and what stopped it when "
+            "the application did not record it, with an exertion's own length), "
+            "resume, finish (the time rested in the running segment, and the "
+            "sleep and light activity, a typed trance, or a Short Rest's "
+            "activity), abandon; the player's decisions on Hit Point Dice and on "
+            "the rest's optional changes"
+        ),
+        effects=(
+            "the rest's episode, recorded once per step; the rest's time on a "
+            "standing Rage anchored to it, ending it at the typed longest "
+            "duration, with or without benefits; Initiative rolled and "
+            "damage taken stop a running rest as they happen; exertion stops a "
+            "Long Rest only for its typed hours. Benefits, on a finish after the "
+            "typed length or the species' typed alternative (plus the typed "
+            "hours per interruption) within the typed activity bounds, or a "
+            "Long Rest interruption after a fresh typed hour: a standing Rage "
+            "ends; typed feature-use regains come back; a "
+            "Long Rest restores all lost Hit Points and gives the species' typed "
+            "Heroic Inspiration (a duplicate already held is lost, the story "
+            "having one player character). No die rolled. Refused "
+            "before any effect: a binding without the typed rest rules, a start "
+            "below the typed Hit Points, Unconscious, another active effect, "
+            "each untyped benefit that would change the character (Hit Point "
+            "Dice spent or spending, reduced maximum or ability score, "
+            "Exhaustion, temporary Hit Points, spell slots this rest returns, "
+            "untyped use recovery, an untyped Resourceful gain, Tireless), an "
+            "optional change taken (Weapon Mastery, prepared spells, the High "
+            "Elf cantrip and the others named), a Rage "
+            "not anchored to the rest, and abandoning a rest with an "
+            "interruption unsettled"
+        ),
+        fingerprint="8b02095b75a4ea5b5fd21690a6a46e23e508a8d6e2d82a4548bcf24655f17bc4",  # noqa: E501  # pragma: allowlist secret
     ),
 }
 
@@ -890,7 +983,9 @@ EXCLUSIONS: tuple[str, ...] = (
     "legendary actions and other usage kinds (legendary uses, form-only, "
     "required entries)",
     "general spell and feature execution",
-    "general healing, rests and resurrection",
+    # CRD Issue 15d: ``rest`` executes the typed rest benefits and refuses
+    # each untyped one that would change the character.
+    "general healing, untyped rest benefits and resurrection",
     # Issue #211 M2 (ADR-015b 15b-48) records the Initiative order, whose
     # turn is next and movement spent. CRD Issue 15d executes an ordinary
     # arrival joining at the start of a round (join_encounter).
@@ -1004,6 +1099,7 @@ def _governing(
         Operation.READY: (*_READY_PROCEDURE, *_ECONOMY_PROCEDURE),
         Operation.CLOSE_DOOR: (*_READY_PROCEDURE, *_DOOR_PROCEDURE),
         Operation.RAGE: _RAGE_PROCEDURE,
+        Operation.REST: _REST_PROCEDURE,
     }.get(operation, ())
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):

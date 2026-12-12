@@ -1,0 +1,539 @@
+{
+ "added_to_already_mixed": "glossary.short_rest/short_rest",
+ "claimed_spans": {
+  "character_origins.elf/trance:rest_alternative": [
+   "08517472-90f1-5dd9-bde1-7b75e5a808ac"
+  ],
+  "character_origins.human/resourceful:heroic_inspiration_gain": [
+   "9c2a9217-378b-5979-ad91-48336f791a32"
+  ],
+  "classes.barbarian.rage/damage_resistance:damage_response": [
+   "a543fb88-ad7b-535c-b24c-dbdb660b6ea5"
+  ],
+  "classes.barbarian.rage/no_concentration_or_spells:effect_prohibition": [
+   "575fb6d0-b2d4-568c-9284-016bc4e982e4"
+  ],
+  "classes.barbarian.rage/rage_damage:attack_damage_bonus": [
+   "a3cd5985-90bf-5db6-b8ac-55c3f6cb45c3",
+   "e1bc9d0c-393b-5c2a-a5ba-f916abbcdd22"
+  ],
+  "classes.barbarian.unarmored_defense/unarmored_defense:unarmored_armor_class": [
+   "5af12213-0de1-53ac-8c8a-b4ac2222d198"
+  ],
+  "glossary.long_rest/interruptions:rest_interruption": [
+   "5ae70fd9-00e5-5ce4-a849-b6bd1a21d179",
+   "613357a5-c6d5-563e-894f-7d58b9c78b4e",
+   "8a6b5ae1-8ee3-58bd-b86c-f9483734d7f0"
+  ],
+  "glossary.long_rest/long_rest:rest_activity": [
+   "8db9b71a-1954-506f-bce0-45b2dd1a5128"
+  ],
+  "glossary.long_rest/long_rest:rest_minimum_duration": [
+   "8db9b71a-1954-506f-bce0-45b2dd1a5128"
+  ],
+  "glossary.long_rest/resuming:rest_resumption": [
+   "9b12b098-ecc6-5a63-aa91-ed4274f140ec"
+  ],
+  "glossary.long_rest/starting:rest_start_requirement": [
+   "518151c6-1ff0-55ae-aac5-c42ca3487c70"
+  ],
+  "glossary.short_rest/interruptions:rest_interruption": [
+   "098d637e-1a37-579d-87ee-4e74776160ba",
+   "8f3d6963-d279-5930-b539-800453c5a064",
+   "c26c2a75-6d0c-5ed0-9189-f151bb949dde"
+  ],
+  "glossary.short_rest/short_rest:rest_activity": [
+   "2e5bb938-b405-59b8-9697-72bcf36d6c77"
+  ],
+  "glossary.short_rest/starting:rest_start_requirement": [
+   "b0e8f4c1-e596-5b31-8ead-e421bd0d6dc5"
+  ],
+  "play.d20_tests/only_one_heroic_inspiration:heroic_inspiration_limit": [
+   "edfbbf15-35e3-5ed0-bbb4-ae7c1bc471a6"
+  ]
+ },
+ "claims_added": 22,
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "character_origins.elf/trance",
+  "character_origins.human/resourceful",
+  "classes.barbarian.rage/damage_resistance",
+  "classes.barbarian.rage/no_concentration_or_spells",
+  "classes.barbarian.rage/rage_damage",
+  "classes.barbarian.unarmored_defense/unarmored_defense",
+  "glossary.long_rest/interruptions",
+  "glossary.long_rest/long_rest",
+  "glossary.long_rest/resuming",
+  "glossary.long_rest/starting",
+  "glossary.short_rest/interruptions",
+  "glossary.short_rest/short_rest",
+  "glossary.short_rest/starting",
+  "play.d20_tests/only_one_heroic_inspiration"
+ ],
+ "enemy_and_class_table_unchanged": true,
+ "every_other_fact_unchanged": true,
+ "expected_rules_added": 15,
+ "facts_added_equal_the_printed_clauses": {
+  "character_origins.elf/trance": [
+   {
+    "family": "rest_alternative",
+    "finish_in_hours": 4,
+    "rest": "long_rest",
+    "retains_consciousness": true,
+    "spent_in": "trancelike_meditation"
+   }
+  ],
+  "character_origins.human/resourceful": [
+   {
+    "family": "heroic_inspiration_gain",
+    "on_finishing": "long_rest"
+   }
+  ],
+  "classes.barbarian.rage/damage_resistance": [
+   {
+    "damage_type": "bludgeoning",
+    "except_types": [],
+    "family": "damage_response",
+    "response": "resistance",
+    "scope": "specific"
+   },
+   {
+    "damage_type": "piercing",
+    "except_types": [],
+    "family": "damage_response",
+    "response": "resistance",
+    "scope": "specific"
+   },
+   {
+    "damage_type": "slashing",
+    "except_types": [],
+    "family": "damage_response",
+    "response": "resistance",
+    "scope": "specific"
+   }
+  ],
+  "classes.barbarian.rage/no_concentration_or_spells": [
+   {
+    "cannot": [
+     "maintain_concentration",
+     "cast_spells"
+    ],
+    "family": "effect_prohibition"
+   }
+  ],
+  "classes.barbarian.rage/rage_damage": [
+   {
+    "ability": "strength",
+    "bonus_by_level": [
+     {
+      "bonus": 2,
+      "level": 1
+     },
+     {
+      "bonus": 2,
+      "level": 2
+     },
+     {
+      "bonus": 2,
+      "level": 3
+     },
+     {
+      "bonus": 2,
+      "level": 4
+     },
+     {
+      "bonus": 2,
+      "level": 5
+     },
+     {
+      "bonus": 2,
+      "level": 6
+     },
+     {
+      "bonus": 2,
+      "level": 7
+     },
+     {
+      "bonus": 2,
+      "level": 8
+     },
+     {
+      "bonus": 3,
+      "level": 9
+     },
+     {
+      "bonus": 3,
+      "level": 10
+     },
+     {
+      "bonus": 3,
+      "level": 11
+     },
+     {
+      "bonus": 3,
+      "level": 12
+     },
+     {
+      "bonus": 3,
+      "level": 13
+     },
+     {
+      "bonus": 3,
+      "level": 14
+     },
+     {
+      "bonus": 3,
+      "level": 15
+     },
+     {
+      "bonus": 4,
+      "level": 16
+     },
+     {
+      "bonus": 4,
+      "level": 17
+     },
+     {
+      "bonus": 4,
+      "level": 18
+     },
+     {
+      "bonus": 4,
+      "level": 19
+     },
+     {
+      "bonus": 4,
+      "level": 20
+     }
+    ],
+    "family": "attack_damage_bonus",
+    "made_with": [
+     "weapon",
+     "unarmed_strike"
+    ]
+   }
+  ],
+  "classes.barbarian.unarmored_defense/unarmored_defense": [
+   {
+    "adds_modifiers": [
+     "dexterity",
+     "constitution"
+    ],
+    "base": 10,
+    "family": "unarmored_armor_class",
+    "shield_allowed": true
+   }
+  ],
+  "glossary.long_rest/interruptions": [
+   {
+    "benefits_of": "short_rest",
+    "family": "rest_interruption",
+    "if_rested_at_least_hours": 1,
+    "rest": "long_rest",
+    "stopped_by": [
+     {
+      "event": "rolling_initiative",
+      "hours": null
+     },
+     {
+      "event": "casting_spell_other_than_cantrip",
+      "hours": null
+     },
+     {
+      "event": "taking_damage",
+      "hours": null
+     },
+     {
+      "event": "physical_exertion",
+      "hours": 1
+     }
+    ]
+   }
+  ],
+  "glossary.long_rest/long_rest": [
+   {
+    "at_least_hours": 8,
+    "family": "rest_minimum_duration",
+    "rest": "long_rest"
+   },
+   {
+    "family": "rest_activity",
+    "light_activity_at_most_hours": 2,
+    "nothing_more_strenuous_than": null,
+    "rest": "long_rest",
+    "sleep_at_least_hours": 6
+   }
+  ],
+  "glossary.long_rest/resuming": [
+   {
+    "added_hours_per_interruption": 1,
+    "family": "rest_resumption",
+    "rest": "long_rest"
+   }
+  ],
+  "glossary.long_rest/starting": [
+   {
+    "family": "rest_start_requirement",
+    "minimum_hit_points": 1,
+    "rest": "long_rest"
+   }
+  ],
+  "glossary.short_rest/interruptions": [
+   {
+    "benefits_of": null,
+    "family": "rest_interruption",
+    "if_rested_at_least_hours": null,
+    "rest": "short_rest",
+    "stopped_by": [
+     {
+      "event": "rolling_initiative",
+      "hours": null
+     },
+     {
+      "event": "casting_spell_other_than_cantrip",
+      "hours": null
+     },
+     {
+      "event": "taking_damage",
+      "hours": null
+     }
+    ]
+   }
+  ],
+  "glossary.short_rest/short_rest": [
+   {
+    "family": "rest_activity",
+    "light_activity_at_most_hours": null,
+    "nothing_more_strenuous_than": "light_activity",
+    "rest": "short_rest",
+    "sleep_at_least_hours": null
+   }
+  ],
+  "glossary.short_rest/starting": [
+   {
+    "family": "rest_start_requirement",
+    "minimum_hit_points": 1,
+    "rest": "short_rest"
+   }
+  ],
+  "play.d20_tests/only_one_heroic_inspiration": [
+   {
+    "at_most": 1,
+    "duplicate_may_go_to": "player_character_in_group_who_lacks_it",
+    "family": "heroic_inspiration_limit"
+   }
+  ]
+ },
+ "handling_changes": {
+  "character_origins.elf/trance": [
+   "prose_bound",
+   "mixed"
+  ],
+  "character_origins.human/resourceful": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.barbarian.rage/damage_resistance": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.barbarian.rage/no_concentration_or_spells": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.barbarian.rage/rage_damage": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.barbarian.unarmored_defense/unarmored_defense": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.long_rest/interruptions": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.long_rest/long_rest": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.long_rest/resuming": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.long_rest/starting": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.short_rest/interruptions": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.short_rest/starting": [
+   "prose_bound",
+   "mixed"
+  ],
+  "play.d20_tests/only_one_heroic_inspiration": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-30-to-31",
+ "obligations_changed": [
+  "character_origins.elf",
+  "character_origins.human",
+  "classes.barbarian.rage",
+  "classes.barbarian.unarmored_defense",
+  "glossary.long_rest",
+  "glossary.short_rest",
+  "play.d20_tests"
+ ],
+ "other_batches_identical_in_order": 21,
+ "preview_sha256": "d8415e0e4d78a98b307ae07fb0462eee8a19c0de437380f95371d84d44bf57a1",
+ "provenance_before_after": [
+  52388,
+  52410
+ ],
+ "provenance_removed": 0,
+ "recorded_c18_sha256": "970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f",
+ "result": "all checks passed",
+ "review_units_changed": [
+  "character-origins-feats/elf",
+  "character-origins-feats/human",
+  "checks-actions-rests/d20_tests",
+  "checks-actions-rests/long_rest",
+  "checks-actions-rests/short_rest",
+  "classes/barbarian"
+ ],
+ "schema": [
+  {
+   "hash": "520db38e578c947e20810fd2cd1d7f0d35aa27d2dd9c7a77c549f6c6291d5f78",
+   "version": "5d-representation-schema-30"
+  },
+  {
+   "hash": "a7a29f4e1f8e55453fd4cf2cc365adcfb5d027ffe39f6a392754f5443e33234c",
+   "version": "5d-representation-schema-31"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "character-origins-feats",
+  "checks-actions-rests",
+  "classes"
+ ],
+ "sources_sha256": {
+  "character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
+  "classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",
+  "rules-glossary.md": "3fa8904be1e84bfafda24bf673c5e30ad899bd4135809a4c4dfd1d738f0d5ead"
+ },
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "batches.checks-actions-rests": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 172
+  },
+  "records.checks-actions-rests": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 125
+  },
+  "records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1028
+  },
+  "review_unit_records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 33
+  },
+  "review_unit_records.checks-actions-rests": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 7
+  },
+  "review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 36
+  },
+  "schema_anchors.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
+  "schema_anchors.checks-actions-rests": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
+  "schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ }
+}

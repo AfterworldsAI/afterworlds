@@ -8,9 +8,10 @@ use and the Bonus Action. Then one Rage instance spans exploration, combat
 and exploration again under the GameMaster's elapsed-time attestations
 (Owner ruling A), each Turn reloading the sheet from the store.
 
-Every Turn reads the recorded, selected C18 (``test_rage.c18_index``,
-``real_index``, projection ``9fd11116-…``). Characters bound to the
-superseded C17 (which predates C18) and C16 are refused entry: the controls.
+Every Turn reads the recorded, selected C19 (``test_rage.c19_index``,
+``real_index``, the certified projection). Characters bound to the
+superseded C18, C17 (which predates C18) and C16, each loaded from its pinned
+committed file, are refused entry: the controls.
 
 In the first spanning test encounter start and end are seeded coordination
 events; in the second they are the GameMaster's own
@@ -40,7 +41,7 @@ from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg import advancement, rage, sheet_legality
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
-from afterworlds.services.dnd5e_state import coordination
+from afterworlds.services.dnd5e_state import coordination, validation
 from afterworlds.services.dnd5e_state import store as state_store
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 from tests.pipeline.orchestrator import test_spatial_turn as spatial_rig
@@ -54,6 +55,7 @@ from tests.pipeline.rpg.test_rage import (
     c16_index,
     c17_index,
     c18_index,
+    c19_index,
 )
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 from tests.rpg_characters import srd_character
@@ -71,8 +73,9 @@ class _Pass:
         #: Creatures by id, read as the service's subject reader would.
         self.creatures: dict[str, Any] = {}
 
-    def is_adjudicable(self, sheet: object) -> bool:
-        return True
+    def is_adjudicable(self, sheet: Any) -> bool:
+        """As production's pass: the adapter reads the sheet's readiness."""
+        return D20RulesSystemAdapter().is_adjudicable(sheet)
 
     def _coordination(self, story_id: Any) -> Any:
         with self._factory() as s:
@@ -130,7 +133,7 @@ def test_rage_and_a_strength_option_check_on_a_delivered_turn(
         (3, "classes.barbarian.path_of_the_berserker")
     ]
     [before] = [c for c in state.usage_counters or () if c.entitlement_key == "rages"]
-    barbarian = srd_character(state, index=c18_index())
+    barbarian = srd_character(state, index=c19_index())
     monkeypatch.setattr(spatial_rig, "srd_character", lambda: barbarian)
     adjudication = _Pass(
         session_factory,
@@ -223,7 +226,7 @@ class _Spanning:
         monkeypatch: pytest.MonkeyPatch,
         index: Any = None,
     ) -> None:
-        index = index or c18_index()
+        index = index or c19_index()
         barbarian = srd_character(_integrated(), index=index)
         monkeypatch.setattr(spatial_rig, "srd_character", lambda: barbarian)
         self.factory = session_factory
@@ -238,7 +241,12 @@ class _Spanning:
             with session_factory() as s:
                 stored = state_store.get_character(s, self.rig.sheet.sheet_id)
             assert stored is not None
-            return session_state, TurnCharacter(stored, (), (), index)
+            # Readiness as ``load_turn_character`` computes it, so the
+            # orchestrator's readiness gate sees what production sees.
+            ready = validation.validate_character(
+                index, stored.state
+            ) + validation.character_readiness(index, stored.state)
+            return session_state, TurnCharacter(stored, ready, (), index)
 
         self.rig.orch._rpg_session_sheet_resolver = reload
 
@@ -428,7 +436,7 @@ _END_ENCOUNTER = {
 def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On the recorded C18, the GameMaster's own ``start_encounter``
+    """On the recorded C19, the GameMaster's own ``start_encounter``
     (Initiative rolled through the pass on the rig's seeded dice service, for
     the raging character and an in-memory goblin) and ``end_encounter``
     proposals, on delivered Turns, cross one standing Rage: its instance,
@@ -515,15 +523,19 @@ def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
         pytest.param(
             c17_index, "begin_turn is certified for release", id="superseded-c17"
         ),
+        pytest.param(
+            c18_index, "begin_turn is certified for release", id="superseded-c18"
+        ),
     ],
 )
-def test_a_story_bound_before_c18_cannot_enter_rage(
+def test_a_story_on_a_superseded_release_cannot_enter_rage(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch, index: Any, detail: str
 ) -> None:
     """Negative controls: the same delivered path with the character bound to
-    C16 (which types none of Rage) or to the superseded C17 (which types no
-    entry restriction) fails the whole Turn on certification; no Rage, use,
-    Bonus Action or turn edge is applied."""
+    C16 (which types none of Rage), to the superseded C17 (which types no
+    entry restriction) or to the superseded C18 (which types no Rage
+    benefit) fails the whole Turn on certification; no Rage, use, Bonus
+    Action or turn edge is applied."""
     story = _Spanning(session_factory, monkeypatch, index=index())
     before = story.expended()
     try:
@@ -534,5 +546,355 @@ def test_a_story_bound_before_c18_cannot_enter_rage(
         with story.factory() as s:
             document = coordination.read(s, story.rig.story_id).document
         assert document.active is None and document.uses == ()
+    finally:
+        story.rig.orch.close()
+
+
+# ---------------------------------------------------------------------------
+# Rests give Rage's uses back (CRD Issue 15d)
+# ---------------------------------------------------------------------------
+
+
+def _rest(
+    step: str, instance: str | None = None, seconds: int | None = None, **kw: Any
+) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "check_label": "Rest",
+        "subsystem_tag": "rest",
+        "visibility": "shown",
+        "operation": "rest",
+        "rest_step": step,
+        **kw,
+    }
+    if instance is not None:
+        out["attestation"] = {"instance_id": instance}
+        if seconds is not None:
+            out["attestation"]["elapsed_seconds"] = seconds
+    return out
+
+
+HOUR = 3600
+_SLEPT = {"sleep_seconds": 6 * HOUR, "light_activity_seconds": 2 * HOUR}
+
+
+def _rest_story(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> _Spanning:
+    """A story on the selected C19, whose rest rules it reads as recorded.
+    The rig summarises after ten delivered Turns, so each story stays under
+    that."""
+    return _Spanning(session_factory, monkeypatch)
+
+
+def _store(story: _Spanning, **update: Any) -> None:
+    """Change the stored sheet directly, as a prior session left it."""
+    with story.factory() as s:
+        stored = state_store.get_character(s, story.rig.sheet.sheet_id)
+        assert stored is not None
+        state_store.save_state(
+            s,
+            "character",
+            story.rig.sheet.sheet_id,
+            stored.state.model_copy(update=update),
+            expected_revision=stored.revision,
+            expected_binding=stored.binding,
+            now="t",
+        )
+        s.commit()
+
+
+def test_a_rest_episode_spans_delivered_turns_and_gives_rages_back(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Delivered Turns, the sheet reloaded each Turn, on the selected C19
+    with its recorded rest rules. A raging character with every
+    Rage spent (as the store has it) starts a Long Rest outside any turn.
+    The GameMaster's own ``start_encounter`` rolls Initiative, which code
+    records as stopping it. On the character's first combat turn the
+    GameMaster settles that interruption: 70 minutes rested confer a Short
+    Rest's benefits there and then (the old Rage ends, one use back), and the
+    character rages on that use in the same Turn. After combat the rest is
+    resumed, and the new Rage is anchored to it. The Long Rest finishes only
+    after 8 + 1 hours with the typed sleep and light activity: every use and
+    Hit Point back, the new Rage ended by the rest's time, and the already
+    inspired Human's new Heroic Inspiration lost unasked. Every replay fails
+    closed."""
+    story = _rest_story(session_factory, monkeypatch)
+    me = story.me
+    goblin = _creature("monsters.goblins.goblin_warrior")
+    foe = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+    story.adjudication.creatures[str(goblin.subject_id)] = goblin
+
+    def episode() -> Any:
+        return story.stored().rest_anchors.episode
+
+    try:
+        story.turn(_edge("begin_turn", me), _json(_rage()), _edge("end_turn", me))
+        old_rage = story.rage().instance_id
+        [rages] = [
+            c for c in story.stored().usage_counters if c.entitlement_key == "rages"
+        ]
+        hp = story.stored().hit_points
+        _store(
+            story,
+            hit_points=hp.model_copy(update={"current": 3}),
+            usage_counters=tuple(
+                (
+                    c.model_copy(update={"expended": rages.maximum})
+                    if c.entitlement_key == "rages"
+                    else c
+                )
+                for c in story.stored().usage_counters
+            ),
+        )
+        # A turn in progress: no rest starts.
+        story.coordinate(("begin", me))
+        assert "outside any turn" in story.refused(_rest("start", rest="long"))
+        story.coordinate(("end", me))
+        story.turn(_rest("start", rest="long"))
+        assert (episode().segment, episode().rage_instance) == ("rest-1.1", old_rage)
+
+        # Combat: Initiative, rolled by the application, stops the rest.
+        story.turn(_start_encounter(me, foe))
+        assert episode().stopped_by == "rolling_initiative"
+        order = [e.subject for e in story.encounter().order]
+        settle = _rest("interrupt", "rest-1.1", 4200, hit_point_dice="decline")
+        assert "as the application recorded it" in story.refused(
+            _rest(
+                "interrupt",
+                "rest-1.1",
+                4200,
+                rest_interruption="casting_spell_other_than_cantrip",
+                hit_point_dice="decline",
+            )
+        )
+        # Nor can giving the rest up drop what it earned.
+        assert "outside combat" in story.refused(_rest("abandon", "rest-1.1"))
+        goblins_turn = (_edge("begin_turn", foe), _edge("end_turn", foe))
+        # The character's first turn: settle, then rage on the use regained.
+        adj = story.turn(
+            *(goblins_turn if order[0] == foe else ()),
+            _edge("begin_turn", me),
+            settle,
+            _json(_rage()),
+            _edge("end_turn", me),
+        )
+        records = [
+            json.loads(r.modifiers_json)
+            for r in adj.proposals
+            if json.loads(r.modifiers_json).get("operation") == "rest"
+        ]
+        [settled] = records
+        assert (settled["event"], settled["recorded_by"], settled["credited"]) == (
+            "rolling_initiative",
+            "application",
+            True,
+        )
+        assert settled["rage_ended"] == old_rage
+        new_rage = story.rage().instance_id
+        assert new_rage != old_rage and story.expended() == rages.maximum
+        # Replayed in combat: nothing is pending to settle there any more.
+        assert "outside combat" in story.refused(settle)
+        story.turn(*(goblins_turn if order[0] == me else ()), _END_ENCOUNTER)
+
+        story.turn(_rest("resume", "rest-1.1"))
+        assert (episode().segment, episode().rage_instance) == ("rest-1.2", new_rage)
+        assert "not the segment" in story.refused(settle)  # 4 -> 3, never -> 2
+        assert "not the segment" in story.refused(_rest("resume", "rest-1.1"))
+        assert story.expended() == rages.maximum
+        last = 9 * HOUR - 4200
+        assert "needs 32400 seconds rested" in story.refused(
+            _rest(
+                "finish",
+                "rest-1.2",
+                last - 1,
+                rest_options="decline",
+                rest_activity=_SLEPT,
+            )
+        )
+        done = _rest(
+            "finish", "rest-1.2", last, rest_options="decline", rest_activity=_SLEPT
+        )
+        # A Human already inspired: Resourceful's new Heroic Inspiration is a
+        # duplicate, lost in the one-character group; nothing is asked.
+        assert story.stored().species.record_key == "character_origins.human"
+        _store(story, heroic_inspiration=True)
+        (record,) = story.turn(done).proposals
+        provenance = json.loads(record.modifiers_json)
+        assert provenance["rage_ended"] == new_rage
+        assert provenance["heroic_inspiration"]["duplicate_lost"] is True
+        assert not any("resourceful" in d for d in provenance["options_declined"])
+        assert story.stored().heroic_inspiration is True
+        assert story.rage() is None and story.expended() == 0
+        assert story.stored().hit_points.current == hp.maximum
+        anchors = story.stored().rest_anchors
+        assert (anchors.episode, anchors.last_long_rest_marker) == (None, "rest-1")
+        assert "no rest in progress" in story.refused(done)
+    finally:
+        story.rig.orch.close()
+
+
+def test_a_long_rest_stopped_at_70_then_10_minutes_credits_once_and_inspires(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Owner's case on delivered Turns, the sheet reloaded each Turn, on
+    the C19 candidate's rules: a Long Rest stopped after 70 minutes confers a
+    Short Rest's benefits (one Rage back); resumed and stopped again after 10,
+    the fresh segment confers nothing more. It then finishes only after
+    8 + 2 hours rested, and the uninspired Human gains Heroic Inspiration in
+    the finishing record."""
+    story = _rest_story(session_factory, monkeypatch)
+    spell = {"rest_interruption": "casting_spell_other_than_cantrip"}
+    try:
+        [rages] = [
+            c for c in story.stored().usage_counters if c.entitlement_key == "rages"
+        ]
+        hp = story.stored().hit_points
+        _store(
+            story,
+            heroic_inspiration=False,
+            hit_points=hp.model_copy(update={"current": 3}),
+            usage_counters=tuple(
+                (
+                    c.model_copy(update={"expended": rages.maximum})
+                    if c.entitlement_key == "rages"
+                    else c
+                )
+                for c in story.stored().usage_counters
+            ),
+        )
+        assert story.stored().species.record_key == "character_origins.human"
+        story.turn(_rest("start", rest="long"))
+        story.turn(
+            _rest("interrupt", "rest-1.1", 70 * 60, hit_point_dice="decline", **spell)
+        )
+        assert story.expended() == rages.maximum - 1
+        story.turn(_rest("resume", "rest-1.1"))
+        (late,) = story.turn(_rest("interrupt", "rest-1.2", 10 * 60, **spell)).proposals
+        assert json.loads(late.modifiers_json)["credited"] is False
+        assert story.expended() == rages.maximum - 1
+        story.turn(_rest("resume", "rest-1.2"))
+        last = 10 * HOUR - 80 * 60
+
+        def finish(seconds: int) -> dict[str, Any]:
+            return _rest(
+                "finish",
+                "rest-1.3",
+                seconds,
+                rest_options="decline",
+                rest_activity=_SLEPT,
+            )
+
+        assert "needs 36000 seconds rested" in story.refused(finish(last - 1))
+        assert story.stored().heroic_inspiration is False
+        (record,) = story.turn(finish(last)).proposals
+        provenance = json.loads(record.modifiers_json)
+        assert provenance["heroic_inspiration"]["duplicate_lost"] is False
+        stored = story.stored()
+        assert stored.heroic_inspiration is True
+        assert story.expended() == 0 and stored.hit_points.current == hp.maximum
+        assert stored.rest_anchors.last_long_rest_marker == "rest-1"
+        assert "no rest in progress" in story.refused(finish(last))
+        assert story.stored() == stored
+    finally:
+        story.rig.orch.close()
+
+
+def test_a_short_rest_on_delivered_turns_ends_a_rage_and_gives_its_use_back(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On the selected C19: a Short Rest started and finished on delivered
+    Turns, kept to light activity, ends the standing Rage and gives one use
+    back; its replay fails closed."""
+    story = _rest_story(session_factory, monkeypatch)
+    me = story.me
+    before = story.expended()
+    try:
+        story.turn(_edge("begin_turn", me), _json(_rage()), _edge("end_turn", me))
+        assert story.rage() is not None and story.expended() == before + 1
+        story.turn(_rest("start", rest="short"))
+        short = _rest(
+            "finish",
+            "rest-1.1",
+            HOUR,
+            hit_point_dice="decline",
+            rest_activity={"beyond_light_activity": False},
+        )
+        story.turn(short)
+        assert story.rage() is None and story.expended() == before
+        assert story.stored().rest_anchors.last_short_rest_marker == "rest-1"
+        assert "no rest in progress" in story.refused(short)
+        assert story.expended() == before
+        # One Turn may start a rest and finish it: each step reads the state
+        # the one before it leaves, and its checks are the same.
+        both = (
+            _rest("start", rest="short"),
+            _rest(
+                "finish",
+                "rest-2.1",
+                HOUR,
+                hit_point_dice="decline",
+                rest_activity={"beyond_light_activity": False},
+            ),
+        )
+        story.turn(*both)
+        anchors = story.stored().rest_anchors
+        assert (anchors.episode, anchors.last_short_rest_marker) == (None, "rest-2")
+        # No finish follows Initiative in its own Turn (combat stands, or the
+        # encounter's next event waits for a later Turn), so the interruption
+        # it records is always settled later. A refused Turn applies nothing.
+        goblin = _creature("monsters.goblins.goblin_warrior")
+        foe = SubjectReference(kind="creature", subject_id=goblin.subject_id)
+        story.adjudication.creatures[str(goblin.subject_id)] = goblin
+        finish = {
+            **both[1],
+            "attestation": {"instance_id": "rest-3.1", "elapsed_seconds": HOUR},
+        }
+        for after, why in (
+            ((_END_ENCOUNTER, finish), "comes in a later Turn"),
+            ((finish,), "outside combat"),
+        ):
+            assert why in story.refused(
+                _rest("start", rest="short"), _start_encounter(me, foe), *after
+            )
+        assert story.stored().rest_anchors.episode is None
+        assert story.stored().rest_anchors.last_short_rest_marker == "rest-2"
+    finally:
+        story.rig.orch.close()
+
+
+def test_a_sheet_recording_no_heroic_inspiration_is_not_ready_for_any_turn(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """2b F12 (missing differs from False) and its readiness gate; ADR-015c
+    admits only a ready sheet to play. An in-play Human whose sheet records
+    no ``heroic_inspiration`` (stored out of band: no supported path writes
+    it) fails every Turn typed, naming it, before any proposal runs: a Long
+    Rest's start, a Turn with no mechanics, and a finish mid-episode.
+    Resourceful's convergence at a finish is no waiver: nothing is written
+    and the standing episode is kept."""
+    story = _rest_story(session_factory, monkeypatch)
+    not_ready = "[missing_state] rpg character state is not ready"
+    try:
+        assert story.stored().species.record_key == "character_origins.human"
+        _store(story, heroic_inspiration=None)
+        before = story.stored()
+        for proposals in ((_rest("start", rest="long"),), ()):
+            summary = story.refused(*proposals)
+            assert not_ready in summary and "heroic_inspiration" in summary
+            assert story.stored() == before
+        _store(story, heroic_inspiration=False)
+        story.turn(_rest("start", rest="long"))
+        _store(story, heroic_inspiration=None)
+        resting = story.stored()
+        assert resting.rest_anchors.episode is not None
+        finish = _rest(
+            "finish",
+            "rest-1.1",
+            8 * HOUR,
+            rest_options="decline",
+            rest_activity=_SLEPT,
+        )
+        summary = story.refused(finish)
+        assert not_ready in summary and "heroic_inspiration" in summary
+        assert story.stored() == resting
     finally:
         story.rig.orch.close()

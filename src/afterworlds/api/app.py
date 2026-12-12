@@ -334,7 +334,9 @@ def _wire_app(app: FastAPI, settings: ApiSettings) -> None:
             app.state.rpg_sheet,
             app.state.access_policy,
             session_factory,
-            frozenset({"view", "repair", "advance", "primal_preference"}),
+            frozenset(
+                {"view", "repair", "advance", "primal_preference", "base_armor_class"}
+            ),
             app.state.account_fence,
         )
     # CRD Issue 22: Story and account-wide data requests, both deployments.

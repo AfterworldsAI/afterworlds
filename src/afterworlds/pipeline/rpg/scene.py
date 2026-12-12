@@ -186,6 +186,10 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
     ]
     if raging:
         out["rage"] = raging
+    # The rests last finished, for a rest's once-only id and Long Rest timing.
+    anchors = getattr(state, "rest_anchors", None)
+    if anchors is not None:
+        out["rests"] = anchors.model_dump(exclude_none=True)
     return out
 
 

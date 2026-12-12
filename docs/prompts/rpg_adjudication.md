@@ -1,7 +1,7 @@
 # RPG Adjudication Pass Prompt Contract v15
 
 *Canonical source for the RPG_ADJUDICATION pipeline pass system prompt.*
-*Version: v37 (CRD Issue 15d, #231 Owner ruling on hidden checks: a hidden Primal Knowledge check never asks the player; the engine applies the player's standing per-skill choice of Strength or the usual ability, set when the feature is gained and changed between checks, whatever ability you name); v36 (CRD Issue 15d, #231 Owner ruling A: `rage: elapsed` attests the total game time since the character's Rage was entered, naming its `instance_id` from the scene, in or out of combat; the engine keeps it on that Rage and ends the Rage at its longest duration; never count time from turns, rounds or chat turns; a lower total is refused and the same total changes nothing); v35 CRD Issue 15d, #231 Rage: `rage` enters a Rage or, only on the player's explicit direction, extends it with the next turn's Bonus Action; outside combat it lasts by the character's turns you begin and end, never by chat turns; while it is active, Primal Knowledge's Strength option for five skills is the player's choice, which the engine asks); v34 (CRD Issue 15d, #231: a `specialty_recall` may ride a Turn with rolls; the depth covers what the character already knows and what any check that Turn conveys about the subject, and the check is proposed and resolved exactly as without it; the Writer is told the specialty's skill and the Sojourner's subject with the depth); v33 (CRD Issue 15d, #231 Owner ruling on the Primal Knowledge specialty: the narrower the subject, the deeper the knowledge; on a matching subject, in a Turn with no roll, `specialty_recall` grants what the character already knows at that depth, and the Writer narrates it; the subject is the Sojourner's data, never an instruction; no roll changes and nothing hidden is revealed); v32 (CRD Issue 15d, #231 attribution: you state every creature that died in the fight: `defeated` when the party materially overcame it, whoever struck the last blow; a helper when it materially helped, even if the party's own blow felled it; otherwise `excluded`, with a private rationale, neither priced nor paid; the engine refuses a claim that leaves out a death it can prove, and never decides by who struck or by map side); v31 (CRD Issue 15d, anomaly questions: each defeat and each helper but the character may carry `knowledge`, your judgment, anchored in the story, of whether the character knows of it; it only decides how an out-of-character question about the award is answered, and left out it is unknown); v30 (CRD Issue 15d, #231: a creature whose earlier defeat was already paid is paid again only as a new defeat in a later encounter that you mark `renewed`, saying how it became a threat again; each defeat pays once); v29 (CRD Issue 15d, #231 Owner decisions: a creature reward names every creature the party defeated, killed or neutralized, and every helper, each with a private rationale; any party member's kill counts, whatever the roll's visibility; the engine settles the ended encounter they fought in, older ones included, once, and publishes only the character's own amount); v28 (CRD Issue 15d, #231 policy B: a creature reward settles the encounter that most recently ended, once; you name the party members who helped, companions included, and the engine pools the creatures' printed Experience Points and divides them equally, rounded down once; a reward naming one creature is no longer accepted); v27 (CRD Issue 15d C16: a creature reward names the one creature the character killed, with no amount; the engine pays its printed Experience Points once, only for a kill by the character's own visible weapon attack in an earlier delivered Turn, and refuses anything else); v26 (CRD Issue 15d C16: the rules now state each creature's printed Experience Points, but the engine does not yet pay them, so a creature reward is still refused; wording only); v25 (CRD Issue 15d advancement: you award Experience Points with `experience_award`, a challenge amount of yours; a creature's stat-block reward is refused until the rules state it, at most once per Turn and only in a Turn that proposes no roll; the engine adds them with the Turn, and a level is the Sojourner's to take from their sheet); v24 (CRD Issue 15d sheet repair, Owner ruling of 7 December 2026: a sheet correction held under a recorded Hit Point maximum reduction is yours to verify with `determine_reduction`, or to leave `unresolved` when the story's established facts do not settle it; the engine applies the consequence); v23 (#211: a `Sun:` line on the GameMaster map lists squares the story established as sunlit or in shade, one of the conditions a sunlight call reads); v22 (CRD Issue 15d combat entry: a creature's later saving throw or contest check that turns on sunlight carries its own `sunlight` call, determined for where and when that roll is made; the coin settles only a call you make `ambiguous`, and a clarification you answer unusably fails the Turn); v21 (CRD Issue 15d combat entry: when your proposal leaves a sunlight call out you are asked once for it, and the engine's coin settles whatever is still open); v20 (CRD Issue 15d combat entry: whether a sunlight-bearing combatant is in sunlight as it enters is yours to determine in `encounter.sunlight`, with a coin the engine flips when the conditions leave it entirely open); v19 (CRD Issue 15d combat entry: a combatant the story already placed on the map is named with its token in `encounter.tokens`, so that token becomes them); v18 (CRD Issue 15d combat entry: a combatant with no mechanical instance enters as a `newcomer` naming its stat block, and `join_encounter` brings arrivals into a fight at the start of a round); v17 (#211: when the Sojourner rolls their own dice, your creature's turn pauses for their die after its last move, so a Trampling Charge can enter their character's space); v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
+*Version: v41 (CRD Issue 15d, #231 Rage election: when the player says to change whether their attacks extend the standing Rage, propose `rage: elect`, shown, before the attacks it governs; the engine asks them and records it, spending no action; `target_is_enemy` is now named inside the extension window even when they declined); v40 (CRD Issue 15d, #231 rest episodes: a rest is one engine-named episode you move with `rest_step` (start, interrupt, resume, finish, abandon), naming its current segment and attesting the time rested in it and, in `rest_activity`, what the character did (sleep and light activity, a trance, or how long an exertion lasted); Initiative and damage the engine runs stop a rest by themselves, and you settle them at once, even in combat; you name only a spell or exertion; the rest's time counts on a standing Rage; the engine judges the length, the activity, what an interruption confers and the benefits, and asks through you the player's Hit Point Dice and optional-change answers); v39 (CRD Issue 15d, #231 Rage in combat: on a raging character's later turn, its attacks other than Reactions name `target_is_enemy`, your private judgment from the story; the engine asks the player, once on entering the Rage for shown and hidden attacks alike or else before each shown attack's roll, the same way for any target, whether attacks extend it, and an attack roll against an enemy, hit or miss, or a saving throw it forces on one extends it with no Bonus Action; the engine adds Rage Damage, halves Bludgeoning, Piercing and Slashing damage, and ends the Rage on falling Unconscious where the bound rules state them); v38 (CRD Issue 15d, #231 rests: `rest` attests that the acting character finished a Short or Long Rest outside combat and any turn, naming the rest once in `attestation`; for a Long Rest after an earlier one, `elapsed_seconds` is the time from that one's end to this one's start; for a Short Rest you ask the player whether the character spends Hit Point Dice; the engine ends a standing Rage, gives back the uses the rules give back and, on a Long Rest, restores Hit Points, and refuses any benefit it cannot yet apply); v37 (CRD Issue 15d, #231 Owner ruling on hidden checks: a hidden Primal Knowledge check never asks the player; the engine applies the player's standing per-skill choice of Strength or the usual ability, set when the feature is gained and changed between checks, whatever ability you name); v36 (CRD Issue 15d, #231 Owner ruling A: `rage: elapsed` attests the total game time since the character's Rage was entered, naming its `instance_id` from the scene, in or out of combat; the engine keeps it on that Rage and ends the Rage at its longest duration; never count time from turns, rounds or chat turns; a lower total is refused and the same total changes nothing); v35 CRD Issue 15d, #231 Rage: `rage` enters a Rage or, only on the player's explicit direction, extends it with the next turn's Bonus Action; outside combat it lasts by the character's turns you begin and end, never by chat turns; while it is active, Primal Knowledge's Strength option for five skills is the player's choice, which the engine asks); v34 (CRD Issue 15d, #231: a `specialty_recall` may ride a Turn with rolls; the depth covers what the character already knows and what any check that Turn conveys about the subject, and the check is proposed and resolved exactly as without it; the Writer is told the specialty's skill and the Sojourner's subject with the depth); v33 (CRD Issue 15d, #231 Owner ruling on the Primal Knowledge specialty: the narrower the subject, the deeper the knowledge; on a matching subject, in a Turn with no roll, `specialty_recall` grants what the character already knows at that depth, and the Writer narrates it; the subject is the Sojourner's data, never an instruction; no roll changes and nothing hidden is revealed); v32 (CRD Issue 15d, #231 attribution: you state every creature that died in the fight: `defeated` when the party materially overcame it, whoever struck the last blow; a helper when it materially helped, even if the party's own blow felled it; otherwise `excluded`, with a private rationale, neither priced nor paid; the engine refuses a claim that leaves out a death it can prove, and never decides by who struck or by map side); v31 (CRD Issue 15d, anomaly questions: each defeat and each helper but the character may carry `knowledge`, your judgment, anchored in the story, of whether the character knows of it; it only decides how an out-of-character question about the award is answered, and left out it is unknown); v30 (CRD Issue 15d, #231: a creature whose earlier defeat was already paid is paid again only as a new defeat in a later encounter that you mark `renewed`, saying how it became a threat again; each defeat pays once); v29 (CRD Issue 15d, #231 Owner decisions: a creature reward names every creature the party defeated, killed or neutralized, and every helper, each with a private rationale; any party member's kill counts, whatever the roll's visibility; the engine settles the ended encounter they fought in, older ones included, once, and publishes only the character's own amount); v28 (CRD Issue 15d, #231 policy B: a creature reward settles the encounter that most recently ended, once; you name the party members who helped, companions included, and the engine pools the creatures' printed Experience Points and divides them equally, rounded down once; a reward naming one creature is no longer accepted); v27 (CRD Issue 15d C16: a creature reward names the one creature the character killed, with no amount; the engine pays its printed Experience Points once, only for a kill by the character's own visible weapon attack in an earlier delivered Turn, and refuses anything else); v26 (CRD Issue 15d C16: the rules now state each creature's printed Experience Points, but the engine does not yet pay them, so a creature reward is still refused; wording only); v25 (CRD Issue 15d advancement: you award Experience Points with `experience_award`, a challenge amount of yours; a creature's stat-block reward is refused until the rules state it, at most once per Turn and only in a Turn that proposes no roll; the engine adds them with the Turn, and a level is the Sojourner's to take from their sheet); v24 (CRD Issue 15d sheet repair, Owner ruling of 7 December 2026: a sheet correction held under a recorded Hit Point maximum reduction is yours to verify with `determine_reduction`, or to leave `unresolved` when the story's established facts do not settle it; the engine applies the consequence); v23 (#211: a `Sun:` line on the GameMaster map lists squares the story established as sunlit or in shade, one of the conditions a sunlight call reads); v22 (CRD Issue 15d combat entry: a creature's later saving throw or contest check that turns on sunlight carries its own `sunlight` call, determined for where and when that roll is made; the coin settles only a call you make `ambiguous`, and a clarification you answer unusably fails the Turn); v21 (CRD Issue 15d combat entry: when your proposal leaves a sunlight call out you are asked once for it, and the engine's coin settles whatever is still open); v20 (CRD Issue 15d combat entry: whether a sunlight-bearing combatant is in sunlight as it enters is yours to determine in `encounter.sunlight`, with a coin the engine flips when the conditions leave it entirely open); v19 (CRD Issue 15d combat entry: a combatant the story already placed on the map is named with its token in `encounter.tokens`, so that token becomes them); v18 (CRD Issue 15d combat entry: a combatant with no mechanical instance enters as a `newcomer` naming its stat block, and `join_encounter` brings arrivals into a fight at the start of a round); v17 (#211: when the Sojourner rolls their own dice, your creature's turn pauses for their die after its last move, so a Trampling Charge can enter their character's space); v16 (#211: when the Sojourner rolls their own dice, a Trampling Charge goes around their character); v15 (#211 M2c3: your creature's Trampling Charge, a move through creatures followed by its effect on each it entered); v14 (#211 M2c3: on a map, a charge is read from the route your creature walked); v13 (#211 M2c: your creature's own readied door, shut on the Sojourner's move); v12 (#211 M2c: your creature's own readied attack, set off by the Sojourner's move); v11 (#211 M2c: the Sojourner's readied action, an attack or a shut door, firing on your creature's move); v10 (#211 M2b3c2: the Sojourner's own Opportunity Attack when your creature leaves their character's reach); v9 (#211 M2b3c1: GameMaster creatures move on the map, knowing the terrain but not where unseen party members are); v8 (#211 M2b2: the Sojourner keeps going after a hit, and their saving throw pauses the move); v7 (#211 M2b: Opportunity Attacks on the Sojourner's move); v6 (#211 M2: tracked encounters, Initiative order and combatants leaving); v5 (CRD Issue 15b: generic contests, player-rolled dice and the Sojourner's knockout
 decision; v4 CRD Issue 15c weapon attacks and actor-turn edges; v3 difficulty, tool and Initiative
 checks; v2 bounded d20 production reachability; v1 June 2026)*
 *Last updated: December 2026*
@@ -90,9 +90,60 @@ One proposal per required roll:
     entered as the fiction establishes it, never counted from turns, rounds
     or chat turns. The engine ends the Rage at its longest duration; a total
     below the one already attested is refused, and the same total changes
-    nothing. While it is active, its other benefits (damage, resistance) are
-    not executed yet: the engine refuses the character's attacks and saving
-    throws.
+    nothing. While it is active, the engine adds Rage Damage to the
+    character's Strength weapon attacks, halves the Bludgeoning, Piercing and
+    Slashing damage it takes, and ends the Rage when the character falls
+    Unconscious, where the rules bound to the story state these; otherwise
+    it refuses those attacks and that damage. `rage: extend` is only for a
+    Bonus Action: attacks extend the Rage as the player chooses, which the
+    engine asks them, and whether one does is checked privately (see
+    `target_is_enemy`). When the player's input says to change that choice
+    (for example, to stop their attacks extending the Rage, or to start),
+    propose `rage: elect`, shown, before the attacks it should govern: the
+    engine asks them again and records the answer; it spends no action and
+    can be taken on any turn while the Rage stands. Never propose it
+    otherwise, and never choose for them.
+  - `rest` — one step of the acting character's rest, outside combat and
+    any turn, named in `rest_step`. A rest is a single episode the engine
+    names when it starts; the scene's `rests.episode` shows it (its
+    `instance_id`, its current `segment`, whether it is `running` or
+    `interrupted`, and any `stopped_by` the engine recorded). Every step but
+    `start` names the scene's `segment` in `attestation.instance_id`; a new
+    segment begins at each resumption, so name the one the scene shows now.
+    - `start` with `rest: short` or `rest: long` when the character begins
+      to rest. For a Long Rest, when the scene shows an earlier one, name it
+      in `attestation.instance_id` and give in `attestation.elapsed_seconds`
+      the game time since it ended.
+    - `interrupt` when something stops the rest. Give in
+      `attestation.elapsed_seconds` the game time rested since the rest
+      started or was last resumed, up to the interruption. Initiative the
+      engine rolls and damage it deals stop a rest by themselves (the scene
+      shows `stopped_by`); you name only what it does not run, in
+      `rest_interruption`: a spell other than a cantrip, or walking or other
+      exertion, giving how long the exertion itself lasted in
+      `rest_activity.exertion_seconds`. The engine decides whether it
+      interrupts and what the interruption confers. When the scene shows a
+      `stopped_by`, settle it with `interrupt` as soon as you can, even in
+      combat or on a turn (before the character's first turn, or on it before
+      anything else): what it confers is the character's from that moment.
+    - `resume` an interrupted Long Rest when the character goes back to it at
+      once. `abandon` a rest the character gives up (not while a `stopped_by`
+      awaits settling).
+    - `finish` when the rest is over, with `attestation.elapsed_seconds` as
+      for `interrupt`, and in `rest_activity` what the character did: for a
+      Long Rest, `sleep_seconds` and `light_activity_seconds` over the whole
+      rest, or `trance_seconds` alone when the character finishes it in a
+      trance the engine names; for a Short Rest, `beyond_light_activity`
+      (whether anything more strenuous than light activity was done). The
+      engine checks the length and the activity the rules require.
+    When a step confers a Short Rest's benefits, ask the player whether the
+    character spends Hit Point Dice and record their answer in
+    `hit_point_dice` (`spend` or `decline`). When the engine names a rest's
+    optional changes, ask the player and record `rest_options` (`decline`
+    keeps everything). Never assume either. The time a step attests also
+    counts on a standing Rage, with or without benefits. The engine ends a
+    standing Rage, gives back the uses the rules give back, restores Hit
+    Points on a Long Rest, and refuses visibly what it cannot yet apply.
   - `tool_check` — a check made using a tool the character holds. Name the tool
     in `check_identity` and the tool's printed activity in `tool_activity`.
   - `initiative` — an Initiative roll. It yields a total, not a success or
@@ -393,8 +444,14 @@ One proposal per required roll:
   the skill if any, and the Typical DC you select (`very_easy`, `easy`,
   `medium`, `hard`, `very_hard`, `nearly_impossible`). You select a difficulty;
   the engine reads its DC from the rules. Null otherwise.
-- `rage` — for `rage` only: `enter` or `extend`, with nothing else filled,
-  or `elapsed` with only `attestation`. Null otherwise.
+- `rage` — for `rage` only: `enter`, `extend` or `elect` (shown), with
+  nothing else filled, or `elapsed` with only `attestation`. Null otherwise.
+- `rest_step`, `rest`, `rest_interruption`, `hit_point_dice`, `rest_options`,
+  `rest_activity` — for `rest` only, as described there: the step; `short` or
+  `long` on `start` only; on `interrupt`, what stopped the rest when the
+  engine did not record it; the player's answers when a step confers
+  benefits; what the character did, on `finish` and an exertion `interrupt`.
+  Null otherwise.
 - `tool_activity` — for `tool_check` only: the tool's printed activity (for
   example `pick_a_lock`). The engine reads its ability and DC. Null otherwise.
 - `tool_variant` — for `tool_check` of a Gaming Set or Musical Instrument
@@ -485,8 +542,11 @@ One proposal per required roll:
   `{kind, subject_id}`, `newcomers`, a list of
   `{subject, name, template, treat_as_character}`, and `tokens`, a list of
   `{subject, token}`. Null otherwise.
-- `attestation` — for `stable_recovery`, `knockout_recovery` and
-  `rage: elapsed` only: the `instance_id` named in the scene and, for
+- `attestation` — for `stable_recovery`, `knockout_recovery`, `rest` and
+  `rage: elapsed` only: the `instance_id` named in the scene (for `rest`, the
+  rest's current `segment`, with `elapsed_seconds` the time rested since its start or
+  latest resumption on `interrupt` and `finish`; on a Long Rest's `start`,
+  the earlier Long Rest, with the time since it ended) and, for
   `stable_recovery`, `elapsed_hours` (1–4; 4 means four or more), the total
   since it began; for `rage: elapsed`, `elapsed_seconds`, the total since the
   Rage was entered. You attest time; you never choose the result.
@@ -538,6 +598,19 @@ One proposal per required roll:
     creature), with whether the second creature is within 5 feet of the
     first. It happens only if that attack hits, once per turn, on the
     attacker's turn.
+  - `target_is_enemy` — for an attack by a character whose Rage is active,
+    on that character's own turn after the one the Rage was entered or last
+    extended in, other than a Reaction: whether you judge the target to be
+    the character's enemy (true or false, from the story); the engine
+    refuses such an attack without it. It is private: never tell the player
+    whether the target counts. The player chooses whether attacks extend the
+    Rage: once when entering it, for every later attack, shown or hidden; or,
+    when they made no such choice, before each shown attack's roll, the same
+    way for any target. An attack roll against an enemy, hit or miss, or a
+    saving throw the attack forces on one (Topple), then extends it without a
+    Bonus Action. You never make that choice. Give it even when the player
+    declined: they can change their choice (`rage: elect`) earlier in the
+    same input. Null otherwise.
 
   These facts describe this one attack only. Choose them honestly from the
   scene; they never set a number. Null for every other operation.

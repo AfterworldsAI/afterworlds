@@ -20,6 +20,7 @@ whether a choice was legal, and what any of it computes to, is CRD Issue 15c.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from typing import Literal
 
 from afterworlds.ingestion.mechanical.representation import (
     CheckAbilityOptionFact,
@@ -28,10 +29,12 @@ from afterworlds.ingestion.mechanical.representation import (
     Skill,
     ToolVariant,
     ToolVariantsFact,
+    UnarmoredArmorClassFact,
     WeaponCategoryFact,
 )
 from afterworlds.models.dnd5e_state import (
     VOCABULARIES,
+    BaseArmorClass,
     ChoiceRecord,
     CreatureState,
     Dnd5eCharacterState,
@@ -49,6 +52,11 @@ from afterworlds.services.dnd5e_state.authority import (
 from afterworlds.services.dnd5e_state.errors import FailureCode, StateFailure
 
 __all__ = [
+    "BASE_ARMOR_CLASS_CHOICES",
+    "UNARMORED_DEFENSE",
+    "base_armor_class_choice",
+    "base_armor_class_of",
+    "base_armor_class_options",
     "FAMILIAR_SOURCES",
     "KNOWN_COUNT_ENTITLEMENTS",
     "character_readiness",
@@ -93,6 +101,73 @@ def primal_strength_options(
         if isinstance(f.fact, CheckAbilityOptionFact)
     ]
     return tuple(facts[0].skills) if len(facts) == 1 else ()
+
+
+#: Barbarian Unarmored Defense: the alternative base AC a sheet records by the
+#: player's own choice (CRD Issue 15d; ``playing-the-game.md`` "Only One Base
+#: AC"). ``default`` is the ordinary 10 + Dexterity.
+UNARMORED_DEFENSE = ("classes.barbarian.unarmored_defense", "unarmored_defense")
+BaseArmorClassChoice = Literal["default", "unarmored_defense"]
+BASE_ARMOR_CLASS_CHOICES: tuple[BaseArmorClassChoice, ...] = (
+    "default",
+    "unarmored_defense",
+)
+
+
+def base_armor_class_options(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[BaseArmorClassChoice, ...]:
+    """The base AC calculations the player may record: the ordinary one and
+    Barbarian Unarmored Defense, once a class level of *state* has gained it
+    and the bound authority types it as one executable fact (the test
+    ``defense.armor_class`` applies: one ``UnarmoredArmorClassFact``, a
+    Shield allowed); empty otherwise. Untyped (C18 and earlier), nothing is
+    offered: an attack would refuse whatever was recorded."""
+    record, component = UNARMORED_DEFENSE
+    if not any(
+        e.entitlement_key == record and e.level <= c.level
+        for c in state.classes or ()
+        for e in index.progression(c.class_record_key)
+    ):
+        return ()
+    found = index.component(record, component)
+    facts = [
+        f.fact
+        for f in (found.facts if found else ())
+        if isinstance(f.fact, UnarmoredArmorClassFact)
+    ]
+    if len(facts) != 1 or not facts[0].shield_allowed:
+        return ()
+    return BASE_ARMOR_CLASS_CHOICES
+
+
+def base_armor_class_choice(
+    state: Dnd5eCharacterState,
+) -> BaseArmorClassChoice | None:
+    """The recorded choice among :data:`BASE_ARMOR_CLASS_CHOICES`, or
+    ``None``: none recorded, or another source."""
+    recorded = state.base_armor_class
+    if recorded is None:
+        return None
+    if recorded.source is None:
+        return "default"
+    record, component = UNARMORED_DEFENSE
+    if recorded.source.record_key == record and recorded.source.component_key in (
+        None,
+        component,
+    ):
+        return "unarmored_defense"
+    return None
+
+
+def base_armor_class_of(choice: str) -> BaseArmorClass:
+    """The sheet's ``base_armor_class`` for *choice*."""
+    if choice == "default":
+        return BaseArmorClass()
+    record, component = UNARMORED_DEFENSE
+    return BaseArmorClass(
+        source=GrantSource(record_key=record, component_key=component)
+    )
 
 
 def _fail(code: FailureCode, path: str, detail: str) -> StateFailure:

@@ -59,6 +59,8 @@ from afterworlds.pipeline.rpg import (
     lifecycle,
     mastery,
     rage,
+    rest,
+    rest_marks,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -378,6 +380,26 @@ def _creature_door(
     return subject
 
 
+def _initiative_stops(
+    rollers: tuple[SubjectRef, ...],
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> tuple[SheetEffect, ...]:
+    """Rolling Initiative stops each roller's running rest (CRD Issue 15d,
+    ``rules-glossary.md``:1045, :1289), recorded with the roll itself."""
+    out: list[SheetEffect] = []
+    for ref in rollers:
+        if ref.kind != "character":
+            continue
+        subject = (
+            character
+            if ref.subject_id == character.subject_id
+            else subjects.get(("character", str(ref.subject_id)))
+        )
+        out += rest_marks.stopped(subject, "rolling_initiative")
+    return tuple(out)
+
+
 def _title(key: str) -> str:
     return key.rsplit(".", 1)[-1].replace("_", " ").capitalize()
 
@@ -418,7 +440,18 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
         mode = provenance.get("rage")
         if mode == "elapsed":
             return "Rage ends" if provenance.get("result") == "ended" else "Raging"
+        if mode == "elect":
+            return "Rage choice"
         return "Rages" if mode == "enter" else "Keeps raging"
+    if operation == Operation.REST.value:
+        name = "Short Rest" if provenance.get("rest") == "short_rest" else "Long Rest"
+        suffix = {
+            "start": " begins",
+            "interrupt": " interrupted",
+            "resume": " resumed",
+            "abandon": " abandoned",
+        }
+        return name + suffix.get(provenance.get("step", "finish"), "")
     if operation == Operation.WEAPON_ATTACK.value:
         return f"{_title(provenance.get('weapon', 'weapon'))} attack"
     if operation in (
@@ -531,6 +564,9 @@ class D20RulesSystemAdapter:
         if proposal.operation == Operation.RAGE.value:
             rage.prepare(proposal, character)
             return
+        if proposal.operation == Operation.REST.value:
+            rest.prepare(proposal, character)
+            return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
             return
@@ -571,6 +607,17 @@ class D20RulesSystemAdapter:
         *coordination* is the turn document as the operation will read it."""
         if proposal.operation in _EDGES:
             return _expired(proposal, character, subjects, coordination)
+        if proposal.operation == Operation.REST.value:
+            return rest.resolve(rest.prepare(proposal, character))[0]
+        # Initiative is certain whatever its dice: a rest step later in the
+        # Turn is checked against the rest it stops.
+        if proposal.operation in _ENTRY:
+            prepared = encounters.prepare_start(proposal, character, subjects)
+            rollers = tuple(r for g in prepared.groups for r in g.members)
+            return _initiative_stops(rollers, character, subjects)
+        if proposal.operation == Operation.INITIATIVE.value:
+            me = SubjectRef(kind="character", subject_id=character.subject_id)
+            return _initiative_stops((me,), character, subjects)
         if proposal.operation != Operation.RAGE.value:
             return ()
         effects, _ = rage.resolve(
@@ -937,9 +984,13 @@ class D20RulesSystemAdapter:
                     )
                 ),
             )
-        if proposal.operation == Operation.RAGE.value:
-            effects, provenance = rage.resolve(
-                rage.prepare(proposal, character), coordination
+        if proposal.operation in (Operation.RAGE.value, Operation.REST.value):
+            effects, provenance = (
+                rage.resolve(
+                    rage.prepare(proposal, character), coordination, dice=dice_service
+                )
+                if proposal.operation == Operation.RAGE.value
+                else rest.resolve(rest.prepare(proposal, character))
             )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
@@ -1133,7 +1184,15 @@ class D20RulesSystemAdapter:
             total=rolled.total,
             dc=rolled.prepared.dc,
             outcome=outcome,
-            sheet_effects=(),
+            sheet_effects=(
+                _initiative_stops(
+                    (SubjectRef(kind="character", subject_id=character.subject_id),),
+                    character,
+                    subjects or {},
+                )
+                if proposal.operation == Operation.INITIATIVE.value
+                else ()
+            ),
             source=("hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai"),
             gm_cheating_at_roll=gm_cheating,
         )
@@ -1195,7 +1254,11 @@ class D20RulesSystemAdapter:
                 modifiers_json=rolled.provenance_json(),
                 total=0,
                 outcome="undetermined",
-                sheet_effects=(),
+                sheet_effects=_initiative_stops(
+                    tuple(r for g in prepared.groups for r in g.members),
+                    character,
+                    subjects,
+                ),
                 source=source,
                 gm_cheating_at_roll=gm_cheating,
                 encounter_event=rolled.event,

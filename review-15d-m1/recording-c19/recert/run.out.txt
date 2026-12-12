@@ -1,0 +1,8 @@
+governing-components.json 7a92801f3cfdbf69196b7e9511b1af8ce7fc08b8c9b9ef190b01cec026ecb103
+executable operations: 25
+governing sets moved from C18: ['knockout_recovery', 'rest', 'stable_recovery']
+fingerprints moved from C18: ['knockout_recovery', 'rest', 'stable_recovery']
+components changed from C18: ['character_origins.elf/trance', 'character_origins.human/resourceful', 'classes.barbarian.rage/damage_resistance', 'classes.barbarian.rage/no_concentration_or_spells', 'classes.barbarian.rage/rage_damage', 'classes.barbarian.unarmored_defense/unarmored_defense', 'glossary.long_rest/interruptions', 'glossary.long_rest/long_rest', 'glossary.long_rest/resuming', 'glossary.long_rest/starting', 'glossary.short_rest/interruptions', 'glossary.short_rest/short_rest', 'glossary.short_rest/starting', 'play.d20_tests/only_one_heroic_inspiration']
+record templates digest moved: ['character_origins.elf', 'character_origins.human', 'classes.barbarian.rage', 'classes.barbarian.unarmored_defense', 'glossary.long_rest', 'glossary.short_rest', 'play.d20_tests']
+pins differing from evidence: none
+recertification passed

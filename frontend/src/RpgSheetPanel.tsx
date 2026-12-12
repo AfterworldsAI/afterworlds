@@ -62,6 +62,14 @@ type LevelPick = {
 };
 // A hidden-check preference edit, bound to the sheet revision it started on.
 type StrengthDraft = { revision: number; skills: string[] };
+type BaseAc = NonNullable<RpgSheetView["base_armor_class"]>;
+type BaseAcDraft = { revision: number; choice: BaseAc };
+// Only One Base AC (playing-the-game.md): the calculations a sheet offers.
+const BASE_AC_LABELS: Record<BaseAc, string> = {
+  default: "Default: 10 + Dexterity modifier",
+  unarmored_defense:
+    "Unarmored Defense: 10 + Dexterity and Constitution modifiers, without armor",
+};
 type GainReview = {
   revision: number;
   class_record_key: string;
@@ -406,6 +414,8 @@ export default function RpgSheetPanel({
   // The standing hidden-check preference being edited, with the revision it
   // was started on; null: as stored.
   const [strength, setStrength] = useState<StrengthDraft | null>(null);
+  // The base Armor Class choice being edited, likewise.
+  const [baseAc, setBaseAc] = useState<BaseAcDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -420,6 +430,7 @@ export default function RpgSheetPanel({
     setGainReview((r) => (r && r.revision === next.sheet_revision ? r : null));
     // So is a preference draft: another tab's change is shown, not overwritten.
     setStrength((s) => (s && s.revision === next.sheet_revision ? s : null));
+    setBaseAc((b) => (b && b.revision === next.sheet_revision ? b : null));
   }
 
   useEffect(() => {
@@ -711,6 +722,28 @@ export default function RpgSheetPanel({
       setNotice("Hidden-check preference saved.");
     } catch (err) {
       setStrength(null);
+      refused(err, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Between rolls only, like the preference; an attack never asks for it.
+  async function saveBaseAc(draft: BaseAcDraft) {
+    if (view === null || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await api.setRpgBaseArmorClass(storyId, {
+        expected_sheet_revision: draft.revision,
+        base_armor_class: draft.choice,
+      });
+      setBaseAc(null);
+      show(updated);
+      setNotice("Base Armor Class saved.");
+    } catch (err) {
+      setBaseAc(null);
       refused(err, true);
     } finally {
       setBusy(false);
@@ -1152,6 +1185,46 @@ export default function RpgSheetPanel({
           />
           <button type="submit" disabled={locked || held || strength === null}>
             Save hidden-check preference
+          </button>
+        </form>
+      )}
+
+      {(view.base_armor_class_options ?? []).length > 0 && (
+        <form
+          className="rpg-sheet-base-ac"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (baseAc !== null) void saveBaseAc(baseAc);
+          }}
+        >
+          <fieldset>
+            <legend>
+              Base Armor Class (Only One Base AC): the calculation this
+              character uses
+              {view.base_armor_class ? "" : " (not chosen yet)"}
+            </legend>
+            {(view.base_armor_class_options ?? []).map((choice) => (
+              <label key={choice}>
+                <input
+                  type="radio"
+                  name="sheet-base-ac"
+                  value={choice}
+                  checked={(baseAc?.choice ?? view.base_armor_class) === choice}
+                  // A change would write a revision, lapsing the held correction.
+                  disabled={locked || held}
+                  onChange={() =>
+                    setBaseAc({
+                      revision: baseAc?.revision ?? view.sheet_revision,
+                      choice,
+                    })
+                  }
+                />
+                {BASE_AC_LABELS[choice]}
+              </label>
+            ))}
+          </fieldset>
+          <button type="submit" disabled={locked || held || baseAc === null}>
+            Save base Armor Class
           </button>
         </form>
       )}

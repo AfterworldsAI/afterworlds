@@ -1,5 +1,5 @@
 """CRD Issue 15d (C16, #231): the reviewed creature-reward family beyond the
-Wolf, on the production orchestrator and the published C18 release store
+Wolf, on the production orchestrator and the published C19 release store
 (which carries C16's XP facts unchanged)
 (the stack, fixtures and helpers of
 ``test_creature_reward_on_published_release``), each through an ordinary

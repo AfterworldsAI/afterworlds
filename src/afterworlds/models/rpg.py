@@ -165,6 +165,10 @@ class WeaponAttackSelection(BaseModel):
     #: the weapon's Nick mastery, as part of the Attack action (``nick``).
     extra: Literal["light", "nick"] | None = None
     cleave_within_5_feet: bool | None = None
+    #: Whether the GameMaster identifies the target as the attacker's enemy,
+    #: for a rule that turns on it (an attack roll against an enemy extends
+    #: Rage, CRD Issue 15d). Code derives no allegiance; null: not stated.
+    target_is_enemy: bool | None = None
 
 
 class CreatureAttackSelection(BaseModel):
@@ -246,6 +250,32 @@ class LifecycleAttestation(BaseModel):
     instance_id: str = Field(min_length=1)
     elapsed_hours: Literal[1, 2, 3, 4] | None = None
     elapsed_seconds: int | None = Field(default=None, ge=0)
+
+
+class RestActivity(BaseModel):
+    """The GameMaster's attestation of what a resting character did (CRD
+    Issue 15d, #231), never a result: code holds the typed bounds
+    (``rest_activity``, ``rest_alternative``, the exertion interruption's
+    hours) and the consequence. Each field is named only where a typed rule
+    reads it.
+
+    * ``sleep_seconds`` / ``light_activity_seconds`` — over the whole Long
+      Rest, at ``finish``;
+    * ``trance_seconds`` — an Elf's Long Rest finished in trance, at
+      ``finish``;
+    * ``beyond_light_activity`` — whether a Short Rest saw anything more
+      strenuous than light activity, at ``finish``;
+    * ``exertion_seconds`` — the exertion that stopped a Long Rest, at
+      ``interrupt``.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    sleep_seconds: int | None = Field(default=None, ge=0)
+    light_activity_seconds: int | None = Field(default=None, ge=0)
+    trance_seconds: int | None = Field(default=None, ge=0)
+    beyond_light_activity: bool | None = None
+    exertion_seconds: int | None = Field(default=None, ge=0)
 
 
 class ContestParticipant(BaseModel):
@@ -538,8 +568,41 @@ class RollProposal(BaseModel):
     #: extends it with a Bonus Action on its next turn at the player's
     #: explicit direction (never assumed), or the GameMaster attests the
     #: game time elapsed since it was entered (``elapsed``, with
-    #: ``attestation``).
-    rage: Literal["enter", "extend", "elapsed"] | None = None
+    #: ``attestation``), or the player changes whether attacks extend the
+    #: standing Rage (``elect``: asked through the decision source).
+    rage: Literal["enter", "extend", "elapsed", "elect"] | None = None
+    #: CRD Issue 15d: for ``rest``, the step of the acting character's one
+    #: rest in progress (code names it; ``attestation.instance_id`` names it
+    #: back): ``start`` it, attest an ``interrupt`` and the time rested
+    #: before it, ``resume`` a Long Rest, ``finish`` it after the time rested,
+    #: or ``abandon`` it with no benefit.
+    rest_step: Literal["start", "interrupt", "resume", "finish", "abandon"] | None = (
+        None
+    )
+    #: For ``start`` only: which rest.
+    rest: Literal["short", "long"] | None = None
+    #: For ``interrupt``: what stopped it, when the application did not
+    #: itself record it (a spell other than a cantrip, an hour's exertion).
+    rest_interruption: (
+        Literal[
+            "rolling_initiative",
+            "casting_spell_other_than_cantrip",
+            "taking_damage",
+            "physical_exertion",
+        ]
+        | None
+    ) = None
+    #: For a step that confers a Short Rest's benefits: the player's own
+    #: decision whether the character spends Hit Point Dice (asked, never
+    #: assumed).
+    hit_point_dice: Literal["spend", "decline"] | None = None
+    #: For a step that confers a rest's benefits with optional changes the
+    #: engine names (a Weapon Mastery choice, prepared spells, a lineage
+    #: cantrip): the player's own answer, ``decline`` to keep everything.
+    rest_options: Literal["decline", "take"] | None = None
+    #: For ``finish`` and an exertion ``interrupt``: what the character did
+    #: while resting, as the GameMaster attests it.
+    rest_activity: RestActivity | None = None
 
     @field_validator("sunlight", mode="before")
     @classmethod

@@ -7185,6 +7185,38 @@ def _with_fall(
         for e in r.sheet_effects
     ):
         return "a fall in a Turn whose other rolls change the mover's Hit Points"
+    from afterworlds.pipeline.rpg.rage import RAGE, active
+
+    # The fall reads the Rage (its Resistance) and the rest it interrupts as
+    # the Turn read them; their order against a Rage entered or ended, or a
+    # rest moved, by another record is not recorded. A Rage only extended or
+    # attested still stands either way.
+    mine = [
+        e
+        for r in adj_result.proposals
+        for e in r.sheet_effects
+        if e.subject_kind in (None, "character")
+        and e.subject_id in (None, sheet.sheet_id)
+    ]
+    raged = {
+        op: {
+            json.loads(e.value_json).get("instance_id")
+            for e in mine
+            if e.target in ("rage", RAGE) and e.operation == op
+        }
+        for op in ("apply_effect", "end_effect")
+    }
+    standing = active(sheet)
+    entered = raged["apply_effect"] - {standing.instance_id if standing else None}
+    if (
+        entered
+        or raged["end_effect"] - raged["apply_effect"]
+        or any(e.target == "rest_anchors" for e in mine)
+    ):
+        return (
+            "a fall in a Turn whose other records enter or end the mover's Rage "
+            "or change its rest, whose order against the fall is not established"
+        )
     try:
         record, view = fall_record(movement.fall, sheet, gm_cheating=gm_cheating)
     except AdjudicationRefusal as exc:

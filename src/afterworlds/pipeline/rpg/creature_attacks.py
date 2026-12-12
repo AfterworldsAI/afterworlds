@@ -478,6 +478,30 @@ def _check_conditional_damage(rider: Rider, entry: str, terms: int) -> None:
         )
 
 
+def _require_rage_kept(rider: Rider | None, target: TurnSubject, where: str) -> None:
+    """Refuse, before any die, a hit effect that applies a raging character a
+    condition ending its Rage: applying a condition records no end (a rider
+    save's failure is guarded by the save itself)."""
+    from afterworlds.pipeline.rpg import rage
+
+    if rider is None or not isinstance(target, TurnCharacter):
+        return
+    imposed = frozenset(
+        k
+        for k in (
+            rider.condition.condition if rider.condition else None,
+            rider.linked.condition.condition if rider.linked else None,
+        )
+        if k is not None
+    )
+    if imposed and rage.active(target) and not rage.kept_through(target, imposed):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{where}'s hit effect ends the target's Rage, and that end is not "
+            "recorded by applying a condition",
+        )
+
+
 def _check_rider(
     rider: Rider | None,
     attacker: TurnCreature,
@@ -725,6 +749,7 @@ def prepare(
     rider_save = _check_rider(
         fact.hit_effect, attacker, target, fact.entry, fact.hit_damage, excluded
     )
+    _require_rage_kept(fact.hit_effect, target, where)
     if fact.hit_effect is not None and fact.hit_effect.conditional_damage:
         damage_type = fact.hit_effect.conditional_damage.term.damage_type
         assert damage_type is not None

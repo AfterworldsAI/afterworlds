@@ -267,7 +267,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_28_VERSION,
     SCHEMA_29_HASH,
     SCHEMA_29_VERSION,
+    SCHEMA_30_HASH,
     SCHEMA_30_VERSION,
+    SCHEMA_31_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -289,6 +291,9 @@ from tests.ingestion.mechanical.test_feature_effect_facts import (
     RAGE_ENTRY,
     RAGE_EXTENSION,
     RAGE_USES,
+)
+from tests.ingestion.mechanical.test_rage_benefit_and_rest_facts import (
+    ALL as C19_PAYLOADS,
 )
 
 #: The **legacy specimen**: the committed accepted artifact exactly as it stood
@@ -1173,6 +1178,13 @@ SCHEMA_29_ONLY = [
 #: Schema 30 (CRD Issue 15d C18): Rage's entry restriction. No vocabulary.
 SCHEMA_30_ONLY = [pytest.param(fact_from_payload(RAGE_ENTRY), id="schema-30-0")]
 
+#: Schema 31 (CRD Issue 15d C19): the rest of Rage and its rests, with the
+#: three vocabularies minted for them.
+SCHEMA_31_ONLY = [
+    pytest.param(fact_from_payload(p), id=f"schema-31-{i}")
+    for i, p in enumerate(C19_PAYLOADS)
+]
+
 
 # ---------------------------------------------------------------------------
 # The contract, driven from the manifest rather than from a hand-written list
@@ -1212,6 +1224,7 @@ def test_every_manifest_row_has_an_exemplar_here() -> None:
         *SCHEMA_28_ONLY,
         *SCHEMA_29_ONLY,
         *SCHEMA_30_ONLY,
+        *SCHEMA_31_ONLY,
     ):
         (obj,) = param.values
         exercised |= _groups_exercised_by(obj)
@@ -1622,6 +1635,18 @@ def test_schema_29_refuses_the_schema_30_only_family(obj: object) -> None:
     """Schema 29, the approved C17 contract, cannot state Rage's entry
     restriction (CRD Issue 15d C18)."""
     assert post_schema_3_violations(obj, SCHEMA_29_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", SCHEMA_31_ONLY)
+def test_schema_30_refuses_the_schema_31_only_families(obj: object) -> None:
+    """Schema 30, the recorded C18 contract, cannot state the rest of Rage
+    or its rests (CRD Issue 15d C19)."""
+    assert post_schema_3_violations(obj, SCHEMA_30_VERSION), obj
+
+
+@pytest.mark.parametrize("obj", [*SCHEMA_31_ONLY, *SCHEMA_30_ONLY, *SCHEMA_29_ONLY])
+def test_schema_31_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
+    assert post_schema_3_violations(obj, SCHEMA_31_VERSION) == []
 
 
 @pytest.mark.parametrize("obj", [*SCHEMA_30_ONLY, *SCHEMA_29_ONLY, *SCHEMA_28_ONLY])
@@ -2152,6 +2177,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_28_VERSION, SCHEMA_28_HASH),
         # ... and schema 29 at schema 30.
         (SCHEMA_29_VERSION, SCHEMA_29_HASH),
+        # ... and schema 30 at schema 31.
+        (SCHEMA_30_VERSION, SCHEMA_30_HASH),
     }
 
 

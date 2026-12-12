@@ -13,6 +13,8 @@ compare-and-swap against the revision and binding the turn read.
 * ``apply_condition``: a typed :class:`ConditionInstance` (``condition``,
   ``visibility``, optional ``level``, ``source``, ``instance_id``).
 * ``clear_condition``: by ``instance_id``, or every instance of ``condition``.
+* ``heroic_inspiration`` ``set``: a character's whether it has Heroic
+  Inspiration (CRD Issue 15d), a boolean.
 * ``creature_species`` ``set``: a creature's whole
   :class:`CreatureSpeciesSelection` (CRD Issue 15c, bounded species input);
   only on a creature that records none under the same binding. Eligibility is the state
@@ -34,6 +36,7 @@ from afterworlds.models.dnd5e_state import (
     CreatureState,
     DeathState,
     Dnd5eCharacterState,
+    RestAnchors,
     UsageCounter,
 )
 from afterworlds.models.rpg import SheetEffect
@@ -171,6 +174,19 @@ def _apply(state: _State, effects: tuple[SheetEffect, ...]) -> _State:
                 state = _usage_counter(state, effect, value)
             elif effect.target == "creature_species":
                 state = _creature_species(state, effect, value)
+            elif effect.target == "rest_anchors":
+                if effect.operation != "set" or not isinstance(value, dict):
+                    raise ValueError("rest_anchors: set a JSON object")
+                state = state.model_copy(
+                    update={"rest_anchors": RestAnchors.model_validate(value)}
+                )
+            elif effect.target == "heroic_inspiration":
+                # A character holds at most one; set whole, so a replay is a no-op.
+                if not isinstance(state, Dnd5eCharacterState):
+                    raise ValueError("heroic_inspiration: only a character holds it")
+                if effect.operation != "set" or type(value) is not bool:
+                    raise ValueError("heroic_inspiration: set true or false")
+                state = state.model_copy(update={"heroic_inspiration": value})
             elif effect.target.startswith("spell_slot."):
                 if not isinstance(state, Dnd5eCharacterState):
                     raise ValueError(f"{effect.target}: a creature records no slots")

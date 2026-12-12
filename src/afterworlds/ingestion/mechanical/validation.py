@@ -27,7 +27,7 @@ here means the representation is internally honest, not that it is finished.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, cast
 
 from afterworlds.ingestion.mechanical.bound_corpus import BoundCorpusSnapshot
 from afterworlds.ingestion.mechanical.models import (
@@ -46,6 +46,7 @@ from afterworlds.ingestion.mechanical.representation import (
     ActionEconomyFact,
     AmmunitionKind,
     AmmunitionSupplyFact,
+    AttackDamageBonusFact,
     CharacterAdvancementRowFact,
     CheckAbilityOptionFact,
     ClassHitPointsFact,
@@ -63,8 +64,11 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectExtensionFact,
     EffectLastsFact,
     EffectMaximumDurationFact,
+    EffectProhibitionFact,
     FactFamily,
     FeatureUsesFact,
+    HeroicInspirationGainFact,
+    HeroicInspirationLimitFact,
     HitPointDieFact,
     HitPointMaximumIncreaseFact,
     LevelHitPointGainFact,
@@ -79,7 +83,16 @@ from afterworlds.ingestion.mechanical.representation import (
     RelationshipDraft,
     RelationshipKind,
     RepresentationDraft,
+    RestActivityFact,
+    RestAlternativeFact,
+    RestDurationFact,
+    RestInterruptionFact,
+    RestKind,
+    RestMinimumDurationFact,
+    RestResumptionFact,
+    RestStartRequirementFact,
     SummonedCreatureTypeFact,
+    UnarmoredArmorClassFact,
     UnknownFactFamilyError,
     WeaponProperty,
     WeaponPropertyFact,
@@ -1282,7 +1295,28 @@ _FEATURE_EFFECT_TYPES: tuple[type, ...] = (
     EffectExtensionFact,
     EffectMaximumDurationFact,
     EffectEntryRestrictionFact,
+    AttackDamageBonusFact,
+    EffectProhibitionFact,
+    UnarmoredArmorClassFact,
 )
+#: Schema 31 (CRD Issue 15d C19): rest rules, each only on a glossary rule.
+_REST_RULE_TYPES: tuple[type, ...] = (
+    RestStartRequirementFact,
+    RestMinimumDurationFact,
+    RestInterruptionFact,
+    RestResumptionFact,
+    RestActivityFact,
+)
+#: Where each rest family sits: the glossary rule of its rest, or (a rest
+#: alternative such as Elf Trance, a gain on finishing one such as Human
+#: Resourceful) the species trait that grants it; and the Heroic Inspiration
+#: limit, the general rule that states it.
+_REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
+    **{cls: (RecordKind.GLOSSARY_RULE, "a glossary rule") for cls in _REST_RULE_TYPES},
+    RestAlternativeFact: (RecordKind.SPECIES, "a species"),
+    HeroicInspirationGainFact: (RecordKind.SPECIES, "a species"),
+    HeroicInspirationLimitFact: (RecordKind.GENERAL_RULE, "a general rule"),
+}
 #: Families that qualify a duration, so sit beside an ``effect_lasts``.
 _DURATION_QUALIFIERS: tuple[type, ...] = (
     EffectEndsEarlyFact,
@@ -1300,7 +1334,13 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
     an early end, extension or longest duration sits beside the
     ``effect_lasts`` it qualifies; an entry restriction sits beside the
     ``action_economy`` entry it restricts. Only structurally admitted facts
-    are read."""
+    are read.
+
+    Schema 31 (C19) adds two class-feature families on the same terms (an
+    ``attack_damage_bonus`` carries its own column, so names no other
+    component) and four rest families, each only on a glossary rule. The rest facts of
+    one record name one rest, and a ``rest_resumption``'s record states a
+    ``rest_interruption`` of that rest."""
     kinds = {r.semantic_key: r.kind for r in draft.records}
     present = {(c.record_key, c.semantic_key) for c in draft.components}
     columns = {
@@ -1309,6 +1349,9 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
         for f in c.all_facts()
         if type(f) is ProgressionEntryFact
     }
+    rests: dict[str, set[RestKind]] = {}
+    interrupted: set[tuple[str, RestKind]] = set()
+    resumed: list[tuple[str, RestKind, str]] = []
     findings: list[str] = []
     for component in draft.components:
         facts = (*component.facts, *(f for o in component.options for f in o.facts))
@@ -1319,6 +1362,13 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
         for fact in facts:
             if fact_invariant_violations(fact):
                 continue
+            if isinstance(fact, (*_REST_RULE_TYPES, RestDurationFact)):
+                rest = cast(Any, fact).rest
+                rests.setdefault(component.record_key, set()).add(rest)
+                if isinstance(fact, RestInterruptionFact):
+                    interrupted.add((component.record_key, rest))
+                if isinstance(fact, RestResumptionFact):
+                    resumed.append((component.record_key, rest, where))
             if isinstance(fact, FeatureUsesFact):
                 pool = fact.count_from
                 if (
@@ -1342,26 +1392,51 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                         f"{ref.record_key}/{ref.component_key}, which is no class "
                         "feature component of this release"
                     )
+    for record_key, named in sorted(rests.items()):
+        if len(named) > 1:
+            findings.append(
+                f"record {record_key}: its rest facts name "
+                f"{sorted(r.value for r in named)}; a rest's record names one rest"
+            )
+    for record_key, rest, where in resumed:
+        if (record_key, rest) not in interrupted:
+            findings.append(
+                f"{where}: rest_resumption resumes {rest.value} after an "
+                "interruption its record does not state"
+            )
     return findings
 
 
 def feature_effect_placement_violations(
     facts: Sequence[object], record_kind: RecordKind | None, where: str
 ) -> list[str]:
-    """The component-local half of the schema 29/30 feature-effect rules: each
+    """The component-local half of the schema 29-31 feature-effect rules: each
     family only on a class feature, at most once per component, a duration
     qualifier beside its ``effect_lasts`` and an entry restriction beside its
-    ``action_economy``. Single-sourced: the corpus validator and the Rules
-    Package override path (``rules_authority.application``) both ask it, so an
-    override cannot leave a state the corpus would refuse. Only structurally
-    admitted facts are read."""
+    ``action_economy``; and (schema 31) each rest family only on a glossary
+    rule (a rest alternative only on a species), at most once per component.
+    Single-sourced: the corpus validator and
+    the Rules Package override path (``rules_authority.application``) both ask
+    it, so an override cannot leave a state the corpus would refuse. Only
+    structurally admitted facts are read."""
     admitted = [
         f
         for f in facts
-        if type(f) in _FEATURE_EFFECT_TYPES and not fact_invariant_violations(f)
+        if type(f) in (*_FEATURE_EFFECT_TYPES, *_REST_PLACEMENT)
+        and not fact_invariant_violations(f)
     ]
     lasts = any(type(f) is EffectLastsFact for f in admitted)
     findings: list[str] = []
+    for cls, (kind, label) in _REST_PLACEMENT.items():
+        family = cls.FAMILY.value  # type: ignore[attr-defined]
+        stated = [f for f in admitted if type(f) is cls]
+        if stated and record_kind is not kind:
+            findings.append(f"{where}: {family} sits only on {label}")
+        if len(stated) > 1:
+            findings.append(
+                f"{where}: states {len(stated)} {family} facts; a component "
+                "has at most one"
+            )
     for cls in _FEATURE_EFFECT_TYPES:
         family = cls.FAMILY.value  # type: ignore[attr-defined]
         stated = [f for f in admitted if type(f) is cls]

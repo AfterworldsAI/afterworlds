@@ -1024,6 +1024,8 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "ArmorTrainingPenaltyFact.abilities",
     "ArmorTrainingPenaltyFact.applies_to",
     "AttackAbilityOptionFact.abilities",
+    "AttackDamageBonusFact.made_with",
+    "AttackDamageBonusFact.bonus_by_level",
     "CheckAbilityOptionFact.skills",
     "ClassPrimaryAbilityFact.all_of",
     "ClassPrimaryAbilityFact.any_of",
@@ -1190,6 +1192,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "DeathSavingThrowFact.reset_on",
     "EffectEndsEarlyFact.when",
     "EffectExtensionFact.by_one_of",
+    "EffectProhibitionFact.cannot",
     "ExpertiseChoiceFact.from_skills",
     "FeatureUsesFact.regain",
     "IcyTerrain.difficult_terrain_of",
@@ -1206,6 +1209,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "MulticlassSkillProficiencyChoiceFact.from_skills",
     "QualifiedWeaponCategory.with_any_property",
     "ReachExtensionFact.applies_to",
+    "RestInterruptionFact.stopped_by",
     "RiderSave.target_excludes",
     "SaveTargets.automatic_failure_types",
     "SaveTargets.automatic_success_types",
@@ -1228,6 +1232,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "ToolProficiencyChoiceFact.options",
     "ToolProficiencyGrantFact.tools",
     "ToolVariantsFact.variants",
+    "UnarmoredArmorClassFact.adds_modifiers",
     "UsageLimitRuleFact.also_regain",
     "UsageLimitRuleFact.regain",
     "WeaponCategories.categories",
@@ -1288,8 +1293,12 @@ _ACCEPTED_SOURCES = (
     ("classes.barbarian.primal_knowledge", "primal_knowledge"),
     # Schema 30's entry restriction (C18) adds no tuple field: its one field,
     # ``refused_while_wearing``, is a single ArmorCategory.
+    # Schema 31's tuple fields (C19: ``made_with``, ``cannot``,
+    # ``stopped_by``, ``adds_modifiers``) are reached through the
+    # first-family exemplars; C19 records them, but none is yet among the
+    # accepted sources above.
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c18.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c19.json"
 
 
 @cache

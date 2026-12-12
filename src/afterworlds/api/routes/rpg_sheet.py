@@ -23,6 +23,7 @@ from afterworlds.api.deps import (
     run_under_story_lock,
 )
 from afterworlds.api.dto import (
+    RpgBaseArmorClassRequest,
     RpgPrimalPreferenceRequest,
     RpgSheetAdvanceRequest,
     RpgSheetRepairRequest,
@@ -91,4 +92,21 @@ async def set_rpg_primal_preference(
     # Between checks only: under the turn lock, like every sheet change.
     return await run_under_story_lock(
         lock, request.app.state.rpg_sheet.primal_preference, story_id, body
+    )
+
+
+@router.post(
+    "/{story_id}/rpg/sheet/base-armor-class",
+    response_model=RpgSheetViewDTO,
+    responses=API_ERROR_RESPONSES,
+)
+async def set_rpg_base_armor_class(
+    story_id: UUID,
+    body: RpgBaseArmorClassRequest,
+    request: Request,
+    lock: asyncio.Lock = Depends(get_story_lock),
+) -> RpgSheetViewDTO:
+    # Between rolls only: an incoming attack reads it and never asks.
+    return await run_under_story_lock(
+        lock, request.app.state.rpg_sheet.base_armor_class, story_id, body
     )

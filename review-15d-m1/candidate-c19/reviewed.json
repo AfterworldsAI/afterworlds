@@ -1,0 +1,230 @@
+{
+ "left_prose_bound_added": [
+  {
+   "file": "rules-glossary.md",
+   "lines": [1027, 1277],
+   "why": "The two glossary headings, 'Long Rest' and 'Short Rest'. Each record is already keyed by them"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [1029],
+   "clause": "such as reading, talking, eating, or standing watch",
+   "why": "The examples of light activity. The typed bound is the level (light_activity); the examples illustrate it and add no field. :1279 names the same four, which is how its 'nothing more strenuous than' reads as light_activity (readings_to_check.activity_is_not_interruption)"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [1050],
+   "clause": "_See also_ \"Short Rest.\"",
+   "why": "A cross-reference; the benefits it points at are typed as benefits_of: short_rest"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [233],
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "why": "Left on character_origins.elf/trance beside the typed alternative. The first sentence says the Elf needs no sleep; the trance's own Long Rest is typed as rest_alternative, so the glossary's 6-hour sleep bound is not what an Elf finishing a Long Rest in trance must meet. Immunity to magical sleep is a condition rule of another kind, not a rest fact, and is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [258],
+   "why": "The heading 'Level 1: Unarmored Defense'. The record classes.barbarian.unarmored_defense is already keyed by it, and its level is the class progression's (classes.md :74, 'Rage, Unarmored Defense, Weapon Mastery' at level 1), unchanged"
+  }
+ ],
+ "supersedes_c18_prose": {
+  "file": "classes.md",
+  "lines": [242, 244, 248],
+  "c18_disposition": "three left_prose_bound entries (candidate-c18/c18.json, carried from C17): Damage Resistance, Rage Damage and No Concentration or Spells, each with a runtime refusal",
+  "c19_disposition": "typed: damage_response x3 on rage/damage_resistance, attack_damage_bonus on rage/rage_damage, effect_prohibition on rage/no_concentration_or_spells; each component moves prose_bound -> mixed",
+  "false_note_corrected": "C17's and C18's :244 entry says 'The bonus amounts are already typed by the Rage Damage column'. They were not: recorded C18 holds no progression_entry of any Rage Damage key, and the accepted classes packet (.claude/review-notes/issue-5d-classes-REVIEW-PACKET.md:171) kept the column as prose ('Rage Damage. A damage bonus, not an entitlement count'). C19 types the column on the attack_damage_bonus fact itself. The pinned C17 and C18 files are not edited",
+  "everything_else": "C18's other left_prose_bound and not_in_this_candidate entries stand unchanged; validate_c19.py checks this against the pinned c18.json"
+ },
+ "rage_damage_column": {
+  "reading": "classes.md :244 says the bonus is 'as shown in the Rage Damage column of the Barbarian Features table'. The column's twenty cells (+2 at levels 1-8, +3 at 9-15, +4 at 16-20) ride on the fact as bonus_by_level, each row as printed, with its own cell line in column_source",
+  "why_not_progression_entry_rows": [
+   "ProgressionEntryFact is documented as 'One level-indexed entitlement'; the accepted classes packet kept this exact column as prose for being 'a damage bonus, not an entitlement count' (REVIEW-PACKET.md:171), beside Unarmored Movement ('a distance, not a count'). C19 does not reverse that ruling",
+   "Delivered readers take every progression_entry of a level as something gained there: pipeline/rpg/advancement.py:297 compares a level's whole key set with REVIEWED_LEVELS, and services/dnd5e_state/validation.py:712 requires a usage counter for every row with a quantity. Twenty rage_damage rows would refuse every Barbarian level and demand a counter no sheet holds",
+   "classes.barbarian/progression therefore stays byte-identical, and so does every governing fingerprint that reads it"
+  ],
+  "precedent": "WeaponMasteryChoiceFact.count_by_level (LevelCount rows) carries the Weapon Mastery column on its fact the same way; LevelBonus is its sibling for an amount",
+  "provenance": "The fact's claims are on :244's span and on the class table's span (bound to classes.barbarian/progression). A fact claim is not chunk-local (validation._validate_provenance checks chunk coverage for prose bindings only); recorded C18 already holds 148 fact claims on spans not bound to the fact's own component"
+ },
+ "effective_source": {
+  "rage_benefits": "Within the Classes chapter, Rage's three benefits are stated once each, at :242, :244 and :248, under 'While active, your Rage follows the rules below' (:240). The later Barbarian features above level 3 (Brutal Strike, Relentless Rage, Persistent Rage, Indomitable Might) do not change them and are unreachable by the delivered advancement; untyped and unchanged",
+  "rests": "The Rules Glossary's 'Long Rest' (:1027-:1052) and 'Short Rest' (:1277-:1293) are the rests' only statements of start, length, activity, interruption and resumption. validate_c19.py sweeps both sections line by line",
+  "trance": "Character Origins' 'Elf' (:180-:234) states the Trance once, at :233. No other playable species in the delivered list (pipeline/rpg/capability.py) prints a way to finish a rest; validate_c19.py checks that no other Character Species line mentions finishing a Long Rest",
+  "heroic_inspiration": "Every SRD line naming Heroic Inspiration: character-origins.md :303 (Human Resourceful, typed), playing-the-game.md :415, :419, :421 (typed), :423, :425, rules-glossary.md :865-:869, classes.md :4807 (Fighter Champion, Level 10: Heroic Warrior). validate_c19.py checks that list exactly. :303 is the only species or level-1 rule that gives it; :421 and the glossary's :869 are its only limit, and they agree (:869: 'it's lost unless you give it to a player character who lacks it')",
+  "unarmored_defense": "classes.md states three unarmored Armor Class rules: the Barbarian's Unarmored Defense (:260, typed), the Monk's (:5072, 'wearing armor or wielding a Shield' and Wisdom) and the Draconic Sorcerer's Draconic Resilience (:8572, Charisma). Only :260 is typed; the other two are separate features on other records, untyped and unchanged. validate_c19.py checks that 'base Armor Class equals' appears on exactly those three lines",
+  "rules_package_overrides": "Every family here goes through validation.feature_effect_placement_violations, which the Rules Package override path (services/rules_authority/application.py) already asks with its final state, so an override cannot leave a rest rule on a class feature or a Rage benefit on a glossary rule. Whether the runtime reads these from the effective view is the runtime integration's to prove"
+ },
+ "enemy": {
+  "asked": "enemy extension",
+  "source": {
+   "file": "rules-glossary.md",
+   "line": 772,
+   "quote": "A creature is your enemy if it fights against you in combat, actively works to harm you, or is designated as your enemy by the rules or GM."
+  },
+  "disposition": "No new fact. The extension means themselves (classes.md :252 'Make an attack roll against an enemy', :253 'Force an enemy to make a saving throw') are already typed by C17 as effect_extension by_one_of [attack_roll_against_enemy, force_enemy_saving_throw, bonus_action] on rage/duration, unchanged here",
+  "per_clause": {
+   "fights against you in combat": "a judgment about conduct, not a quantity or a recorded state; no typed field could test it",
+   "actively works to harm you": "likewise a judgment about intent",
+   "or is designated as your enemy by the rules or GM": "the SRD itself leaves the determination to the GM (the component is accepted prose_bound with gamemaster_latitude); no rule in the SRD designates an enemy for Rage"
+  },
+  "authority": "This is the SRD, not an Afterworlds ruling: glossary.enemy/enemy stays prose_bound / gamemaster_latitude, byte-identical. The runtime must take the GameMaster's determination; it never infers 'enemy' from prose or from hostility flags"
+ },
+ "owner_ruling": {
+  "what": "Fresh uninterrupted hour since the latest resumption (Owner, as relayed)",
+  "where": "docs/architecture/issue-15d-srd-playability.md at 0dbd5ff0, section 'Rage use recovery across an interrupted Long Rest: Owner ruling'. That section says it is relayed in the 11 December 2026 assignment and that no Owner text is recorded in the repository or on #231",
+  "ruling": "After a Long Rest is resumed following an interruption, a later interruption confers the benefits of a Short Rest, and so restores one Rage use, only if the character has rested a fresh, uninterrupted hour since that resumption. Time rested before an earlier interruption does not count toward it. Each interruption adds one hour to the time the Long Rest needs to finish.",
+  "srd_versus_ruling": "The SRD (:1050) prints only 'If you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest', with no counting basis. C19 types exactly that: if_rested_at_least_hours: 1, and no field saying from when the hour counts. The Owner's choice of counting from the latest resumption is an Afterworlds ruling, applied by the runtime and not written into the oracle. The ruling's last sentence restates :1052, which C19 types as rest_resumption added_hours_per_interruption: 1"
+ },
+ "not_in_this_candidate": [
+  {
+   "file": "classes.md",
+   "lines": [331],
+   "what": "Persistent Rage (Barbarian 15)",
+   "why": "Unchanged from C18: untyped, above the delivered advancement"
+  },
+  {
+   "what": "every C17 and C18 fact",
+   "why": "carried from recorded C18 unchanged; C19 adds facts on thirteen prose_bound components and moves only their handling, and adds one rest_activity to the already-mixed short_rest/short_rest beside its unchanged rest_duration"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [1031],
+   "what": "The Long Rest's sleep and frequency",
+   "why": "Accepted and unchanged: long_rest/sleep condition_effect {unconscious, applies}; long_rest/frequency retry_restriction {16, hour}"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [1033, 1035, 1037, 1039, 1041],
+   "clause": "When you finish the rest, you gain the following benefits:",
+   "what": "The Long Rest's benefits",
+   "why": "Accepted and unchanged on long_rest/benefits (healing restores_all_hit_points; the rest as accepted). :1033's first sentence is C19's start requirement; its second introduces these. Rage's own Long Rest recovery is C17's feature_uses.regain"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [1281, 1283, 1285],
+   "what": "The Short Rest's benefits",
+   "why": "Accepted prose on short_rest/benefits, unchanged: spending Hit Point Dice and 'Special Feature'. Rage's own Short Rest recovery is C17's feature_uses.regain"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [1497],
+   "what": "An Unarmed Strike's own damage (glossary.unarmed_strike/damage_option: 1 plus Strength modifier)",
+   "why": "Asked for only if economical in this package; it is not. The component belongs to an accepted batch (rules-glossary-completion) whose accepted proposal is not on disk, and the native preview excises every touched batch against its accepted proposal: a fourth batch would need that proposal rebuilt and re-pinned. Deferred, not decided: attack_damage_bonus states only the bonus added to an attack's damage, and the runtime refuses Rage Damage on an Unarmed Strike rather than add a bonus to an untyped amount (afterworlds-c8 confirmed it will not hardcode 1 + Strength)"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [413, 415, 417, 419],
+   "what": "What Heroic Inspiration does: the sidebar's title (:417), and expend it to reroll any die, one die under Advantage or Disadvantage",
+   "why": "Accepted prose on their own play.d20_tests components, unchanged. C19 types how a Human gains it and how many anyone can hold, which is what a Long Rest changes; spending it is a reroll rule of another kind"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [423, 425],
+   "what": "The GM's awards, and 'Other rules might allow your character to gain Heroic Inspiration ... For example, Human characters start each day with Heroic Inspiration'",
+   "why": "Accepted prose on their own play.d20_tests components, unchanged. :425 is an example in the sidebar paraphrasing the Human trait; the rule it paraphrases is :303, 'whenever you finish a Long Rest', which is what C19 types. No 'start of day' trigger is typed"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [865, 867, 869],
+   "what": "The glossary's Heroic Inspiration entry",
+   "why": "Restates :419 and :421 (rules-glossary-completion, whose accepted proposal is not on disk). Untyped and unchanged; :869's 'it's lost unless you give it to a player character who lacks it' agrees with the typed :421 reading (readings_to_check.only_one_and_its_duplicate)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [4807],
+   "what": "Fighter Champion, Level 10: Heroic Warrior",
+   "why": "Another way to gain Heroic Inspiration, on a subclass feature above the delivered advancement; untyped and unchanged"
+  },
+  {
+   "file": "classes.md",
+   "lines": [5072, 8572],
+   "what": "The Monk's Unarmored Defense and the Draconic Sorcerer's Draconic Resilience",
+   "why": "Separate features on other records, not asked; untyped and unchanged. The combat runtime keeps them refused"
+  },
+  {
+   "what": "The Owner's fresh-hour ruling",
+   "why": "An Afterworlds ruling, not source text (see owner_ruling): the runtime's to apply"
+  },
+  {
+   "what": "any delivered runtime, mapper or player-facing reader",
+   "why": "no runtime code is added here. The runtime binds to the committed schema-31 types"
+  }
+ ],
+ "readings_to_check": {
+  "resistance_is_three_specific_responses": "'Resistance to Bludgeoning, Piercing, and Slashing damage' is three damage_response {resistance, specific, type} in printed order, the shape every accepted stat-block resistance uses. While Rage is active is the component's, not the fact's: a character's damage responses are read from the sheet (pipeline/rpg/defense.damage_responses), never from a class feature, so typing them does not make a Barbarian resistant outside Rage",
+  "strength_and_two_means": "'an attack using Strength—with either a weapon or an Unarmed Strike—' is ability strength, made_with [weapon, unarmed_strike]. Melee or ranged is not printed and not stated; a thrown weapon attack using Strength qualifies by the line's own words",
+  "deal_damage_to_the_target": "The bonus applies only when the attack deals damage to the target; a miss adds nothing. The fact states a bonus to damage dealt, not to the attack roll",
+  "column_as_printed": "Each '+N' cell is bonus N at that row's level. Twenty rows, +2 at 1-8, +3 at 9-15, +4 at 16-20; no band or 'non-decreasing' rule is invented",
+  "no_concentration_or_spells_is_two_prohibitions": "'You can't maintain Concentration, and you can't cast spells' is effect_prohibition cannot [maintain_concentration, cast_spells]. It prohibits; it does not say what happens to Concentration already held when Rage begins. That consequence (Concentration ends) comes from the Concentration rules, not this line, and is the runtime's to read from them or refuse",
+  "at_least_is_not_exactly": "'at least 8 hours' is rest_minimum_duration, not rest_duration: the accepted Short Rest length ('a 1-hour period') is exact, this is a floor, and resumption (:1052) lengthens it",
+  "start_requirement": "'To start a Long Rest, you must have at least 1 Hit Point' (and the Short Rest's) is checked when the rest starts; neither line says a rest ends at 0 Hit Points. Taking damage, which is how a resting creature drops to 0, is already an interruption",
+  "interruptions_in_printed_order": "Long Rest: rolling Initiative, casting a spell other than a cantrip, taking any damage, 1 hour of walking or other physical exertion (hours: 1 on exertion only). Short Rest: the first three. The Short Rest's 'confers no benefits' is benefits_of null; the Long Rest's 'If you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest' is benefits_of short_rest, if_rested_at_least_hours 1",
+  "resumption": "'You can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish' is rest_resumption added_hours_per_interruption 1. Nothing prints a Short Rest resumption, so none is typed",
+  "activity_is_not_interruption": "rest_activity states what a resting creature may do; rest_interruption states what stops the rest. They are separate facts on separate components. Long Rest (:1029): 'you sleep for at least 6 hours and perform no more than 2 hours of light activity' is sleep_at_least_hours 6, light_activity_at_most_hours 2, nothing_more_strenuous_than null. Short Rest (:1279): 'does nothing more strenuous than reading, talking, eating, or standing watch' is nothing_more_strenuous_than light_activity, both hour bounds null; the four activities are exactly those :1029 calls light activity, which is the only reading of the level, and the derivation asserts the two lists match. The SRD does not say what follows from exceeding an activity bound other than the printed interruptions (1 hour of walking or other physical exertion stops a Long Rest), so the fact states the bound and says nothing of its breach",
+  "trance_is_a_species_alternative": "'You can finish a Long Rest in 4 hours if you spend those hours in a trancelike meditation, during which you retain consciousness' (character-origins.md:233) is rest_alternative {rest long_rest, finish_in_hours 4, spent_in trancelike_meditation, retains_consciousness true}, on character_origins.elf/trance only. It does not edit or override the glossary Long Rest's facts; placement refuses it on a glossary rule or a class feature. 'can' makes it the Elf's option, so the ordinary Long Rest stays available to an Elf. The SRD does not say how the glossary's 8-hour floor, its activity bounds or its interruptions apply to a 4-hour trance; the runtime must take those from the printed rules it can apply or refuse, and C19 types no combination",
+  "optional_and_mandatory_benefits_stay_apart": "No fact merges a rest's benefits. benefits_of names only a rest kind (short_rest) as printed at :1050; the Long Rest's own benefits stay on long_rest/benefits and the Short Rest's on short_rest/benefits, unchanged, and Rage's recovery stays C17's feature_uses.regain. Whether a benefit is optional (spending Hit Point Dice: 'can spend') or automatic (regaining all Hit Points) is read from those accepted components, not from any C19 field",
+  "resourceful_on_finishing_a_long_rest": "'You gain Heroic Inspiration whenever you finish a Long Rest' (character-origins.md:303) is heroic_inspiration_gain {on_finishing long_rest}, on character_origins.human/resourceful only; placement refuses it on a glossary rule or a class feature. 'finish' is the rest's own completion: an interrupted Long Rest that confers only a Short Rest's benefits (:1050) has not finished a Long Rest, so it gives none. An Elf's trance finishes a Long Rest, but an Elf is not Human; no species combination is typed",
+  "only_one_and_its_duplicate": "'You can never have more than one instance of Heroic Inspiration. If something gives you Heroic Inspiration and you already have it, you can give it to a player character in your group who lacks it' (playing-the-game.md:421) is heroic_inspiration_limit {at_most 1, duplicate_may_go_to player_character_in_group_who_lacks_it}, on play.d20_tests/only_one_heroic_inspiration only. The limit holds for every creature that can have it, so it sits on a general rule. 'can give' is permissive: the holder may give the duplicate to such a character, and otherwise cannot keep it (at_most 1), so it is lost; the glossary says exactly that (:869). With the one supported session player character there is no other player character in the group, so a Human who finishes a Long Rest already holding Heroic Inspiration keeps one and the duplicate is lost. That is the SRD read as printed, not an Afterworlds ruling, and needs none (as relayed by the user, 11 December 2026)",
+  "unarmored_defense_reads_as_printed": "'While you aren't wearing any armor, your base Armor Class equals 10 plus your Dexterity and Constitution modifiers. You can use a Shield and still gain this benefit' (classes.md:260) is unarmored_armor_class {base 10, adds_modifiers [dexterity, constitution], shield_allowed true}, on classes.barbarian.unarmored_defense/unarmored_defense only; placement refuses it anywhere but a class feature, and twice on one component. 'While you aren't wearing any armor' is what the family states (an unarmored base), not a field; a Shield is not armor for this line by its own second sentence. Modifiers are added as they are, negative ones included; nothing printed floors them",
+  "unarmored_defense_is_one_base_ac_among_several": "A base Armor Class is one of several calculations; the accepted play.d20_tests/only_one_base_ac (base_armor_class_exclusivity {maximum 1}) and character-creation.md :919 say a character with more than one must choose one. C19 types the Barbarian's calculation and no choice. An unarmored Barbarian has two legal base Armor Classes, 10 + Dexterity (play.d20_tests/base_ac) and 10 + Dexterity + Constitution, and they differ whenever the Constitution modifier is not 0, in either direction: Dexterity +2 and Constitution +3 give 12 or 15, so an attack total of 14 hits one and misses the other. The choice is the player's, not the higher value by default. The combat runtime (afterworlds-c8) reads the sheet's recorded base_armor_class; with none recorded and the two differing, the player chooses before any die is rolled or the attack refuses. That is a runtime boundary, not a C19 fact, and no payload carries it",
+  "why_unarmored_defense_is_in_this_package": "The combat runtime refuses any incoming attack on a creature whose Armor Class contributors it cannot account for. Without a typed Unarmored Defense, every ordinary attack on a Barbarian refuses, armored or not, so Rage's typed physical resistance is unplayable on ordinary hits. :260 is the smallest source authority that closes that"
+ },
+ "nearest_accepted_families": [
+  {
+   "clause": "Rage Damage (:244 and the column)",
+   "nearest": ["damage", "scaling", "progression_entry", "feature_uses"],
+   "mismatch": "damage and scaling name no attack ability, means or per-level column; progression_entry is an entitlement and delivered readers count every row (see rage_damage_column); feature_uses counts uses. New attack_damage_bonus {ability, made_with, bonus_by_level}"
+  },
+  {
+   "clause": "No Concentration or Spells (:248)",
+   "nearest": ["action_restriction", "condition_effect", "effect_ends_early"],
+   "mismatch": "action_restriction bans an action-economy slot; condition_effect needs a condition; effect_ends_early ends the effect. New effect_prohibition {cannot}"
+  },
+  {
+   "clause": "Damage Resistance (:242)",
+   "nearest": ["damage_response"],
+   "mismatch": "none: reused as accepted"
+  },
+  {
+   "clause": "rest start, least length, interruptions, resuming",
+   "nearest": ["rest_duration", "retry_restriction", "condition_effect"],
+   "mismatch": "rest_duration is an exact length; retry_restriction is the wait before another rest; none states a Hit Point minimum, stopping events, partial benefits or added hours. Four new rest families, each only on a glossary rule"
+  },
+  {
+   "clause": "rest activity (:1029, :1279)",
+   "nearest": ["rest_duration", "rest_minimum_duration", "rest_interruption", "condition_effect"],
+   "mismatch": "the durations state the rest's length, not what fills it; rest_interruption states what stops it; condition_effect states the sleep's Unconscious condition (long_rest/sleep) but no hours. New rest_activity {rest, sleep_at_least_hours, light_activity_at_most_hours, nothing_more_strenuous_than}, only on a glossary rule"
+  },
+  {
+   "clause": "Elf Trance (character-origins.md:233)",
+   "nearest": ["rest_minimum_duration", "rest_duration"],
+   "mismatch": "both sit only on a glossary rule and state the rest itself; the trance is a species's alternative way to finish it. New rest_alternative {rest, finish_in_hours, spent_in, retains_consciousness}, only on a species"
+  },
+  {
+   "clause": "Human Resourceful (character-origins.md:303)",
+   "nearest": ["feature_uses", "rest_interruption"],
+   "mismatch": "feature_uses counts a feature's own uses and what regains them; Heroic Inspiration is one shared state any rule or the GM can give, not the trait's uses. rest_interruption's benefits_of names a rest's benefits, not a species gain. No accepted component holds a Heroic Inspiration fact (every one is prose_bound and fact-free in recorded C18). New heroic_inspiration_gain {on_finishing}, only on a species"
+  },
+  {
+   "clause": "Only One at a Time (playing-the-game.md:421)",
+   "nearest": ["base_armor_class_exclusivity", "feature_uses"],
+   "mismatch": "base_armor_class_exclusivity {maximum} caps Armor Class calculations; feature_uses caps a feature's uses. Neither names Heroic Inspiration or where a duplicate may go. New heroic_inspiration_limit {at_most, duplicate_may_go_to}, only on a general rule"
+  },
+  {
+   "clause": "Barbarian Unarmored Defense (classes.md:260)",
+   "nearest": ["base_armor_class", "armor_class_formula"],
+   "mismatch": "base_armor_class {base, adds_dexterity_modifier} cannot add Constitution or state Shield use; armor_class_formula is an armor row's (category, Strength minimum, Stealth). Widening base_armor_class would change an accepted family's shape for its holder. New unarmored_armor_class {base, adds_modifiers, shield_allowed}, only on a class feature"
+  }
+ ],
+ "settled_by_authority": [
+  "Every typed fact: printed in the SRD, no Owner choice",
+  "The fresh-hour counting basis: the Owner's relayed ruling (owner_ruling), kept out of the oracle",
+  "Enemy: the SRD's own GM determination (enemy)",
+  "Heroic Inspiration's duplicate with one player character: lost, as the SRD prints (readings_to_check.only_one_and_its_duplicate)",
+  "Rage's elapsed time and 10-minute cap: the Owner's GameMaster-attested elapsed-time ruling (see undecided_policy)"
+ ],
+ "undecided_policy": [
+  "None opened by C19, and none carried. Rage outside turn order and its 10-minute cap are settled: the Owner chose GameMaster-attested elapsed game time, the same Rage across exploration and combat, with code enforcing the ten minutes (review-15d-m1/candidate-c18/ELAPSED-TIME-ADDENDUM.md; docs/architecture/issue-15d-srd-playability.md, 'Rage's elapsed time' and 'Surfaced for the Owner' (b) and (e)). C17's and C18's raw notes listing them as undecided predate that ruling; the pinned files are not edited. docs/architecture/known_unknowns.md names no rest, resistance, concentration or damage-bonus unknown"
+ ]
+}

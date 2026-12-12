@@ -851,6 +851,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stories/{story_id}/rpg/sheet/base-armor-class": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Rpg Base Armor Class */
+        post: operations["set_rpg_base_armor_class_api_stories__story_id__rpg_sheet_base_armor_class_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/personas": {
         parameters: {
             query?: never;
@@ -2929,6 +2946,27 @@ export interface components {
             schema_version: 1;
         };
         /**
+         * RpgBaseArmorClassRequest
+         * @description Record which base Armor Class calculation the character uses (Only One
+         *     Base AC: the player's choice), between rolls, against the reviewed
+         *     revision: one of the view's ``base_armor_class_options``.
+         */
+        RpgBaseArmorClassRequest: {
+            /** Expected Sheet Revision */
+            expected_sheet_revision: number;
+            /**
+             * Base Armor Class
+             * @enum {string}
+             */
+            base_armor_class: "default" | "unarmored_defense";
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
          * RpgCharacterCandidateDTO
          * @description The reviewable, unaccepted candidate. ``problems`` empty means it can
          *     be accepted; chat prose is never the authoritative sheet.
@@ -3662,6 +3700,10 @@ export interface components {
             primal_strength_options?: string[];
             /** Primal Strength */
             primal_strength?: string[];
+            /** Base Armor Class Options */
+            base_armor_class_options?: ("default" | "unarmored_defense")[];
+            /** Base Armor Class */
+            base_armor_class?: ("default" | "unarmored_defense") | null;
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
@@ -7694,6 +7736,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RpgPrimalPreferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RpgSheetViewDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    set_rpg_base_armor_class_api_stories__story_id__rpg_sheet_base_armor_class_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RpgBaseArmorClassRequest"];
             };
         };
         responses: {

@@ -26,7 +26,7 @@ from afterworlds.models.rpg import (
 )
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.damage import take_damage
-from afterworlds.pipeline.rpg.defense import condition_immune
+from afterworlds.pipeline.rpg.defense import condition_immune, template_digests
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.movement import FallRoll
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
@@ -48,6 +48,8 @@ def fall_record(
     damage: dict[str, object] | None = None
     outcome = "none"
     taken = 0
+    # A raging mover's Resistance rests on Rage (none certified otherwise).
+    templates = template_digests(mover)
     if fall.total > 0:
         result = take_damage(mover, fall.total, DamageType.BLUDGEONING, critical=False)
         effects.extend(result.effects)
@@ -108,6 +110,7 @@ def fall_record(
                 "damage": damage,
                 "prone": prone,
                 "source_refs": ["glossary.falling"],
+                **({"templates": templates} if templates else {}),
             },
             sort_keys=True,
         ),

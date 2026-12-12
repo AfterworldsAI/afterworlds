@@ -3,7 +3,7 @@ real database: setup's candidate validation, and the advancement and repair
 owner (``rpg_sheet``). Failed writes, reload, and current Hit Points kept
 apart from the maximum.
 
-The binding's content is the selected release's, the recorded C18 successor
+The binding's content is the selected release's, the recorded C19 successor
 (``srd_content``, holding C13's Hit Point facts unchanged), whose own Hit
 Point facts the paths read; ``c13`` checks them against the raw candidate.
 ``NO_RULE`` drops the record that states the gain rule, to model a binding

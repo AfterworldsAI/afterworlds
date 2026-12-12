@@ -64,6 +64,7 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageRollRuleFact,
     DamageType,
     DiceExpression,
+    EffectExtensionMeans,
     EntrySubject,
     FormulaTerm,
     LightExtraAttackFact,
@@ -97,9 +98,9 @@ from afterworlds.models.dnd5e_state import (
     RecordChoice,
     TurnCoordination,
 )
-from afterworlds.models.enums import ConditionVisibility, RollPurpose
+from afterworlds.models.enums import ConditionVisibility, RollPurpose, RollVisibility
 from afterworlds.models.rpg import RollProposal, SheetEffect, WeaponAttackSelection
-from afterworlds.pipeline.rpg import bystanders
+from afterworlds.pipeline.rpg import bystanders, rage
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -311,6 +312,9 @@ class PreparedAttack:
     #: Whether a hit that would reduce the target to 0 Hit Points may knock
     #: it out instead (a melee attack under the typed ``knocking_out``).
     knockout_available: bool = False
+    #: The attacker's standing Rage: Rage Damage and the enemy fact for its
+    #: extension (CRD Issue 15d C19).
+    raging: rage.AttackRage | None = None
 
     @property
     def expression(self) -> str:
@@ -333,6 +337,9 @@ class RolledAttack:
     damage: DamageTaken | None = None
     mastery_effects: tuple[SheetEffect, ...] = ()
     mastery_result: dict[str, object] | None = None
+    #: The attacker's Rage extended by this attack roll, hit or miss.
+    rage_effects: tuple[SheetEffect, ...] = ()
+    rage_result: dict[str, object] | None = None
 
     @property
     def total(self) -> int:
@@ -347,7 +354,7 @@ class RolledAttack:
     @property
     def effects(self) -> tuple[SheetEffect, ...]:
         own = self.damage.effects if self.damage else ()
-        return (*self.prepared.spent, *own, *self.mastery_effects)
+        return (*self.prepared.spent, *own, *self.mastery_effects, *self.rage_effects)
 
     def provenance_json(self) -> str:
         p = self.prepared
@@ -375,6 +382,8 @@ class RolledAttack:
                 "damage_rolls": list(self.damage_rolls),
                 "damage": self.damage.provenance() if self.damage else None,
                 "mastery": self.mastery_result,
+                # Only a raging attacker's record carries it.
+                **({"rage": self.rage_result} if self.rage_result else {}),
                 "ammunition": p.ammunition,
                 "certificate": p.certificate.as_json(),
                 "templates": p.templates,
@@ -1074,8 +1083,10 @@ def prepare(
             "a target behind Total Cover can't be targeted",
         )
 
-    # Contributors. Mastery effects are executed where they apply.
-    unexecuted = other_effects(actor)
+    # Contributors. Mastery effects and a typed Rage are executed where they
+    # apply.
+    done = rage.executed(actor)
+    unexecuted = [e for e in other_effects(actor) if e.instance_id not in done]
     if unexecuted:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -1352,6 +1363,12 @@ def prepare(
         cleave = _cleave_rule(sel, actor, weapon, ranged)
         if cleave.ability_modifier_damage is ModifierDamage.ONLY_IF_NEGATIVE:
             damage_modifier = min(0, damage_modifier)
+    # From the final ability: a Finesse switch re-prepares the attack.
+    raged = rage.for_attack(
+        actor, ability, sel, proposal.visibility is RollVisibility.HIDDEN
+    )
+    if raged is not None:
+        relied |= raged.authorities
     return PreparedAttack(
         selection=sel,
         weapon=weapon.record,
@@ -1377,6 +1394,7 @@ def prepare(
         ammunition=ammunition[1] if ammunition else None,
         ability_options=ability_options,
         knockout_available=knockout_available,
+        raging=raged,
     )
 
 
@@ -1541,6 +1559,8 @@ def roll(
     }
     roller = ("character", str(actor.subject_id))
     weapon_name = _title(prepared.weapon)
+    # Asked before the die: the roll extends Rage whatever its result.
+    intent = _rage_intent(prepared, actor, dice, coordination)
     attack = request(
         dice,
         prepared.expression,
@@ -1587,6 +1607,9 @@ def roll(
         effects, result = _mastery_outcome(
             prepared, actor, dice, False, None, coordination
         )
+        rage_effects, rage_result = _rage_outcome(
+            prepared, actor, coordination, intent, result
+        )
         return RolledAttack(
             prepared,
             attack.raw_rolls,
@@ -1595,7 +1618,10 @@ def roll(
             False,
             mastery_effects=tuple(effects),
             mastery_result=result,
+            rage_effects=rage_effects,
+            rage_result=rage_result,
         )
+    rage_bonus = prepared.raging.damage_bonus if prepared.raging else 0
     d = prepared.damage_dice
     if d is None:
         # A flat printed amount: no die to roll or to double on a Critical.
@@ -1623,14 +1649,22 @@ def roll(
                         if prepared.damage_modifier
                         else ()
                     ),
+                    *(
+                        (("Rage Damage", rage_bonus, f"{rage.RAGE}/rage_damage"),)
+                        if rage_bonus
+                        else ()
+                    ),
                 ),
                 source_refs=(prepared.weapon, "play.damage_and_healing/damage_rolls"),
             ),
         )
         rolled, base = damage_roll.raw_rolls, damage_roll.chosen + d.modifier
-    amount = max(prepared.minimum_damage, base + prepared.damage_modifier)
+    amount = max(prepared.minimum_damage, base + prepared.damage_modifier + rage_bonus)
     taken = _damage_or_knockout(prepared, dice, roller, amount, critical)
     effects, result = _mastery_outcome(prepared, actor, dice, True, taken, coordination)
+    rage_effects, rage_result = _rage_outcome(
+        prepared, actor, coordination, intent, result
+    )
     return RolledAttack(
         prepared,
         attack.raw_rolls,
@@ -1641,7 +1675,102 @@ def roll(
         taken,
         tuple(effects),
         result,
+        rage_effects,
+        rage_result,
     )
+
+
+#: The player's declared intent: extend by this attack roll, only by a save
+#: it forces (Topple), or not at all.
+_BY_ATTACK, _BY_SAVE, _KEEP = "extend_rage", "extend_rage_if_save", "keep_rage"
+
+
+def _rage_intent(
+    prepared: PreparedAttack,
+    actor: TurnCharacter,
+    dice: DiceService,
+    coordination: TurnCoordination | None,
+) -> str | None:
+    """The player's conditional intent to extend the Rage, for an attack in
+    the extension window (``classes.md``:250): the standing election they
+    made on entering it, applied alike to shown and hidden attacks; with
+    none, asked before any die of a shown attack. Never whether the target
+    qualifies, which is the GameMaster's private identification. A hidden
+    roll never asks; without a decision source nothing is chosen. ``None``:
+    no intent."""
+    raged = prepared.raging
+    if (
+        raged is None
+        or not raged.means
+        or rage.extension_window(actor, coordination) is None
+    ):
+        return None
+    elected = rage.election(actor)
+    if elected is not None:
+        if EffectExtensionMeans.ATTACK_ROLL_AGAINST_ENEMY in elected:
+            return _BY_ATTACK
+        return _BY_SAVE if elected else _KEEP
+    if raged.hidden:
+        return None
+    options = [DecisionOption(_BY_ATTACK, "Yes, if this attack can extend it", ())]
+    if (
+        EffectExtensionMeans.FORCE_ENEMY_SAVING_THROW in raged.means
+        and prepared.mastery is not None
+        and prepared.mastery.save is not None
+    ):
+        options.append(
+            DecisionOption(_BY_SAVE, "Only if it forces a saving throw (Topple)", ())
+        )
+    options.append(DecisionOption(_KEEP, "No, let it run its course", ()))
+    return decide(
+        dice,
+        DecisionRequest(
+            decider=("character", str(actor.subject_id)),
+            prompt=(
+                "Your Rage is active. Should this attack extend it to the end "
+                "of your next turn if it can? It costs no Bonus Action."
+            ),
+            options=tuple(options),
+            source_refs=(f"{rage.RAGE}/duration",),
+        ),
+    )
+
+
+def _rage_outcome(
+    prepared: PreparedAttack,
+    actor: TurnCharacter,
+    coordination: TurnCoordination | None,
+    intent: str | None,
+    mastery: dict[str, object] | None,
+) -> tuple[tuple[SheetEffect, ...], dict[str, object] | None]:
+    """The extension the declared *intent* earns, checked privately: an
+    attack roll against an enemy, hit or miss; or a saving throw the attack
+    actually forced on an enemy (Topple's, rolled on a hit)."""
+    raged = prepared.raging
+    if raged is None:
+        return (), None
+    out: dict[str, object] = {
+        "effect": raged.instance_id,
+        "damage_bonus": raged.damage_bonus,
+        "intent": intent,
+        "standing_election": rage.election(actor) is not None,
+    }
+    forced = mastery is not None and "save" in mastery
+    means = raged.means
+    earned = raged.target_is_enemy is True and (
+        (
+            intent == _BY_ATTACK
+            and EffectExtensionMeans.ATTACK_ROLL_AGAINST_ENEMY in means
+        )
+        or (
+            intent in (_BY_ATTACK, _BY_SAVE)
+            and forced
+            and EffectExtensionMeans.FORCE_ENEMY_SAVING_THROW in means
+        )
+    )
+    if not earned:
+        return (), {**out, "extended": False}
+    return rage.attack_extension(actor, coordination), {**out, "extended": True}
 
 
 def possible_conditions(

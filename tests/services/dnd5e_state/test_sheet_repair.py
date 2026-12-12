@@ -1,6 +1,7 @@
 """CRD Issue 15d, AC2 -- the player's sheet review and repair
 (``rpg_sheet.review`` / ``rpg_sheet.repair`` and their API seam), on a real
-database with the selected C14 successor's records behind the binding.
+database with the selected release's records behind the binding (the
+recorded C19 successor, carrying C13's Hit Point facts unchanged).
 
 What is proved: a repair takes Hit Point evidence only and computes the
 maximum itself; nothing else on the sheet can change; a preview, a refusal, a
