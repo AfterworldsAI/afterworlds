@@ -181,12 +181,18 @@ class Stack:
             RuntimeAccessPath.HOSTED,
         )
 
-    def resume(self, story: Story_, node_id: UUID | None = None) -> OrchestrationResult:
-        sequence_id = self.sequence(story)["sequence_id"]
+    def resume(
+        self,
+        story: Story_,
+        node_id: UUID | None = None,
+        sequence_id: UUID | None = None,
+    ) -> OrchestrationResult:
+        """Resume *sequence_id*: the pending one's, once the story has more
+        than one sequence; else the story's only sequence."""
         return self.orchestrator.orchestrate_rpg_resume(
             story.story_id,
             node_id or story.node_id,
-            UUID(sequence_id),
+            sequence_id or UUID(self.sequence(story)["sequence_id"]),
             access_path=RuntimeAccessPath.HOSTED,
             sojourner_id=self.sojourner_id,
         )
