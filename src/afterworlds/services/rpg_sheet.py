@@ -117,6 +117,7 @@ __all__ = [
     "repair",
     "review",
     "revise_character",
+    "set_base_armor_class",
     "set_primal_strength",
     "settle",
     "settled_state",
@@ -427,6 +428,10 @@ class SheetReview:
     #: set to Strength (empty when the feature is not gained); the sheet's
     #: ``primal_strength_skills`` are those set.
     primal_strength_options: tuple[Skill, ...] = ()
+    #: The base AC calculations the player may record (Only One Base AC),
+    #: empty with no alternative; the sheet's ``base_armor_class`` is the one
+    #: recorded (:func:`validation.base_armor_class_choice`).
+    base_armor_class_options: tuple[validation.BaseArmorClassChoice, ...] = ()
 
 
 def _blocking(
@@ -1069,6 +1074,7 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         specialize=specialize,
         fallback_blocked=fallback_blocked,
         primal_strength_options=validation.primal_strength_options(index, state),
+        base_armor_class_options=validation.base_armor_class_options(index, state),
         overlaps=(
             tuple(
                 proficiency_legality.overlap(pick, other)
@@ -1689,6 +1695,65 @@ def set_primal_strength(
         session,
         stored.sheet_id,
         stored.state.model_copy(update={"primal_strength_skills": chosen}),
+        expected_revision=expected_revision,
+        now=now,
+    )
+
+
+def set_base_armor_class(
+    session: Session,
+    story_id: UUID,
+    choice: str,
+    *,
+    expected_revision: int,
+    now: str,
+) -> StoredCharacter:
+    """Record which base AC calculation the character uses (``playing-the-
+    game.md`` "Only One Base AC": the player's own choice), between rolls:
+    *choice* is one of :func:`validation.base_armor_class_options`. The
+    sheet's ``base_armor_class`` is its owner; incoming attacks read it, and
+    with none recorded where the calculations differ they refuse before any
+    die. Nothing asks at the attack, so no attack, hidden or not, is revealed.
+
+    Refused, with nothing written, exactly as the Primal Knowledge preference:
+    a revision other than the one reviewed; a roll or turn of the story in
+    progress (the same answer whatever it holds); a character with no
+    alternative base AC, or a choice it does not offer; a change while a
+    correction waits for the GameMaster. The choice already stored writes
+    nothing."""
+    stored, index = _load(session, story_id, now=now)
+    if stored.revision != expected_revision:
+        raise StaleRevisionError(
+            f"the sheet is at revision {stored.revision}, not {expected_revision}"
+        )
+    if blocking_events(session, {str(story_id)}):
+        raise AffectedEventsPendingError(
+            "finish the roll or turn in progress before changing the sheet"
+        )
+    options = validation.base_armor_class_options(index, stored.state)
+    if choice not in options:
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "base_armor_class",
+                    (
+                        f"{choice!r} is not a base Armor Class this character can use."
+                        if options
+                        else "This character has no other base Armor Class to choose."
+                    ),
+                ),
+            )
+        )
+    if validation.base_armor_class_choice(stored.state) == choice:
+        return stored
+    _refuse_while_held(session, story_id, stored)
+    return revise_character(
+        session,
+        stored.sheet_id,
+        stored.state.model_copy(
+            update={"base_armor_class": validation.base_armor_class_of(choice)}
+        ),
         expected_revision=expected_revision,
         now=now,
     )

@@ -1243,6 +1243,56 @@ Nothing here reads C19 until it is recorded.
 
 **Not proven here.** A Turn retry's replay of a recorded hidden roll rests on the existing sequence and record path, not re-proven. Hidden contest checks with the option stay refused (`contest_check`). The hidden branch's behaviour change was carried by the recording integration (merge `aa673b4f`), which moved the adapter to `15b-d20-15` and regenerated the inventory (above).
 
+### The player's base Armor Class choice (local, `crd-15d/rage-mechanics`)
+
+**Source.** `playing-the-game.md`:387, "Only One Base AC": a character with more than one way to calculate AC must choose one. The choice is the player's. The engine never picks the higher value. A Barbarian with Dexterity +2 and Constitution +3 has AC 12 by the default calculation and 15 by Unarmored Defense.
+
+**Owner of the choice.** The choice lives in the sheet's `Dnd5eCharacterState.base_armor_class`:
+* `BaseArmorClass()`: the default calculation;
+* Barbarian Unarmored Defense as its `source`: Unarmored Defense;
+* `None`: unrecorded. Sheets stored before this change have no record.
+
+The player records the choice and changes it between rolls. It uses the Primal Knowledge preference's path and conventions (above):
+* the route is `POST /api/stories/{id}/rpg/sheet/base-armor-class` (`RpgBaseArmorClassRequest`), which calls `rpg_sheet.set_base_armor_class`;
+* the request names `default` or `unarmored_defense`, and no value or source;
+* it runs under the turn lock and on the remote `ScopedSeam`'s method list;
+* it is checked against the reviewed revision (stale: `409 sheet_revision_stale`);
+* while any roll or turn of the story is unresolved, the request is refused with the generic in-flight answer, so a pending hidden attack is never revealed;
+* sending the stored choice again writes nothing; any other choice goes through the whole revision gate.
+
+`validation.base_armor_class_options` offers the choice only when both of these hold:
+* a class level has gained Barbarian Unarmored Defense;
+* the effective authority types it the way `defense.armor_class` runs it: exactly one `UnarmoredArmorClassFact`, with a Shield allowed.
+
+Otherwise nothing is offered and a request is refused. In particular, the selected C18 does not type the fact, so a C18-bound sheet offers nothing, and its Barbarians' attacks still refuse until C19 is recorded. The sheet therefore never offers a choice that an attack would refuse. The sheet view shows `base_armor_class_options` and `base_armor_class`; null shows as "not chosen yet". `RpgSheetPanel` shows a "Base Armor Class (Only One Base AC)" radio form. It is disabled while a correction is held, and a draft is dropped when the revision moves.
+
+**Attacks only read it.** `defense.armor_class`:
+* uses the recorded choice;
+* refuses before any die, shown or hidden, when nothing is recorded and the two calculations differ (`MISSING_STATE`, `base_armor_class`);
+* needs no record when the two are equal (Constitution modifier 0).
+
+Nothing asks the player at an attack, so no hidden attack is revealed. Per ADR-015 Decision 5, the choice's effect may later be observed through outcomes; that needs no Owner Decision. Armor worn replaces either calculation. A Shield keeps Unarmored Defense.
+
+**Evidence** (focused diagnostics only):
+* `tests/services/dnd5e_state/test_base_armor_class_choice.py`, on a real database through the API seam:
+  * with the selected C18 as loaded, and with C19's fact layered on but disabled (`shield_allowed: false`), GET offers nothing and POST is refused for either choice, writing nothing;
+  * with C19's proposed fact layered onto the loaded authority, the remaining cases run;
+  * a legacy sheet records the default, reloads, changes to Unarmored Defense, and passes the 2b validator;
+  * a stale or retried write changes nothing;
+  * a change during an unresolved sequence gets the generic refusal, then lands once the sequence resolves;
+  * a Monk, or an unoffered choice, writes nothing.
+* `tests/pipeline/orchestrator/test_base_armor_class_turn.py`, on delivered Turns with the sheet reloaded from the store each Turn:
+  * a Goblin Warrior's Scimitar totalling 14 fails closed before any die, shown or hidden, while nothing is recorded;
+  * it hits AC 12 once the default is stored;
+  * it misses AC 15 once the choice is changed to Unarmored Defense.
+* Route inventory, remote fencing and isolation tests list the new route. `RpgSheetPanel.baseAc.test.tsx` covers the form.
+
+**Not proven here.**
+* The Turn test stores the choice with `base_armor_class_of`, the value the route writes, and does not call the route itself. It runs on the C19 variant, because the selected C18 does not type Unarmored Defense and refuses every Barbarian.
+* Nothing here runs on a recorded C19. Once C19 is recorded and selected, the same tests should run on it without the layered fact.
+* Nothing yet offers Monk Unarmored Defense or Draconic Resilience. A multiclass sheet holding either still refuses at the attack.
+* In this session the frontend's vitest, TypeScript and `check-api-types-drift` were not run. `schema.ts` was edited by hand to match the dumped OpenAPI schema.
+
 ## Rage entry restriction (C18)
 
 The [C18 recording](../../review-15d-m1/recording-c18/README.md) applies Codex's December 10 acceptance of the native preview at `ac79c004`. Codex gave it under the Owner's standing delegation to approve recordings of verified SRD data; the Owner did not approve C18 personally.

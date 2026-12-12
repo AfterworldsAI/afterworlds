@@ -375,6 +375,19 @@ export const api = {
       { method: "POST", body: JSON.stringify(body) },
     ),
 
+  // Only One Base AC, recorded between rolls: one of base_armor_class_options.
+  setRpgBaseArmorClass: (
+    storyId: string,
+    body: {
+      expected_sheet_revision: number;
+      base_armor_class: "default" | "unarmored_defense";
+    },
+  ) =>
+    request<RpgSheetView>(
+      `/api/stories/${storyId}/rpg/sheet/base-armor-class`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
   getPendingInteraction: (storyId: string) =>
     request<components["schemas"]["PendingInteractionResponse"]>(
       `/api/stories/${storyId}/rpg/pending-interaction`,

@@ -21,6 +21,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
 from afterworlds.api.dto import (
+    RpgBaseArmorClassRequest,
     RpgDieRequestDTO,
     RpgGrantChoiceDTO,
     RpgGrantExchangeDTO,
@@ -45,6 +46,7 @@ from afterworlds.pipeline.rpg import advancement
 from afterworlds.pipeline.rpg import proficiency_legality as pl
 from afterworlds.pipeline.rpg.dice import DiceService, SystemRandomDiceService
 from afterworlds.services import rpg_sheet
+from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.errors import (
     AffectedEventsPendingError,
     BindingRefusedError,
@@ -200,6 +202,8 @@ def _view(
         ],
         primal_strength_options=[s.value for s in review.primal_strength_options],
         primal_strength=[s.value for s in state.primal_strength_skills or ()],
+        base_armor_class_options=list(review.base_armor_class_options),
+        base_armor_class=validation.base_armor_class_choice(state),
         asks=[RpgHitPointAskDTO(**vars(a)) for a in review.asks],
         proposal=(
             None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))
@@ -379,6 +383,34 @@ def run_primal_preference(
         return _view(review, None)
 
 
+def run_base_armor_class(
+    session_factory: sessionmaker[Session],
+    story_id: UUID,
+    body: RpgBaseArmorClassRequest,
+) -> RpgSheetViewDTO:
+    """Record the character's base Armor Class choice (Only One Base AC) in
+    its own transaction."""
+    with session_factory() as session:
+        require_rpg_story(session, story_id)
+        try:
+            rpg_sheet.set_base_armor_class(
+                session,
+                story_id,
+                body.base_armor_class,
+                expected_revision=body.expected_sheet_revision,
+                now=now(),
+            )
+            review = rpg_sheet.review(session, story_id, now=now())
+        except StateServiceError as exc:
+            session.rollback()
+            raise _refusal(exc) from exc
+        except Exception:
+            session.rollback()
+            raise
+        session.commit()
+        return _view(review, None)
+
+
 class RpgSheet:
     """The routes' view of the sheet revision owner, Story first so the
     remote ``ScopedSeam`` can check the caller's scope against it."""
@@ -402,3 +434,8 @@ class RpgSheet:
         self, story_id: UUID, body: RpgPrimalPreferenceRequest
     ) -> RpgSheetViewDTO:
         return run_primal_preference(self._factory, story_id, body)
+
+    def base_armor_class(
+        self, story_id: UUID, body: RpgBaseArmorClassRequest
+    ) -> RpgSheetViewDTO:
+        return run_base_armor_class(self._factory, story_id, body)

@@ -129,6 +129,11 @@ def _story_probes(sid: str) -> list[tuple[str, str, dict[str, object] | None]]:
             f"/api/stories/{sid}/rpg/sheet/primal-preference",
             {"expected_sheet_revision": 1, "primal_strength": ["stealth"]},
         ),
+        (
+            "POST",
+            f"/api/stories/{sid}/rpg/sheet/base-armor-class",
+            {"expected_sheet_revision": 1, "base_armor_class": "default"},
+        ),
         ("GET", f"/api/stories/{sid}/rpg/pending-interaction", None),
         (
             "POST",

@@ -16,6 +16,7 @@ import pytest
 import sqlalchemy as sa
 
 from afterworlds.api.dto import (
+    RpgBaseArmorClassRequest,
     RpgPrimalPreferenceRequest,
     RpgSheetAdvanceRequest,
     RpgSheetRepairRequest,
@@ -216,6 +217,9 @@ def test_owning_service_seams_refuse_unscoped_and_cross_account_calls(
         confirm=True,
     )
     preference = RpgPrimalPreferenceRequest(expected_sheet_revision=1)
+    base_ac = RpgBaseArmorClassRequest(
+        expected_sheet_revision=1, base_armor_class="default"
+    )
     # Over HTTP the owner's request scope and fence lease reach the seam in
     # its worker thread: the answer is the owner's, not a denial.
     for resp in (
@@ -232,6 +236,10 @@ def test_owning_service_seams_refuse_unscoped_and_cross_account_calls(
             f"/api/stories/{rpg}/rpg/sheet/primal-preference",
             json={"expected_sheet_revision": 1},
         ),
+        a.post(
+            f"/api/stories/{rpg}/rpg/sheet/base-armor-class",
+            json=base_ac.model_dump(exclude={"schema_version"}),
+        ),
     ):
         assert (resp.status_code, resp.json()["error_code"]) == (
             409,
@@ -247,6 +255,7 @@ def test_owning_service_seams_refuse_unscoped_and_cross_account_calls(
         lambda: sheet.advance(rpg, advance),
         lambda: sheet.advance(story_id=rpg, body=advance),
         lambda: sheet.primal_preference(rpg, preference),
+        lambda: sheet.base_armor_class(rpg, base_ac),
     ):
         with pytest.raises(StoryAccessDenied):
             call()  # no trusted scope

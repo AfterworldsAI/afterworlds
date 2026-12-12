@@ -1054,6 +1054,16 @@ class RpgSheetViewDTO(BaseModel):
     #: ``primal-preference`` request; a hidden check never asks.
     primal_strength_options: list[str] = Field(default_factory=list)
     primal_strength: list[str] = Field(default_factory=list)
+    #: Only One Base AC (``playing-the-game.md``): the base Armor Class
+    #: calculations the player may choose between (``default``: 10 + Dexterity
+    #: modifier; ``unarmored_defense``: the Barbarian's), empty with no
+    #: alternative, and the one recorded (null: not chosen yet; incoming
+    #: attacks then refuse before any die where the two differ). Changed
+    #: between rolls with a ``base-armor-class`` request; an attack never asks.
+    base_armor_class_options: list[Literal["default", "unarmored_defense"]] = Field(
+        default_factory=list
+    )
+    base_armor_class: Literal["default", "unarmored_defense"] | None = None
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a
@@ -1160,6 +1170,18 @@ class RpgPrimalPreferenceRequest(BaseModel):
     primal_strength: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
         default_factory=list, max_length=10
     )
+    schema_version: Literal[1] = 1
+
+
+class RpgBaseArmorClassRequest(BaseModel):
+    """Record which base Armor Class calculation the character uses (Only One
+    Base AC: the player's choice), between rolls, against the reviewed
+    revision: one of the view's ``base_armor_class_options``."""
+
+    model_config = {"extra": "forbid"}
+
+    expected_sheet_revision: StrictInt
+    base_armor_class: Literal["default", "unarmored_defense"]
     schema_version: Literal[1] = 1
 
 
