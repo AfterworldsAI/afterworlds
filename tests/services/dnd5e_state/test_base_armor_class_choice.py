@@ -10,17 +10,17 @@ recorded where the calculations differ they refuse before any die
 asks at the attack, so no hidden attack is revealed.
 
 The choice is offered only where the effective authority types Barbarian
-Unarmored Defense as ``defense.armor_class`` executes it. The selected C18
-does not, so the database-bound sheet here gets C19's proposed fact layered
-onto the authority it loads (``typed``); without it (C18 as selected) or with
-it disabled, nothing is offered and a request is refused.
+Unarmored Defense as ``defense.armor_class`` executes it, as the recorded,
+selected C19 does. The superseded C18 (its pinned file) did not. In-memory
+variants of the authority the database-bound sheet loads, with the component
+as C18 recorded it or with the fact disabled, offer nothing and refuse a
+request.
 """
 
 from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable
-from typing import Any
 from uuid import UUID
 
 import pytest
@@ -39,6 +39,7 @@ from afterworlds.services.dnd5e_state.errors import (
     StaleRevisionError,
 )
 from afterworlds.services.dnd5e_state.store import StoredCharacter
+from tests.pipeline.rpg.test_rage import c18_index, c19_index, reverted_to_c18
 from tests.pipeline.rpg.test_rage_combat import (
     _UNARMORED_DEFENSE,
     UNARMORED,
@@ -58,27 +59,21 @@ Seeder = Callable[..., None]
 BOTH = ["default", "unarmored_defense"]
 
 
-def _with_unarmored(index: AuthorityIndex, **payload: Any) -> AuthorityIndex:
-    """*index* with C19's proposed Unarmored Defense fact (schema 31),
-    changed by *payload*."""
+def _disabled(index: AuthorityIndex) -> AuthorityIndex:
+    """In-memory variant: *index* with C19's Unarmored Defense fact ended by
+    a Shield, which no attack executes (no recorded release types it)."""
     records = dict(index.records)
     records[UNARMORED] = _replaced(
         records[UNARMORED],
         "unarmored_defense",
-        [fact_from_payload({**_UNARMORED_DEFENSE, **payload})],
+        [fact_from_payload({**_UNARMORED_DEFENSE, "shield_allowed": False})],
     )
     return dataclasses.replace(index, records=records)
 
 
-@pytest.fixture()
-def typed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The sheet owner's loaded authority, with the fact typed."""
-    loaded = rpg_sheet.authority_index
-    monkeypatch.setattr(
-        rpg_sheet,
-        "authority_index",
-        lambda *a, **kw: _with_unarmored(loaded(*a, **kw)),
-    )
+def _untyped(index: AuthorityIndex) -> AuthorityIndex:
+    """In-memory variant: *index* with the component as C18 recorded it."""
+    return reverted_to_c18((UNARMORED, "unarmored_defense"), base=index)
 
 
 def monk() -> Dnd5eCharacterState:
@@ -107,40 +102,35 @@ def _request(choice: str, revision: int) -> RpgBaseArmorClassRequest:
 
 
 def test_the_choices_follow_the_effective_typed_fact() -> None:
-    selected = real_index()
-    assert validation.base_armor_class_options(
-        _with_unarmored(selected), _legacy()
-    ) == tuple(BOTH)
-    # Not offered: the selected C18 does not type it; the fact disabled (a
-    # Shield ends it, which no attack executes); a Monk.
-    assert validation.base_armor_class_options(selected, _legacy()) == ()
-    disabled = _with_unarmored(selected, shield_allowed=False)
-    assert validation.base_armor_class_options(disabled, _legacy()) == ()
-    assert validation.base_armor_class_options(_with_unarmored(selected), monk()) == ()
+    selected = c19_index()
+    assert validation.base_armor_class_options(selected, _legacy()) == tuple(BOTH)
+    # Not offered: the superseded C18 (and C19 with its component) types
+    # none; the fact disabled (a Shield ends it, which no attack executes); a
+    # Monk.
+    for untyped in (c18_index(), _untyped(selected), _disabled(selected)):
+        assert validation.base_armor_class_options(untyped, _legacy()) == ()
+    assert validation.base_armor_class_options(selected, monk()) == ()
 
 
 @pytest.mark.parametrize(
-    "authority",
+    "variant",
     [
-        pytest.param({}, id="selected-c18-untyped"),
-        pytest.param({"shield_allowed": False}, id="c19-fact-disabled"),
+        pytest.param(_untyped, id="c18-component-untyped"),
+        pytest.param(_disabled, id="c19-fact-disabled"),
     ],
 )
 def test_without_an_executable_fact_nothing_is_offered_or_written(
     table: Table,
     srd_content: Seeder,
     monkeypatch: pytest.MonkeyPatch,
-    authority: dict[str, Any],
+    variant: Callable[[AuthorityIndex], AuthorityIndex],
 ) -> None:
     """GET offers nothing, and POST is refused with nothing written, for
     either choice: the sheet never promises what an attack would refuse."""
-    if authority:
-        loaded = rpg_sheet.authority_index
-        monkeypatch.setattr(
-            rpg_sheet,
-            "authority_index",
-            lambda *a, **kw: _with_unarmored(loaded(*a, **kw), **authority),
-        )
+    loaded = rpg_sheet.authority_index
+    monkeypatch.setattr(
+        rpg_sheet, "authority_index", lambda *a, **kw: variant(loaded(*a, **kw))
+    )
     story, sheet = in_story(table, srd_content, old := _legacy())
     view = seam.read_sheet_view(table.factory, story)
     assert (view.base_armor_class_options, view.base_armor_class) == ([], None)
@@ -151,7 +141,6 @@ def test_without_an_executable_fact_nothing_is_offered_or_written(
         assert reloaded(table, sheet) == (1, old)
 
 
-@pytest.mark.usefixtures("typed")
 def test_a_legacy_sheet_records_and_changes_it_through_the_seam(
     table: Table, srd_content: Seeder
 ) -> None:
@@ -178,7 +167,6 @@ def test_a_legacy_sheet_records_and_changes_it_through_the_seam(
     )
 
 
-@pytest.mark.usefixtures("typed")
 def test_a_stale_or_retried_write_changes_nothing(
     table: Table, srd_content: Seeder
 ) -> None:
@@ -199,7 +187,6 @@ def test_a_stale_or_retried_write_changes_nothing(
     assert reloaded(table, sheet) == after
 
 
-@pytest.mark.usefixtures("typed")
 def test_no_change_lands_mid_roll_and_the_refusal_names_no_roll(
     table: Table, srd_content: Seeder
 ) -> None:
@@ -221,7 +208,6 @@ def test_no_change_lands_mid_roll_and_the_refusal_names_no_roll(
     assert reloaded(table, sheet)[1].base_armor_class == BaseArmorClass()
 
 
-@pytest.mark.usefixtures("typed")
 @pytest.mark.parametrize(
     ("state", "choice"),
     [

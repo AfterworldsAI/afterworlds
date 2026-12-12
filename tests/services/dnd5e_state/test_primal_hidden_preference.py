@@ -42,7 +42,7 @@ from tests.pipeline.rpg.test_rage import (
     _rage_effect,
     _resolve,
     _with_state,
-    c18_index,
+    c19_index,
 )
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import real_index
@@ -98,7 +98,7 @@ def _hidden(state: Dnd5eCharacterState, skill: str, proposed: str) -> dict[str, 
     """A raging character of *state* makes a hidden *skill* check the
     GameMaster proposed with *proposed*: the record's provenance, and the
     dice, which must never be asked anything."""
-    character = srd_character(state, index=c18_index())
+    character = srd_character(state, index=c19_index())
     character = _with_state(character, active_effects=(_rage_effect(character),))
     dice = _Deciding("dexterity", 6, 14)
     record = _resolve(character, _check(skill, proposed, hidden=True), dice=dice)

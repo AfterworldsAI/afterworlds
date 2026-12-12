@@ -51,7 +51,7 @@ from tests.pipeline.rpg.test_rage import (
     _with_facts,
     _with_state,
     c17_index,
-    c18_index,
+    c19_index,
 )
 from tests.rpg_characters import item
 
@@ -87,7 +87,7 @@ def _enters(barbarian: TurnCharacter) -> TurnCharacter:
 def test_the_published_magic_armor_records_type_no_armor_category() -> None:
     """The finding's premise on the selected release: both are prose-bound
     magic items, so no formula states their category."""
-    index = c18_index()
+    index = c19_index()
     for worn in (DWARVEN, ETHEREAL):
         record = index.record(worn.record_key)
         assert record is not None
@@ -121,8 +121,8 @@ def test_a_standing_rage_in_unverifiable_armor_is_not_read_as_raging(
     worn: Any, mode: str
 ) -> None:
     """The early end (donning Heavy armor) cannot be ruled out, so extension
-    and time attestation refuse, on the selected recorded C18."""
-    raging = _barbarian(raging=True, items=(worn,), index=c18_index())
+    and time attestation refuse, on the selected recorded C19."""
+    raging = _barbarian(raging=True, items=(worn,), index=c19_index())
     proposal = _rage("extend") if mode == "extend" else _rage(seconds=60)
     refusal = _refused(
         RefusalKind.UNSUPPORTED_CAPABILITY, raging, proposal, TurnCoordination()
@@ -148,7 +148,7 @@ def test_an_armor_record_absent_from_the_binding_is_refused() -> None:
 
 
 def _plate_formula() -> ArmorClassFormulaFact:
-    found = c18_index().component("equipment.armor.plate_armor", "plate_armor")
+    found = c19_index().component("equipment.armor.plate_armor", "plate_armor")
     assert found is not None
     [fact] = [f.fact for f in found.facts]
     assert isinstance(fact, ArmorClassFormulaFact)

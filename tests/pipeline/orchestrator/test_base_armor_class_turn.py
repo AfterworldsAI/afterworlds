@@ -5,8 +5,8 @@ A Barbarian 3 with Dexterity +2 and Constitution +3 (``playing-the-game.md``
 "Only One Base AC": 12 by the default calculation, 15 by Unarmored Defense) is
 attacked by a Goblin Warrior whose Scimitar totals 14. The sheet is reloaded
 from the store on every Turn, as production's resolver does
-(``test_rage_turn._Spanning``), on the selected C18 with C19's typed
-Unarmored Defense (``test_rage_combat``'s variant). With no choice recorded the
+(``test_rage_turn._Spanning``), on the recorded, selected C19 and its typed
+Unarmored Defense. With no choice recorded the
 Turn fails closed before any die, shown or hidden; with the lower default
 recorded the attack hits; changed between Turns to Unarmored Defense, the same
 attack misses. Nothing asks the player at the attack. The sheet's own write
@@ -30,7 +30,7 @@ from afterworlds.services.dnd5e_state import validation
 from tests.pipeline.orchestrator import test_rage_turn as rage_turn
 from tests.pipeline.orchestrator.test_rage_turn import _edge, _json, _store
 from tests.pipeline.rpg.test_creature_attacks import _bite
-from tests.pipeline.rpg.test_rage_combat import _mod, c19_variant
+from tests.pipeline.rpg.test_rage_combat import _mod
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 
 
@@ -51,7 +51,7 @@ def _story(
         }
     )
     monkeypatch.setattr(rage_turn, "_integrated", lambda: state)
-    story = rage_turn._Spanning(session_factory, monkeypatch, index=c19_variant())
+    story = rage_turn._Spanning(session_factory, monkeypatch)
     assert (
         _mod(story.rig.sheet, "dexterity"),
         _mod(story.rig.sheet, "constitution"),

@@ -1,27 +1,24 @@
 """Rests as episodes — CRD Issue 15d (#231).
 
-Every case but the control runs on the selected C18 with the C19 rest rules
-(schema 31) placed beside each component's own facts in memory, exactly as
-the raw C19 candidate states them (checked below), and the ``rest`` pin
-moved to that variant's governing fingerprint, as recording C19 would move
-it. The selected C18 itself, with no C19 rule, refuses every step's typed
-rule (the control). Effects are applied as the store would, and each step
-reads the state the last one left (reloaded from JSON where a test says so).
+Every case but the control runs on the recorded, selected C19 (schema 31),
+whose rest rules are checked equal to the raw C19 candidate's below. The
+superseded C18, loaded from its pinned file, types none of them and is
+refused at the release (the historical control). In-memory variants (a
+component reverted to C18's, or removed, or an override marked) are named as
+such. Effects are applied as the store would, and each step reads the state
+the last one left (reloaded from JSON where a test says so).
 """
 
 from __future__ import annotations
 
 import dataclasses
 import json
-from collections.abc import Iterator
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import pytest
 
-from afterworlds.ingestion.mechanical.models import ComponentHandling
 from afterworlds.ingestion.mechanical.representation import (
     ConditionKind,
     DamageType,
@@ -55,13 +52,12 @@ from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Operation,
     RefusalKind,
-    governing_fingerprint,
 )
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.effects import apply_effects
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
-from afterworlds.services.rules_authority.application import EffectiveFact
 from tests.pipeline.rpg.test_rage import (
+    C18_PROJECTION,
     _applied,
     _barbarian,
     _me,
@@ -71,6 +67,8 @@ from tests.pipeline.rpg.test_rage import (
     _resolve,
     _with_state,
     c18_index,
+    c19_index,
+    reverted_to_c18,
 )
 
 LONG, SHORT = "glossary.long_rest", "glossary.short_rest"
@@ -165,82 +163,35 @@ HOUR = 3600
 C19 = Path(__file__).parents[3] / "review-15d-m1" / "candidate-c19" / "c19.json"
 
 
-def test_the_variant_is_the_c19_candidates_rest_rules() -> None:
+def test_the_recorded_c19_carries_exactly_the_candidates_rest_rules() -> None:
     """:data:`C19_REST` is exactly every ``rest_*`` and Heroic Inspiration
-    fact the raw C19 candidate adds, where it adds it (drift fails here, not
-    in play)."""
+    fact the raw C19 candidate adds, where it adds it; the selected C19
+    carries each beside the superseded C18's own facts there, and nothing
+    else (drift fails here, not in play)."""
     stated: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for entry in json.loads(C19.read_text(encoding="utf-8"))["facts"]:
         if entry["fact"]["family"].startswith(("rest_", "heroic_inspiration_")):
             key = (entry["record_key"], entry["component_key"])
             stated.setdefault(key, []).append(entry["fact"])
     assert stated == C19_REST
-
-
-def _added(
-    index: AuthorityIndex, rules: dict[tuple[str, str], list[dict[str, Any]]]
-) -> AuthorityIndex:
-    """*index* with *rules* added beside each component's own facts."""
-    records = dict(index.records)
-    for (record_key, component), payloads in rules.items():
-        record = records[record_key]
-        assert component in {c.semantic_key for c in record.components}
-        records[record_key] = dataclasses.replace(
-            record,
-            components=tuple(
-                (
-                    dataclasses.replace(
-                        c,
-                        handling=ComponentHandling.MIXED,
-                        facts=(
-                            *c.facts,
-                            *(
-                                EffectiveFact(
-                                    fact_key=f"c19:{component}:{i}",
-                                    fact=fact_from_payload(p),
-                                )
-                                for i, p in enumerate(payloads)
-                            ),
-                        ),
-                    )
-                    if c.semantic_key == component
-                    else c
-                )
-                for c in record.components
-            ),
+    recorded, before = c19_index(), c18_index()
+    for (record_key, component), payloads in C19_REST.items():
+        found = recorded.component(record_key, component)
+        prior = before.component(record_key, component)
+        assert found is not None and prior is not None
+        assert found.applies_when is None
+        assert sorted(map(repr, (f.fact for f in found.facts))) == sorted(
+            map(
+                repr,
+                (*(f.fact for f in prior.facts), *map(fact_from_payload, payloads)),
+            )
         )
-    return dataclasses.replace(index, records=records)
-
-
-@lru_cache(maxsize=1)
-def c19_rest_index() -> AuthorityIndex:
-    """The selected C18 with :data:`C19_REST` (a variant, in memory)."""
-    return _added(c18_index(), C19_REST)
-
-
-@pytest.fixture(autouse=True)
-def _c19(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[None]:
-    """Pin ``rest`` to the variant's governing fingerprint, as recording C19
-    would (not for the control)."""
-    if request.node.name != "test_the_selected_c18_types_no_rest_start":
-        pinned = capability.MANIFEST[Operation.REST]
-        monkeypatch.setitem(
-            capability.MANIFEST,
-            Operation.REST,
-            dataclasses.replace(
-                pinned,
-                fingerprint=governing_fingerprint(c19_rest_index(), Operation.REST),
-            ),
-        )
-    yield
 
 
 def _barb(**kw: Any) -> TurnCharacter:
     """The rage tests' Barbarian, as a Halfling: its species (a High Elf)
     brings a Trance and a Long Rest option, which the elf cases add back."""
-    built = _barbarian(index=kw.pop("index", None) or c19_rest_index(), **kw)
+    built = _barbarian(index=kw.pop("index", None) or c19_index(), **kw)
     state = built.stored.state
     return _with_state(
         built,
@@ -850,7 +801,7 @@ def test_the_regain_is_bound_to_the_feature_that_types_it() -> None:
     record = _resolve(resting, _short_finish())
     authorities = json.loads(record.modifiers_json)["authorities"]
     assert {f"source:{rage.RAGE}", "source:classes.barbarian"} <= set(authorities)
-    touched = dataclasses.replace(c19_rest_index(), overridden=frozenset({rage.RAGE}))
+    touched = dataclasses.replace(c19_index(), overridden=frozenset({rage.RAGE}))
     resting = _start(_barb(expended=1, index=touched))
     assert f"an override changed {rage.RAGE}" in _refused(
         RefusalKind.INCOMPATIBLE_CERTIFICATION, resting, _short_finish()
@@ -898,11 +849,6 @@ def _species(
     )
 
 
-def _without(*keys: tuple[str, str]) -> AuthorityIndex:
-    """The variant less the C19 facts at *keys* (a binding not typing them)."""
-    return _added(c18_index(), {k: v for k, v in C19_REST.items() if k not in keys})
-
-
 def test_human_resourceful_gives_heroic_inspiration_in_the_same_record() -> None:
     """A Human finishing a Long Rest without Heroic Inspiration gains it, in
     the record that finishes the rest; applying the record again changes
@@ -932,7 +878,8 @@ def test_human_resourceful_gives_heroic_inspiration_in_the_same_record() -> None
 
 
 @pytest.mark.parametrize(
-    ("operation", "value"), [("set", "1"), ("set", '"yes"'), ("delta", "true")]
+    ("operation", "value"),
+    [("set", "1"), ("set", '"yes"'), ("set", "null"), ("delta", "true")],
 )
 def test_heroic_inspiration_is_only_set_true_or_false(
     operation: str, value: str
@@ -970,8 +917,10 @@ def test_resourceful_fails_safe_on_its_authority_and_state() -> None:
     # A Short Rest, or a Long Rest's credited interruption, gives none.
     short = _resolve(_start(human), _short_finish())
     assert "heroic_inspiration" not in json.loads(short.modifiers_json)
-    # An older sheet recording none: held or not, it ends with one under the
-    # typed limit, so the rest completes; its past is recorded as unknown.
+    # The adapter alone, on state recording none: held or not, it ends with
+    # one under the typed limit; its past is recorded as unknown. Not a play
+    # path: such a sheet is not ready, and its delivered Turn fails at the
+    # readiness gate first (test_rage_turn's not-ready test).
     unknown = _start(
         _with_state(_species(_barb(expended=1), HUMAN), heroic_inspiration=None),
         "long",
@@ -989,14 +938,14 @@ def test_resourceful_fails_safe_on_its_authority_and_state() -> None:
     assert f"source:{HUMAN}" in provenance["authorities"]
     assert _applied(after, record).stored.state == after.stored.state
     # An override on the Human record is not the certified authority.
-    touched = dataclasses.replace(c19_rest_index(), overridden=frozenset({HUMAN}))
+    touched = dataclasses.replace(c19_index(), overridden=frozenset({HUMAN}))
     overridden = _start(_species(_barb(index=touched), HUMAN), "long")
     assert f"an override changed {HUMAN}" in _refused(
         RefusalKind.INCOMPATIBLE_CERTIFICATION, overridden, _long_finish()
     )
     # A binding without the typed gain: prose, refused by name when it
     # would change the character, nothing to refuse when already inspired.
-    untyped = _species(_barb(index=_without((HUMAN, "resourceful"))), HUMAN)
+    untyped = _species(_barb(index=reverted_to_c18((HUMAN, "resourceful"))), HUMAN)
     assert f"{HUMAN}/resourceful" in _refused(
         RefusalKind.UNSUPPORTED_CAPABILITY, _start(untyped, "long"), _long_finish()
     )
@@ -1031,15 +980,14 @@ def test_the_limit_is_a_governing_component_of_rest(held: bool | None) -> None:
     lacking the component, is not the certified authority: no rest step runs
     for any character, held, unrecorded or not, before anything is written."""
     assert LIMIT in capability._REST_PROCEDURE
-    untyped = _added(c18_index(), {k: v for k, v in C19_REST.items() if k != LIMIT})
     for index, kind, why in (
         (
-            untyped,
+            reverted_to_c18(LIMIT),
             RefusalKind.INCOMPATIBLE_CERTIFICATION,
             "an override changed a governing component",
         ),
         (
-            _absent(c19_rest_index(), LIMIT),
+            _absent(c19_index(), LIMIT),
             RefusalKind.MISSING_AUTHORITY,
             f"governing component {LIMIT[0]}/{LIMIT[1]} is absent",
         ),
@@ -1326,9 +1274,16 @@ def test_a_rest_step_is_taken_outside_combat_and_any_turn() -> None:
     assert caught.value.kind is RefusalKind.INVALID_SELECTION
 
 
-def test_the_selected_c18_types_no_rest_start() -> None:
-    """Control: the selected release, unpatched, certifies ``rest`` but types
-    no start requirement (C19), so no rest starts and nothing is written."""
-    assert "types no RestStartRequirementFact" in _refused(
-        RefusalKind.MISSING_AUTHORITY, _barbarian(), _step("start", rest="short")
+def test_the_superseded_c18_types_no_rest_start() -> None:
+    """Historical control, on the pinned C18 file: it types no start
+    requirement (C19 added it), and a story still bound to it is refused at
+    the release, so no rest starts and nothing is written."""
+    for rest in (LONG, SHORT):
+        found = c18_index().component(rest, "starting")
+        assert found is not None
+        assert not [f for f in found.facts if f.fact.FAMILY.value.startswith("rest_")]
+    assert f"projection {C18_PROJECTION}" in _refused(
+        RefusalKind.INCOMPATIBLE_CERTIFICATION,
+        _barbarian(index=c18_index()),
+        _step("start", rest="short"),
     )

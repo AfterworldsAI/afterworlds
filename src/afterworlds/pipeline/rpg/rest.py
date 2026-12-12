@@ -468,10 +468,15 @@ def _resourceful(
 ) -> tuple[_Inspiration | None, dict[str, str]]:
     """A Long Rest's typed Heroic Inspiration gain from the character's
     species (Human Resourceful): ``gained``; a duplicate ``lost``;
-    ``unknown`` whether held before (an older sheet records nothing; both
-    ways end with one, under the typed limit); ``None`` none typed; with the
+    ``unknown`` whether held before (the state records nothing; both ways
+    end with one, under the typed limit); ``None`` none typed; with the
     records it rests on. A species gain not
     typed under this binding refuses by name when it would change anything.
+
+    ``unknown`` is the adapter's own fail-safe reading, not a play path: a
+    sheet recording no ``heroic_inspiration`` is not ready (2b F12, missing
+    is not ``False``), so its Turn fails closed at the readiness gate before
+    any rest step; ADR-015c admits only a ready sheet to play.
 
     shortcut: the group is the story's one accepted player character
     (ADR-015c), so no one lacks a duplicate and it is lost unasked; a
@@ -500,7 +505,7 @@ def _resourceful(
     authorities = {f"source:{record}": certify_template(index, record)}
     if held is False:
         return "gained", authorities
-    # Held, or (an older sheet) not recorded: either way the character ends
+    # Held, or not recorded (never in play: see above): either way it ends
     # with one, the duplicate lost, but only under the typed limit of one.
     limit = _one(index, *_LIMIT, HeroicInspirationLimitFact)
     if limit.at_most != 1:
