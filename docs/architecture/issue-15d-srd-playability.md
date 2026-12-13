@@ -1,7 +1,9 @@
 # CRD Issue 15d — Full SRD 5.2.1 playability in RPG Mode (#231)
 
 Status: milestone 1 in progress. Nothing here is merged, published or activated.
-Only the Owner closes #231.
+Only the Owner closes #231. The current binding and branch status are in
+"C21: current status (13 December 2026)", which supersedes the binding
+statements in earlier sections; those sections stay as dated records.
 
 ## Evidence binding
 
@@ -21,6 +23,10 @@ successor; neither table says those figures were rechecked on a later one.
 | Pinned source | `docs/sources/community/dnd-5e-srd-markdown/` |
 
 ### Current recorded binding (C19)
+
+*Superseded:* the runtime now selects C21, and the inventory header pins
+C20. See "C21: current status (13 December 2026)". The C19 text below is
+kept as dated.
 
 The committed inventory and branch head now bind the recorded C19 (`a0615137`,
 `review-15d-m1/recording-c19/`). Only what the inventory header pins, and what
@@ -1358,6 +1364,7 @@ The runtime reads the six facts that C20 adds:
   * The former in-memory fixture is retired (`6af2a32e`). Its payloads are kept only as the recertification's diagnostic input (`recording-c20/recert/diagnostic-variant-input.json`).
 * *The product.* The published-route proofs run through the real app on a private copy of the published-release store, binding C20: `test_relentless_persistent_rage_on_published_release.py` (14 tests) and `test_relentless_trample_on_published_release.py` (6 tests). Both passed in full.
 * *Pending.* CI and the final inventory.
+* *Since C21:* C20 is superseded by digest and its certification is refused. See "C21: current status (13 December 2026)".
 
 **Relentless Rage.**
 * The route preflight passes `relentless=True` where it can offer the save: a creature attack or save effect on the acting character, shown or hidden. There the save is prepared before any die (DC, class level, Hit Points, ceiling and save). Any other damage to a raging holder still refuses before any die.
@@ -1367,6 +1374,7 @@ The runtime reads the six facts that C20 adds:
 * *Trample.* The Centaur Trooper's Trampling Charge (Strength save) is the reachable save-effect route: it is proved through the product, shown and hidden, succeeded, failed and declined.
   * Every other Trample (Elephant, Mammoth, Gorgon) is a Dexterity save, which Danger Sense refuses for a Barbarian 2+ before any die (`test_rage_combat`).
   * A creature minted into an encounter has no usage counters (`encounters.newcomer`), so `creature_effects.usable` refuses its Recharge entries (MISSING_STATE). The published proof records the centaur's entry uses as none spent outside play (`_no_uses_spent`, a disclosed shortcut). This is an open runtime gap, not settled here.
+  * *Since C21:* both points above are superseded. See "C21: current status", under Creature limited uses and Trample.
 * After the damage, the player is asked (`relentless_rage` or `drop_to_0`), then the Constitution save is rolled.
   * On a success, the drop's effects (Hit Points 0, Unconscious, death state) and the Rage's end are replaced by Hit Points set to twice the Barbarian level, capped at the effective maximum.
   * On a failure, the drop stands.
@@ -1445,6 +1453,141 @@ The runtime reads the six facts that C20 adds:
 * *Not yet:* CI, the final inventory, and a full-suite run on the final head.
 
 **Adjacent finding: knockout recovery.** `lifecycle` knockout recovery would grant a Short Rest's benefits without these resets. It is unreachable for a legal character: only the acting character's own weapon attack applies `knock_out` (`attacks.py`:1517), self-targeting is refused (`attacks.py`:1067), creature routes never pass it, and production makes one sheet per story (`api/story_bootstrap.py`:228-231). It is not expanded here. When a second character can be knocked out, it should run the same typed Short Rest regains.
+
+## C21: current status (13 December 2026)
+
+This section supersedes earlier statements of the current binding and the
+branch's local status. Earlier sections and their receipts stay as dated
+records. Nothing here is pushed, merged, published or activated, and no CI
+run, publication test or acceptance is claimed.
+
+**Branch and binding.** The branch is `crd-15d/creature-uses-and-saves` at
+`ed964964`, based on `6ed68bdf` (the #249 merge). The C21 recording is
+`review-15d-m1/recording-c21/README.md`, approved by Codex under the Owner's
+standing delegation (`codex-approval-2026-12-13.md`, `approver_is_owner`
+false).
+
+| Item | Value |
+| --- | --- |
+| Selected successor | C21, `srd-5-2-1-corpus-8781d4e0-a3b-c21.json`, SHA-256 `53e9da06…5832` (C20 `a2977e16…b389` superseded by digest, its certification refused) |
+| Representation schema | `5d-representation-schema-33` (lift `5d-lift-schema-32-to-33`) |
+| Projection | `cb7617d4-474c-57bb-8582-445d6d544202` (`capability.CERTIFIED_RELEASE`) |
+| Manifest | `15b-manifest-13`: only `begin_turn`'s fingerprint moved (`87e613c6…` → `56bb5622…`) |
+| Adapter | `15b-d20-16`, unchanged from `6ed68bdf` (see Open points) |
+| Prompt contract | `rpg_adjudication.md` still says v41 (see Open points) |
+| Inventory header | still C20: `a2977e16…`, schema 32, `15b-manifest-12` (see Inventory) |
+
+C21 adds five facts. Danger Sense gets an Advantage on Dexterity saves unless
+the Barbarian is Incapacitated. `creature_regeneration`, new in schema 33,
+types the Regeneration of the Troll, Troll Limb, Oni and Shield Guardian.
+
+**What changed in play on this branch.**
+* *Danger Sense* (`4307817d`) executes on C21. Its Incapacitated exclusion
+  is applied, and an override or another typed shape refuses.
+* *Creature limited uses* (`fa22acff`). A creature minted into an encounter
+  starts with every printed use, none spent. A spent entry refuses before any
+  die, and a Recharge d6 is kept in the record. Proved on the published route
+  by `test_creature_uses_on_published_release.py`: Hell Hound Recharge, Vrock
+  1/Day, and a hidden breath that reaches no public surface.
+* *Trample.* The C20 workaround (`_no_uses_spent`) is removed (`39fac22d`).
+  The Centaur's Trampling Charge proof now uses the creature as
+  `start_encounter` mints it and checks that the charge spends its Recharge.
+  On C21, Danger Sense no longer refuses a Dexterity-save Trample (Elephant,
+  Mammoth, Gorgon) for a Barbarian 2+. The save is rolled with Advantage.
+  This is witnessed at the adapter (`test_danger_sense.py`, Elephant) but not
+  through a delivered Turn.
+* *Creature rests* (`cb544e8e`, `8e49df81`). A rest names the creature in
+  `subject`, with the creature's own `rest_anchors`. Recharge uses return on
+  a Short or Long Rest, and X/Day uses on a Long Rest. Damage or Initiative
+  stops only that creature's running rest. Nothing rests a creature by
+  itself. The public label reads "A creature's Short/Long Rest", so the
+  Writer does not narrate the character resting.
+* *Zero HP.*
+  * Undead Fortitude executes for the Zombie and the Ogre Zombie, including
+    the Radiant and Critical Hit exclusions.
+  * Regeneration executes for all four creatures. A Troll or Troll Limb at 0
+    falls Unconscious instead of dying. Acid or fire marks its next turn
+    suppressed (`regeneration_suppressed`). At turn start it regains, or dies
+    if suppressed.
+  * `c5e1911c` validates the turn-start outcome before the Troll wakes or
+    dies.
+  * `46660ffc` keeps the Regeneration read (`below_minimum`) beside a
+    creature's turn-start death save.
+  * Regeneration is proved at the seams (`test_regeneration.py`), not on the
+    published route or a delivered Turn.
+* *Subclass gain levels* (`40a0b5d2`). Save, check and Armor Class
+  contributors are held from their typed gain level (`grants.gained_by`).
+  This removes the Devotion, Fiend, Champion and Hunter over-refusals that
+  the C20 comparison recorded.
+* *Auras on zero-HP saves* (`cb544e8e`, `40a0b5d2`). An ally's
+  save-affecting aura now refuses before any die on a dying subject's
+  turn-start death save, Relentless Rage and Undead Fortitude. A fall reads
+  the aura's range from the map (`bystanders.fall_auras`). The aura's bonus
+  itself is never executed; the save is refused or rolls.
+* *GameMaster contract* (`docs/prompts/rpg_adjudication.md`, `cb544e8e`).
+  The creature-rest step names its `subject`. `begin_turn` for a dying
+  subject gives `auras_in_range`, and that field now also covers a hit whose
+  damage can bring a zero-HP save. Range is the GameMaster's attestation
+  except on a fall.
+* *Hidden refusals* (`19f3111e`, AC6). Suppose a Turn has any hidden
+  proposal and its adjudication fails after the proposals are read. The
+  Turn then fails with the refusal's kind and only "the GameMaster's
+  adjudication of this Turn could not be completed". The detail stays on the
+  chained cause and in a warning log line. This applies to the whole Turn,
+  shown proposals included. A failure before any proposal is read, or in a
+  shown-only Turn, is raised unchanged. See `test_creature_rest_turn.py`
+  (`test_a_mixed_turn_with_a_hidden_refusal_names_nothing_hidden` and its
+  siblings).
+
+**Milestone 1 findings on these paths.**
+* The Troll and Zombie priority finding is executed.
+* "External aura discovery omits the start-turn death save" is now a
+  precise tested refusal, so the row stays open.
+* The Defensive Tactics and Dark One's Own Luck guards now refuse only from
+  their gain levels.
+* Still silent: Dwarven Resilience, Shadowy Form, Heroic Rally, Heroic
+  Inspiration and Stroke of Luck on saves, Orc and Goliath, and Dark One's
+  Blessing. The other paths' priority findings (checks, attacks, falls,
+  Initiative) were not re-compared.
+* So the milestone 1 exit condition is not met. See
+  `issue-15d-ac1-contributor-comparison.md`.
+
+**Inventory (verification pending).** `inventory.json` is unchanged since
+`c4bd64e8` and still pins C20, while the runtime selects C21. The CI contract
+above fails on a header that differs from the committed successor. Neither
+a pass nor a failure of that check was observed on `ed964964`. The migration
+`review-15d-m1/recording-c21/inventory/` (status in its README) works as
+follows:
+* *Collect.* `--collect 6ed68bdf` found all 445 linked IDs. That ran before
+  the selection was committed and has not been rerun on `ed964964`.
+* *Planned, not credited.*
+  * Guarded rows go from 25 to 31. The new ones are Danger Sense, both
+    Zombies, the Oni, Dark One's Own Luck and Defensive Tactics.
+  * Seven rows stay open with partial proof: Troll (Loathsome Limbs), Troll
+    Limb (Troll Spawn), Shield Guardian (Bound, Spell Storing), limited usage
+    (the Cloaker's rest Recharge), Aura of Protection, Aura of Devotion, and
+    Defy Death.
+  * Two rows are held with no proof: Heroic Rally and the Vampire's traits.
+* *Not done.* The evidence run (about 45 minutes) and the write.
+* *Peer work.* The C21 pins in `test_srd_inventory.py` are uncommitted. They
+  must be committed with `inventory.json`.
+
+No inventory owner confirmed these counts in this session.
+
+**Open points (for Codex; not changed here).**
+* *Adapter version.* Runtime behaviour changed since `6ed68bdf` (Danger
+  Sense, creature uses and rests, zero-HP outcomes, aura refusals, gain
+  levels, hidden refusals), but `ADAPTER_VERSION` is still `15b-d20-16`, the
+  value on `main`. "Adapter version" above treats a published version as not
+  reused for new behaviour. Proofs bind the adapter version, so a bump after
+  the migration would force a re-bind.
+* *Prompt version.* `cb544e8e` changed the contract text, and `RollProposal`
+  gained `auras_in_range`, without a new version entry. A grep of `src/`
+  found no code-side version pin.
+* *Not claimed.* Full AC1 (checks, attacks, falls and Initiative not
+  compared), the aura's bonus, a delivered-Turn witness for Regeneration
+  and for a Dexterity-save Trample, CI, a full-suite run, publication tests
+  and acceptance.
 
 ## Surfaced for the Owner
 

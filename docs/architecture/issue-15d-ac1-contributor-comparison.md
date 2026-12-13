@@ -130,6 +130,21 @@ member is therefore visible.
 * Run as focused diagnostics only (`scripts/run_focused_tests.py`). This is
   neither acceptance nor full-gate evidence.
 
+**Current status (13 December 2026, supersedes the prerequisite above).**
+* *C21 is committed.* `ed964964` records and selects C21, and with it the
+  `begin_turn` certification in `damage._regains_at_zero`. The
+  `adapter._resolve_edge` fix is `46660ffc`.
+* *Re-run on the committed selection.* On `ed964964`,
+  `venv/Scripts/python.exe scripts/run_focused_tests.py --check
+  tests/pipeline/rpg/test_ac1_contributor_comparison.py
+  tests/pipeline/rpg/test_ac1_contributor_comparison.py` reported
+  `130 passed in 39.54s`. That is focused diagnostics only, with no simulation
+  or facts patch.
+* *Findings and owners unchanged.* The findings and owners below are
+  unchanged. The batch's current status, inventory state and open points are
+  in `issue-15d-srd-playability.md`, "C21: current status (13 December 2026)".
+* *Not claimed.* No row closes, and AC1 and milestone 1 are still incomplete.
+
 ## Changes since the C20 run
 
 * **Subclass gain levels.** `saves._held_keys`, `checks._features` and
