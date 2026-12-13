@@ -361,9 +361,10 @@ NEW: dict[str, tuple[str, list[str]]] = {
         REGEN_ONI,
     ),
     "classes.warlock.fiend_patron.dark_ones_own_luck/dark_ones_own_luck": (
-        "Held on {release}: from Warlock 6, a Fiend Warlock's saving throws "
+        "Refused on {release}: from Warlock 6, a Fiend Warlock's saving throws "
         "and ability checks refuse before any die (the d10 the player may add "
-        "is not executed); at Warlock 3 and 5 they roll as usual. A gain "
+        "is not executed); at Warlock 3 and 5 they roll as usual. Witnessed at "
+        "the save and check preparers; no delivered turn is linked. A gain "
         "level the release does not type keeps the hold (negative control).",
         [
             *(
@@ -379,9 +380,10 @@ NEW: dict[str, tuple[str, list[str]]] = {
         ],
     ),
     "classes.ranger.hunter.defensive_tactics/defensive_tactics": (
-        "Held on {release}: from Ranger 7 a Hunter's Armor Class refuses where "
-        "an attack reads it (the chosen defense is not executed); a level-3 "
-        "Hunter's Armor Class is read as usual.",
+        "Refused on {release}: from Ranger 7 a Hunter's Armor Class refuses "
+        "(the chosen defense is not executed); a level-3 Hunter's Armor Class "
+        "is read as usual. Witnessed at the character Armor Class reader an "
+        "attack's target resolves through; no delivered attack is linked.",
         [SC + "test_a_level_3_hunters_armor_class_is_read"],
     ),
 }

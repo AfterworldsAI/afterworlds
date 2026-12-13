@@ -28,8 +28,8 @@ On a priority row, a new or partial note keeps `priority finding: <finding>.` fi
 - **Danger Sense:** the published route, the unit tests, a witnessed override refusal, and the five shape negatives.
 - **Both Zombies (Undead Fortitude):** the published route and unit tests, the Radiant and Critical Hit exclusions, the aura refusals and may-save cases, and the shape negative.
 - **Oni (Regeneration, its only trait):** the damage seam and the turn-start reader.
-- **Dark One's Own Luck:** held from Warlock 6 on saves and checks, rolling at Warlock 3 and 5. An untyped gain level keeps the hold (negative).
-- **Defensive Tactics:** a level-3 Hunter's Armor Class is read; from Ranger 7 it refuses.
+- **Dark One's Own Luck:** refused from Warlock 6 on saves and checks, rolling at Warlock 3 and 5. It is witnessed at the save and check preparers; no delivered turn is linked. An untyped gain level keeps the hold (negative).
+- **Defensive Tactics:** a level-3 Hunter's Armor Class is read; from Ranger 7 it refuses. It is witnessed at the character Armor Class reader that an attack's target resolves through; no delivered attack is linked.
 
 None is `playable`, and nothing closes in 15d.
 
@@ -80,14 +80,23 @@ Tests that read the superseded C20 release are not linked as C21 evidence.
 
 ## The final run
 
+**Prerequisite: the C21 selection and the linked peer files are committed.**
+- On 2026-12-13 the selection was still uncommitted in the working tree: the C21 oracle file was untracked, and `oracle.py`, `damage.py` and the recert files were modified.
+- So were linked test files: `test_creature_rest_turn.py`, `test_relentless_persistent_rage.py`, `test_rage_combat.py` and `test_base_armor_class_turn.py`.
+- After those commits, rerun `--collect` on the committed head, then the real run.
+
 ```
 git merge-base HEAD origin/main          # the PR base; 6ed68bdf on 2026-12-13
 venv/Scripts/python.exe review-15d-m1/recording-c21/inventory/migrate.py --collect BASE
 venv/Scripts/python.exe review-15d-m1/recording-c21/inventory/migrate.py BASE
 ```
 
-- **`--collect 6ed68bdf`, 2026-12-13** (working tree on 58c3aaee, C21 selected): every `migrate` refusal passed, and `all 445 linked IDs collect; wrote nothing`. No test was run.
+- **`--collect 6ed68bdf`, 2026-12-13** (this tooling committed; the selection and the peer files above uncommitted): every `migrate` refusal passed, and `all 445 linked IDs collect; wrote nothing`. No test was run.
 - **Dry plan:** guarded 25 → 31, 7 partial, 2 held.
+- **Structural verify only** (`verify` on the real plan, every linked ID assumed PASSED, nothing written; not evidence):
+  - `inv.check` accepts the migrated file;
+  - the six transitions are the only disposition change;
+  - the stale control fails, with 71 errors.
 - **The real run should print:**
   - `not passed {}`;
   - `changed dispositions` naming the six `NEW` rows, `open` → `guarded_refusal`;
