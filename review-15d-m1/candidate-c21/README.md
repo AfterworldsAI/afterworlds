@@ -1,10 +1,10 @@
 # C21: Danger Sense and monster Regeneration (CRD Issue 15d, #231)
 
-**Status: raw candidate, derived from recorded C20. Nothing is accepted, recorded, installed or switched on. No native preview has been built yet (see "Not yet done").**
+**Status: raw candidate, revision 2 (Codex rulings of 13 Dec 2026 applied), derived from recorded C20. Codex confirmed the combined scope. Nothing is accepted, recorded, installed or switched on. The native SIMULATED preview is in `../native-c21/`.**
 
-- `c21.json` SHA-256 `1fd00c0b04c4f25e4b7cdf61542f053d11733a6073a86c40e96982a9b7c8c404`.
+- `c21.json` SHA-256 `16c8add100c884e88fda0a8d2f31449fdacf7227c6f47b511704b4a7a9b689b8`. Revision 1 (`1fd00c0b…`, committed in `f1311b61`) is superseded; no fact, applicability or handling changed, only the rulings in `readings_to_check` and `not_in_this_candidate`.
 - Derived from recorded C20 `a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389` (identity `67a18826…e860`, projection `70905440-dfe9-593e-a927-e3cef67b3df0`, schema 32).
-- `validate_c21.py` passes all 42 numbered checks and refuses all 33 seeded mutations. Output `validation.json` SHA-256 `806e9bfa7d3541a676cbb278133139063d8c25234f4596a822d27f77e8ab6ab7`.
+- `validate_c21.py` passes all 43 numbered checks and refuses all 33 seeded mutations. It writes `validation.json` with LF line endings, so the file's SHA-256 equals the committed blob's: `34c3db7e36969043f184b501c15b6b39b8103237a12fda1937b6662600c0ac68`.
 - The validator shares no code with `derive_c21.py`. It reads fixed line numbers and compares against hand-written payloads. It also re-derives the creature-usage reconciliation from the printed stat blocks.
 
 ## What it types
@@ -29,8 +29,9 @@ Every Regeneration fact also carries `entry "Regeneration"`, `section trait`, `s
 - The Troll's `traits` is already `mixed`, holding Loathsome Limbs' 4/Day usage and `created_creature_turn`. It keeps those and gains the fact (`facts_added_to_mixed`).
 
 **Schema.**
-- `creature_regeneration` is a new family, so this candidate targets **schema 33**. No schema-32 family states an entry-keyed, turn-start regain with damage-type suppression and a death override.
+- `creature_regeneration` is a new family, so this candidate targets **schema 33** (hash `e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024`, lift `5d-lift-schema-32-to-33`, committed in `4ce92198`). No schema-32 family states an entry-keyed, turn-start regain with damage-type suppression and a death override.
 - It reuses only accepted vocabularies.
+- Its invariants refuse suppressing damage out of order, suppression without its turn (or the reverse), and a death override on a regeneration gated above 0 Hit Points. Placement allows it only on a creature, at most once per component.
 - Danger Sense alone needs no schema change.
 
 ## Already typed in C20, not edited
@@ -45,26 +46,18 @@ Every Regeneration fact also carries `entry "Regeneration"`, `section trait`, `s
 
 The full set is in `c21.json` under `readings_to_check` and `not_in_this_candidate`.
 
-- **Open, material, for Codex** (`troll_at_zero_hit_points_before_its_turn`): what is a Troll or Troll Limb at 0 Hit Points before its next turn?
-  - Options: (a) no condition; (b) treated as Unconscious; (c) its actions refused without a condition.
-  - The runtime engineer proposes (c). No state is typed.
-- **Danger Sense's "unless":** typed as applicability, not termination, unlike Dodge (`rules-glossary.md`:756). `glossary.magic/long_casting` is the precedent for a mixed component with `applies_when`.
+- **Troll at 0 Hit Points, resolved by Codex** (`troll_at_zero_hit_points_before_its_turn`). A Troll or Troll Limb at 0 Hit Points does not die instantly. By `playing-the-game.md`:1209 and :1227 it has the Unconscious condition until it regains any Hit Points. This rule is already recorded on `play.damage_and_healing/falling_unconscious`, so no condition is typed on the Regeneration facts. The validator holds the printed lines and both recorded rules.
+- **The death override** (`regeneration_death_override`). The Troll's last sentence sets aside instant death and death from Death Saving Throw failures. At the start of its turn the Troll either dies (suppressed) or regains its Hit Points. No living creature is left at 0 Hit Points to make a Death Saving Throw. The Oni and Shield Guardian print no override, so Monster Death applies to them.
+- **Danger Sense's "unless":** typed as applicability, not termination (Dodge, `rules-glossary.md`:756, is a termination). `glossary.magic/long_casting` is the precedent for a mixed component with `applies_when`. Approved by Codex.
 - **Left open:**
   - Troll Loathsome Limbs (only its usage is typed);
   - Vampire Misty Escape;
   - creature Spellcasting N/Day lists;
-  - Cloaker Phantasms and Night Hag Nightmare Haunting usage, which could ride the schema-33 mint if Codex wants them.
-
-## Not yet done
-
-1. **The schema-33 mint and the combined native preview and delta.**
-   - Minting in the shared tree makes recorded C20 fail the publication gate, so peers' published-route suites would fail until recording.
-   - The planned isolation (a separate worktree that lands the mint only with recording) could not be created from this session.
-2. **Committing these files.** Git staging was refused in this session.
+  - Cloaker Phantasms and Night Hag Nightmare Haunting usage. Codex: "Keep spellcasting cases open."
 
 ## Reproduce
 
 ```
 python review-15d-m1/candidate-c21/derive_c21.py     # 5 facts, 1 applicability, 4 handling moves, recorded base
-python review-15d-m1/candidate-c21/validate_c21.py   # all 42 numbered checks passed; 33 seeded mutations refused
+python review-15d-m1/candidate-c21/validate_c21.py   # all 43 numbered checks passed; 33 seeded mutations refused
 ```
