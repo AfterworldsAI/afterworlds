@@ -1,18 +1,37 @@
-# C20: Relentless Rage, Persistent Rage and the Hit Point ceiling (CRD Issue 15d, #231)
+# C20: Feral Instinct, Relentless Rage, Persistent Rage and the Hit Point ceiling (CRD Issue 15d, #231)
 
 **Status: raw candidate, derived from recorded C19. Nothing is accepted, recorded, installed or switched on.**
 
-- `c20.json` has SHA-256 `576cd96b1dbfe600b15be54a8159c7618c716efa816df9cd494ecf30b36dccc9`.
+**Revision 2.** This revision adds Feral Instinct's Initiative Advantage (`classes.md`:300), a hard dependency of actual Initiative for Barbarian 7+. It also records the Owner's rulings on the two questions revision 1 held open. The five reviewed facts, their sources and spans are unchanged. Feral Instinct reuses the accepted `advantage` family, so schema 32 is unchanged.
+
+- `c20.json` has SHA-256 `09cffc49d05d4a7777c95d35a457b2b40f7fbc66e1a0d0aaa7fe458435050de7`.
+  - Revision 1 was `576cd96b…dccc9`.
   - It was derived from recorded C19 `bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7` (oracle identity `245a05a4…0007`, projection `4b8a3123-4f46-55f8-9692-fa6e31a940ae`).
-  - Its schema is 32, `0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25`, minted in commit `1713af3` with lift `5d-lift-schema-31-to-32`.
-- `validate_c20.py` passes all 33 numbered checks, `V01` to `V33`, including `V05 base_is_the_recorded_c19` and `V33 the_rest_of_1205_is_named_as_prose`.
-  - Its output is `validation.json`, SHA-256 `9a8871ba65a593944b24c22de55b7e037749b246d9ed1b7d4e93f16790f6ac7f`.
+  - Its schema is 32, `0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25`, minted in commit `1713af3` with lift `5d-lift-schema-31-to-32`. Feral Instinct did not change it.
+- `validate_c20.py` passes all 37 numbered checks, `V01` to `V37`.
+  - Its output is `validation.json`, SHA-256 `5ac28cd5d3b11e0b4094f43437de050d08d9c2f20d5c7402991c4ed523cdcc8e`.
   - It shares no code with `derive_c20.py`. The deriver finds lines by section and wording. The validator reads fixed line numbers and compares against payloads written out by hand.
-  - It also runs 14 seeded mutations, and each is refused by a named check (recorded under `seeded_mutations_refused`). Examples: DC 15, a step of 10, a Long-Rest-only reset, a Fighter level, a Short-Rest regain limit, a 1-minute duration, Incapacitated as the end, the ceiling moved to `hit_points`, a wrong source line, a dropped reading, a decided Owner question, a dry-run base and a dropped `:1205` prose row.
+  - New checks:
+    - `V20`/`V21`: Feral's payload and line.
+    - `V25`: five new families plus the reused `advantage`, which is already in the base.
+    - `V26`: Feral's payload is a fact recorded on `glossary.invisible/surprise`.
+    - `V34`/`V35`: the Owner rulings, in no fact.
+    - `V37`: every SRD "Feral Instinct" line is the table row or left prose.
+  - It also runs 21 seeded mutations, and each is refused by a named check (`seeded_mutations_refused`). The seven new ones:
+    - Feral Instinct as Disadvantage;
+    - Feral Instinct as `against_subject`;
+    - Feral Instinct dropped;
+    - the `:298` prose row dropped;
+    - `advantage` claimed as a new family;
+    - the regain order reversed;
+    - the hidden-damage ruling dropped.
 
 ## In plain words
 
-C17 to C19 typed Rage itself. Its Barbarian 11 and 15 improvements stayed prose. C20 types exactly those from the printed SRD, plus the one general rule a Relentless success needs: Hit Points never exceed the maximum.
+C17 to C19 typed Rage itself. Its Barbarian 11 and 15 improvements stayed prose. C20 types exactly those from the printed SRD, plus two more rules:
+
+- the one general rule a Relentless success needs: Hit Points never exceed the maximum;
+- Feral Instinct at Barbarian 7, without which a Barbarian's actual Initiative roll is wrong.
 
 | Component | Fact | Source |
 | --- | --- | --- |
@@ -21,11 +40,12 @@ C17 to C19 typed Rage itself. Its Barbarian 11 and 15 improvements stayed prose.
 | same | `effect_duration_replacement {of: rage/duration, lasts: {10, minute, or_until: null}}` | :331 |
 | same | `effect_ends_early_replacement {of: rage/duration, when: [unconscious, heavy armor]}` | :331 |
 | `play.damage_and_healing/receiving_healing` | `hit_point_ceiling {at_most: hit_point_maximum}` | `playing-the-game.md`:1205 |
+| `classes.barbarian.feral_instinct/feral_instinct` | `advantage {roll: {ability: null, actor: subject, context: initiative}, state: advantage}`, the accepted family, byte-identical to the fact recorded on `glossary.invisible/surprise` | `classes.md`:300 |
 
-Three components move from `prose_bound` to `mixed`. They come from two batches:
+Four components move from `prose_bound` to `mixed`. They come from two batches:
 
-- `classes`: the two Barbarian features;
-- `combat-damage-breaking`: the ceiling.
+- `classes`: the three Barbarian features;
+- `combat-damage-breaking`: the ceiling. This batch is untouched by revision 2.
 
 Rage's own facts (`rage/rage` `feature_uses`, `rage/duration` `effect_lasts`, `effect_ends_early`, `effect_extension`, `effect_maximum_duration`) are **referenced, not edited**. The replacements say, for the holder of the feature, which of them no longer applies. Schema validation requires each reference to name another class feature's component of this release that holds the family it changes.
 
@@ -33,6 +53,7 @@ Rage's own facts (`rage/rage` `feature_uses`, `rage/duration` `effect_lasts`, `e
 
 | File:line | Exact text typed | Span in the accepted proposal |
 | --- | --- | --- |
+| `classes.md`:300 | "Your instincts are so honed that you have Advantage on Initiative rolls." | `4a6cffd0-b0aa-5c55-bf86-109fb1a69e35` |
 | `classes.md`:315 | "If you drop to 0 Hit Points while your Rage is active and don't die outright, you can make a DC 10 Constitution saving throw. If you succeed, your Hit Points instead change to a number equal to twice your Barbarian level." | `db67f0d3-cb6a-552b-9d80-9f7ba03edd6a` |
 | `classes.md`:317 | "Each time you use this feature after the first, the DC increases by 5. When you finish a Short or Long Rest, the DC resets to 10." | `08d2b7ab-3658-5474-9216-92e9cb7590fc` |
 | `classes.md`:329 | "When you roll Initiative, you can regain all expended uses of Rage. After you regain uses of Rage in this way, you can't do so again until you finish a Long Rest." | `e3b3289b-f387-5573-bde5-d7b81eb689f9` |
@@ -41,7 +62,7 @@ Rage's own facts (`rage/rage` `feature_uses`, `rage/duration` `effect_lasts`, `e
 
 Left as prose:
 
-- the feature headings :313 and :327 (feature gain is already typed by progression rows :154 and :186);
+- the feature headings :298, :313 and :327 (feature gain is already typed by progression rows :122, :154 and :186);
 - the introductory sentence of :315, "Your Rage can keep you fighting despite grievous wounds.";
 - the rest of `playing-the-game.md`:1205 beside the typed cap: adding restored Hit Points to current Hit Points, "so any Hit Points regained in excess of the maximum are lost", and the worked example. Healing arithmetic is not typed here.
 
@@ -54,16 +75,25 @@ Left as prose:
 | `review-15d-m1/candidate-c19/c19.json` | `14e61d2e5217bc901dbcb812624e352f84dd6a35c2f50b510adf987c9170dc7d` |
 | `src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c19.json` | `bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7` |
 
+## Owner rulings (recorded in `owner_rulings`; runtime-owned, no fact field)
+
+- **Default for 15d:** "use the SRD first, if still unclear prefer the player-favorable outcome wherever no player would prefer worse. Escalate only meaningful unresolved tradeoffs."
+- **Initiative regain vs. rest interruption** (open in revision 1):
+  - The Owner's ruling: "Codex determines automatic earned interruption credit first, then optional Persistent regain for remaining spent uses, no expenditure when full. Preserve fresh-hour and 10-minute rules."
+  - No ordering field is typed.
+- **Relentless save after hidden damage** (held open in revision 1): Option A.
+  - The Owner's ruling: "after hidden damage would drop a raging Barbarian to zero without outright death, ask immediately about the optional Relentless save. Reveal only the character consequence and own choice, never hidden source, attack, roll, DC of hidden attack, damage breakdown or modifier."
+  - The fact has no timing or visibility field, and the ruling adds none.
+
 ## For the reviewer
 
-These are in `c20.json` (`readings_to_check`, `undecided_policy`, `not_in_this_candidate`). Each is surfaced, not decided in data.
+These are in `c20.json` under `readings_to_check` and `not_in_this_candidate`.
 
-- **Owner Decision needed: Initiative regain vs. rest interruption.**
-  - Rolling Initiative stops a rest (`rules-glossary.md`:1045, :1289). A Long Rest of 1 hour or more then grants Short Rest benefits (:1050), which give back one Rage use.
-  - Rolling Initiative is also when Persistent Rage offers its regain (:329).
-  - Simultaneous Effects (:1297) covers only things that happen "at the same time on a turn".
-  - The proposed default is to settle the automatic rest credit first, then offer the election with an explicit opt-out. No ordering field is typed.
-- **Held open, referred to the Owner by Codex:** the player-facing timing of the Relentless save after damage from a hidden source. The fact has no timing or visibility field.
+- **Feral Instinct** (`feral_instinct_initiative_advantage`):
+  - It reuses the accepted `advantage` family.
+  - `ability` is null, as in the recorded Invisible fact; the context names the roll.
+  - The sentence states no condition.
+  - The runtime peer confirmed the contract: selection by record and component, refusal when untyped or of another shape.
 - **Hit Point ceiling placement.**
   - :1205 sits in the Healing paragraph. Reading it as a general cap that also holds a set value is a reading.
   - `rules-glossary.md`:891 states the same cap, but its batch's accepted proposal is not on disk to excise against.
@@ -74,7 +104,7 @@ These are in `c20.json` (`readings_to_check`, `undecided_policy`, `not_in_this_c
   - `instead_change`: a success is not Unconscious, so the Rage continues.
   - `a_use_is_the_save`: the DC goes 10, 15, 20 and so on.
   - `dc_reset_on_short_rest_benefits`.
-  - `regain_only_if_expended`.
+  - `regain_only_if_expended`: consistent with the Owner's "no expenditure when full".
   - `class_level_times_two`.
   - `dont_die_outright`: the accepted Instant Death rules are checked first; the fact has no field for it.
   - `persistent_replaces_duration`: the extension and the 10-minute maximum stay recorded.
@@ -83,6 +113,6 @@ These are in `c20.json` (`readings_to_check`, `undecided_policy`, `not_in_this_c
 ## Reproduce
 
 ```
-python review-15d-m1/candidate-c20/derive_c20.py      # 5 facts, 3 handling moves, recorded base
-python review-15d-m1/candidate-c20/validate_c20.py    # all 33 numbered checks passed; 14 seeded mutations refused
+python review-15d-m1/candidate-c20/derive_c20.py      # 6 facts, 4 handling moves, recorded base
+python review-15d-m1/candidate-c20/validate_c20.py    # all 37 numbered checks passed; 21 seeded mutations refused
 ```

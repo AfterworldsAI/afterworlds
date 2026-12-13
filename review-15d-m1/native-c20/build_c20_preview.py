@@ -15,7 +15,8 @@ batches):
 * two touched batches, in the base's anchor order: ``combat-damage-breaking``
   (the Hit Point ceiling on ``play.damage_and_healing/receiving_healing``) and
   ``classes`` (Relentless Rage's save option; Persistent Rage's Initiative
-  regain and its duration and early-end replacements). Three components move
+  regain and its duration and early-end replacements; Feral Instinct's
+  Initiative Advantage, the accepted ``advantage`` family). Four components move
   prose_bound -> mixed. Each batch's accepted proposal is the one it was last
   recorded from, pinned by rendered digest and identity-matched to the base's
   schema anchor;
@@ -97,6 +98,7 @@ from afterworlds.ingestion.mechanical.proposal import (  # noqa: E402
 )
 from afterworlds.ingestion.mechanical.representation import (  # noqa: E402
     REPRESENTATION_SCHEMA_VERSION,
+    AdvantageFact,
     ClassLevelMultiple,
     ComponentReference,
     EffectDurationReplacementFact,
@@ -208,9 +210,16 @@ PREVIEW = HERE / "preview/srd-5-2-1-corpus-8781d4e0-a3b-c20-PREVIEW.json"
 REPORT = HERE / "reports/c20-preview.json"
 ORIGIN = (
     "CRD Issue 15d C20 native preview (review only): the accepted {batch} "
-    "proposal {identity} with its raw C20 facts (Relentless Rage, Persistent "
-    "Rage and the Hit Point ceiling), at schema 32"
+    "proposal {identity} with its raw C20 facts ({what}), at schema 32"
 )
+#: Per batch. combat-damage-breaking keeps the reviewed revision's wording, so
+#: its rendered proposal stays byte-identical; Feral Instinct is in classes.
+ORIGIN_WHAT = {
+    "combat-damage-breaking": "Relentless Rage, Persistent Rage and the Hit Point "
+    "ceiling",
+    "classes": "Feral Instinct, Relentless Rage, Persistent Rage and the Hit Point "
+    "ceiling",
+}
 COLLECTIONS = (
     "records",
     "components",
@@ -234,12 +243,17 @@ NEW_TYPES = {
     HitPointCeilingFact: 1,
 }
 FAMILIES = {cls.FAMILY.value: n for cls, n in NEW_TYPES.items()}
-FACTS, COMPONENTS, MOVES = 5, 3, 3
+#: Accepted families C20 reuses, and how many facts of each it adds.
+REUSED = {AdvantageFact.FAMILY.value: 1}
+FACTS, COMPONENTS, MOVES = 6, 4, 4
 RAGE_REC, BARB = "classes.barbarian.rage", "classes.barbarian"
 HEAL = "play.damage_and_healing"
 RELENTLESS = ("classes.barbarian.relentless_rage", "relentless_rage")
 PERSISTENT = ("classes.barbarian.persistent_rage", "persistent_rage")
 CEILING = (HEAL, "receiving_healing")
+FERAL = ("classes.barbarian.feral_instinct", "feral_instinct")
+#: The recorded fact Feral Instinct's payload is byte-identical to.
+INVISIBLE = ("glossary.invisible", "surprise")
 RAGE = (RAGE_REC, "rage")
 DURATION = (RAGE_REC, "duration")
 PROGRESSION = (BARB, "progression")
@@ -248,6 +262,7 @@ BATCH_OF = {
     RELENTLESS: "classes",
     PERSISTENT: "classes",
     CEILING: "combat-damage-breaking",
+    FERAL: "classes",
 }
 TOUCHED_RECORDS = sorted({k[0] for k in BATCH_OF})
 MOVED = sorted(BATCH_OF)
@@ -270,6 +285,7 @@ SPANS: dict[tuple[tuple[str, str], str], tuple[str, ...]] = {
         "843f1daf-bac7-5ccf-bef9-6d55d2f2a7ef",
     ),
     (CEILING, "hit_point_ceiling"): ("aae9ae8f-214e-5adc-8c26-a2bf1ce0b0bd",),
+    (FERAL, "advantage"): ("4a6cffd0-b0aa-5c55-bf86-109fb1a69e35",),
 }
 #: Accepted siblings (Rage's components the replacements name, the class table,
 #: and the damage-and-healing rules beside the ceiling) that must stay
@@ -334,6 +350,7 @@ def bind_candidate(path: Path) -> None:
     assert CANDIDATE["anchored_successor_sha256"] == BASE_SHA256
     assert CANDIDATE["schema_delta"]["to"] == SCHEMA[0]
     assert CANDIDATE["schema_delta"]["new_families"] == sorted(FAMILIES)
+    assert CANDIDATE["schema_delta"]["reused_families"] == sorted(REUSED)
     PINS[C20] = sha(path.read_bytes())
     for rel, digest in CANDIDATE["pins"].items():
         assert PINS.setdefault(REPO / rel, digest) == digest, rel
@@ -382,7 +399,7 @@ def rows() -> list[dict[str, Any]]:
     assert len(out) == FACTS and len({r["key"] for r in out}) == COMPONENTS
     assert {(r["key"], r["payload"]["family"]) for r in out} == set(SPANS)
     found = collections.Counter(r["payload"]["family"] for r in out)
-    assert found == collections.Counter(FAMILIES), found
+    assert found == collections.Counter({**FAMILIES, **REUSED}), found
     return out
 
 
@@ -409,15 +426,17 @@ def sweep() -> dict[str, Any]:
 
     rows()
     c19 = pinned_json(C19_CANDIDATE)
-    features = block("classes.md", "#### Level 11: Relentless Rage") | block(
-        "classes.md", "#### Level 15: Persistent Rage"
+    features = (
+        block("classes.md", "#### Level 7: Feral Instinct")
+        | block("classes.md", "#### Level 11: Relentless Rage")
+        | block("classes.md", "#### Level 15: Persistent Rage")
     )
     return {
         "feature_lines": len(features),
         "every_feature_line_is_typed_or_left_prose": features
         <= typed("classes.md") | listed("left_prose_bound", "classes.md"),
-        "typed_class_lines_are_315_317_329_331": typed("classes.md")
-        == {315, 317, 329, 331},
+        "typed_class_lines_are_300_315_317_329_331": typed("classes.md")
+        == {300, 315, 317, 329, 331},
         "typed_play_lines_are_1205": typed("playing-the-game.md") == {1205},
         "c19_left_prose_kept_whole": CANDIDATE["left_prose_bound"][
             : len(c19["left_prose_bound"])
@@ -433,7 +452,7 @@ def sweep() -> dict[str, Any]:
 def assert_swept(swept: dict[str, Any]) -> None:
     assert all(v is True for v in swept.values() if isinstance(v, bool)), swept
     # Headings included, as validate_c20.py counts them.
-    assert swept["feature_lines"] == 6, swept
+    assert swept["feature_lines"] == 8, swept
 
 
 def build_one(
@@ -522,7 +541,9 @@ def build_one(
             rep, components=tuple(components), provenance=(*rep.provenance, *claims)
         ),
         proposed_review_units=units,
-        proposal_origin=ORIGIN.format(batch=batch, identity=ACCEPTED[batch][1]),
+        proposal_origin=ORIGIN.format(
+            batch=batch, identity=ACCEPTED[batch][1], what=ORIGIN_WHAT[batch]
+        ),
         schema_version=SCHEMA[0],
         schema_hash=SCHEMA[1],
     )
@@ -652,7 +673,7 @@ def assert_control(con: dict[str, Any]) -> None:
 
 
 def candidate_facts(rep: Any) -> list[tuple[tuple[str, str], Any]]:
-    """Every fact on the three candidate components."""
+    """Every fact on the four candidate components."""
     return [
         ((x.record_key, x.semantic_key), f)
         for x in rep.components
@@ -875,6 +896,17 @@ def preserved(
             ).items()
         )
     )
+    out["representation.reused_family_facts_before_after"] = {
+        family: [
+            sum(
+                fact_payload(f)["family"] == family
+                for x in r.components
+                for f in x.all_facts()
+            )
+            for r in (gr, pr)
+        ]
+        for family in REUSED
+    }
     out["representation.candidate_facts_equal_the_candidate"] = sorted(
         (k, canon(fact_payload(f))) for k, f in candidate_facts(pr)
     ) == sorted((r["key"], canon(r["payload"])) for r in facts)
@@ -935,6 +967,9 @@ def assert_preserved(pres: dict[str, Any]) -> None:
     assert pres["representation.new_family_facts_after"] == dict(
         sorted(FAMILIES.items())
     )
+    for family, n in REUSED.items():
+        before, after = pres["representation.reused_family_facts_before_after"][family]
+        assert before > 0 and after == before + n, (family, before, after)
 
 
 # ---------------------------------------------------------------------------
@@ -943,7 +978,7 @@ def assert_preserved(pres: dict[str, Any]) -> None:
 
 
 def feature_cases(rep: Any) -> dict[str, Any]:
-    """Read back from the preview: the five facts, and what they name."""
+    """Read back from the preview: the six facts, and what they name."""
     (save,) = facts_on(rep, RELENTLESS)
     regain, duration, ends = (
         next(f for f in facts_on(rep, PERSISTENT) if type(f) is cls)
@@ -957,7 +992,11 @@ def feature_cases(rep: Any) -> dict[str, Any]:
     names = {type(f).__name__ for f in facts_on(rep, RAGE)} | {
         type(f).__name__ for f in facts_on(rep, DURATION)
     }
+    (feral,) = facts_on(rep, FERAL)
     return {
+        "feral_instinct": fact_payload(feral),
+        "feral_instinct_is_a_recorded_invisible_fact": feral
+        in facts_on(rep, INVISIBLE),
         "relentless": [
             save.while_active.record_key,
             save.while_active.component_key,
@@ -996,6 +1035,12 @@ def feature_cases(rep: Any) -> dict[str, Any]:
 
 
 def assert_cases(found: dict[str, Any]) -> None:
+    assert found["feral_instinct"] == {
+        "family": "advantage",
+        "roll": {"ability": None, "actor": "subject", "context": "initiative"},
+        "state": "advantage",
+    }, found["feral_instinct"]
+    assert found["feral_instinct_is_a_recorded_invisible_fact"]
     assert found["relentless"] == [
         RAGE_REC,
         "rage",
@@ -1215,6 +1260,14 @@ MALFORMED: dict[str, tuple[Any, str]] = {
         _drop_needle("hit_point_ceiling"),
     ),
     "save_option_without_its_claims": (_without_claims(RELENTLESS, _is(SAVE)), ""),
+    "feral_advantage_dropped": (
+        _drop(FERAL, _is(AdvantageFact)),
+        _drop_needle("advantage"),
+    ),
+    "feral_advantage_without_its_claims": (
+        _without_claims(FERAL, _is(AdvantageFact)),
+        "",
+    ),
 }
 
 
@@ -1231,7 +1284,14 @@ def schema_31_refusals(rep: Any) -> dict[str, Any]:
         if (x.record_key, x.semantic_key, canon(fact_payload(f))) in kept
     ]
     whole = schema_binding_violations(rep, BASE_SCHEMA)
+    reused = [f for f in facts_on(rep, FERAL) if fact_payload(f)["family"] in REUSED]
     return {
+        "reused_family_facts": len(reused),
+        "every_reused_family_fact_admitted_under_31_and_32": not any(
+            post_schema_3_violations(f, v)
+            for f in reused
+            for v in (BASE_SCHEMA[0], SCHEMA[0])
+        ),
         "schema_32_family_facts": len(new),
         "every_new_family_fact_refused_under_31": all(
             post_schema_3_violations(f, BASE_SCHEMA[0]) for f in new
@@ -1338,6 +1398,8 @@ def assert_native(nat: dict[str, Any]) -> None:
     s31 = nat["schema_31_declaration"]
     assert s31["schema_32_family_facts"] == sum(NEW_TYPES.values())
     assert s31["c19_facts"] == 17
+    assert s31["reused_family_facts"] == sum(REUSED.values())
+    assert s31["every_reused_family_fact_admitted_under_31_and_32"]
     assert s31["every_new_family_fact_refused_under_31"]
     assert s31["every_new_family_fact_admitted_under_32"]
     assert s31["every_c19_fact_admitted_under_31_and_32"]

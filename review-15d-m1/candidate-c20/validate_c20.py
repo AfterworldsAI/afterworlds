@@ -35,11 +35,23 @@ RAGE = "classes.barbarian.rage"
 RELENTLESS = ("classes.barbarian.relentless_rage", "relentless_rage")
 PERSISTENT = ("classes.barbarian.persistent_rage", "persistent_rage")
 CEILING = ("play.damage_and_healing", "receiving_healing")
+FERAL = ("classes.barbarian.feral_instinct", "feral_instinct")
 BATCHES = {
-    "classes": sorted("/".join(k) for k in (RELENTLESS, PERSISTENT)),
+    "classes": sorted("/".join(k) for k in (RELENTLESS, PERSISTENT, FERAL)),
     "combat-damage-breaking": ["/".join(CEILING)],
 }
+#: The new families; Feral Instinct reuses the accepted ``advantage`` family.
+NEW_FAMILIES = sorted(
+    {
+        "zero_hit_point_save_option",
+        "feature_use_restoration",
+        "effect_duration_replacement",
+        "effect_ends_early_replacement",
+        "hit_point_ceiling",
+    }
+)
 #: The source lines, at fixed numbers, exactly as printed.
+L300 = "Your instincts are so honed that you have Advantage on Initiative rolls."
 L315 = (
     "Your Rage can keep you fighting despite grievous wounds. If you drop to 0 Hit "
     "Points while your Rage is active and don't die outright, you can make a DC 10 "
@@ -100,11 +112,19 @@ EXPECTED = {
         },
     ],
     CEILING: [{"family": "hit_point_ceiling", "at_most": "hit_point_maximum"}],
+    FERAL: [
+        {
+            "family": "advantage",
+            "roll": {"ability": None, "actor": "subject", "context": "initiative"},
+            "state": "advantage",
+        }
+    ],
 }
 EXPECTED_LINES = {
     RELENTLESS: [("classes.md", 315), ("classes.md", 317)],
     PERSISTENT: [("classes.md", 329), ("classes.md", 331), ("classes.md", 331)],
     CEILING: [("playing-the-game.md", 1205)],
+    FERAL: [("classes.md", 300)],
 }
 
 
@@ -170,6 +190,7 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
     ok(
         "record_kinds_admit_the_placement",
         kinds[RELENTLESS[0]] == kinds[PERSISTENT[0]] == kinds[RAGE] == "class_feature"
+        and kinds[FERAL[0]] == "class_feature"
         and kinds[CEILING[0]] == "general_rule"
         and kinds["classes.barbarian"] == "class",
     )
@@ -214,7 +235,10 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
     cl, pg = text["classes.md"], text["playing-the-game.md"]
     ok(
         "source_lines_are_as_printed",
-        cl[312] == "#### Level 11: Relentless Rage"
+        cl[297] == "#### Level 7: Feral Instinct"
+        and cl[299] == L300
+        and cl[301] == "#### Level 7: Instinctive Pounce"
+        and cl[312] == "#### Level 11: Relentless Rage"
         and cl[314] == L315
         and cl[316] == L317
         and cl[318].startswith("#### Level 13")
@@ -241,7 +265,7 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
     placed: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for f in facts:
         placed.setdefault((f["record_key"], f["component_key"]), []).append(f)
-    ok("facts_sit_on_exactly_the_three_targets", set(placed) == set(EXPECTED))
+    ok("facts_sit_on_exactly_the_four_targets", set(placed) == set(EXPECTED))
     for key, expected in EXPECTED.items():
         ok(
             f"payloads_on_{key[1]}_are_the_hand_written_ones",
@@ -254,7 +278,7 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
         )
     ok("batches_partition_the_targets", cand["batches"] == BATCHES)
     ok(
-        "handling_moves_are_the_three_prose_bound_to_mixed",
+        "handling_moves_are_the_four_prose_bound_to_mixed",
         sorted(
             (m["record_key"], m["component_key"], m["from"], m["to"])
             for m in cand["handling_moves"]
@@ -265,11 +289,20 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
         "no_c19_component_is_touched",
         not {(f["record_key"], f["component_key"]) for f in c19["facts"]} & set(placed),
     )
+    families = {f["fact"]["family"] for f in facts}
+    base_families = {f["family"] for c in comps.values() for f in c["facts"]}
     ok(
-        "schema_delta_is_schema_32_and_its_five_families",
+        "schema_delta_is_schema_32_five_new_families_and_reused_advantage",
         cand["schema_delta"]["to"] == "5d-representation-schema-32"
-        and cand["schema_delta"]["new_families"]
-        == sorted({f["fact"]["family"] for f in facts}),
+        and cand["schema_delta"]["new_families"] == NEW_FAMILIES
+        and cand["schema_delta"]["reused_families"] == ["advantage"]
+        and families == {*NEW_FAMILIES, "advantage"}
+        and not set(NEW_FAMILIES) & base_families
+        and "advantage" in base_families,
+    )
+    ok(
+        "feral_payload_is_the_recorded_invisible_initiative_advantage",
+        EXPECTED[FERAL][0] in comps[("glossary.invisible", "surprise")]["facts"],
     )
     left = cand["left_prose_bound"]
     ok(
@@ -290,11 +323,11 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
     lp = {(g["file"], n) for g in left for n in g["lines"]}
     feature_lines = {
         ("classes.md", n)
-        for n in [*range(313, 318), *range(327, 332)]
+        for n in [*range(298, 301), *range(313, 318), *range(327, 332)]
         if cl[n - 1].strip()
     }
     ok(
-        "every_line_of_both_features_is_typed_or_left_prose",
+        "every_line_of_the_three_features_is_typed_or_left_prose",
         feature_lines <= typed | lp,
     )
     ok(
@@ -346,6 +379,7 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
             "class_level_times_two",
             "dc_reset_on_short_rest_benefits",
             "dont_die_outright",
+            "feral_instinct_initiative_advantage",
             "hit_point_ceiling_placement",
             "instead_change",
             "persistent_replaces_duration",
@@ -354,18 +388,25 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
         }
         <= set(readings),
     )
-    undecided = cand["undecided_policy"]
+    rulings = cand.get("owner_rulings", {})
+    initiative = rulings.get("initiative_regain_vs_rest_interruption", "")
     ok(
-        "initiative_ordering_is_an_owner_decision_and_in_no_fact",
-        undecided["initiative_regain_vs_rest_interruption"].startswith(
-            "OWNER DECISION NEEDED"
-        )
-        and "1297" in undecided["initiative_regain_vs_rest_interruption"]
+        "initiative_ordering_is_the_owner_ruling_and_in_no_fact",
+        "undecided_policy" not in cand
+        and initiative.startswith("Decided by the Owner")
+        and "automatic earned interruption credit first" in initiative
+        and "no expenditure when full" in initiative
+        and "Preserve fresh-hour and 10-minute rules" in initiative
+        and "1297" in initiative
         and not any("order" in json.dumps(f["fact"]) for f in facts),
     )
+    hidden = rulings.get("relentless_save_timing_after_hidden_damage", "")
     ok(
-        "hidden_damage_timing_is_held_open_and_in_no_fact",
-        "relentless_save_timing_after_hidden_damage" in undecided
+        "hidden_damage_timing_is_the_owner_ruling_a_and_in_no_fact",
+        hidden.startswith("Decided by the Owner (option A)")
+        and "ask immediately" in hidden
+        and "never hidden source" in hidden
+        and "SRD first" in rulings.get("default_for_15d", "")
         and not any(
             k in json.dumps(f["fact"])
             for f in facts
@@ -389,6 +430,18 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
             for g in left
         ),
     )
+    srd_feral = {
+        (p.name, n)
+        for p in SRC.glob("*.md")
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if "Feral Instinct" in line
+    }
+    ok(
+        "every_srd_feral_instinct_line_is_the_table_row_or_left_prose",
+        srd_feral == {("classes.md", 122), ("classes.md", 298)}
+        and ("classes.md", 298) in lp
+        and ("classes.md", 300) in typed,
+    )
     results["counts"] = {
         "facts": len(facts),
         "components": len(placed),
@@ -410,7 +463,21 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
         c["facts"].pop()
 
     def move_ceiling(c: dict[str, Any]) -> None:
-        c["facts"][-1]["component_key"] = "hit_points"
+        (f,) = [f for f in c["facts"] if f["fact"]["family"] == "hit_point_ceiling"]
+        f["component_key"] = "hit_points"
+
+    def drop_feral(c: dict[str, Any]) -> None:
+        c["facts"] = [f for f in c["facts"] if f["fact"]["family"] != "advantage"]
+
+    def drop_298_prose(c: dict[str, Any]) -> None:
+        c["left_prose_bound"] = [
+            g for g in c["left_prose_bound"] if g.get("lines") != [298]
+        ]
+
+    def feral_as_new_family(c: dict[str, Any]) -> None:
+        c["schema_delta"]["new_families"] = sorted(
+            [*c["schema_delta"]["new_families"], "advantage"]
+        )
 
     def wrong_line(c: dict[str, Any]) -> None:
         c["facts"][0]["source"]["line"] = 316
@@ -423,8 +490,19 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
             g for g in c["left_prose_bound"] if g.get("lines") != [1205]
         ]
 
-    def decide_initiative(c: dict[str, Any]) -> None:
-        c["undecided_policy"]["initiative_regain_vs_rest_interruption"] = "settled"
+    def reopen_initiative(c: dict[str, Any]) -> None:
+        c["owner_rulings"][
+            "initiative_regain_vs_rest_interruption"
+        ] = "OWNER DECISION NEEDED"
+
+    def reverse_regain_order(c: dict[str, Any]) -> None:
+        r = c["owner_rulings"]
+        r["initiative_regain_vs_rest_interruption"] = r[
+            "initiative_regain_vs_rest_interruption"
+        ].replace("credit first", "credit second")
+
+    def drop_hidden_ruling(c: dict[str, Any]) -> None:
+        del c["owner_rulings"]["relentless_save_timing_after_hidden_damage"]
 
     def dry_run_base(c: dict[str, Any]) -> None:
         c["dry_run_base"] = True
@@ -474,9 +552,23 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
         ("ceiling_moved", move_ceiling),
         ("wrong_source_line", wrong_line),
         ("dropped_reading", drop_reading),
-        ("decided_owner_question", decide_initiative),
+        ("reopened_owner_ruling", reopen_initiative),
         ("dry_run_base", dry_run_base),
         ("dropped_1205_prose", drop_1205_prose),
+        ("feral_disadvantage", set_("advantage", "state", "disadvantage")),
+        (
+            "feral_against_subject",
+            set_(
+                "advantage",
+                "roll",
+                {"ability": None, "actor": "against_subject", "context": "initiative"},
+            ),
+        ),
+        ("feral_dropped", drop_feral),
+        ("dropped_298_prose", drop_298_prose),
+        ("feral_claimed_as_new_family", feral_as_new_family),
+        ("reversed_regain_order", reverse_regain_order),
+        ("dropped_hidden_damage_ruling", drop_hidden_ruling),
     ]
 
 

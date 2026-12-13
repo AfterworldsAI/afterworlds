@@ -1,5 +1,12 @@
 {
+ "advantage_facts_before_after": [
+  40,
+  41
+ ],
  "claimed_spans": {
+  "classes.barbarian.feral_instinct/feral_instinct:advantage": [
+   "4a6cffd0-b0aa-5c55-bf86-109fb1a69e35"
+  ],
   "classes.barbarian.persistent_rage/persistent_rage:effect_duration_replacement": [
    "843f1daf-bac7-5ccf-bef9-6d55d2f2a7ef"
   ],
@@ -17,7 +24,7 @@
    "aae9ae8f-214e-5adc-8c26-a2bf1ce0b0bd"
   ]
  },
- "claims_added": 6,
+ "claims_added": 7,
  "collections_identical": [
   "records",
   "prose_bindings",
@@ -33,13 +40,25 @@
   3956
  ],
  "components_changed": [
+  "classes.barbarian.feral_instinct/feral_instinct",
   "classes.barbarian.persistent_rage/persistent_rage",
   "classes.barbarian.relentless_rage/relentless_rage",
   "play.damage_and_healing/receiving_healing"
  ],
  "every_other_fact_unchanged": true,
- "expected_rules_added": 5,
+ "expected_rules_added": 6,
  "facts_added_equal_the_printed_clauses": {
+  "classes.barbarian.feral_instinct/feral_instinct": [
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": null,
+     "actor": "subject",
+     "context": "initiative"
+    },
+    "state": "advantage"
+   }
+  ],
   "classes.barbarian.persistent_rage/persistent_rage": [
    {
     "family": "feature_use_restoration",
@@ -107,7 +126,12 @@
    }
   ]
  },
+ "feral_instinct_reuses_the_recorded_invisible_initiative_advantage": true,
  "handling_changes": {
+  "classes.barbarian.feral_instinct/feral_instinct": [
+   "prose_bound",
+   "mixed"
+  ],
   "classes.barbarian.persistent_rage/persistent_rage": [
    "prose_bound",
    "mixed"
@@ -124,15 +148,16 @@
  "label": "independent delta check; standard library only; review material",
  "lift_added": "5d-lift-schema-31-to-32",
  "obligations_changed": [
+  "classes.barbarian.feral_instinct",
   "classes.barbarian.persistent_rage",
   "classes.barbarian.relentless_rage",
   "play.damage_and_healing"
  ],
  "other_batches_identical_in_order": 22,
- "preview_sha256": "42038ae33a1d53d52e489a6ac6e6d967afdc064208ae857902e4d5175dad0f63",
+ "preview_sha256": "4789da01eb84730270d4327e05ba04049d5ac0095afad2866f6eeee97d00518b",
  "provenance_before_after": [
   52410,
-  52416
+  52417
  ],
  "provenance_removed": 0,
  "rage_rage_rage_duration_and_hit_points_unchanged": true,

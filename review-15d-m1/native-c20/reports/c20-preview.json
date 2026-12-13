@@ -16,6 +16,9 @@
    "accepted_proposal_legal_under_schema_32": true,
    "accepted_rendered_sha256": "88b54e94a58c3bb82b12d70531ac78c3e18a6d6f961186d99830515054dd4af8",
    "claimed_spans": {
+    "classes.barbarian.feral_instinct/feral_instinct:advantage": [
+     "4a6cffd0-b0aa-5c55-bf86-109fb1a69e35"
+    ],
     "classes.barbarian.persistent_rage/persistent_rage:effect_duration_replacement": [
      "843f1daf-bac7-5ccf-bef9-6d55d2f2a7ef"
     ],
@@ -30,20 +33,22 @@
      "db67f0d3-cb6a-552b-9d80-9f7ba03edd6a"
     ]
    },
-   "claims_added": 5,
+   "claims_added": 6,
    "components_touched": [
+    "classes.barbarian.feral_instinct/feral_instinct",
     "classes.barbarian.persistent_rage/persistent_rage",
     "classes.barbarian.relentless_rage/relentless_rage"
    ],
-   "expected_rules_added": 4,
-   "facts_added": 4,
+   "expected_rules_added": 5,
+   "facts_added": 5,
    "handling_changed": [
+    "classes.barbarian.feral_instinct/feral_instinct",
     "classes.barbarian.persistent_rage/persistent_rage",
     "classes.barbarian.relentless_rage/relentless_rage"
    ],
-   "proposal_identity": "739fb26bf0b39abdbdb52805e7e056ac2003feaf67df27fdfb2caf651bd747f1",
-   "rendered_proposal_bytes": 3052193,
-   "rendered_proposal_sha256": "3df2e34515c919c5457d2ab6e2d1567f7b3064c02ec06a07717956f41edbdd0d",
+   "proposal_identity": "423de9a4eea0bd1d1584ee84b2c8ed458cf39680fdf8e31f6a14251bc78263ee",
+   "rendered_proposal_bytes": 3052837,
+   "rendered_proposal_sha256": "26e551c95deefead1def9ae2dbafffe604f7677225fd5b77bbc171bd60b4ba3e",
    "review_units_given_rules": [
     "classes/barbarian"
    ]
@@ -75,11 +80,12 @@
    ]
   }
  },
- "builder_sha256": "c7100f6b0369675ef203bd26da0ee8f6023de8edae15de808ce8b04e4088f87a",
+ "builder_sha256": "33bdee45ef3056747b46306ebc202d45db1bfa1277a5ef11aef66608ca16c94c",
  "candidate_id": "15d-C20-relentless-and-persistent-rage",
  "checkout": {
-  "head": "efcf858e82fc4d0227b39f5eb5c07dd9f0f0cf7c",
+  "head": "555ddca5e43b4eedf2897178691ec676434f2b43",
   "uncommitted_under_src_or_tests": [
+   "src/afterworlds/models/dnd5e_state.py",
    "src/afterworlds/pipeline/rpg/adapter.py",
    "src/afterworlds/pipeline/rpg/checks.py",
    "src/afterworlds/pipeline/rpg/creature_attacks.py",
@@ -88,6 +94,7 @@
    "src/afterworlds/pipeline/rpg/encounters.py",
    "src/afterworlds/pipeline/rpg/rage.py",
    "src/afterworlds/pipeline/rpg/rest.py",
+   "src/afterworlds/pipeline/rpg/rest_marks.py",
    "tests/pipeline/rpg/test_relentless_persistent_rage.py"
   ]
  },
@@ -140,6 +147,16 @@
   "c19_lifted_refused_against_preview": true,
   "feature_cases": {
    "ceiling": "hit_point_maximum",
+   "feral_instinct": {
+    "family": "advantage",
+    "roll": {
+     "ability": null,
+     "actor": "subject",
+     "context": "initiative"
+    },
+    "state": "advantage"
+   },
+   "feral_instinct_is_a_recorded_invisible_fact": true,
    "initiative_regain": [
     "classes.barbarian.rage",
     "rage",
@@ -247,6 +264,19 @@
      "component classes.barbarian.persistent_rage/persistent_rage: effect_ends_early_replacement.of names classes.barbarian.rage/rage, which is no other class feature's component of this release holding effect_ends_early"
     ]
    },
+   "feral_advantage_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.feral_instinct/feral_instinct requires fact family 'advantage', which the component does not carry"
+    ]
+   },
+   "feral_advantage_without_its_claims": {
+    "findings": 2,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.feral_instinct/feral_instinct requires fact family 'advantage' read from ['4a6cffd0-b0aa-5c55-bf86-109fb1a69e35'], and the component carries no fact of that family read from there",
+     "fact ['classes.barbarian.feral_instinct', 'feral_instinct', 'fd348bc2c4437ff2']: no provenance to a 5c leaf subspan"
+    ]
+   },
    "hit_points_by_a_non_class": {
     "findings": 5,
     "refused_for": [
@@ -319,21 +349,23 @@
   },
   "own_gate_failures": [],
   "own_gate_passed": true,
-  "payload_hash": "a7f575f083ec6097fd58150275028317e946e2fef3aed3db145875df6fecadc5",
+  "payload_hash": "7f5459352db2891cd5a53f59026a808c1898fe503fc20b98e091418e0f3127a1",
   "preview_reconstruction_clean": true,
   "preview_refused_against_c19_lifted": true,
-  "projection": "2729ced4-726a-51d0-9b10-0d5f44f70fc5",
+  "projection": "70905440-dfe9-593e-a927-e3cef67b3df0",
   "schema_31_declaration": {
    "c19_facts": 17,
    "every_c19_fact_admitted_under_31_and_32": true,
    "every_new_family_fact_admitted_under_32": true,
    "every_new_family_fact_refused_under_31": true,
+   "every_reused_family_fact_admitted_under_31_and_32": true,
    "preview_declared_at_31_first": [
-    "components[3159].facts[0]: declares schema '5d-representation-schema-31', whose closed union has no 'hit_point_ceiling' family \u2014 that arrived with 5d-representation-schema-32; refusing to read authority the declared contract cannot state",
-    "components[3159].facts[0].at_most: declares schema '5d-representation-schema-31', whose HitPointCeiling does not admit 'hit_point_maximum' \u2014 that arrived with 5d-representation-schema-32; refusing to read a value the declared contract cannot state"
+    "components[3158].facts[0]: declares schema '5d-representation-schema-31', whose closed union has no 'hit_point_ceiling' family \u2014 that arrived with 5d-representation-schema-32; refusing to read authority the declared contract cannot state",
+    "components[3158].facts[0].at_most: declares schema '5d-representation-schema-31', whose HitPointCeiling does not admit 'hit_point_maximum' \u2014 that arrived with 5d-representation-schema-32; refusing to read a value the declared contract cannot state"
    ],
    "preview_declared_at_31_violations": 7,
    "preview_declared_at_32_violations": 0,
+   "reused_family_facts": 1,
    "schema_32_family_facts": 5
   },
   "validate_candidate_findings": []
@@ -452,14 +484,14 @@
    ]
   }
  },
- "oracle_identity": "fe756d960fddb9b90646dce35acc80589d7b499a3f60a36d9af35aee682b16a6",
+ "oracle_identity": "67a188267fa6f107ef6d6981760c63301c5b572a878124ba931b9fcca9ede860",
  "pins": {
   ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
   ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
   "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
   "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",
   "review-15d-m1/candidate-c19/c19.json": "14e61d2e5217bc901dbcb812624e352f84dd6a35c2f50b510adf987c9170dc7d",
-  "review-15d-m1/candidate-c20/c20.json": "576cd96b1dbfe600b15be54a8159c7618c716efa816df9cd494ecf30b36dccc9",
+  "review-15d-m1/candidate-c20/c20.json": "09cffc49d05d4a7777c95d35a457b2b40f7fbc66e1a0d0aaa7fe458435050de7",
   "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c19.json": "bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7"
  },
  "pins_after": true,
@@ -564,7 +596,7 @@
    },
    {
     "batch_id": "classes",
-    "proposal_identity": "739fb26bf0b39abdbdb52805e7e056ac2003feaf67df27fdfb2caf651bd747f1",
+    "proposal_identity": "423de9a4eea0bd1d1584ee84b2c8ed458cf39680fdf8e31f6a14251bc78263ee",
     "schema_hash": "0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25",
     "schema_version": "5d-representation-schema-32"
    }
@@ -577,6 +609,7 @@
    "schema_anchors"
   ],
   "file.components.changed": [
+   "classes.barbarian.feral_instinct/feral_instinct",
    "classes.barbarian.persistent_rage/persistent_rage",
    "classes.barbarian.relentless_rage/relentless_rage",
    "play.damage_and_healing/receiving_healing"
@@ -589,9 +622,14 @@
   "file.components.each_changed_only_by_its_facts_and_handling": true,
   "file.components.facts_before_after": [
    9655,
-   9660
+   9661
   ],
   "file.components.handling_changes": [
+   [
+    "classes.barbarian.feral_instinct/feral_instinct",
+    "prose_bound",
+    "mixed"
+   ],
    [
     "classes.barbarian.persistent_rage/persistent_rage",
     "prose_bound",
@@ -618,12 +656,16 @@
   ],
   "file.lifts_are_c19s_plus_exactly_31_to_32": true,
   "file.obligations.changed_records": [
+   "classes.barbarian.feral_instinct",
    "classes.barbarian.persistent_rage",
    "classes.barbarian.relentless_rage",
    "play.damage_and_healing"
   ],
   "file.obligations.each_gains_exactly_its_candidate_families": true,
   "file.obligations.gained": {
+   "classes.barbarian.feral_instinct": [
+    "advantage"
+   ],
    "classes.barbarian.persistent_rage": [
     "effect_duration_replacement",
     "effect_ends_early_replacement",
@@ -636,11 +678,11 @@
     "hit_point_ceiling"
    ]
   },
-  "file.provenance.added": 6,
+  "file.provenance.added": 7,
   "file.provenance.added_is_one_contextual_claim_per_fact_and_span": true,
   "file.provenance.count_before_after": [
    52410,
-   52416
+   52417
   ],
   "file.provenance.removed": 0,
   "file.reference_resolutions.identical": true,
@@ -658,7 +700,7 @@
    "combat-damage-breaking/damage_and_healing"
   ],
   "file.review_units.changed_only_by_added_rules": true,
-  "file.review_units.rules_added": 5,
+  "file.review_units.rules_added": 6,
   "file.review_units.rules_added_are_one_per_component_family_and_spans": true,
   "file.spans.identical": true,
   "file.top_level_keys_differing": [
@@ -691,8 +733,8 @@
   "representation.candidate_facts_before": 0,
   "representation.candidate_facts_equal_the_candidate": true,
   "representation.components.removed_added": [
-   3,
-   3
+   4,
+   4
   ],
   "representation.new_family_facts_after": {
    "effect_duration_replacement": 1,
@@ -708,7 +750,7 @@
   ],
   "representation.provenance.removed_added": [
    0,
-   6
+   7
   ],
   "representation.records.removed_added": [
    0,
@@ -721,11 +763,17 @@
   "representation.relationships.removed_added": [
    0,
    0
-  ]
+  ],
+  "representation.reused_family_facts_before_after": {
+   "advantage": [
+    40,
+    41
+   ]
+  }
  },
- "preview_bytes": 46003600,
+ "preview_bytes": 46004394,
  "preview_file": "srd-5-2-1-corpus-8781d4e0-a3b-c20-PREVIEW.json",
- "preview_sha256": "42038ae33a1d53d52e489a6ac6e6d967afdc064208ae857902e4d5175dad0f63",
+ "preview_sha256": "4789da01eb84730270d4327e05ba04049d5ac0095afad2866f6eeee97d00518b",
  "private_inputs": {
   "accepted_proposals": {
    "classes": {
@@ -956,17 +1004,18 @@
     "weapon_attack": "incompatible_certification"
    },
    "equals_certified_release": false,
-   "projection": "2729ced4-726a-51d0-9b10-0d5f44f70fc5"
+   "projection": "70905440-dfe9-593e-a927-e3cef67b3df0"
   },
   "preview_not_in_committed_oracles": true,
   "readers": {
    "every_other_fact_on_the_touched_records_identical": true,
    "facts_seen_before_after": [
     106,
-    111
+    112
    ]
   },
   "records_with_changed_components": [
+   "classes.barbarian.feral_instinct",
    "classes.barbarian.persistent_rage",
    "classes.barbarian.relentless_rage",
    "play.damage_and_healing"
@@ -991,8 +1040,8 @@
   "c19_left_prose_kept_whole": true,
   "c19_persistent_rage_row_superseded": true,
   "every_feature_line_is_typed_or_left_prose": true,
-  "feature_lines": 6,
-  "typed_class_lines_are_315_317_329_331": true,
+  "feature_lines": 8,
+  "typed_class_lines_are_300_315_317_329_331": true,
   "typed_play_lines_are_1205": true
  },
  "touched_batches": [

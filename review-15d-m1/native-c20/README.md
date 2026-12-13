@@ -5,28 +5,33 @@
 - Nothing here is accepted, recorded, published or switched on.
 - The acceptance evidence is labelled `SIMULATION ONLY - … not an Owner acceptance or authorization`.
 
+**Revision 2** adds Feral Instinct's Initiative Advantage (`classes.barbarian.feral_instinct/feral_instinct`, `classes.md`:300). It reuses the accepted `advantage` family, so the schema is unchanged. Revision 1's preview `42038ae3…`, identity `fe756d96…`, projection `2729ced4-726a-51d0-9b10-0d5f44f70fc5`, `classes` proposal `739fb26b…` and both reports are superseded. The `combat-damage-breaking` proposal was regenerated and is **byte-identical** to revision 1's: the write-once emit compared it against the kept file.
+
 ## Preview identity
 
 | | Value |
 | --- | --- |
-| Preview file | `preview/srd-5-2-1-corpus-8781d4e0-a3b-c20-PREVIEW.json` (git-ignored), 46,003,600 bytes |
-| Preview SHA-256 | `42038ae33a1d53d52e489a6ac6e6d967afdc064208ae857902e4d5175dad0f63` |
-| Oracle identity | `fe756d960fddb9b90646dce35acc80589d7b499a3f60a36d9af35aee682b16a6` |
-| Projection | `2729ced4-726a-51d0-9b10-0d5f44f70fc5` |
-| Payload hash | `a7f575f083ec6097fd58150275028317e946e2fef3aed3db145875df6fecadc5` |
+| Preview file | `preview/srd-5-2-1-corpus-8781d4e0-a3b-c20-PREVIEW.json` (git-ignored), 46,004,394 bytes |
+| Preview SHA-256 | `4789da01eb84730270d4327e05ba04049d5ac0095afad2866f6eeee97d00518b` |
+| Oracle identity | `67a188267fa6f107ef6d6981760c63301c5b572a878124ba931b9fcca9ede860` |
+| Projection | `70905440-dfe9-593e-a927-e3cef67b3df0` |
+| Payload hash | `7f5459352db2891cd5a53f59026a808c1898fe503fc20b98e091418e0f3127a1` |
 | Schema | `5d-representation-schema-32`, `0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25` (commit `1713af3`) |
 | Lifts | recorded C19's, plus `5d-lift-schema-31-to-32` |
 
 ## What it builds
 
-It uses the C19 chain on top of **recorded C19** (schema 31). The raw candidate is `../candidate-c20/c20.json`: SHA-256 `576cd96b1dbfe600b15be54a8159c7618c716efa816df9cd494ecf30b36dccc9`, passing `V01`-`V33`.
+It uses the C19 chain on top of **recorded C19** (schema 31). The raw candidate is `../candidate-c20/c20.json`: SHA-256 `09cffc49d05d4a7777c95d35a457b2b40f7fbc66e1a0d0aaa7fe458435050de7`, passing `V01`-`V37`.
 
-- **Added:** 5 facts on 3 components in 2 batches:
+- **Added:** 6 facts on 4 components in 2 batches:
   - `combat-damage-breaking`: `hit_point_ceiling` on `play.damage_and_healing/receiving_healing`;
-  - `classes`: `zero_hit_point_save_option` on `relentless_rage/relentless_rage`; `feature_use_restoration`, `effect_duration_replacement` and `effect_ends_early_replacement` on `persistent_rage/persistent_rage`.
-- **Handling:** the 3 components move `prose_bound` → `mixed`.
-- **Moves with them:** 6 `CONTEXTUAL` provenance claims (one per fact and span; Relentless claims :315 and :317) and 5 expected rules (one per component and family).
-- **Control:** the same chain with nothing added gives recorded C19 lifted to 32 (identity `e7b944e2…c6a`).
+  - `classes`:
+    - `zero_hit_point_save_option` on `relentless_rage/relentless_rage`;
+    - `feature_use_restoration`, `effect_duration_replacement` and `effect_ends_early_replacement` on `persistent_rage/persistent_rage`;
+    - `advantage` (Initiative, subject) on `feral_instinct/feral_instinct`. This is the release's 41st `advantage` fact, up from 40, and it is byte-identical to the one on `glossary.invisible/surprise`.
+- **Handling:** the 4 components move `prose_bound` → `mixed`.
+- **Moves with them:** 7 `CONTEXTUAL` provenance claims (one per fact and span; Relentless claims :315 and :317; Feral claims :300 on span `4a6cffd0-b0aa-5c55-bf86-109fb1a69e35`) and 6 expected rules (one per component and family).
+- **Control:** the same chain with nothing added gives recorded C19 lifted to 32 (identity `e7b944e2…c6a`, unchanged from revision 1).
 
 ## Bound inputs
 
@@ -43,52 +48,63 @@ Each anchor's proposal identity in recorded C19 equals the accepted identity abo
 
 | Batch | Identity | Rendered SHA-256 |
 | --- | --- | --- |
-| `combat-damage-breaking` | `132778a77a6b23d8f3af695bb8fa8fb59606f994602bdf544f39e77300102ae7` | `b03a21245759f961be3bb212d5a26d2ec076a56a54402ce2d39ec60084bafe61` |
-| `classes` | `739fb26bf0b39abdbdb52805e7e056ac2003feaf67df27fdfb2caf651bd747f1` | `3df2e34515c919c5457d2ab6e2d1567f7b3064c02ec06a07717956f41edbdd0d` |
+| `combat-damage-breaking` | `132778a77a6b23d8f3af695bb8fa8fb59606f994602bdf544f39e77300102ae7` (unchanged) | `b03a21245759f961be3bb212d5a26d2ec076a56a54402ce2d39ec60084bafe61` (unchanged) |
+| `classes` | `423de9a4eea0bd1d1584ee84b2c8ed458cf39680fdf8e31f6a14251bc78263ee` | `26e551c95deefead1def9ae2dbafffe604f7677225fd5b77bbc171bd60b4ba3e` |
 
 ## What the run proves (`reports/c20-preview.json`)
 
 - **Native validation:** `validate_candidate` finds nothing.
-- **Malformed variants:** 20, each refused for its named reason. They cover:
+- **Malformed variants:** 22, each refused for its named reason. They cover:
   - each family placed on the wrong record kind;
   - a second fact of one family;
   - a reference naming its own record, a component without the family it changes, a general rule, or a missing component;
   - a Hit Point multiple of a non-class;
   - resets out of rest order;
   - DC 0;
-  - each fact dropped;
-  - the save option without its claims.
-- **Schema declaration:** declared at 31, the preview has 7 violations; every new-family fact is refused under 31 and admitted under 32. Every C19 fact on its own component is admitted under both.
+  - each fact dropped, including Feral's `advantage`;
+  - the save option without its claims, and Feral's `advantage` without its claims.
+- **Schema declaration:**
+  - Declared at 31, the preview has 7 violations. Every new-family fact (5) is refused under 31 and admitted under 32.
+  - Feral's reused `advantage` fact is admitted under both, as is every C19 fact on its own component (17).
+- **Feature cases:** Feral's payload is read back from the preview and is a fact recorded on `glossary.invisible/surprise`.
 - **Round trip and gates:**
-  - The preview and C19-lifted both stage, reconstruct byte-identical and re-identify.
+  - The preview and C19-lifted (`735c8c14-10ba-587d-8e5d-12c10da5f9cd`) both stage, reconstruct byte-identical and re-identify.
   - Each passes its own publication gate and is refused against the other's oracle.
 - **Selection:**
   - Recorded C19 stays the selected, certified successor byte for byte under the schema-32 build.
   - The preview certifies nothing (`incompatible_certification`, expected until recording).
-  - Under the current `capability.py`, no executable operation's governing set or fingerprint moves. Runtime governance of the new facts is the runtime peers' work, so a recording must recompute this on its own head.
-  - `records_with_changed_components` is exactly the three touched records.
+  - Under the current `capability.py`, no executable operation's governing set or fingerprint moves (`governing_sets_moved` and `fingerprints_moved` are both empty). Runtime governance of the new facts, including Feral Instinct on Initiative, is the runtime peers' work, so a recording must recompute this on its own head.
+  - `records_with_changed_components` is exactly the four touched records.
 - **Untouched:**
-  - committed oracle files and selector files (`oracle.py`, `capability.py` `a9afb17b…`, `MANIFEST.in`, `pyproject.toml`);
+  - committed oracle files and selector files (`oracle.py` `36531ff5…`, `capability.py` `a9afb17b…`, `MANIFEST.in`, `pyproject.toml`);
   - every pin;
   - every other fact in the release;
   - the named siblings: Rage's components, the class table, and the damage-and-healing rules beside the ceiling, including the floor `hit_point_bound`.
 
 ## Independent delta (`delta_check.py`, `reports/c20-delta.json`)
 
-The check uses the standard library only and imports no project code. It re-parses :315, :317, :329, :331 and :1205 itself. It asserts that the preview is recorded C19 plus exactly the five printed facts, the three handling moves, the 6 claims on spans bound to their own components, the 5 expected rules, and obligations gaining only their families, with every other fact untouched.
+The check uses the standard library only and imports no project code. It re-parses :300, :315, :317, :329, :331 and :1205 itself. It asserts that the preview is recorded C19 plus exactly the six printed facts, with:
 
-Report SHA-256: `7c1bb01a7c3aa2c7c0e8e121237240ea803c93e23091da83121593af63ca03b2`, reproduced byte for byte after the script was formatted.
+- the four handling moves;
+- the 7 claims, on spans bound to their own components;
+- the 6 expected rules;
+- obligations gaining only their families;
+- every other fact untouched.
+
+For Feral Instinct, it also asserts that the reused `advantage` family was already recorded (40 → 41), and that `glossary.invisible/surprise` holds the identical payload and did not change.
+
+The delta report's SHA-256 is `a4da0be42f6e7de1fb645e392175badd23aae718bc3e9c811bfefd4d1511e06b`. It reported "identical to existing": another session ran the same script on the new preview before this run, and the two runs agree byte for byte.
 
 ## Packet files
 
 | File | SHA-256 |
 | --- | --- |
-| `build_c20_preview.py` | `c7100f6b0369675ef203bd26da0ee8f6023de8edae15de808ce8b04e4088f87a` (equals the report's `builder_sha256`) |
-| `reports/c20-preview.json` | `02f46cabaf60b6d6db6b3b38f41aa72e0129d919eae05841e75f3f475849bf74` |
-| `delta_check.py` | `6cadc4bee7d187ff6d7ce691fd02ba5bac2efa022d95a29fb8d4a12e205e38ba` |
-| `reports/c20-delta.json` | `7c1bb01a7c3aa2c7c0e8e121237240ea803c93e23091da83121593af63ca03b2` |
+| `build_c20_preview.py` | `33bdee45ef3056747b46306ebc202d45db1bfa1277a5ef11aef66608ca16c94c` (equals the report's `builder_sha256`) |
+| `reports/c20-preview.json` | `4976fa592c96eea89fc455b84f763d91dd2660aff28331ad6504f161c90f7f85` |
+| `delta_check.py` | `b09c7b5a4475f19dee9bd16c36c7c689c7a35e1fc21cf431bfcaf67ce9f172cd` |
+| `reports/c20-delta.json` | `a4da0be42f6e7de1fb645e392175badd23aae718bc3e9c811bfefd4d1511e06b` |
 
-The first full run stopped on one builder assertion, so no report was written. A self-check counted every release fact equal to any C19 payload, which came to 76 because Resistance payloads recur on other records; it was meant to count only C19's 17 on C19's own components. The count was fixed and the builder formatted, and the rerun reproduced the preview and both proposals byte for byte and passed every proof. The candidate then gained its `:1205` prose row (`c20.json` `b1f12fc9…` → `576cd96b…`; no fact changed). The report pins the candidate, so it was removed and rebuilt; the final run again reproduced the preview and both proposals byte for byte.
+The `classes` proposal origin now names Feral Instinct. The `combat-damage-breaking` origin keeps revision 1's wording so that its proposal stays byte-identical.
 
 ## Known branch consequence until recording
 
@@ -111,7 +127,10 @@ Some of these may only partly depend on publication.
 
 ## The tree the proof ran on
 
-The final proof ran at `efcf858`, with the uncommitted candidate correction and a peer's uncommitted runtime edits under `src/afterworlds/pipeline/rpg/` present (listed in the report's `checkout` block). No file under `ingestion/` or among the selector files was modified, and `capability.py` stayed `a9afb17b…`. The `checkout` block therefore names `efcf858`, not the packet commit that holds this report, and will not reproduce literally at that commit.
+The final proof ran at `555ddca` (the commit adding `FERAL_INSTINCT` to the ingestion test). Present but uncommitted were the revision-2 candidate and packet edits, and peers' runtime edits under `src/afterworlds/models/dnd5e_state.py`, `src/afterworlds/pipeline/rpg/` and `tests/pipeline/rpg/`; all are listed in the report's `checkout` block.
+
+- No file under `ingestion/` or among the selector files was modified, and `capability.py` stayed `a9afb17b…`.
+- The `checkout` block therefore names `555ddca`, not the packet commit that holds this report, and will not reproduce literally at that commit.
 
 ## Reproduce
 

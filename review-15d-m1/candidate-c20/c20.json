@@ -8,6 +8,7 @@
  },
  "batches": {
   "classes": [
+   "classes.barbarian.feral_instinct/feral_instinct",
    "classes.barbarian.persistent_rage/persistent_rage",
    "classes.barbarian.relentless_rage/relentless_rage"
   ],
@@ -135,6 +136,25 @@
     "line": 1205,
     "quote": "When you receive healing, add the restored Hit Points to your current Hit Points. Your Hit Points can't exceed your Hit Point maximum, so any Hit Points regained in excess of the maximum are lost. For example, if you receive 8 Hit Points of healing and have 14 Hit Points and a Hit Point maximum of 20, you regain 6 Hit Points, not 8."
    }
+  },
+  {
+   "component_key": "feral_instinct",
+   "fact": {
+    "family": "advantage",
+    "roll": {
+     "ability": null,
+     "actor": "subject",
+     "context": "initiative"
+    },
+    "state": "advantage"
+   },
+   "record_key": "classes.barbarian.feral_instinct",
+   "source": {
+    "clause": "Your instincts are so honed that you have Advantage on Initiative rolls.",
+    "file": "classes.md",
+    "line": 300,
+    "quote": "Your instincts are so honed that you have Advantage on Initiative rolls."
+   }
   }
  ],
  "handling_moves": [
@@ -154,6 +174,12 @@
    "component_key": "receiving_healing",
    "from": "prose_bound",
    "record_key": "play.damage_and_healing",
+   "to": "mixed"
+  },
+  {
+   "component_key": "feral_instinct",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.feral_instinct",
    "to": "mixed"
   }
  ],
@@ -223,6 +249,13 @@
   {
    "file": "classes.md",
    "lines": [
+    298
+   ],
+   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
     313,
     327
    ],
@@ -248,7 +281,7 @@
  "not_in_this_candidate": [
   {
    "what": "every C17, C18 and C19 fact",
-   "why": "carried from recorded C19 unchanged. C20 adds facts to three prose_bound components and changes only their handling; the Rage facts it refers to (rage/rage feature_uses, rage/duration effect_lasts and effect_ends_early) are referenced, not edited"
+   "why": "carried from recorded C19 unchanged. C20 adds facts to four prose_bound components and changes only their handling; the Rage facts it refers to (rage/rage feature_uses, rage/duration effect_lasts and effect_ends_early) are referenced, not edited"
   },
   {
    "file": "character-origins.md",
@@ -295,6 +328,11 @@
    "why": "Accepted and unchanged on their own play.damage_and_healing components (massive_damage, hit_point_maximum_of_0). Relentless Rage's 'and don't die outright' refers to them; see readings_to_check.dont_die_outright"
   }
  ],
+ "owner_rulings": {
+  "default_for_15d": "Owner: 'use the SRD first, if still unclear prefer the player-favorable outcome wherever no player would prefer worse. Escalate only meaningful unresolved tradeoffs.' Ingestion types only what the SRD states; the rulings below govern runtime play and add no fact or field",
+  "initiative_regain_vs_rest_interruption": "Decided by the Owner. Owner: 'Codex determines automatic earned interruption credit first, then optional Persistent regain for remaining spent uses, no expenditure when full. Preserve fresh-hour and 10-minute rules.' The question: rolling Initiative both stops a Long or Short Rest (rules-glossary.md:1045, :1289; a Long Rest of at least 1 hour grants Short Rest benefits, :1050, which give back one Rage use) and offers Persistent Rage's regain (classes.md:329), and Simultaneous Effects (rules-glossary.md:1297) covers only things 'at the same time on a turn'. Ordering is runtime-owned; the facts state both rules and no ordering field is typed. Consistent with readings_to_check.regain_only_if_expended",
+  "relentless_save_timing_after_hidden_damage": "Decided by the Owner (option A). Owner: 'after hidden damage would drop a raging Barbarian to zero without outright death, ask immediately about the optional Relentless save. Reveal only the character consequence and own choice, never hidden source, attack, roll, DC of hidden attack, damage breakdown or modifier.' Timing and visibility are runtime-owned; zero_hit_point_save_option has no timing or visibility field, and the ruling adds none"
+ },
  "pins": {
   "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
   "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",
@@ -306,6 +344,7 @@
   "class_level_times_two": "'twice your Barbarian level' is the Barbarian class level, not character level: ClassLevelMultiple {class_record_key classes.barbarian, times 2}, held under hit_point_ceiling",
   "dc_reset_on_short_rest_benefits": "classes.md:317 'When you finish a Short or Long Rest, the DC resets to 10.' dc_resets_on_finishing [short_rest, long_rest]. A Long Rest interrupted after at least 1 hour grants 'the benefits of a Short Rest' (rules-glossary.md:1050). Read: that credit resets the DC like a finished Short Rest; the runtime applies it through its rest-episode handling (issue-15d-srd-playability.md), not through a schema field",
   "dont_die_outright": "classes.md:315 'If you drop to 0 Hit Points while your Rage is active and don't die outright'. The fact has no field for it: 'die outright' names the accepted Instant Death rules (Massive Damage, Hit Point Maximum of 0) on their own components. Read: those are checked first, and the save is offered only to a creature still alive at 0 Hit Points",
+  "feral_instinct_initiative_advantage": "classes.md:300 'Your instincts are so honed that you have Advantage on Initiative rolls.' Typed with the accepted advantage family, byte-identical to the payload recorded on glossary.invisible/surprise (the Invisible condition's Initiative benefit), and the same shape as the recorded Surprise and Incapacitated Initiative Disadvantage: roll {ability null, actor subject, context initiative}, state advantage. ability is null as in that recorded fact (the context names the roll). The sentence states no condition, so the advantage is unconditional for a Barbarian of level 7 or higher; combining it with other Advantage or Disadvantage follows the accepted rules. No new family, vocabulary or schema change",
   "hit_point_ceiling_placement": "Relentless Rage sets Hit Points to twice the Barbarian level, which can exceed a low Hit Point maximum. The cap is typed as hit_point_ceiling {at_most hit_point_maximum} on play.damage_and_healing/receiving_healing from playing-the-game.md:1205 'Your Hit Points can't exceed your Hit Point maximum'. That sentence sits in the Healing paragraph; reading it as a general cap that also holds a set value (not just healing) is a reading. Two other lines state the same cap: rules-glossary.md:891 (batch not rebuildable, see not_in_this_candidate) and playing-the-game.md:1142 'from that maximum down to 0', the very sentence the recorded floor hit_point_bound {minimum_current 0} was typed from on play.damage_and_healing/hit_points. Placing the ceiling beside the floor would be an equally sound choice; hit_point_bound was not reshaped because recorded releases hold it",
   "instead_change": "classes.md:315 'If you succeed, your Hit Points instead change to a number equal to twice your Barbarian level.' Read: on success the creature is not reduced to 0 and so does not gain Unconscious; the Rage continues. On failure, or if the option is declined, the creature is at 0 Hit Points, gains Unconscious, and the Rage ends (C17's effect_ends_early: unconscious)",
   "persistent_replaces_duration": "classes.md:331 'it now lasts for 10 minutes without you needing to do anything to extend it from round to round. Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition) or don Heavy armor.' effect_duration_replacement and effect_ends_early_replacement replace, for a Barbarian holding this feature, rage/duration's effect_lasts and effect_ends_early. rage/duration's effect_extension and effect_maximum_duration (10 minutes) stay recorded and unchanged: the extension is no longer needed, and the maximum coincides with the new duration. Whether a Persistent Rage may still be extended is moot inside 10 minutes; no fact is removed",
@@ -331,11 +370,17 @@
     "rolling_initiative"
    ]
   },
+  "reused_families": [
+   "advantage"
+  ],
   "reused_vocabulary": [
    "AbilityScore",
+   "AdvantageState",
    "EarlyEnd",
    "ElapsedSpan",
-   "RestKind"
+   "RestKind",
+   "RollActor",
+   "RollContext"
   ],
   "to": "5d-representation-schema-32"
  },
@@ -349,9 +394,5 @@
    "what": "Persistent Rage (Barbarian 15)",
    "why": "Unchanged from C18: untyped, above the delivered advancement"
   }
- ],
- "undecided_policy": {
-  "initiative_regain_vs_rest_interruption": "OWNER DECISION NEEDED. Rolling Initiative both stops a Long or Short Rest (rules-glossary.md:1045, :1289; a Long Rest of at least 1 hour then grants Short Rest benefits, :1050, which give back one Rage use) and offers Persistent Rage's regain (classes.md:329). The SRD's ordering rule, Simultaneous Effects (rules-glossary.md:1297), covers things that happen 'at the same time on a turn'; rolling Initiative is before any turn. Proposed default for the Owner: settle the automatic rest credit first, then offer the election with an explicit opt-out. The facts state both rules; no ordering field is typed",
-  "relentless_save_timing_after_hidden_damage": "Referred to the Owner by Codex: the player-facing timing of the optional Relentless Rage save after damage from a hidden source. zero_hit_point_save_option has no timing or visibility field; ingestion decides nothing here"
- }
+ ]
 }

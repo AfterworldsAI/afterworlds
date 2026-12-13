@@ -5,13 +5,14 @@ nothing from ``build_c20_preview.py`` or the candidates. It reads:
 
 * the recorded C19 successor (committed);
 * the preview oracle (git-ignored ``preview/``);
-* classes.md and playing-the-game.md, whose Relentless Rage, Persistent Rage
-  and Healing sentences it parses again for itself.
+* classes.md and playing-the-game.md, whose Feral Instinct, Relentless Rage,
+  Persistent Rage and Healing sentences it parses again for itself.
 
     python review-15d-m1/native-c20/delta_check.py
 
-It asserts that the preview is recorded C19 plus exactly C20's five printed
-facts, and what necessarily moves with them, with every other fact untouched.
+It asserts that the preview is recorded C19 plus exactly C20's six printed
+facts (five of new families, Feral Instinct's of the accepted ``advantage``),
+and what necessarily moves with them, with every other fact untouched.
 It writes ``reports/c20-delta.json`` (write-once: an existing report must be
 reproduced byte for byte).
 """
@@ -40,6 +41,7 @@ RAGE = "classes.barbarian.rage"
 RELENTLESS = ("classes.barbarian.relentless_rage", "relentless_rage")
 PERSISTENT = ("classes.barbarian.persistent_rage", "persistent_rage")
 CEILING = ("play.damage_and_healing", "receiving_healing")
+FERAL = ("classes.barbarian.feral_instinct", "feral_instinct")
 SOURCES = ("classes.md", "playing-the-game.md")
 OLD = {
     "version": "5d-representation-schema-31",
@@ -117,6 +119,10 @@ def printed() -> dict[tuple[str, str], list[dict[str, Any]]]:
         r"(Your Hit Points can't exceed your Hit Point maximum)",
         section(pg, "### Healing"),
     )
+    state, context = one(
+        r"^Your instincts are so honed that you have (\w+) on (\w+) rolls\.$",
+        section(cl, "#### Level 7: Feral Instinct").split("\n", 1)[1].strip(),
+    )
     rage = {"record_key": RAGE, "component_key": "rage"}
     duration = {"record_key": RAGE, "component_key": "duration"}
     return {
@@ -159,6 +165,17 @@ def printed() -> dict[tuple[str, str], list[dict[str, Any]]]:
             },
         ],
         CEILING: [{"family": "hit_point_ceiling", "at_most": "hit_point_maximum"}],
+        FERAL: [
+            {
+                "family": "advantage",
+                "roll": {
+                    "ability": None,
+                    "actor": "subject",
+                    "context": context.lower(),
+                },
+                "state": state.lower(),
+            }
+        ],
     }
 
 
@@ -180,7 +197,7 @@ def main() -> None:
     old_bytes, new_bytes = C19.read_bytes(), PREVIEW.read_bytes()
     G, P = json.loads(old_bytes), json.loads(new_bytes)
     want = printed()
-    assert sum(map(len, want.values())) == 5 and len(want) == 3
+    assert sum(map(len, want.values())) == 6 and len(want) == 4
     assert want[PERSISTENT][1]["lasts"] == {
         "amount": 10,
         "unit": "minute",
@@ -235,6 +252,13 @@ def main() -> None:
 
     gf, pf = family_count(gc), family_count(pc)
     assert all(gf[f] == 0 for f in NEW_FAMILIES), {f: gf[f] for f in NEW_FAMILIES}
+    # Feral Instinct reuses an accepted family, already recorded for the same roll.
+    (feral,) = want[FERAL]
+    assert gf["advantage"] > 0
+    invisible = gc[("glossary.invisible", "surprise")]
+    assert feral in invisible["facts"] and pc[("glossary.invisible", "surprise")] == (
+        invisible
+    )
     assert pf - gf == Counter(f["family"] for fs in want.values() for f in fs) and not (
         gf - pf
     )
@@ -373,6 +397,8 @@ def main() -> None:
         },
         "handling_changes": handling,
         "every_other_fact_unchanged": True,
+        "feral_instinct_reuses_the_recorded_invisible_initiative_advantage": True,
+        "advantage_facts_before_after": [gf["advantage"], pf["advantage"]],
         "rage_rage_rage_duration_and_hit_points_unchanged": True,
         "components_before_after": [len(gr["components"]), len(pr["components"])],
         "provenance_before_after": [len(gr["provenance"]), len(pr["provenance"])],

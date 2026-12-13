@@ -1,6 +1,6 @@
-"""CRD Issue 15d -- derive raw candidate C20 (Barbarian 11 Relentless Rage,
-Barbarian 15 Persistent Rage, and the Hit Point ceiling a Relentless success
-is held under).
+"""CRD Issue 15d -- derive raw candidate C20 (Barbarian 7 Feral Instinct,
+Barbarian 11 Relentless Rage, Barbarian 15 Persistent Rage, and the Hit Point
+ceiling a Relentless success is held under).
 
 REVIEW MATERIAL ONLY: accepts, records and changes nothing. Standard library
 only, so it reads no project code. Run from the checkout's root:
@@ -8,9 +8,9 @@ only, so it reads no project code. Run from the checkout's root:
     python review-15d-m1/candidate-c20/derive_c20.py
 
 Reads the pinned classes.md and playing-the-game.md, the C19 raw candidate and
-the **recorded** C19 successor, and writes ``c20.json``: five facts on three
+the **recorded** C19 successor, and writes ``c20.json``: six facts on four
 prose_bound components of two batches (``classes`` and
-``combat-damage-breaking``), each parsed from its source line. All three move
+``combat-damage-breaking``), each parsed from its source line. All four move
 prose_bound -> mixed. Lines are found by section and wording, never by number.
 
 No fabricated base. The default base is the recorded ``oracles/...-c19.json``;
@@ -55,11 +55,13 @@ BARBARIAN, RAGE = "classes.barbarian", "classes.barbarian.rage"
 RELENTLESS = "classes.barbarian.relentless_rage"
 PERSISTENT = "classes.barbarian.persistent_rage"
 HEALING = "play.damage_and_healing"
-#: The three prose-bound components C20 types: (record, component, batch).
+FERAL = "classes.barbarian.feral_instinct"
+#: The four prose-bound components C20 types: (record, component, batch).
 TARGETS = (
     (RELENTLESS, "relentless_rage", "classes"),
     (PERSISTENT, "persistent_rage", "classes"),
     (HEALING, "receiving_healing", "combat-damage-breaking"),
+    (FERAL, "feral_instinct", "classes"),
 )
 #: The Rage facts C20's references name: (component, family) the base must hold.
 REFERRED = (("rage", "feature_uses"), ("duration", "effect_lasts"))
@@ -118,6 +120,7 @@ def check_base(oracle: dict[str, Any], c19: dict[str, Any]) -> None:
             [],
         ), (record, component, c["handling"], c["facts"])
     assert kinds[RELENTLESS] == kinds[PERSISTENT] == kinds[RAGE] == "class_feature"
+    assert kinds[FERAL] == "class_feature"
     assert kinds[HEALING] == "general_rule" and kinds[BARBARIAN] == "class"
 
 
@@ -274,6 +277,30 @@ def main() -> None:
             src(PLAYING, pg, n, clause),
         )
     )
+    # Feral Instinct: the accepted advantage family, on the subject's Initiative.
+    n = one(cl, section(cl, "#### Level 7: Feral Instinct"), "on Initiative rolls")
+    m = re.fullmatch(
+        r"Your instincts are so honed that you have (Advantage) on (Initiative) "
+        r"rolls\.",
+        cl[n - 1],
+    )
+    assert m, cl[n - 1]
+    facts.append(
+        fact(
+            FERAL,
+            "feral_instinct",
+            {
+                "family": "advantage",
+                "roll": {
+                    "ability": None,
+                    "actor": "subject",
+                    "context": m.group(2).lower(),
+                },
+                "state": m.group(1).lower(),
+            },
+            src(CLASSES, cl, n, m.group(0)),
+        )
+    )
 
     superseded = [
         g for g in c19["not_in_this_candidate"] if g.get("lines") in SUPERSEDED_NOT_IN
@@ -308,11 +335,15 @@ def main() -> None:
                 "UseRestorationEvent": ["rolling_initiative"],
             },
             "new_value_objects": ["ClassLevelMultiple"],
+            "reused_families": ["advantage"],
             "reused_vocabulary": [
                 "AbilityScore",
+                "AdvantageState",
                 "EarlyEnd",
                 "ElapsedSpan",
                 "RestKind",
+                "RollActor",
+                "RollContext",
             ],
         },
         "pins": {
