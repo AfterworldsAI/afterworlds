@@ -17,14 +17,14 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from functools import cache
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from afterworlds.ingestion.mechanical.representation import RecordKind
+from afterworlds.ingestion.mechanical.representation import RecordKind, Skill
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState
 from afterworlds.models.enums import (
     RpgPlayStatus,
@@ -47,6 +47,7 @@ from afterworlds.persistence.orm.node import NodeORM
 from afterworlds.persistence.orm.rules_package import RulesPackageORM
 from afterworlds.persistence.orm.story import ArcORM, ChapterORM
 from afterworlds.pipeline.rpg import proficiency_legality, sheet_legality
+from afterworlds.pipeline.rpg.advancement import strength_refusal
 from afterworlds.pipeline.rpg.setup_writer import (
     CharacterProposalResult,
     ConfigurationSummaryResult,
@@ -62,12 +63,17 @@ from afterworlds.services.dnd5e_state.errors import (
 )
 from afterworlds.services.dnd5e_state.validation import (
     character_readiness,
+    persistent_rage_preference_offered,
+    primal_strength_options,
     validate_character,
 )
 
 #: The rules systems this release can adjudicate (D20RulesSystemAdapter).
 SUPPORTED_SYSTEMS = frozenset({"d20"})
 _MAX_PROBLEMS = 40
+#: Standing preferences the Sojourner sets on Accept, as the character gains
+#: their features (#231): never taken from the GM's candidate.
+PLAYER_PREFERENCES = ("primal_strength_skills", "persistent_rage_hidden_initiative")
 
 
 class SetupConflictError(Exception):
@@ -209,6 +215,11 @@ def _judge(
             where = ".".join(str(p) for p in error["loc"]) or "character"
             problems.append(f"invalid at {where}: {error['msg']}")
         return binding.model_dump(mode="json"), problems, []
+    problems += [
+        f"{field}: the Sojourner sets this preference on Accept; leave it out"
+        for field in PLAYER_PREFERENCES
+        if getattr(state, field) is not None
+    ]
     index = authority_index(session, binding, now=now)
     failures = validate_character(index, state) + character_readiness(index, state)
     if sheet_legality.hit_point_rules(index) is not None:
@@ -228,6 +239,31 @@ def _judge(
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     notes = list(proficiency_legality.overlap_notes(index, state))
     return binding.model_dump(mode="json"), problems, notes
+
+
+def preference_offers(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    *,
+    now: str,
+) -> tuple[tuple[Skill, ...], bool]:
+    """The standing preferences *proposal*'s features are gained with (#231):
+    Primal Knowledge's skills that may use Strength in hidden checks, and
+    whether Persistent Rage's hidden-Initiative preference is offered. None
+    when the proposal or its binding cannot be read (its problems say why)."""
+    if package_uuid is None:
+        return (), False
+    try:
+        binding = current_binding(session, package_uuid, now=now)
+        state = Dnd5eCharacterState.model_validate(proposal)
+    except (BindingRefusedError, ValidationError):
+        return (), False
+    index = authority_index(session, binding, now=now)
+    return (
+        primal_strength_options(index, state),
+        persistent_rage_preference_offered(index, state),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -357,9 +393,12 @@ def configuration_changed(session: Session, story_id: UUID) -> None:
 
 @cache
 def _character_schema() -> str:
-    return json.dumps(
-        Dnd5eCharacterState.model_json_schema(), separators=(",", ":"), sort_keys=True
-    )
+    """The sheet schema the GM proposes against: without the player's own
+    preferences, which Accept takes from the Sojourner."""
+    schema = Dnd5eCharacterState.model_json_schema()
+    for field in PLAYER_PREFERENCES:
+        del schema["properties"][field]
+    return json.dumps(schema, separators=(",", ":"), sort_keys=True)
 
 
 def render_setup_block(
@@ -498,8 +537,20 @@ def select_package(
 
 
 def accept_character(
-    session: Session, story_id: UUID, expected_candidate_revision: int, *, now: str
+    session: Session,
+    story_id: UUID,
+    expected_candidate_revision: int,
+    *,
+    now: str,
+    primal_strength: tuple[str, ...] = (),
+    persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None,
 ) -> None:
+    """Record the displayed candidate as the story's character, with the
+    Sojourner's standing preferences for the features it gains (#231):
+    *primal_strength* (skill values of the offered Primal Knowledge skills)
+    and *persistent_rage_hidden_initiative* (absent: saved for later). A
+    repeat after acceptance changes nothing; the preferences are set once,
+    here."""
     from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
     from afterworlds.services.dnd5e_state.turn import load_turn_character
 
@@ -550,12 +601,30 @@ def accept_character(
     if problems:
         raise SetupInvalidError("the character is not ready to accept", problems)
     assert setup.selected_package_uuid is not None  # noqa: S101 -- no problems
+    options, persistent = preference_offers(
+        session, setup.selected_package_uuid, candidate.proposal, now=now
+    )
+    if refused := strength_refusal(options, primal_strength):
+        raise SetupInvalidError(refused)
+    if persistent_rage_hidden_initiative is not None and not persistent:
+        raise SetupInvalidError(
+            "This character has not gained Persistent Rage, so it has no "
+            "hidden-Initiative preference to set."
+        )
+    accepted = Dnd5eCharacterState.model_validate(candidate.proposal).model_copy(
+        update={
+            "primal_strength_skills": (
+                tuple(s for s in options if s.value in primal_strength) or None
+            ),
+            "persistent_rage_hidden_initiative": persistent_rage_hidden_initiative,
+        }
+    )
     try:
         stored = character_service.create_character(
             session,
             state.character_sheet_id,
             setup.selected_package_uuid,
-            Dnd5eCharacterState.model_validate(candidate.proposal),
+            accepted,
             now=now,
         )
         failures = character_service.readiness(session, stored, now=now)

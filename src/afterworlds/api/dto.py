@@ -673,6 +673,12 @@ class RpgCharacterCandidateDTO(BaseModel):
     #: Shown before Accept and not blocking it: a choice that repeats a
     #: proficiency another source gives, to keep or choose again.
     notes: list[str] = Field(default_factory=list)
+    #: The standing preferences the candidate's features are gained with,
+    #: which the Sojourner sets on Accept (#231): Primal Knowledge's skills
+    #: that may use Strength in hidden checks, and whether Persistent Rage's
+    #: hidden-Initiative preference is offered.
+    primal_strength_options: list[str] = Field(default_factory=list)
+    persistent_rage_preference_offered: bool = False
     schema_version: Literal[1] = 1
 
 
@@ -728,6 +734,13 @@ class RpgAcceptCharacterRequest(BaseModel):
     model_config = {"extra": "forbid"}
 
     expected_candidate_revision: StrictInt
+    #: The Sojourner's own standing preferences for features the character
+    #: gains (#231), of the candidate's offers; omitted: none set, and
+    #: Persistent Rage's regain saved for later.
+    primal_strength: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
+        default_factory=list, max_length=10
+    )
+    persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None
     schema_version: Literal[1] = 1
 
 

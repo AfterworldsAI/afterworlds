@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 
 import { api, ApiRequestError } from "./api/client";
 import type { RpgSetupConfiguration, RpgSetupView } from "./api/client";
+import { StrengthPicker } from "./RpgSheetPanel";
+
+// The standing preferences picked on the candidate revision they were made
+// for: a new candidate starts again from the defaults.
+type Preferences = { revision: number; strength: string[]; regain: boolean };
 
 /**
  * ADR-015c: the RPG pre-play sequence. Everything shown is the server's
@@ -38,6 +43,7 @@ export default function RpgSetupPanel({
   // A committed save whose authoritative re-read failed: the displayed view
   // (and any GM summary in it) predates the save until a read succeeds.
   const [unrefreshedSave, setUnrefreshedSave] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Preferences | null>(null);
 
   function show(next: RpgSetupView) {
     setView(next);
@@ -159,6 +165,11 @@ export default function RpgSetupPanel({
   // Unsaved edits made from an older saved configuration.
   const stale =
     dirty && draft !== null && draft.revision !== view.configuration_revision;
+  const candidateRevision = view.candidate?.revision ?? -1;
+  const prefs: Preferences =
+    picked?.revision === candidateRevision
+      ? picked
+      : { revision: candidateRevision, strength: [], regain: false };
 
   return (
     <section className="rpg-setup" aria-label="RPG setup">
@@ -278,12 +289,57 @@ export default function RpgSetupPanel({
                   </p>
                 </div>
               )}
+              {(view.candidate.primal_strength_options ?? []).length > 0 && (
+                <StrengthPicker
+                  name="setup-strength"
+                  options={view.candidate.primal_strength_options ?? []}
+                  value={prefs.strength}
+                  onChange={(strength) => setPicked({ ...prefs, strength })}
+                  disabled={locked}
+                />
+              )}
+              {view.candidate.persistent_rage_preference_offered && (
+                <fieldset className="rpg-persistent-rage">
+                  <legend>
+                    Persistent Rage: when Initiative is rolled hidden with uses
+                    of Rage expended
+                  </legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-persistent-rage"
+                      checked={!prefs.regain}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, regain: false })}
+                    />
+                    Save for later
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-persistent-rage"
+                      checked={prefs.regain}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, regain: true })}
+                    />
+                    Regain expended uses
+                  </label>
+                </fieldset>
+              )}
               <button
                 type="button"
                 disabled={locked || view.candidate.problems.length > 0}
                 onClick={() =>
                   operate(() =>
-                    api.acceptCharacter(storyId, view.candidate!.revision),
+                    api.acceptCharacter(storyId, prefs.revision, {
+                      primal_strength: prefs.strength,
+                      ...(prefs.regain
+                        ? {
+                            persistent_rage_hidden_initiative:
+                              "regain_expended_uses",
+                          }
+                        : {}),
+                    }),
                   )
                 }
               >
