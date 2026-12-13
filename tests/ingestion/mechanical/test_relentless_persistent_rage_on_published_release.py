@@ -120,10 +120,12 @@ def _op(s: Spine, story: str, name: str, body: dict[str, Any]) -> dict[str, Any]
     return resp.json()  # type: ignore[no-any-return]
 
 
-def _set_up(s: Spine, level: int) -> tuple[str, str]:
+def _set_up(s: Spine, level: int, preference: str | None = None) -> tuple[str, str]:
     """A fresh story through world, package, character and configuration to
     play, the Barbarian proposed by the setup Writer and accepted by the
-    Sojourner. (story id, sheet id)."""
+    Sojourner, who sets Persistent Rage's hidden-Initiative *preference* on
+    Accept as the character gains it (omitted when None). (story id, sheet
+    id)."""
     s.seed_hosted()
     resp = s.client.post(
         "/api/stories",
@@ -155,12 +157,12 @@ def _set_up(s: Spine, level: int) -> tuple[str, str]:
     s.turn(story, f"Here is my sheet: Barbarian {level}, Path of the Berserker.")
     candidate = _view(s, story)["candidate"]
     assert candidate["problems"] == [], candidate["problems"]
-    _op(
-        s,
-        story,
-        "accept-character",
-        {"expected_candidate_revision": candidate["revision"]},
-    )
+    # Offered only to a character gaining Persistent Rage (Barbarian 15).
+    assert candidate["persistent_rage_preference_offered"] is (level >= 15)
+    accept: dict[str, Any] = {"expected_candidate_revision": candidate["revision"]}
+    if preference is not None:
+        accept["persistent_rage_hidden_initiative"] = preference
+    _op(s, story, "accept-character", accept)
     resp = s.client.post(
         f"/api/stories/{story}/setup",
         json={
@@ -235,9 +237,10 @@ def _delivered(s: Spine, story: str, *rolls: dict[str, Any]) -> dict[str, Any]:
     pending = _pending(s, story)
     if pending and pending.get("pending_decision"):
         options = {o["option_id"] for o in pending["pending_decision"]["options"]}
-        assert options == {"extend_rage", "keep_rage"}, options
+        # A Barbarian 11 with Topple may also extend it by a forced save only.
+        assert options == {"extend_rage", "extend_rage_if_save", "keep_rage"}, options
         return _answer(s, story, "keep_rage")
-    assert body["disposition"] == "delivered", body
+    assert body["disposition"] == "delivered", body.get("pipeline_error_summary", body)
     return body
 
 
@@ -294,16 +297,32 @@ def _standing(s: Spine, sheet: str) -> Any:
 
 
 def _audits(s: Spine, story: str, operation: str) -> list[dict[str, Any]]:
+    """The story's *operation* records: the roll audit's, and those an
+    action-resolution sequence resolved (its own records; the ledger audits
+    their dice as rolls, whose modifiers are a list, not an operation)."""
     with s.session_factory() as session:
-        rows = session.execute(
+        audited = session.execute(
             sa.text(
                 "SELECT modifiers_json FROM rpg_roll_audit WHERE story_id = :s"
                 " ORDER BY global_sequence"
             ),
             {"s": story},
-        ).all()
+        ).scalars()
+        sequenced = session.execute(
+            sa.text(
+                "SELECT records_json FROM action_resolution_sequences"
+                " WHERE story_id = :s ORDER BY rowid"
+            ),
+            {"s": story},
+        ).scalars()
+        raws = [
+            *audited,
+            *(r["modifiers_json"] for q in sequenced for r in json.loads(q)),
+        ]
     return [
-        p for (raw,) in rows if (p := json.loads(raw)).get("operation") == operation
+        p
+        for raw in raws
+        if isinstance(p := json.loads(raw), dict) and p.get("operation") == operation
     ]
 
 
@@ -572,10 +591,17 @@ def test_a_hidden_hit_asks_relentless_at_once_and_reveals_nothing_hidden(
 
 
 def _spend(s: Spine, story: str, sheet: str, count: int) -> None:
-    """*count* Rages spent in play, each ended at ten minutes of attested
-    time (a Persistent Rage asks no election and outlasts its turn)."""
+    """*count* Rages spent in play, each entered on the character's own turn
+    and ended at ten minutes of attested time (a Persistent Rage asks no
+    election and outlasts its turn)."""
     for _ in range(count):
-        _delivered(s, story, _rage())
+        _delivered(
+            s,
+            story,
+            _edge_roll("begin_turn", sheet, "character"),
+            _rage(),
+            _edge_roll("end_turn", sheet, "character"),
+        )
         standing = _standing(s, sheet)
         assert standing is not None
         _delivered(s, story, _elapsed(standing.instance_id, 599))
@@ -649,6 +675,74 @@ def test_declined_or_full_spends_nothing(
         _answer(s, story, answer)
         assert _rages(s, sheet)[0] == 1
     assert _counter(s, sheet, rage.PERSISTENT_COUNTER) == 0
+
+
+#: What only the audit may say of a hidden Initiative's regain.
+_REGAIN_SECRETS = (
+    "regain",
+    "saved_for_later",
+    "standing_preference",
+    "chosen_by",
+    "expended_before",
+    "persistent_rage_hidden_initiative",
+)
+
+
+@pytest.mark.parametrize(
+    ("preference", "visibility", "result"),
+    [
+        pytest.param("regain_expended_uses", "hidden", "regained", id="set-hidden"),
+        pytest.param(None, "hidden", "saved_for_later", id="absent-hidden"),
+        pytest.param("regain_expended_uses", "shown", "asked", id="set-shown"),
+    ],
+)
+def test_hidden_initiative_follows_the_preference_set_on_acquisition(
+    rpg_spine: Spine,
+    monkeypatch: pytest.MonkeyPatch,
+    preference: str | None,
+    visibility: str,
+    result: str,
+) -> None:
+    """Owner decision (#231, 12 December 2026). The Sojourner sets Persistent
+    Rage's hidden-Initiative preference on Accept, as the Barbarian 15 gains
+    the feature, or leaves it out. A hidden Initiative never asks or reveals
+    the regain: the preference regains every spent use, and its absence
+    saves the regain for later. A shown Initiative still asks, whatever the
+    preference."""
+    s = rpg_spine
+    story, sheet = _set_up(s, 15, preference)
+    stored = _state(s, sheet).state
+    assert stored.persistent_rage_hidden_initiative == preference
+    _spend(s, story, sheet, 2)
+    baseline = _public(s, story)
+    _d20(monkeypatch, 4, 15, 9)
+    goblin = _new("Grik")
+    refs = [_ref(sheet, "character"), goblin["subject"]]
+    body = _play(
+        s, story, _entry("start_encounter", refs, refs, (goblin,), (), visibility)
+    )
+    if result == "asked":
+        decision = _decision(s, story)
+        assert [o["option_id"] for o in decision["options"]] == [
+            "regain_rage",
+            "keep_persistent_rage",
+        ]
+        _answer(s, story, "keep_persistent_rage")
+        assert _rages(s, sheet)[0] == 2
+        assert _counter(s, sheet, rage.PERSISTENT_COUNTER) == 0
+        return
+    assert body["disposition"] == "delivered", body
+    pending = _pending(s, story)
+    assert not (pending and pending.get("pending_decision")), pending
+    [entry] = _audits(s, story, "start_encounter")
+    assert entry["persistent_rage"]["result"] == result
+    assert entry["persistent_rage"]["chosen_by"] == "standing_preference"
+    regained = result == "regained"
+    assert _rages(s, sheet)[0] == (0 if regained else 2)
+    assert _counter(s, sheet, rage.PERSISTENT_COUNTER) == (1 if regained else 0)
+    shown = _public(s, story, body)
+    for secret in _REGAIN_SECRETS:
+        assert shown.count(secret) <= baseline.count(secret), secret
 
 
 @pytest.mark.parametrize("spent", [1, 3])

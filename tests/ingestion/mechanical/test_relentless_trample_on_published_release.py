@@ -29,8 +29,7 @@ both 1: it fails); the d6 shows 2, so 6 Bludgeoning, halved by Rage to 3,
 drops it from 1 to 0 without killing it outright. The Relentless save is
 DC 10 Constitution (first use); success sets twice the Barbarian level, 22.
 
-Prepared, not yet run: it needs C20 recorded and selected (until then every
-``g1_store`` suite fails setup with ``schema_mismatch``).
+Runs on the recorded, selected C20 (projection ``70905440-…``).
 """
 
 from __future__ import annotations
