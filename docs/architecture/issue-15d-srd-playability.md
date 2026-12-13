@@ -24,8 +24,7 @@ successor; neither table says those figures were rechecked on a later one.
 
 ### Current recorded binding (C19)
 
-*Superseded:* the runtime now selects C21, and the inventory header pins
-C20. See "C21: current status (13 December 2026)". The C19 text below is
+*Superseded:* the runtime and the inventory header now bind C21. See "C21: current status (13 December 2026)". The C19 text below is
 kept as dated.
 
 The committed inventory and branch head now bind the recorded C19 (`a0615137`,
@@ -1458,11 +1457,12 @@ The runtime reads the six facts that C20 adds:
 
 This section supersedes earlier statements of the current binding and the
 branch's local status. Earlier sections and their receipts stay as dated
-records. Nothing here is pushed, merged, published or activated, and no CI
-run, publication test or acceptance is claimed.
+records. It records evidence only. It activates nothing, closes no milestone
+and closes no inventory row.
 
-**Branch and binding.** The branch is `crd-15d/creature-uses-and-saves` at
-`ed964964`, based on `6ed68bdf` (the #249 merge). The C21 recording is
+**Branch and binding.** The branch is `crd-15d/creature-uses-and-saves`,
+based on `6ed68bdf` (the #249 merge). C21 was recorded and selected in
+`ed964964`, and the inventory was bound to it in `0a6b14b5`. The C21 recording is
 `review-15d-m1/recording-c21/README.md`, approved by Codex under the Owner's
 standing delegation (`codex-approval-2026-12-13.md`, `approver_is_owner`
 false).
@@ -1475,7 +1475,7 @@ false).
 | Manifest | `15b-manifest-13`: only `begin_turn`'s fingerprint moved (`87e613c6…` → `56bb5622…`) |
 | Adapter | `15b-d20-17` (Codex-confirmed bump for this branch's runtime behaviour; `-16` is the value published on `main`) |
 | Prompt contract | `rpg_adjudication.md` v42 (creature rests and zero-HP auras, added in `cb544e8e`) |
-| Inventory header | still C20: `a2977e16…`, schema 32, `15b-manifest-12`, `15b-d20-16` (see Inventory) |
+| Inventory header | C21: `53e9da06…`, schema 33, projection `cb7617d4-…`, `15b-manifest-13`, `15b-d20-17` (`0a6b14b5`; see Inventory) |
 
 **Which binding applies to what.**
 * *New results.* Every result from this branch's runtime certifies as
@@ -1487,9 +1487,9 @@ false).
   `adapter: 15b-d20-16`. No recertification check reads that label, and the
   fingerprints and governing sets do not depend on it, so the report is not
   rerun or edited. The behaviour matrix does not read a version.
-* *The inventory.* Its header and proofs still bind C20 and `15b-d20-16`.
-  The C21 migration regenerates the header from `capability` and re-binds
-  every carried proof, so it will take `15b-d20-17` without a tooling change.
+* *The inventory.* Its header and every proof bind C21, `15b-manifest-13`
+  and `15b-d20-17`. The migration regenerated the header from `capability`
+  and re-bound the carried proofs.
 
 C21 adds five facts. Danger Sense gets an Advantage on Dexterity saves unless
 the Barbarian is Incapacitated. `creature_regeneration`, new in schema 33,
@@ -1516,6 +1516,15 @@ types the Regeneration of the Troll, Troll Limb, Oni and Shield Guardian.
   stops only that creature's running rest. Nothing rests a creature by
   itself. The public label reads "A creature's Short/Long Rest", so the
   Writer does not narrate the character resting.
+  * *Published route.* `test_creature_rest_on_published_release.py` passed
+    all 5 tests in a focused run at `4ab2daf1`. Four of them are linked
+    inventory proof.
+  * *Separate test (not linked).*
+    `test_a_refused_hidden_creature_rest_names_nothing_at_the_api` covers a
+    hidden rest naming a creature no story holds, alone or beside the
+    character's shown rest in either order. Through the turn route, the
+    response, the public views and the Turn history give only the refusal's
+    kind, and nothing is written. Shown, the same refusal names the creature.
 * *Zero HP.*
   * Undead Fortitude executes for the Zombie and the Ogre Zombie, including
     the Radiant and Critical Hit exclusions.
@@ -1527,8 +1536,21 @@ types the Regeneration of the Troll, Troll Limb, Oni and Shield Guardian.
     dies.
   * `46660ffc` keeps the Regeneration read (`below_minimum`) beside a
     creature's turn-start death save.
-  * Regeneration is proved at the seams (`test_regeneration.py`), not on the
-    published route or a delivered Turn.
+  * Regeneration is proved at the seams (`test_regeneration.py`), and for
+    the Troll on the published route through delivered Turns with real turn
+    edges (`042ab4b2`). Each case is read fresh from the store:
+    * A Troll at 2 of its 94 Hit Points dropped to 0 lies Unconscious. At its
+      own turn it regains 15 and wakes Prone (`remains_prone`).
+    * A second Troll, untouched, goes from 2 to 17 and is not Prone.
+    * A Troll dropped by a Hell Hound's fire bite is marked suppressed. At
+      its turn it dies with no save, still Unconscious, and the mark clears.
+  * `test_undead_fortitude_on_published_release.py` passed all 12 tests in a
+    focused run at `042ab4b2`. Eleven are linked inventory proof: the
+    Zombie cases and both Troll cases.
+  * *Separate test (not linked).* The Vampire's refusal at 2 Hit Points is
+    not linked, because the Vampire row is held.
+  * The Troll Limb, Oni and Shield Guardian have no published-route
+    witness.
 * *Subclass gain levels* (`40a0b5d2`). Save, check and Armor Class
   contributors are held from their typed gain level (`grants.gained_by`).
   This removes the Devotion, Fiend, Champion and Hunter over-refusals that
@@ -1566,27 +1588,31 @@ types the Regeneration of the Troll, Troll Limb, Oni and Shield Guardian.
 * So the milestone 1 exit condition is not met. See
   `issue-15d-ac1-contributor-comparison.md`.
 
-**Inventory (verification pending).** `inventory.json` is unchanged since
-`c4bd64e8` and still pins C20, while the runtime selects C21. The CI contract
-above fails on a header that differs from the committed successor. Neither
-a pass nor a failure of that check was observed on `ed964964`. The migration
-`review-15d-m1/recording-c21/inventory/` (status in its README) works as
-follows:
-* *Collect.* `--collect 6ed68bdf` found all 445 linked IDs. That ran before
-  the selection was committed and has not been rerun on `ed964964`.
-* *Planned, not credited.*
-  * Guarded rows go from 25 to 31. The new ones are Danger Sense, both
-    Zombies, the Oni, Dark One's Own Luck and Defensive Tactics.
-  * Seven rows stay open with partial proof: Troll (Loathsome Limbs), Troll
-    Limb (Troll Spawn), Shield Guardian (Bound, Spell Storing), limited usage
-    (the Cloaker's rest Recharge), Aura of Protection, Aura of Devotion, and
-    Defy Death.
-  * Two rows are held with no proof: Heroic Rally and the Vampire's traits.
-* *Not done.* The evidence run (about 45 minutes) and the write.
-* *Peer work.* The C21 pins in `test_srd_inventory.py` are uncommitted. They
-  must be committed with `inventory.json`.
+**Inventory (verified, `0a6b14b5`).** The C21 migration
+(`review-15d-m1/recording-c21/inventory/`) ran once against the C20
+baseline. `inventory.json` and its pins in `test_srd_inventory.py` were
+committed together.
+* *Evidence.* All 445 linked node IDs collected and passed (`not passed {}`).
+  The run wrote 5,803 rows.
+* *Stale control.* It failed as expected (`ok False`, 97 errors).
+* *Credited.* Six rows moved `open` → `guarded_refusal`, each with a
+  transition: Danger Sense, Zombie, Ogre Zombie, Oni, Dark One's Own Luck
+  and Defensive Tactics. That takes the guarded rows from 25 to 31.
+* *Partial, still open.* Seven rows link proof for the clauses that execute.
+  Each note ends with what is still open:
+  * Troll: Loathsome Limbs;
+  * Troll Limb: Troll Spawn;
+  * Shield Guardian: Bound and Spell Storing;
+  * limited usage: the Cloaker's rest Recharge;
+  * Aura of Protection: the holder's own other saves;
+  * Aura of Devotion: no witness isolates the aura;
+  * Defy Death: its hold is reached through Indomitable first.
+* *Held, still open.* Heroic Rally and the Vampire's traits, with no proof.
+* *Nothing closed.* No row is `playable` or otherwise closed.
 
-No inventory owner confirmed these counts in this session.
+Linked tests are the 445 inventory proofs. The focused module runs above
+are separate evidence, and each one names the tests it adds that are not
+linked.
 
 **Version bump (13 December 2026).** Codex confirmed both version gaps
 recorded earlier on this branch. The adapter moves to `15b-d20-17`, under
@@ -1601,10 +1627,11 @@ prepending its entry to the version line, with the contract text unchanged.
   `tests/`.
 
 **Not claimed.**
-* Full AC1 (checks, attacks, falls and Initiative not
-  compared), the aura's bonus, a delivered-Turn witness for Regeneration
-  and for a Dexterity-save Trample, CI, a full-suite run, publication tests
-  and acceptance.
+* Full AC1 (checks, attacks, falls and Initiative not compared).
+* The aura's bonus.
+* A delivered-Turn witness for a Dexterity-save Trample, and for
+  Regeneration on the Troll Limb, Oni and Shield Guardian.
+* Activation, milestone 1 completion and Owner acceptance.
 
 ## Surfaced for the Owner
 

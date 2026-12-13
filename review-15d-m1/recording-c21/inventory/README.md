@@ -1,6 +1,25 @@
-# C21 inventory migration (#231): ready, not run
+# C21 inventory migration (#231): run and verified
 
-**Status (2026-12-13).** C21 is selected and recertified, and its variants were retired at a6e4d3b7. The tooling now targets the real tests. `inventory.json` is unchanged, and neither the migration nor the evidence run has happened. The C20 and C16 scripts (`../../recording-c20/inventory/`, `../../recording-c16/inventory/`) are read, never changed.
+**Status (2026-12-13).** The migration ran once against the C20 baseline, and its result is committed in `0a6b14b5` together with the C21 pins in `tests/pipeline/rpg/test_srd_inventory.py`. See "Result" below. The inventory binds C21, `15b-manifest-13` and `15b-d20-17`. The C20 and C16 scripts (`../../recording-c20/inventory/`, `../../recording-c16/inventory/`) are read, never changed.
+
+## Result
+
+The run log is `.claude-pr/c21-scratch/codex-migrate.log`.
+
+- `linked tests 445 not passed {}`: every linked node ID collected and passed.
+- `changed dispositions`: exactly the six `NEW` rows, `open` → `guarded_refusal`, giving `guarded 25 -> 31`.
+- `stale control ok False errors 97`: the control failed, as expected.
+- The run wrote 5,803 rows.
+
+Seven `PARTIAL` rows stay open with linked proof and an `Open:` note, and the two `HELD` rows stay open with no proof. No row is closed. The run activates nothing and closes no milestone.
+
+Two kinds of evidence are kept apart:
+- **Linked tests:** the 445 node IDs this run executed and bound to rows.
+- **Separate focused runs:** run outside the migration and not inventory proof.
+  - `test_creature_rest_on_published_release.py`: 5 passed at `4ab2daf1`. Four of these are linked. `test_a_refused_hidden_creature_rest_names_nothing_at_the_api` is not.
+  - `test_undead_fortitude_on_published_release.py`: 12 passed at `042ab4b2`. Eleven are linked: the Zombie cases and both Troll cases, including the Troll waking Prone and dying from suppression. `test_damage_to_the_vampire_at_2_hit_points_refuses_before_any_die` is not linked, because the Vampire row is held.
+
+The sections below are the plan as prepared before the run, kept as written.
 
 It is the C20 approach, moved on by one release. One run:
 - regenerates the membership;
@@ -138,5 +157,3 @@ The data test checks that `NEW`, `PARTIAL` and `HELD` are disjoint, and that eve
 - The evidence run takes about 45 minutes, and nothing is cached across invocations. The stale control reuses the same evidence.
 - Only `inventory.json` is guarded against concurrent edits.
 - mypy `--strict` reports only the environment's known missing-stub error for `afterworlds`, the same as at C20.
-
-Not pushed.
