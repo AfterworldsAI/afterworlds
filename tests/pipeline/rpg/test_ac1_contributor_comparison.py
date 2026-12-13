@@ -180,6 +180,9 @@ def test_each_row_cites_its_source(row_id: str) -> None:
     else:  # a blanket row for an unscanned file
         assert (REPO / catalogue()["source_root"] / name).is_file()
     assert row.get("cases") or row.get("not_probed") or row.get("evidence")
+    if row.get("finding") or row.get("not_probed"):
+        # An open case keeps a #231 owner, so it cannot drop out of view.
+        assert row.get("owner", "").startswith("#231 "), row_id
     for path in row.get("evidence", ()):
         assert (REPO / path).is_file(), path
     cases = row.get("cases", [])

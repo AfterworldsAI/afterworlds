@@ -156,7 +156,7 @@
     }
    ],
    "finding": "A Barbarian 18's Strength save rolls a plain d20 total; the source lets the total be replaced by the Strength score when lower. No save contributor list names Indomitable Might, so the save neither applies nor refuses it.",
-   "owner": "#231 M4, family: Roll alterations, bystanders and turn triggers; seam: save contributors"
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: save contributors"
   },
   "monk_evasion": {
    "source": "classes.md:5133",
@@ -187,7 +187,8 @@
      "ability": "strength"
     }
    ],
-   "note": "Refused on every Dexterity save, including saves with no half-damage clause (Evasion cannot change those): a guarded over-refusal the save seam cannot tell apart, since saves.prepare is not told the effect's damage."
+   "finding": "Refused on every Dexterity save, including saves with no half-damage clause (Evasion cannot change those): a guarded over-refusal the save seam cannot tell apart, since saves.prepare is not told the effect's damage.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: saves.prepare is not told the effect's damage"
   },
   "disciplined_survivor": {
    "source": "classes.md:5165",
@@ -304,6 +305,23 @@
      "holder": {
       "cls": "classes.paladin",
       "level": 5,
+      "species": "human"
+     },
+     "in_range": true
+    },
+    {
+     "role": "applicable",
+     "kind": "aura_route",
+     "expect": "refused_naming",
+     "saver": {
+      "creature": "animals.wolf",
+      "hp": 11,
+      "down": true,
+      "treatment": "character"
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
       "species": "human"
      },
      "in_range": true
@@ -504,7 +522,7 @@
     }
    ],
    "finding": "A Rogue 20's failed save is never offered Stroke of Luck (a failed D20 Test may become a 20): no save list names it, so the save neither offers nor refuses it (#231 priority family: Stroke of Luck's post-roll effect).",
-   "owner": "#231 M1 priority, family: Roll alterations, bystanders and turn triggers; seam: save contributors"
+   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save contributors"
   },
   "dark_ones_own_luck": {
    "source": "classes.md:9719",
@@ -655,7 +673,7 @@
     }
    ],
    "finding": "Poison damage to a Dwarf is taken in full: the character damage path reads only recorded responses and Rage, so the species Resistance is neither applied nor refused (#231 priority finding 1, still open on the route).",
-   "owner": "#231 M1 priority, family: Character defenses and derived state; seam: damage.preflight / defense.damage_responses"
+   "owner": "#231 M1 (priority finding), family: Character defenses and derived state; seam: damage.preflight / defense.damage_responses"
   },
   "fey_ancestry": {
    "source": "character-origins.md:229",
@@ -832,13 +850,14 @@
     }
    ],
    "finding": "A character holding Heroic Inspiration saves without being offered its reroll: the stored flag is read by no save path (#231 priority finding: a sourced reroll versus a result replacement).",
-   "owner": "#231 M1 priority, family: Roll alterations, bystanders and turn triggers; seam: save/roll decision path"
+   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save/roll decision path"
   },
   "bardic_inspiration": {
    "source": "classes.md:818",
    "quote": "when the creature fails a D20 Test",
    "path": "save, bystander",
-   "not_probed": "No sheet state records a Bardic Inspiration die granted to another creature, so no save can hold one yet; it becomes a contributor the moment such state exists (#231 milestone 3)."
+   "not_probed": "No sheet state records a Bardic Inspiration die granted to another creature, so no save can hold one yet; it becomes a contributor the moment such state exists (#231 milestone 3).",
+   "owner": "#231 M3 (proposed), family: Roll alterations, bystanders and turn triggers"
   },
   "countercharm": {
    "source": "classes.md:876",
@@ -975,7 +994,7 @@
     }
    ],
    "finding": "A raging Berserker 6 makes an ordinary Wisdom save against an effect that would frighten it, though Mindless Rage gives it Immunity to Frightened while raging: neither the save nor the condition immunity reads the feature, so a failure can frighten it.",
-   "owner": "#231 M4, family: Character defenses and derived state; seam: saves / defense.condition_immune"
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: saves / defense.condition_immune"
   },
   "relentless_rage": {
    "source": "classes.md:315",
@@ -1110,7 +1129,7 @@
     }
    ],
    "finding": "A Bloodied Champion 18's turn begins without Heroic Rally's healing: begin_turn reads no character start-of-turn feature (#231 priority finding: Champion start-turn benefit).",
-   "owner": "#231 M1 priority, family: Roll alterations, bystanders and turn triggers; seam: adapter._resolve_edge"
+   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: adapter._resolve_edge"
   },
   "superior_defense": {
    "source": "classes.md:5173",
@@ -1131,7 +1150,7 @@
     }
    ],
    "finding": "A Monk 18's turn begins with no Superior Defense option offered (an unoffered optional activation, not a wrong result).",
-   "owner": "#231 M4, family: Roll alterations, bystanders and turn triggers; seam: begin_turn"
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: begin_turn"
   },
   "night_spirit": {
    "source": "feats.md:173",
@@ -1169,7 +1188,7 @@
     }
    ],
    "finding": "Shadowy Form's Resistance is never applied in Dim Light or Darkness, though the route carries the target's light (#231 priority finding 2).",
-   "owner": "#231 M1 priority, family: Conditional resistance; seam: damage.preflight"
+   "owner": "#231 M1 (priority finding), family: Conditional resistance; seam: damage.preflight"
   },
   "dragonborn_resistance": {
    "source": "character-origins.md:156",
@@ -1193,7 +1212,7 @@
     }
    ],
    "finding": "A Dragonborn takes full damage of every type; neither the ancestry's Resistance nor its missing ancestry choice is read.",
-   "owner": "#231 M2, family: Character defenses and derived state; seam: damage.preflight"
+   "owner": "#231 M2 (proposed), family: Character defenses and derived state; seam: damage.preflight"
   },
   "tiefling_resistance": {
    "source": "character-origins.md:367",
@@ -1217,7 +1236,7 @@
     }
    ],
    "finding": "A Tiefling takes full damage of its legacy's type (Poison, Necrotic or Fire); the legacy Resistance is not read.",
-   "owner": "#231 M2, family: Character defenses and derived state; seam: damage.preflight"
+   "owner": "#231 M2 (proposed), family: Character defenses and derived state; seam: damage.preflight"
   },
   "stones_endurance": {
    "source": "character-origins.md:271",
@@ -1241,7 +1260,7 @@
     }
    ],
    "finding": "A Goliath hit by a creature is never offered Stone's Endurance (use versus decline, #231 priority finding).",
-   "owner": "#231 M1 priority, family: Damage, falls and zero-HP triggers; seam: creature damage decision path"
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: creature damage decision path"
   },
   "relentless_endurance": {
    "source": "character-origins.md:323",
@@ -1279,7 +1298,7 @@
     }
    ],
    "finding": "An Orc dropped to 0 Hit Points falls Unconscious and dying without Relentless Endurance being offered (use versus decline, #231 priority finding).",
-   "owner": "#231 M1 priority, family: Damage, falls and zero-HP triggers; seam: zero-HP decision path"
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: zero-HP decision path"
   },
   "natures_ward": {
    "source": "classes.md:4469",
@@ -1303,7 +1322,7 @@
     }
    ],
    "finding": "A Circle of the Land Druid 10 takes full damage of its land's type; neither the Resistance nor the land choice it needs is read.",
-   "owner": "#231 M4, family: Character defenses and derived state; seam: damage.preflight"
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
   },
   "elemental_affinity": {
    "source": "classes.md:8611",
@@ -1327,7 +1346,7 @@
     }
    ],
    "finding": "A Draconic Sorcerer 6 takes full damage of its affinity type.",
-   "owner": "#231 M4, family: Character defenses and derived state; seam: damage.preflight"
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
   },
   "fiendish_resilience": {
    "source": "classes.md:9725",
@@ -1351,7 +1370,7 @@
     }
    ],
    "finding": "A Fiend Warlock 10 takes full damage of its chosen type; the choice is not recorded or asked for.",
-   "owner": "#231 M4, family: Character defenses and derived state; seam: damage.preflight"
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
   },
   "superior_hunters_defense": {
    "source": "classes.md:6764",
@@ -1401,7 +1420,7 @@
     }
    ],
    "finding": "Masked on creature attacks by the earlier Defensive Tactics refusal; on damage that is not an attack (the shared damage seam every save effect uses) the reaction is never offered.",
-   "owner": "#231 M1 priority, family: Character defenses and derived state; seam: damage decision path"
+   "owner": "#231 M1 (priority finding), family: Character defenses and derived state; seam: damage decision path"
   },
   "deflect_attacks": {
    "source": "classes.md:5105",
@@ -1508,13 +1527,14 @@
     }
    ],
    "finding": "A Fiend Warlock 3 who drops an enemy to 0 Hit Points gains no Temporary Hit Points: zero-HP outcomes read no kill benefit of the attacker or of a bystander within 10 feet (#231 priority finding: source-eligible kill benefits).",
-   "owner": "#231 M1 priority, family: Damage, falls and zero-HP triggers; seam: zero-HP kill benefits"
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: zero-HP kill benefits"
   },
   "gift_of_the_protectors": {
    "source": "classes.md:9050",
    "quote": "the creature magically drops to 1 Hit Point instead",
    "path": "zero-HP (bystander)",
-   "not_probed": "An Eldritch Invocation (Pact of the Tome) is not recorded on the sheet the save and damage paths read, so no subject can hold it yet; a recorded invocation must be added to this comparison when it exists."
+   "not_probed": "An Eldritch Invocation (Pact of the Tome) is not recorded on the sheet the save and damage paths read, so no subject can hold it yet; a recorded invocation must be added to this comparison when it exists.",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers"
   },
   "magic_items": {
    "source": "magic-items.md",
@@ -1579,7 +1599,7 @@
     }
    ],
    "finding": "Saves and death saves refuse any equipped or attuned magic item, but character damage has no such guard: a wearer of a Ring or Armor of Resistance takes full damage of its type.",
-   "owner": "#231 M4, family: Character defenses and derived state; seam: damage.preflight"
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
   },
   "undead_fortitude": {
    "source": "monsters-A-Z.md:19481",
@@ -1826,7 +1846,8 @@
      "saver": {
       "creature": "monsters.troll.troll",
       "hp": 84,
-      "down": true
+      "down": true,
+      "treatment": "character"
      },
      "holder": {
       "cls": "classes.paladin",
@@ -1841,7 +1862,7 @@
    ],
    "note": "All four Regeneration traits are typed on the selected C21: Oni :12637 and Shield Guardian :15131 (10 Hit Points, \"if it has at least 1 Hit Point\"), and Troll :17248 (15) and Troll Limb :17329 (5), with Acid/Fire suppression and deferred death. A Troll dropped to 0 falls Unconscious, not dead. A slashing hit on a Troll at 84 rolls, so the earlier any-amount refusal is gone. Fire marks its next turn suppressed. At its turn start a downed Troll regains and wakes; suppressed, it dies; the Limb regains 5. The Oni and the Shield Guardian regain 10. An Oni held at 0 under character treatment correctly does not regenerate (below its \"at least 1 Hit Point\"); it makes its death save. A downed Troll brings no death save, so an ally's named aura asks nothing.",
    "finding": "Audit gap, not a wrong result: when a creature's turn start both reads its Regeneration and rolls a death save (an Oni held at 0 under character treatment), the record carries only the death save's provenance. The Regeneration result (below_minimum) and the Recharge list computed before it are not recorded, so the turn start is not reconstructable from the record alone.",
-   "owner": "#231 M1 priority, family: Damage, falls and zero-HP triggers; seam: adapter._resolve_edge death-save branch"
+   "owner": "#231 M1 (new finding beside the Troll priority finding; proposed), family: Damage, falls and zero-HP triggers; seam: adapter._resolve_edge death-save branch"
   },
   "misty_escape": {
    "source": "monsters-A-Z.md:17693",
@@ -1861,7 +1882,7 @@
      }
     }
    ],
-   "owner": "#231 M4, family: Damage, falls and zero-HP triggers"
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers"
   },
   "multiple_heads": {
    "source": "monsters-A-Z.md:9763",
@@ -1895,7 +1916,7 @@
     }
    ],
    "finding": "A Hydra taking 25+ damage loses no head (its head count, its Bite count and its death when all heads die are untracked): damage neither applies nor refuses Multiple Heads.",
-   "owner": "#231 M4, family: Damage, falls and zero-HP triggers; seam: creature damage"
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage"
   },
   "death_burst": {
    "source": "monsters-A-Z.md:10982",
@@ -1930,7 +1951,7 @@
     }
    ],
    "finding": "A Mephit's Death Burst and the Balor's Death Throes are typed (clause_trigger + creature_save_effect) but killing the creature resolves no burst: the bystanders' saves and damage at its death are silently skipped.",
-   "owner": "#231 M4, family: Damage, falls and zero-HP triggers; seam: creature zero-HP triggers"
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature zero-HP triggers"
   },
   "absorption": {
    "source": "monsters-A-Z.md:6285",
@@ -1978,7 +1999,7 @@
     }
    ],
    "finding": "Partly executed: the selected C21 types each Absorption as an Immunity, so the golem takes no damage (outcome \"absorbed\"), but it does not regain the Hit Points the source gives it (a damaged Flesh Golem hit by 6 Lightning stays at 50, not 56).",
-   "owner": "#231 M4, family: Damage, falls and zero-HP triggers; seam: creature damage responses; trait typing"
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage responses; trait typing"
   },
   "magic_resistance": {
    "source": "monsters-A-Z.md:924",
@@ -2003,7 +2024,7 @@
     }
    ],
    "finding": "Over-refusal: a Magic Resistance creature refuses every save, including against nonmagical effects (its typed circumstance, spells and magical effects, is not evaluable), so it cannot save against a Topple or a creature's breath.",
-   "owner": "#231 M4, family: Roll alterations, bystanders and turn triggers; seam: saves._creature_trait"
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: saves._creature_trait"
   },
   "greater_magic_resistance": {
    "source": "monsters-A-Z.md:13797",
@@ -2025,7 +2046,7 @@
     }
    ],
    "finding": "The Rakshasa's Greater Magic Resistance is prose in C21, so its saves neither apply nor refuse it (Magic Resistance, typed, refuses). Silent is right against a nonmagical effect; against a magical one it is an omission.",
-   "owner": "#231 M4, family: Roll alterations, bystanders and turn triggers; seam: creature trait typing"
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: creature trait typing"
   },
   "legendary_resistance": {
    "source": "monsters-A-Z.md:75",
@@ -2068,7 +2089,7 @@
     }
    ],
    "finding": "A Hobgoblin Captain saves without Aura of Authority's Advantage (prose in C21), and its allies' saves never discover it: bystander discovery covers only character-held auras (bystanders.AURAS).",
-   "owner": "#231 M4, family: Roll alterations, bystanders and turn triggers; seam: creature saves / bystander discovery"
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: creature saves / bystander discovery"
   },
   "creature_evasion": {
    "source": "monsters-A-Z.md:543",
@@ -2101,7 +2122,7 @@
     }
    ],
    "finding": "An Assassin that succeeds on a Dexterity save against a half-damage effect (a Black Dragon Wyrmling's Acid Breath) takes half damage, though its Evasion is typed (creature_save_damage_override) to take none: the save effect's damage neither applies nor refuses it.",
-   "owner": "#231 M4, family: Damage, falls and zero-HP triggers; seam: creature_effects save damage"
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature_effects save damage"
   },
   "bloodied_frenzy": {
    "source": "monsters-A-Z.md:1489",
@@ -2172,7 +2193,7 @@
     }
    ],
    "finding": "A character starting its turn beside a Ghast (Stench), Hezrou, Pit Fiend (Fear Aura), Gibbering Mouther, Sea Hag or Aboleth (Mucus Cloud) is never asked for the start-of-turn save: begin_turn has no discovery of another creature's start-turn aura, though these entries are typed.",
-   "owner": "#231 M4, family: Roll alterations, bystanders and turn triggers; seam: begin_turn bystander discovery; #211 spatial facts"
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: begin_turn bystander discovery; #211 spatial facts"
   },
   "creature_start_turn_triggers": {
    "source": "monsters-A-Z.md:1163",
@@ -2195,7 +2216,7 @@
     }
    ],
    "finding": "A Bloodied Clay or Flesh Golem starts its turn with no Berserk d6, and a grappling or grappled Barbed Devil deals no Barbed Hide damage: begin_turn reads neither (prose in C21).",
-   "owner": "#231 M4, family: Roll alterations, bystanders and turn triggers; seam: begin_turn"
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: begin_turn"
   },
   "damage_side_effects": {
    "source": "monsters-A-Z.md:15129",
@@ -2220,13 +2241,14 @@
     }
    ],
    "finding": "Damage-triggered consequences in prose (Shield Guardian's Bound transfer to the amulet's wearer, Water Elemental's Freeze, Flesh Golem's Aversion to Fire, the oozes' Corrosive Form on the attacker, the Nightmare's Confer Fire Resistance on a rider) are not applied or refused by creature damage. Only the Shield Guardian is probed; the others share the shape (limit).",
-   "owner": "#231 M4, family: Damage, falls and zero-HP triggers; seam: creature damage"
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage"
   },
   "engulf_save": {
    "source": "monsters-A-Z.md:6665",
    "quote": "has Disadvantage on the saving throw",
    "path": "save (target)",
-   "not_probed": "The Gelatinous Cube's Engulf, which this trait modifies, is a movement-triggered effect with no operation in this batch; its save is unreachable here."
+   "not_probed": "The Gelatinous Cube's Engulf, which this trait modifies, is a movement-triggered effect with no operation in this batch; its save is unreachable here.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers"
   }
  },
  "hits": {

@@ -109,19 +109,24 @@ member is therefore visible.
 
 ## What was measured
 
-* Branch: `crd-15d/creature-uses-and-saves`, `HEAD` `8e49df81`.
+* Branch: `crd-15d/creature-uses-and-saves`, on `a6e4d3b7`.
 * Selected binding: C21 (schema 33, release `5.2.1-corpus.8781d4e0-a3b`),
   projection `cb7617d4-474c-57bb-8582-445d6d544202`, read through
   `selected_index()`. No C21 simulation or facts patch is used.
-* The working tree was shared. `saves.py`, `bystanders.py`, `adapter.py`,
-  `defense.py`, `checks.py` and `grants.py` matched `HEAD`. Three files the
-  probes reach carried peers' uncommitted C21 recording work:
-  * `damage.py`: `_regains_at_zero` certifies `begin_turn` instead of
-    `death_saving_throw`;
-  * `capability.py`: the certification sets;
+* **Uncommitted prerequisite.** When this comparison was committed, the C21
+  recording was still uncommitted peer work (afterworlds-7d):
+  * the untracked oracle
+    `src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c21.json`;
+  * changes to `oracle.py`, `oracles/README.md` and `capability.py` (the
+    certification sets);
+  * `damage.py`: `_regains_at_zero` certifies `begin_turn`;
   * `service.py`.
 
-  The turn-start Regeneration cases depend on the first two.
+  Without them `selected_index()` selects C20, and the Danger Sense,
+  Regeneration, gain-level and discovery expectations fail. The comparison
+  is valid only on a head that also carries the C21 recording.
+* The other probed files (`saves.py`, `bystanders.py`, `adapter.py`,
+  `defense.py`, `checks.py`, `grants.py`, `falls.py`) matched `HEAD`.
 * Run as focused diagnostics only (`scripts/run_focused_tests.py`). This is
   neither acceptance nor full-gate evidence.
 
@@ -145,8 +150,13 @@ member is therefore visible.
 
   With a Paladin 6 named in range, each refuses before any die. Named out of
   range, or held by a Paladin 5 (no aura yet), it rolls. A raging Barbarian 3
-  has no Relentless Rage, so it rolls. A downed Troll makes no death save, so
-  a named aura asks nothing.
+  has no Relentless Rage, so it rolls.
+
+  Under character treatment, a dying wolf's turn-start death save is asked.
+  A dying Troll's turn start is settled by its Regeneration instead: it makes
+  no death save, so a named aura asks nothing and no die is rolled. (Under
+  monster treatment a downed Troll is not dying at all, so it cannot test
+  this.)
 * **Danger Sense** executes on C21: a Barbarian 2's Dexterity save has
   Advantage.
 * **Regeneration** executes for all four creatures on C21:
@@ -166,6 +176,11 @@ member is therefore visible.
 These are source-to-code results from the comparison on C21. "Priority"
 marks a #231 starting finding still open on this path. The owner of each is
 the #231 family and milestone recorded in the catalogue.
+
+The milestone is the issue's own only for priority findings, which are M1.
+Every other milestone is proposed: M2, M3 or M4 by the level, creature or
+item scope the issue gives each milestone. Engineering triage may move
+them. The test fails if any finding or unprobed row lacks a `#231` owner.
 
 **Silent wrong answers (applicable, neither applied nor refused).**
 
@@ -198,20 +213,23 @@ the #231 family and milestone recorded in the catalogue.
 creature's turn start both reads its Regeneration and rolls a death save, the
 record carries only the death save's provenance. The case is an Oni held at 0
 under character treatment. Its Regeneration result (`below_minimum`) and the
-Recharge list computed first are not recorded. Family: Damage, falls and
-zero-HP triggers / M1 priority; seam: `adapter._resolve_edge`'s death-save
-branch.
+Recharge list computed first are not recorded. This is a new finding beside
+the Troll priority finding. Family: Damage, falls and zero-HP triggers /
+M1, proposed; seam: `adapter._resolve_edge`'s death-save branch.
 
 **Over-refusals (inapplicable, refused naming the contributor).**
 
 * `magic_resistance`: refuses every save of a Magic Resistance creature,
   including against nonmagical effects (Roll alterations, bystanders and turn
   triggers / M4).
-* `monk_evasion`: refuses Dexterity saves that have no half-damage clause.
-  Recorded in a note; the save seam cannot tell these saves apart.
+* `monk_evasion`: refuses Dexterity saves that have no half-damage clause;
+  the save seam is not told the effect's damage (Roll alterations, bystanders
+  and turn triggers / M4, proposed).
 
 **Protected (refused before any die, naming the contributor; open for final
-playability).**
+playability).** These are guarded refusals, not findings. This comparison
+assigns them no owner. They stay open through their inventory rows, which
+the final release check counts.
 
 * Aura of Protection, both on the holder's own saves and as an ally's aura on
   zero-HP saves. This is the #231 priority finding "external aura discovery
@@ -260,10 +278,10 @@ refusal masks the pair:
 * Grouped creature rows probe representatives. The other members share the
   shape, are listed, and for typed groups pass the parity check. Undead
   Fortitude and Regeneration probe every member.
-* Rows not probed:
-  * `bardic_inspiration`: no state records a granted die;
-  * `gift_of_the_protectors`: invocations are not recorded;
-  * `engulf_save`: no Engulf operation.
+* Rows not probed, each with a `#231` owner (milestone proposed):
+  * `bardic_inspiration` (M3): no state records a granted die;
+  * `gift_of_the_protectors` (M4): invocations are not recorded;
+  * `engulf_save` (M4): no Engulf operation.
 * Rows proven by other tests:
   * `staggering_blow`: the active-effect refusal;
   * `sunlight`: its own tests;
@@ -314,11 +332,12 @@ not re-compared here:
 * Check contributors are now gained by level (`test_save_contributor_discovery.py`,
   `test_a_check_contributor_is_held_from_its_gain_level`).
 * A fall's Relentless Rage save now checks auras from the map (40a0b5d2,
-  `bystanders.fall_auras`). Slow Fall and Ring of Feather Falling are
-  unchanged.
+  `bystanders.fall_auras`). Since `39fac22d`, `falls.py` has gained only
+  `relentless_asked`; nothing reads Slow Fall or Ring of Feather Falling.
 
-"None found" means a search of test names under `tests/` found no test for
-that finding. It is not a proof that none exists.
+The inventory statuses above were read from `inventory.json`, which is
+unchanged since `39fac22d`. "None found" means a search of test names under
+`tests/` found no test for that finding. It is not a proof that none exists.
 
 ## Maintenance
 
