@@ -1,7 +1,8 @@
 """Schema 32 families (CRD Issue 15d, raw candidate C20): Relentless Rage
 (``zero_hit_point_save_option``) and Persistent Rage
 (``feature_use_restoration``, ``effect_duration_replacement``,
-``effect_ends_early_replacement``).
+``effect_ends_early_replacement``); and Feral Instinct, which reuses the
+accepted ``advantage`` family.
 
 Covers the payload boundary, the intrinsic invariants, schema legality and the
 relational rules, on the payloads the candidate types and on wrong versions of
@@ -107,6 +108,15 @@ FEATURE_IDS = [
     "persistent-duration",
     "persistent-end",
 ]
+#: Feral Instinct (classes.md:300): "Your instincts are so honed that you have
+#: Advantage on Initiative rolls." The accepted ``advantage`` family, the same
+#: payload the recorded Invisible condition states; no schema-32 family.
+FERAL_INSTINCT: dict[str, Any] = {
+    "family": "advantage",
+    "roll": {"ability": None, "actor": "subject", "context": "initiative"},
+    "state": "advantage",
+}
+FERAL = "classes.barbarian.feral_instinct"
 ALL = [*FEATURE_FAMILIES, HIT_POINT_CEILING]
 IDS = [*FEATURE_IDS, "hit-point-ceiling"]
 FAMILIES = {p["family"] for p in ALL}
@@ -271,11 +281,24 @@ TYPED = (
         [INITIATIVE_REGAIN, PERSISTENT_DURATION, PERSISTENT_ENDS_EARLY],
     ),
     (HEALING, RecordKind.GENERAL_RULE, "receiving_healing", [HIT_POINT_CEILING]),
+    (FERAL, FEATURE, "feral_instinct", [FERAL_INSTINCT]),
 )
 
 
 def test_the_candidate_as_typed_is_relationally_clean() -> None:
     assert _findings(*TYPED) == []
+
+
+def test_feral_instinct_reuses_an_accepted_family_legal_at_31_and_32() -> None:
+    fact = fact_from_payload(FERAL_INSTINCT)
+    assert fact_invariant_violations(fact) == ()
+    assert fact_payload(fact) == FERAL_INSTINCT
+    assert post_schema_3_violations(fact, SCHEMA_31_VERSION) == []
+    assert post_schema_3_violations(fact, SCHEMA_32_VERSION) == []
+    # Initiative is always the subject's own roll.
+    roll = {**FERAL_INSTINCT["roll"], "actor": "against_subject"}
+    against = {**FERAL_INSTINCT, "roll": roll}
+    assert fact_invariant_violations(fact_from_payload(against))
 
 
 def test_the_ceiling_sits_only_on_a_general_rule_once() -> None:
