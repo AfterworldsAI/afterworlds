@@ -603,15 +603,16 @@ class D20RulesSystemAdapter:
             subject = _edge_subject(proposal, character, subjects or {})
             # The preflight view carries every condition earlier operations
             # could apply: an Unconscious subject may be dying by the time its
-            # turn begins, so its death save is checked now.
+            # turn begins, so its death save is checked now, unless its
+            # Regeneration settles 0 Hit Points instead (checked here).
             unconscious = any(
                 c.condition is ConditionKind.UNCONSCIOUS
                 for c in subject.stored.state.conditions or ()
             )
-            if proposal.operation == Operation.BEGIN_TURN.value and (
-                lifecycle.dying(subject) or unconscious
-            ):
-                lifecycle.prepare(subject)
+            if proposal.operation == Operation.BEGIN_TURN.value:
+                settled = damage.settles_at_turn_start(subject)
+                if (lifecycle.dying(subject) or unconscious) and not settled:
+                    lifecycle.prepare(subject)
             return
         if proposal.operation in _ENCOUNTER:
             self._prepare_encounter(proposal, character, subjects or {})
@@ -718,8 +719,9 @@ class D20RulesSystemAdapter:
                 }
         if proposal.operation == Operation.BEGIN_TURN.value:
             subject = _edge_subject(proposal, _character, subjects)
-            if lifecycle.dying(subject):
-                # A natural 20 ends Unconscious and leaves the subject Prone.
+            if lifecycle.dying(subject) or damage.may_wake_at_turn_start(subject):
+                # A natural 20, or Regeneration at 0, ends Unconscious and
+                # leaves the subject Prone.
                 return {attacks.subject_key(subject): frozenset({ConditionKind.PRONE})}
         return {}
 

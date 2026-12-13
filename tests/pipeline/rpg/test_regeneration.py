@@ -40,12 +40,13 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import ConditionVisibility
 from afterworlds.pipeline.rpg import damage, defense, lifecycle
+from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.spatial_turn import body_state
 from afterworlds.services.dnd5e_state.effects import apply_effects
 from afterworlds.services.dnd5e_state.turn import TurnCreature, with_effects
-from tests.pipeline.rpg.test_actor_turns import CHARACTER, _begin
-from tests.pipeline.rpg.test_weapon_attacks import _creature
+from tests.pipeline.rpg.test_actor_turns import CHARACTER, _begin, _edge
+from tests.pipeline.rpg.test_weapon_attacks import _attacker, _creature
 
 TROLL = "monsters.troll.troll"
 LIMB = "monsters.troll.troll_limb"
@@ -521,3 +522,35 @@ def test_the_begin_turn_edge_kills_a_suppressed_troll_at_0_without_a_save() -> N
     assert dice.calls == []
     assert _set(record.sheet_effects)["death_state"]["dead"] is True
     assert json.loads(record.modifiers_json)["regeneration"]["result"] == "died"
+
+
+def _subjects(creature: TurnCreature) -> dict[tuple[str, str], Any]:
+    return {("creature", str(creature.subject_id)): creature}
+
+
+@pytest.mark.parametrize("template", [TROLL, LIMB])
+def test_the_begin_turn_preflight_checks_no_death_save_for_a_troll_at_0(
+    template: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its turn regenerates or kills it and never makes a death save, so the
+    preflight checks the regain at 0, not a death save."""
+
+    def never(_subject: Any) -> Any:
+        raise AssertionError("a Troll's turn makes no death save")
+
+    monkeypatch.setattr(lifecycle, "prepare", never)
+    troll = _down(template, treatment=CHARACTER)
+    D20RulesSystemAdapter().require_supported(
+        _edge(troll), _attacker(), _subjects(troll)
+    )
+
+
+def test_prone_is_a_possible_condition_of_a_troll_waking_at_its_turn() -> None:
+    troll, adapter = _down(TROLL), D20RulesSystemAdapter()
+    assert adapter.possible_conditions(_edge(troll), _attacker(), _subjects(troll)) == {
+        ("creature", str(troll.subject_id)): frozenset({ConditionKind.PRONE})
+    }
+    awake = _at(TROLL, 40)
+    assert (
+        adapter.possible_conditions(_edge(awake), _attacker(), _subjects(awake)) == {}
+    )
