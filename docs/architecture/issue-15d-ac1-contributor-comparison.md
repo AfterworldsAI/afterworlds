@@ -109,23 +109,23 @@ member is therefore visible.
 
 ## What was measured
 
-* Branch: `crd-15d/creature-uses-and-saves`, on `a6e4d3b7`.
+* Branch: `crd-15d/creature-uses-and-saves`, on `47436fba`, plus this
+  change's `adapter.py` fix.
 * Selected binding: C21 (schema 33, release `5.2.1-corpus.8781d4e0-a3b`),
   projection `cb7617d4-474c-57bb-8582-445d6d544202`, read through
   `selected_index()`. No C21 simulation or facts patch is used.
-* **Uncommitted prerequisite.** When this comparison was committed, the C21
-  recording was still uncommitted peer work (afterworlds-7d):
+* **Prerequisite not yet committed.** At this measurement the C21 recording
+  was still outside the branch's commits:
   * the untracked oracle
     `src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c21.json`;
   * changes to `oracle.py`, `oracles/README.md` and `capability.py` (the
     certification sets);
-  * `damage.py`: `_regains_at_zero` certifies `begin_turn`;
-  * `service.py`.
+  * `damage.py`: `_regains_at_zero` certifies `begin_turn`.
 
   Without them `selected_index()` selects C20, and the Danger Sense,
-  Regeneration, gain-level and discovery expectations fail. The comparison
-  is valid only on a head that also carries the C21 recording.
-* The other probed files (`saves.py`, `bystanders.py`, `adapter.py`,
+  Regeneration, gain-level and discovery expectations fail. Once the
+  recording is committed this paragraph no longer applies.
+* The other probed files (`saves.py`, `bystanders.py`, `service.py`,
   `defense.py`, `checks.py`, `grants.py`, `falls.py`) matched `HEAD`.
 * Run as focused diagnostics only (`scripts/run_focused_tests.py`). This is
   neither acceptance nor full-gate evidence.
@@ -167,8 +167,10 @@ member is therefore visible.
   * Fire marks the Troll's next turn suppressed.
   * At turn start, a downed Troll regains 15 and wakes. Suppressed, it dies.
     The Troll Limb regains 5. The Oni and the Shield Guardian regain 10.
-  * An Oni held at 0 under character treatment does not regenerate ("if it
-    has at least 1 Hit Point") and makes its death save.
+  * An Oni or Shield Guardian held at 0 under character treatment does not
+    regenerate ("if it has at least 1 Hit Point") and makes its death save.
+    The record keeps both the Regeneration read (`below_minimum`) and the
+    save, and any Recharge d6 rolled first (see "Turn-start record").
 * **Undead Fortitude** executes for both the Zombie and the Ogre Zombie.
 
 ## Findings
@@ -209,13 +211,23 @@ them. The test fails if any finding or unprobed row lacks a `#231` owner.
 | `creature_start_turn_triggers` | Berserk and Barbed Hide are prose and not read at turn start | Roll alterations, bystanders and turn triggers / M4 |
 | `greater_magic_resistance` | Prose. Silent, which matters only against a magical effect | Roll alterations, bystanders and turn triggers / M4 |
 
-**Audit gap (correct result, incomplete record).** `regeneration`: when a
-creature's turn start both reads its Regeneration and rolls a death save, the
-record carries only the death save's provenance. The case is an Oni held at 0
-under character treatment. Its Regeneration result (`below_minimum`) and the
-Recharge list computed first are not recorded. This is a new finding beside
-the Troll priority finding. Family: Damage, falls and zero-HP triggers /
-M1, proposed; seam: `adapter._resolve_edge`'s death-save branch.
+**Turn-start record (audit gap found and fixed).** The comparison found that
+a creature's turn start which reads its Regeneration and then rolls a death
+save kept only the death save's provenance. The case was an Oni or Shield
+Guardian held at 0 under character treatment, and the Regeneration result
+(`below_minimum`) was lost.
+
+`adapter._resolve_edge` now merges the Regeneration record into the
+death-save provenance. A Recharge d6 rolled first was already kept there
+(fa22acff, proven in `test_creature_effects.py`). The earlier report that
+Recharge was also lost was wrong: the Oni has no spent Recharge entry, so
+its list was empty. No die changes: only the save's d20 is rolled, with the
+same result. Proof:
+
+* `test_a_turn_start_death_save_keeps_its_regeneration_record` (Oni and
+  Shield Guardian);
+* the `regeneration` cases, which must show both `below_minimum` and
+  `death_saving_throw`.
 
 **Over-refusals (inapplicable, refused naming the contributor).**
 
@@ -260,7 +272,8 @@ refusal masks the pair:
 * Danger Sense.
 * Bloodied Frenzy.
 * Undead Fortitude (both Zombies).
-* Regeneration (all four creatures).
+* Regeneration (all four creatures), recorded beside a death save that
+  follows it.
 * Relentless Rage (its published proofs, listed in the row).
 
 ## Limits

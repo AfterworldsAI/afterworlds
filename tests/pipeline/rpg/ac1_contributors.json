@@ -1828,16 +1828,34 @@
      "shows": "\"regained\": 10"
     },
     {
-     "role": "inapplicable",
+     "role": "applicable",
      "kind": "begin_turn",
-     "expect": "silent",
+     "expect": "executed",
      "subject": {
       "creature": "monsters.oni.oni",
       "hp": 119,
       "down": true,
       "treatment": "character"
      },
-     "shows": "\"operation\": \"death_saving_throw\""
+     "shows": [
+      "\"result\": \"below_minimum\"",
+      "\"operation\": \"death_saving_throw\""
+     ]
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.shield_guardian.shield_guardian",
+      "hp": 142,
+      "down": true,
+      "treatment": "character"
+     },
+     "shows": [
+      "\"result\": \"below_minimum\"",
+      "\"operation\": \"death_saving_throw\""
+     ]
     },
     {
      "role": "inapplicable",
@@ -1858,11 +1876,11 @@
     }
    ],
    "evidence": [
-    "tests/pipeline/rpg/test_regeneration.py"
+    "tests/pipeline/rpg/test_regeneration.py",
+    "tests/pipeline/rpg/test_creature_effects.py"
    ],
-   "note": "All four Regeneration traits are typed on the selected C21: Oni :12637 and Shield Guardian :15131 (10 Hit Points, \"if it has at least 1 Hit Point\"), and Troll :17248 (15) and Troll Limb :17329 (5), with Acid/Fire suppression and deferred death. A Troll dropped to 0 falls Unconscious, not dead. A slashing hit on a Troll at 84 rolls, so the earlier any-amount refusal is gone. Fire marks its next turn suppressed. At its turn start a downed Troll regains and wakes; suppressed, it dies; the Limb regains 5. The Oni and the Shield Guardian regain 10. An Oni held at 0 under character treatment correctly does not regenerate (below its \"at least 1 Hit Point\"); it makes its death save. A downed Troll brings no death save, so an ally's named aura asks nothing.",
-   "finding": "Audit gap, not a wrong result: when a creature's turn start both reads its Regeneration and rolls a death save (an Oni held at 0 under character treatment), the record carries only the death save's provenance. The Regeneration result (below_minimum) and the Recharge list computed before it are not recorded, so the turn start is not reconstructable from the record alone.",
-   "owner": "#231 M1 (new finding beside the Troll priority finding; proposed), family: Damage, falls and zero-HP triggers; seam: adapter._resolve_edge death-save branch"
+   "note": "All four Regeneration traits are typed on the selected C21: Oni :12637 and Shield Guardian :15131 (10 Hit Points, \"if it has at least 1 Hit Point\"), and Troll :17248 (15) and Troll Limb :17329 (5), with Acid/Fire suppression and deferred death. A Troll dropped to 0 falls Unconscious, not dead. A slashing hit on a Troll at 84 rolls, so the earlier any-amount refusal is gone. Fire marks its next turn suppressed. At its turn start a downed Troll regains and wakes; suppressed, it dies; the Limb regains 5. The Oni and the Shield Guardian regain 10. An Oni or Shield Guardian held at 0 under character treatment correctly does not regenerate (below its \"at least 1 Hit Point\") and makes its death save. The turn-start record keeps the Regeneration read (below_minimum) beside the save (adapter._resolve_edge; tests/pipeline/rpg/test_ac1_contributor_comparison.py::test_a_turn_start_death_save_keeps_its_regeneration_record). Any Recharge d6 rolled first is kept beside the save too (fa22acff; test_creature_effects.py). Only the save's d20 is rolled. A downed Troll brings no death save, so an ally's named aura asks nothing.",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers"
   },
   "misty_escape": {
    "source": "monsters-A-Z.md:17693",

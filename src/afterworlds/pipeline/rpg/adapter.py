@@ -1447,10 +1447,16 @@ class D20RulesSystemAdapter:
             if saved.chosen == 1:
                 outcome = "critical_failure"
             provenance = saved.provenance_json()
-            if recharges:
-                # The recharge d6 rolled before the death save is kept too.
+            # What the turn start did before the death save is kept too: the
+            # recharge d6 and the Regeneration read (an Oni held at 0 under
+            # character treatment doesn't regenerate, then saves).
+            before: dict[str, object] = {
+                **({"recharge": recharges} if recharges else {}),
+                **({"regeneration": regeneration} if regeneration else {}),
+            }
+            if before:
                 provenance = json.dumps(
-                    {**json.loads(provenance), "recharge": recharges}, sort_keys=True
+                    {**json.loads(provenance), **before}, sort_keys=True
                 )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,

@@ -550,9 +550,12 @@ def compare(row_id: str) -> list[str]:
                 f"{where}: masked by something other than "
                 f"{case['masked_by']}: {detail[:240]}"
             )
-        elif case.get("shows") and case["shows"] not in detail:
+        else:
             # The outcome class is right but not the reviewed result.
-            out.append(f"{where}: does not show {case['shows']!r}: {detail[:240]}")
+            shows = case.get("shows") or []
+            for text in [shows] if isinstance(shows, str) else shows:
+                if text not in detail:
+                    out.append(f"{where}: does not show {text!r}: {detail[:240]}")
     return out
 
 
@@ -633,3 +636,33 @@ def test_bypassing_zero_hp_save_discovery_is_reported(
     monkeypatch.setattr(bystanders, "zero_hp_savers", lambda *_: [])
     assert _omitted(compare("aura_of_protection"), "aura_of_protection[3] applicable")
     assert _omitted(compare("undead_fortitude"), "undead_fortitude[4] applicable")
+
+
+@pytest.mark.parametrize(
+    "template", ["monsters.oni.oni", "monsters.shield_guardian.shield_guardian"]
+)
+def test_a_turn_start_death_save_keeps_its_regeneration_record(template: str) -> None:
+    """Held at 0 under character treatment, the creature doesn't regenerate
+    ("if it has at least 1 Hit Point") and makes its death save. The record
+    keeps both: the Regeneration read and the save, with only the save's d20
+    rolled (the same die, the same result)."""
+    creature = _creature(
+        {"creature": template, "hp": 100, "down": True, "treatment": "character"}
+    )
+    record = D20RulesSystemAdapter().resolve_roll(
+        _edge(creature),
+        _attacker(),
+        None,
+        _edge_dice([12], 6),
+        False,
+        {_key(creature): creature},
+    )
+    provenance = json.loads(record.modifiers_json)
+    assert provenance["operation"] == "death_saving_throw"
+    assert record.raw_rolls == (12,) and provenance["result"] == "success"
+    assert provenance["regeneration"] == {
+        "source": f"{template}/Regeneration",
+        "hit_points_before": 0,
+        "result": "below_minimum",
+    }
+    assert "recharge" not in provenance  # it has no spent Recharge entry
