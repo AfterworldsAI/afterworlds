@@ -33,7 +33,13 @@ from afterworlds.models.enums import DiceHandling
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
 from afterworlds.pipeline.rpg.capability import CERTIFIED_RELEASE
 from afterworlds.services.dnd5e_state import service
-from tests.ingestion.mechanical.sequence_stack import Stack, Story_, stack
+from tests.ingestion.mechanical.sequence_stack import (
+    NOW,
+    Stack,
+    Story_,
+    scripted_dice,
+    stack,
+)
 from tests.ingestion.mechanical.test_action_resolution_on_published_release import (
     begin,
     club_attack,
@@ -63,11 +69,31 @@ OGRE_ZOMBIE = "monsters.zombies.ogre_zombie"
 TROLL = "monsters.troll.troll"
 HELL_HOUND = "monsters.hell_hound.hell_hound"
 VAMPIRE = "monsters.vampires.vampire"
+#: Printed maxima where a test regains toward it (``monsters-A-Z.md``:17185).
+PRINTED_MAXIMUM = {TROLL: 94}
 
 
 def _creature(stack: Stack, creature: UUID) -> Any:
     with stack.factory() as s:
         return service.read_creature(s, creature)
+
+
+def _wounded(stack: Stack, creature: UUID, current: int) -> None:
+    """Its current Hit Points set below its maximum through the state
+    service, as a prior fight left it."""
+    with stack.factory() as s:
+        stored = service.read_creature(s, creature)
+        hp = stored.state.hit_points
+        service.update_creature(
+            s,
+            creature,
+            stored.state.model_copy(
+                update={"hit_points": hp.model_copy(update={"current": current})}
+            ),
+            expected_revision=stored.revision,
+            now=NOW,
+        )
+        s.commit()
 
 
 def _arrived(
@@ -78,12 +104,16 @@ def _arrived(
     *templates: str,
     encounter: bool = True,
 ) -> list[UUID]:
-    """Each *template* at 2 Hit Points, joining a tracked encounter after the
+    """Each *template* at 2 Hit Points (of its printed maximum, where
+    :data:`PRINTED_MAXIMUM` has it), joining a tracked encounter after the
     character (when *encounter*); the character's turn begins next."""
     foes = [
-        stack.creature(story, template=t, hp=2, name=f"Foe {i}")
+        stack.creature(story, template=t, hp=PRINTED_MAXIMUM.get(t, 2), name=f"Foe {i}")
         for i, t in enumerate(templates)
     ]
+    for foe, template in zip(foes, templates, strict=True):
+        if template in PRINTED_MAXIMUM:
+            _wounded(stack, foe, 2)
     if encounter:
         start(stack, gm, mp, story, [hero(story), *(ref(f) for f in foes)])
     for foe in foes:
@@ -244,46 +274,76 @@ def test_a_player_rolled_throw_rolls_the_zombies_save_on_the_backend_once(
 def test_a_melee_hit_declined_as_knockout_rolls_the_save_once(
     stack: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A Club hit pauses for the knockout decision; declined, the zombie is
-    reduced to 0 and saves (15) once: the resumed narration rolls nothing
-    more."""
+    """A Club hit (d20 15; 1d4 shows 4, Strength 8: 3 Bludgeoning) would drop
+    the 2-HP zombie, so it pauses for the knockout decision; declined, the
+    zombie is reduced to 0 and saves (15 against DC 8) once: the resumed
+    narration rolls nothing more."""
     story = stack.story(DiceHandling.AI_ROLLS)
     [zombie] = _arrived(stack, gm, monkeypatch, story, ZOMBIE)
-    rolled = _d20(monkeypatch, 15, 15)
+    # Every d20 15 and every other die 4 (with 2, Strength 8 leaves 1 damage).
+    rolled = scripted_dice(monkeypatch, lambda e: (15,) if "d20" in e else (4,))
     gm.append([begin(story), club_attack(stack, story, zombie)])
     assert stack.turn(story, "I club it.").disposition is PipelineDisposition.DELIVERED
     decide(stack, story, "no_knock_out")
     assert stack.resume(story).disposition is PipelineDisposition.DELIVERED
     assert rolled.count("1d20") == 2  # the attack and the one save
-    damage = _attack(stack, story)["damage"]
+    damage = _sequenced_attack(stack, story)["damage"]
+    assert (damage["taken"], damage["undead_fortitude"]["dc"]) == (3, 8)
     assert damage["undead_fortitude"]["result"] == "succeeded"
     assert damage["outcome"] == "undead_fortitude"
     assert stack.hp(zombie)[1] == 1 and not _dead(stack, zombie)
 
 
+def _sequenced_attack(stack: Stack, story: Story_) -> dict[str, Any]:
+    """The attack an action-resolution sequence resolved (paused for a
+    decision): its provenance, from the sequence's event rows."""
+    found = []
+    for event in stack.events(story):
+        for entry in json.loads(event.mechanical_provenance or "{}").get("records", []):
+            raw = entry["record"]["modifiers_json"]
+            provenance = json.loads(raw) if isinstance(raw, str) else raw
+            if isinstance(provenance, dict) and "damage" in provenance:
+                found.append(provenance)
+    assert found, "no sequenced attack"
+    return dict(found[-1])
+
+
+def _conditions(stack: Stack, creature: UUID) -> list[tuple[str, str | None]]:
+    """Its conditions on a fresh read, with each source component."""
+    return [
+        (c.condition.value, c.source.component_key if c.source else None)
+        for c in _creature(stack, creature).state.conditions or ()
+    ]
+
+
 def _unconscious(stack: Stack, creature: UUID) -> bool:
-    conditions = _creature(stack, creature).state.conditions or ()
-    return any(c.condition.value == "unconscious" for c in conditions)
+    return any(kind == "unconscious" for kind, _ in _conditions(stack, creature))
 
 
 def test_a_troll_at_0_lies_unconscious_and_regenerates_at_its_turn(
     stack: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Two Trolls at 2 Hit Points. The Dagger takes the first to 0: it is
-    Unconscious, not dead (Regeneration, ``monsters-A-Z.md``:17248: it dies
-    only if it starts its turn at 0 and doesn't regenerate). At each Troll's
-    turn it regains 15 for itself: the first stands at 15, its Unconscious
-    gone; the second, untouched, goes from 2 to 17."""
+    """Two Trolls at 2 of their 94 Hit Points. The Dagger takes the first to
+    0: it is Unconscious, not dead (Regeneration, ``monsters-A-Z.md``:17248:
+    it dies only if it starts its turn at 0 and doesn't regenerate). At each
+    Troll's own turn (real begin and end edges) it regains 15 for itself: the
+    first stands at 15, its fall's Unconscious ended and Prone
+    (``glossary.unconscious/remains_prone``); the second, untouched, goes from
+    2 to 17 and is not Prone. Every reading is a fresh read of the store."""
     story = stack.story(DiceHandling.AI_ROLLS)
     first, second = _arrived(stack, gm, monkeypatch, story, TROLL, TROLL)
+    hp = _creature(stack, first).state.hit_points
+    assert (hp.current, hp.maximum) == (2, 94)
     _d20(monkeypatch, 15)
     assert _throw(stack, gm, story, first).disposition is PipelineDisposition.DELIVERED
     assert _attack(stack, story)["damage"]["outcome"] == "unconscious_regenerating"
-    assert stack.hp(first)[1] == 0 and _unconscious(stack, first)
+    assert stack.hp(first)[1] == 0
+    assert _conditions(stack, first) == [("unconscious", "falling_unconscious")]
     assert not _dead(stack, first)
     to_the_character(stack, gm, story)  # each Troll's turn begins and ends
-    assert (stack.hp(first)[1], _unconscious(stack, first)) == (15, False)
-    assert (stack.hp(second)[1], _unconscious(stack, second)) == (17, False)
+    assert stack.hp(first)[1] == 15
+    assert _conditions(stack, first) == [("prone", "remains_prone")]
+    assert (stack.hp(second)[1], _conditions(stack, second)) == (17, [])
     assert not _dead(stack, first) and not _dead(stack, second)
 
 
@@ -293,14 +353,17 @@ def test_a_troll_dropped_by_fire_dies_when_its_turn_begins(
     """A Hell Hound's Bite (``monsters-A-Z.md``:9130: 1d8 + 3 Piercing plus
     1d6 Fire; dice 2 and 2) takes a 2-HP Troll to 0: Unconscious, and its
     Regeneration is suppressed (a fresh read shows the mark). When its turn
-    begins it doesn't regenerate, so it dies, with no save; the mark clears."""
+    begins it doesn't regenerate, so it dies, with no save, still lying
+    Unconscious (it never woke); the mark clears. Every reading is a fresh
+    read of the store."""
     story = stack.story(DiceHandling.AI_ROLLS)
     hound, troll = _arrived(stack, gm, monkeypatch, story, HELL_HOUND, TROLL)
     _d20(monkeypatch, 15)
-    opening = to_the_character(stack, gm, story, until=hound)
+    # The character's own turn begins and ends (it acts first), then the hound's.
+    opening = to_the_character(stack, gm, story, until=hound, active=False)
     gm.append([*opening, edge("begin_turn", ref(hound)), _bite(hound, troll)])
     delivered(stack, story)
-    damage = _attack(stack, story)["damage"]
+    [damage] = _attack(stack, story)["damage"]  # a creature attack: one per target
     assert damage["outcome"] == "unconscious_regenerating"
     state = _creature(stack, troll).state
     assert state.hit_points.current == 0 and state.regeneration_suppressed is True
@@ -310,6 +373,7 @@ def test_a_troll_dropped_by_fire_dies_when_its_turn_begins(
     delivered(stack, story)
     assert rolled == []  # no death save: the Troll's own rule decides
     assert _dead(stack, troll) and stack.hp(troll)[1] == 0
+    assert _conditions(stack, troll) == [("unconscious", "falling_unconscious")]
     assert _creature(stack, troll).state.regeneration_suppressed is False
 
 
