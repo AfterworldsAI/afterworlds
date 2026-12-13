@@ -1,46 +1,24 @@
-"""Move the C19-guarded Rage and rest rows onto the recorded C20 (CRD Issue 15d, #231).
+"""What moves the C19-guarded Rage and rest rows onto the recorded C20 (CRD
+Issue 15d, #231): the data and the planning, with no I/O beyond reading the
+C19 script and the linked test files. ``migrate.py`` runs it.
 
-Read ``README.md`` here before running it.
+It takes the 22 rows that ``../../recording-c19/inventory/dispositions.py``
+guarded. Each keeps ``guarded_refusal`` and the baseline's transition (no
+disposition changes). For each row it:
 
-The script takes the 22 rows that ``../../recording-c19/inventory/dispositions.py``
-guarded. For each one it keeps ``guarded_refusal`` and leaves the
-baseline's transition alone, because no disposition changes. It then does
-three things:
+- drops the three C19-only refusal tests (on C20 those features execute) and
+  the controls that read only a superseded release;
+- rewrites each note whose claim C20 changes, and adds the C20 evidence.
 
-- Removes the three C19-only refusal tests. On C20 those features execute.
-- Rewrites each note whose claim C20 changes, and adds the C20 evidence.
-- Binds each proof to the regenerated header and to the row's own digest.
-
-It also guards the rows in ``NEW``, which C20 newly types, moving them from
-the baseline's ``open`` with a recorded transition. Every other row's proof
-is left for the C16 rebind, which runs after this script.
-
-The script refuses in any of these cases:
-
-- the header is not the C20 release;
-- a reviewer gap in ``PENDING`` is unresolved;
-- a linked test comes from a file that still reads the in-memory C20
-  fixture or simulates Feral Instinct;
-- a moved row is not ``guarded_refusal`` both here and in the baseline, or a
-  new row is not ``open`` in the baseline;
-- any linked test fails to pass.
-
-Run it from the repository root, after ``scripts/srd_inventory.py generate``
-on the selected C20:
-
-    python review-15d-m1/recording-c20/inventory/dispositions.py [BASELINE_REF]
+The rows in ``NEW``, which C20 newly types, move from the baseline's
+``open`` with a recorded transition.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-
-sys.path[:0] = ["src", "."]
-
-from afterworlds.pipeline.rpg import srd_inventory as inv  # noqa: E402
 
 GUARDED = "guarded_refusal"
 BINDING = (
@@ -469,62 +447,3 @@ def plan(
         kept = set(tests) - C19_ONLY - SUPERSEDED_ONLY
         out[ident] = (note, sorted(kept | set(added)))
     return out
-
-
-def main(baseline_ref: str = "origin/main") -> None:
-    inventory = inv.load_inventory()
-    header = inventory["header"]
-    problems = release_problems(header)
-    if problems:
-        raise SystemExit(f"refused: {problems}")
-    if any(PENDING.values()):
-        raise SystemExit(f"refused: reviewer gaps open: {PENDING}")
-    c19_rows, c19_label = load_c19_rows()
-    label = release_label(header)
-    rows_plan = plan(c19_rows, c19_label, label)
-    new_plan = {i: (n.format(release=label), sorted(ts)) for i, (n, ts) in NEW.items()}
-    tests = sorted(
-        {t for _, ts in (*rows_plan.values(), *new_plan.values()) for t in ts}
-    )
-    fixtures = fixture_files(tests)
-    if fixtures:
-        raise SystemExit(f"refused: fixture evidence linked from {fixtures}")
-    baseline = {r["id"]: r for r in inv.load_baseline(baseline_ref)["rows"]}
-    rows = {r["id"]: r for r in inventory["rows"]}
-    for ident in rows_plan:
-        for where, row in (("baseline", baseline.get(ident)), ("here", rows[ident])):
-            if (row or {}).get("disposition") != GUARDED:
-                raise SystemExit(f"refused: {ident} is not {GUARDED} in the {where}")
-    for ident in new_plan:
-        if ident in c19_rows or baseline[ident]["disposition"] != "open":
-            raise SystemExit(f"refused: {ident} is not open in the baseline")
-        if rows[ident]["disposition"] not in ("open", GUARDED):
-            raise SystemExit(f"refused: {ident} is {rows[ident]['disposition']}")
-    evidence = inv.run_evidence(tests)
-    failed = {t: o.value for t, o in evidence.items() if o is not inv.Evidence.PASSED}
-    print("linked tests", len(tests), "not passed", failed)
-    if failed:
-        raise SystemExit("refused: a linked test did not pass")
-    for ident in new_plan:
-        rows[ident]["disposition"] = GUARDED
-        rows[ident]["transition"] = {
-            "from": "open",
-            "to": GUARDED,
-            "reason": NEW_REASON,
-        }
-    for ident, (note, linked) in sorted((rows_plan | new_plan).items()):
-        row = rows[ident]
-        row["note"] = note
-        row["proof"] = {
-            **{k: header[k] for k in BINDING},
-            "digest": row["digest"],
-            "tests": linked,
-        }
-        print("moved", ident, len(linked))
-    inv.INVENTORY_PATH.write_text(
-        inv.serialize_inventory(inventory), encoding="utf-8", newline="\n"
-    )
-
-
-if __name__ == "__main__":
-    main(*sys.argv[1:2])

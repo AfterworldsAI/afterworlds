@@ -8,23 +8,19 @@
 - Four row digests moved: `persistent_rage`, `relentless_rage`, `feral_instinct` and `play.damage_and_healing/receiving_healing`. The `rage/*` digests did not move, as predicted below.
 - No rows were added or removed.
 
-`dispositions.py` now links node IDs collected with `pytest --collect-only` on the selected C20. Each of the six 12 December gaps (listed below, kept as history) is closed by a linked ID, so `PENDING` is empty.
+`dispositions.py` links node IDs collected with `pytest --collect-only` on the selected C20. Each of the six 12 December gaps (listed below, kept as history) is closed by a linked ID, so `PENDING` is empty. No linked file reads the in-memory fixture any more.
 
-`dispositions.py` has **not run yet**. Two linked files still contain `c20_fixture` or `simulated_feral_instinct`, so its fixture check would refuse:
+**Later on 13 December: one entry point.** A fresh run of the linked proofs takes more than 45 minutes. So the dispositions move, every other rebind, the evidence, `inv.check` and the stale control now run together in `migrate.py`, and the evidence runs once. **It has not run yet:** 16 published cases are under repair.
 
-- `tests/pipeline/rpg/test_relentless_persistent_rage.py`, owned by the runtime peer and being migrated;
-- `tests/pipeline/orchestrator/test_relentless_fall_turn.py`, owned by the fall worker.
-
-The script runs, followed by the rebind and the check against `19483560`, once both files read the selected release.
-
-The C19 packet and inventory files are untouched, and so is the shared playability doc. Nothing here grants acceptance or publication.
+The C16 scripts, the C19 packet and inventory files, and the shared playability doc are untouched. Nothing here grants acceptance or publication.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `dispositions.py` | Takes the 22 rows the C19 script guarded and moves them onto the recorded C20, keeping them `guarded_refusal`. It also guards Feral Instinct (`NEW`), open → `guarded_refusal`. C20 types Feral Instinct and the runtime executes it; an override on the record is refused. |
-| `tests/test_dispositions.py` | Synthetic checks of the refusals and the planning step. Run it with `python scripts/run_focused_tests.py --check review-15d-m1/recording-c20/inventory/dispositions.py review-15d-m1/recording-c20/inventory/tests/test_dispositions.py`. |
+| `migrate.py` | **The entry point** (see "The command"). It regenerates, moves, rebinds and checks in memory, runs the real evidence once, and writes only what it checked. |
+| `dispositions.py` | Data and planning only. It takes the 22 rows the C19 script guarded and moves them onto the recorded C20, keeping them `guarded_refusal`. It also guards Feral Instinct (`NEW`), `open` → `guarded_refusal`: C20 types Feral Instinct, the runtime executes it, and an override on the record is refused. |
+| `tests/test_dispositions.py` | Synthetic tests of the plan and of every refusal in `migrate.py`, including that it writes nothing on refusal and writes exactly the text it checked. No linked test runs. Run with `venv/Scripts/python.exe scripts/run_focused_tests.py --check review-15d-m1/recording-c20/inventory/migrate.py --check review-15d-m1/recording-c20/inventory/dispositions.py review-15d-m1/recording-c20/inventory/tests/test_dispositions.py`. |
 
 ## Why the C16 rebind alone is wrong for C20
 
@@ -125,27 +121,46 @@ The changes in this repair:
 - **Deliberately left unlinked:**
   - the four prone-on-landing cases in `test_relentless_fall_turn.py`, because `glossary.falling/*` stays open;
   - `test_c20_types_what_the_superseded_c19_did_not`, an authority check, not play.
-- **`stale_control.py` (new).** It is the C16 control, except that it expects exactly one disposition change, Feral Instinct `open` → `guarded_refusal`. The C16 control's equal-count assertion would fail on that row.
+- **`stale_control.py` (new).** It is the C16 control, except that it expects exactly one disposition change, Feral Instinct `open` → `guarded_refusal`. The C16 control's equal-count assertion would fail on that row. *Later the same day it was removed; its check now runs inside `migrate.py`.*
 
-## Commands to run once the 16 published cases pass
+## The command (once the 16 published cases pass)
 
-Run these from the repository root with this worktree's interpreter (`venv/Scripts/python.exe`; the shared `python` imports another checkout). `19483560` is the #248 merge, `origin/main`. Its `inventory.json` is the committed C19-bound one, unchanged up to `HEAD`.
+Run from the repository root, using this worktree's interpreter, because the shared `python` imports another checkout:
 
-1. `venv/Scripts/python.exe review-15d-m1/recording-c20/inventory/dispositions.py 19483560`
-   - It refuses before writing unless the header is C20, `PENDING` is empty, no linked file has a fixture marker, the 22 rows are guarded in the baseline and here, Feral Instinct is open in the baseline, and all 210 linked tests pass.
-   - Expect `moved …` for 23 rows.
-   - It must run before the rebind, because the rebind requires every linked proof in the inventory to pass.
-2. `venv/Scripts/python.exe review-15d-m1/recording-c16/inventory/rebind.py`
-   - It rebinds the other proofs, whose digests did not move (for example the two order-bonus rows), to C20's projection.
-3. `venv/Scripts/python.exe scripts/srd_inventory.py check --baseline 19483560`
-   - Expect exit 0, with no `ERROR` or `INVALIDATED` lines.
-4. `venv/Scripts/python.exe review-15d-m1/recording-c20/inventory/stale_control.py 19483560`
-   - Expect `ok False` and `changed dispositions {'classes.barbarian.feral_instinct/feral_instinct': ('open', 'guarded_refusal')}`.
-5. `venv/Scripts/python.exe scripts/run_focused_tests.py --check tests/pipeline/rpg/test_srd_inventory.py tests/pipeline/rpg/test_srd_inventory.py review-15d-m1/recording-c20/inventory/tests/test_dispositions.py`
-   - `test_srd_inventory.py` already pins the C20 header and the guarded set including Feral Instinct, so it fails until step 1 has run.
-6. Commit together: `docs/architecture/issue-15d-srd-inventory/inventory.json` and `tests/pipeline/rpg/test_srd_inventory.py`.
+```text
+venv/Scripts/python.exe review-15d-m1/recording-c20/inventory/migrate.py 19483560
+```
 
-`inventory.json` was already regenerated on C20 (`scripts/srd_inventory.py generate`). If another selection change lands first, rerun `generate` before step 1. It keeps reviewed fields and only rewrites generated ones.
+`19483560` is the #248 merge, `origin/main`. Its `inventory.json` is the committed C19-bound one, unchanged up to `HEAD`, so it serves as both the baseline and the stale control.
+
+What the command does, in order (see the `migrate.py` docstring):
+
+1. **Regenerate** in memory from the file on disk.
+2. **Move** the 22 rows plus Feral Instinct, after every refusal in `dispositions.py`.
+3. **Rebind** every other proof whose digest is unchanged, using the C16 logic in memory.
+4. **Run the evidence once:** the real `inv.run_evidence` over the exact union of node IDs the result links (the 25 proven rows' tests). Any outcome other than passed refuses.
+5. **Check.** `inv.check` against `19483560` must be ok. The only disposition change must be Feral Instinct, and the guarded count must be +1. The stale control must fail: the `19483560` inventory checked against the C20 membership with the same evidence.
+6. **Write** the exact text it checked, and only if the file is unchanged since step 1.
+
+It writes nothing on any refusal. Expected output ends with:
+
+- `changed dispositions {'classes.barbarian.feral_instinct/feral_instinct': ('open', 'guarded_refusal')} guarded 24 -> 25`
+- `stale control ok False …`
+- `wrote … 5803 rows`
+
+Then:
+
+- `venv/Scripts/python.exe scripts/run_focused_tests.py --check tests/pipeline/rpg/test_srd_inventory.py tests/pipeline/rpg/test_srd_inventory.py`. It pins the C20 header and the guarded set, Feral Instinct included, so it fails until the command has written.
+- Commit `docs/architecture/issue-15d-srd-inventory/inventory.json` and `tests/pipeline/rpg/test_srd_inventory.py` together.
+- CI independently runs `scripts/srd_inventory.py check --baseline`.
+
+### Limitations
+
+- **One evidence run.** The 45-minute evidence run happens exactly once per invocation. Results are not kept between invocations, so a refused run costs a full rerun.
+- **Its own proof IDs.** The stale control reuses the C20 run's evidence. A `19483560` proof ID that the result no longer links (the three C19-only refusals, the superseded C18 rest-start control) counts as absent there. That can only add to the stale errors, and the control requires errors.
+- **Stricter than `check`.** The command would refuse a failed test linked from a pending (non-proven) row, which `inv.check` alone only reports. None exists today: only the 24 guarded rows carry proofs (25 after the move).
+- **What is guarded against concurrent edits.** Only `inventory.json` is guarded: it must be byte-identical to the start of the run. A peer editing test or source files during the 45 minutes is not detected. The evidence reflects the tree as each test file was run, and CI's independent `check` covers any later drift.
+- **Not covered here.** `mypy --strict` on these review scripts reports only that it cannot find `afterworlds` stubs from this path (environment); Black, Ruff and the focused tests pass.
 
 Any edit to the shared playability doc is coordinated separately.
 
