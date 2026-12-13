@@ -1,8 +1,8 @@
 """CRD Issue 15d (#231) — Rage and Primal Knowledge in an ordinary turn.
 
-Every Rage behaviour runs on the recorded, selected C19 successor
-(``real_index``, the certified projection). C19 leaves Rage's entry and
-duration components as C18 recorded them: C17's nine Rage and Primal
+Every Rage behaviour runs on the recorded, selected release
+(``selected_index``, the certified projection). C19 and C20 leave Rage's
+entry and duration components as C18 recorded them: C17's nine Rage and Primal
 Knowledge facts, checked equal to the approved candidate's
 (``review-15d-m1/candidate-c17/c17.json``, pinned by SHA-256), and the one
 ``EffectEntryRestrictionFact`` of the accepted C18 candidate
@@ -118,10 +118,10 @@ def _with_facts(
     facts: dict[tuple[str, str], tuple[MechanicalFact, ...]],
     base: AuthorityIndex | None = None,
 ) -> AuthorityIndex:
-    """*base* (the selected C19 by default) with each named component's facts
+    """*base* (the selected release by default) with each named component's facts
     *replaced* in memory: a variant to test a shape the package does not
     state."""
-    index = base or c19_index()
+    index = base or selected_index()
     records = dict(index.records)
     for (record_key, component), added in facts.items():
         record = records[record_key]
@@ -194,24 +194,41 @@ def c18_index() -> AuthorityIndex:
     return index
 
 
+#: The superseded C19 successor's projection and pinned committed file.
+C19_PROJECTION = "4b8a3123-4f46-55f8-9692-fa6e31a940ae"
+C19_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c19.json"
+C19_ORACLE_IDENTITY = "245a05a432918905a19c3e7a9a646c0591ba8679cefba83390d2f3e9425a0007"  # noqa: E501  # pragma: allowlist secret
+
+
+@lru_cache(maxsize=1)
 def c19_index() -> AuthorityIndex:
-    """The recorded, selected C19 (``real_index``): nothing injected. Its
-    projection is the certified one, never the superseded C18's."""
+    """The superseded C19, from its pinned committed file under the
+    projection it derives: nothing injected. The predecessor control."""
+    inputs = load_accepted_inputs(COMMITTED_ORACLE_DIR / C19_FILE)
+    assert oracle_identity(inputs.oracle) == C19_ORACLE_IDENTITY
+    index = index_for(inputs)
+    assert str(index.binding.mechanical_projection_uuid) == C19_PROJECTION
+    return index
+
+
+def selected_index() -> AuthorityIndex:
+    """The recorded, selected release (``real_index``): nothing injected.
+    Its projection is the certified one, never a superseded predecessor's."""
     index = real_index()
     projection = index.binding.mechanical_projection_uuid
     assert projection == CERTIFIED_RELEASE[2]
-    assert str(projection) != C18_PROJECTION
+    assert str(projection) not in {C18_PROJECTION, C19_PROJECTION}
     return index
 
 
 def reverted_to_c18(
     *keys: tuple[str, str], base: AuthorityIndex | None = None
 ) -> AuthorityIndex:
-    """In-memory variant: *base* (the selected C19 by default) with the
+    """In-memory variant: *base* (the selected release by default) with the
     components at *keys* as the superseded C18 recorded them (no override
     marked): a binding not typing their C19 facts, for a reader's own
     no-fact branch."""
-    index, before = base or c19_index(), c18_index()
+    index, before = base or selected_index(), c18_index()
     records = dict(index.records)
     for record_key, component in keys:
         old = before.component(record_key, component)
@@ -232,7 +249,7 @@ BENEFIT_COMPONENTS = ("rage_damage", "damage_resistance", "no_concentration_or_s
 
 @lru_cache(maxsize=1)
 def untyped_benefits() -> AuthorityIndex:
-    """In-memory variant: the selected C19 with Rage's three benefit
+    """In-memory variant: the selected release with Rage's three benefit
     components as the superseded C18 recorded them (typing none). Rage is a
     template, certified per subject, so the binding still certifies."""
     return reverted_to_c18(*((RAGE, c) for c in BENEFIT_COMPONENTS))
@@ -291,7 +308,7 @@ def _barbarian(
     conditions: tuple[ConditionInstance, ...] = (),
 ) -> TurnCharacter:
     """A Barbarian *level* (Strength 16), its Rages counter at *expended*."""
-    index = index or c19_index()
+    index = index or selected_index()
     base = legal_character(real_index(), "classes.barbarian", level)
     assert base.ability_scores is not None
     counters = tuple(
@@ -905,7 +922,7 @@ def test_entry_outside_heavy_armor_spends_a_use(items: tuple[Any, ...]) -> None:
 
 
 def test_entry_already_in_heavy_armor_is_refused_before_a_use_is_spent() -> None:
-    assert rage.terms(c19_index()).entry_refused_in is ArmorCategory.HEAVY
+    assert rage.terms(selected_index()).entry_refused_in is ArmorCategory.HEAVY
     for expended in (0, 3):  # the armor is refused before the counter is read
         refusal = _refused(
             RefusalKind.INVALID_SELECTION,
@@ -975,7 +992,7 @@ def test_the_pre_c18_binding_is_refused_entry_on_certification(
 
 
 def test_an_override_removing_the_restriction_is_refused_as_an_override() -> None:
-    """In-memory variant: the selected C19 with the restriction removed and
+    """In-memory variant: the selected release with the restriction removed and
     the Rage record marked as override-touched (as ``from_authority`` marks
     any applied override, suppression included). It is refused as an
     override before the no-fact branch, never read as pre-C18 or as no
@@ -1014,7 +1031,7 @@ def test_a_barbarian_1_enters_on_its_two_uses() -> None:
 
 
 def test_a_character_without_rage_or_its_counter_is_refused() -> None:
-    wizard = srd_character(index=c19_index())
+    wizard = srd_character(index=selected_index())
     _refused(RefusalKind.INVALID_SELECTION, wizard, _rage())
     countless = _with_state(_barbarian(), usage_counters=())
     _refused(RefusalKind.MISSING_STATE, countless, _rage())

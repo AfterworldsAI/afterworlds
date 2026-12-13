@@ -1,0 +1,58 @@
+{
+ "added": {
+  "classes.barbarian.feral_instinct/feral_instinct": [
+   "{\"family\": \"advantage\", \"roll\": {\"ability\": null, \"actor\": \"subject\", \"context\": \"initiative\"}, \"state\": \"advantage\"}"
+  ],
+  "classes.barbarian.persistent_rage/persistent_rage": [
+   "{\"family\": \"effect_duration_replacement\", \"lasts\": {\"amount\": 10, \"or_until\": null, \"unit\": \"minute\"}, \"of\": {\"component_key\": \"duration\", \"record_key\": \"classes.barbarian.rage\"}}",
+   "{\"family\": \"effect_ends_early_replacement\", \"of\": {\"component_key\": \"duration\", \"record_key\": \"classes.barbarian.rage\"}, \"when\": [{\"dons_armor\": null, \"has_condition\": \"unconscious\"}, {\"dons_armor\": \"heavy\", \"has_condition\": null}]}",
+   "{\"family\": \"feature_use_restoration\", \"not_again_until_finishing\": \"long_rest\", \"on\": \"rolling_initiative\", \"uses_of\": {\"component_key\": \"rage\", \"record_key\": \"classes.barbarian.rage\"}}"
+  ],
+  "classes.barbarian.relentless_rage/relentless_rage": [
+   "{\"dc\": 10, \"dc_increase_per_later_use\": 5, \"dc_resets_on_finishing\": [\"short_rest\", \"long_rest\"], \"family\": \"zero_hit_point_save_option\", \"hit_points_on_success\": {\"class_record_key\": \"classes.barbarian\", \"times\": 2}, \"save\": \"constitution\", \"while_active\": {\"component_key\": \"rage\", \"record_key\": \"classes.barbarian.rage\"}}"
+  ],
+  "play.damage_and_healing/receiving_healing": [
+   "{\"at_most\": \"hit_point_maximum\", \"family\": \"hit_point_ceiling\"}"
+  ]
+ },
+ "added_equal_the_reviewed_candidate": true,
+ "bindings": {
+  "c19": "4b8a3123-4f46-55f8-9692-fa6e31a940ae",
+  "c20": "70905440-dfe9-593e-a927-e3cef67b3df0"
+ },
+ "candidate_new_family_facts": 5,
+ "diagnostic_variant_components": [
+  "classes.barbarian.feral_instinct/feral_instinct",
+  "classes.barbarian.persistent_rage/persistent_rage",
+  "classes.barbarian.relentless_rage/relentless_rage",
+  "play.damage_and_healing/receiving_healing"
+ ],
+ "diagnostic_variant_equals_recorded": true,
+ "facts_on_the_records": {
+  "c19": 106,
+  "c20": 112
+ },
+ "new_family_facts_in_the_release": {
+  "c19": 0,
+  "c20": 5
+ },
+ "operations_reading_a_changed_component": [],
+ "readers": {
+  "pipeline/rpg/rage.py": [
+   "EffectDurationReplacementFact",
+   "EffectEndsEarlyReplacementFact",
+   "FeatureUseRestorationFact",
+   "HitPointCeilingFact",
+   "ZeroHitPointSaveOptionFact"
+  ]
+ },
+ "records": [
+  "classes.barbarian",
+  "classes.barbarian.feral_instinct",
+  "classes.barbarian.persistent_rage",
+  "classes.barbarian.rage",
+  "classes.barbarian.relentless_rage",
+  "play.damage_and_healing"
+ ],
+ "removed": {}
+}
