@@ -462,18 +462,52 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
         }
         <= set(readings),
     )
+    troll_zero = readings["troll_at_zero_hit_points_before_its_turn"]
     ok(
-        "the_troll_at_zero_question_is_open_and_typed_nowhere",
-        readings["troll_at_zero_hit_points_before_its_turn"].startswith("OPEN")
-        and all(
-            k in readings["troll_at_zero_hit_points_before_its_turn"]
-            for k in ("(a)", "(b)", "(c)")
-        )
+        "the_troll_at_zero_reading_is_codex_s_and_types_no_condition",
+        troll_zero.startswith("RESOLVED by Codex")
+        and all(k in troll_zero for k in (":1209", ":1227", "falling_unconscious"))
+        and "Death Saving Throw" in readings["regeneration_death_override"]
         and not any(
             k in json.dumps(f["fact"])
             for f in facts
             for k in ("unconscious", "incapacitated", "condition")
         ),
+    )
+    pg = (SRC / "playing-the-game.md").read_text(encoding="utf-8").splitlines()
+    ok(
+        "the_general_zero_hit_point_rules_it_relies_on_are_printed_and_recorded",
+        pg[1208].startswith("When a creature drops to 0 Hit Points, it either dies")
+        and pg[1214].startswith("_Monster Death._ A monster dies the instant")
+        and pg[1226].startswith("If you reach 0 Hit Points and don't die instantly, ")
+        and "you have the Unconscious condition" in pg[1226]
+        and comps[("play.damage_and_healing", "falling_unconscious")]["facts"]
+        == [
+            {
+                "condition": "unconscious",
+                "effect": "applies",
+                "family": "condition_effect",
+            },
+            {
+                "exception_scope": None,
+                "family": "zero_hit_point_outcome",
+                "gamemaster_exception": None,
+                "outcome": "unconscious_and_dying",
+                "subject": "character",
+                "trigger": None,
+                "until": "regains_hit_points",
+            },
+        ]
+        and {
+            "exception_scope": "individual_monster",
+            "family": "zero_hit_point_outcome",
+            "gamemaster_exception": "treat_as_character",
+            "outcome": "dies",
+            "subject": "monster",
+            "trigger": None,
+            "until": None,
+        }
+        in comps[("play.damage_and_healing", "monster_death")]["facts"],
     )
     named = {
         (g.get("file"), tuple(g.get("lines", [])))
@@ -701,8 +735,10 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
         (f,) = [f for f in c["facts"] if f["record_key"] == TROLL[0]]
         f["fact"]["at_zero"] = "unconscious"
 
-    def close_troll_question(c: dict[str, Any]) -> None:
-        c["readings_to_check"]["troll_at_zero_hit_points_before_its_turn"] = "(b)"
+    def reopen_troll_question(c: dict[str, Any]) -> None:
+        c["readings_to_check"][
+            "troll_at_zero_hit_points_before_its_turn"
+        ] = "OPEN: (a) no condition; (b) Unconscious; (c) refuse its actions"
 
     def drop_misty_escape(c: dict[str, Any]) -> None:
         c["not_in_this_candidate"] = [
@@ -782,7 +818,7 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
         ("dropped_limb", drop_limb),
         ("troll_listed_as_moved", troll_moved_too),
         ("troll_state_typed", type_troll_state),
-        ("troll_question_closed", close_troll_question),
+        ("troll_question_reopened", reopen_troll_question),
         ("dropped_misty_escape_row", drop_misty_escape),
         ("schema_left_at_32", stay_at_32),
     ]
@@ -800,7 +836,9 @@ def main() -> None:
     try:
         results = run(cand, args.dry_run)
     except Refused as failed:
-        out.write_text(json.dumps({"FAILED": str(failed)}, indent=1) + "\n", "utf-8")
+        out.write_text(
+            json.dumps({"FAILED": str(failed)}, indent=1) + "\n", "utf-8", newline="\n"
+        )
         raise SystemExit(f"FAILED: {failed}") from None
     refused: dict[str, str] = {}
     for name, mutate in mutations():
@@ -813,7 +851,10 @@ def main() -> None:
         else:
             raise SystemExit(f"FAILED: seeded mutation {name} was not refused")
     results["seeded_mutations_refused"] = refused
-    out.write_text(json.dumps(results, indent=1, sort_keys=True) + "\n", "utf-8")
+    # LF, so the working-tree hash is the committed (eol=lf) one.
+    out.write_text(
+        json.dumps(results, indent=1, sort_keys=True) + "\n", "utf-8", newline="\n"
+    )
     passed = sum(v is True for v in results.values())
     print(
         "all",

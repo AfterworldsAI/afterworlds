@@ -242,6 +242,9 @@ from tests.ingestion.mechanical.test_character_advancement_facts import (
 from tests.ingestion.mechanical.test_creature_experience_points_facts import (
     RED as CREATURE_EXPERIENCE_POINTS_RED,
 )
+from tests.ingestion.mechanical.test_creature_regeneration_facts import (
+    ALL as C21_PAYLOADS,
+)
 from tests.ingestion.mechanical.test_feature_effect_facts import (
     PRIMAL_STRENGTH,
     RAGE_CAP,
@@ -844,6 +847,7 @@ for _payload in (
     INSPIRATION_LIMIT,
     UNARMORED_DEFENSE,
     *C20_PAYLOADS,
+    *C21_PAYLOADS,
 ):
     _fact = fact_from_payload(_payload)
     EXEMPLARS.setdefault(_fact.FAMILY, _fact)  # type: ignore[union-attr]
