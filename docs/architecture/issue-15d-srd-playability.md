@@ -1325,23 +1325,38 @@ C18 carries C17's facts unchanged.
 
 At the recording head no delivered code read the new fact, so entering Rage was not executable there. On the merge into `crd-15d/rage-elapsed` (`aa673b4f`), `rage.terms` reads it, the armor worn is read from the sheet's equipped holdings, and entry runs through `POST /turns` on the published, selected C18 (see "Rage entry on C18's typed restriction"). Recertification found no governing set or fingerprint moved; only Rage's template digest moved ([governing components](../../review-15d-m1/recording-c18/recert/governing-components.json), [behaviour matrix](../../review-15d-m1/recording-c18/recert/behaviour-matrix.json)).
 
-## Relentless Rage and Persistent Rage (C20 runtime; local, `crd-15d/rage-survival`)
+## Relentless Rage and Persistent Rage (C20; local, `crd-15d/rage-survival`)
 
-Sources: `classes.md`:298-300 (Feral Instinct, Barbarian 7), :313-317 (Relentless Rage, Barbarian 11) and :327-331 (Persistent Rage, Barbarian 15). The runtime reads the five schema-32 facts minted by the C20 package session (`1713af39`): `zero_hit_point_save_option`, `feature_use_restoration`, `effect_duration_replacement` and `effect_ends_early_replacement` on the two features, and `hit_point_ceiling` on `play.damage_and_healing/receiving_healing` (`playing-the-game.md`:1205). It also reads Feral Instinct's `advantage` fact (an existing family, no schema change; `555ddca`).
+Sources: `classes.md`:298-300 (Feral Instinct, Barbarian 7), :313-317 (Relentless Rage, Barbarian 11) and :327-331 (Persistent Rage, Barbarian 15).
 
-**Rulings applied** (#231, relayed by the 12 December 2026 assignment; no Owner text is recorded in the repository):
+The runtime reads the six facts that C20 adds:
+* the five schema-32 facts: `zero_hit_point_save_option`, `feature_use_restoration`, `effect_duration_replacement` and `effect_ends_early_replacement` on the two features, and `hit_point_ceiling` on `play.damage_and_healing/receiving_healing` (`playing-the-game.md`:1205);
+* Feral Instinct's `advantage` fact, an existing family that needs no schema change.
+
+**Rulings applied** (#231; the relayed text is recorded in `review-15d-m1/candidate-c20/README.md`, "Rulings"):
 * *Owner ruling A.* Hidden damage that would drop a raging Barbarian 11+ to 0 without killing it outright asks the optional Relentless save at once. The player sees only the consequence and their own choice: never the hidden source, the attack, its roll, its DC, the damage breakdown or a modifier.
 * *Owner rule for 15d.* Use the SRD first. Where it is still unclear, take the player-favourable outcome wherever no player would prefer worse.
-* *Rest order (the engine's application of that rule, not a direct Owner ruling).* Earned interruption credit is applied first. The optional Persistent regain is then offered for the uses still spent, and nothing is spent when none are. The fresh-hour and 10-minute rules are preserved.
+* *Rest order (Codex's determination under that rule, not an Owner ruling).* Earned interruption credit is applied first. The optional Persistent regain is then offered for the uses still spent, and nothing is spent when none are. The fresh-hour and 10-minute rules are preserved.
 * *Owner decision of 12 December 2026 (hidden Initiative; Owner's words):* "Go with A. Let the player set a preference for hidden Initiative, defaulting to saving Persistent Rage for later." On where preferences are set: "When players are setting various preferences for feats and skills and the like, this setting should happen when the feat or skill or ability is initially gained. At some point, we'll set up the player-accessible character sheet so that they can modify any preferences they have previously set." No general sheet preference editor is built now.
 
-**Evidence class.** C20 is neither recorded nor selected. Every executing test (`tests/pipeline/rpg/test_relentless_persistent_rage.py`) reads a **fixture**: the selected C19 with the five schema-32 payloads and Feral Instinct's payload injected in memory. The payloads come from the package session's committed `tests/ingestion/mechanical/test_relentless_persistent_rage_facts.py`. Their placement is written by hand to match the raw candidate (`review-15d-m1/candidate-c20/c20.json`, which is untracked), and it is not pinned to that file by a test. On the actual release (C19) both features stay refused by name before any die, as `test_rage_combat` proves on the recorded C19.
+**Binding and evidence.**
+* *The binding.* C20 is recorded and selected locally (`review-15d-m1/recording-c20/README.md`). Codex approved it under the Owner's standing delegation.
+  * Oracle: `srd-5-2-1-corpus-8781d4e0-a3b-c20.json`, SHA-256 `a2977e16…b389`.
+  * Projection: `70905440-dfe9-593e-a927-e3cef67b3df0`. Schema: `5d-representation-schema-32`.
+  * `capability.CERTIFIED_RELEASE` names it. C19 is superseded, and its certification is refused.
+* *The tests.* The runtime cases (`tests/pipeline/rpg/test_relentless_persistent_rage.py`) and the settlement regressions (`test_persistent_rage_settlement_reachability.py`) read the selected release.
+  * The former in-memory fixture is retired (`6af2a32e`). Its payloads are kept only as the recertification's diagnostic input (`recording-c20/recert/diagnostic-variant-input.json`).
+* *The product.* The published-route proofs run through the real app on a private copy of the published-release store, binding C20: `test_relentless_persistent_rage_on_published_release.py` (14 tests) and `test_relentless_trample_on_published_release.py` (6 tests). Both passed in full.
+* *Pending.* CI and the final inventory.
 
 **Relentless Rage.**
 * The route preflight passes `relentless=True` where it can offer the save: a creature attack or save effect on the acting character, shown or hidden. There the save is prepared before any die (DC, class level, Hit Points, ceiling and save). Any other damage to a raging holder still refuses before any die.
 * *A question before a later creature move.* The Turn can pause only after a creature's last move. Relentless asks whatever the dice handling, so `service._moves_alone` now refuses before any die, under every dice handling, when a creature attack or save effect on the acting raging holder comes before a later creature move. Before this change, a backend-rolled Turn (for example a Trampling Charge, its trample, then another move) rolled its dice and then failed with `PreflightGapError`. The GameMaster puts the move first or plays the rest in a later Turn, as with the player-die precedent.
 * Hidden damage (Owner ruling A). The pause is the same as for shown damage. The player's view (`steps.decision_view`) carries only the prompt and the two labels: the drop to 0, the character's own DC and save, and the Hit Points a success gives. The record stays hidden (ADR-015 Decision 5), and the save's die is rolled by the backend inside it. The `take_damage` backstop still refuses a drop to 0 on a route that did not offer it.
-* *Falls (the falls worker's change, uncommitted in this worktree when written).* `falls.fall_record(..., dice=...)` calls `take_damage(..., relentless=True)` and then `with_relentless_rage` when it is given the sequence as its decision source, so the question pauses durably on a fall. The fall is a shown operation, so in a player-rolled story the save is the player's own die. Without a decision source the drop to 0 refuses rather than recording `not_asked`. `falls.writer_view` reads `damage.relentless_rage.result` and `hit_points`. The fall path's tests are the falls worker's.
+* *Falls (the falls worker's change, `351222d3`).* `falls.fall_record(..., dice=...)` calls `take_damage(..., relentless=True)` and then `with_relentless_rage` when it is given the sequence as its decision source, so the question pauses durably on a fall. The fall is a shown operation, so in a player-rolled story the save is the player's own die. Without a decision source the drop to 0 refuses rather than recording `not_asked`. `falls.writer_view` reads `damage.relentless_rage.result` and `hit_points`. The fall path's tests are the falls worker's.
+* *Trample.* The Centaur Trooper's Trampling Charge (Strength save) is the reachable save-effect route: it is proved through the product, shown and hidden, succeeded, failed and declined.
+  * Every other Trample (Elephant, Mammoth, Gorgon) is a Dexterity save, which Danger Sense refuses for a Barbarian 2+ before any die (`test_rage_combat`).
+  * A creature minted into an encounter has no usage counters (`encounters.newcomer`), so `creature_effects.usable` refuses its Recharge entries (MISSING_STATE). The published proof records the centaur's entry uses as none spent outside play (`_no_uses_spent`, a disclosed shortcut). This is an open runtime gap, not settled here.
 * After the damage, the player is asked (`relentless_rage` or `drop_to_0`), then the Constitution save is rolled.
   * On a success, the drop's effects (Hit Points 0, Unconscious, death state) and the Rage's end are replaced by Hit Points set to twice the Barbarian level, capped at the effective maximum.
   * On a failure, the drop stands.
@@ -1357,7 +1372,11 @@ Sources: `classes.md`:298-300 (Feral Instinct, Barbarian 7), :313-317 (Relentles
   * `"regain_expended_uses"` regains at once (`result: "regained"`).
   * Both record `chosen_by: "standing_preference"`, inside the hidden record. The Writer's view stays "The scene continues."
   * Validation (`validation.persistent_rage_preference_offered`) refuses the field on a sheet that has not gained Persistent Rage: INCONSISTENT at `persistent_rage_hidden_initiative`.
-  * The preference is set when the feature is gained: setup acceptance at Barbarian 15+, or the advancement that gains level 15. Those controls are the acquisition engineer's.
+  * *When it is set.* It is set when the feature is gained, and today the only route to a Barbarian 15 is setup.
+    * `rpg_setup.accept_character` takes it with the accepted candidate, offering it only when `preference_offers` finds Persistent Rage gained. Otherwise it refuses it.
+    * The preference is set once: a repeat after acceptance changes nothing. The setup panel carries the control (`5014a4ba`).
+    * Advancement never reaches level 15 (see Prerequisites), so no advancement offer exists yet. When it does, the level that gains Persistent Rage must offer it.
+    * There is no sheet editor for changing it later (Owner direction).
   * A shown Initiative still asks every time, whatever is stored.
 * *Over a running rest.* Rolling Initiative stops the roller's running rest (`rest_marks.stopped`).
   * If the regain is due, nothing happens at the roll. The roll's provenance records `persistent_rage.result: "after_rest_settlement"`.
@@ -1396,16 +1415,24 @@ Sources: `classes.md`:298-300 (Feral Instinct, Barbarian 7), :313-317 (Relentles
 * :315 "and don't die outright": massive damage, or an attack clause that kills at 0 Hit Points, is dying outright, with no save. An example of such a clause is the Gibbering Mouther's Bite (`monsters-A-Z.md`:7000, "The target dies if it is reduced to 0 Hit Points by this attack").
 
 **Prerequisites (with evidence).**
-* *Reaching a Barbarian 11 or 15 sheet.* Gaining a level stops at Barbarian 3 (`advancement.py`, `REVIEWED_LEVELS`). The legitimate route to these levels is RPG setup's `accept_character`, which validates any class level up to 20 (`rpg_setup.py` `validate_candidate`).
-* *Feral Instinct (Barbarian 7, `classes.md`:300) is executed.* Its typed Advantage is added in `checks._prepared` for every Initiative: the `initiative` operation and the encounter's `initiative_check`. It is certified by digest, so an override refuses. Surprise's Disadvantage cancels it to 1d20 by the existing rule. Where it is untyped (the release, C19) it stays a refused contributor by name, and a typed fact of another shape refuses. There is no simulation.
-* *`capability.py`.* The ceiling component is not pinned in an operation's governing set: `capability.py` was not edited while native proof runs. Instead, the whole `play.damage_and_healing` record is certified by digest (`# shortcut:` in `rage.relentless_save`).
+* *Reaching a Barbarian 7, 11 or 15 sheet.* Gaining a level stops at Barbarian 3 (`advancement.py`, `REVIEWED_LEVELS`). The legitimate route to these levels is RPG setup's `accept_character`, which validates any class level up to 20 (`rpg_setup.py` `validate_candidate`). The published proofs create their Barbarian 11 and 15 this way.
+* *Feral Instinct (Barbarian 7, `classes.md`:300) is executed.* Its typed Advantage is added in `checks._prepared` for every Initiative: the `initiative` operation and the encounter's `initiative_check`. It is certified by digest, so an override refuses. Surprise's Disadvantage cancels it to 1d20 by the existing rule. A binding where it is untyped keeps it a refused contributor by name, and a typed fact of another shape refuses.
+* *`capability.py`.* The ceiling component is not pinned in an operation's governing set. Instead, the whole `play.damage_and_healing` record is certified by digest (`# shortcut:` in `rage.relentless_save`). C20's recertification found no governing set or fingerprint moved from C19.
 
-**Not proven here.**
-* Nothing runs on a recorded C20.
-* The Relentless question, shown and hidden, is proved to pause the pass service's Turn after the bite's recorded dice, and to resume and replay on the sequence dice. The Persistent regain is proved to pause the pass service's Turn when shown, both at the roll and at a rest's settlement, and never to pause when hidden.
-* The preference's setting controls (setup and advancement) are the acquisition engineer's and are not proven here. A submit-and-resume through the orchestrator's sequence stack is not run: that stack reads the store's published release, and C20 is not published. There is precedent for a question after the dice: the weapon attack's knockout decision.
-* No full-suite, CI or Codex evidence exists for this batch.
-* On this worktree (HEAD `1713af39` plus these edits), the published-store suites (`test_rage_election_sequence`, `test_rage_on_published_release`) error at setup: the C19 publication in `g1_store` returns INCOMPLETE. Ingestion imports nothing from `pipeline.rpg`, so this is referred to the package session and not attributed here.
+**Proven, and where.**
+* *On the published route* (the real app on the published-release store's copy):
+  * setup of a real Barbarian 11 and 15;
+  * Feral Instinct's Advantage;
+  * a hidden hit asking Relentless at once, revealing nothing hidden (succeeded, failed, declined);
+  * the Initiative regain, with its replay spending nothing;
+  * declining, or a full counter, spending nothing;
+  * the hidden-Initiative preference set at setup (set, absent, and a shown roll still asking);
+  * the running-rest regain, credit first;
+  * the Trampling Charge, shown and hidden.
+* *On the pass service's sequence rail:*
+  * The Relentless question, shown and hidden, pauses after the bite's recorded dice, and resumes and replays on the sequence dice.
+  * The Persistent regain pauses when shown, both at the roll and at a rest's settlement, and never pauses when hidden.
+* *Not yet:* CI, the final inventory, and a full-suite run on the final head.
 
 **Adjacent finding: knockout recovery.** `lifecycle` knockout recovery would grant a Short Rest's benefits without these resets. It is unreachable for a legal character: only the acting character's own weapon attack applies `knock_out` (`attacks.py`:1517), self-targeting is refused (`attacks.py`:1067), creature routes never pass it, and production makes one sheet per story (`api/story_bootstrap.py`:228-231). It is not expanded here. When a second character can be knocked out, it should run the same typed Short Rest regains.
 

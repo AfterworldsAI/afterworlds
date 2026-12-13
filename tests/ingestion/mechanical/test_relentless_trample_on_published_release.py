@@ -4,9 +4,13 @@ Centaur Trooper's Trampling Charge, through the product on the selected C20.
 The published-route peer (``test_relentless_persistent_rage_on_published_release``)
 proves a hidden weapon hit; this file proves the typed save-effect route
 (``creature_save_effect``), which ``creature_effects.roll`` resolves with
-the Turn's decision source. Its in-memory sibling,
-``test_relentless_persistent_rage.test_a_trample_save_effect_offers_it_too``,
-runs with dice that ask nobody, so it only proves ``not_asked``.
+the Turn's decision source. Its in-memory siblings in
+``test_relentless_persistent_rage`` resolve the charge through the adapter:
+``test_a_trample_save_effect_offers_it_too`` asks a decision source in three
+cases (no answer, ``not_asked``; ``drop_to_0``, declined; ``relentless_rage``,
+succeeded), and ``test_a_trample_with_no_decision_source_lets_the_drop_stand``
+proves the drop with no decision source. This file proves the same choice
+through the product's paused and resumed sequence.
 
 Why the Trampling Charge: every other Trample (Elephant, Mammoth, Gorgon) is
 a Dexterity save, which Danger Sense refuses for any Barbarian 2+ before a
