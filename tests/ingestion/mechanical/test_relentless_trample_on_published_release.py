@@ -24,9 +24,9 @@ published-release store (``rpg_spine``), the Barbarian 11 created through
 setup, no feature, contributor set, certificate or rule patched; only the
 backend dice are scripted (``_d20``: each d20 the next face, any other die
 2). State set outside play: the Barbarian's 1 Hit Point, as a prior fight
-left it (as the peer does), and the minted centaur's entry uses recorded as
-none spent (``_no_uses_spent``, a disclosed runtime gap). The Rage is
-entered in play.
+left it (as the peer does). The centaur is used as ``start_encounter`` mints
+it (its uses recorded, none spent), and the charge spends its Recharge. The
+Rage is entered in play.
 
 Dice: the raging Barbarian's Strength save has Rage's Advantage (two d20s,
 both 1: it fails); the d6 shows 2, so 6 Bludgeoning, halved by Rage to 3,
@@ -50,7 +50,6 @@ from afterworlds.pipeline.rpg.capability import CERTIFIED_RELEASE
 from afterworlds.services.dnd5e_state import coordination, store
 from tests.api._spine import Spine
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
-    NOW,
     _edge_roll,
     g1_store,
 )
@@ -118,30 +117,12 @@ def _centaur_first_at_one(
     assert _standing(s, sheet) is not None
     hp = _state(s, sheet).state.hit_points
     _save(s, sheet, hit_points=hp.model_copy(update={"current": 1}))
-    _no_uses_spent(s, other)
-    return story, sheet, other
-
-
-def _no_uses_spent(s: Spine, creature: str) -> None:
-    """The centaur's state with its entry uses recorded, none spent.
-
-    shortcut: ``encounters.newcomer`` mints a creature with no usage counters
-    (``None``), and ``creature_effects.usable`` refuses that before any die
-    (MISSING_STATE), so no minted creature can use a Recharge entry; drop
-    this once the runtime owner settles it (reported, #231)."""
+    # Minted from its stat block by start_encounter: its uses recorded, none
+    # spent (no seed; the Recharge entry is usable as encounter creation left it).
     with s.session_factory() as session:
-        stored = store.get_creature(session, UUID(creature))
-        assert stored is not None and stored.state.usage_counters is None
-        store.save_state(
-            session,
-            "creature",
-            UUID(creature),
-            stored.state.model_copy(update={"usage_counters": ()}),
-            expected_revision=stored.revision,
-            expected_binding=stored.binding,
-            now=NOW,
-        )
-        session.commit()
+        centaur_state = store.get_creature(session, UUID(other))
+    assert centaur_state is not None and centaur_state.state.usage_counters == ()
+    return story, sheet, other
 
 
 def _charge(centaur: str, sheet: str, visibility: str) -> dict[str, Any]:
@@ -253,6 +234,12 @@ def test_a_trampling_charge_asks_relentless_after_its_dice(
     assert after.state.hit_points.current == hit_points
     assert (_standing(s, sheet) is not None) is raging
     assert _counter(s, sheet, rage.RELENTLESS_COUNTER) == uses
+    with s.session_factory() as session:
+        charged = store.get_creature(session, UUID(centaur))
+    assert charged is not None
+    assert [
+        (c.counter_id, c.expended, c.maximum) for c in charged.state.usage_counters
+    ] == [(f"{CENTAUR}/{ENTRY}", 1, 1)]
     assert _prone(s, sheet)  # the charge's failure rider, whatever the answer
     [audit] = _audits(s, story, "creature_save_effect")
     [target] = audit["targets"]
