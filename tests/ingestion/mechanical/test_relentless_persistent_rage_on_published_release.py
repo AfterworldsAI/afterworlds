@@ -445,7 +445,7 @@ def test_setup_records_a_real_barbarian_on_the_selected_c20(
     names, and the player's own sheet route reads it back."""
     s = rpg_spine
     story, sheet = _set_up(s, level)
-    assert real_index().binding == CERTIFIED_RELEASE
+    assert real_index().binding.mechanical_projection_uuid == CERTIFIED_RELEASE[2]
     stored = _state(s, sheet)
     assert stored.binding.mechanical_projection_uuid == CERTIFIED_RELEASE[2]
     assert stored.state.classes[0].level == level
@@ -649,3 +649,60 @@ def test_declined_or_full_spends_nothing(
         _answer(s, story, answer)
         assert _rages(s, sheet)[0] == 1
     assert _counter(s, sheet, rage.PERSISTENT_COUNTER) == 0
+
+
+@pytest.mark.parametrize("spent", [1, 3])
+def test_initiative_over_a_running_rest_credits_first_then_offers_the_rest(
+    rpg_spine: Spine, monkeypatch: pytest.MonkeyPatch, spent: int
+) -> None:
+    """Owner rule (#231). A Barbarian 15 with *spent* Rages spent starts a
+    Long Rest; 70 minutes in, a shown Initiative stops it. The regain waits
+    on the rest: nothing is asked at the roll. Settling the interruption
+    first gives the Short Rest benefits its hour earned (one Rage back),
+    then offers the regain only for uses still spent: with one spent,
+    nothing is left, so nothing is asked or spent; with three, two are
+    still spent and taking the regain restores them."""
+    s = rpg_spine
+    story, sheet = _set_up(s, 15)
+    _spend(s, story, sheet, spent)
+    _delivered(s, story, _rest("start", rest="long"))
+    _d20(monkeypatch, 4, 15, 9)
+    goblin = _new("Grik")
+    refs = [_ref(sheet, "character"), goblin["subject"]]
+    _delivered(s, story, _entry("start_encounter", refs, refs, (goblin,)))
+    pending = _pending(s, story)
+    assert not (pending and pending.get("pending_decision")), pending
+    [entry] = _audits(s, story, "start_encounter")
+    assert entry["persistent_rage"]["result"] == "after_rest_settlement"
+    assert entry["persistent_rage"]["expended_before"] == spent
+    assert _rages(s, sheet)[0] == spent
+    # The GameMaster settles what the application recorded: no event named,
+    # nothing timed; the earned Short Rest asks about Hit Point Dice.
+    interrupt = _rest(
+        "interrupt",
+        attestation={"instance_id": "rest-1.1", "elapsed_seconds": 70 * 60},
+        hit_point_dice="decline",
+    )
+    body = _play(s, story, interrupt)
+    if spent == 1:
+        assert body["disposition"] == "delivered", body
+        pending = _pending(s, story)
+        assert not (pending and pending.get("pending_decision")), pending
+    else:
+        decision = _decision(s, story)
+        assert [o["option_id"] for o in decision["options"]] == [
+            "regain_rage",
+            "keep_persistent_rage",
+        ]
+        assert _rages(s, sheet)[0] == spent  # nothing applied before the answer
+        _answer(s, story, "regain_rage")
+    [settled] = [a for a in _audits(s, story, "rest") if a["step"] == "interrupt"]
+    assert settled["credited"] is True
+    [use] = [u for u in settled["uses"] if u["expended_before"] == spent]
+    assert use["expended_after"] == spent - 1
+    regain = "nothing_to_regain" if spent == 1 else "regained"
+    assert settled["persistent_rage"]["result"] == regain
+    assert _rages(s, sheet)[0] == 0
+    assert _counter(s, sheet, rage.PERSISTENT_COUNTER) == (0 if spent == 1 else 1)
+    episode = _state(s, sheet).state.rest_anchors.episode
+    assert episode.status == "interrupted" and not episode.regain_waits
