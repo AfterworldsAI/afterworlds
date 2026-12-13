@@ -11,6 +11,8 @@ is rolled; anything that could change the save and is not executed refuses.
   saving_throw_proficiency``); Disadvantage on Strength and Dexterity saves in
   armor it lacks training with (``equipment.armor``); while raging, Rage's
   typed Advantage on Strength saves (C17; untyped, a Rage refuses the save);
+  Danger Sense's Advantage on Dexterity saves unless Incapacitated, once a
+  binding types it (CRD Issue 15d; untyped, it refuses the save);
 * a creature: its template's printed saving-throw column (the Mummy's Wisdom
   ``+3`` is not derivable from its score, so no other column substitutes);
 * both: Advantage/Disadvantage and automatic failure from typed facts of the
@@ -29,6 +31,8 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     AdvantageFact,
     AdvantageState,
+    Applicability,
+    ApplicabilityKind,
     ArmorTrainingPenaltyFact,
     AutomaticOutcome,
     AutomaticOutcomeFact,
@@ -41,6 +45,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RecordKind,
     RollActor,
     RollContext,
+    RollSpec,
 )
 from afterworlds.models.enums import RollPurpose
 from afterworlds.pipeline.rpg import rage
@@ -64,6 +69,7 @@ from afterworlds.services.dnd5e_state.turn import (
 )
 
 __all__ = [
+    "DANGER_SENSE",
     "SAVE_CONTRIBUTORS",
     "SAVE_CONTRIBUTING_TRAITS",
     "SAVE_PROCEDURE",
@@ -126,6 +132,57 @@ SAVE_CONTRIBUTING_TRAITS: dict[tuple[str, str], _Relevance] = {
     ("character_origins.halfling", "brave"): _avoiding(ConditionKind.FRIGHTENED),
     ("character_origins.halfling", "luck"): _ANY,
 }
+
+
+DANGER_SENSE = "classes.barbarian.danger_sense"
+_DANGER_SENSE_ADVANTAGE = AdvantageFact(
+    state=AdvantageState.ADVANTAGE,
+    roll=RollSpec(
+        actor=RollActor.SUBJECT,
+        context=RollContext.SAVING_THROW,
+        ability=AbilityScore.DEXTERITY,
+    ),
+)
+_UNLESS_INCAPACITATED = Applicability(
+    kind=ApplicabilityKind.CONDITION_STATE,
+    condition=ConditionKind.INCAPACITATED,
+    negated=True,
+)
+
+
+def _danger_sense(
+    character: TurnCharacter, index: AuthorityIndex, ability: AbilityScore
+) -> tuple[tuple[str, ...], dict[str, str]] | None:
+    """Danger Sense on this save of a holder (CRD Issue 15d): *"Advantage on
+    Dexterity saving throws unless you have the Incapacitated condition"*.
+
+    ``None`` when not held (by progression) or untyped: its contributor hold
+    then refuses as before. Typed other than one unqualified Advantage on
+    the holder's own Dexterity saves applying unless Incapacitated, it
+    refuses. Otherwise the Advantage source (none while Incapacitated,
+    recorded or implied) and the feature's certified digest, which refuses
+    an override."""
+    if ability is not AbilityScore.DEXTERITY or DANGER_SENSE not in _held_keys(
+        character, index, frozenset()
+    ):
+        return None
+    component = index.component(DANGER_SENSE, "danger_sense")
+    if component is None or not component.facts:
+        return None
+    if component.applies_when != _UNLESS_INCAPACITATED or [
+        (f.fact, f.qualifier) for f in component.facts
+    ] != [(_DANGER_SENSE_ADVANTAGE, None)]:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{DANGER_SENSE}/danger_sense is typed in a shape this save does "
+            "not execute",
+        )
+    authorities = {f"feature:{DANGER_SENSE}": certify_template(index, DANGER_SENSE)}
+    if any(
+        e.condition is ConditionKind.INCAPACITATED for e in effective(character, index)
+    ):
+        return (), authorities
+    return (f"{DANGER_SENSE}/danger_sense",), authorities
 
 
 def _relevant(
@@ -302,11 +359,13 @@ def refuse_contributors(
     imposes: frozenset[ConditionKind],
     extra: frozenset[str] = frozenset(),
     executed: frozenset[str] = frozenset(),
+    executed_features: frozenset[str] = frozenset(),
 ) -> None:
     """Refuse when anything not executed here could change *subject*'s save:
     an active effect (but the *executed* instances), a relevant feature,
-    feat, trait or *extra* key, a magical contagion or magic item; a
-    creature's save override or a standing trait that changes saves."""
+    feat, trait or *extra* key (but the *executed_features*), a magical
+    contagion or magic item; a creature's save override or a standing trait
+    that changes saves."""
     from afterworlds.pipeline.rpg.defense import facts_of
 
     def unsupported(what: str) -> AdjudicationRefusal:
@@ -335,7 +394,7 @@ def refuse_contributors(
                 _creature_trait(subject, fact, ability, f"{template}/{fact.entry}")
         return
     character = subject.stored.state
-    held = _held_keys(subject, index, extra)
+    held = _held_keys(subject, index, extra) - executed_features
     found = sorted(
         k
         for k in held & SAVE_CONTRIBUTORS.keys()
@@ -402,12 +461,16 @@ def _character(
     # the Rage held, since applying a condition records no end; execute it
     # when the condition-applying path records that end.
     kept = raging is not None and rage.kept_through(character, imposes)
+    sensed = _danger_sense(character, index, ability)
     refuse_contributors(
         character,
         index,
         ability,
         imposes,
         executed=raging.effects if raging is not None and kept else frozenset(),
+        executed_features=(
+            frozenset({DANGER_SENSE}) if sensed is not None else frozenset()
+        ),
     )
 
     score, _ = ability_score(index, state, ability)
@@ -415,6 +478,9 @@ def _character(
     breakdown = {f"{ability.value}_modifier": modifier}
     authorities: dict[str, str] = dict(raging.authorities) if raging else {}
     advantage = list(raging.advantage) if raging else []
+    if sensed is not None:
+        advantage += sensed[0]
+        authorities |= sensed[1]
     if save_proficiency(index, state, ability):
         component = index.component("play.proficiency", "saving_throw_proficiency")
         if not any(
