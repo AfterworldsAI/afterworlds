@@ -10,15 +10,20 @@ It is the C20 approach, moved on by one release. One run regenerates the members
 |---|---|---|
 | **Carried** | The 25 rows guarded in the accepted C20 baseline | Stay `guarded_refusal`. The C20 label in each note becomes the C21 label, and "On C20 …" becomes "Since C20 …". Each proof keeps its own override set and takes the header's other binding fields. A carried row whose digest C21 moves is refused until it is reviewed (`DIGEST_REVIEWED`). |
 | **Credited** (`NEW`) | `classes.barbarian.danger_sense/danger_sense` | `open` → `guarded_refusal`, on five published-route IDs in `test_creature_uses_on_published_release.py`. Its Dexterity-save cases at Barbarian 2 need a selected C21, because C20 holds them. |
-| **Held** (`HELD`) | 11 rows reviewed for C21 | Stay `open` with no proof. Each one records the gap that keeps it open (`c21_dispositions.HELD`). |
+| **Held** (`HELD`) | 13 rows reviewed for C21 against the runtime and tests in cb544e8e | Stay `open` with no proof. Each one records the gap that keeps it open (`c21_dispositions.HELD`). |
 
 Danger Sense stays guarded, not `playable`. Its whole clause runs wherever play reaches a Dexterity save, but spell, trap and hazard saves have no route. Nothing closes in 15d.
 
+**Danger Sense has no witnessed refusal (open case).** C20's Feral Instinct linked its override refusal. Danger Sense's override and other-shape refusals exist only in the variant-fed `test_danger_sense.py`, so its note claims no refusal. Once the variant is retired, link a real refusal. The `c21-variant` fact key in `_typed` keeps blocking that whole file, though, unless the peer renames it.
+
 **Simulated evidence is never linked.**
-- **Files.** The run refuses any linked file that holds a fixture marker. Two peer files hold one:
+- **Files.** The run refuses any linked file that holds a fixture marker. On cb544e8e, four peer files do:
   - `test_danger_sense.py`, through `c21_variant`;
-  - `test_regeneration.py`, whose autouse fixture patches `damage.facts_of` with "the agreed C21 fact" even after C21 types the facts.
-- **Nodes.** It also refuses any linked node listed in `SIMULATED_NODES`, such as `test_undead_fortitude.py::test_a_shape_not_executed_here_refuses`, which patches an untyped shape.
+  - `test_regeneration.py`, whose autouse fixture patches `damage.facts_of` even after C21 types the facts;
+  - `test_save_contributor_discovery.py`, which imports that `c21` fixture;
+  - `test_undead_fortitude.py`, whose `test_a_shape_not_executed_here_refuses` patches `damage.facts_of`.
+- **Nodes.** It also refuses any linked node listed in `SIMULATED_NODES`.
+- **Fix.** Blocking a whole file is deliberately conservative. A peer unblocks a file by moving its simulated tests into their own file. The tooling is never loosened to unblock it.
 
 ## Which rows could be fully executable under #231
 
@@ -27,10 +32,10 @@ These rows have a single clause that the runtime covers completely. Each would s
 | Row | State | What would credit it |
 |---|---|---|
 | `classes.barbarian.danger_sense/danger_sense` | Credited (`NEW`) | Needs C21 selected. |
-| `monsters.zombies.zombie/traits` and `ogre_zombie/traits` (Undead Fortitude only) | Held | The peer's runtime (`damage.py`) and tests are uncommitted. Once they are committed, move both rows to `NEW` with the IDs below. |
+| `monsters.zombies.zombie/traits` and `ogre_zombie/traits` (Undead Fortitude only) | Held | The runtime and tests are in cb544e8e. The Radiant exclusion and the aura refusal are witnessed only in the two blocked files. Once those files' simulated tests move out, move both rows to `NEW` with the IDs below. |
 | `monsters.oni.oni/traits` (Regeneration only) | Held | Its only witness is patched. It needs a real Oni test on the selected C21. |
 
-Candidate Zombie IDs, as collected on 2026-12-13 from uncommitted files. Recollect them before use.
+Candidate Zombie IDs, as collected on 2026-12-13. Recollect them before use. Add the discovery file's `test_undead_fortitudes_save_an_aura_covers_refuses_before_any_die[…]` cases once that file is unblocked.
 - `tests/ingestion/mechanical/test_undead_fortitude_on_published_release.py::`
   - `test_a_reduced_zombie_saves_to_1_hit_point_or_dies[{15-True,2-False}-monsters.zombies.{zombie,ogre_zombie}]`
   - `test_a_critical_hit_gives_no_save`
@@ -53,8 +58,8 @@ Candidate Zombie IDs, as collected on 2026-12-13 from uncommitted files. Recolle
 - **Troll.** Loathsome Limbs has no execution and no witnessed refusal.
 - **Troll Limb.** Troll Spawn has no witnessed refusal, and Regeneration has only patched witnesses.
 - **Shield Guardian.** Bound and Spell Storing have no witnessed refusal.
-- **Limited usage.** The creature-rest witnesses are uncommitted, and "Recharge after a Short or Long Rest" needs its own witness or refusal.
-- **M1 save contributors.** Aura of Protection and Aura of Devotion are uncommitted. `test_save_contributor_discovery.py` uses the real index, and the AC1 comparison belongs to the AC1 peer.
+- **Limited usage.** The creature-rest tests (cb544e8e) are not yet reviewed against the rest-recovery clause, and "Recharge after a Short or Long Rest" needs its own witness or refusal.
+- **M1 save contributors.** Aura of Protection, Aura of Devotion, Defy Death and Dark One's Own Luck are witnessed only in the blocked discovery file. The AC1 comparison belongs to the AC1 peer.
 - **Heroic Rally.** The tests prove the Survivor death-save hold, not Heroic Rally.
 - **Vampire traits.** One refusal does not guard the whole row.
 
@@ -76,6 +81,7 @@ venv/Scripts/python.exe review-15d-m1/recording-c21/inventory/migrate.py --colle
 venv/Scripts/python.exe review-15d-m1/recording-c21/inventory/migrate.py BASE
 ```
 
+- On 2026-12-13 (cb544e8e, C20 still selected), all 246 IDs collected: the 241 carried and the 5 for Danger Sense. No test was run.
 - `--collect` runs steps 1–2 and `pytest --collect-only` over the linked files. It runs no test and writes nothing. If an ID is absent, the cause is a pin rename: fill in `RENAMED` (for example `test_setup_records_a_real_barbarian_on_the_selected_c20[11]`) and rerun it.
 - The real run should print:
   - `not passed {}`;
@@ -83,6 +89,12 @@ venv/Scripts/python.exe review-15d-m1/recording-c21/inventory/migrate.py BASE
   - `guarded 25 -> 26`;
   - `stale control ok False`;
   - `wrote … rows`.
+
+**A carried claim moved by cb544e8e.** The runtime now also refuses Relentless Rage's save before any die when an aura could change it. The carried Relentless note does not list that refusal yet. It is not a false claim, but it is incomplete. Once the discovery file is unblocked, add an `ADDED` sentence for `classes.barbarian.relentless_rage/relentless_rage` with `test_relentless_rages_save_an_aura_covers_refuses_before_any_die[…]`.
+
+**A creature's rest is a new route through the carried rest rows.** If those rows are to name it, add `ADDED` sentences and the creature-rest IDs. The carried character-rest claims are unaffected.
+
+**One write per baseline.** After a successful write, a second run refuses: the carried rows now differ from the baseline, and `NEW` is no longer `open`. To credit more rows later, restore `inventory.json` from `BASE`, edit `NEW`/`HELD`, and run the whole command again, including the full evidence run.
 
 **Same commit as `inventory.json`.** `tests/pipeline/rpg/test_srd_inventory.py` pins the header and the exact guarded set, so it must move with it: the C21 oracle digest, the projection, `5d-representation-schema-33`, and the guarded set plus Danger Sense. `../README.md`'s step 3 does not list this file. CI then runs `scripts/srd_inventory.py check --baseline <PR base>` on its own.
 
@@ -108,6 +120,7 @@ The modules have C21-only names, so they share one pytest process with C20's.
 - The evidence run takes about 45 minutes, and nothing is cached across invocations.
 - The stale control reuses the same evidence.
 - Only `inventory.json` is guarded against concurrent edits.
-- Fixture detection works per file, plus listed nodes. A simulation that uses neither a marker nor a listed name would pass unseen. Review each new linked file.
+- Fixture detection works per file, plus listed nodes. A simulation that uses neither a marker nor a listed name would pass unseen, so review each new linked file. `test_save_contributor_discovery.py` was caught only on a second look.
+- mypy `--strict` reports only the environment's known missing-stub error for `afterworlds`, the same as at C20.
 
 Not pushed.

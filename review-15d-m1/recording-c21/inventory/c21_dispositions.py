@@ -74,6 +74,11 @@ FIXTURE_MARKERS = (
     "c21_variant",  # test_danger_sense.py, until retired after recording
     "c21-variant",
     "agreed C21 fact",  # test_regeneration.py patches damage.facts_of
+    '(damage, "facts_of"',  # the patch itself, whatever its docstring says
+    # Importing either module brings its simulation along (the ``c21``
+    # fixture in test_save_contributor_discovery.py, cb544e8e).
+    "tests.pipeline.rpg.test_regeneration",
+    "tests.pipeline.rpg.test_danger_sense",
 )
 SIMULATED_NODES = frozenset(
     {
@@ -108,24 +113,24 @@ NEW_REASON = (
     "release."
 )
 
-_UNCOMMITTED = "its runtime and tests were uncommitted on 13 December 2026"
 #: Reviewed for C21 and kept ``open``: the gap, then what would credit it.
 HELD: dict[str, str] = {
     "monsters.zombies.zombie/traits": (
-        "Whole-component candidate (Undead Fortitude only), but "
-        + _UNCOMMITTED
-        + " (test_undead_fortitude_on_published_release.py, "
-        "test_undead_fortitude.py). Credit with their real IDs, never "
-        "test_a_shape_not_executed_here_refuses."
+        "Whole-component candidate (Undead Fortitude only; runtime and tests "
+        "in cb544e8e). The published route witnesses the save, both outcomes, "
+        "the Critical Hit exclusion, hidden and player-rolled throws and a "
+        "knockout. The Radiant exclusion and the aura refusal are witnessed "
+        "only in test_undead_fortitude.py and test_save_contributor_discovery"
+        ".py, which simulation blocks whole (a patched shape; the imported "
+        "c21 fixture). Credit once those simulated tests live in their own "
+        "files."
     ),
-    "monsters.zombies.ogre_zombie/traits": (
-        "As the Zombie: whole-component candidate; " + _UNCOMMITTED + "."
-    ),
+    "monsters.zombies.ogre_zombie/traits": "As the Zombie.",
     "monsters.troll.troll/traits": (
         "Regeneration has published witnesses that need C21 (test_a_troll_at_0_"
-        "lies_unconscious…, test_a_troll_dropped_by_fire…; uncommitted). "
-        "Loathsome Limbs (4/Day, severed limb, Exhaustion) has no execution "
-        "and no witnessed refusal."
+        "lies_unconscious…, test_a_troll_dropped_by_fire…). Loathsome Limbs "
+        "(4/Day, severed limb, Exhaustion) has no execution and no witnessed "
+        "refusal."
     ),
     "monsters.troll.troll_limb/traits": (
         "Regeneration has no real witness (test_regeneration.py patches its "
@@ -143,21 +148,31 @@ HELD: dict[str, str] = {
     "monsters.parts_of_a_stat_block/limited_usage": (
         "Recharge X-6 and X/Day have published witnesses on C20 "
         "(test_creature_uses_on_published_release.py). The rest recovery "
-        "clause's witnesses (creature rest tests) are uncommitted, and "
-        "'Recharge after a Short or Long Rest' needs its own witness or "
-        "refusal."
+        "clause's creature-rest tests (cb544e8e) are not yet reviewed against "
+        "it, and 'Recharge after a Short or Long Rest' needs its own witness "
+        "or refusal."
     ),
     "classes.paladin.aura_of_protection/aura_of_protection": (
-        "M1 save-contributor discovery: test_save_contributor_discovery.py "
-        "(real index) is uncommitted; the AC1 comparison is the peer's."
+        "M1 save-contributor discovery (cb544e8e): its refusals are witnessed "
+        "only in test_save_contributor_discovery.py, which imports the "
+        "patching c21 fixture, so simulation blocks the file. The AC1 "
+        "comparison is the peer's."
     ),
     "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion": (
-        "As Aura of Protection: the level-3 save and the level-7 hold are "
-        "uncommitted."
+        "As Aura of Protection: the level-3 save and the hold from its gain "
+        "level are in the blocked file."
     ),
     "classes.fighter.champion.survivor/heroic_rally": (
-        "The discovery tests prove the Survivor death-save hold (Defy Death's "
-        "component), not Heroic Rally's start-of-turn healing."
+        "The discovery tests prove the Survivor death-save hold, not Heroic "
+        "Rally's start-of-turn healing."
+    ),
+    "classes.fighter.champion.survivor/defy_death": (
+        "The Survivor hold from Fighter 18 is witnessed only in the blocked "
+        "discovery file."
+    ),
+    "classes.warlock.fiend_patron.dark_ones_own_luck/dark_ones_own_luck": (
+        "The hold from Warlock 6 is witnessed only in the blocked discovery "
+        "file (an M3 row)."
     ),
     "monsters.vampires.vampire/traits": (
         "One witnessed refusal (Misty Escape) does not guard the other traits."

@@ -113,15 +113,16 @@ def test_simulated_evidence_is_named(tmp_path: Path) -> None:
         ("variant", "def c21_variant(): ...\n"),
         ("patched", '"""each test adds the agreed C21 fact"""\n'),
         ("fixture", "from x import c20_fixture\n"),
+        ("importer", "from tests.pipeline.rpg.test_regeneration import (c21,)\n"),
+        ("setattr", 'monkeypatch.setattr(damage, "facts_of", facts)\n'),
         ("release", "def test_x(): ...\n"),
     ):
         (tmp_path / f"{name}.py").write_text(text, encoding="utf-8")
     [node] = d.SIMULATED_NODES
-    tests = [
-        f"{n}.py::test_x" for n in ("variant", "patched", "fixture", "release", "gone")
-    ]
+    names = ("variant", "patched", "fixture", "importer", "setattr", "release", "gone")
+    tests = [f"{n}.py::test_x" for n in names]
     assert d.unusable_evidence([*tests, node], tmp_path) == sorted(
-        ["variant.py", "patched.py", "fixture.py", node]
+        [f"{n}.py" for n in names[:5]] + [node]
     )
 
 
@@ -365,10 +366,11 @@ def test_uncollected_names_ids_pytest_does_not_report(
 
     def run(command: list[str], **_: Any) -> Any:
         seen.append(command)
-        return type("Done", (), {"stdout": "a.py::t1\na.py::t2[x]\n\n2 tests\n"})
+        out = "a.py::t1\na.py::t2[x-spent Hit Dice]\n\n2 tests\n"
+        return type("Done", (), {"stdout": out})
 
     monkeypatch.setattr(m.subprocess, "run", run)
-    tests = ["a.py::t1", "a.py::t2[x]", "a.py::t2[y]", "b.py::t"]
+    tests = ["a.py::t1", "a.py::t2[x-spent Hit Dice]", "a.py::t2[y]", "b.py::t"]
     assert m.uncollected(tests) == ["a.py::t2[y]", "b.py::t"]
     assert seen[0][-2:] == ["a.py", "b.py"] and "--collect-only" in seen[0]
 

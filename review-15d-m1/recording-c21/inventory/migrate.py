@@ -206,7 +206,8 @@ def uncollected(tests: list[str]) -> list[str]:
         text=True,
         check=False,
     )
-    return sorted(set(tests) - set(out.stdout.split()))
+    # One node ID per line; an ID may hold spaces ("[…-spent Hit Point Dice]").
+    return sorted(set(tests) - {line.strip() for line in out.stdout.splitlines()})
 
 
 if __name__ == "__main__":
