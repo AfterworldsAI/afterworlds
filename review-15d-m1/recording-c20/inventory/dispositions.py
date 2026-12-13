@@ -100,6 +100,15 @@ C19_ONLY = frozenset(
         RC + "test_relentless_rage_refuses_damage_to_its_raging_holder_before_any_die",
     }
 )
+#: Controls that read only a superseded release (its pinned file): kept as
+#: regressions, but no evidence of play on C20.
+SUPERSEDED_ONLY = frozenset(
+    {"tests/pipeline/rpg/test_rest.py::test_the_superseded_c18_types_no_rest_start"}
+)
+TRAMPLE = [
+    T + f"test_a_trample_save_effect_offers_it_too[{p}]"
+    for p in ("None-not_asked", "drop_to_0-declined", "relentless_rage-succeeded")
+]
 
 #: Notes whose claim C20 changes. ``{release}`` is the recorded C20.
 REWRITTEN: dict[str, str] = {
@@ -226,7 +235,7 @@ ADDED: dict[str, tuple[str, list[str]]] = {
         "",
         [
             T + "test_a_wolf_bite_offers_the_save_after_its_dice",
-            T + "test_a_trample_save_effect_offers_it_too",
+            *TRAMPLE,
             F + "test_rage_resistance_decides_whether_the_question_comes",
         ],
     ),
@@ -315,7 +324,8 @@ ADDED: dict[str, tuple[str, list[str]]] = {
             T + "test_a_wolf_bite_offers_the_save_after_its_dice",
             T + "test_a_hidden_bite_asks_at_once_naming_nothing_hidden",
             T + "test_a_hidden_trample_asks_it_too",
-            T + "test_a_trample_save_effect_offers_it_too",
+            *TRAMPLE,
+            T + "test_a_trample_with_no_decision_source_lets_the_drop_stand",
             T + "test_the_question_pauses_after_the_dice_and_resumes_on_the_same_rolls",
             T
             + "test_a_turn_with_a_sequence_pauses_for_relentless_after_the_bites_dice"
@@ -333,7 +343,6 @@ ADDED: dict[str, tuple[str, list[str]]] = {
             "and_lands_prone",
             F + "test_replayed_decline_drops_to_0_and_spends_no_use",
             F + "test_a_player_rolled_story_asks_for_the_save_die_next",
-            F + "test_without_the_typed_save_the_fall_still_refuses_after_its_die",
             F + "test_the_turn_asks_the_answer_advances_and_the_resume_applies_it",
             F + "test_declining_drops_to_0_ends_the_rage_and_audits_only_the_fall",
             F + "test_a_record_beside_the_fall_is_delivered_first_and_audited_once",
@@ -457,7 +466,8 @@ def plan(
         note = f"{note} {sentence}" if sentence else note
         if c19_label in note:
             raise SystemExit(f"refused: {ident}'s note still names C19")
-        out[ident] = (note, sorted((set(tests) - C19_ONLY) | set(added)))
+        kept = set(tests) - C19_ONLY - SUPERSEDED_ONLY
+        out[ident] = (note, sorted(kept | set(added)))
     return out
 
 

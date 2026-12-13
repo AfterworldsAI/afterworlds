@@ -102,7 +102,54 @@ Each gap is a real case that a note claims, or that an Owner decision requires, 
    Today the adapter refuses with "Owner Decision pending". Two cases are needed: one with uses still expended after the credit, and one with uses full.
 6. **The published route.** No published-release test names either feature. The peer `afterworlds-a0` owns `tests/ingestion/mechanical/test_relentless_persistent_rage_on_published_release.py`.
 
-## Resume order (after C20 is recorded and selected)
+## 13 December 2026 link repair (after Codex's refused run)
+
+Codex ran `dispositions.py` once, and it refused correctly before writing anything (`.claude-pr/c20-inventory-scratch/codex-disposition.log`). It found 16 published cases failing, which are still under repair, and one stale link.
+
+Since then, a fresh `pytest --collect-only` of all 14 linked files finds:
+
+- **all 210 linked IDs present**;
+- **no file containing a fixture or simulation marker.**
+
+The changes in this repair:
+
+- **`test_a_trample_save_effect_offers_it_too`** is now parametrized. All three cases (`None-not_asked`, `drop_to_0-declined`, `relentless_rage-succeeded`) are linked on `relentless_rage` and `rage/damage_resistance`. The new `test_a_trample_with_no_decision_source_lets_the_drop_stand` is linked on `relentless_rage`.
+- **Superseded-only controls are no longer linked** (`SUPERSEDED_ONLY`, plus one removal from `ADDED`). Each of these reads only a superseded release's pinned file, so it is a regression check but not evidence of play on C20:
+  - `test_relentless_fall_turn.py::test_without_the_typed_save_the_fall_still_refuses_after_its_die` (C19);
+  - `test_rest.py::test_the_superseded_c18_types_no_rest_start` (C18), which C19 had linked on both `starting` rows.
+
+  Each `starting` row keeps `test_start_judges_the_typed_hit_points_now_and_one_rest_runs_at_a_time`.
+- **Other evidence the migration touched was reviewed** (`8496237f` changed `test_rage_combat`, `test_rage_turn`, `test_rest`, `test_c19_feature_guards`, `test_rage_entry_guards`, `test_base_armor_class_choice` and others). A static scan of every linked test body found that:
+  - `c19_index()` now loads the superseded C19 file, and `selected_index()` is the release;
+  - the remaining reads of a superseded release are negative controls inside tests that also assert on the selected release (for example the no-ceiling control in `test_the_hit_points_are_held_under_the_effective_maximum`). These are kept, as at C19.
+- **Deliberately left unlinked:**
+  - the four prone-on-landing cases in `test_relentless_fall_turn.py`, because `glossary.falling/*` stays open;
+  - `test_c20_types_what_the_superseded_c19_did_not`, an authority check, not play.
+- **`stale_control.py` (new).** It is the C16 control, except that it expects exactly one disposition change, Feral Instinct `open` → `guarded_refusal`. The C16 control's equal-count assertion would fail on that row.
+
+## Commands to run once the 16 published cases pass
+
+Run these from the repository root with this worktree's interpreter (`venv/Scripts/python.exe`; the shared `python` imports another checkout). `19483560` is the #248 merge, `origin/main`. Its `inventory.json` is the committed C19-bound one, unchanged up to `HEAD`.
+
+1. `venv/Scripts/python.exe review-15d-m1/recording-c20/inventory/dispositions.py 19483560`
+   - It refuses before writing unless the header is C20, `PENDING` is empty, no linked file has a fixture marker, the 22 rows are guarded in the baseline and here, Feral Instinct is open in the baseline, and all 210 linked tests pass.
+   - Expect `moved …` for 23 rows.
+   - It must run before the rebind, because the rebind requires every linked proof in the inventory to pass.
+2. `venv/Scripts/python.exe review-15d-m1/recording-c16/inventory/rebind.py`
+   - It rebinds the other proofs, whose digests did not move (for example the two order-bonus rows), to C20's projection.
+3. `venv/Scripts/python.exe scripts/srd_inventory.py check --baseline 19483560`
+   - Expect exit 0, with no `ERROR` or `INVALIDATED` lines.
+4. `venv/Scripts/python.exe review-15d-m1/recording-c20/inventory/stale_control.py 19483560`
+   - Expect `ok False` and `changed dispositions {'classes.barbarian.feral_instinct/feral_instinct': ('open', 'guarded_refusal')}`.
+5. `venv/Scripts/python.exe scripts/run_focused_tests.py --check tests/pipeline/rpg/test_srd_inventory.py tests/pipeline/rpg/test_srd_inventory.py review-15d-m1/recording-c20/inventory/tests/test_dispositions.py`
+   - `test_srd_inventory.py` already pins the C20 header and the guarded set including Feral Instinct, so it fails until step 1 has run.
+6. Commit together: `docs/architecture/issue-15d-srd-inventory/inventory.json` and `tests/pipeline/rpg/test_srd_inventory.py`.
+
+`inventory.json` was already regenerated on C20 (`scripts/srd_inventory.py generate`). If another selection change lands first, rerun `generate` before step 1. It keeps reviewed fields and only rewrites generated ones.
+
+Any edit to the shared playability doc is coordinated separately.
+
+## Resume order as prepared on 12 December (history)
 
 1. Reconcile `ADDED` with the migrated test files.
    - `fixture_files` refuses any file that still contains `c20_fixture` (a definition or an import) or `simulated_feral_instinct`, and it checks the whole file.

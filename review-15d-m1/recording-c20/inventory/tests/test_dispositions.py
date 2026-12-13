@@ -40,7 +40,7 @@ def test_every_c19_row_moves_without_its_c19_only_refusals() -> None:
     assert planned.keys() == c19_rows.keys() and len(planned) == 22
     for ident, (note, tests) in planned.items():
         assert c19_label not in note and LABEL in note, ident
-        assert not set(tests) & d.C19_ONLY, ident
+        assert not set(tests) & (d.C19_ONLY | d.SUPERSEDED_ONLY), ident
         assert set(d.ADDED.get(ident, ("", []))[1]) <= set(tests), ident
         assert tests == sorted(set(tests)), ident
     # Rows C20 does not touch keep C19's evidence whole.
@@ -57,6 +57,17 @@ def test_new_rows_are_not_c19_rows_and_name_c20() -> None:
     assert d.NEW.keys() == {d.FERAL} and not d.NEW.keys() & c19_rows.keys()
     for note, tests in d.NEW.values():
         assert LABEL in note.format(release=LABEL) and tests
+
+
+def test_the_stale_control_names_only_changed_dispositions() -> None:
+    import stale_control as sc
+
+    def rows(**kw: str) -> dict[str, Any]:
+        return {"rows": [{"id": i, "disposition": v} for i, v in kw.items()]}
+
+    stale = rows(a="open", b="guarded_refusal", gone="open")
+    current = rows(a="guarded_refusal", b="guarded_refusal", new="open")
+    assert sc.changed_dispositions(stale, current) == {"a": ("open", "guarded_refusal")}
 
 
 def test_a_row_c19_did_not_guard_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
