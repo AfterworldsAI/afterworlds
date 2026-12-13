@@ -55,6 +55,7 @@ from afterworlds.pipeline.rpg import familiars, rest_marks
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.defense import damage_responses, facts_of
+from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -71,6 +72,7 @@ __all__ = [
     "possible_conditions",
     "preflight",
     "take_damage",
+    "with_relentless_rage",
 ]
 
 _RULES = "play.damage_and_healing"
@@ -150,14 +152,20 @@ class DamageTaken:
     responses: tuple[str, ...]
     outcome: str
     effects: tuple[SheetEffect, ...]
+    #: Relentless Rage's choice and save at this drop to 0 Hit Points, if
+    #: offered (:func:`with_relentless_rage`).
+    relentless: dict[str, object] | None = None
 
     def provenance(self) -> dict[str, object]:
-        return {
+        out: dict[str, object] = {
             "rolled": self.rolled,
             "taken": self.taken,
             "responses": list(self.responses),
             "outcome": self.outcome,
         }
+        if self.relentless is not None:
+            out["relentless_rage"] = self.relentless
+        return out
 
 
 def _as_character(target: TurnSubject) -> bool:
@@ -197,10 +205,14 @@ def fixed_part(term: DamageTerm) -> int | None:
     return 0
 
 
-def preflight(target: TurnSubject, damage_type: DamageType) -> None:
+def preflight(
+    target: TurnSubject, damage_type: DamageType, *, relentless: bool = False
+) -> None:
     """Every refusal :func:`take_damage` could raise for *target* and
     *damage_type*, raised now, before any die is rolled: the recorded state the
-    lifecycle needs, the zero-HP treatment and the damage responses."""
+    lifecycle needs, the zero-HP treatment and the damage responses.
+    *relentless*: the route offers Relentless Rage's save at a drop to 0
+    (:func:`with_relentless_rage`, shown, with a decision source)."""
     familiars.no_zero_hp_path(target, "damage")
     index = target.index
     if index is None:
@@ -226,7 +238,7 @@ def preflight(target: TurnSubject, damage_type: DamageType) -> None:
 
     done = rage.executed(target)  # its Resistance is a damage response
     if isinstance(target, TurnCharacter):
-        rage.before_damage(target)
+        rage.before_damage(target, relentless)
     unexecuted = [e for e in other_effects(target) if e.instance_id not in done]
     if unexecuted:
         raise _refuse(
@@ -308,10 +320,34 @@ def _ends_rage[**P](
         done = resolve(target, *args, **kwargs)
         if not isinstance(target, TurnCharacter):
             return done
-        ended = rage.ended_by(target, done.effects)
+        offered = bool(kwargs.get("relentless", False))
+        ended = rage.ended_by(target, done.effects, offered)
         return replace(done, effects=(*done.effects, ended)) if ended else done
 
     return ending
+
+
+def with_relentless_rage(
+    target: TurnSubject, taken: DamageTaken, dice: DiceService
+) -> DamageTaken:
+    """*taken* after Relentless Rage's choice and save, where *taken* drops
+    *target* (as it stood before the damage) to 0 Hit Points without killing
+    it outright and it was raging with the feature (:func:`.rage.relentless_rage`);
+    *taken* unchanged otherwise. Called once per hit, after
+    ``take_damage(..., relentless=True)``, by routes that checked
+    ``preflight(..., relentless=True)``."""
+    from afterworlds.pipeline.rpg import rage
+
+    if not isinstance(target, TurnCharacter) or taken.outcome != (
+        "unconscious_and_dying"
+    ):
+        return taken
+    found = rage.relentless_rage(target, taken.effects, dice)
+    if found is None:
+        return taken
+    effects, record = found
+    outcome = "relentless_rage" if record["result"] == "succeeded" else taken.outcome
+    return replace(taken, effects=effects, outcome=outcome, relentless=record)
 
 
 @_stops_rest
@@ -325,16 +361,19 @@ def take_damage(
     knock_out: bool = False,
     more: tuple[tuple[int, DamageType], ...] = (),
     dies_at_zero: bool = False,
+    relentless: bool = False,
 ) -> DamageTaken:
     """The effects on *target* of *amount* damage of *damage_type* (and of
     each further ``(amount, type)`` in *more*: one hit's other damage terms),
-    or a typed refusal. Pure: nothing is written.
+    or a typed refusal. Pure: nothing is written. *relentless*: the caller
+    applies :func:`with_relentless_rage` to the result.
 
     Responses apply per type; the hit's damage is then one amount, so
     temporary hit points, the bound, massive damage and every zero-HP
     consequence are judged once per hit (``play.damage_and_healing``).
     *dies_at_zero*: the attack's own clause, *"The target dies if it is
     reduced to 0 Hit Points by this attack"*, replaces falling Unconscious."""
+    del relentless  # read by the _ends_rage wrapper
     familiars.no_zero_hp_path(target, "damage")
     index = target.index
     if index is None:

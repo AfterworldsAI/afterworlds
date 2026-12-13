@@ -152,6 +152,47 @@ INITIATIVE_CONTRIBUTORS: frozenset[str] = frozenset(
         "feats.alert",
     }
 )
+#: Feral Instinct (``classes.md``:300): Advantage on Initiative, executed
+#: where its C20 fact is typed (:func:`_feral_instinct`).
+FERAL_INSTINCT = "classes.barbarian.feral_instinct"
+
+
+def _feral_instinct(
+    state: Dnd5eCharacterState, index: AuthorityIndex
+) -> tuple[str, dict[str, str]] | None:
+    """Feral Instinct's typed Advantage on its holder's Initiative, with its
+    authority (an override on the record refuses), or ``None`` when it is not
+    held or not typed (then it stays a refused contributor)."""
+    if FERAL_INSTINCT not in _features(state, index, frozenset({FERAL_INSTINCT})):
+        return None
+    component = index.component(FERAL_INSTINCT, "feral_instinct")
+    typed = [
+        ef
+        for ef in (component.facts if component else ())
+        if isinstance(ef.fact, AdvantageFact)
+    ]
+    if not typed:
+        return None
+    fact = typed[0].fact
+    assert isinstance(fact, AdvantageFact)
+    roll = fact.roll
+    if (
+        len(typed) != 1
+        or typed[0].qualifier is not None
+        or (component is not None and component.applies_when is not None)
+        or roll.context is not RollContext.INITIATIVE
+        or roll.actor is not RollActor.SUBJECT
+        or roll.ability is not None
+        or roll.skill is not None
+        or fact.state is not AdvantageState.ADVANTAGE
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{FERAL_INSTINCT}/feral_instinct is typed in a shape this check "
+            "does not execute",
+        )
+    authority = {f"feature:{FERAL_INSTINCT}": certify_template(index, FERAL_INSTINCT)}
+    return f"{FERAL_INSTINCT}/feral_instinct", authority
 
 
 #: Level 1 roles whose bonus to some Intelligence checks is prose-bound in the
@@ -807,6 +848,9 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedCheck:
         )
     certificate = certify(operation, index)
     spec = _spec(operation, proposal, index, character)
+    if operation is Operation.INITIATIVE:
+        # Persistent Rage's regain is offered when the roll is made.
+        rage.initiative_preflight(character)
     if spec.alternative is not None and proposal.visibility is RollVisibility.HIDDEN:
         # Hidden: the standing preference picks the ability first, and only
         # that check is prepared; the unchosen path is never validated.
@@ -900,15 +944,21 @@ def _prepared(
 ) -> PreparedCheck:
     ability, skill = spec.ability, spec.skill
     state = _state(character)
-    extra = (
-        INITIATIVE_CONTRIBUTORS if operation is Operation.INITIATIVE else frozenset()
-    )
+    initiative = operation is Operation.INITIATIVE
+    feral = _feral_instinct(state, index) if initiative else None
+    extra = INITIATIVE_CONTRIBUTORS if initiative else frozenset()
+    if feral is not None:
+        extra -= {FERAL_INSTINCT}
     raging = rage.for_check(character, index, ability, spec.contexts)
     _refuse_contributors(character, state, index, ability, extra, raging)
     authorities = _refuse_order_bonus(state, index, skill)
     advantage, disadvantage = _advantage(
         character, index, ability, skill, spec.contexts
     )
+    if feral is not None:
+        # Surprise's Disadvantage, if any, cancels it as usual.
+        advantage = (*advantage, feral[0])
+        authorities = {**authorities, **feral[1]}
     if raging is not None:
         advantage = (*advantage, *raging.advantage)
         authorities = {**authorities, **raging.authorities}

@@ -66,6 +66,7 @@ from afterworlds.pipeline.rpg.damage import (
     fixed_part,
     preflight,
     take_damage,
+    with_relentless_rage,
 )
 from afterworlds.pipeline.rpg.defense import (
     condition_immune,
@@ -629,9 +630,12 @@ def prepare(
                     RefusalKind.INVALID_SELECTION,
                     f"a target is larger than {t.maximum_size.value}",
                 )
+        # Relentless Rage's save is the acting character's choice, asked even
+        # after hidden damage (#231 Owner ruling A), naming nothing hidden.
+        relentless = target is actor
         for term in fact.failure_damage:
             assert term.damage_type is not None
-            preflight(target, term.damage_type)
+            preflight(target, term.damage_type, relentless=relentless)
         # The target's immunity to each condition a failure imposes, read
         # before any die (it can refuse for an unvalidated recorded one).
         # "a creature that has the Prone condition" (Trample): read from the
@@ -756,8 +760,16 @@ def roll(
         if own:
             (first, first_type), *rest = own
             hit = take_damage(
-                target, first, first_type, critical=False, more=tuple(rest)
+                target,
+                first,
+                first_type,
+                critical=False,
+                more=tuple(rest),
+                relentless=True,
             )
+            # At a drop to 0, Relentless Rage's save before any rider (the
+            # preflight refused a route that cannot offer it).
+            hit = with_relentless_rage(target, hit, dice)
             effects.extend(hit.effects)
             result["damage"] = hit.provenance()
             target = with_effects(target, list(hit.effects))

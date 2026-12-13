@@ -384,20 +384,87 @@ def _initiative_stops(
     rollers: tuple[SubjectRef, ...],
     character: TurnCharacter,
     subjects: dict[tuple[str, str], TurnSubject],
+    hidden: bool = False,
 ) -> tuple[SheetEffect, ...]:
     """Rolling Initiative stops each roller's running rest (CRD Issue 15d,
-    ``rules-glossary.md``:1045, :1289), recorded with the roll itself."""
+    ``rules-glossary.md``:1045, :1289), recorded with the roll itself; the
+    acting character's Persistent Rage regain may wait on that rest."""
     out: list[SheetEffect] = []
     for ref in rollers:
         if ref.kind != "character":
             continue
-        subject = (
-            character
-            if ref.subject_id == character.subject_id
-            else subjects.get(("character", str(ref.subject_id)))
-        )
-        out += rest_marks.stopped(subject, "rolling_initiative")
+        me = ref.subject_id == character.subject_id
+        subject = character if me else subjects.get(("character", str(ref.subject_id)))
+        waits = rage.regain_waits(character, hidden) if me else None
+        out += rest_marks.stopped(subject, "rolling_initiative", regain_waits=waits)
     return tuple(out)
+
+
+#: What may still run while the acting character's Persistent Rage question
+#: waits on its rest's settlement: the settlement itself, turn edges and
+#: their automatic consequences, creatures' operations and encounter
+#: bookkeeping (a ``start_encounter`` only without the character).
+_BEFORE_SETTLEMENT = frozenset(
+    o.value
+    for o in (
+        Operation.REST,
+        Operation.BEGIN_TURN,
+        Operation.END_TURN,
+        Operation.DEATH_SAVING_THROW,
+        Operation.STABLE_RECOVERY,
+        Operation.KNOCKOUT_RECOVERY,
+        Operation.CREATURE_ATTACK,
+        Operation.CREATURE_SAVE_EFFECT,
+        Operation.CREATURE_SPECIES,
+        Operation.CREATURE_MOVE,
+        Operation.START_ENCOUNTER,
+        Operation.JOIN_ENCOUNTER,
+        Operation.LEAVE_ENCOUNTER,
+        Operation.END_ENCOUNTER,
+    )
+)
+
+
+def _settle_first(proposal: RollProposal, character: TurnCharacter) -> None:
+    """While the player's Persistent Rage question waits on a rest's
+    settlement (``regain_waits: ask``), the character's own later actions
+    and Initiative wait too: the answer is given before any later result is
+    seen (CRD Issue 15d, #231). Same Turn (the Initiative's preview marks the
+    rest) or a later one. The refusal is the GameMaster's and names no roll."""
+    anchors = getattr(character.stored.state, "rest_anchors", None)
+    episode = anchors.episode if anchors is not None else None
+    if episode is None or episode.regain_waits != "ask":
+        return
+    operation = proposal.operation or ""
+    selection = proposal.encounter
+    mine = selection is not None and any(
+        c.kind == "character" and c.subject_id == character.subject_id
+        for c in selection.combatants
+    )
+    if operation in _BEFORE_SETTLEMENT and not (
+        operation == Operation.START_ENCOUNTER.value and mine
+    ):
+        return
+    raise AdjudicationRefusal(
+        RefusalKind.INVALID_SELECTION,
+        f"rest {episode.instance_id}'s interruption is unsettled and the "
+        "character's choice waits on it: settle it first (rest_step: "
+        "interrupt), then the character acts",
+    )
+
+
+def _persistent_rage(
+    character: TurnCharacter, dice: object, provenance: str, hidden: bool
+) -> tuple[tuple[SheetEffect, ...], str]:
+    """Persistent Rage's regain as the character rolls Initiative (CRD Issue
+    15d), recorded in the roll's provenance when it was due. A hidden roll
+    asks nothing: the standing preference decides."""
+    effects, record = rage.initiative_regain(character, dice, hidden)
+    if record is None:
+        return (), provenance
+    return effects, json.dumps(
+        {**json.loads(provenance), "persistent_rage": record}, sort_keys=True
+    )
 
 
 def _title(key: str) -> str:
@@ -519,6 +586,7 @@ class D20RulesSystemAdapter:
         Pure: no dice, pending roll or record. Callers check every proposal of
         a turn before any of them has an effect.
         """
+        _settle_first(proposal, character)
         if proposal.reaction_to is not None and proposal.operation not in (
             Operation.CREATURE_ATTACK.value,
             Operation.DECLINE_REACTION.value,
@@ -605,6 +673,7 @@ class D20RulesSystemAdapter:
         entered this Turn stands for a check after it, and an actor-turn edge
         ends what it expires, whatever its death save or recharge rolls.
         *coordination* is the turn document as the operation will read it."""
+        hidden = proposal.visibility is RollVisibility.HIDDEN
         if proposal.operation in _EDGES:
             return _expired(proposal, character, subjects, coordination)
         if proposal.operation == Operation.REST.value:
@@ -614,10 +683,10 @@ class D20RulesSystemAdapter:
         if proposal.operation in _ENTRY:
             prepared = encounters.prepare_start(proposal, character, subjects)
             rollers = tuple(r for g in prepared.groups for r in g.members)
-            return _initiative_stops(rollers, character, subjects)
+            return _initiative_stops(rollers, character, subjects, hidden)
         if proposal.operation == Operation.INITIATIVE.value:
             me = SubjectRef(kind="character", subject_id=character.subject_id)
-            return _initiative_stops((me,), character, subjects)
+            return _initiative_stops((me,), character, subjects, hidden)
         if proposal.operation != Operation.RAGE.value:
             return ()
         effects, _ = rage.resolve(
@@ -802,6 +871,23 @@ class D20RulesSystemAdapter:
         if weapon is not None and weapon.mastery and attacks.topples(character, weapon):
             return [(weapon.target.kind, str(weapon.target.subject_id))]
         return []
+
+    def may_ask_after_dice(
+        self, proposal: RollProposal, character: TurnCharacter
+    ) -> bool:
+        """Whether *proposal* could stop for the Sojourner's own decision
+        after its dice, whatever the dice handling: a creature's damage to
+        the acting character, raging with Relentless Rage (CRD Issue 15d)."""
+        if proposal.creature_save_effect is not None:
+            refs = list(proposal.creature_save_effect.targets)
+        elif proposal.creature_attack is not None:
+            refs = [proposal.creature_attack.target]
+        else:
+            return False
+        me = ("character", str(character.subject_id))
+        return me in {(r.kind, str(r.subject_id)) for r in refs} and (
+            rage.relentless_holder(character)
+        )
 
     def sunlight_rollers(
         self,
@@ -990,7 +1076,7 @@ class D20RulesSystemAdapter:
                     rage.prepare(proposal, character), coordination, dice=dice_service
                 )
                 if proposal.operation == Operation.RAGE.value
-                else rest.resolve(rest.prepare(proposal, character))
+                else rest.resolve(rest.prepare(proposal, character), dice_service)
             )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
@@ -1174,25 +1260,33 @@ class D20RulesSystemAdapter:
             "undetermined": "undetermined",
         }
         outcome = outcomes[rolled.outcome]
+        provenance = rolled.provenance_json()
+        rolled_initiative: tuple[SheetEffect, ...] = ()
+        if proposal.operation == Operation.INITIATIVE.value:
+            hidden = proposal.visibility is RollVisibility.HIDDEN
+            regained, provenance = _persistent_rage(
+                character, dice_service, provenance, hidden
+            )
+            rolled_initiative = (
+                *_initiative_stops(
+                    (SubjectRef(kind="character", subject_id=character.subject_id),),
+                    character,
+                    subjects or {},
+                    hidden,
+                ),
+                *regained,
+            )
 
         return ResolvedAdjudicationRecord(
             check_label=proposal.check_label,
             visibility=proposal.visibility,
             expression=rolled.prepared.expression,
             raw_rolls=rolled.raw_rolls,
-            modifiers_json=rolled.provenance_json(),
+            modifiers_json=provenance,
             total=rolled.total,
             dc=rolled.prepared.dc,
             outcome=outcome,
-            sheet_effects=(
-                _initiative_stops(
-                    (SubjectRef(kind="character", subject_id=character.subject_id),),
-                    character,
-                    subjects or {},
-                )
-                if proposal.operation == Operation.INITIATIVE.value
-                else ()
-            ),
+            sheet_effects=rolled_initiative,
             source=("hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai"),
             gm_cheating_at_roll=gm_cheating,
         )
@@ -1246,18 +1340,27 @@ class D20RulesSystemAdapter:
         prepared = self._prepare_encounter(proposal, character, subjects)
         if prepared is not None:
             rolled = encounters.roll_start(prepared, dice_service, coordination)
+            rollers = tuple(r for g in prepared.groups for r in g.members)
+            # The one character an encounter admits is the acting character.
+            hidden = source == "hidden"
+            regained, provenance = (
+                _persistent_rage(
+                    character, dice_service, rolled.provenance_json(), hidden
+                )
+                if any(r.kind == "character" for r in rollers)
+                else ((), rolled.provenance_json())
+            )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
                 visibility=proposal.visibility,
                 expression=rolled.expression,
                 raw_rolls=rolled.raw_rolls,
-                modifiers_json=rolled.provenance_json(),
+                modifiers_json=provenance,
                 total=0,
                 outcome="undetermined",
-                sheet_effects=_initiative_stops(
-                    tuple(r for g in prepared.groups for r in g.members),
-                    character,
-                    subjects,
+                sheet_effects=(
+                    *_initiative_stops(rollers, character, subjects, hidden),
+                    *regained,
                 ),
                 source=source,
                 gm_cheating_at_roll=gm_cheating,

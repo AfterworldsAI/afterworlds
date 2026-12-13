@@ -827,6 +827,13 @@ class RestEpisode(_Model):
     its instance, its attested time then, and the time rested before that
     point. Each timed step moves that Rage to at least its anchored time
     plus the time rested since.
+
+    ``regain_waits``: the character rolled Initiative while this rest was
+    unsettled, with Persistent Rage's regain then due, and how it is settled
+    once the interruption is, after any benefits it earned (#231): ``ask``
+    the player (a shown roll), or ``regain_expended_uses`` without asking (a
+    hidden roll, the standing preference as of that roll). A hidden roll
+    whose preference saves the regain leaves nothing waiting.
     """
 
     instance_id: str = Field(min_length=1)
@@ -839,11 +846,14 @@ class RestEpisode(_Model):
     rage_instance: str | None = Field(default=None, min_length=1)
     rage_seconds: int = Field(default=0, ge=0)
     rage_rested_from: int = Field(default=0, ge=0)
+    regain_waits: Literal["ask", "regain_expended_uses"] | None = None
 
     @model_validator(mode="after")
     def stopped_while_running(self) -> Self:
         if self.stopped_by is not None and self.status != "running":
             raise ValueError("only a running rest records an unsettled interruption")
+        if self.regain_waits and self.stopped_by is None:
+            raise ValueError("a regain waits only on an unsettled interruption")
         if self.status == "interrupted" and self.rest != "long_rest":
             raise ValueError("an interrupted Short Rest is over, not held")
         n = self.interruptions + (1 if self.status == "running" else 0)
@@ -965,6 +975,12 @@ class Dnd5eCharacterState(_SharedState):
     #: checks the player makes with Strength while raging. Any other option
     #: skill, and every skill when absent, keeps its usual ability.
     primal_strength_skills: tuple[Skill, ...] | None = None
+    #: Persistent Rage's standing hidden-Initiative preference (CRD Issue
+    #: 15d, #231 Owner decision of 12 December 2026): set when the feature is
+    #: gained. On a hidden Initiative the player is never asked; with
+    #: ``regain_expended_uses`` the regain is taken, and absent (every earlier
+    #: sheet) it is saved for later.
+    persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None
     saving_throw_proficiencies: tuple[SavingThrowGrant, ...] | None = None
     weapon_proficiencies: tuple[WeaponProficiencyGrant, ...] | None = None
     armor_training: tuple[ArmorTrainingGrant, ...] | None = None

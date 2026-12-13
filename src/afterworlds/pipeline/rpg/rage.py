@@ -75,6 +75,21 @@ character's attacks, the damage it takes and attacks against it, as before
 
 No Concentration or Spells is read but has no path to bind: there is no cast
 operation, and entry or extension while concentrating stays refused.
+
+Relentless Rage and Persistent Rage (``classes.md``:313-317, :327-331) are
+executed on their C20 facts (schema 32), each refused by name where untyped:
+
+* Persistent Rage (:func:`for_holder`): its holder's Rage is recorded with no
+  turn edge or election, lasts its typed span on the attested clock and ends
+  early only on the replacement early end (Unconscious, Heavy armor); it is
+  not extended. On rolling Initiative the player may regain every expended
+  use (:func:`initiative_regain`), once until the typed rest; over a running
+  rest the offer waits on that rest's settlement (:func:`settlement_regain`);
+* Relentless Rage (:func:`relentless_rage`): a raging holder dropped to 0 Hit
+  Points without dying outright may make the typed save, its DC rising per
+  use until its typed rests reset it (:func:`rest_reset`), asked shown or
+  after hidden damage. A route that does not offer it refuses before any die
+  (:func:`before_damage`) or at the drop (:func:`ended_by`).
 """
 
 from __future__ import annotations
@@ -103,7 +118,9 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageScope,
     DamageType,
     EarlyEnd,
+    EffectDurationReplacementFact,
     EffectEndsEarlyFact,
+    EffectEndsEarlyReplacementFact,
     EffectEntryRestrictionFact,
     EffectExtensionFact,
     EffectExtensionMeans,
@@ -111,9 +128,13 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectMaximumDurationFact,
     EffectProhibition,
     EffectProhibitionFact,
+    FeatureUseRestorationFact,
     FeatureUsesFact,
+    HitPointCeiling,
+    HitPointCeilingFact,
     RecordKind,
     RecurrenceBoundary,
+    RestKind,
     RollActor,
     RollContext,
     ShieldBonusFact,
@@ -121,6 +142,8 @@ from afterworlds.ingestion.mechanical.representation import (
     TurnBoundary,
     TurnOwner,
     TurnWhich,
+    UseRestorationEvent,
+    ZeroHitPointSaveOptionFact,
 )
 from afterworlds.models.dnd5e_state import (
     ActiveEffect,
@@ -145,7 +168,12 @@ from afterworlds.pipeline.rpg.capability import (
     certify_template,
 )
 from afterworlds.pipeline.rpg.conditions import cannot_act, effective
-from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, decide
+from afterworlds.pipeline.rpg.dice import (
+    DecisionOption,
+    DecisionRequest,
+    DiceService,
+    decide,
+)
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (
@@ -171,11 +199,26 @@ __all__ = [
     "executed",
     "extension_window",
     "ELECTION",
+    "PERSISTENT_COUNTER",
+    "RELENTLESS_COUNTER",
+    "Persistent",
+    "RelentlessSave",
+    "before_damage",
     "election",
     "for_attack",
+    "for_holder",
+    "initiative_preflight",
+    "initiative_regain",
     "kept_through",
     "for_check",
+    "regain_waits",
+    "settlement_regain",
+    "persistent_terms",
     "prepare",
+    "relentless_holder",
+    "relentless_rage",
+    "relentless_save",
+    "rest_reset",
     "require_enemy_fact",
     "resistances",
     "resolve",
@@ -242,6 +285,9 @@ class Terms:
     #: The armor category entry is refused in (C18), or ``None`` when the
     #: binding types no entry restriction.
     entry_refused_in: ArmorCategory | None = None
+    #: Read for a holder of Persistent Rage (:func:`for_holder`): its span
+    #: and early end replace the turn-bound duration, and nothing extends it.
+    persistent: bool = False
 
 
 def _facts(index: AuthorityIndex, record: str, component: str) -> list[object]:
@@ -340,6 +386,85 @@ def terms(index: AuthorityIndex) -> Terms:
     )
 
 
+_ENTRY_REF = ComponentReference(record_key=RAGE, component_key="rage")
+_DURATION_REF = ComponentReference(record_key=RAGE, component_key="duration")
+
+
+@dataclass(frozen=True)
+class Persistent:
+    """Persistent Rage as one binding types it (``classes.md``:329-331, C20
+    schema 32): the Rage's span and early end for its holder, and the regain
+    on rolling Initiative."""
+
+    lasts_seconds: int
+    ends_early: tuple[EarlyEnd, ...]
+    restoration: FeatureUseRestorationFact
+    authorities: dict[str, str]
+
+
+def persistent_terms(index: AuthorityIndex) -> Persistent:
+    """Persistent Rage's terms under *index*, or a typed refusal: up to C19
+    it is prose, and its three facts are read together, never one without
+    the others. An override is reported as one before the facts are read."""
+    authority = certify_template(index, PERSISTENT_RAGE)
+    facts = _facts(index, PERSISTENT_RAGE, "persistent_rage")
+    lasts = [f for f in facts if isinstance(f, EffectDurationReplacementFact)]
+    early = [f for f in facts if isinstance(f, EffectEndsEarlyReplacementFact)]
+    regain = [f for f in facts if isinstance(f, FeatureUseRestorationFact)]
+    if not (lasts or early or regain):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{PERSISTENT_RAGE} changes how long the character's Rage lasts and "
+            "what ends it, and is not typed under this binding",
+        )
+    if (
+        (len(lasts), len(early), len(regain)) != (1, 1, 1)
+        or lasts[0].of != _DURATION_REF
+        or early[0].of != _DURATION_REF
+        or not early[0].when
+        or lasts[0].lasts.or_until is not None
+        or regain[0].uses_of != _ENTRY_REF
+        or regain[0].on is not UseRestorationEvent.ROLLING_INITIATIVE
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{PERSISTENT_RAGE}'s typed span, early end and regain are not the "
+            "ones this runtime executes",
+        )
+    seconds = _CALENDAR_SECONDS.get(lasts[0].lasts.unit)
+    if seconds is None:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            f"{PERSISTENT_RAGE}'s span is stated in {lasts[0].lasts.unit.value}s, "
+            "which have no stated length",
+        )
+    return Persistent(
+        lasts_seconds=lasts[0].lasts.amount * seconds,
+        ends_early=early[0].when,
+        restoration=regain[0],
+        authorities={f"feature:{PERSISTENT_RAGE}": authority},
+    )
+
+
+def for_holder(
+    found: Terms, index: AuthorityIndex, state: Dnd5eCharacterState
+) -> Terms:
+    """*found* as it applies to *state*: for a holder of Persistent Rage, its
+    early end replaces Rage's, it lasts its typed span (within Rage's own
+    longest duration, which stays in force) and nothing extends it; a
+    refusal when the holder's Persistent Rage is untyped."""
+    if not _holds(index, state, PERSISTENT_RAGE):
+        return found
+    kept = persistent_terms(index)
+    return replace(
+        found,
+        ends_early=kept.ends_early,
+        cap_seconds=min(found.cap_seconds, kept.lasts_seconds),
+        authorities=found.authorities | kept.authorities,
+        persistent=True,
+    )
+
+
 def _holds(index: AuthorityIndex, state: Dnd5eCharacterState, feature: str) -> bool:
     """Whether a class level of *state* has gained *feature*."""
     return any(
@@ -382,6 +507,17 @@ def active(subject: TurnSubject) -> ActiveEffect | None:
         and len({getattr(s, "value", None) for s in picks}) == len(picks)
         else None
     )
+    # A Persistent Rage holder's Rage has no turn edge and no election
+    # (:func:`_ends`); one recorded with either would lapse or extend wrongly.
+    index = subject.index
+    persistent = (
+        isinstance(subject, TurnCharacter)
+        and index is not None
+        and _holds(index, subject.stored.state, PERSISTENT_RAGE)
+    )
+    if persistent:
+        assert index is not None  # noqa: S101 — checked above
+        persistent_terms(index)  # untyped: refused by name, never misread
     # Kept as stored: created_in_turn is None in the preflight's preview, and
     # elapsed_seconds None reads as 0 attested; either still lapses at the edge.
     expected = ActiveEffect(
@@ -389,16 +525,9 @@ def active(subject: TurnSubject) -> ActiveEffect | None:
         source=GrantSource(record_key=RAGE, component_key="rage"),
         concentration=False,
         caster=me,
-        ends=EffectEnd(
-            kind="special",  # type: ignore[arg-type]
-            turn=TurnBoundEnd(
-                boundary="end",
-                of=me,
-                created_in_turn=None if turn is None else turn.created_in_turn,
-            ),
-        ),
+        ends=_ends(me, None if turn is None else turn.created_in_turn, persistent),
         elapsed_seconds=standing.elapsed_seconds,
-        selections=elected,
+        selections=None if persistent else elected,
     )
     if standing != expected:
         wrong = [
@@ -406,14 +535,33 @@ def active(subject: TurnSubject) -> ActiveEffect | None:
             for name in ActiveEffect.model_fields
             if getattr(standing, name) != getattr(expected, name)
         ]
+        shape = (
+            "lasting its Persistent Rage span, with no turn edge or election"
+            if persistent
+            else "ending at the end of its own turn"
+        )
         raise _refuse(
             RefusalKind.MISSING_STATE,
             f"the stored Rage {standing.instance_id!r} is not one this runtime "
             f"records ({', '.join(wrong)}: it must be the character's own, "
-            "ending at the end of its own turn); it is not read as standing. "
+            f"{shape}); it is not read as standing. "
             "Correct or remove it in the saved character state",
         )
     return standing
+
+
+def _ends(me: SubjectReference, instance: int | None, persistent: bool) -> EffectEnd:
+    """How a Rage entered or extended after turn *instance* is recorded: at
+    the end of the character's next turn, or, for a Persistent Rage holder,
+    with no turn edge (its typed span runs on the attested clock)."""
+    return EffectEnd(
+        kind="special",  # type: ignore[arg-type]
+        turn=(
+            None
+            if persistent
+            else TurnBoundEnd(boundary="end", of=me, created_in_turn=instance)
+        ),
+    )
 
 
 def _ref(character: TurnCharacter) -> SubjectReference:
@@ -575,7 +723,7 @@ def for_check(
     authorities = {f"feature:{f}": certify_template(index, f) for f in sorted(held)}
     if standing is None:
         return CheckRage(features=frozenset(held), authorities=authorities)
-    _not_persistent(character, index)
+    found = for_holder(found, index, state)
     _still_standing(character, index, found, standing)
     if PRIMAL_KNOWLEDGE in held:
         _option_fact(index)
@@ -669,21 +817,18 @@ def executed(subject: TurnSubject) -> frozenset[str]:
     return frozenset({standing.instance_id})
 
 
-#: Higher-level Barbarian features that change what Rage does and are not
-#: executed (``classes.md``:313-331). Persistent Rage changes how long a Rage
-#: lasts and what ends it, so a holder neither enters nor reads one. Relentless
-#: Rage refuses only where it applies: a raging holder dropping to 0 Hit Points.
+#: Higher-level Barbarian features that change what Rage does
+#: (``classes.md``:313-331), executed on their C20 facts (schema 32) and
+#: refused by name where untyped. Persistent Rage changes how long a Rage
+#: lasts and what ends it (:func:`for_holder`) and regains its uses on rolling
+#: Initiative (:func:`initiative_regain`); Relentless Rage applies where a
+#: raging holder drops to 0 Hit Points (:func:`relentless_rage`).
 PERSISTENT_RAGE = "classes.barbarian.persistent_rage"
 RELENTLESS_RAGE = "classes.barbarian.relentless_rage"
-
-
-def _not_persistent(character: TurnCharacter, index: AuthorityIndex) -> None:
-    if _holds(index, character.stored.state, PERSISTENT_RAGE):
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"{PERSISTENT_RAGE} changes how long the character's Rage lasts and "
-            "what ends it, and is not executed",
-        )
+#: The counters these features keep, created on first use: Relentless Rage's
+#: uses since the DC last reset, and Persistent Rage's regain once spent.
+RELENTLESS_COUNTER = f"{RELENTLESS_RAGE}/relentless_rage"
+PERSISTENT_COUNTER = f"{PERSISTENT_RAGE}/persistent_rage"
 
 
 def _standing_benefits(
@@ -691,8 +836,7 @@ def _standing_benefits(
 ) -> tuple[Terms, Benefits]:
     index = character.index
     assert index is not None  # noqa: S101 — callers hold a resolved binding
-    _not_persistent(character, index)
-    found = terms(index)
+    found = for_holder(terms(index), index, character.stored.state)
     _still_standing(character, index, found, standing)
     return found, benefits(index)
 
@@ -967,11 +1111,16 @@ def resistances(
 
 
 def ended_by(
-    character: TurnCharacter, effects: tuple[SheetEffect, ...]
+    character: TurnCharacter,
+    effects: tuple[SheetEffect, ...],
+    relentless: bool = False,
 ) -> SheetEffect | None:
     """The end of *character*'s standing Rage when *effects* give it a
-    condition its typed early end names (Unconscious brings Incapacitated),
-    recorded in the same mutation so nothing reads it as standing."""
+    condition its typed early end names (Unconscious brings Incapacitated;
+    for a Persistent Rage holder only its own early end counts), recorded in
+    the same mutation so nothing reads it as standing. A drop to 0 Hit Points
+    of a Relentless Rage holder refuses unless the caller then offers its
+    save (*relentless*: :func:`relentless_rage`)."""
     standing = active(character)
     index = character.index
     if standing is None or index is None:
@@ -979,7 +1128,8 @@ def ended_by(
     after = with_effects(character, list(effects))
     hp, death = after.stored.state.hit_points, after.stored.state.death_state
     if (
-        hp is not None
+        not relentless
+        and hp is not None
         and hp.current <= 0
         and not (death is not None and death.dead)
         and _holds(index, character.stored.state, RELENTLESS_RAGE)
@@ -988,40 +1138,55 @@ def ended_by(
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"the raging character drops to 0 Hit Points, where {RELENTLESS_RAGE}'s "
-            "Constitution saving throw applies, and it is not executed",
+            "Constitution saving throw applies, and this route cannot offer it",
         )
     held = {c.condition for c in effective(after, index)}
-    if any(
-        e.has_condition is not None and e.has_condition in held
-        for e in terms(index).ends_early
-    ):
+    ends = for_holder(terms(index), index, character.stored.state).ends_early
+    if any(e.has_condition is not None and e.has_condition in held for e in ends):
         return _end(character, standing)
     return None
 
 
-def before_damage(character: TurnCharacter) -> None:
-    """Before any die of damage to *character*: a standing Rage whose holder
-    has Relentless Rage refuses, since any damage might drop them to 0 Hit
-    Points, where its unexecuted save applies (:func:`ended_by` would refuse
-    only after the dice)."""
+def relentless_holder(character: TurnCharacter) -> bool:
+    """Whether damage dropping *character* to 0 could ask its player
+    Relentless Rage's question: it is raging and holds the feature."""
     index = character.index
-    if (
+    return (
         index is not None
         and active(character) is not None
         and _holds(index, character.stored.state, RELENTLESS_RAGE)
+    )
+
+
+def before_damage(character: TurnCharacter, relentless: bool = False) -> None:
+    """Before any die of damage to *character*, a raging Relentless Rage
+    holder: any damage might drop it to 0 Hit Points, where the optional save
+    applies. Refused unless the route offers it (*relentless*: it asks the
+    damaged character's own player, shown or after hidden damage, #231 Owner
+    ruling A); otherwise everything the save needs is checked
+    now (:func:`relentless_save`), so nothing refuses after the dice."""
+    index = character.index
+    if (
+        index is None
+        or active(character) is None
+        or not _holds(index, character.stored.state, RELENTLESS_RAGE)
     ):
+        return
+    if not relentless:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"damage to the raging character could drop it to 0 Hit Points, where "
-            f"{RELENTLESS_RAGE}'s Constitution saving throw applies, and it is "
-            "not executed",
+            f"{RELENTLESS_RAGE}'s optional Constitution saving throw applies, and "
+            "this route does not offer it to the character's player",
         )
+    relentless_save(character)
 
 
 def kept_through(character: TurnCharacter, imposes: frozenset[ConditionKind]) -> bool:
     """Whether the conditions *imposes* leave *character*'s Rage standing:
     none is, or brings, a condition its typed early end names (Unconscious,
-    Paralyzed, Petrified and Stunned bring Incapacitated)."""
+    Paralyzed, Petrified and Stunned bring Incapacitated; for a Persistent
+    Rage holder, only its own early end: Unconscious)."""
     index = character.index
     assert index is not None  # noqa: S101 — callers hold a resolved binding
     probe = tuple(
@@ -1036,7 +1201,438 @@ def kept_through(character: TurnCharacter, imposes: frozenset[ConditionKind]) ->
     state = character.stored.state.model_copy(update={"conditions": probe})
     subject = replace(character, stored=replace(character.stored, state=state))
     held = {c.condition for c in effective(subject, index)}
-    return not any(e.has_condition in held for e in terms(index).ends_early)
+    ends = for_holder(terms(index), index, character.stored.state).ends_early
+    return not any(e.has_condition in held for e in ends)
+
+
+# ---------------------------------------------------------------------------
+# Relentless Rage (classes.md:313-317, C20 schema 32)
+# ---------------------------------------------------------------------------
+
+
+def _relentless_fact(
+    index: AuthorityIndex,
+) -> tuple[ZeroHitPointSaveOptionFact, dict[str, str]]:
+    """Relentless Rage's one typed save option, with the record it rests on;
+    an override is reported as one before the fact is read."""
+    authority = certify_template(index, RELENTLESS_RAGE)
+    found = [
+        f
+        for f in _facts(index, RELENTLESS_RAGE, "relentless_rage")
+        if isinstance(f, ZeroHitPointSaveOptionFact)
+    ]
+    if not found:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the raging character can drop to 0 Hit Points, where "
+            f"{RELENTLESS_RAGE}'s Constitution saving throw applies, and it is "
+            "not typed under this binding",
+        )
+    if len(found) > 1 or found[0].while_active != _ENTRY_REF or found[0].dc < 1:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{RELENTLESS_RAGE}'s typed save is not the one this runtime executes",
+        )
+    return found[0], {f"feature:{RELENTLESS_RAGE}": authority}
+
+
+#: Each feature counter this runtime keeps: its id and its maximum (none:
+#: Relentless Rage counts uses without a limit; Persistent Rage's regain is
+#: one use).
+_OWN_COUNTERS: dict[str, int | None] = {RELENTLESS_COUNTER: None, PERSISTENT_COUNTER: 1}
+
+
+def _blank(counter_id: str) -> UsageCounter:
+    record, component = counter_id.split("/")
+    return UsageCounter(
+        counter_id=counter_id,
+        source=GrantSource(record_key=record, component_key=component),
+        maximum=_OWN_COUNTERS[counter_id],
+        expended=0,
+    )
+
+
+def _own_counter(state: Dnd5eCharacterState, counter_id: str) -> UsageCounter:
+    """The feature's counter *counter_id*, or a blank one before its first
+    use: a sheet from before C20 never used either feature (both were refused
+    until then). One stored in another shape refuses."""
+    found = [c for c in state.usage_counters or () if c.counter_id == counter_id]
+    if not found:
+        return _blank(counter_id)
+    if found[0].model_copy(update={"expended": 0}) != _blank(counter_id):
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"the stored counter {counter_id!r} is not one this runtime records",
+        )
+    return found[0]
+
+
+def _set_counter(
+    character: TurnCharacter, counter: UsageCounter, expended: int
+) -> SheetEffect:
+    return SheetEffect(
+        target="usage_counter",
+        operation="set",
+        value_json=counter.model_copy(update={"expended": expended}).model_dump_json(),
+        subject_kind="character",
+        subject_id=character.subject_id,
+    )
+
+
+@dataclass(frozen=True)
+class RelentlessSave:
+    """Relentless Rage's save as the raging holder would make it now."""
+
+    fact: ZeroHitPointSaveOptionFact
+    counter: UsageCounter
+    dc: int
+    #: Its Hit Points on a success: the typed multiple of its class level,
+    #: within its effective Hit Point maximum.
+    hit_points: int
+    authorities: dict[str, str]
+
+
+def relentless_save(character: TurnCharacter) -> RelentlessSave:
+    """The save the raging holder makes on dropping to 0 Hit Points, or a
+    typed refusal, derived before any die: the DC rises by the typed step
+    for each use since it last reset (a use is a save made, success or
+    failure), and the save itself is prepared so nothing it needs refuses
+    after the damage dice."""
+    from afterworlds.pipeline.rpg import saves
+
+    index = character.index
+    assert index is not None  # noqa: S101 — callers hold a resolved binding
+    state = character.stored.state
+    fact, authorities = _relentless_fact(index)
+    counter = _own_counter(state, RELENTLESS_COUNTER)
+    dc = fact.dc + fact.dc_increase_per_later_use * counter.expended
+    multiple = fact.hit_points_on_success
+    levels = [
+        cl.level
+        for cl in state.classes or ()
+        if cl.class_record_key == multiple.class_record_key
+    ]
+    hp = state.hit_points
+    if len(levels) != 1 or hp is None:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"the character records no single {multiple.class_record_key} level "
+            "or no Hit Points",
+        )
+    maximum = hp.maximum - (hp.maximum_reduction or 0)
+    restored = multiple.times * levels[0]
+    if restored > maximum:
+        ceiling = [
+            f
+            for f in _facts(index, _HEALING, _CEILING)
+            if isinstance(f, HitPointCeilingFact)
+        ]
+        if (
+            len(ceiling) != 1
+            or ceiling[0].at_most is not HitPointCeiling.HIT_POINT_MAXIMUM
+        ):
+            raise _refuse(
+                RefusalKind.MISSING_AUTHORITY,
+                f"{RELENTLESS_RAGE} would set {restored} Hit Points, above the "
+                f"character's effective maximum of {maximum}, and {_HEALING}/"
+                f"{_CEILING} types no single Hit Point ceiling",
+            )
+        # shortcut: the whole record is certified (any override on it refuses),
+        # since pinning this one component needs capability.py; pin it there
+        # once native proof allows edits to it.
+        authorities[f"rule:{_HEALING}"] = certify_template(index, _HEALING)
+        restored = maximum
+    authorities[f"source:{multiple.class_record_key}"] = certify_template(
+        index, multiple.class_record_key
+    )
+    saves.prepare(character, fact.save, dc, f"{RELENTLESS_RAGE}/relentless_rage")
+    return RelentlessSave(fact, counter, dc, restored, authorities)
+
+
+#: Where the Hit Point ceiling is typed (playing-the-game.md:1205).
+_HEALING = "play.damage_and_healing"
+_CEILING = "receiving_healing"
+
+
+#: What a successful save replaces of the damage's effects: the drop to 0
+#: (Hit Points, falling Unconscious, the death state) and the Rage's end.
+_DROP = frozenset({"current_hp", "unconscious", "death_state"})
+
+
+def relentless_rage(
+    character: TurnCharacter, effects: tuple[SheetEffect, ...], dice: DiceService
+) -> tuple[tuple[SheetEffect, ...], dict[str, object]] | None:
+    """After damage drops *character* (as it stood before that damage) to 0
+    Hit Points without killing it outright: ``None`` unless it was raging
+    and holds Relentless Rage; otherwise the damage's *effects* as the
+    player's choice leaves them, and the record. The player is asked whether
+    to make the save (``classes.md``:315 "you can"); without a decision
+    source nothing is chosen for them and the drop stands. On a success its
+    Hit Points instead change to the typed amount, so it never falls
+    Unconscious and the Rage stands."""
+    from afterworlds.pipeline.rpg import saves
+
+    index = character.index
+    if (
+        index is None
+        or active(character) is None
+        or not _holds(index, character.stored.state, RELENTLESS_RAGE)
+    ):
+        return None
+    found = relentless_save(character)
+    record: dict[str, object] = {
+        "feature": RELENTLESS_RAGE,
+        "dc": found.dc,
+        "uses_before": found.counter.expended,
+        "authorities": found.authorities,
+    }
+    save = found.fact.save.value.capitalize()
+    chosen = decide(
+        dice,
+        DecisionRequest(
+            decider=("character", str(character.subject_id)),
+            prompt=(
+                "You drop to 0 Hit Points while raging. Make a DC "
+                f"{found.dc} {save} saving throw (Relentless Rage)? On a "
+                f"success your Hit Points become {found.hit_points} instead."
+            ),
+            options=(
+                DecisionOption("relentless_rage", f"Make the DC {found.dc} save", ()),
+                DecisionOption("drop_to_0", "No, drop to 0 Hit Points", ()),
+            ),
+            source_refs=(f"{RELENTLESS_RAGE}/relentless_rage",),
+        ),
+    )
+    if chosen != "relentless_rage":
+        record["result"] = "not_asked" if chosen is None else "declined"
+        return effects, record
+    prepared = saves.prepare(
+        character, found.fact.save, found.dc, f"{RELENTLESS_RAGE}/relentless_rage"
+    )
+    rolled = saves.roll(prepared, dice)
+    used = _set_counter(character, found.counter, found.counter.expended + 1)
+    record |= {"save": rolled.provenance(), "uses_after": found.counter.expended + 1}
+    if not rolled.succeeded:
+        record["result"] = "failed"
+        return (*effects, used), record
+    kept = tuple(
+        e
+        for e in effects
+        if e.target not in _DROP
+        and not (e.target == "rage" and e.operation == "end_effect")
+    )
+    hit_points = SheetEffect(
+        target="current_hp",
+        operation="set",
+        value_json=json.dumps(found.hit_points),
+        subject_kind="character",
+        subject_id=character.subject_id,
+    )
+    record |= {"result": "succeeded", "hit_points": found.hit_points}
+    return (*kept, hit_points, used), record
+
+
+# ---------------------------------------------------------------------------
+# Persistent Rage's regain on rolling Initiative (classes.md:329)
+# ---------------------------------------------------------------------------
+
+
+def _regain_due(
+    character: TurnCharacter, counters: tuple[UsageCounter, ...] | None = None
+) -> tuple[UsageCounter, UsageCounter, Persistent] | None:
+    """The Rages counter and the regain's own counter when the regain is the
+    player's to take now: a holder with a use of Rage expended and the regain
+    not spent since its typed rest. ``None`` otherwise: with nothing
+    expended there is nothing to regain, and nothing is offered or spent.
+    *counters* replaces the stored ones (a rest's credit already applied)."""
+    index = character.index
+    state = character.stored.state
+    if counters is not None:
+        state = state.model_copy(update={"usage_counters": counters})
+    if index is None or not _holds(index, state, PERSISTENT_RAGE):
+        return None
+    found = persistent_terms(index)
+    rages = _counter(state, terms(index).uses.entitlement_key)
+    limit = _own_counter(state, PERSISTENT_COUNTER)
+    if rages.expended == 0 or limit.expended >= 1:
+        return None
+    return rages, limit, found
+
+
+def initiative_preflight(character: TurnCharacter) -> None:
+    """Before the Initiative dice: the regain's typed terms and counters,
+    read where it is due (a refusal names what is missing)."""
+    _regain_due(character)
+
+
+#: How a regain waiting on a rest's settlement is settled
+#: (``RestEpisode.regain_waits``): ask the player, or the hidden roll's
+#: standing preference as of that roll.
+WaitMark = Literal["ask", "regain_expended_uses"]
+_REGAIN: Literal["regain_expended_uses"] = "regain_expended_uses"
+
+
+def _prefers_regain(character: TurnCharacter) -> bool:
+    """The standing hidden-Initiative preference (#231 Owner decision of 12
+    December 2026): absent, as on every earlier sheet, saves it for later."""
+    state = character.stored.state
+    return getattr(state, "persistent_rage_hidden_initiative", None) == _REGAIN
+
+
+def regain_waits(character: TurnCharacter, hidden: bool) -> WaitMark | None:
+    """How the regain due as *character* rolls Initiative waits on the
+    running rest that roll stops, settled after any benefits that
+    interruption earned, for the uses still expended (the engine's
+    application of the Owner's player-favourable rule, #231): ``ask`` for a
+    shown roll, the standing preference for a hidden one. ``None`` when
+    nothing waits: nothing due, no running rest, or a hidden roll whose
+    preference saves the regain."""
+    if _regain_due(character) is None:
+        return None
+    anchors = character.stored.state.rest_anchors
+    episode = anchors.episode if anchors is not None else None
+    if episode is None or episode.status != "running":
+        return None
+    if not hidden:
+        return "ask"
+    return _REGAIN if _prefers_regain(character) else None
+
+
+def initiative_regain(
+    character: TurnCharacter, dice: object, hidden: bool
+) -> tuple[tuple[SheetEffect, ...], dict[str, object] | None]:
+    """When *character* rolls Initiative: regaining every expended use of
+    Rage, spending the regain until its typed rest (``classes.md``:329), and
+    its record. A shown roll asks the player; declining, or no decision
+    source, changes nothing and spends nothing. A hidden roll never asks or
+    reveals itself: the standing preference decides, and absent it saves
+    the regain for later. Over a running rest the regain waits on that
+    rest's settlement (:func:`regain_waits`)."""
+    due = _regain_due(character)
+    if due is None:
+        return (), None
+    record = _regain_record(due, hidden)
+    if regain_waits(character, hidden) is not None:
+        record["result"] = "after_rest_settlement"
+        return (), record
+    if hidden:
+        if _prefers_regain(character):
+            return _take(character, due, record)
+        record["result"] = "saved_for_later"
+        return (), record
+    return _offer_regain(
+        character,
+        due,
+        dice,
+        f"You roll Initiative with {due[0].expended} use(s) of Rage expended.",
+    )
+
+
+def settlement_regain(
+    character: TurnCharacter,
+    counters: tuple[UsageCounter, ...],
+    dice: object,
+    how: WaitMark,
+) -> tuple[tuple[SheetEffect, ...], dict[str, object]]:
+    """The regain that waited on a rest's interruption, settled with it:
+    *counters* already carry what that interruption earned, so only the
+    uses still expended are regained, and with none nothing is offered or
+    spent (#231). *how* is as of the roll: the player is asked, or the hidden
+    roll's preference regains without a question."""
+    hidden = how == _REGAIN
+    due = _regain_due(character, counters)
+    if due is None:
+        record: dict[str, object] = {
+            "feature": PERSISTENT_RAGE,
+            "result": "nothing_to_regain",
+        }
+        if hidden:
+            record["chosen_by"] = "standing_preference"
+        return (), record
+    if hidden:
+        return _take(character, due, _regain_record(due, hidden))
+    return _offer_regain(
+        character,
+        due,
+        dice,
+        "Your rest was interrupted when you rolled Initiative; after what it "
+        f"earned, {due[0].expended} use(s) of Rage are still expended.",
+    )
+
+
+def _regain_record(
+    due: tuple[UsageCounter, UsageCounter, Persistent], hidden: bool
+) -> dict[str, object]:
+    record: dict[str, object] = {
+        "feature": PERSISTENT_RAGE,
+        "expended_before": due[0].expended,
+        "authorities": due[2].authorities,
+    }
+    if hidden:
+        record["chosen_by"] = "standing_preference"
+    return record
+
+
+def _take(
+    character: TurnCharacter,
+    due: tuple[UsageCounter, UsageCounter, Persistent],
+    record: dict[str, object],
+) -> tuple[tuple[SheetEffect, ...], dict[str, object]]:
+    rages, limit, _ = due
+    record |= {"result": "regained", "expended_after": 0}
+    return (
+        _set_counter(character, rages, 0),
+        _set_counter(character, limit, 1),
+    ), record
+
+
+def _offer_regain(
+    character: TurnCharacter,
+    due: tuple[UsageCounter, UsageCounter, Persistent],
+    dice: object,
+    situation: str,
+) -> tuple[tuple[SheetEffect, ...], dict[str, object]]:
+    record = _regain_record(due, False)
+    found = due[2]
+    rest = found.restoration.not_again_until_finishing
+    chosen = decide(
+        dice,
+        DecisionRequest(
+            decider=("character", str(character.subject_id)),
+            prompt=(
+                f"{situation} Regain them all now (Persistent Rage)? You can't do "
+                f"so again until you finish a {rest.value.replace('_', ' ').title()}."
+            ),
+            options=(
+                DecisionOption("regain_rage", "Regain all expended uses of Rage", ()),
+                DecisionOption("keep_persistent_rage", "Not now; keep it", ()),
+            ),
+            source_refs=(f"{PERSISTENT_RAGE}/persistent_rage",),
+        ),
+    )
+    if chosen != "regain_rage":
+        record["result"] = "not_asked" if chosen is None else "declined"
+        return (), record
+    return _take(character, due, record)
+
+
+def rest_reset(
+    index: AuthorityIndex, counter: UsageCounter, kind: RestKind
+) -> tuple[UsageCounter | None, dict[str, str]] | None:
+    """What finishing *kind* (or gaining its benefits) does to one of the
+    counters this module keeps: Relentless Rage's DC resets on its typed
+    rests, Persistent Rage's regain returns on its typed rest. ``None`` for
+    any other counter; a refusal when the feature is untyped."""
+    if counter.counter_id == RELENTLESS_COUNTER:
+        fact, authorities = _relentless_fact(index)
+        resets = kind in fact.dc_resets_on_finishing
+    elif counter.counter_id == PERSISTENT_COUNTER:
+        found = persistent_terms(index)
+        resets = kind is found.restoration.not_again_until_finishing
+        authorities = found.authorities
+    else:
+        return None
+    return (counter.model_copy(update={"expended": 0}) if resets else None), authorities
 
 
 # ---------------------------------------------------------------------------
@@ -1105,8 +1701,13 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
     state = character.stored.state
     if not _holds(index, state, RAGE):
         raise _refuse(RefusalKind.INVALID_SELECTION, "the character has no Rage")
-    found = terms(index)
-    _not_persistent(character, index)
+    found = for_holder(terms(index), index, state)
+    if found.persistent and mode in ("extend", "elect"):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"with {PERSISTENT_RAGE} the character's Rage lasts its span without "
+            "being extended, so there is nothing to extend or elect",
+        )
     if found.entry_cost is not ActionCost.BONUS_ACTION:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -1158,6 +1759,16 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
                 RefusalKind.INVALID_SELECTION,
                 "the character's Rage is already active; it is extended on its "
                 "next turn",
+            )
+        anchors = state.rest_anchors
+        unsettled = anchors.episode if anchors is not None else None
+        if unsettled is not None and unsettled.stopped_by is not None:
+            # What the interruption earned (and a waiting Persistent Rage
+            # regain) counts the uses spent before it, never this Rage's.
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"rest {unsettled.instance_id} has an unsettled interruption: "
+                "settle it first (rest_step: interrupt), then enter Rage",
             )
         refused_in = found.entry_refused_in
         if refused_in is None:
@@ -1354,10 +1965,7 @@ def resolve(
             RefusalKind.INVALID_SELECTION,
             "Rage is entered or extended on the character's own turn",
         )
-    ends = EffectEnd(
-        kind="special",  # type: ignore[arg-type]
-        turn=TurnBoundEnd(boundary="end", of=me, created_in_turn=instance),
-    )
+    persistent = prepared.terms.persistent
     effect = (
         _lasting(character, standing, instance)
         if standing is not None
@@ -1366,17 +1974,24 @@ def resolve(
             source=GrantSource(record_key=RAGE, component_key="rage"),
             concentration=False,
             caster=me,
-            ends=ends,
+            ends=_ends(me, instance, persistent),
             elapsed_seconds=0,
-            selections=None if instance_id is not None else _elect(character, dice),
+            # Nothing extends a Persistent Rage: no election is asked.
+            selections=(
+                None
+                if instance_id is not None or persistent
+                else _elect(character, dice)
+            ),
         )
     )
     effects: list[SheetEffect] = []
     provenance |= {
         "effect": effect.instance_id,
-        "lasts_until_end_of_turn_after": instance,
+        "lasts_until_end_of_turn_after": None if persistent else instance,
         "elapsed_seconds": effect.elapsed_seconds,
     }
+    if persistent:
+        provenance["lasts_seconds"] = prepared.terms.cap_seconds
     if effect.selections is not None:
         provenance["extension_election"] = sorted(m.value for m in election_of(effect))
     if standing is not None:

@@ -1325,6 +1325,85 @@ C18 carries C17's facts unchanged.
 
 At the recording head no delivered code read the new fact, so entering Rage was not executable there. On the merge into `crd-15d/rage-elapsed` (`aa673b4f`), `rage.terms` reads it, the armor worn is read from the sheet's equipped holdings, and entry runs through `POST /turns` on the published, selected C18 (see "Rage entry on C18's typed restriction"). Recertification found no governing set or fingerprint moved; only Rage's template digest moved ([governing components](../../review-15d-m1/recording-c18/recert/governing-components.json), [behaviour matrix](../../review-15d-m1/recording-c18/recert/behaviour-matrix.json)).
 
+## Relentless Rage and Persistent Rage (C20 runtime; local, `crd-15d/rage-survival`)
+
+Sources: `classes.md`:298-300 (Feral Instinct, Barbarian 7), :313-317 (Relentless Rage, Barbarian 11) and :327-331 (Persistent Rage, Barbarian 15). The runtime reads the five schema-32 facts minted by the C20 package session (`1713af39`): `zero_hit_point_save_option`, `feature_use_restoration`, `effect_duration_replacement` and `effect_ends_early_replacement` on the two features, and `hit_point_ceiling` on `play.damage_and_healing/receiving_healing` (`playing-the-game.md`:1205). It also reads Feral Instinct's `advantage` fact (an existing family, no schema change; `555ddca`).
+
+**Rulings applied** (#231, relayed by the 12 December 2026 assignment; no Owner text is recorded in the repository):
+* *Owner ruling A.* Hidden damage that would drop a raging Barbarian 11+ to 0 without killing it outright asks the optional Relentless save at once. The player sees only the consequence and their own choice: never the hidden source, the attack, its roll, its DC, the damage breakdown or a modifier.
+* *Owner rule for 15d.* Use the SRD first. Where it is still unclear, take the player-favourable outcome wherever no player would prefer worse.
+* *Rest order (the engine's application of that rule, not a direct Owner ruling).* Earned interruption credit is applied first. The optional Persistent regain is then offered for the uses still spent, and nothing is spent when none are. The fresh-hour and 10-minute rules are preserved.
+* *Owner decision of 12 December 2026 (hidden Initiative; Owner's words):* "Go with A. Let the player set a preference for hidden Initiative, defaulting to saving Persistent Rage for later." On where preferences are set: "When players are setting various preferences for feats and skills and the like, this setting should happen when the feat or skill or ability is initially gained. At some point, we'll set up the player-accessible character sheet so that they can modify any preferences they have previously set." No general sheet preference editor is built now.
+
+**Evidence class.** C20 is neither recorded nor selected. Every executing test (`tests/pipeline/rpg/test_relentless_persistent_rage.py`) reads a **fixture**: the selected C19 with the five schema-32 payloads and Feral Instinct's payload injected in memory. The payloads come from the package session's committed `tests/ingestion/mechanical/test_relentless_persistent_rage_facts.py`. Their placement is written by hand to match the raw candidate (`review-15d-m1/candidate-c20/c20.json`, which is untracked), and it is not pinned to that file by a test. On the actual release (C19) both features stay refused by name before any die, as `test_rage_combat` proves on the recorded C19.
+
+**Relentless Rage.**
+* The route preflight passes `relentless=True` where it can offer the save: a creature attack or save effect on the acting character, shown or hidden. There the save is prepared before any die (DC, class level, Hit Points, ceiling and save). Any other damage to a raging holder still refuses before any die.
+* *A question before a later creature move.* The Turn can pause only after a creature's last move. Relentless asks whatever the dice handling, so `service._moves_alone` now refuses before any die, under every dice handling, when a creature attack or save effect on the acting raging holder comes before a later creature move. Before this change, a backend-rolled Turn (for example a Trampling Charge, its trample, then another move) rolled its dice and then failed with `PreflightGapError`. The GameMaster puts the move first or plays the rest in a later Turn, as with the player-die precedent.
+* Hidden damage (Owner ruling A). The pause is the same as for shown damage. The player's view (`steps.decision_view`) carries only the prompt and the two labels: the drop to 0, the character's own DC and save, and the Hit Points a success gives. The record stays hidden (ADR-015 Decision 5), and the save's die is rolled by the backend inside it. The `take_damage` backstop still refuses a drop to 0 on a route that did not offer it.
+* *Falls (the falls worker's change, uncommitted in this worktree when written).* `falls.fall_record(..., dice=...)` calls `take_damage(..., relentless=True)` and then `with_relentless_rage` when it is given the sequence as its decision source, so the question pauses durably on a fall. The fall is a shown operation, so in a player-rolled story the save is the player's own die. Without a decision source the drop to 0 refuses rather than recording `not_asked`. `falls.writer_view` reads `damage.relentless_rage.result` and `hit_points`. The fall path's tests are the falls worker's.
+* After the damage, the player is asked (`relentless_rage` or `drop_to_0`), then the Constitution save is rolled.
+  * On a success, the drop's effects (Hit Points 0, Unconscious, death state) and the Rage's end are replaced by Hit Points set to twice the Barbarian level, capped at the effective maximum.
+  * On a failure, the drop stands.
+  * In both cases the feature's counter (`classes.barbarian.relentless_rage/relentless_rage`, no maximum) rises by one.
+* The question comes after the damage dice. The sequence rail stores those dice with the pause and serves them on resume; a replay reproduces the record.
+
+**Persistent Rage.**
+* A holder's Rage is stored with no turn edge and no election (`ends.turn = null`, `selections = null`). It runs on the existing attested elapsed clock, capped at the typed 10 minutes. Only Unconscious or donning Heavy armor ends it early. `extend` and `elect` refuse. A turn-bound Rage stored for a holder is refused as state, not misread.
+* On rolling Initiative (the `initiative` check, or the acting character's roll in an encounter start), the player is asked whether to regain every expended use. Taking it sets the Rages counter to 0 and spends the feature's own counter (`classes.barbarian.persistent_rage/persistent_rage`, maximum 1) until a Long Rest finishes. A character's own join is refused before this runtime is reached (`encounters`: "a character joining an encounter under way is not executed yet"), and a creature's join rolls no character Initiative.
+* *Hidden Initiative (Owner decision of 12 December 2026).* The route is reachable: the GameMaster's `visibility: hidden` stays hidden (`service._visibility`), and an encounter entry is only forced hidden when every combatant is unseen (`encounters.mint`). A hidden Initiative never asks and never pauses the Turn. The standing preference decides instead.
+  * It is stored as `Dnd5eCharacterState.persistent_rage_hidden_initiative`: `"regain_expended_uses"` or absent.
+  * Absent, which is every earlier sheet, saves the regain for later: provenance `result: "saved_for_later"` and nothing spent.
+  * `"regain_expended_uses"` regains at once (`result: "regained"`).
+  * Both record `chosen_by: "standing_preference"`, inside the hidden record. The Writer's view stays "The scene continues."
+  * Validation (`validation.persistent_rage_preference_offered`) refuses the field on a sheet that has not gained Persistent Rage: INCONSISTENT at `persistent_rage_hidden_initiative`.
+  * The preference is set when the feature is gained: setup acceptance at Barbarian 15+, or the advancement that gains level 15. Those controls are the acquisition engineer's.
+  * A shown Initiative still asks every time, whatever is stored.
+* *Over a running rest.* Rolling Initiative stops the roller's running rest (`rest_marks.stopped`).
+  * If the regain is due, nothing happens at the roll. The roll's provenance records `persistent_rage.result: "after_rest_settlement"`.
+  * The episode records how the regain will be settled, as of the roll, in `regain_waits`: `"ask"` for a shown roll, or `"regain_expended_uses"` for a hidden roll whose preference regains. A hidden roll whose preference saves leaves nothing waiting.
+  * This also holds when damage stopped the rest first; that first interruption stands.
+  * At the GameMaster's `rest_step: interrupt` (allowed during combat), `rest.resolve` first applies what the segment earned (the fresh-hour rule). It then settles the regain for the uses still expended: it asks for `"ask"`, and for `"regain_expended_uses"` it regains without a question, even if the stored preference has changed since the roll.
+  * With none left, the provenance records `nothing_to_regain`, and nothing is asked or spent.
+  * The rest step's public label stays "Long Rest interrupted", which names no Initiative.
+  * The interrupted Long Rest's held episode clears the mark, and an interrupted Short Rest ends with it.
+* *Settle before anything is spent or seen (Codex findings).*
+  * While a rest's interruption is unsettled, entering Rage is refused before any die (`rage.prepare`, "settle it first"), shown or hidden, and even when nothing was spent at the roll. What the interruption earned, and any waiting regain, count only the uses spent before it; a Rage entered later would otherwise be recovered.
+  * While the player's question waits (`regain_waits: "ask"`), the character's other actions and a further Initiative are also refused before any die (`adapter._settle_first`), in the same Turn (the Initiative's preview marks the rest) or after a reload. So the answer comes before any later result is seen.
+  * Still allowed: the settlement itself, turn edges and their automatic consequences (death saves, recoveries), creatures' operations (including attacks on the character), and encounter bookkeeping (a `start_encounter` only without the character).
+  * The refusals are the GameMaster's and name no roll.
+  * Residual: a credited settlement that `_benefits` refuses keeps the character's voluntary actions waiting until it can run. For example, another active effect not executed across a rest, or Unconscious; an Unconscious character acts anyway only once that ends.
+  * The GameMaster's signal is the scene's `rests` (`rest_anchors`, with `stopped_by` and `regain_waits`), under prompt contract `rpg_adjudication.md`:125-126: settle a `stopped_by` as soon as possible, even in combat.
+  * A settlement step that refuses changes nothing, so the regain keeps waiting. An example is a credited segment whose benefits `_benefits` refuses because the character is Unconscious by then.
+  * On the production rail (the pass service with `sequences=True`), the rest step pauses for an `"ask"` question even though it rolls no dice. A hidden roll's waiting regain settles without a pause. The turn preview has no decision source, so it shows the credit and never the regain.
+* The turn preview (`preview_effects`) cannot contain the regain, since it is the player's later answer. So a Turn that rolls Initiative and then enters Rage with no use left refuses at preflight.
+
+**Rests.** `rest._regained` resets the Relentless counter on finishing a Short or Long Rest, or on a credited Long Rest interruption. That interruption is a Short Rest's benefits under the Owner's fresh-hour ruling, which is preserved unchanged. It resets the Persistent counter only on finishing a Long Rest.
+
+**Legacy state.** A sheet from before C20 has neither counter and reads as never used, since both features were refused until now. It has no hidden-Initiative preference either, which reads as "save for later". A counter stored in another shape refuses. An override on either feature, or on `play.damage_and_healing` where the ceiling is read, is reported as an override.
+
+**Readings taken (ordinary SRD rules).**
+* :315 "your Hit Points instead change": a success never reaches 0, so the holder never falls Unconscious and the Rage stands.
+* :317 "each time you use this feature": a use is a save made, success or failure. Declining, or a route with no decision source, is no use.
+* :317 the DC resets on a Short Rest's benefits, including a credited Long Rest interruption. :329 the regain returns only on finishing a Long Rest.
+* :329 "regain all expended uses": with none expended, nothing is offered or spent.
+* :315 "twice your Barbarian level" is the Barbarian class level, held under the Hit Point ceiling. A reduced maximum caps it.
+* :315 "and don't die outright": massive damage, or an attack clause that kills at 0 Hit Points, is dying outright, with no save. An example of such a clause is the Gibbering Mouther's Bite (`monsters-A-Z.md`:7000, "The target dies if it is reduced to 0 Hit Points by this attack").
+
+**Prerequisites (with evidence).**
+* *Reaching a Barbarian 11 or 15 sheet.* Gaining a level stops at Barbarian 3 (`advancement.py`, `REVIEWED_LEVELS`). The legitimate route to these levels is RPG setup's `accept_character`, which validates any class level up to 20 (`rpg_setup.py` `validate_candidate`).
+* *Feral Instinct (Barbarian 7, `classes.md`:300) is executed.* Its typed Advantage is added in `checks._prepared` for every Initiative: the `initiative` operation and the encounter's `initiative_check`. It is certified by digest, so an override refuses. Surprise's Disadvantage cancels it to 1d20 by the existing rule. Where it is untyped (the release, C19) it stays a refused contributor by name, and a typed fact of another shape refuses. There is no simulation.
+* *`capability.py`.* The ceiling component is not pinned in an operation's governing set: `capability.py` was not edited while native proof runs. Instead, the whole `play.damage_and_healing` record is certified by digest (`# shortcut:` in `rage.relentless_save`).
+
+**Not proven here.**
+* Nothing runs on a recorded C20.
+* The Relentless question, shown and hidden, is proved to pause the pass service's Turn after the bite's recorded dice, and to resume and replay on the sequence dice. The Persistent regain is proved to pause the pass service's Turn when shown, both at the roll and at a rest's settlement, and never to pause when hidden.
+* The preference's setting controls (setup and advancement) are the acquisition engineer's and are not proven here. A submit-and-resume through the orchestrator's sequence stack is not run: that stack reads the store's published release, and C20 is not published. There is precedent for a question after the dice: the weapon attack's knockout decision.
+* No full-suite, CI or Codex evidence exists for this batch.
+* On this worktree (HEAD `1713af39` plus these edits), the published-store suites (`test_rage_election_sequence`, `test_rage_on_published_release`) error at setup: the C19 publication in `g1_store` returns INCOMPLETE. Ingestion imports nothing from `pipeline.rpg`, so this is referred to the package session and not attributed here.
+
+**Adjacent finding: knockout recovery.** `lifecycle` knockout recovery would grant a Short Rest's benefits without these resets. It is unreachable for a legal character: only the acting character's own weapon attack applies `knock_out` (`attacks.py`:1517), self-targeting is refused (`attacks.py`:1067), creature routes never pass it, and production makes one sheet per story (`api/story_bootstrap.py`:228-231). It is not expanded here. When a second character can be knocked out, it should run the same typed Short Rest regains.
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal

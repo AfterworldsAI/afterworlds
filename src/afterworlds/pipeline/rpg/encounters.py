@@ -144,7 +144,7 @@ from afterworlds.models.rpg import (
     TokenBinding,
 )
 from afterworlds.persistence.orm.spatial import SpatialMapORM
-from afterworlds.pipeline.rpg import checks
+from afterworlds.pipeline.rpg import checks, rage
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -673,6 +673,9 @@ def prepare_start(
         certify(operation, subject.index)
         if isinstance(subject, TurnCharacter):
             groups.append(_character(ref, subject, certificate, _key(ref) in surprised))
+            # Persistent Rage's regain is offered when it rolls (the acting
+            # character, checked above): its typed terms are read now.
+            rage.initiative_preflight(subject)
             continue
         assert isinstance(subject, TurnCreature)
         alone, called = _exposed(
