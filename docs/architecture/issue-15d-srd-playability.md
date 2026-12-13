@@ -1372,7 +1372,12 @@ Sources: `classes.md`:298-300 (Feral Instinct, Barbarian 7), :313-317 (Relentles
   * While the player's question waits (`regain_waits: "ask"`), the character's other actions and a further Initiative are also refused before any die (`adapter._settle_first`), in the same Turn (the Initiative's preview marks the rest) or after a reload. So the answer comes before any later result is seen.
   * Still allowed: the settlement itself, turn edges and their automatic consequences (death saves, recoveries), creatures' operations (including attacks on the character), and encounter bookkeeping (a `start_encounter` only without the character).
   * The refusals are the GameMaster's and name no roll.
-  * Residual: a credited settlement that `_benefits` refuses keeps the character's voluntary actions waiting until it can run. For example, another active effect not executed across a rest, or Unconscious; an Unconscious character acts anyway only once that ends.
+  * *No dead end (checked against the supported operations).*
+    * Between the roll and the settlement, the only operations that can reach the character are creatures' operations and turn edges.
+    * Of the credited benefits' refusals (`rest._benefits`), those operations can bring about only Unconscious, by dropping the character to 0. A creature's hit condition (e.g. the Wolf's Prone) is no benefit refusal. Only the character's own weapon attack (Mastery) or Rage adds an active effect, and the gate refuses both.
+    * Unconscious ends through the character's own recovery, which the gate admits: the turn's death save, Stable recovery and knockout recovery. The settlement then runs: credit first, then the offer. It leaves the creature's conditions in place.
+    * Regressions: `tests/pipeline/rpg/test_persistent_rage_settlement_reachability.py`.
+    * Death ends play for the character, and the mark goes with the sheet.
   * The GameMaster's signal is the scene's `rests` (`rest_anchors`, with `stopped_by` and `regain_waits`), under prompt contract `rpg_adjudication.md`:125-126: settle a `stopped_by` as soon as possible, even in combat.
   * A settlement step that refuses changes nothing, so the regain keeps waiting. An example is a credited segment whose benefits `_benefits` refuses because the character is Unconscious by then.
   * On the production rail (the pass service with `sequences=True`), the rest step pauses for an `"ask"` question even though it rolls no dice. A hidden roll's waiting regain settles without a pause. The turn preview has no decision source, so it shows the credit and never the regain.
