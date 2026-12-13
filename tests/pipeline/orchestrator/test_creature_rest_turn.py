@@ -14,13 +14,21 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+import sqlalchemy as sa
 
+from afterworlds.models.dnd5e_state import SubjectReference
 from afterworlds.models.rpg import SubjectRef
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.services.dnd5e_state import store as state_store
 from afterworlds.services.dnd5e_state.turn import TurnCreature
 from tests.pipeline.orchestrator.test_creature_move_turn import _Pass
-from tests.pipeline.orchestrator.test_rage_turn import _SLEPT, HOUR, _rest
+from tests.pipeline.orchestrator.test_rage_turn import (
+    _SLEPT,
+    HOUR,
+    _rest,
+    _Spanning,
+    _start_encounter,
+)
 from tests.pipeline.orchestrator.test_spatial_turn import _make_rig
 from tests.pipeline.rpg.test_rest_creature import VROCK, _counter, _vrock
 
@@ -125,3 +133,276 @@ def test_a_vrocks_rests_on_delivered_turns_give_back_its_uses(
         ]
     finally:
         rig.orch.close()
+
+
+# ---------------------------------------------------------------------------
+# What a creature's rest shows, and to whom
+# ---------------------------------------------------------------------------
+
+
+class _FromStore(dict[str, Any]):
+    """Creatures by id, each read from the store whenever the pass asks."""
+
+    def __init__(self, factory: Any, template: TurnCreature) -> None:
+        super().__init__()
+        self._factory, self._template = factory, template
+
+    def get(self, key: str, default: Any = None) -> Any:
+        with self._factory() as s:
+            stored = state_store.get_creature(s, UUID(key))
+        if stored is None:
+            return default
+        return dataclasses.replace(self._template, stored=stored)
+
+
+def _story(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, *creatures: TurnCreature
+) -> _Spanning:
+    """A Barbarian 3's story, its sheet reloaded each Turn, with *creatures*
+    of the story in the store (Skreel, then Gnash)."""
+    story = _Spanning(session_factory, monkeypatch)
+    story.adjudication.creatures = _FromStore(session_factory, creatures[0])
+    for creature, name in zip(creatures, ("Skreel", "Gnash"), strict=False):
+        with monkeypatch.context() as m, session_factory() as s:
+            m.setattr(state_store, "uuid4", lambda c=creature: c.subject_id)
+            state_store.create_creature(
+                s,
+                story.rig.story_id,
+                name,
+                creature.stored.state,
+                story.rig.sheet.stored.binding,
+                now="t",
+            )
+            s.commit()
+    return story
+
+
+def _creature_state(story: _Spanning, creature: TurnCreature) -> Any:
+    with story.factory() as s:
+        found = state_store.get_creature(s, creature.subject_id)
+    assert found is not None
+    return found.state
+
+
+def _ref(creature: TurnCreature) -> SubjectReference:
+    return SubjectReference(kind="creature", subject_id=creature.subject_id)
+
+
+def _hidden(*args: Any, **kw: Any) -> dict[str, Any]:
+    return _rest(*args, **kw) | {"visibility": "hidden"}
+
+
+def _beyond_the_gamemaster(story: _Spanning, *proposals: dict[str, Any]) -> str:
+    """One delivered Turn of *proposals*: all that reached anyone but the
+    GameMaster (the Planner's and the Writer's ledgers, and the Turn's own
+    response), as one lowercase text."""
+    story.adjudication.rolls = list(proposals)
+    result = story.rig.turn("Skreel settles on the ridge.")
+    assert (
+        result.disposition is PipelineDisposition.DELIVERED
+    ), result.pipeline_error_summary
+    seen = story.rig.seen
+    return json.dumps(
+        [
+            seen.planner,
+            seen.writer,
+            result.delivered_output,
+            result.pipeline_error_summary,
+            result.pending_roll_redirect_message,
+        ]
+    ).lower()
+
+
+#: What the audit alone may hold of a creature's rest.
+_REST_INTERNALS = (
+    "rest-1",
+    "rest_anchors",
+    "rest_instance",
+    "usage_counter",
+    "expended",
+    "hit_point",
+    "authorities",
+    "physical_exertion",
+    "spores",
+    "screech",
+    VROCK,
+)
+
+
+def test_a_hidden_creature_rest_reaches_no_one_but_the_gamemaster(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Skreel's hidden Long Rest, interrupted by its exertion after an hour
+    (a Short Rest's benefits: Spores back), resumed and finished (the
+    Screech and its Hit Points back). Neither the Planner nor the Writer nor
+    the Turn's response learns of it: not the creature, its name, the rest,
+    its interruption, Hit Points or uses; the character's sheet is
+    untouched. Each step is audited hidden."""
+    vrock = _vrock("Spores", "Stunning Screech")
+    story = _story(session_factory, monkeypatch, vrock)
+    who = _who(vrock)
+    secrets = (
+        str(vrock.subject_id),
+        "skreel",
+        "vrock",
+        "short rest",
+        "long rest",
+        "interrupt",
+        *_REST_INTERNALS,
+    )
+    try:
+        sheet = story.stored()
+        exertion = {
+            "rest_interruption": "physical_exertion",
+            "rest_activity": {"exertion_seconds": HOUR},
+        }
+        for step in (
+            _hidden("start", rest="long", **who),
+            _hidden(
+                "interrupt",
+                "rest-1.1",
+                HOUR,
+                hit_point_dice="decline",
+                **exertion,
+                **who,
+            ),
+            _hidden("resume", "rest-1.1", **who),
+            _hidden("finish", "rest-1.2", 8 * HOUR, rest_activity=_SLEPT, **who),
+        ):
+            seen = _beyond_the_gamemaster(story, step)
+            for secret in secrets:
+                assert secret not in seen, (step["rest_step"], secret)
+            [views] = [c for n, c in story.rig.seen.writer if n == "rpg_adjudication"]
+            assert [v["player_facing_summary"] for v in json.loads(views)["views"]] == [
+                "The scene continues."
+            ]
+        state = _creature_state(story, vrock)
+        assert {c.counter_id: c.expended for c in state.usage_counters} == {
+            _counter(VROCK, "Spores").counter_id: 0,
+            _counter(VROCK, "Stunning Screech").counter_id: 0,
+        }
+        assert state.hit_points.current == 104
+        assert state.rest_anchors.last_long_rest_marker == "rest-1"
+        assert story.stored() == sheet
+        with story.factory() as s:
+            audited = s.execute(
+                sa.text(
+                    "SELECT visibility, modifiers_json FROM rpg_roll_audit"
+                    " WHERE story_id = :s ORDER BY global_sequence"
+                ),
+                {"s": str(story.rig.story_id)},
+            ).all()
+        rests = [
+            (r.visibility, json.loads(r.modifiers_json)["step"])
+            for r in audited
+            if json.loads(r.modifiers_json).get("operation") == "rest"
+        ]
+        assert rests == [
+            ("hidden", "start"),
+            ("hidden", "interrupt"),
+            ("hidden", "resume"),
+            ("hidden", "finish"),
+        ]
+    finally:
+        story.rig.orch.close()
+
+
+def test_a_shown_creature_rest_gives_the_writer_its_label_alone(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Shown, each step reaches the Writer as the code's label of the step,
+    a creature's and not the character's: never which creature, the
+    segment, its Hit Points, uses or authorities."""
+    vrock = _vrock("Spores")
+    story = _story(session_factory, monkeypatch, vrock)
+    who = _who(vrock)
+    try:
+        for step, label in (
+            (_rest("start", rest="short", **who), "A creature's Short Rest begins"),
+            (
+                _rest(
+                    "finish",
+                    "rest-1.1",
+                    HOUR,
+                    hit_point_dice="decline",
+                    rest_activity={"beyond_light_activity": False},
+                    **who,
+                ),
+                "A creature's Short Rest",
+            ),
+        ):
+            seen = _beyond_the_gamemaster(story, step)
+            for secret in (str(vrock.subject_id), "skreel", *_REST_INTERNALS):
+                assert secret not in seen, (step["rest_step"], secret)
+            [views] = [c for n, c in story.rig.seen.writer if n == "rpg_adjudication"]
+            [view] = json.loads(views)["views"]
+            assert (view["check_label"], view["player_facing_summary"]) == (
+                label,
+                label,
+            )
+            assert (view["total"], view["dc"], view["outcome"]) == (None, None, None)
+        assert _creature_state(story, vrock).usage_counters[0].expended == 0
+    finally:
+        story.rig.orch.close()
+
+
+def test_rests_stay_each_subjects_own_through_combat_entry(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The character and Skreel each rest; Gnash does not. Combat between
+    the character and Gnash stops the character's rest (it rolls
+    Initiative), not Skreel's; Skreel joining stops Skreel's alone. Gnash,
+    which never rested, records no rest at all."""
+    skreel, gnash = _vrock("Spores"), _vrock()
+    story = _story(session_factory, monkeypatch, skreel, gnash)
+    me = story.me
+
+    def episodes() -> tuple[Any, Any, Any]:
+        return (
+            story.stored().rest_anchors.episode,
+            _creature_state(story, skreel).rest_anchors.episode,
+            _creature_state(story, gnash).rest_anchors,
+        )
+
+    try:
+        story.turn(_rest("start", rest="short"))
+        story.turn(_rest("start", rest="long", **_who(skreel)))
+        mine, its, never = episodes()
+        # Each numbers its own rests: Skreel's start left the character's be.
+        assert (mine.segment, its.segment, never) == ("rest-1.1", "rest-1.1", None)
+        assert story.stored().rest_anchors.episode == mine
+
+        story.turn(_start_encounter(me, _ref(gnash)))
+        mine, its, never = episodes()
+        assert (mine.stopped_by, its.stopped_by, never) == (
+            "rolling_initiative",
+            None,
+            None,
+        )
+
+        everyone = [
+            {"kind": e.subject.kind, "subject_id": str(e.subject.subject_id)}
+            for e in story.encounter().order
+        ]
+        joining = {"kind": "creature", "subject_id": str(skreel.subject_id)}
+        story.turn(
+            {
+                "check_label": "Initiative",
+                "subsystem_tag": "combat",
+                "visibility": "shown",
+                "operation": "join_encounter",
+                "encounter": {
+                    "combatants": [joining],
+                    "surprised": [],
+                    "tie_order": [*everyone, joining],
+                    "newcomers": [],
+                },
+            }
+        )
+        after, its, never = episodes()
+        assert its.stopped_by == "rolling_initiative"
+        assert after == mine and never is None
+        # Skreel's uses are as they were: stopping a rest gives nothing.
+        assert _creature_state(story, skreel).usage_counters[0].expended == 1
+    finally:
+        story.rig.orch.close()

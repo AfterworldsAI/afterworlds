@@ -511,6 +511,9 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
         return "Rages" if mode == "enter" else "Keeps raging"
     if operation == Operation.REST.value:
         name = "Short Rest" if provenance.get("rest") == "short_rest" else "Long Rest"
+        if provenance.get("subject") is not None:
+            # Not the character's: the Writer must not narrate it resting.
+            name = f"A creature's {name}"
         suffix = {
             "start": " begins",
             "interrupt": " interrupted",

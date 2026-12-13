@@ -16,7 +16,8 @@ Witnesses (all on the creature roster and the Initiative roster):
 * Recharge 5–6: the Hell Hound's Fire Breath (DC 12 Dexterity, 5d6 Fire,
   half on a success), spent on use, recharged by its own start-of-turn d6;
 * 1/Day: the Vrock's Stunning Screech (DC 15 Constitution), spent once and
-  still spent in a later fight (a creature's rest is not executed: open);
+  still spent in a later fight with no rest between (the Long Rest that
+  returns it: ``test_creature_rest_on_published_release``);
 * Danger Sense (Barbarian 2): Advantage on Dexterity saves unless
   Incapacitated (``classes.md``:270), against the Fire Breath; negatives at
   Barbarian 1, Incapacitated, and a Strength save (the Centaur Trooper's
