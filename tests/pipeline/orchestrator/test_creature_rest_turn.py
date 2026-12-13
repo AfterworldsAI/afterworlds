@@ -25,6 +25,7 @@ from tests.pipeline.orchestrator.test_creature_move_turn import _Pass
 from tests.pipeline.orchestrator.test_rage_turn import (
     _SLEPT,
     HOUR,
+    _edge,
     _rest,
     _Spanning,
     _start_encounter,
@@ -404,5 +405,139 @@ def test_rests_stay_each_subjects_own_through_combat_entry(
         assert after == mine and never is None
         # Skreel's uses are as they were: stopping a rest gives nothing.
         assert _creature_state(story, skreel).usage_counters[0].expended == 1
+    finally:
+        story.rig.orch.close()
+
+
+# ---------------------------------------------------------------------------
+# #231 AC6: a refused hidden Turn tells the player nothing hidden
+# ---------------------------------------------------------------------------
+
+#: A use no stat block prints: refused by name wherever a rest meets it.
+SENTINEL_USE = "Sentinel Shriek"
+SENTINEL_ID = UUID("5e471e1d-0000-4000-8000-00000000a6c6")
+
+
+def _refused_turn(story: _Spanning, *proposals: dict[str, Any]) -> str:
+    """A Turn of *proposals* that fails closed: what its response tells the
+    player (the summary the turn route returns verbatim), lowercase."""
+    before = (story.stored(), story.rig.revisions())
+    story.adjudication.rolls = list(proposals)
+    result = story.rig.turn("Skreel settles on the ridge.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert (story.stored(), story.rig.revisions()) == before  # nothing applied
+    return json.dumps([result.pipeline_error_summary, result.delivered_output]).lower()
+
+
+def _sentinel_vrock() -> TurnCreature:
+    """A Vrock recording a spent use its stat block does not print."""
+    vrock = _vrock("Spores")
+    state = vrock.stored.state
+    odd = _counter(VROCK, SENTINEL_USE)
+    state = state.model_copy(update={"usage_counters": (*state.usage_counters, odd)})
+    return dataclasses.replace(
+        vrock, stored=dataclasses.replace(vrock.stored, state=state)
+    )
+
+
+def _short_finish(vrock: TurnCreature, **over: Any) -> dict[str, Any]:
+    return (
+        _rest(
+            "finish",
+            "rest-1.1",
+            HOUR,
+            hit_point_dice="decline",
+            rest_activity={"beyond_light_activity": False},
+            **_who(vrock),
+        )
+        | over
+    )
+
+
+def test_a_refused_hidden_creature_rest_names_nothing_hidden(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hidden, a rest naming a creature that is not of the story, and a
+    rest that meets a use its stat block does not print, are each refused,
+    and the player is told neither the creature, the use, nor that a rest
+    was asked: only the refusal's kind. Shown, the same refusal still
+    tells the player what to correct."""
+    vrock = _sentinel_vrock()
+    story = _story(session_factory, monkeypatch, vrock)
+    stranger = {"subject": {"kind": "creature", "subject_id": str(SENTINEL_ID)}}
+    hidden_secrets = (str(SENTINEL_ID), "sentinel", "rest", "creature", "hidden")
+    try:
+        told = _refused_turn(story, _hidden("start", rest="short", **stranger))
+        for secret in hidden_secrets:
+            assert secret not in told, secret
+        assert "could not be completed" in told
+
+        story.turn(_hidden("start", rest="short", **_who(vrock)))
+        told = _refused_turn(story, _short_finish(vrock, visibility="hidden"))
+        for secret in (*hidden_secrets, str(vrock.subject_id), "shriek", "spores"):
+            assert secret not in told, secret
+        assert told.startswith('["adjudication pass failed: [')  # its kind kept
+
+        # Shown alone, the same refusals keep their actionable detail.
+        assert str(SENTINEL_ID) in _refused_turn(
+            story, _rest("start", rest="short", **stranger)
+        )
+        assert "shriek" in _refused_turn(story, _short_finish(vrock))
+    finally:
+        story.rig.orch.close()
+
+
+def test_a_mixed_turn_with_a_hidden_refusal_names_nothing_hidden(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shown step of the character's own rest beside a hidden creature
+    rest that is refused: the Turn fails closed and tells the player
+    nothing of the hidden one, whichever comes first."""
+    vrock = _sentinel_vrock()
+    story = _story(session_factory, monkeypatch, vrock)
+    try:
+        story.turn(_hidden("start", rest="short", **_who(vrock)))
+        mine = _rest("start", rest="long")
+        for proposals in (
+            (mine, _short_finish(vrock, visibility="hidden")),
+            (_short_finish(vrock, visibility="hidden"), mine),
+        ):
+            told = _refused_turn(story, *proposals)
+            for secret in (str(vrock.subject_id), "sentinel", "shriek", "spores"):
+                assert secret not in told, secret
+    finally:
+        story.rig.orch.close()
+
+
+def test_a_refused_hidden_creature_effect_names_nothing_hidden(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sibling hidden adjudication: on its turn, the Vrock's hidden
+    Stunning Screech, its one use already spent, is refused before any die,
+    and the player learns neither the entry nor its uses. Shown, the
+    refusal still says how many uses are left."""
+    vrock = _vrock("Stunning Screech")
+    story = _story(session_factory, monkeypatch, vrock)
+    me, it = story.me, _ref(vrock)
+    screech = {
+        "check_label": "Stunning Screech",
+        "subsystem_tag": "creature_effect",
+        "visibility": "shown",
+        "operation": "creature_save_effect",
+        "creature_save_effect": {
+            "source": {"kind": "creature", "subject_id": str(vrock.subject_id)},
+            "entry": "Stunning Screech",
+            "targets": [{"kind": "character", "subject_id": str(me.subject_id)}],
+        },
+    }
+    try:
+        story.turn(_start_encounter(me, it))
+        if story.encounter().order[0].subject == me:
+            story.turn(_edge("begin_turn", me), _edge("end_turn", me))
+        story.turn(_edge("begin_turn", it))
+        told = _refused_turn(story, screech | {"visibility": "hidden"})
+        for secret in (str(vrock.subject_id), "screech", "use(s) left", "vrock"):
+            assert secret not in told, secret
+        assert "use(s) left" in _refused_turn(story, screech)
     finally:
         story.rig.orch.close()

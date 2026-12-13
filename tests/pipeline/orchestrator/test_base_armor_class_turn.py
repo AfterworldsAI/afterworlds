@@ -7,7 +7,8 @@ attacked by a Goblin Warrior whose Scimitar totals 14. The sheet is reloaded
 from the store on every Turn, as production's resolver does
 (``test_rage_turn._Spanning``), on the recorded, selected C19 and its typed
 Unarmored Defense. With no choice recorded the
-Turn fails closed before any die, shown or hidden; with the lower default
+Turn fails closed before any die, shown or hidden (hidden, the player is told
+the refusal's kind alone, #231 AC6); with the lower default
 recorded the attack hits; changed between Turns to Unarmored Defense, the same
 attack misses. Nothing asks the player at the attack. The sheet's own write
 path (``rpg_sheet.set_base_armor_class``) is proved on a real binding in
@@ -26,6 +27,7 @@ import pytest
 from afterworlds.models.dnd5e_state import SubjectReference
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import DiceResult
+from afterworlds.pipeline.rpg.models import AdjudicationPassError
 from afterworlds.services.dnd5e_state import validation
 from tests.pipeline.orchestrator import test_rage_turn as rage_turn
 from tests.pipeline.orchestrator.test_rage_turn import _edge, _json, _store
@@ -72,6 +74,31 @@ def _dice() -> MagicMock:
     return dice
 
 
+def _refused_with_cause(
+    story: rage_turn._Spanning, *proposals: dict[str, Any]
+) -> tuple[str, BaseException]:
+    """A Turn that fails closed: what the player is told, and the refusal
+    the backend holds (#231 AC6: a hidden Turn's withheld refusal is the
+    told one's chained cause)."""
+    raised: list[AdjudicationPassError] = []
+    real = story.adjudication.adjudicate
+
+    def spy(*args: Any, **kw: Any) -> Any:
+        try:
+            return real(*args, **kw)
+        except AdjudicationPassError as exc:
+            raised.append(exc)
+            raise
+
+    story.adjudication.adjudicate = spy  # type: ignore[method-assign]
+    try:
+        told = story.refused(*proposals)
+    finally:
+        del story.adjudication.adjudicate
+    [exc] = raised
+    return told, exc.__cause__ or exc
+
+
 def _goblins_turn(
     story: rage_turn._Spanning, goblin: Any, **attack: Any
 ) -> tuple[Any, ...]:
@@ -90,15 +117,25 @@ def test_the_recorded_choice_decides_an_incoming_attack_on_delivered_turns(
     try:
         # Unrecorded, shown or hidden: the Turn fails closed before any die,
         # and nothing is applied. No question is put to the player.
+        told: dict[RollVisibility, str] = {}
         for visibility in (RollVisibility.SHOWN, RollVisibility.HIDDEN):
             story.adjudication.script = dice = _dice()
-            summary = story.refused(
-                *_goblins_turn(story, goblin, visibility=visibility.value)
+            summary, cause = _refused_with_cause(
+                story, *_goblins_turn(story, goblin, visibility=visibility.value)
             )
-            assert "base_armor_class" in summary, summary
+            told[visibility] = summary
+            assert "base_armor_class" in str(cause), cause
             assert dice.roll.call_args_list == []
             assert story.stored().hit_points.current == hp
             assert story.stored().base_armor_class is None
+        # Shown, the player is told what to record. #231 AC6: hidden, only the
+        # same refusal kind; the hidden attack and its cause stay backend-only.
+        assert "base_armor_class" in told[RollVisibility.SHOWN]
+        kind = told[RollVisibility.SHOWN].split("]", 1)[0] + "]"
+        assert kind == "adjudication pass failed: [missing_state]"
+        assert told[RollVisibility.HIDDEN].startswith(kind)
+        for private in ("base_armor_class", "scimitar", "goblin", "armor"):
+            assert private not in told[RollVisibility.HIDDEN].lower(), private
         # The player records the lower default (10 + Dexterity) between Turns.
         _store(story, base_armor_class=validation.base_armor_class_of("default"))
         story.adjudication.script = dice = _dice()

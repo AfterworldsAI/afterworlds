@@ -172,6 +172,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+#: A Turn with a hidden proposal fails with this alone (#231 AC6): it says
+#: neither what was refused nor that anything was hidden.
+_WITHHELD = "the GameMaster's adjudication of this Turn could not be completed"
+
 # ---------------------------------------------------------------------------
 # Prompt loading
 # ---------------------------------------------------------------------------
@@ -1734,10 +1738,25 @@ class RpgAdjudicationPassService:
         otherwise, before anything is checked), so the Turn neither pauses
         nor resolves an operation, and its delivery writes the award once
         (``services.rpg_sheet.award_experience``). The view states the amount
-        and the total; the GameMaster's reason stays with the event."""
-        result = self._adjudicate(
-            built_context, session_state, sheet, dice_service, **options
-        )
+        and the total; the GameMaster's reason stays with the event.
+
+        #231 AC6: a Turn with any hidden proposal fails with its refusal's kind
+        and no detail, which could name what is hidden (a subject, a use, a
+        rest); the detail stays on the chained cause. A shown-only Turn's
+        refusal is unchanged."""
+        proposed: list[RollProposal] = []
+        try:
+            result = self._adjudicate(
+                built_context, session_state, sheet, dice_service, proposed, **options
+            )
+        except AdjudicationPassError as exc:
+            if not any(p.visibility is RollVisibility.HIDDEN for p in proposed):
+                raise
+            kind = exc.kind if isinstance(exc, AdjudicationRefusal) else None
+            logger.warning("A hidden Turn's adjudication failed: kind=%s", kind)
+            if kind is None:
+                raise AdjudicationPassError(_WITHHELD) from exc
+            raise AdjudicationRefusal(kind, _WITHHELD) from exc
         if result.specialty_recall is not None:
             # Code's words with the Sojourner's own sheet line (#231): nothing
             # the GameMaster wrote reaches the Writer here. Beside any roll,
@@ -1775,6 +1794,7 @@ class RpgAdjudicationPassService:
         session_state: RpgSessionState,
         sheet: TurnCharacter,
         dice_service: DiceService,
+        proposed: list[RollProposal],
         *,
         provider: ProviderAdapter,
         story_id: UUID,
@@ -1899,6 +1919,7 @@ class RpgAdjudicationPassService:
             )
             for p in output.rolls
         ]
+        proposed[:] = proposals  # the caller withholds a hidden Turn's refusal
         if not sequences and any(
             p.visibility is RollVisibility.PLAYER for p in proposals
         ):
