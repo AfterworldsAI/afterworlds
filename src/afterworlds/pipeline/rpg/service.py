@@ -95,6 +95,7 @@ from afterworlds.pipeline.rpg import (
     creature_attacks,
     creature_effects,
     creature_rewards,
+    damage,
     economy,
     encounter_rewards,
     encounters,
@@ -2522,7 +2523,7 @@ class RpgAdjudicationPassService:
         coordination = self._load_coordination(story_id, proposals)
         discovery = None
         scans = any(p.operation in _EDGE_OPERATIONS for p in proposals) or any(
-            self._adapter.savers(p, sheet, subjects) for p in proposals
+            self._aura_savers(p, sheet, subjects) for p in proposals
         )
         if scans and self._discovery_reader is not None:
             # Taken before the scans: a change after it fails the commit.
@@ -2637,10 +2638,11 @@ class RpgAdjudicationPassService:
                         "turn can change; its move needs a later turn",
                     )
             changes = self._adapter.lifecycle_changes(proposal)
+            saving = self._aura_savers(proposal, sheet, subjects, changed)
             changed |= changes
             reprice |= changes - self._adapter.plain_opening(proposal, sheet, subjects)
             spatial = self._adapter.spatial_subjects(proposal, sheet)
-            if self._adapter.savers(proposal, sheet, subjects):
+            if saving:
                 # "Out of range" of each aura holder is consumed too.
                 spatial |= aura_holders
             effect = proposal.creature_save_effect
@@ -3382,19 +3384,40 @@ class RpgAdjudicationPassService:
         """Refuse, before any die, a save another creature's aura could
         change (:mod:`.bystanders`). Holders are found in the whole story and
         read like any other subject, so their revisions are rechecked."""
-        forcing = [(p, self._adapter.savers(p, sheet, subjects)) for p in proposals]
-        if not any(savers for _, savers in forcing):
+        forcing = []
+        dropped: set[tuple[str, str]] = set()
+        for p in proposals:
+            # A Turn forcing no save brings only zero-HP saves, which fewer
+            # auras can change.
+            relevant = (
+                bystanders.AURAS
+                if self._adapter.savers(p, sheet, subjects)
+                else bystanders.ZERO_HP_AURAS
+            )
+            savers = self._aura_savers(p, sheet, subjects, dropped)
+            forcing.append((p, savers, relevant))
+            dropped |= self._adapter.lifecycle_changes(p)
+        if not any(savers for _, savers, _ in forcing):
             return set()
         if self._aura_loader is None:
             raise AdjudicationRefusal(
                 RefusalKind.MISSING_STATE,
                 "no reader of the story's aura holders is wired",
             )
-        holders = bystanders.aura_holders(self._aura_loader(story_id))
+        loaded = self._aura_loader(story_id)
+        unread = [c for c in loaded if c.index is None]
+        if unread:
+            # An unread character's aura would otherwise be omitted silently.
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_AUTHORITY,
+                f"character {unread[0].subject_id}'s authority is not resolved, so "
+                "whether its aura changes this save is unknown",
+            )
+        holders = bystanders.aura_holders(loaded)
         for holder in holders:
             if holder.sheet_id != sheet.sheet_id:
                 subjects.setdefault(("character", str(holder.sheet_id)), holder)
-        for proposal, savers in forcing[delivered:]:
+        for proposal, savers, relevant in forcing[delivered:]:
             selection = (
                 proposal.weapon_attack
                 or proposal.creature_attack
@@ -3403,9 +3426,48 @@ class RpgAdjudicationPassService:
             bystanders.check_auras(
                 holders,
                 savers,
-                selection.auras_in_range if selection is not None else None,
+                (
+                    selection.auras_in_range
+                    if selection is not None
+                    else proposal.auras_in_range
+                ),
+                relevant,
             )
         return {("character", str(h.subject_id)) for h in holders}
+
+    def _aura_savers(
+        self,
+        proposal: RollProposal,
+        sheet: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+        dropped: set[tuple[str, str]] | None = None,
+    ) -> list[tuple[str, str]]:
+        """Every subject whose save in *proposal* an external aura could
+        change: the saves it forces (:meth:`savers`) and the zero-HP saves it
+        could bring (:func:`.bystanders.zero_hp_savers`). *dropped*: subjects
+        an earlier operation of the Turn could drop to 0, whose ``begin_turn``
+        may then bring a death save the Turn's reading can't show."""
+        forced = self._adapter.savers(proposal, sheet, subjects)
+        more = bystanders.zero_hp_savers(proposal, sheet, subjects)
+        ref = proposal.subject
+        if proposal.operation == "begin_turn" and ref is not None:
+            key = (ref.kind, str(ref.subject_id))
+            mine = key == ("character", str(sheet.subject_id))
+            subject: TurnSubject | None = sheet if mine else subjects.get(key)
+            # A creature that dies at 0 Hit Points makes no death save, nor
+            # one whose Regeneration settles its 0 (a Troll).
+            saves_dying = (
+                isinstance(subject, TurnCharacter)
+                or (
+                    isinstance(subject, TurnCreature)
+                    and (treatment := subject.stored.state.zero_hit_point_treatment)
+                    is not None
+                    and treatment.as_character
+                )
+            ) and not damage.settles_at_turn_start(subject)
+            if key in (dropped or set()) and saves_dying:
+                more.append(key)
+        return forced + [k for k in dict.fromkeys(more) if k not in forced]
 
     def _load_bounded(
         self,

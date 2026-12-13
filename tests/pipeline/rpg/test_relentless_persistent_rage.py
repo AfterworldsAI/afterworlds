@@ -1146,6 +1146,8 @@ def test_a_turn_with_a_sequence_pauses_for_relentless_after_the_bites_dice(
         ),
         coordination_loader=lambda _story: StoredCoordination(_STORY_ID, 1, document),
         bounded_loader=lambda _story, _ref: [],
+        # Relentless Rage's save is checked against the story's auras.
+        aura_loader=lambda _story: [],
     ).adjudicate(
         _make_assembled(),
         _make_session(DiceHandling.AI_ROLLS),
@@ -1201,6 +1203,7 @@ def _sequenced(character: TurnCharacter, *proposals: RollProposal) -> Any:
             _STORY_ID, 1, TurnCoordination()
         ),
         bounded_loader=lambda _story, _ref: [],
+        aura_loader=lambda _story: [],  # as production wires it
     ).adjudicate(
         _make_assembled(),
         _make_session(DiceHandling.AI_ROLLS),

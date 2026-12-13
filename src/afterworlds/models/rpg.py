@@ -603,6 +603,10 @@ class RollProposal(BaseModel):
     #: For ``finish`` and an exertion ``interrupt``: what the character did
     #: while resting, as the GameMaster attests it.
     rest_activity: RestActivity | None = None
+    #: CRD Issue 15d: for ``begin_turn``, the story's save-affecting aura
+    #: holders whose aura covers the subject's death save (an empty list:
+    #: none). An operation with a selection names them in it.
+    auras_in_range: tuple[SubjectRef, ...] | None = None
 
     @field_validator("sunlight", mode="before")
     @classmethod

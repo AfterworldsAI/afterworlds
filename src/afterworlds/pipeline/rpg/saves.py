@@ -76,6 +76,7 @@ __all__ = [
     "PreparedSave",
     "RolledSave",
     "condition_modifiers",
+    "gained_by",
     "prepare",
     "refuse_contributors",
     "roll",
@@ -347,9 +348,21 @@ def _held_keys(
         if cl.subclass_record_key:
             prefix = cl.subclass_record_key + "."
             held |= {
-                k for k in SAVE_CONTRIBUTORS.keys() | extra if k.startswith(prefix)
+                k
+                for k in SAVE_CONTRIBUTORS.keys() | extra
+                if k.startswith(prefix) and gained_by(index, k, cl.level)
             }
     return held
+
+
+def gained_by(index: AuthorityIndex, feature: str, class_level: int) -> bool:
+    """Whether a subclass *feature* is gained at *class_level* of its class,
+    by the progression entry its own record types (Survivor: Fighter 18).
+    Untyped, it counts as gained, so its hold refuses rather than omits."""
+    levels = [
+        e.level for e in index.progression(feature) if e.entitlement_key == feature
+    ]
+    return not levels or min(levels) <= class_level
 
 
 def refuse_contributors(

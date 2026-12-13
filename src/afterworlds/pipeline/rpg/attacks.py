@@ -118,6 +118,7 @@ from afterworlds.pipeline.rpg.damage import (
     knockout_rule,
     preflight,
     take_damage,
+    with_undead_fortitude,
 )
 from afterworlds.pipeline.rpg.damage import possible_conditions as damage_conditions
 from afterworlds.pipeline.rpg.defense import (
@@ -968,6 +969,13 @@ def _mastery_outcome(
         grazed = take_damage(
             target, max(0, modifier), prepared.damage_type, critical=False
         )
+        grazed = with_undead_fortitude(
+            target,
+            grazed,
+            dice,
+            critical=False,
+            parts=((max(0, modifier), prepared.damage_type),),
+        )
         return list(grazed.effects), {
             "mastery": "graze",
             "result": "damaged",
@@ -1661,6 +1669,14 @@ def roll(
         rolled, base = damage_roll.raw_rolls, damage_roll.chosen + d.modifier
     amount = max(prepared.minimum_damage, base + prepared.damage_modifier + rage_bonus)
     taken = _damage_or_knockout(prepared, dice, roller, amount, critical)
+    # Knocked out instead, it was never reduced to 0: nothing to save.
+    taken = with_undead_fortitude(
+        prepared.target,
+        taken,
+        dice,
+        critical=critical,
+        parts=((amount, prepared.damage_type),),
+    )
     effects, result = _mastery_outcome(prepared, actor, dice, True, taken, coordination)
     rage_effects, rage_result = _rage_outcome(
         prepared, actor, coordination, intent, result

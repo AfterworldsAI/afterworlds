@@ -197,6 +197,8 @@ def _service_run(subject: TurnCreature, document: TurnCoordination, *ops: str) -
         subject_loader=lambda _story, _ref: subject,
         coordination_loader=lambda _story: read,
         bounded_loader=lambda _story, _ref: [],
+        # A dying subject's death save is checked against the story's auras.
+        aura_loader=lambda _story: [],
     )
     dice = _dice((10,), (1,))
     result = service.adjudicate(

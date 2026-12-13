@@ -29,7 +29,12 @@ from afterworlds.persistence.database import create_engine, create_session_facto
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
 from afterworlds.pipeline.provider._models import ProviderCallRequest
 from afterworlds.pipeline.rpg.creature_rewards import REFUSAL
-from tests.ingestion.mechanical.sequence_stack import Stack, Story_, wire
+from tests.ingestion.mechanical.sequence_stack import (
+    Stack,
+    Story_,
+    scripted_dice,
+    wire,
+)
 from tests.ingestion.mechanical.test_action_resolution_on_published_release import (
     begin,
 )
@@ -130,13 +135,21 @@ def test_a_held_template_kill_pays_nothing(
     template: str,
 ) -> None:
     """The engine records each of these dead by its generic monster death
-    (for the Zombie, the open Undead Fortitude priority finding; for the
-    Stalker, a hit that skipped its Invisible Disadvantage). These assert
-    today's damage path and change when it executes the trait. The claim is
-    refused and nothing is written."""
+    (for the Zombie, after a Critical Hit, which Undead Fortitude excludes;
+    for the Stalker, a hit that skipped its Invisible Disadvantage). These
+    assert today's damage path and change when it executes the trait. The
+    claim is refused and nothing is written."""
     story = play.story(DiceHandling.AI_ROLLS)
     beast = play.creature(story, template=template, hp=2, name="Beast")
-    battle(play, gm, monkeypatch, story, beast)
+    if template == "monsters.zombies.zombie":
+
+        def critical_kill(stack: Stack, gm: GM, story: Story_, b: UUID) -> None:
+            scripted_dice(monkeypatch, lambda e: (20,) if "d20" in e else (4,))
+            dagger_kill(stack, gm, story, b)
+
+        fight(play, gm, monkeypatch, story, (beast,), kill=critical_kill)
+    else:
+        battle(play, gm, monkeypatch, story, beast)
     assert play.hp(beast)[1] == 0
     why = "a defeat is not proved (template not reviewed)"
     refused(play, gm, story, solo(story, beast), caplog, why)

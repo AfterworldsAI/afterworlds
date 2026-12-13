@@ -144,6 +144,13 @@ One proposal per required roll:
     counts on a standing Rage, with or without benefits. The engine ends a
     standing Rage, gives back the uses the rules give back, restores Hit
     Points on a Long Rest, and refuses visibly what it cannot yet apply.
+    A creature of the story rests the same way, step by step, when you name
+    it in `subject` on every step: you judge when it rests and attest its
+    time and activity as for the character, from its own `rests` in the
+    scene; the Hit Point Dice answer is yours to give for it. Its rest gives
+    back the stat-block uses the rules return on that rest (Recharge on a
+    Short or Long Rest, X/Day on a Long Rest). Nothing rests a creature by
+    itself, and ending or starting combat gives nothing back.
   - `tool_check` — a check made using a tool the character holds. Name the tool
     in `check_identity` and the tool's printed activity in `tool_activity`.
   - `initiative` — an Initiative roll. It yields a total, not a success or
@@ -159,6 +166,9 @@ One proposal per required roll:
   - `begin_turn` — a character's or creature's turn begins, when no turn is
     active. Name it in `subject`. At most one per response. If it is dying,
     the engine makes its death save; never name `death_saving_throw` yourself.
+    For a dying subject, also give `auras_in_range`: which creatures marked
+    `save_aura` in the scene have it within an aura that covers it (an empty
+    list if none).
   - `end_turn` — the active turn ends. Name its subject in `subject`.
   - `stabilize` — the Help action's first aid, by the acting character, on
     the creature named in `subject`: one that is dying, or one that was
@@ -564,8 +574,10 @@ One proposal per required roll:
       scene) within 5 feet of the attacker; an empty list if none. The engine
       checks each can see the attacker and isn't Incapacitated.
     - `auras_in_range` — when the attack can force a save (Topple, a hit
-      effect's save): which creatures marked `save_aura` in the scene have the
-      saver within their aura; an empty list if none.
+      effect's save) or its damage can drop a target that then saves (a
+      raging Barbarian's Relentless Rage, a Zombie's Undead Fortitude): which
+      creatures marked `save_aura` in the scene have the saver within their
+      aura; an empty list if none.
     - `target_within_5_feet` — whether the attacker is within 5 feet of the
       target. Give it when the target is Prone, Paralyzed or Unconscious and
       the attack is not a melee attack with a 5-foot reach; otherwise null.

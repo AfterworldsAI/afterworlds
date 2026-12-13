@@ -348,7 +348,14 @@ def costs(
         # /interruptions); one is not finished in combat or on a turn. An
         # interruption the application recorded is settled whenever: what it
         # earned is the character's from that moment, before its first turn.
-        anchors = actor.stored.state.rest_anchors
+        # The resting subject: the creature the GameMaster names, or the actor.
+        named = proposal.subject
+        resting = (
+            subjects.get((named.kind, str(named.subject_id)))
+            if named is not None
+            else actor
+        )
+        anchors = resting.stored.state.rest_anchors if resting is not None else None
         episode = anchors.episode if anchors is not None else None
         settling = (
             proposal.rest_step == "interrupt"

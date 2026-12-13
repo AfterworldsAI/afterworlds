@@ -19,6 +19,12 @@ rules it executes, each read from typed authority:
   creature without a recorded treatment refuses;
 * damage while at 0 HP: a death-save failure (two for a Critical Hit), or
   death if the damage is at least the HP maximum; it ends Stable.
+* a creature's typed zero-HP save (Undead Fortitude, CRD Issue 15d):
+  :func:`with_undead_fortitude` after the drop. A typed Regeneration that
+  defers death (the Troll's): at 0 it falls Unconscious and only its turn's
+  start decides (:func:`regenerate`); Acid or Fire taken marks its next turn
+  suppressed. A template whose source replaces death at 0 HP with an untyped
+  rule refuses before any die (:data:`ZERO_HP_HELD`).
 
 The knockout alternative, death saves, stabilizing and recovery are their own
 operations.
@@ -33,28 +39,43 @@ from typing import Concatenate
 
 from afterworlds.ingestion.mechanical.representation import (
     ConditionKind,
+    CreatureRegenerationFact,
     DamageAtZeroHitPointsFact,
     DamageModificationFact,
     DamageResponseFact,
     DamageResponseKind,
     DamageTerm,
     DamageType,
+    DcAddend,
+    EntrySection,
+    EntrySubject,
     HitPointBoundFact,
     KnockoutAlternativeFact,
     KnockoutTrigger,
     MassiveDamageFact,
+    RecurrenceBoundary,
     StableStateFact,
     TemporaryHitPointAbsorptionFact,
+    TurnOwner,
+    TurnWhich,
     ZeroHitPointOutcomeFact,
     ZeroHitPointResult,
+    ZeroHitPointSaveFact,
+    ZeroHitPointTrigger,
 )
 from afterworlds.models.dnd5e_state import DeathState
 from afterworlds.models.enums import ConditionVisibility
 from afterworlds.models.rpg import SheetEffect
-from afterworlds.pipeline.rpg import familiars, rest_marks
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg import familiars, lifecycle, rest_marks
+from afterworlds.pipeline.rpg.capability import (
+    AdjudicationRefusal,
+    Operation,
+    RefusalKind,
+    certify,
+)
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.defense import damage_responses, facts_of
+from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import other_effects
@@ -67,12 +88,19 @@ from afterworlds.services.dnd5e_state.turn import (
 
 __all__ = [
     "DAMAGE_PROCEDURE",
+    "ZERO_HP_HELD",
     "DamageTaken",
     "knockout_rule",
+    "may_wake_at_turn_start",
     "possible_conditions",
     "preflight",
+    "regenerate",
+    "regeneration",
+    "settles_at_turn_start",
     "take_damage",
+    "undead_fortitude",
     "with_relentless_rage",
+    "with_undead_fortitude",
 ]
 
 _RULES = "play.damage_and_healing"
@@ -155,6 +183,9 @@ class DamageTaken:
     #: Relentless Rage's choice and save at this drop to 0 Hit Points, if
     #: offered (:func:`with_relentless_rage`).
     relentless: dict[str, object] | None = None
+    #: Undead Fortitude at this drop to 0 Hit Points, if the target holds it
+    #: (:func:`with_undead_fortitude`).
+    fortitude: dict[str, object] | None = None
 
     def provenance(self) -> dict[str, object]:
         out: dict[str, object] = {
@@ -165,6 +196,8 @@ class DamageTaken:
         }
         if self.relentless is not None:
             out["relentless_rage"] = self.relentless
+        if self.fortitude is not None:
+            out["undead_fortitude"] = self.fortitude
         return out
 
 
@@ -234,6 +267,23 @@ def preflight(
             RefusalKind.MISSING_STATE, f"the target records no {', '.join(missing)}"
         )
     _as_character(target)
+    if isinstance(target, TurnCreature):
+        held = ZERO_HP_HELD.get(template_of(target))
+        regenerates = regeneration(target)
+        if regenerates is not None and _death_deferred(regenerates[1]):
+            _falling_rule(index)  # it falls Unconscious at 0 instead of dying
+        elif held is not None:
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{template_of(target)}'s {held} replaces death at 0 Hit Points "
+                "and is not typed under this binding",
+            )
+        fortitude = undead_fortitude(target)
+        if fortitude is not None:
+            from afterworlds.pipeline.rpg import saves
+
+            # Its save's contributors refuse now, before any die (any DC).
+            saves.prepare(target, fortitude[1].save, fortitude[1].dc.base, fortitude[0])
     from afterworlds.pipeline.rpg import rage
 
     done = rage.executed(target)  # its Resistance is a damage response
@@ -267,10 +317,13 @@ def preflight(
 
 def possible_conditions(target: TurnSubject) -> frozenset[ConditionKind]:
     """Every condition damage could apply to *target*: Unconscious on falling
-    to 0 Hit Points, unless it is treated as a monster (which dies)."""
+    to 0 Hit Points, unless it is treated as a monster (which dies) whose
+    death its Regeneration does not defer."""
     if isinstance(target, TurnCreature):
         treatment = target.stored.state.zero_hit_point_treatment
-        if treatment is not None and not treatment.as_character:
+        regenerates = regeneration(target)
+        deferred = regenerates is not None and _death_deferred(regenerates[1])
+        if treatment is not None and not treatment.as_character and not deferred:
             return frozenset()
     return frozenset({ConditionKind.UNCONSCIOUS})
 
@@ -350,6 +403,124 @@ def with_relentless_rage(
     return replace(taken, effects=effects, outcome=outcome, relentless=record)
 
 
+#: Templates whose source replaces death at 0 Hit Points with a rule no
+#: binding types yet: damage to them refuses before any die rather than
+#: recording a generic monster death (CRD Issue 15d, #231 Milestone 1).
+#: A Regeneration row holds only under a binding that doesn't type it (C20);
+#: typed (C21) it executes (:func:`regenerate`).
+#: shortcut: keyed by reviewed template; Misty Escape stays held until typed.
+ZERO_HP_HELD: dict[str, str] = {
+    "monsters.troll.troll": "Regeneration",  # monsters-A-Z.md:17248
+    "monsters.troll.troll_limb": "Regeneration",  # :17329
+    "monsters.vampires.vampire": "Misty Escape",  # :17693
+}
+
+#: Outcomes in which damage reduced the subject to 0 Hit Points.
+_REDUCED_TO_ZERO = frozenset({"died", "died_massive_damage", "unconscious_and_dying"})
+#: The effects a drop to 0 writes, which "drops to 1 Hit Point instead" undoes.
+_DROP_TARGETS = frozenset({"current_hp", "death_state", "unconscious"})
+
+
+def undead_fortitude(
+    target: TurnSubject,
+) -> tuple[str, ZeroHitPointSaveFact] | None:
+    """The typed zero-HP save *target*'s template prints (Undead Fortitude,
+    monsters-A-Z.md:19481, :19555) and its source reference; ``None`` for a
+    character or a template typing none. A shape not executed here refuses."""
+    if not isinstance(target, TurnCreature) or target.index is None:
+        return None
+    template = template_of(target)
+    found = [
+        f
+        for f in facts_of(target.index, template)
+        if isinstance(f, ZeroHitPointSaveFact)
+    ]
+    if not found:
+        return None
+    fact = found[0]
+    if (
+        len(found) != 1
+        or fact.section is not EntrySection.TRAIT
+        or fact.subject is not EntrySubject.SELF
+        or fact.trigger
+        is not ZeroHitPointTrigger.DAMAGE_REDUCES_SUBJECT_TO_ZERO_HIT_POINTS
+        or fact.dc.plus is not DcAddend.DAMAGE_TAKEN
+        or not fact.on_success.instead_of_zero_hit_points
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{template}'s zero-HP save is typed in a shape not executed here",
+        )
+    return f"{template}/{fact.entry}", fact
+
+
+def with_undead_fortitude(
+    target: TurnSubject,
+    taken: DamageTaken,
+    dice: DiceService,
+    *,
+    critical: bool,
+    parts: tuple[tuple[int, DamageType], ...],
+) -> DamageTaken:
+    """*taken* after Undead Fortitude, where it reduced *target* (a creature
+    holding it) to 0 Hit Points: *"it makes a Constitution saving throw (DC 5
+    plus the damage taken) unless the damage is Radiant or from a Critical
+    Hit. On a successful save, the zombie drops to 1 Hit Point instead."*
+    *parts*: the damage's ``(amount, type)`` terms as rolled. *taken*
+    unchanged otherwise. Called once per damage, after ``take_damage``, by
+    routes that checked :func:`preflight`."""
+    found = undead_fortitude(target)
+    if found is None:
+        return taken
+    source, fact = found
+    if taken.outcome == "died_by_attack":
+        # Both rules trigger on the same reduction; their order is the GM's.
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"an attack's own death at 0 Hit Points against {source}",
+        )
+    if taken.outcome not in _REDUCED_TO_ZERO:
+        return taken
+    assert target.index is not None
+    record: dict[str, object] = {"source": source, "taken": taken.taken}
+    # Player-favorable reading (Owner direction for 15d): any Radiant part
+    # the zombie actually takes makes "the damage" Radiant.
+    radiant = any(
+        kind is fact.unless.damage_type
+        and _modified(target.index, max(0, amount), damage_responses(target, kind)) > 0
+        for amount, kind in parts
+    )
+    if critical and fact.unless.critical_hit:
+        record["result"] = "excluded_critical_hit"
+        return replace(taken, fortitude=record)
+    if radiant:
+        record["result"] = f"excluded_{fact.unless.damage_type.value}"
+        return replace(taken, fortitude=record)
+    from afterworlds.pipeline.rpg import saves
+
+    dc = fact.dc.base + taken.taken
+    rolled = saves.roll(saves.prepare(target, fact.save, dc, source), dice)
+    record |= {"dc": dc, "save": rolled.provenance()}
+    if not rolled.succeeded:
+        record["result"] = "failed"
+        return replace(taken, fortitude=record)
+    kept = tuple(e for e in taken.effects if e.target not in _DROP_TARGETS)
+    hit_points = SheetEffect(
+        target="current_hp",
+        operation="set",
+        value_json=json.dumps(fact.on_success.set_hit_points),
+        subject_kind="creature",
+        subject_id=target.subject_id,
+    )
+    record |= {"result": "succeeded", "hit_points": fact.on_success.set_hit_points}
+    return replace(
+        taken,
+        effects=(*kept, hit_points),
+        outcome="undead_fortitude",
+        fortitude=record,
+    )
+
+
 @_stops_rest
 @_ends_rage
 def take_damage(
@@ -384,12 +555,23 @@ def take_damage(
     hp = state.hit_points
     if hp is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the target records no hit points")
+    regenerates = regeneration(target)
+    # "dies only if it starts its turn with 0 Hit Points and doesn't
+    # regenerate": every other death at 0 is set aside (Codex, C21).
+    deferred = regenerates is not None and _death_deferred(regenerates[1])
     found: list[DamageResponseKind] = []
     taken = 0
+    suppressing = False
     for part, part_type in ((amount, damage_type), *more):
         part_responses = damage_responses(target, part_type)
         found += part_responses
-        taken += _modified(index, max(0, part), part_responses)
+        part_taken = _modified(index, max(0, part), part_responses)
+        taken += part_taken
+        suppressing |= (
+            regenerates is not None
+            and part_taken > 0
+            and part_type in regenerates[1].suppressed_by
+        )
     responses = tuple(found)
     amount += sum(part for part, _ in more)
     kind: str = "character" if not isinstance(target, TurnCreature) else "creature"
@@ -404,6 +586,9 @@ def take_damage(
         )
 
     effects: list[SheetEffect] = []
+    if suppressing:
+        # Its Regeneration "doesn't function on the troll's next turn".
+        effects.append(effect("regeneration_suppressed", "set", True))
     absorb = _one(index, "lost_first", TemporaryHitPointAbsorptionFact)
     remaining = taken
     if absorb.absorbed_first and hp.temporary and remaining:
@@ -427,6 +612,16 @@ def take_damage(
     if at_zero:
         # Already at 0 Hit Points.
         rule = _one(index, "damage_at_0_hit_points", DamageAtZeroHitPointsFact)
+        if deferred:
+            # No death-save failure and no death: only its turn's start decides.
+            dead = death is not None and death.dead
+            return DamageTaken(
+                amount,
+                taken,
+                tuple(r.value for r in responses),
+                "already_dead" if dead else "damaged_at_0_regenerating",
+                () if dead else tuple(effects),
+            )
         if not _as_character(target):
             return DamageTaken(
                 amount, taken, tuple(r.value for r in responses), "already_dead", ()
@@ -493,7 +688,7 @@ def take_damage(
     # Reaching 0 Hit Points: overflow before the bound.
     overflow = floor - new_current
     effects.append(effect("current_hp", "set", floor))
-    if dies_at_zero:
+    if dies_at_zero and not deferred:
         died = DeathState(successes=0, failures=0, stable=False, dead=True)
         effects.append(effect("death_state", "set", died.model_dump()))
         return DamageTaken(
@@ -509,7 +704,7 @@ def take_damage(
         for f in facts_of(index, _RULES)
         if isinstance(f, ZeroHitPointOutcomeFact) and f.trigger is None
     }
-    if not as_character:
+    if not as_character and not deferred:
         if (
             outcomes.get("monster") is None
             or outcomes["monster"].outcome is not ZeroHitPointResult.DIES
@@ -529,7 +724,8 @@ def take_damage(
         )
     massive = _one(index, "massive_damage", MassiveDamageFact)
     if (
-        overflow >= maximum
+        not deferred
+        and overflow >= maximum
         and massive.dies_when_remainder_at_least.value == "hit_point_maximum"
     ):
         effects.append(
@@ -548,14 +744,7 @@ def take_damage(
             "died_massive_damage",
             tuple(effects),
         )
-    falling = outcomes.get("character")
-    if (
-        falling is None
-        or falling.outcome is not ZeroHitPointResult.UNCONSCIOUS_AND_DYING
-    ):
-        raise _refuse(
-            RefusalKind.MISSING_AUTHORITY, "no typed falling-unconscious rule"
-        )
+    _falling_rule(index)
     if state.conditions is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the target records no conditions")
     effects.append(
@@ -583,6 +772,199 @@ def take_damage(
         amount,
         taken,
         tuple(r.value for r in responses),
-        "unconscious_and_dying",
+        "unconscious_regenerating" if deferred else "unconscious_and_dying",
         tuple(effects),
     )
+
+
+def _falling_rule(index: AuthorityIndex) -> ZeroHitPointOutcomeFact:
+    """The typed general rule a subject not killed at 0 follows: it falls
+    Unconscious (``falling_unconscious``)."""
+    falling = [
+        f
+        for f in facts_of(index, _RULES)
+        if isinstance(f, ZeroHitPointOutcomeFact)
+        and f.trigger is None
+        and f.subject.value == "character"
+    ]
+    if (
+        len(falling) != 1
+        or falling[0].outcome is not ZeroHitPointResult.UNCONSCIOUS_AND_DYING
+    ):
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY, "no typed falling-unconscious rule"
+        )
+    return falling[0]
+
+
+def _death_deferred(fact: CreatureRegenerationFact) -> bool:
+    return fact.death_only_if_starts_turn_at_zero_without_regenerating
+
+
+def regeneration(
+    target: TurnSubject,
+) -> tuple[str, CreatureRegenerationFact] | None:
+    """The typed Regeneration *target*'s template prints (C21:
+    ``monsters-A-Z.md``:17248, :17329, :12637, :15131) and its source
+    reference; ``None`` for a character or a template typing none. A shape
+    not executed here refuses."""
+    if not isinstance(target, TurnCreature) or target.index is None:
+        return None
+    template = template_of(target)
+    found = [
+        f
+        for f in facts_of(target.index, template)
+        if isinstance(f, CreatureRegenerationFact)
+    ]
+    if not found:
+        return None
+    fact = found[0]
+    if (
+        len(found) != 1
+        or fact.section is not EntrySection.TRAIT
+        or fact.subject is not EntrySubject.SELF
+        or fact.at is not RecurrenceBoundary.START_OF_TURN
+        or fact.turn_of is not TurnOwner.SOURCE
+        or fact.hit_points < 1
+        or fact.suppressed_turn not in (None, TurnWhich.NEXT)
+        or bool(fact.suppressed_by) != (fact.suppressed_turn is not None)
+        or (_death_deferred(fact) and fact.minimum_hit_points is not None)
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{template}'s Regeneration is typed in a shape not executed here",
+        )
+    return f"{template}/{fact.entry}", fact
+
+
+def _regains_at_zero(subject: TurnSubject) -> None:
+    """Check what regaining Hit Points at 0 reads (lifecycle's own
+    procedure: the counters reset, the falling Unconscious ends, Prone
+    stays), under the certificate governing it, or refuse."""
+    state = subject.stored.state
+    if state.hit_points is None or state.conditions is None:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            "the creature records no hit points or conditions",
+        )
+    assert subject.index is not None  # regeneration() read it
+    # shortcut: DEATH_SAVING_THROW's set governs falling_unconscious and
+    # death_saving_throws; remains_prone is in no set (as for a natural 20).
+    # Upgrade when begin_turn's set is recertified with them.
+    certify(Operation.DEATH_SAVING_THROW, subject.index)
+    lifecycle._regain(subject, 0)  # refuses an untyped rule; effects unused
+
+
+def settles_at_turn_start(subject: TurnSubject) -> bool:
+    """Whether *subject*'s typed Regeneration, not a death save, settles its
+    0 Hit Points when its turn begins (it regenerates or dies, and makes no
+    death save). For a living one that can regain at 0, checks now
+    everything :func:`regenerate` reads there, whatever Hit Points the
+    Turn's earlier operations leave it with: the preflight refuses whatever
+    the edge would."""
+    found = regeneration(subject)
+    if found is None:
+        return False
+    death = subject.stored.state.death_state
+    if found[1].minimum_hit_points is None and not (death is not None and death.dead):
+        _regains_at_zero(subject)
+    return _death_deferred(found[1])
+
+
+def may_wake_at_turn_start(subject: TurnSubject) -> bool:
+    """Whether its Regeneration could end its fall's Unconscious, leaving it
+    Prone, when its turn begins: it can regain at 0, lives, and is at 0 or
+    Unconscious (an earlier operation in the Turn may have dropped it)."""
+    found = regeneration(subject)
+    state = subject.stored.state
+    hp, death = state.hit_points, state.death_state
+    return (
+        found is not None
+        and found[1].minimum_hit_points is None
+        and not (death is not None and death.dead)
+        and (
+            (hp is not None and hp.current == 0)
+            or any(
+                c.condition is ConditionKind.UNCONSCIOUS for c in state.conditions or ()
+            )
+        )
+    )
+
+
+def regenerate(
+    creature: TurnSubject,
+) -> tuple[tuple[SheetEffect, ...], dict[str, object] | None]:
+    """Its Regeneration as *creature*'s turn begins, before any death save:
+    the effects and the record; ``()``/``None`` without the trait (or dead).
+
+    Suppressed (it took a damage type the trait names since its last turn
+    began; the mark clears now), below its minimum, or with no Hit Point to
+    regain under its effective maximum, it doesn't regenerate; then a
+    creature whose death the trait defers dies if it is at 0 Hit Points.
+    Otherwise it regains the typed Hit Points (up to that maximum); at 0
+    that is lifecycle's regaining: the Unconscious its fall applied ends
+    (any other stays) and it is Prone (``glossary.unconscious/
+    remains_prone``; an existing Prone stays, and it doesn't stand)."""
+    found = regeneration(creature)
+    state = creature.stored.state
+    hp, death = state.hit_points, state.death_state
+    if found is None or (death is not None and death.dead):
+        return (), None
+    if hp is None or death is None:
+        raise _refuse(
+            RefusalKind.MISSING_STATE, "the creature records no hit points or death"
+        )
+    source, fact = found
+    subject = {"subject_kind": "creature", "subject_id": creature.subject_id}
+    effects: list[SheetEffect] = []
+    suppressed = bool(getattr(state, "regeneration_suppressed", None))
+    if suppressed:
+        effects.append(
+            SheetEffect(
+                target="regeneration_suppressed",
+                operation="set",
+                value_json="false",
+                **subject,  # type: ignore[arg-type]
+            )
+        )
+    record: dict[str, object] = {"source": source, "hit_points_before": hp.current}
+    below = fact.minimum_hit_points is not None and hp.current < fact.minimum_hit_points
+    maximum = hp.maximum - (hp.maximum_reduction or 0)
+    regained = max(0, min(fact.hit_points, maximum - hp.current))
+    # At 0 with no Hit Point to regain it doesn't regenerate (or wake).
+    stays_at_zero = hp.current == 0 and regained == 0
+    if suppressed or below or stays_at_zero:
+        record["result"] = (
+            "suppressed"
+            if suppressed
+            else "below_minimum" if below else "no_hit_points_to_regain"
+        )
+        if _death_deferred(fact) and hp.current == 0:
+            record |= {"result": "died", "because": record["result"]}
+            effects.append(
+                SheetEffect(
+                    target="death_state",
+                    operation="set",
+                    value_json=json.dumps(
+                        DeathState(
+                            successes=0, failures=0, stable=False, dead=True
+                        ).model_dump()
+                    ),
+                    **subject,  # type: ignore[arg-type]
+                )
+            )
+        return tuple(effects), record
+    if hp.current == 0:
+        _regains_at_zero(creature)  # within what the preflight checked
+        effects += lifecycle._regain(creature, regained)
+    elif regained:
+        effects.append(
+            SheetEffect(
+                target="current_hp",
+                operation="set",
+                value_json=json.dumps(hp.current + regained),
+                **subject,  # type: ignore[arg-type]
+            )
+        )
+    record |= {"result": "regenerated", "regained": regained}
+    return tuple(effects), record

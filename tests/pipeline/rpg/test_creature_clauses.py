@@ -538,6 +538,8 @@ def test_after_the_mouthers_bite_the_targets_zero_hp_state_needs_a_later_turn() 
                 _STORY_ID, 1, document
             ),
             bounded_loader=lambda _story, _ref: [],
+            # The bitten wizard's turn may bring a death save (story auras).
+            aura_loader=lambda _story: [],
         ).adjudicate(
             _make_assembled(),
             _make_session(DiceHandling.AI_ROLLS),
