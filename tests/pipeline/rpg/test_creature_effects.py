@@ -8,6 +8,7 @@ import dataclasses
 import json
 from typing import Any
 from unittest.mock import MagicMock
+from uuid import uuid4
 
 import pytest
 
@@ -21,7 +22,7 @@ from afterworlds.models.rpg import (
 )
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
-from afterworlds.services.dnd5e_state.turn import TurnCreature
+from afterworlds.services.dnd5e_state.turn import TurnCreature, with_effects
 from tests.pipeline.rpg.test_creature_attacks import _medium_wizard, _ref
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 
@@ -329,3 +330,141 @@ def test_the_trampling_charge_knocks_a_failed_save_prone(
     assert target["save"]["ability"] == "strength"
     assert ("prone" in {e.target for e in record.sheet_effects}) is prone
     assert target.get("damage", {}).get("taken", 0) == (7 if prone else 0)
+
+
+# ---------------------------------------------------------------------------
+# A creature an encounter mints can use its limited entries (CRD Issue 15d)
+# ---------------------------------------------------------------------------
+
+
+def _minted(template: str) -> TurnCreature:
+    """*template* as ``start_encounter`` or a join mints it, not yet stored."""
+    from afterworlds.models.rpg import NewCombatant
+    from afterworlds.pipeline.rpg import encounters
+    from tests.pipeline.rpg.test_adjudication_service import _STORY_ID
+    from tests.pipeline.rpg.test_weapon_attacks import _attacker
+
+    new = NewCombatant.model_validate(
+        {
+            "subject": {"kind": "creature", "subject_id": str(uuid4())},
+            "name": "Fang",
+            "template": template,
+        }
+    )
+    return encounters.newcomer(_STORY_ID, new, _attacker())
+
+
+def _usage(record: Any) -> list[tuple[str, int, int]]:
+    """Each usage counter *record* sets: (id, maximum, expended)."""
+    out = []
+    for e in record.sheet_effects:
+        if e.target == "usage_counter":
+            c = UsageCounter.model_validate_json(e.value_json)
+            out.append((c.counter_id, c.maximum, c.expended))
+    return out
+
+
+def _begin(creature: TurnCreature, d6: int) -> Any:
+    return D20RulesSystemAdapter().resolve_roll(
+        _edge(creature, "begin_turn"),
+        _medium_wizard(),
+        None,
+        _dice([], d6),
+        False,
+        _subjects(creature),
+    )
+
+
+def test_a_minted_dragon_breathes_then_waits_for_its_recharge() -> None:
+    """Minted with its uses recorded and none spent, the breath is usable;
+    it spends the Recharge and refuses again until a 5+ on the turn-start d6."""
+    adapter, wizard = D20RulesSystemAdapter(), _medium_wizard()
+    dragon = _minted(WYRMLING)
+    record = adapter.resolve_roll(
+        _breath(dragon, wizard), wizard, None, _dice([2]), False, _subjects(dragon)
+    )
+    assert _usage(record) == [(f"{WYRMLING}/Acid Breath", 1, 1)]
+    [spent] = [e for e in record.sheet_effects if e.target == "usage_counter"]
+    assert spent.subject_id == dragon.subject_id
+    dragon = with_effects(dragon, [spent])
+    with pytest.raises(AdjudicationRefusal, match="has not recharged") as caught:
+        adapter.require_supported(_breath(dragon, wizard), wizard, _subjects(dragon))
+    assert caught.value.kind is RefusalKind.INVALID_SELECTION
+    # A 4 leaves it spent; a 5 gives it back.
+    assert _usage(_begin(dragon, 4)) == []
+    back = _begin(dragon, 5)
+    assert _usage(back) == [(f"{WYRMLING}/Acid Breath", 1, 0)]
+    dragon = with_effects(dragon, list(back.sheet_effects))
+    adapter.require_supported(_breath(dragon, wizard), wizard, _subjects(dragon))
+
+
+def test_a_minted_vrock_screeches_once_and_no_turn_start_gives_it_back() -> None:
+    adapter, wizard = D20RulesSystemAdapter(), _medium_wizard()
+    vrock = _minted("monsters.vrock.vrock")
+    screech = RollProposal(
+        check_label="Stunning Screech",
+        subsystem_tag="screech",
+        visibility=RollVisibility.SHOWN,
+        operation="creature_save_effect",
+        creature_save_effect=CreatureSaveEffectSelection(
+            source=_ref(vrock), entry="Stunning Screech", targets=(_ref(wizard),)
+        ),
+    )
+    record = adapter.resolve_roll(
+        screech, wizard, None, _dice([19]), False, _subjects(vrock)
+    )
+    assert _usage(record) == [("monsters.vrock.vrock/Stunning Screech", 1, 1)]
+    vrock = with_effects(vrock, list(record.sheet_effects))
+    # Only a Long Rest returns an X/Day use (monsters.md, Limited Usage).
+    begun = _begin(vrock, 6)
+    assert _usage(begun) == []
+    assert json.loads(begun.modifiers_json)["recharge"] == []
+    with pytest.raises(AdjudicationRefusal, match="daily uses are spent"):
+        adapter.require_supported(screech, wizard, _subjects(vrock))
+
+
+def test_a_dying_creature_s_recharge_roll_is_kept_with_its_death_save() -> None:
+    """Treated as a character at 0 Hit Points, the dragon's turn begins with
+    its recharge d6 and its death save; the record keeps both dice."""
+    from afterworlds.models.dnd5e_state import ZeroHitPointTreatment
+
+    dragon = _wyrmling(spent=True)
+    hp = dragon.stored.state.hit_points
+    assert hp is not None
+    state = dragon.stored.state.model_copy(
+        update={
+            "hit_points": hp.model_copy(update={"current": 0}),
+            "zero_hit_point_treatment": ZeroHitPointTreatment(
+                subject="monster", gamemaster_exception="treat_as_character"
+            ),
+        }
+    )
+    dragon = dataclasses.replace(
+        dragon, stored=dataclasses.replace(dragon.stored, state=state)
+    )
+    record = D20RulesSystemAdapter().resolve_roll(
+        _edge(dragon, "begin_turn"),
+        _medium_wizard(),
+        None,
+        _dice([12], d6=6),
+        False,
+        _subjects(dragon),
+    )
+    assert record.raw_rolls == (12,)  # the death save
+    [roll] = json.loads(record.modifiers_json)["recharge"]
+    assert (roll["raw_rolls"], roll["recharged"]) == ([6], True)
+    assert _usage(record) == [(f"{WYRMLING}/Acid Breath", 1, 0)]
+
+
+def test_a_creature_with_no_usage_record_is_not_granted_unspent_uses() -> None:
+    """A stored creature that never recorded its uses (minted before this
+    change) keeps refusing: its uses are not assumed unspent, and no turn
+    start rolls a recharge for it."""
+    dragon, wizard = _creature(WYRMLING, hp=33), _medium_wizard()
+    assert dragon.stored.state.usage_counters is None
+    with pytest.raises(AdjudicationRefusal) as caught:
+        D20RulesSystemAdapter().require_supported(
+            _breath(dragon, wizard), wizard, _subjects(dragon)
+        )
+    assert caught.value.kind is RefusalKind.MISSING_STATE
+    assert _usage(_begin(dragon, 6)) == []

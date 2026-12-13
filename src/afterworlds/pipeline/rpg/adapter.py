@@ -1435,12 +1435,18 @@ class D20RulesSystemAdapter:
             outcome = outcomes[saved.outcome]
             if saved.chosen == 1:
                 outcome = "critical_failure"
+            provenance = saved.provenance_json()
+            if recharges:
+                # The recharge d6 rolled before the death save is kept too.
+                provenance = json.dumps(
+                    {**json.loads(provenance), "recharge": recharges}, sort_keys=True
+                )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
                 visibility=proposal.visibility,
                 expression=saved.prepared.expression,
                 raw_rolls=saved.raw_rolls,
-                modifiers_json=saved.provenance_json(),
+                modifiers_json=provenance,
                 total=saved.chosen,
                 dc=saved.prepared.rule.success_minimum,
                 outcome=outcome,

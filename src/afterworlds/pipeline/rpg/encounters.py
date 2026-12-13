@@ -1283,7 +1283,8 @@ def newcomers(proposals: Iterable[RollProposal]) -> dict[tuple[str, str], NewCom
 def newcomer(story_id: UUID, new: NewCombatant, actor: TurnCharacter) -> TurnCreature:
     """The instance *new* will be, read from its stat block under the story's
     exact binding and not stored yet (revision 0): its template's printed
-    Hit Points, unharmed, with nothing else recorded. Refuses (typed) a stat
+    Hit Points, unharmed, no limited use spent, with nothing else recorded.
+    Refuses (typed) a stat
     block the binding does not hold or one that states no Hit Points."""
     index = actor.index
     if index is None:
@@ -1313,6 +1314,8 @@ def newcomer(story_id: UUID, new: NewCombatant, actor: TurnCharacter) -> TurnCre
         conditions=(),
         active_effects=(),
         hazards=(),
+        # Recorded, none spent: a fresh stat block has every printed use (#231).
+        usage_counters=(),
         death_state=DeathState(successes=0, failures=0, stable=False, dead=False),
         zero_hit_point_treatment=ZeroHitPointTreatment(
             subject="monster",
