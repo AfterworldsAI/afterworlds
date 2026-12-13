@@ -1473,9 +1473,23 @@ false).
 | Representation schema | `5d-representation-schema-33` (lift `5d-lift-schema-32-to-33`) |
 | Projection | `cb7617d4-474c-57bb-8582-445d6d544202` (`capability.CERTIFIED_RELEASE`) |
 | Manifest | `15b-manifest-13`: only `begin_turn`'s fingerprint moved (`87e613c6…` → `56bb5622…`) |
-| Adapter | `15b-d20-16`, unchanged from `6ed68bdf` (see Open points) |
-| Prompt contract | `rpg_adjudication.md` still says v41 (see Open points) |
-| Inventory header | still C20: `a2977e16…`, schema 32, `15b-manifest-12` (see Inventory) |
+| Adapter | `15b-d20-17` (Codex-confirmed bump for this branch's runtime behaviour; `-16` is the value published on `main`) |
+| Prompt contract | `rpg_adjudication.md` v42 (creature rests and zero-HP auras, added in `cb544e8e`) |
+| Inventory header | still C20: `a2977e16…`, schema 32, `15b-manifest-12`, `15b-d20-16` (see Inventory) |
+
+**Which binding applies to what.**
+* *New results.* Every result from this branch's runtime certifies as
+  C21, `15b-manifest-13` and `15b-d20-17`, and a sequence's provenance says
+  `d20_rules_system_adapter/15b-d20-17`. The adapter version is provenance
+  only: no resume, replay or stored-record path compares it.
+* *Recorded C21 evidence.* The approved recording keeps the value of its
+  run. `recording-c21/recert/governing-components.json` labels
+  `adapter: 15b-d20-16`. No recertification check reads that label, and the
+  fingerprints and governing sets do not depend on it, so the report is not
+  rerun or edited. The behaviour matrix does not read a version.
+* *The inventory.* Its header and proofs still bind C20 and `15b-d20-16`.
+  The C21 migration regenerates the header from `capability` and re-binds
+  every carried proof, so it will take `15b-d20-17` without a tooling change.
 
 C21 adds five facts. Danger Sense gets an Advantage on Dexterity saves unless
 the Barbarian is Incapacitated. `creature_regeneration`, new in schema 33,
@@ -1574,17 +1588,20 @@ follows:
 
 No inventory owner confirmed these counts in this session.
 
-**Open points (for Codex; not changed here).**
-* *Adapter version.* Runtime behaviour changed since `6ed68bdf` (Danger
-  Sense, creature uses and rests, zero-HP outcomes, aura refusals, gain
-  levels, hidden refusals), but `ADAPTER_VERSION` is still `15b-d20-16`, the
-  value on `main`. "Adapter version" above treats a published version as not
-  reused for new behaviour. Proofs bind the adapter version, so a bump after
-  the migration would force a re-bind.
-* *Prompt version.* `cb544e8e` changed the contract text, and `RollProposal`
-  gained `auras_in_range`, without a new version entry. A grep of `src/`
-  found no code-side version pin.
-* *Not claimed.* Full AC1 (checks, attacks, falls and Initiative not
+**Version bump (13 December 2026).** Codex confirmed both version gaps
+recorded earlier on this branch. The adapter moves to `15b-d20-17`, under
+the precedent in "Adapter version" below. The prompt moves to v42 by
+prepending its entry to the version line, with the contract text unchanged.
+* *Active pins moved.* `test_bounded_checks.py`,
+  `test_order_bonus_turn.py` and `test_roll_source_turn.py`.
+* *Unchanged.* Test names and node IDs, and every fingerprint.
+* *Test run.* Those three files with `test_certification.py` reported
+  `442 passed`. That is focused diagnostics only.
+* *No code pin for the prompt.* The prompt version has none in `src/` or
+  `tests/`.
+
+**Not claimed.**
+* Full AC1 (checks, attacks, falls and Initiative not
   compared), the aura's bonus, a delivered-Turn witness for Regeneration
   and for a Dexterity-save Trample, CI, a full-suite run, publication tests
   and acceptance.

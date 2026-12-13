@@ -105,9 +105,13 @@ __all__ = [
 #: CRD Issue 15d (#231) C21: ``begin_turn`` governs what a typed
 #: Regeneration's regain at 0 reads (``death_saving_throws``,
 #: ``falling_unconscious``); a fingerprint published under ``-12`` (on
-#: ``main``) moves, so the manifest version moves.
+#: ``main``) moves, so the manifest version moves. Runtime behaviour also
+#: changed since ``-16`` was published on ``main`` (Danger Sense, creature
+#: limited uses and rests, Undead Fortitude and Regeneration, zero-HP aura
+#: refusals, subclass gain levels, withheld hidden refusals), so the adapter
+#: version moves too.
 MANIFEST_VERSION = "15b-manifest-13"
-ADAPTER_VERSION = "15b-d20-16"
+ADAPTER_VERSION = "15b-d20-17"
 
 
 class RefusalKind(StrEnum):
