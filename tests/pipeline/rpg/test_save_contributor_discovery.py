@@ -50,12 +50,7 @@ from tests.pipeline.rpg.test_adjudication_service import (
 )
 from tests.pipeline.rpg.test_creature_attacks import _bite, _ref
 from tests.pipeline.rpg.test_rage import _barbarian
-from tests.pipeline.rpg.test_regeneration import (  # noqa: F401 (c21: a fixture)
-    CHARACTER,
-    TROLL,
-    _down,
-    c21,
-)
+from tests.pipeline.rpg.test_regeneration import CHARACTER, TROLL, _down
 from tests.pipeline.rpg.test_turn_sequencing import actor_turn
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 from tests.rpg_characters import srd_character
@@ -338,7 +333,6 @@ def test_an_undead_fortitude_target_may_save_at_zero(template: str) -> None:
     assert bystanders.zero_hp_savers(_bite(zombie, wolf), wizard, subjects) == []
 
 
-@pytest.mark.usefixtures("c21")
 def test_a_troll_at_zero_makes_no_death_save_to_cover() -> None:
     """Its Regeneration settles its 0 as its turn begins (it regenerates or
     dies), so there is no death save an aura could change."""

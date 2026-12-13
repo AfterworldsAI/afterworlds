@@ -5,10 +5,11 @@ Unconscious by the general rule and dies only if it starts its turn at 0 and
 doesn't regenerate; that sets aside every other death at 0 and every death
 save.
 
-The selected release is still C20, which types none of these facts, so each
-test adds the agreed C21 fact for its template to the real C20 index (the
-damage seam's ``facts_of``). Under C20 itself the Troll's hold stands
-(``test_undead_fortitude``). Sources: ``monsters-A-Z.md``:17248 (Troll),
+The cases read the recorded, selected release, whose facts are checked
+equal to the agreed contract (:data:`C21`). The superseded C20 (its pinned
+file) types none, and there the Troll's hold stands
+(``test_undead_fortitude``). Shapes no release records are negatives in
+``test_shape_negatives``. Sources: ``monsters-A-Z.md``:17248 (Troll),
 :17329 (Troll Limb), :12637 (Oni), :15131 (Shield Guardian).
 """
 
@@ -16,7 +17,6 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from collections.abc import Iterator
 from typing import Any
 from uuid import uuid4
 
@@ -71,32 +71,13 @@ def _fact(hit_points: int, troll: bool) -> CreatureRegenerationFact:
     )
 
 
-#: The agreed C21 facts (8e, schema 33).
+#: The contract agreed for C21 (8e, schema 33); the selected release must equal it.
 C21 = {
     TROLL: _fact(15, troll=True),
     LIMB: _fact(5, troll=True),
     ONI: _fact(10, troll=False),
     GUARDIAN: _fact(10, troll=False),
 }
-
-
-@pytest.fixture(autouse=True)
-def c21(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
-    """The damage seam reads each template's agreed C21 fact (in place of any
-    the selected release types: C20 none, C21 its own, checked against this
-    contract by ``test_a_selected_release_that_types_it_agrees``)."""
-    real = damage.facts_of
-    typed: dict[str, Any] = dict(C21)
-
-    def facts(index: Any, record: str, *rest: Any) -> Any:
-        found = list(real(index, record, *rest))
-        if record in typed and (not rest or rest == ("traits",)):
-            found = [f for f in found if not isinstance(f, CreatureRegenerationFact)]
-            found.append(typed[record])
-        return found
-
-    monkeypatch.setattr(damage, "facts_of", facts)
-    yield typed
 
 
 def _at(template: str, current: int, maximum: int = 84, **state: Any) -> TurnCreature:
@@ -130,8 +111,8 @@ def test_each_of_the_four_entries_reads_as_its_typed_fact(template: str) -> None
 
 @pytest.mark.parametrize("template", list(C21))
 def test_a_selected_release_that_types_it_agrees(template: str) -> None:
-    """Once the selected release types Regeneration (C21), its fact is the
-    agreed contract this file executes; under C20 there is none."""
+    """The selected release (C21) types exactly the agreed contract this
+    file executes."""
     index = _creature(template=template).index
     assert index is not None
     found = [
@@ -139,14 +120,18 @@ def test_a_selected_release_that_types_it_agrees(template: str) -> None:
         for f in defense.facts_of(index, template)
         if isinstance(f, CreatureRegenerationFact)
     ]
-    assert found in ([], [C21[template]])
+    assert found == [C21[template]]
 
 
-def test_a_shape_not_executed_here_refuses(c21: dict[str, Any]) -> None:
-    c21[TROLL] = dataclasses.replace(C21[TROLL], suppressed_turn=None)
-    with pytest.raises(AdjudicationRefusal) as caught:
-        damage.preflight(_creature(template=TROLL), SLASHING)
-    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+@pytest.mark.parametrize("template", list(C21))
+def test_the_superseded_c20_types_no_regeneration(template: str) -> None:
+    from tests.pipeline.rpg.test_rage import c20_index
+
+    assert not [
+        f
+        for f in defense.facts_of(c20_index(), template)
+        if isinstance(f, CreatureRegenerationFact)
+    ]
 
 
 def test_typed_regeneration_lifts_the_hold_but_misty_escape_keeps_it() -> None:

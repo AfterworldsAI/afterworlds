@@ -1,5 +1,5 @@
 """CRD Issue 15d (#231 Milestone 1): Undead Fortitude's branches on the
-selected C20, with the damage seam called directly (``take_damage`` then
+selected release, with the damage seam called directly (``take_damage`` then
 ``with_undead_fortitude``) and through the adapter where a refusal must come
 before any die. Its delivered-turn proofs are in
 ``tests/ingestion/mechanical/test_undead_fortitude_on_published_release.py``.
@@ -14,9 +14,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from afterworlds.ingestion.mechanical.representation import (
-    CreatureRegenerationFact,
     DamageType,
-    ZeroHitPointSaveFact,
 )
 from afterworlds.pipeline.rpg import damage
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
@@ -206,30 +204,6 @@ def test_an_attacks_own_death_at_0_against_a_zombie_refuses_before_any_die() -> 
     assert dice.calls == []
 
 
-def test_a_shape_not_executed_here_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
-    zombie = _zombie()
-    found = damage.undead_fortitude(zombie)
-    assert found is not None
-    changed = dataclasses.replace(
-        found[1],
-        on_success=dataclasses.replace(
-            found[1].on_success, instead_of_zero_hit_points=False
-        ),
-    )
-    real = damage.facts_of
-
-    def facts(index: Any, record: str, *rest: Any) -> Any:
-        return [
-            changed if isinstance(f, ZeroHitPointSaveFact) else f
-            for f in real(index, record, *rest)
-        ]
-
-    monkeypatch.setattr(damage, "facts_of", facts)
-    with pytest.raises(AdjudicationRefusal) as caught:
-        damage.preflight(zombie, SLASHING)
-    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
-
-
 @pytest.mark.parametrize(
     "template",
     [
@@ -238,23 +212,19 @@ def test_a_shape_not_executed_here_refuses(monkeypatch: pytest.MonkeyPatch) -> N
         "monsters.vampires.vampire",
     ],
 )
-def test_a_held_zero_hp_replacement_refuses_in_preflight(
-    template: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Under a binding that types no Regeneration (C20, as selected today;
-    stripped here should the selected release type it)."""
-    real = damage.facts_of
+def test_a_held_zero_hp_replacement_refuses_in_preflight(template: str) -> None:
+    """A Troll bound to the superseded C20 (its pinned file, typing no
+    Regeneration) is held; the Vampire's Misty Escape is held on the
+    selected release."""
+    from tests.pipeline.rpg.test_rage import c20_index
 
-    def facts(index: Any, record: str, *rest: Any) -> Any:
-        return [
-            f
-            for f in real(index, record, *rest)
-            if not isinstance(f, CreatureRegenerationFact)
-        ]
-
-    monkeypatch.setattr(damage, "facts_of", facts)
+    creature = _creature(template=template)
+    if template.startswith("monsters.troll."):
+        old = c20_index()
+        stored = dataclasses.replace(creature.stored, binding=old.binding)
+        creature = dataclasses.replace(creature, stored=stored, index=old)
     with pytest.raises(AdjudicationRefusal) as caught:
-        damage.preflight(_creature(template=template), SLASHING)
+        damage.preflight(creature, SLASHING)
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert template in str(caught.value)
 

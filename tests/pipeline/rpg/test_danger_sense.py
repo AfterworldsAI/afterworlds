@@ -1,17 +1,18 @@
 """CRD Issue 15d — Danger Sense (``classes.md``:270): *"You have Advantage
 on Dexterity saving throws unless you have the Incapacitated condition."*
 
-The selected C20 leaves the component prose, so a Barbarian 2+'s Dexterity
-save still refuses on it. C21 (afterworlds-8e's contract; not yet recorded)
-types it as one Advantage on the holder's own Dexterity saves, applying
-unless Incapacitated. Temporary: :func:`c21_variant` injects that shape in
-memory until C21 is recorded and selected, then this module reads it."""
+C21 types it as one Advantage on the holder's own Dexterity saves, applying
+unless Incapacitated; every positive case reads the recorded, selected
+release (checked equal to that shape below). The superseded C20 (its pinned
+file) leaves the component prose: there a Barbarian 2+'s Dexterity save
+refuses on it, and a story still bound to C20 is refused at the release.
+Other typed shapes and the hold control are in-memory negatives, kept apart
+in ``test_shape_negatives``."""
 
 from __future__ import annotations
 
 import dataclasses
 import json
-from functools import lru_cache
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -40,11 +41,14 @@ from afterworlds.pipeline.rpg import saves
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.saves import DANGER_SENSE
-from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
-from afterworlds.services.rules_authority.application import EffectiveFact
 from tests.pipeline.rpg.test_creature_attacks import _ref
-from tests.pipeline.rpg.test_rage import _barbarian, selected_index
+from tests.pipeline.rpg.test_rage import (
+    C20_PROJECTION,
+    _barbarian,
+    c20_index,
+    selected_index,
+)
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 
 SOURCE = f"{DANGER_SENSE}/danger_sense"
@@ -61,41 +65,6 @@ _UNLESS_INCAPACITATED = Applicability(
     condition=ConditionKind.INCAPACITATED,
     negated=True,
 )
-
-
-def _typed(
-    facts: tuple[Any, ...] = (_DEX_ADVANTAGE,),
-    applies_when: Applicability | None = _UNLESS_INCAPACITATED,
-) -> AuthorityIndex:
-    index = selected_index()
-    record = index.records[DANGER_SENSE]
-    records = dict(index.records)
-    records[DANGER_SENSE] = dataclasses.replace(
-        record,
-        components=tuple(
-            (
-                dataclasses.replace(
-                    c,
-                    handling=ComponentHandling.MIXED,
-                    applies_when=applies_when,
-                    facts=tuple(
-                        EffectiveFact(fact_key=f"c21-variant:danger_sense:{i}", fact=f)
-                        for i, f in enumerate(facts)
-                    ),
-                )
-                if c.semantic_key == "danger_sense"
-                else c
-            )
-            for c in record.components
-        ),
-    )
-    return dataclasses.replace(index, records=records)
-
-
-@lru_cache(maxsize=1)
-def c21_variant() -> AuthorityIndex:
-    """The selected release with C21's Danger Sense typed, in memory."""
-    return _typed()
 
 
 def _condition(
@@ -125,7 +94,7 @@ def _refused(character: TurnCharacter) -> AdjudicationRefusal:
 
 @pytest.mark.parametrize("level", [2, 5, 20])
 def test_a_barbarian_2_plus_has_advantage_on_dexterity_saves(level: int) -> None:
-    prepared = _dex(_barbarian(level=level, index=c21_variant()))
+    prepared = _dex(_barbarian(level=level, index=selected_index()))
     assert prepared.advantage_sources == (SOURCE,)
     assert prepared.expression == "2d20kh1"
     assert f"feature:{DANGER_SENSE}" in prepared.authorities
@@ -135,7 +104,7 @@ def test_a_barbarian_2_plus_has_advantage_on_dexterity_saves(level: int) -> None
 
 
 def test_a_barbarian_1_has_not_gained_it() -> None:
-    prepared = _dex(_barbarian(level=1, index=c21_variant()))
+    prepared = _dex(_barbarian(level=1, index=selected_index()))
     assert prepared.advantage_sources == () and prepared.expression == "1d20"
     assert f"feature:{DANGER_SENSE}" not in prepared.authorities
 
@@ -146,7 +115,7 @@ def test_a_barbarian_1_has_not_gained_it() -> None:
 )
 def test_other_saves_are_untouched(ability: AbilityScore) -> None:
     prepared = saves.prepare(
-        _barbarian(level=2, index=c21_variant()), ability, 15, "test"
+        _barbarian(level=2, index=selected_index()), ability, 15, "test"
     )
     assert SOURCE not in prepared.advantage_sources
     assert f"feature:{DANGER_SENSE}" not in prepared.authorities
@@ -160,7 +129,7 @@ def test_incapacitated_has_no_advantage(visibility: ConditionVisibility) -> None
     condition; the feature still governs the result, so its digest stays."""
     barbarian = _barbarian(
         level=2,
-        index=c21_variant(),
+        index=selected_index(),
         conditions=(_condition("incapacitated", visibility),),
     )
     prepared = _dex(barbarian)
@@ -170,7 +139,9 @@ def test_incapacitated_has_no_advantage(visibility: ConditionVisibility) -> None
 
 @pytest.mark.parametrize("kind", ["paralyzed", "stunned", "unconscious", "petrified"])
 def test_a_condition_bringing_incapacitated_fails_without_advantage(kind: str) -> None:
-    barbarian = _barbarian(level=2, index=c21_variant(), conditions=(_condition(kind),))
+    barbarian = _barbarian(
+        level=2, index=selected_index(), conditions=(_condition(kind),)
+    )
     prepared = _dex(barbarian)
     assert SOURCE not in prepared.advantage_sources
     assert prepared.automatic_failure
@@ -183,13 +154,15 @@ def test_a_condition_bringing_incapacitated_fails_without_advantage(kind: str) -
 def test_other_conditions_keep_it(kind: str) -> None:
     """SRD 5.2.1 names only Incapacitated (not the earlier Blinded or
     Deafened exceptions)."""
-    barbarian = _barbarian(level=2, index=c21_variant(), conditions=(_condition(kind),))
+    barbarian = _barbarian(
+        level=2, index=selected_index(), conditions=(_condition(kind),)
+    )
     assert SOURCE in _dex(barbarian).advantage_sources
 
 
 def test_restrained_cancels_it_to_a_normal_roll() -> None:
     barbarian = _barbarian(
-        level=2, index=c21_variant(), conditions=(_condition("restrained"),)
+        level=2, index=selected_index(), conditions=(_condition("restrained"),)
     )
     prepared = _dex(barbarian)
     assert SOURCE in prepared.advantage_sources
@@ -200,7 +173,7 @@ def test_restrained_cancels_it_to_a_normal_roll() -> None:
 
 
 def test_it_and_rage_both_apply_while_raging() -> None:
-    raging = _barbarian(level=3, index=c21_variant(), raging=True)
+    raging = _barbarian(level=3, index=selected_index(), raging=True)
     assert _dex(raging).advantage_sources == (SOURCE,)
     strength = saves.prepare(raging, AbilityScore.STRENGTH, 15, "test")
     assert SOURCE not in strength.advantage_sources
@@ -213,60 +186,23 @@ def test_it_and_rage_both_apply_while_raging() -> None:
 
 
 def test_untyped_c20_still_refuses_on_it() -> None:
-    refusal = _refused(_barbarian(level=2, index=selected_index()))
+    refusal = _refused(_barbarian(level=2, index=c20_index()))
     assert refusal.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert DANGER_SENSE in refusal.detail
 
 
-@pytest.mark.parametrize(
-    ("facts", "applies_when"),
-    [
-        ((_DEX_ADVANTAGE,), None),  # unconditional: a stronger rule
-        (
-            (dataclasses.replace(_DEX_ADVANTAGE, state=AdvantageState.DISADVANTAGE),),
-            _UNLESS_INCAPACITATED,
-        ),
-        (
-            (
-                dataclasses.replace(
-                    _DEX_ADVANTAGE,
-                    roll=dataclasses.replace(
-                        _DEX_ADVANTAGE.roll, ability=AbilityScore.STRENGTH
-                    ),
-                ),
-            ),
-            _UNLESS_INCAPACITATED,
-        ),
-        ((_DEX_ADVANTAGE, _DEX_ADVANTAGE), _UNLESS_INCAPACITATED),
-        (
-            (_DEX_ADVANTAGE,),
-            dataclasses.replace(_UNLESS_INCAPACITATED, negated=False),
-        ),
-    ],
-)
-def test_another_typed_shape_refuses(
-    facts: tuple[Any, ...], applies_when: Applicability | None
-) -> None:
-    refusal = _refused(_barbarian(level=2, index=_typed(facts, applies_when)))
-    assert refusal.kind is RefusalKind.UNSUPPORTED_CAPABILITY
-    assert "shape" in refusal.detail
+def test_the_selected_release_types_the_agreed_shape() -> None:
+    found = selected_index().component(DANGER_SENSE, "danger_sense")
+    assert found is not None
+    assert [f.fact for f in found.facts] == [_DEX_ADVANTAGE]
+    assert found.applies_when == _UNLESS_INCAPACITATED
+    assert found.handling is ComponentHandling.MIXED
 
 
 def test_an_override_on_the_feature_refuses() -> None:
-    index = dataclasses.replace(c21_variant(), overridden=frozenset({DANGER_SENSE}))
+    index = dataclasses.replace(selected_index(), overridden=frozenset({DANGER_SENSE}))
     refusal = _refused(_barbarian(level=2, index=index))
     assert refusal.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
-
-
-def test_the_hold_is_what_stops_a_plain_roll_on_c20(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Controlled negative: with Danger Sense dropped from the held
-    contributors, an untyped binding would roll a plain d20 the source
-    says has Advantage. The hold is what stops that wrong answer."""
-    monkeypatch.delitem(saves.SAVE_CONTRIBUTORS, DANGER_SENSE)
-    prepared = _dex(_barbarian(level=2, index=selected_index()))
-    assert prepared.expression == "1d20"  # the wrong answer the hold prevents
 
 
 # ---------------------------------------------------------------------------
@@ -320,7 +256,7 @@ def _trample(
 
 def test_a_prone_barbarian_2_saves_against_trample_with_advantage() -> None:
     barbarian = _barbarian(
-        level=2, index=c21_variant(), conditions=(_condition("prone"),)
+        level=2, index=selected_index(), conditions=(_condition("prone"),)
     )
     dice = _rolls(3, 19)
     target, _ = _trample(barbarian, dice)
@@ -335,7 +271,7 @@ def test_a_prone_barbarian_2_saves_against_trample_with_advantage() -> None:
 def test_a_prone_and_incapacitated_barbarian_saves_against_trample_normally() -> None:
     barbarian = _barbarian(
         level=2,
-        index=c21_variant(),
+        index=selected_index(),
         conditions=(_condition("prone"), _condition("incapacitated")),
     )
     dice = _rolls(3, 19)
@@ -346,11 +282,14 @@ def test_a_prone_and_incapacitated_barbarian_saves_against_trample_normally() ->
 
 
 def test_trample_on_c20_refuses_a_barbarian_2_before_any_die() -> None:
+    """A story still bound to the superseded C20 is refused at the release
+    (its Danger Sense reader refuses too: ``test_untyped_c20…``)."""
     barbarian = _barbarian(
-        level=2, index=selected_index(), conditions=(_condition("prone"),)
+        level=2, index=c20_index(), conditions=(_condition("prone"),)
     )
     dice = _rolls(3, 19)
     with pytest.raises(AdjudicationRefusal) as caught:
         _trample(barbarian, dice)
-    assert DANGER_SENSE in caught.value.detail
+    assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
+    assert f"projection {C20_PROJECTION}" in caught.value.detail
     dice.roll.assert_not_called()

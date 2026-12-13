@@ -98,8 +98,11 @@ def test_a_character_adds_proficiency_only_to_its_validated_saves() -> None:
 
 
 def test_a_held_save_contributor_refuses() -> None:
+    """Danger Sense on the superseded C20 (its pinned file), which held it."""
+    from tests.pipeline.rpg.test_rage import c20_index
+
     base = complete_character(real_index(), "classes.barbarian", 2)
-    barbarian = srd_character(base)
+    barbarian = srd_character(base, index=c20_index())
     refusal = _refused(barbarian, AbilityScore.DEXTERITY)
     assert refusal.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert "danger_sense" in refusal.detail

@@ -1,5 +1,6 @@
 """CRD Issue 15d (#231): Relentless Rage after a creature save effect, the
-Centaur Trooper's Trampling Charge, through the product on the selected C20.
+Centaur Trooper's Trampling Charge, through the product on the selected
+release.
 
 The published-route peer (``test_relentless_persistent_rage_on_published_release``)
 proves a hidden weapon hit; this file proves the typed save-effect route
@@ -13,8 +14,8 @@ proves the drop with no decision source. This file proves the same choice
 through the product's paused and resumed sequence.
 
 Why the Trampling Charge: every other Trample (Elephant, Mammoth, Gorgon) is
-a Dexterity save, which Danger Sense refuses for any Barbarian 2+ before a
-die (``test_rage_combat``). The charge is a Strength save (DC 14; failure:
+a Dexterity save, which brings Danger Sense in for any Barbarian 2+ (C21;
+on C20 it refused before a die). The charge is a Strength save (DC 14; failure:
 1d6 + 4 Bludgeoning and Prone, ``monsters-A-Z.md``). The story has no map,
 so the GameMaster names its target (OD-15c-1) and the effect spends the
 entry's Recharge itself.
@@ -33,7 +34,7 @@ both 1: it fails); the d6 shows 2, so 6 Bludgeoning, halved by Rage to 3,
 drops it from 1 to 0 without killing it outright. The Relentless save is
 DC 10 Constitution (first use); success sets twice the Barbarian level, 22.
 
-Runs on the recorded, selected C20 (projection ``70905440-…``).
+Runs on the recorded, selected release.
 """
 
 from __future__ import annotations
