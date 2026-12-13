@@ -2,7 +2,7 @@
 the end on falling Unconscious, and the extension by an attack roll against
 an enemy.
 
-Every C19 run reads the recorded, selected C19 (``test_rage.c19_index``),
+Every run reads the recorded, selected release (``test_rage.selected_index``),
 whose three Rage benefit facts and Barbarian Unarmored Defense are checked
 equal to the candidate's payloads below. The Rage Damage column on the fact
 is the SRD Barbarian Features table (``classes.md``:66-232: +2 at levels 1-8,
@@ -11,7 +11,7 @@ is the SRD Barbarian Features table (``classes.md``:66-232: +2 at levels 1-8,
 The superseded C18, loaded from its pinned file, is the historical witness:
 it types neither, and a story still bound to it is refused at the release.
 The readers' own no-fact branches run on the in-memory variants
-:func:`untyped_benefits` and :func:`untyped_unarmored` (the selected C19 with
+:func:`untyped_benefits` and :func:`untyped_unarmored` (the selected release with
 those components as C18 recorded them; each is a template, certified per
 subject, so the binding still certifies). :func:`c19_variant` (C19's facts
 injected over ``real_index``) is kept, temporarily, for importers outside
@@ -54,6 +54,7 @@ from afterworlds.pipeline.orchestrator.service import _with_fall
 from afterworlds.pipeline.rpg import attacks, damage, defense, economy, rage
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.models import AdjudicationPassResult, PlayerInputRequired
 from afterworlds.pipeline.rpg.steps import AcceptedDecision, SequenceDice
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -66,6 +67,7 @@ from tests.pipeline.rpg.test_falls import _moved
 from tests.pipeline.rpg.test_rage import (
     BENEFIT_COMPONENTS,
     C18_PROJECTION,
+    C19_PROJECTION,
     _applied,
     _barbarian,
     _coordination,
@@ -76,6 +78,7 @@ from tests.pipeline.rpg.test_rage import (
     c18_index,
     c19_index,
     reverted_to_c18,
+    selected_index,
     untyped_benefits,
 )
 from tests.pipeline.rpg.test_weapon_attacks import _creature, _proposal
@@ -171,7 +174,7 @@ def c19_variant() -> AuthorityIndex:
 
 @lru_cache(maxsize=1)
 def untyped_unarmored() -> AuthorityIndex:
-    """In-memory variant: the selected C19 with Barbarian Unarmored Defense
+    """In-memory variant: the selected release with Barbarian Unarmored Defense
     as the superseded C18 recorded it (typing no formula)."""
     return reverted_to_c18((UNARMORED, "unarmored_defense"))
 
@@ -187,7 +190,7 @@ def _raging(index: AuthorityIndex | None = None, **kw: Any) -> TurnCharacter:
     """A raging Barbarian 3 (Strength 16) entered in turn 1, holding a Club
     and a Dagger."""
     kw.setdefault("items", (CLUB, DAGGER))
-    return _barbarian(raging=True, index=index or c19_index(), **kw)
+    return _barbarian(raging=True, index=index or selected_index(), **kw)
 
 
 def _toppler() -> TurnCharacter:
@@ -291,8 +294,9 @@ def _rage_effects(record: Any) -> list[Any]:
 
 def test_the_superseded_c18_types_neither_and_is_refused_at_the_release() -> None:
     """On the pinned C18 file no Rage benefit or Unarmored Defense is typed;
-    the recorded C19 adds exactly the candidate's payloads beside C18's own
-    facts there. A raging attack on a story still bound to C18 is refused at
+    the recorded C19 (its pinned file) adds exactly the candidate's payloads
+    beside C18's own facts there, and the selected release carries them
+    unchanged. A raging attack on a story still bound to C18 is refused at
     the release before any die."""
     before, recorded = c18_index(), c19_index()
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -311,6 +315,11 @@ def test_the_superseded_c18_types_neither_and_is_refused_at_the_release() -> Non
                 repr,
                 (*(f.fact for f in prior.facts), *map(fact_from_payload, payloads)),
             )
+        )
+        now = selected_index().component(record, component)
+        assert now is not None
+        assert sorted(map(repr, (f.fact for f in now.facts))) == sorted(
+            map(repr, (f.fact for f in found.facts))
         )
     barbarian = _raging(before)
     dice = _Dice(15)
@@ -347,7 +356,7 @@ def test_untyped_benefits_refuse_damage_rather_than_take_it_whole() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Rage Damage (the recorded C19)
+# Rage Damage (the selected release)
 # ---------------------------------------------------------------------------
 
 
@@ -372,7 +381,9 @@ def test_a_strength_hit_adds_rage_damage_as_a_shown_modifier() -> None:
 def test_rage_damage_is_the_column_at_the_barbarian_level(
     level: int, bonus: int
 ) -> None:
-    barbarian = _barbarian(level=level, raging=True, index=c19_index(), items=(CLUB,))
+    barbarian = _barbarian(
+        level=level, raging=True, index=selected_index(), items=(CLUB,)
+    )
     wolf = _creature(hp=40)
     prepared = attacks.prepare(
         _proposal(wolf, CLUB, target_is_enemy=True),
@@ -486,7 +497,9 @@ def test_no_question_or_extension_off_turn_or_on_the_entry_turn(
     turn = {
         "entry_turn": _turn_of(barbarian, 1),
         "other_subject": TurnCoordination(
-            active=ActiveTurn(subject=_me(_barbarian(index=c19_index())), instance=2),
+            active=ActiveTurn(
+                subject=_me(_barbarian(index=selected_index())), instance=2
+            ),
             next_instance=3,
         ),
         "no_turn": None,
@@ -540,7 +553,7 @@ def _elected(barbarian: TurnCharacter, *means: EffectExtensionMeans) -> TurnChar
 def test_entering_asks_the_standing_election_once(
     choice: str | None, means: set[EffectExtensionMeans] | None
 ) -> None:
-    entering = _barbarian(index=c19_index())
+    entering = _barbarian(index=selected_index())
     dice = _Dice(10, choice=choice)
     record = _resolve(entering, _rage(), _coordination(entering, 1), dice)
     assert [e for e in dice.events if e.startswith("decide")] == ["decide:extend_rage"]
@@ -603,7 +616,9 @@ def test_a_revoked_election_stops_a_later_hidden_attack_extending() -> None:
     assert _rage_effects(_attack(granted, _Dice(15), _turn_of(granted), hidden=True))
 
 
-@pytest.mark.parametrize("index", [c19_index, untyped_benefits], ids=["c19", "untyped"])
+@pytest.mark.parametrize(
+    "index", [selected_index, untyped_benefits], ids=["selected", "untyped"]
+)
 def test_a_hidden_entry_is_refused_before_anything_is_asked_or_spent(
     index: Any,
 ) -> None:
@@ -628,7 +643,9 @@ def test_elect_refuses_hidden_not_raging_or_untyped() -> None:
     raging = _raging()
     hidden = _elect().model_copy(update={"visibility": RollVisibility.HIDDEN})
     _refused(RefusalKind.INVALID_SELECTION, raging, hidden)
-    _refused(RefusalKind.INVALID_SELECTION, _barbarian(index=c19_index()), _elect())
+    _refused(
+        RefusalKind.INVALID_SELECTION, _barbarian(index=selected_index()), _elect()
+    )
     _refused(RefusalKind.MISSING_AUTHORITY, _raging(untyped_benefits()), _elect())
 
 
@@ -738,7 +755,7 @@ def test_the_enemy_fact_is_required_in_preflight_only_inside_the_window() -> Non
     # Not raging, or raging with untyped benefits (refused on the Rage itself
     # later).
     assert _costs(
-        _barbarian(index=c19_index(), items=(CLUB,)), _turn_of(barbarian), None
+        _barbarian(index=selected_index(), items=(CLUB,)), _turn_of(barbarian), None
     )
     assert _costs(_raging(untyped_benefits()), _turn_of(barbarian, 2), None)
 
@@ -795,24 +812,36 @@ def test_a_forced_save_on_a_non_enemy_does_not_extend() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Higher-level Rage features (not executed): refused where they apply
+# Higher-level Rage features: refused where the binding or route lacks them
 # ---------------------------------------------------------------------------
 
 
-def test_persistent_rage_refuses_entry_and_a_raging_attack() -> None:
-    entering = _barbarian(level=15, index=c19_index(), items=(CLUB,))
+def test_the_superseded_c19_types_neither_higher_level_feature() -> None:
+    """On the pinned C19 file Relentless Rage's save is not typed: its
+    reader refuses by name. A story still bound to C19 is refused at the
+    release before any die, entering a Persistent Rage or attacking while
+    raging (their execution on the selected release:
+    ``test_relentless_persistent_rage``)."""
+    from tests.pipeline.rpg.test_rage import _refused
+
+    before = c19_index()
     with pytest.raises(AdjudicationRefusal) as caught:
-        _resolve(entering, _rage(), _coordination(entering, 1))
-    assert rage.PERSISTENT_RAGE in caught.value.detail
-    raging = _raging(level=15)
+        rage.relentless_save(_raging(before, level=11))
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert "not typed under this binding" in caught.value.detail
+    entering = _barbarian(level=15, index=before, items=(CLUB,))
+    refused = _refused(RefusalKind.INCOMPATIBLE_CERTIFICATION, entering, _rage())
+    assert f"projection {C19_PROJECTION}" in refused.detail
+    raging = _raging(before, level=15)
     dice = _Dice(15, choice="keep_rage")
     with pytest.raises(AdjudicationRefusal) as caught:
         _attack(raging, dice, _turn_of(raging))
-    assert rage.PERSISTENT_RAGE in caught.value.detail
+    assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
+    assert f"projection {C19_PROJECTION}" in caught.value.detail
     assert dice.events == []
 
 
-def test_relentless_rage_refuses_a_drop_to_0_before_any_mutation() -> None:
+def test_relentless_rage_refuses_a_drop_to_0_on_a_route_not_offering_it() -> None:
     barbarian = _raging(level=11)
     hp = barbarian.stored.state.hit_points
     assert hp is not None
@@ -1025,11 +1054,11 @@ def test_a_recorded_unarmored_defense_choice_on_untyped_authority_refuses() -> N
 def test_a_shield_that_ends_unarmored_defense_is_not_executed() -> None:
     """In-memory variant: no recorded release types a Shield ending it."""
     no_shield = dataclasses.replace(
-        c19_index(),
+        selected_index(),
         records={
-            **c19_index().records,
+            **selected_index().records,
             UNARMORED: _replaced(
-                c19_index().records[UNARMORED],
+                selected_index().records[UNARMORED],
                 "unarmored_defense",
                 [fact_from_payload({**_UNARMORED_DEFENSE, "shield_allowed": False})],
             ),
@@ -1045,7 +1074,7 @@ def test_monk_unarmored_defense_still_refuses() -> None:
     from tests.services.dnd5e_state.builders import legal_character
 
     monk = srd_character(
-        legal_character(real_index(), "classes.monk", 1), index=c19_index()
+        legal_character(real_index(), "classes.monk", 1), index=selected_index()
     )
     with pytest.raises(AdjudicationRefusal) as caught:
         defense.armor_class(monk)
@@ -1057,7 +1086,7 @@ def test_concentrating_still_refuses_entry() -> None:
     bar on a character recording its own Concentration stands."""
     from afterworlds.models.dnd5e_state import ActiveEffect, GrantSource
 
-    barbarian = _barbarian(index=c19_index())
+    barbarian = _barbarian(index=selected_index())
     held = ActiveEffect(
         instance_id=str(uuid4()),
         source=GrantSource(record_key="spells.bless", component_key="effect"),
@@ -1080,7 +1109,7 @@ def test_concentrating_still_refuses_entry() -> None:
             coordination=_turn_of(concentrating),
         )
     assert "Concentration" in caught.value.detail
-    assert rage.benefits(c19_index()).cannot  # read, nothing to bind
+    assert rage.benefits(selected_index()).cannot  # read, nothing to bind
 
 
 # ---------------------------------------------------------------------------
@@ -1135,7 +1164,7 @@ def test_a_hit_that_paralyzes_a_raging_barbarian_refuses_before_dice() -> None:
         )
     assert "ends the target's Rage" in caught.value.detail
     assert dice.events == []
-    calm = _barbarian(index=c19_index(), items=(CLUB,))
+    calm = _barbarian(index=selected_index(), items=(CLUB,))
     D20RulesSystemAdapter().require_supported(
         _bite(lich, calm, entry="Paralyzing Touch"), calm, subjects
     )
@@ -1160,9 +1189,10 @@ def test_a_breath_on_a_raging_barbarian_reads_rage_and_takes_acid_whole() -> Non
     assert rage.active(with_effects(barbarian, list(record.sheet_effects)))
 
 
-def _trampled(barbarian: TurnCharacter) -> Any:
+def _trampled(barbarian: TurnCharacter, dice: Any = None) -> Any:
     """A Centaur's Trampling Charge on *barbarian*, which fails the Strength
-    save (both d20s 2): 7 bludgeoning damage and Prone."""
+    save (both d20s 2): 7 bludgeoning damage and Prone. The default *dice*
+    roll but have no decision source: nobody is asked anything."""
     from afterworlds.models.dnd5e_state import GrantSource, UsageCounter
 
     centaur_key = "monsters.centaur.centaur_trooper"
@@ -1193,7 +1223,7 @@ def _trampled(barbarian: TurnCharacter) -> Any:
         proposal,
         barbarian,
         None,
-        _creature_dice([2, 2], d6=3),
+        dice or _creature_dice([2, 2], d6=3),
         False,
         {("creature", str(centaur.subject_id)): centaur},
     )
@@ -1237,6 +1267,8 @@ def test_a_raging_fall_is_halved_through_the_turn() -> None:
         ("character", str(barbarian.sheet_id)),
         barbarian,
         gm_cheating=False,
+        player_rolls=False,
+        backend=SystemRandomDiceService(7),
     )
     assert isinstance(merged, AdjudicationPassResult)
     [record] = merged.proposals
@@ -1244,7 +1276,7 @@ def test_a_raging_fall_is_halved_through_the_turn() -> None:
 
 
 def test_a_fall_beside_a_rage_change_in_the_same_turn_is_refused() -> None:
-    barbarian = _barbarian(index=c19_index())
+    barbarian = _barbarian(index=selected_index())
     entered = _resolve(barbarian, _rage(), _coordination(barbarian, 1))
     assert any(e.target == "rage" for e in entered.sheet_effects)
     refused = _with_fall(
@@ -1253,6 +1285,8 @@ def test_a_fall_beside_a_rage_change_in_the_same_turn_is_refused() -> None:
         ("character", str(barbarian.sheet_id)),
         barbarian,
         gm_cheating=False,
+        player_rolls=False,
+        backend=SystemRandomDiceService(7),
     )
     assert isinstance(refused, str) and "enter or end the mover's Rage" in refused
 
@@ -1269,6 +1303,8 @@ def test_a_fall_beside_a_rage_extension_is_ordered_either_way() -> None:
         ("character", str(barbarian.sheet_id)),
         barbarian,
         gm_cheating=False,
+        player_rolls=False,
+        backend=SystemRandomDiceService(7),
     )
     assert isinstance(merged, AdjudicationPassResult)
     assert json.loads(merged.proposals[-1].modifiers_json)["damage"]["taken"] == 2
@@ -1382,7 +1418,7 @@ def test_a_stale_elect_answer_after_the_rage_ended_refuses() -> None:
         _elect_in_sequence(barbarian, _sequence_dice(barbarian))
     assert paused.value.decision is not None
     snapshot, op, index = paused.value.decision
-    calm = _barbarian(index=c19_index())
+    calm = _barbarian(index=selected_index())
     with pytest.raises(AdjudicationRefusal):
         _elect_in_sequence(
             calm,
@@ -1437,27 +1473,32 @@ def test_the_damage_shows_rage_damage_and_the_view_hides_the_enemy_fact() -> Non
     assert "enemy" not in view.model_dump_json().lower()
 
 
-def test_relentless_rage_refuses_damage_to_its_raging_holder_before_any_die() -> None:
+def test_relentless_rage_refuses_damage_on_a_route_not_offering_it() -> None:
     """Any damage might drop a raging Barbarian 11+ to 0 Hit Points, where
-    the unexecuted save applies: refused in the damage preflight, before any
-    die (a refusal after the dice is a preflight gap). Not raging, it takes
-    the trample. (A Dexterity breath on any Barbarian 2+ already refuses
-    before any die, on Danger Sense.)"""
+    the optional save applies: a route that does not offer it refuses in
+    the damage preflight, before any die (a refusal after the dice is a
+    preflight gap); a Trampling Charge offers it (its answers:
+    ``test_relentless_persistent_rage``). Not raging, the trample is taken
+    with no question. (A Dexterity breath on any Barbarian 2+ already
+    refuses before any die, on Danger Sense.)"""
     with pytest.raises(AdjudicationRefusal) as caught:
         damage.preflight(_raging(level=11), DamageType.BLUDGEONING)
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert rage.RELENTLESS_RAGE in caught.value.detail
-    with pytest.raises(AdjudicationRefusal) as caught:
-        _trampled(_raging(level=11))
-    assert rage.RELENTLESS_RAGE in caught.value.detail
-    calm = _barbarian(level=11, index=c19_index())
-    assert json.loads(_trampled(calm).modifiers_json)["targets"][0]["damage"]
+    damage.preflight(_raging(level=11), DamageType.BLUDGEONING, relentless=True)
+    calm = _barbarian(level=11, index=selected_index())
+    [target] = json.loads(_trampled(calm).modifiers_json)["targets"]
+    assert target["damage"]["taken"] == 7
+    assert "relentless_rage" not in target["damage"]
     # The take_damage backstop still refuses a drop to 0 with no preflight.
     raging = _raging(level=11)
     hp = raging.stored.state.hit_points
     assert hp is not None
     low = _with_state(raging, hit_points=hp.model_copy(update={"current": 3}))
-    with pytest.raises(AdjudicationRefusal):
+    with pytest.raises(AdjudicationRefusal) as caught:
         damage.take_damage(low, 7, DamageType.BLUDGEONING, critical=False)
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert rage.RELENTLESS_RAGE in caught.value.detail
 
 
 def test_subject_ref_shape_unchanged() -> None:
