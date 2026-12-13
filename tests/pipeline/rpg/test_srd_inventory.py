@@ -156,10 +156,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389"
+        "sha256:53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832"
     )
-    assert header["projection_uuid"] == "70905440-dfe9-593e-a927-e3cef67b3df0"
-    assert header["representation_schema"] == "5d-representation-schema-32"
+    assert header["projection_uuid"] == "cb7617d4-474c-57bb-8582-445d6d544202"
+    assert header["representation_schema"] == "5d-representation-schema-33"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)
@@ -277,9 +277,10 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         r["id"] for r in inventory["rows"] if r["disposition"] == "guarded_refusal"
     }
     # The two order bonuses (M1), then the Rage batch guarded at C19 and moved
-    # onto the recorded C20: executed where play reaches it, refused precisely
-    # elsewhere, so none closes (review-15d-m1/recording-c19/inventory/ and
-    # review-15d-m1/recording-c20/inventory/dispositions.py).
+    # onto the recorded C20, then C21: executed where play reaches it, refused
+    # precisely elsewhere, so none closes (review-15d-m1/recording-c19/inventory/,
+    # review-15d-m1/recording-c20/inventory/dispositions.py and
+    # review-15d-m1/recording-c21/inventory/c21_dispositions.py).
     assert guarded == {
         "classes.cleric.divine_order/thaumaturge",
         "classes.druid.primal_order/magician",
@@ -317,6 +318,13 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "character_origins.elf/trance",
         "character_origins.human/resourceful",
         "play.d20_tests/only_one_heroic_inspiration",
+        # Guarded on C21; partial and held C21 rows stay open.
+        "classes.barbarian.danger_sense/danger_sense",
+        "monsters.zombies.zombie/traits",
+        "monsters.zombies.ogre_zombie/traits",
+        "monsters.oni.oni/traits",
+        "classes.warlock.fiend_patron.dark_ones_own_luck/dark_ones_own_luck",
+        "classes.ranger.hunter.defensive_tactics/defensive_tactics",
     }
     # Nothing in 15d is closed yet.
     assert not [r for r in inventory["rows"] if r["disposition"] in inv.CLOSED]
