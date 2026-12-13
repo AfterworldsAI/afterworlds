@@ -251,7 +251,7 @@
    "lines": [
     298
    ],
-   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122)"
+   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.feral_instinct, level 7}"
   },
   {
    "file": "classes.md",
@@ -328,11 +328,6 @@
    "why": "Accepted and unchanged on their own play.damage_and_healing components (massive_damage, hit_point_maximum_of_0). Relentless Rage's 'and don't die outright' refers to them; see readings_to_check.dont_die_outright"
   }
  ],
- "owner_rulings": {
-  "default_for_15d": "Owner: 'use the SRD first, if still unclear prefer the player-favorable outcome wherever no player would prefer worse. Escalate only meaningful unresolved tradeoffs.' Ingestion types only what the SRD states; the rulings below govern runtime play and add no fact or field",
-  "initiative_regain_vs_rest_interruption": "Decided by the Owner. Owner: 'Codex determines automatic earned interruption credit first, then optional Persistent regain for remaining spent uses, no expenditure when full. Preserve fresh-hour and 10-minute rules.' The question: rolling Initiative both stops a Long or Short Rest (rules-glossary.md:1045, :1289; a Long Rest of at least 1 hour grants Short Rest benefits, :1050, which give back one Rage use) and offers Persistent Rage's regain (classes.md:329), and Simultaneous Effects (rules-glossary.md:1297) covers only things 'at the same time on a turn'. Ordering is runtime-owned; the facts state both rules and no ordering field is typed. Consistent with readings_to_check.regain_only_if_expended",
-  "relentless_save_timing_after_hidden_damage": "Decided by the Owner (option A). Owner: 'after hidden damage would drop a raging Barbarian to zero without outright death, ask immediately about the optional Relentless save. Reveal only the character consequence and own choice, never hidden source, attack, roll, DC of hidden attack, damage breakdown or modifier.' Timing and visibility are runtime-owned; zero_hit_point_save_option has no timing or visibility field, and the ruling adds none"
- },
  "pins": {
   "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
   "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",
@@ -350,6 +345,11 @@
   "persistent_replaces_duration": "classes.md:331 'it now lasts for 10 minutes without you needing to do anything to extend it from round to round. Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition) or don Heavy armor.' effect_duration_replacement and effect_ends_early_replacement replace, for a Barbarian holding this feature, rage/duration's effect_lasts and effect_ends_early. rage/duration's effect_extension and effect_maximum_duration (10 minutes) stay recorded and unchanged: the extension is no longer needed, and the maximum coincides with the new duration. Whether a Persistent Rage may still be extended is moot inside 10 minutes; no fact is removed",
   "regain_only_if_expended": "classes.md:329 'When you roll Initiative, you can regain all expended uses of Rage. After you regain uses of Rage in this way, you can't do so again until you finish a Long Rest.' Read: the regain is optional; with no expended use there is nothing to regain, it is not offered, and the once-per-Long-Rest limit is not spent",
   "vocabulary_collision": "HitPointCeiling.HIT_POINT_MAXIMUM and the accepted DeathThreshold share the value 'hit_point_maximum'. They are closed vocabularies used by different families (massive_damage and damage_at_zero_hit_points thresholds; this ceiling) and are listed as context-distinguished in the schema identity test"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: 'use the SRD first, if still unclear prefer the player-favorable outcome wherever no player would prefer worse. Escalate only meaningful unresolved tradeoffs.' Ingestion types only what the SRD states; the rulings below govern runtime play and add no fact or field",
+  "initiative_regain_vs_rest_interruption": "Determined by Codex under the Owner's 15d direction, as relayed in the governing instruction (the instruction's wording, not the Owner's own): 'Codex determines automatic earned interruption credit first, then optional Persistent regain for remaining spent uses, no expenditure when full. Preserve fresh-hour and 10-minute rules.' The question: rolling Initiative both stops a Long or Short Rest (rules-glossary.md:1045, :1289; a Long Rest of at least 1 hour grants Short Rest benefits, :1050, which give back one Rage use) and offers Persistent Rage's regain (classes.md:329), and Simultaneous Effects (rules-glossary.md:1297) covers only things 'at the same time on a turn'. Ordering is runtime-owned; the facts state both rules and no ordering field is typed. Consistent with readings_to_check.regain_only_if_expended",
+  "relentless_save_timing_after_hidden_damage": "Owner's choice A, as relayed in the governing instruction: 'after hidden damage would drop a raging Barbarian to zero without outright death, ask immediately about the optional Relentless save. Reveal only the character consequence and own choice, never hidden source, attack, roll, DC of hidden attack, damage breakdown or modifier.' Timing and visibility are runtime-owned; zero_hit_point_save_option has no timing or visibility field, and the ruling adds none"
  },
  "schema_delta": {
   "new_families": [

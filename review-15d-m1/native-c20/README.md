@@ -21,7 +21,7 @@
 
 ## What it builds
 
-It uses the C19 chain on top of **recorded C19** (schema 31). The raw candidate is `../candidate-c20/c20.json`: SHA-256 `09cffc49d05d4a7777c95d35a457b2b40f7fbc66e1a0d0aaa7fe458435050de7`, passing `V01`-`V37`.
+It uses the C19 chain on top of **recorded C19** (schema 31). The raw candidate is `../candidate-c20/c20.json`: SHA-256 `4ecaca8de003fe5ddde457da590069c1149c3a6a90db22d594f63bbdef36bd3e`, passing `V01`-`V37`.
 
 - **Added:** 6 facts on 4 components in 2 batches:
   - `combat-damage-breaking`: `hit_point_ceiling` on `play.damage_and_healing/receiving_healing`;
@@ -93,18 +93,27 @@ The check uses the standard library only and imports no project code. It re-pars
 
 For Feral Instinct, it also asserts that the reused `advantage` family was already recorded (40 → 41), and that `glossary.invisible/surprise` holds the identical payload and did not change.
 
-The delta report's SHA-256 is `a4da0be42f6e7de1fb645e392175badd23aae718bc3e9c811bfefd4d1511e06b`. It reported "identical to existing": another session ran the same script on the new preview before this run, and the two runs agree byte for byte.
+The delta report's SHA-256 is `a4da0be42f6e7de1fb645e392175badd23aae718bc3e9c811bfefd4d1511e06b`.
+
+- After revision 1's report was deleted, a report with these bytes was already present when this packet's first run came to write it. Its origin is not established.
+- Both of this packet's runs reproduced it byte for byte ("identical to existing").
 
 ## Packet files
 
 | File | SHA-256 |
 | --- | --- |
 | `build_c20_preview.py` | `33bdee45ef3056747b46306ebc202d45db1bfa1277a5ef11aef66608ca16c94c` (equals the report's `builder_sha256`) |
-| `reports/c20-preview.json` | `4976fa592c96eea89fc455b84f763d91dd2660aff28331ad6504f161c90f7f85` |
+| `reports/c20-preview.json` | `8a8216df39477e30496498ee60ada4643cb5fb1ad131e8a79fa4618243710421` |
 | `delta_check.py` | `b09c7b5a4475f19dee9bd16c36c7c689c7a35e1fc21cf431bfcaf67ce9f172cd` |
 | `reports/c20-delta.json` | `a4da0be42f6e7de1fb645e392175badd23aae718bc3e9c811bfefd4d1511e06b` |
 
 The `classes` proposal origin now names Feral Instinct. The `combat-damage-breaking` origin keeps revision 1's wording so that its proposal stays byte-identical.
+
+Revision 2 was built twice:
+
+1. The first build wrote the preview, the `classes` proposal and report `4976fa59…` at `555ddca`. That report was committed in `93ff834`.
+2. The candidate's ruling metadata was then corrected (`c20.json` `09cffc49…` → `4ecaca8d…`; no fact changed). Because the report pins the candidate, only the report was removed.
+3. The rebuild at `93ff834` reproduced the preview, both proposals and the delta report byte for byte (write-once "identical to existing"), and wrote the report above.
 
 ## Known branch consequence until recording
 
@@ -127,10 +136,16 @@ Some of these may only partly depend on publication.
 
 ## The tree the proof ran on
 
-The final proof ran at `555ddca` (the commit adding `FERAL_INSTINCT` to the ingestion test). Present but uncommitted were the revision-2 candidate and packet edits, and peers' runtime edits under `src/afterworlds/models/dnd5e_state.py`, `src/afterworlds/pipeline/rpg/` and `tests/pipeline/rpg/`; all are listed in the report's `checkout` block.
+The final proof ran at `93ff834` (revision 2's first packet commit).
 
+- **Uncommitted, not in the `checkout` block:** the corrected candidate files (`c20.json`, `reviewed.json`, `validate_c20.py`, `validation.json`). The `checkout` block lists only uncommitted paths under `src/` and `tests/`. The candidate is bound instead by the report's pins (`c20.json` `4ecaca8d…`), and the builder by `builder_sha256`.
+- **Listed in the `checkout` block:** peers' uncommitted runtime edits:
+  - `src/afterworlds/models/dnd5e_state.py`;
+  - `src/afterworlds/pipeline/orchestrator/service.py`;
+  - files under `src/afterworlds/pipeline/rpg/` (among them `rage.py`, `rest.py`, `checks.py`, `falls.py`);
+  - tests under `tests/pipeline/`.
 - No file under `ingestion/` or among the selector files was modified, and `capability.py` stayed `a9afb17b…`.
-- The `checkout` block therefore names `555ddca`, not the packet commit that holds this report, and will not reproduce literally at that commit.
+- The `checkout` block therefore names `93ff834`, not the packet commit that holds this report, and will not reproduce literally at that commit.
 
 ## Reproduce
 

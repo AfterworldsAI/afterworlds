@@ -388,12 +388,15 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
         }
         <= set(readings),
     )
-    rulings = cand.get("owner_rulings", {})
+    rulings = cand.get("rulings", {})
     initiative = rulings.get("initiative_regain_vs_rest_interruption", "")
     ok(
-        "initiative_ordering_is_the_owner_ruling_and_in_no_fact",
+        "initiative_ordering_is_codexs_determination_and_in_no_fact",
         "undecided_policy" not in cand
-        and initiative.startswith("Decided by the Owner")
+        and initiative.startswith(
+            "Determined by Codex under the Owner's 15d direction, as relayed"
+        )
+        and "not the Owner's own" in initiative
         and "automatic earned interruption credit first" in initiative
         and "no expenditure when full" in initiative
         and "Preserve fresh-hour and 10-minute rules" in initiative
@@ -402,10 +405,11 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
     )
     hidden = rulings.get("relentless_save_timing_after_hidden_damage", "")
     ok(
-        "hidden_damage_timing_is_the_owner_ruling_a_and_in_no_fact",
-        hidden.startswith("Decided by the Owner (option A)")
+        "hidden_damage_timing_is_owner_choice_a_and_in_no_fact",
+        hidden.startswith("Owner's choice A, as relayed")
         and "ask immediately" in hidden
         and "never hidden source" in hidden
+        and rulings.get("default_for_15d", "").startswith("Owner direction for 15d")
         and "SRD first" in rulings.get("default_for_15d", "")
         and not any(
             k in json.dumps(f["fact"])
@@ -413,7 +417,7 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
             for k in ("timing", "hidden", "visib")
         ),
     )
-    # Appended, so earlier numbers stay stable: :1205 is typed only in part.
+    # :1205 is typed only in part.
     ok(
         "the_rest_of_1205_is_named_as_prose",
         pg[1204].startswith(
@@ -440,7 +444,14 @@ def run(cand: dict[str, Any], dry_run: bool) -> dict[str, object]:
         "every_srd_feral_instinct_line_is_the_table_row_or_left_prose",
         srd_feral == {("classes.md", 122), ("classes.md", 298)}
         and ("classes.md", 298) in lp
-        and ("classes.md", 300) in typed,
+        and ("classes.md", 300) in typed
+        and {
+            "family": "progression_entry",
+            "entitlement_key": FERAL[0],
+            "level": 7,
+            "quantity": None,
+        }
+        in comps[("classes.barbarian", "progression")]["facts"],
     )
     results["counts"] = {
         "facts": len(facts),
@@ -459,8 +470,10 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
     def set_(family: str, key: str, value: Any) -> Callable[[dict[str, Any]], None]:
         return lambda c: fact(c, family).__setitem__(key, value)
 
-    def drop_last_fact(c: dict[str, Any]) -> None:
-        c["facts"].pop()
+    def drop_ceiling(c: dict[str, Any]) -> None:
+        c["facts"] = [
+            f for f in c["facts"] if f["fact"]["family"] != "hit_point_ceiling"
+        ]
 
     def move_ceiling(c: dict[str, Any]) -> None:
         (f,) = [f for f in c["facts"] if f["fact"]["family"] == "hit_point_ceiling"]
@@ -491,18 +504,22 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
         ]
 
     def reopen_initiative(c: dict[str, Any]) -> None:
-        c["owner_rulings"][
-            "initiative_regain_vs_rest_interruption"
-        ] = "OWNER DECISION NEEDED"
+        c["rulings"]["initiative_regain_vs_rest_interruption"] = "OWNER DECISION NEEDED"
 
     def reverse_regain_order(c: dict[str, Any]) -> None:
-        r = c["owner_rulings"]
+        r = c["rulings"]
         r["initiative_regain_vs_rest_interruption"] = r[
             "initiative_regain_vs_rest_interruption"
         ].replace("credit first", "credit second")
 
+    def attribute_ordering_to_owner(c: dict[str, Any]) -> None:
+        r = c["rulings"]
+        r["initiative_regain_vs_rest_interruption"] = "Decided by the Owner. " + r[
+            "initiative_regain_vs_rest_interruption"
+        ].split(": ", 1)[1].replace("not the Owner's own", "the Owner's")
+
     def drop_hidden_ruling(c: dict[str, Any]) -> None:
-        del c["owner_rulings"]["relentless_save_timing_after_hidden_damage"]
+        del c["rulings"]["relentless_save_timing_after_hidden_damage"]
 
     def dry_run_base(c: dict[str, Any]) -> None:
         c["dry_run_base"] = True
@@ -548,7 +565,7 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
                 ],
             ),
         ),
-        ("dropped_fact", drop_last_fact),
+        ("dropped_fact", drop_ceiling),
         ("ceiling_moved", move_ceiling),
         ("wrong_source_line", wrong_line),
         ("dropped_reading", drop_reading),
@@ -568,6 +585,7 @@ def mutations() -> list[tuple[str, Callable[[dict[str, Any]], None]]]:
         ("dropped_298_prose", drop_298_prose),
         ("feral_claimed_as_new_family", feral_as_new_family),
         ("reversed_regain_order", reverse_regain_order),
+        ("ordering_attributed_to_the_owner", attribute_ordering_to_owner),
         ("dropped_hidden_damage_ruling", drop_hidden_ruling),
     ]
 
