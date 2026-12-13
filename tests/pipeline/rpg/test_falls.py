@@ -18,6 +18,7 @@ from afterworlds.pipeline.orchestrator.service import _with_fall
 from afterworlds.pipeline.rpg import falls
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
 from afterworlds.pipeline.rpg.damage import DamageTaken
+from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.falls import fall_record
 from afterworlds.pipeline.rpg.models import AdjudicationPassResult
 from afterworlds.pipeline.rpg.movement import FallRoll, MoveOutcome
@@ -208,6 +209,8 @@ def _merged(
         roller or ("character", str(hero.sheet_id)),
         hero,
         gm_cheating=False,
+        player_rolls=False,
+        backend=SystemRandomDiceService(7),
     )
 
 

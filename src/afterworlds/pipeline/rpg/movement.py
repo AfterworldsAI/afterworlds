@@ -1841,6 +1841,17 @@ def resolve(
     )
 
 
+def fall_request(depth_ft: int, roller: tuple[str, str]) -> RollRequest:
+    """A fall's damage roll as the dice rails describe it, here and wherever
+    a sequence puts that die on its ledger (``falls.fall_operation``)."""
+    return RollRequest(
+        purpose=RollPurpose.DAMAGE,
+        roller=roller,
+        label=f"Falling {depth_ft} ft",
+        source_refs=("glossary.falling",),
+    )
+
+
 def _fall(
     depth_ft: int, rules: MovementRules, dice: DiceService, roller: tuple[str, str]
 ) -> tuple[list[Consequence], FallRoll]:
@@ -1855,14 +1866,7 @@ def _fall(
     )
     if count:
         result = request(
-            dice,
-            f"{count}{rules.fall_die}",
-            RollRequest(
-                purpose=RollPurpose.DAMAGE,
-                roller=roller,
-                label=f"Falling {depth_ft} ft",
-                source_refs=("glossary.falling",),
-            ),
+            dice, f"{count}{rules.fall_die}", fall_request(depth_ft, roller)
         )
         out.append(
             Consequence(

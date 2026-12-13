@@ -254,10 +254,20 @@ class _Plan:
     #: Issue #211 (ADR-015b 15b-47): a route left to the Sojourner, as
     #: ``RouteChoice.as_json()``; its decision is asked before any operation.
     route_choice: dict[str, Any] | None = None
+    #: CRD Issue 15d: a fall whose damage asks the Sojourner, resolved as
+    #: the operation after the proposals (``SequenceStart.fall``).
+    fall: dict[str, Any] | None = None
+
+    @property
+    def operations(self) -> int:
+        """How many records the sequence completes: one per proposal, and
+        the fall's."""
+        return len(self.proposals) + (self.fall is not None)
 
     def dump(self) -> str:
         return _dump(
             {
+                "fall": self.fall,
                 "route_choice": self.route_choice,
                 "continuation": (
                     None if self.continuation is None else self.continuation.dump()
@@ -291,6 +301,7 @@ class _Plan:
             revisions={k: int(v) for k, v in data["revisions"].items()},
             pending_decision=(int(pending[0]), int(pending[1])) if pending else None,
             route_choice=data.get("route_choice"),
+            fall=data.get("fall"),
         )
 
 
@@ -510,7 +521,10 @@ class ActionResolutionService:
             continuation=start.continuation,
             unreached=start.unreached,
             route_choice=start.route_choice,
+            fall=start.fall,
         )
+        if start.fall is not None and (start.proposals or start.route_choice):
+            raise ActionSequenceIntegrityError("a fall's sequence holds the fall alone")
         row = ActionResolutionSequenceORM(
             sequence_id=str(start.sequence_id),
             story_id=str(story_id),
@@ -521,7 +535,13 @@ class ActionResolutionService:
             status=ActionResolutionStatus.ACTIVE.value,
             current_interaction_kind=SequenceInteractionKind.NONE.value,
             plan_json=plan.dump(),
-            reads_json=_dump(start.reads),
+            # A fall's sequence starts after its Turn applied everything else
+            # it delivered (CRD Issue 15d): it rests on the state that leaves.
+            reads_json=_dump(
+                start.reads
+                if start.fall is None
+                else _reads_now(session, story_id, character_id, start.reads)
+            ),
             records_json="[]",
             unattached_json="[]",
             resolved_steps_json="[]",
@@ -802,7 +822,7 @@ class ActionResolutionService:
             )
             delivered_through = row.delivered_through
         if due is None:
-            records = _ledger_records(events, len(plan.proposals))
+            records = _ledger_records(events, plan.operations)
             _check_contests(events, records)
         else:
             # A pause's Turn (issue #211 M2b3): what resolved so far, some of
@@ -810,7 +830,16 @@ class ActionResolutionService:
             # die), and the operations still ahead unresolved.
             records = tuple(stored)
         prepared = self._read(story_id, identity[1], plan, reads)
-        views = tuple(self._adapter.to_writer_view(r) for r in records)
+        from afterworlds.pipeline.rpg import falls
+
+        views = tuple(
+            (
+                falls.writer_view(r)
+                if falls.is_fall(r)
+                else self._adapter.to_writer_view(r)
+            )
+            for r in records
+        )
         bundle = ReadyActionResolutionBundle(
             sequence_id=sequence_id,
             story_id=story_id,
@@ -1119,6 +1148,19 @@ class ActionResolutionService:
                 unreached=frozenset(plan.unreached),
                 ends=_ends(plan.continuation),
             )
+            if plan.fall is not None and len(records) == len(plan.proposals):
+                # CRD Issue 15d: the fall, on the mover as it now stands; its
+                # die, choice and save are served from the ledger.
+                from afterworlds.pipeline.rpg.falls import fall_from, fall_operation
+
+                with dice.operation(len(plan.proposals), False):
+                    record, _ = fall_operation(
+                        fall_from(plan.fall),
+                        prepared.sheet,
+                        dice,
+                        gm_cheating=plan.gm_cheating,
+                    )
+                records.append(record)
         except PlayerInputRequired as exc:
             pause = exc
         except (AdjudicationPassError, AdjudicationRefusal) as exc:
