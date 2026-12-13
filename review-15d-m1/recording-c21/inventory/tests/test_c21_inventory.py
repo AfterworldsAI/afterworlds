@@ -99,31 +99,85 @@ def test_the_plan_refuses(
         d.plan({"a": _guarded("n", ["t::a"])}, OLD, LABEL)
 
 
-def test_credited_and_held_rows_are_disjoint_and_name_c21() -> None:
-    assert d.NEW.keys() == {d.DANGER_SENSE} and not d.NEW.keys() & d.HELD.keys()
-    for note, tests in d.NEW.values():
+def test_the_c21_rows_are_disjoint_and_name_c21() -> None:
+    groups = [d.NEW.keys(), d.PARTIAL.keys(), d.HELD.keys()]
+    assert sum(map(len, groups)) == len(set().union(*groups))
+    for note, tests in (*d.NEW.values(), *d.PARTIAL.values()):
         assert LABEL in note.format(release=LABEL) and tests
-        # Only published-route evidence: never the variant-fed module.
-        assert all(t.startswith(d.U) for t in tests)
-    assert all(d.HELD.values())
+        assert set(tests) - d.NEGATIVES.keys(), note  # never negatives alone
+    for note, _ in d.PARTIAL.values():
+        assert note.startswith("Partial on {release}") and "Open:" in note
+    assert all(d.HELD.values()) and all(d.NEGATIVES.values())
 
 
-def test_simulated_evidence_is_named(tmp_path: Path) -> None:
-    for name, text in (
-        ("variant", "def c21_variant(): ...\n"),
-        ("patched", '"""each test adds the agreed C21 fact"""\n'),
-        ("fixture", "from x import c20_fixture\n"),
-        ("importer", "from tests.pipeline.rpg.test_regeneration import (c21,)\n"),
-        ("setattr", 'monkeypatch.setattr(damage, "facts_of", facts)\n'),
-        ("release", "def test_x(): ...\n"),
-    ):
-        (tmp_path / f"{name}.py").write_text(text, encoding="utf-8")
-    [node] = d.SIMULATED_NODES
-    names = ("variant", "patched", "fixture", "importer", "setattr", "release", "gone")
-    tests = [f"{n}.py::test_x" for n in names]
-    assert d.unusable_evidence([*tests, node], tmp_path) == sorted(
-        [f"{n}.py" for n in names[:5]] + [node]
-    )
+_MODULES = {
+    "tests/helper.py": """
+def _typed(index):
+    return dataclasses.replace(index, records={})
+def clean_helper():
+    return 1
+""",
+    "tests/conftest.py": """
+@pytest.fixture
+def patched(monkeypatch):
+    monkeypatch.setattr(damage, 'facts_of', lambda *a: [])
+""",
+    "tests/a/test_m.py": """
+from tests.helper import _typed, clean_helper
+def test_direct(monkeypatch):
+    monkeypatch.setattr(damage, "facts_of", lambda *a: [])
+def _mint():
+    return EffectiveFact(fact_key='k', fact=None)
+def test_through_a_helper():
+    _mint()
+def test_through_an_import():
+    _typed(None)
+def test_through_a_conftest_fixture(patched):
+    pass
+@pytest.mark.usefixtures('patched')
+def test_through_usefixtures():
+    pass
+def test_a_registry_edit(monkeypatch):
+    monkeypatch.delitem(saves.SAVE_CONTRIBUTORS, 'x')
+def test_clean(monkeypatch):
+    monkeypatch.setattr(dice, 'roll', lambda e: 2)
+    clean_helper()
+class TestGroup:
+    def test_method(self):
+        _mint()
+""",
+    "tests/a/test_auto.py": """
+@pytest.fixture(autouse=True)
+def everywhere(monkeypatch):
+    monkeypatch.setattr(damage, 'facts_of', lambda *a: [])
+def test_any():
+    pass
+""",
+}
+
+
+def test_injected_evidence_is_traced_per_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name, text in _MODULES.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    listed = "tests/a/test_m.py::listed"
+    monkeypatch.setattr(d, "SIMULATED_NODES", frozenset({listed}))
+    injected = [
+        f"tests/a/test_m.py::{n}"
+        for n in (
+            "test_direct",
+            "test_through_a_helper[p1]",
+            "test_through_an_import",
+            "test_through_a_conftest_fixture",
+            "test_through_usefixtures",
+            "test_a_registry_edit",
+            "TestGroup::test_method",
+        )
+    ] + [listed, "tests/a/test_auto.py::test_any"]
+    clean = ["tests/a/test_m.py::test_clean[a b]", "tests/gone.py::test_x"]
+    assert d.unusable_evidence(injected + clean, tmp_path) == sorted(injected)
 
 
 def test_header_problems_name_each_mismatch() -> None:
@@ -133,7 +187,7 @@ def test_header_problems_name_each_mismatch() -> None:
 
 # -- step 2 (migrate.migrate) ------------------------------------------------
 
-NEW_ID, HELD_ID = "new-row", "held-row"
+NEW_ID, PART_ID, HELD_ID = "new-row", "partial-row", "held-row"
 
 
 def _proof(digest: str, override: str = "own-set") -> dict[str, Any]:
@@ -150,7 +204,11 @@ def _scenario(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any]:
     monkeypatch.setattr(d, "BASELINE_GUARDED", 1)
     monkeypatch.setattr(d, "c20_label", lambda: OLD)
     monkeypatch.setattr(d, "NEW", {NEW_ID: ("On {release}.", ["t::n"])})
+    monkeypatch.setattr(d, "PARTIAL", {PART_ID: ("Partial on {release}.", ["t::p"])})
     monkeypatch.setattr(d, "HELD", {HELD_ID: "a gap"})
+    monkeypatch.setattr(d, "NEGATIVES", {})
+    monkeypatch.setattr(d, "ADDED", {})
+    monkeypatch.setattr(inv, "PRIORITY_FINDINGS", {PART_ID: "a finding"})
     monkeypatch.setattr(d, "unusable_evidence", lambda tests: [])
     carried = {
         "id": "carried",
@@ -164,6 +222,7 @@ def _scenario(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any]:
         "rows": [
             carried,
             {"id": NEW_ID, "disposition": OPEN, "digest": "n"},
+            {"id": PART_ID, "disposition": OPEN, "digest": "p"},
             {"id": HELD_ID, "disposition": OPEN, "digest": "h"},
         ],
     }
@@ -189,6 +248,12 @@ def test_the_migration_carries_credits_and_holds(
     assert new["proof"]["override_set_uuid"] == C21_HEADER["override_set_uuid"]
     assert (new["note"], new["proof"]["tests"]) == (f"On {LABEL}.", ["t::n"])
     assert held == {"id": HELD_ID, "disposition": OPEN, "digest": "h"}
+    part = rows[PART_ID]
+    assert part["disposition"] == OPEN and "transition" not in part
+    # A priority row keeps its finding first.
+    note = f"priority finding: a finding. Partial on {LABEL}."
+    assert (part["note"], part["proof"]["tests"]) == (note, ["t::p"])
+    assert part["proof"]["digest"] == "p"
     assert inventory["rows"][0]["note"] == f"On {OLD}."  # the input is a copy
 
 
@@ -202,12 +267,22 @@ def _set(rows: list[dict[str, Any]], ident: str, **fields: Any) -> None:
         (lambda i, b, mp: i.update(header={"oracle_file": "x-c20.json"}), "header"),
         (lambda i, b, mp: b.update(header=C21_HEADER), "baseline"),
         (lambda i, b, mp: mp.setattr(d, "PENDING", {"c": ["gap"]}), "gaps open"),
-        (lambda i, b, mp: mp.setattr(d, "HELD", {NEW_ID: "x"}), "credited and held"),
+        (lambda i, b, mp: mp.setattr(d, "HELD", {NEW_ID: "x"}), "more than one"),
+        (lambda i, b, mp: mp.setattr(d, "HELD", {"carried": "x"}), "already guarded"),
         (lambda i, b, mp: mp.setattr(d, "BASELINE_GUARDED", 25), "guards 1, not 25"),
         (
-            lambda i, b, mp: mp.setattr(d, "unusable_evidence", lambda t: ["f.py"]),
-            "simulated evidence",
+            lambda i, b, mp: mp.setattr(d, "unusable_evidence", lambda t: ["t::n"]),
+            "not declared a negative",
         ),
+        (lambda i, b, mp: mp.setattr(d, "NEGATIVES", {"t::x": "r"}), "not linked"),
+        (
+            lambda i, b, mp: (
+                mp.setattr(d, "NEGATIVES", {"t::p": "r"}),
+                mp.setattr(d, "unusable_evidence", lambda t: ["t::p"]),
+            ),
+            "partial-row is proved by negative controls alone",
+        ),
+        (lambda i, b, mp: _set(i["rows"], PART_ID, disposition=G), "partial-row is"),
         (lambda i, b, mp: _set(i["rows"], "carried", note="edited"), "differs"),
         (lambda i, b, mp: _set(i["rows"], "carried", digest="y"), "moved carried"),
         (
@@ -283,6 +358,7 @@ def test_verify_refuses(
     monkeypatch.setattr(d, "BASELINE_GUARDED", 1)
     monkeypatch.setattr(d, "NEW", {NEW_ID: ("", [])})
     monkeypatch.setattr(d, "HELD", {HELD_ID: "a gap"})
+    monkeypatch.setattr(d, "PARTIAL", {})
     monkeypatch.setattr(inv, "load_approvals", lambda: [])
     monkeypatch.setattr(inv, "check", _check(result_ok, stale_ok))
     with pytest.raises(SystemExit, match=reason):
@@ -293,6 +369,7 @@ def test_verify_passes_the_expected_migration(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(d, "BASELINE_GUARDED", 1)
     monkeypatch.setattr(d, "NEW", {NEW_ID: ("", [])})
     monkeypatch.setattr(d, "HELD", {HELD_ID: "a gap"})
+    monkeypatch.setattr(d, "PARTIAL", {})
     monkeypatch.setattr(inv, "load_approvals", lambda: [])
     monkeypatch.setattr(inv, "check", _check(True, False))
     m.verify(RESULT, BASELINE, None, PASSED)
@@ -305,9 +382,30 @@ def test_with_nothing_credited_the_carry_alone_verifies(
     monkeypatch.setattr(d, "BASELINE_GUARDED", 1)
     monkeypatch.setattr(d, "NEW", {})
     monkeypatch.setattr(d, "HELD", {HELD_ID: "a gap"})
+    monkeypatch.setattr(d, "PARTIAL", {})
     monkeypatch.setattr(inv, "load_approvals", lambda: [])
     monkeypatch.setattr(inv, "check", _check(True, False))
     m.verify(_rows(**{NEW_ID: OPEN, HELD_ID: OPEN, "kept": G}), BASELINE, None, PASSED)
+
+
+@pytest.mark.parametrize(
+    ("partial", "reason"),
+    [({"disposition": G}, "exactly"), ({"proof": None}, "partial rows must stay open")],
+)
+def test_verify_refuses_a_partial_row_closed_or_without_proof(
+    monkeypatch: pytest.MonkeyPatch, partial: dict[str, Any], reason: str
+) -> None:
+    result = _rows(**{NEW_ID: G, HELD_ID: OPEN, PART_ID: OPEN, "kept": G})
+    _set(result["rows"], PART_ID, proof={"tests": ["t"]})
+    _set(result["rows"], PART_ID, **partial)
+    monkeypatch.setattr(d, "BASELINE_GUARDED", 1)
+    monkeypatch.setattr(d, "NEW", {NEW_ID: ("", [])})
+    monkeypatch.setattr(d, "HELD", {HELD_ID: "a gap"})
+    monkeypatch.setattr(d, "PARTIAL", {PART_ID: ("", [])})
+    monkeypatch.setattr(inv, "load_approvals", lambda: [])
+    monkeypatch.setattr(inv, "check", _check(True, False))
+    with pytest.raises(SystemExit, match=reason):
+        m.verify(result, BASELINE, None, PASSED)
 
 
 # -- the whole run (migrate.main) --------------------------------------------

@@ -9,12 +9,18 @@ file is written only at the end:
 
 1. **Regenerate.** The selected release's membership is merged into the
    inventory on disk (``inv.merge``).
-2. **Carry, credit, hold** (``c21_dispositions.py``), after its refusals:
+2. **Carry, credit, partly prove, hold** (``c21_dispositions.py``), after
+   its refusals:
    - the working file still holds the baseline's 25 guarded rows unedited;
    - every carried row's digest held (or was re-reviewed);
-   - no simulated evidence is linked, and no reviewer gap is open.
+   - every linked test that injects rule evidence (``INJECTION``, traced
+     through helpers and fixtures) is a declared negative control
+     (``NEGATIVES``), every declared negative is linked and injected, and no
+     credited or partial row rests on negatives alone;
+   - no reviewer gap is open.
    A carried proof keeps its own override set and takes the header's other
-   binding fields. ``NEW`` rows move from ``open`` with a transition.
+   binding fields. ``NEW`` rows move from ``open`` with a transition;
+   ``PARTIAL`` rows stay ``open`` with linked proof for what executes.
 3. **Evidence, once.** ``inv.run_evidence`` runs the union of every exact
    node ID that the result links. It is the real, uncached run, and nothing
    is reused across invocations. Any outcome other than passed refuses.
@@ -22,7 +28,8 @@ file is written only at the end:
    - ``inv.check`` of the result against the baseline is ok;
    - the only disposition change is ``NEW``, ``open`` to
      ``guarded_refusal``; the guarded count is 25 + ``len(NEW)``; every
-     ``HELD`` row is ``open`` with no proof;
+     ``HELD`` row is ``open`` with no proof, every ``PARTIAL`` row ``open``
+     with proof;
    - the stale control: the baseline's own inventory fails the same
      ``inv.check`` against the C21 membership (same evidence; its IDs that
      are no longer linked count as absent, which only adds errors).
@@ -70,19 +77,40 @@ def migrate(
         refuse(f"baseline: {problems}")
     if any(d.PENDING.values()):
         refuse(f"reviewer gaps open: {d.PENDING}")
-    if both := d.NEW.keys() & d.HELD.keys():
-        refuse(f"both credited and held: {sorted(both)}")
+    groups = (d.NEW.keys(), d.PARTIAL.keys(), d.HELD.keys())
+    if both := {i for a in groups for b in groups if a is not b for i in a & b}:
+        refuse(f"in more than one of NEW, PARTIAL and HELD: {sorted(both)}")
     base = {r["id"]: r for r in baseline["rows"]}
     guarded = {i: r for i, r in base.items() if r["disposition"] == d.GUARDED}
     if len(guarded) != d.BASELINE_GUARDED:
         refuse(f"the baseline guards {len(guarded)}, not {d.BASELINE_GUARDED}")
+    if overlap := guarded.keys() & (d.NEW.keys() | d.PARTIAL.keys() | d.HELD.keys()):
+        refuse(f"already guarded at C20: {sorted(overlap)}")
     label = d.release_label(header)
     carried = d.plan(guarded, d.c20_label(), label)
-    new = {i: (n.format(release=label), sorted(ts)) for i, (n, ts) in d.NEW.items()}
-    if unusable := d.unusable_evidence(
-        t for _, ts in (*carried.values(), *new.values()) for t in ts
-    ):
-        refuse(f"simulated evidence linked: {unusable}")
+
+    def fill(rows: dict[str, tuple[str, list[str]]]) -> dict[str, Any]:
+        # A priority row keeps its finding first, as the carried C20 rows do.
+        found = {
+            i: f"priority finding: {f}. " for i, f in inv.PRIORITY_FINDINGS.items()
+        }
+        return {
+            i: (found.get(i, "") + n.format(release=label), sorted(set(ts)))
+            for i, (n, ts) in rows.items()
+        }
+
+    new, partial = fill(d.NEW), fill(d.PARTIAL)
+    linked = {
+        t for _, ts in (*carried.values(), *new.values(), *partial.values()) for t in ts
+    }
+    injected = set(d.unusable_evidence(linked))
+    if undeclared := sorted(injected - d.NEGATIVES.keys()):
+        refuse(f"injected evidence not declared a negative control: {undeclared}")
+    if stale := sorted(d.NEGATIVES.keys() - (injected & linked)):
+        refuse(f"declared negatives not linked or not injected: {stale}")
+    for ident, (_, ts) in (new | partial).items():
+        if not set(ts) - d.NEGATIVES.keys():
+            refuse(f"{ident} is proved by negative controls alone")
     result = copy.deepcopy(dict(inventory))
     rows = {r["id"]: r for r in result["rows"]}
     for ident in carried:
@@ -92,18 +120,19 @@ def migrate(
         moved = here["digest"] != was["proof"]["digest"]
         if moved and ident not in d.DIGEST_REVIEWED:
             refuse(f"C21 moved {ident}'s digest: review it (DIGEST_REVIEWED)")
-    for ident in new:
+    for ident in new | partial:
         if (base.get(ident) or {}).get("disposition") != "open":
             refuse(f"{ident} is not open in the baseline")
-        if rows[ident]["disposition"] != "open":
-            refuse(f"{ident} is {rows[ident]['disposition']}")
+        if (rows.get(ident) or {}).get("disposition") != "open":
+            refuse(f"{ident} is {(rows.get(ident) or {}).get('disposition')}")
+    for ident in new:
         rows[ident]["disposition"] = d.GUARDED
         rows[ident]["transition"] = {
             "from": "open",
             "to": d.GUARDED,
             "reason": d.NEW_REASON,
         }
-    for ident, (note, linked) in (carried | new).items():
+    for ident, (note, tests) in (carried | new | partial).items():
         row = rows[ident]
         kept = (row.get("proof") or {}).get("override_set_uuid")
         row["note"] = note
@@ -111,11 +140,11 @@ def migrate(
             **{k: header[k] for k in d.BINDING},
             **({"override_set_uuid": kept} if ident in carried else {}),
             "digest": row["digest"],
-            "tests": linked,
+            "tests": tests,
         }
-    stray = [i for i, r in rows.items() if r.get("proof") and i not in carried | new]
-    if stray:
-        refuse(f"proofs outside the carried and credited rows: {stray}")
+    proved = carried.keys() | new.keys() | partial.keys()
+    if stray := [i for i, r in rows.items() if r.get("proof") and i not in proved]:
+        refuse(f"proofs outside the carried, credited and partial rows: {stray}")
     return result
 
 
@@ -166,6 +195,13 @@ def verify(
     ]
     if held:
         refuse(f"held rows must stay open with no proof: {held}")
+    partial = [
+        i
+        for i in d.PARTIAL
+        if (rows.get(i) or {}).get("disposition") != "open" or not rows[i].get("proof")
+    ]
+    if partial:
+        refuse(f"partial rows must stay open with their proof: {partial}")
     stale = inv.check(
         baseline, membership, approvals, evidence=evidence, baseline=baseline
     )

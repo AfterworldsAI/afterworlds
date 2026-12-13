@@ -1,79 +1,84 @@
-# C21 inventory migration (#231): prepared, not run
+# C21 inventory migration (#231): ready, not run
 
-**Status (2026-12-13).** Tooling only. C21 is not approved, recorded or selected. `inventory.json` is unchanged, and no migration or evidence run has happened. The C20 scripts (`../../recording-c20/inventory/`, `../../recording-c16/inventory/`) are read, never changed.
+**Status (2026-12-13).** C21 is selected and recertified, and its variants were retired at a6e4d3b7. The tooling now targets the real tests. `inventory.json` is unchanged, and neither the migration nor the evidence run has happened. The C20 and C16 scripts (`../../recording-c20/inventory/`, `../../recording-c16/inventory/`) are read, never changed.
 
-It is the C20 approach, moved on by one release. One run regenerates the membership, carries the guarded rows, credits `NEW`, then runs the union of every exact linked node ID once (`inv.run_evidence`, real and uncached). It then checks the result and the stale control, and writes the exact text it checked. See `migrate.py`'s docstring for the steps and refusals.
+It is the C20 approach, moved on by one release. One run:
+- regenerates the membership;
+- carries the guarded rows;
+- credits `NEW` and links `PARTIAL`;
+- runs the union of every exact linked node ID once (`inv.run_evidence`, real and uncached);
+- checks the result and the stale control;
+- writes the exact text it checked.
+
+See `migrate.py`'s docstring for the steps and refusals.
 
 ## What C21 moves
 
 | | Rows | Disposition |
 |---|---|---|
-| **Carried** | The 25 rows guarded in the accepted C20 baseline | Stay `guarded_refusal`. The C20 label in each note becomes the C21 label, and "On C20 …" becomes "Since C20 …". Each proof keeps its own override set and takes the header's other binding fields. A carried row whose digest C21 moves is refused until it is reviewed (`DIGEST_REVIEWED`). |
-| **Credited** (`NEW`) | `classes.barbarian.danger_sense/danger_sense` | `open` → `guarded_refusal`, on five published-route IDs in `test_creature_uses_on_published_release.py`. Its Dexterity-save cases at Barbarian 2 need a selected C21, because C20 holds them. |
-| **Held** (`HELD`) | 13 rows reviewed for C21 against the runtime and tests in cb544e8e | Stay `open` with no proof. Each one records the gap that keeps it open (`c21_dispositions.HELD`). |
+| **Carried** | The 25 rows guarded in the accepted C20 baseline | Stay `guarded_refusal`. The C20 label becomes the C21 label, and "On C20 …" becomes "Since C20 …". Each proof keeps its own override set and takes the header's other binding fields. No carried digest moved, so `DIGEST_REVIEWED` is empty. |
+| **Added to carried** (`ADDED`) | Relentless Rage; short and long rest benefits; long rest interruptions | One "Since C21" sentence each, with its IDs: the aura refusals (the discovery file and the fall turn), a creature's own rest, and damage or Initiative stopping only that creature's rest. |
+| **Credited** (`NEW`) | Danger Sense, Zombie and Ogre Zombie traits, Oni traits, Dark One's Own Luck, Defensive Tactics | `open` → `guarded_refusal`, each with a transition. |
+| **Partial** (`PARTIAL`) | Troll, Troll Limb, Shield Guardian, limited usage, Aura of Protection, Aura of Devotion, Defy Death | Stay `open`. Each links proof for the clauses that execute, and its note ends with `Open:` and the clause still uncovered. |
+| **Held** (`HELD`) | Heroic Rally, Vampire traits | Stay `open` with no proof. |
 
-Danger Sense stays guarded, not `playable`. Its whole clause runs wherever play reaches a Dexterity save, but spell, trap and hazard saves have no route. Nothing closes in 15d.
+On a priority row, a new or partial note keeps `priority finding: <finding>.` first, as the carried rows do; `test_srd_inventory.py` requires it.
 
-**Danger Sense has no witnessed refusal (open case).** C20's Feral Instinct linked its override refusal. Danger Sense's override and other-shape refusals exist only in the variant-fed `test_danger_sense.py`, so its note claims no refusal. Once the variant is retired, link a real refusal. The `c21-variant` fact key in `_typed` keeps blocking that whole file, though, unless the peer renames it.
+**Credited, and what proves it.**
+- **Danger Sense:** the published route, the unit tests, a witnessed override refusal, and the five shape negatives.
+- **Both Zombies (Undead Fortitude):** the published route and unit tests, the Radiant and Critical Hit exclusions, the aura refusals and may-save cases, and the shape negative.
+- **Oni (Regeneration, its only trait):** the damage seam and the turn-start reader.
+- **Dark One's Own Luck:** held from Warlock 6 on saves and checks, rolling at Warlock 3 and 5. An untyped gain level keeps the hold (negative).
+- **Defensive Tactics:** a level-3 Hunter's Armor Class is read; from Ranger 7 it refuses.
 
-**Simulated evidence is never linked.**
-- **Files.** The run refuses any linked file that holds a fixture marker. On cb544e8e, four peer files do:
-  - `test_danger_sense.py`, through `c21_variant`;
-  - `test_regeneration.py`, whose autouse fixture patches `damage.facts_of` even after C21 types the facts;
-  - `test_save_contributor_discovery.py`, which imports that `c21` fixture;
-  - `test_undead_fortitude.py`, whose `test_a_shape_not_executed_here_refuses` patches `damage.facts_of`.
-- **Nodes.** It also refuses any linked node listed in `SIMULATED_NODES`.
-- **Fix.** Blocking a whole file is deliberately conservative. A peer unblocks a file by moving its simulated tests into their own file. The tooling is never loosened to unblock it.
+None is `playable`, and nothing closes in 15d.
 
-## Which rows could be fully executable under #231
+**What stays open, and why.**
 
-These rows have a single clause that the runtime covers completely. Each would still be credited as `guarded_refusal`, not `playable`.
-
-| Row | State | What would credit it |
+| Row | Witnessed | Open |
 |---|---|---|
-| `classes.barbarian.danger_sense/danger_sense` | Credited (`NEW`) | Needs C21 selected. |
-| `monsters.zombies.zombie/traits` and `ogre_zombie/traits` (Undead Fortitude only) | Held | The runtime and tests are in cb544e8e. The Radiant exclusion and the aura refusal are witnessed only in the two blocked files. Once those files' simulated tests move out, move both rows to `NEW` with the IDs below. |
-| `monsters.oni.oni/traits` (Regeneration only) | Held | Its only witness is patched. It needs a real Oni test on the selected C21. |
+| Troll | Regeneration, its fire and acid suppression, death at its turn | Loathsome Limbs |
+| Troll Limb | the same Regeneration profile | Troll Spawn |
+| Shield Guardian | Regeneration | Bound, Spell Storing |
+| Limited usage | Recharge X–6, X/Day, and rest recovery through delivered turns | the Cloaker's "Recharge after a Short or Long Rest" |
+| Aura of Protection | refusal before any die wherever a 6+ aura could change a save | the holder's own other saves |
+| Aura of Devotion | a level-3 Devotion Paladin saves; the level-7 hold | no witness isolates the aura |
+| Defy Death | a level-3 death save; the Fighter 18 hold | that hold is reached through Indomitable first |
+| Heroic Rally (held) | — | the tests prove the Survivor hold, not the healing |
+| Vampire traits (held) | — | Misty Escape alone does not guard the row |
 
-Candidate Zombie IDs, as collected on 2026-12-13. Recollect them before use. Add the discovery file's `test_undead_fortitudes_save_an_aura_covers_refuses_before_any_die[…]` cases once that file is unblocked.
-- `tests/ingestion/mechanical/test_undead_fortitude_on_published_release.py::`
-  - `test_a_reduced_zombie_saves_to_1_hit_point_or_dies[{15-True,2-False}-monsters.zombies.{zombie,ogre_zombie}]`
-  - `test_a_critical_hit_gives_no_save`
-  - `test_each_zombie_saves_for_itself_and_the_survivor_reloads_at_1`
-  - `test_a_hidden_throw_keeps_the_zombies_save_off_player_surfaces`
-  - `test_a_player_rolled_throw_rolls_the_zombies_save_on_the_backend_once`
-  - `test_a_melee_hit_declined_as_knockout_rolls_the_save_once`
-- `tests/pipeline/rpg/test_undead_fortitude.py::`
-  - `test_both_zombie_profiles_type_the_same_executable_save[…]`
-  - `test_the_save_is_against_5_plus_the_damage_taken[…]`
-  - `test_a_critical_hit_excludes_the_save`
-  - `test_radiant_damage_excludes_the_save[…]`
-  - `test_a_radiant_part_of_0_does_not_exclude_it`
-  - `test_it_triggers_only_on_a_reduction_to_0[…]`
-  - `test_a_knockout_is_not_a_reduction_to_0`
-  - the character-treated, at-0 and own-death cases
-  - **not** `test_a_shape_not_executed_here_refuses`
+## Injected evidence is checked per test, not per file
 
-**Still open, with the gap.**
-- **Troll.** Loathsome Limbs has no execution and no witnessed refusal.
-- **Troll Limb.** Troll Spawn has no witnessed refusal, and Regeneration has only patched witnesses.
-- **Shield Guardian.** Bound and Spell Storing have no witnessed refusal.
-- **Limited usage.** The creature-rest tests (cb544e8e) are not yet reviewed against the rest-recovery clause, and "Recharge after a Short or Long Rest" needs its own witness or refusal.
-- **M1 save contributors.** Aura of Protection, Aura of Devotion, Defy Death and Dark One's Own Luck are witnessed only in the blocked discovery file. The AC1 comparison belongs to the AC1 peer.
-- **Heroic Rally.** The tests prove the Survivor death-save hold, not Heroic Rally.
-- **Vampire traits.** One refusal does not guard the whole row.
+`c21_dispositions.unusable_evidence` replaces the old file-level fixture markers. It parses each linked test and follows:
+- module helpers and class methods;
+- fixture arguments, `usefixtures` strings and the conftest chain;
+- names imported from `tests.*` modules;
+- tainted autouse fixtures.
 
-The Troll's Regeneration witnesses on the published route (`test_a_troll_at_0_…`, `test_a_troll_dropped_by_fire_…`) are real, but they need C21.
+A test is injected if anything it reaches matches `INJECTION`, or if it is listed in `SIMULATED_NODES`. `INJECTION` matches:
+- `setattr(…, "facts_of")`;
+- `replace(…, records=`;
+- `EffectiveFact(`;
+- a `delitem`/`setitem` on a module's registry constant;
+- `c2N_variant`, `c2N_fixture` and `simulated_*` names.
+
+`migrate` then enforces three rules:
+- every injected linked test is a declared negative control (`NEGATIVES`, each with its reason);
+- every declared negative is both linked and injected, so the list cannot go stale;
+- no credited or partial row is proved by negatives alone.
+
+There are 19 negatives:
+- 10 accepted C20 override, variant or absent-authority controls;
+- the 5 Danger Sense shape negatives;
+- the Regeneration and Undead Fortitude shape negatives;
+- the regeneration preflight check;
+- the untyped gain-level hold.
+
+`SIMULATED_NODES` lists one fall test whose runtime step is faked; it is not linked.
+
+Tests that read the superseded C20 release are not linked as C21 evidence.
 
 ## The final run
-
-**Prerequisites, in order:**
-1. C21 is recorded, selected and recertified (`../README.md`, steps 1–4).
-2. The pins have moved to C21.
-3. The peers' runtime and tests are committed.
-4. Any row being credited has moved from `HELD` to `NEW`, with its exact IDs and a note that claims only what those IDs prove.
-
-**Then:**
 
 ```
 git merge-base HEAD origin/main          # the PR base; 6ed68bdf on 2026-12-13
@@ -81,22 +86,23 @@ venv/Scripts/python.exe review-15d-m1/recording-c21/inventory/migrate.py --colle
 venv/Scripts/python.exe review-15d-m1/recording-c21/inventory/migrate.py BASE
 ```
 
-- On 2026-12-13 (cb544e8e, C20 still selected), all 246 IDs collected: the 241 carried and the 5 for Danger Sense. No test was run.
-- `--collect` runs steps 1–2 and `pytest --collect-only` over the linked files. It runs no test and writes nothing. If an ID is absent, the cause is a pin rename: fill in `RENAMED` (for example `test_setup_records_a_real_barbarian_on_the_selected_c20[11]`) and rerun it.
-- The real run should print:
+- **`--collect 6ed68bdf`, 2026-12-13** (working tree on 58c3aaee, C21 selected): every `migrate` refusal passed, and `all 445 linked IDs collect; wrote nothing`. No test was run.
+- **Dry plan:** guarded 25 → 31, 7 partial, 2 held.
+- **The real run should print:**
   - `not passed {}`;
-  - `changed dispositions {danger_sense: (open, guarded_refusal)}`;
-  - `guarded 25 -> 26`;
+  - `changed dispositions` naming the six `NEW` rows, `open` → `guarded_refusal`;
+  - `guarded 25 -> 31`;
   - `stale control ok False`;
   - `wrote … rows`.
 
-**A carried claim moved by cb544e8e.** The runtime now also refuses Relentless Rage's save before any die when an aura could change it. The carried Relentless note does not list that refusal yet. It is not a false claim, but it is incomplete. Once the discovery file is unblocked, add an `ADDED` sentence for `classes.barbarian.relentless_rage/relentless_rage` with `test_relentless_rages_save_an_aura_covers_refuses_before_any_die[…]`.
+**One write per baseline.** After a successful write, a second run refuses: the carried rows now differ from the baseline, and `NEW` is no longer `open`. To change the credit later, restore `inventory.json` from `BASE`, edit the dispositions, and rerun the whole command, including the full evidence run.
 
-**A creature's rest is a new route through the carried rest rows.** If those rows are to name it, add `ADDED` sentences and the creature-rest IDs. The carried character-rest claims are unaffected.
+**Same commit as `inventory.json`.** `tests/pipeline/rpg/test_srd_inventory.py` pins the header and the exact guarded set:
+- The working tree already holds the C21 pins: the oracle digest `53e9da06…`, projection `cb7617d4-…`, `5d-representation-schema-33`, and the guarded set plus the six `NEW` rows.
+- It is not committed. Before migration, its header pin passes, and its guarded-set pin fails until `inventory.json` moves.
+- Commit both together.
 
-**One write per baseline.** After a successful write, a second run refuses: the carried rows now differ from the baseline, and `NEW` is no longer `open`. To credit more rows later, restore `inventory.json` from `BASE`, edit `NEW`/`HELD`, and run the whole command again, including the full evidence run.
-
-**Same commit as `inventory.json`.** `tests/pipeline/rpg/test_srd_inventory.py` pins the header and the exact guarded set, so it must move with it: the C21 oracle digest, the projection, `5d-representation-schema-33`, and the guarded set plus Danger Sense. `../README.md`'s step 3 does not list this file. CI then runs `scripts/srd_inventory.py check --baseline <PR base>` on its own.
+CI then runs `scripts/srd_inventory.py check --baseline <PR base>` on its own.
 
 ## Tests
 
@@ -104,23 +110,24 @@ venv/Scripts/python.exe review-15d-m1/recording-c21/inventory/migrate.py BASE
 python scripts/run_focused_tests.py --check review-15d-m1/recording-c21/inventory/c21_dispositions.py --check review-15d-m1/recording-c21/inventory/migrate.py review-15d-m1/recording-c21/inventory/tests/test_c21_inventory.py
 ```
 
-Inputs are synthetic and need no peer file. The only real read is the committed C20 script, for the exact C20 label. The tests cover:
-- the plan;
-- every `migrate` refusal;
+Inputs are synthetic, and the tracing test builds its own module tree. The tests cover:
+- the plan, including `ADDED`;
+- every `migrate` refusal: overlap, injection policy, negatives alone, a row not open, and a partial row closed;
 - the carry with nothing credited;
-- the `verify` refusals, including a held row with proof and a skipped test;
+- the priority-finding prefix;
+- the `verify` refusals, including held and partial rows;
 - the stale control;
 - the collect preflight;
 - writing exactly the checked text.
 
-The modules have C21-only names, so they share one pytest process with C20's.
+The data test checks that `NEW`, `PARTIAL` and `HELD` are disjoint, and that every partial note names what stays open.
 
 ## Limitations
 
-- The evidence run takes about 45 minutes, and nothing is cached across invocations.
-- The stale control reuses the same evidence.
+- The AST trace sees only what the source says. A simulation built by `getattr`, string imports, or a plugin outside the conftest chain would pass unseen. `SIMULATED_NODES` is the reviewed backstop.
+- `INJECTION` is a pattern list. A new kind of injection needs a new pattern.
+- The evidence run takes about 45 minutes, and nothing is cached across invocations. The stale control reuses the same evidence.
 - Only `inventory.json` is guarded against concurrent edits.
-- Fixture detection works per file, plus listed nodes. A simulation that uses neither a marker nor a listed name would pass unseen, so review each new linked file. `test_save_contributor_discovery.py` was caught only on a second look.
 - mypy `--strict` reports only the environment's known missing-stub error for `afterworlds`, the same as at C20.
 
 Not pushed.
