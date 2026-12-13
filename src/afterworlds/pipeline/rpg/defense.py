@@ -64,7 +64,7 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
     certify_template,
 )
-from afterworlds.pipeline.rpg.grants import ability_score
+from afterworlds.pipeline.rpg.grants import ability_score, gained_by
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.pipeline.rpg.proficiency_legality import armor_training
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -250,7 +250,11 @@ def _held_features(character: TurnCharacter, index: AuthorityIndex) -> set[str]:
         }
         if cl.subclass_record_key:
             prefix = cl.subclass_record_key + "."
-            held |= {k for k in index.records if k.startswith(prefix)}
+            held |= {
+                k
+                for k in index.records
+                if k.startswith(prefix) and gained_by(index, k, cl.level)
+            }
     return held
 
 

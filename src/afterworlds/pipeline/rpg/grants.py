@@ -91,6 +91,7 @@ __all__ = [
     "ability_score",
     "armor_training",
     "chosen_option",
+    "gained_by",
     "mastery_kind_refusal",
     "save_proficiency",
     "skill_proficiency",
@@ -101,6 +102,16 @@ __all__ = [
 
 #: The rule component every Expertise grant is checked against.
 EXPERTISE_RULE = ("glossary.expertise", "gaining_expertise")
+
+
+def gained_by(index: AuthorityIndex, feature: str, class_level: int) -> bool:
+    """Whether a subclass *feature* is gained at *class_level* of its class,
+    by the progression entry its own record types (Survivor: Fighter 18).
+    Untyped, it counts as gained, so its hold refuses rather than omits."""
+    levels = [
+        e.level for e in index.progression(feature) if e.entitlement_key == feature
+    ]
+    return not levels or min(levels) <= class_level
 
 
 def _invalid(detail: str) -> AdjudicationRefusal:

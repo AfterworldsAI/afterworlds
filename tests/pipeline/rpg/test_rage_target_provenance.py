@@ -112,6 +112,7 @@ def test_a_fall_names_the_movers_rage_and_a_calm_fall_names_none() -> None:
             gm_cheating=False,
             player_rolls=False,
             backend=SystemRandomDiceService(7),
+            auras=lambda _mover: None,  # no aura holder in the story
         )
         assert isinstance(merged, AdjudicationPassResult)
         provenance: dict[str, Any] = json.loads(merged.proposals[-1].modifiers_json)

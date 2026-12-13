@@ -35,7 +35,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -3399,21 +3399,7 @@ class RpgAdjudicationPassService:
             dropped |= self._adapter.lifecycle_changes(p)
         if not any(savers for _, savers, _ in forcing):
             return set()
-        if self._aura_loader is None:
-            raise AdjudicationRefusal(
-                RefusalKind.MISSING_STATE,
-                "no reader of the story's aura holders is wired",
-            )
-        loaded = self._aura_loader(story_id)
-        unread = [c for c in loaded if c.index is None]
-        if unread:
-            # An unread character's aura would otherwise be omitted silently.
-            raise AdjudicationRefusal(
-                RefusalKind.MISSING_AUTHORITY,
-                f"character {unread[0].subject_id}'s authority is not resolved, so "
-                "whether its aura changes this save is unknown",
-            )
-        holders = bystanders.aura_holders(loaded)
+        holders = self._aura_holders(story_id)
         for holder in holders:
             if holder.sheet_id != sheet.sheet_id:
                 subjects.setdefault(("character", str(holder.sheet_id)), holder)
@@ -3434,6 +3420,31 @@ class RpgAdjudicationPassService:
                 relevant,
             )
         return {("character", str(h.subject_id)) for h in holders}
+
+    def _aura_holders(self, story_id: UUID) -> list[TurnCharacter]:
+        """The story's aura holders, or a refusal when they can't be read."""
+        if self._aura_loader is None:
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                "no reader of the story's aura holders is wired",
+            )
+        loaded = self._aura_loader(story_id)
+        unread = [c for c in loaded if c.index is None]
+        if unread:
+            # An unread character's aura would otherwise be omitted silently.
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_AUTHORITY,
+                f"character {unread[0].subject_id}'s authority is not resolved, so "
+                "whether its aura changes this save is unknown",
+            )
+        return bystanders.aura_holders(loaded)
+
+    def fall_auras(
+        self, story_id: UUID, mover: TurnCharacter, tokens: Iterable[Token]
+    ) -> None:
+        """Refuse a fall's Relentless Rage save an aura could change, from
+        the map as the move leaves it (:func:`.bystanders.fall_auras`)."""
+        bystanders.fall_auras(self._aura_holders(story_id), mover, tokens)
 
     def _aura_savers(
         self,

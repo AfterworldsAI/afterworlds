@@ -58,7 +58,7 @@ from afterworlds.pipeline.rpg.capability import (
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
-from afterworlds.pipeline.rpg.grants import ability_score
+from afterworlds.pipeline.rpg.grants import ability_score, gained_by
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.pipeline.rpg.proficiency_legality import save_proficiency
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -353,16 +353,6 @@ def _held_keys(
                 if k.startswith(prefix) and gained_by(index, k, cl.level)
             }
     return held
-
-
-def gained_by(index: AuthorityIndex, feature: str, class_level: int) -> bool:
-    """Whether a subclass *feature* is gained at *class_level* of its class,
-    by the progression entry its own record types (Survivor: Fighter 18).
-    Untyped, it counts as gained, so its hold refuses rather than omits."""
-    levels = [
-        e.level for e in index.progression(feature) if e.entitlement_key == feature
-    ]
-    return not levels or min(levels) <= class_level
 
 
 def refuse_contributors(

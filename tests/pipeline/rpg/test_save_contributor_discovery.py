@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import dataclasses
+from functools import partial
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -214,6 +215,68 @@ def test_an_aura_holder_is_found_only_once_it_has_an_aura(
     cls: str, level: int, sub: str, holder: bool
 ) -> None:
     assert bool(bystanders.aura_holders([_pc(cls, level, sub)])) is holder
+
+
+# The same discovery for checks and Armor Class (the attack scan's subclass
+# contributors are each paired with one gained at level 3 by the same
+# subclass, so a level-3 holder refuses there either way).
+
+LORE = "classes.bard.college_of_lore"
+HUNTER = "classes.ranger.hunter"
+
+
+@pytest.mark.parametrize(
+    ("cls", "sub", "feature", "gained"),
+    [
+        ("classes.bard", LORE, f"{LORE}.peerless_skill", 14),
+        ("classes.warlock", FIEND, LUCK, 6),
+    ],
+)
+def test_a_check_contributor_is_held_from_its_gain_level(
+    cls: str, sub: str, feature: str, gained: int
+) -> None:
+    from afterworlds.pipeline.rpg import checks
+
+    for level in (3, gained - 1, gained):
+        pc = _pc(cls, level, sub)
+        assert pc.index is not None
+        held = checks._features(
+            pc.stored.state, pc.index, checks.CHECK_CONTRIBUTING_FEATURES
+        )
+        assert (feature in held) is (level >= gained), level
+
+
+def test_a_level_3_fiend_makes_its_check() -> None:
+    from afterworlds.pipeline.rpg import checks
+
+    for level, refused in ((3, False), (6, True)):
+        pc = _pc("classes.warlock", level, FIEND)
+        assert pc.index is not None
+        call = partial(
+            checks._refuse_contributors,
+            pc,
+            pc.stored.state,
+            pc.index,
+            AbilityScore.CHARISMA,
+        )
+        if refused:
+            assert LUCK in _refusal(call).detail
+        else:
+            call()
+
+
+def test_a_level_3_hunters_armor_class_is_read() -> None:
+    """Defensive Tactics (Ranger 7) no longer refuses attacks against a
+    level-3 Hunter; from level 7 it does."""
+    from afterworlds.pipeline.rpg import defense
+
+    tactics = f"{HUNTER}.defensive_tactics"
+    early = _pc("classes.ranger", 3, HUNTER)
+    assert early.index is not None
+    defense._character_ac(early, early.index)
+    late = _pc("classes.ranger", 7, HUNTER)
+    assert late.index is not None
+    assert tactics in _refusal(lambda: defense._character_ac(late, late.index)).detail  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------

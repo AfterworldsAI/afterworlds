@@ -17,7 +17,9 @@ other subject the turn read. An anonymous yes/no never stands in for it.
 * **Auras** that change another creature's saves (Aura of Protection and its
   kin, Boon of Fate's Improve Fate, Countercharm): code finds every holder in
   the story; the GameMaster states which cover a saver. A covering aura is
-  not executed here and refuses; a holder named out of range does not.
+  not executed here and refuses; a holder named out of range does not. A
+  fall's save has no GameMaster answer: the map after the move decides
+  (:func:`fall_auras`).
 
 Who is an enemy or an ally is the GameMaster's identification; code does not
 derive allegiance (no accepted state records it), and records the named
@@ -25,6 +27,9 @@ subjects in provenance.
 """
 
 from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.models.rpg import RollProposal, SubjectRef
@@ -37,12 +42,17 @@ from afterworlds.services.dnd5e_state.turn import (
     TurnSubject,
 )
 
+if TYPE_CHECKING:
+    from afterworlds.mapper.models import Token
+
 __all__ = [
     "AURAS",
+    "ZERO_HP_AURAS",
     "allies",
     "aura_holders",
     "check_auras",
     "enemies",
+    "fall_auras",
     "zero_hp_savers",
 ]
 
@@ -195,6 +205,41 @@ def zero_hp_savers(
         ):
             out.append(_key(target))
     return out
+
+
+def fall_auras(
+    holders: list[TurnCharacter], mover: TurnCharacter, tokens: Iterable[Token]
+) -> None:
+    """Refuse, before Relentless Rage's question, a fall's save an aura could
+    change (CRD Issue 15d). No GameMaster names who covers a fall, so the map
+    as the move leaves it decides: a holder with no token on the mover's map
+    is out of range; one placed only coarsely refuses (its place is unknown);
+    one placed refuses, since no fact types the aura's reach."""
+    from afterworlds.pipeline.rpg.saves import _held_keys
+
+    placed = {t.ref: t for t in tokens}
+    for holder in holders:
+        index = holder.index
+        if (
+            holder.sheet_id == mover.sheet_id
+            or index is None
+            or not _held_keys(holder, index, AURAS) & ZERO_HP_AURAS
+        ):
+            continue
+        token = placed.get(f"character:{holder.sheet_id}")
+        if token is None:
+            continue
+        if token.square is None:
+            raise _refuse(
+                RefusalKind.MISSING_STATE,
+                f"aura holder {holder.sheet_id} is placed only coarsely, so whether "
+                "its aura covers the fall's save is unknown",
+            )
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"aura holder {holder.sheet_id} is on the mover's map and no fact types "
+            "its aura's reach, so whether it changes the fall's save is unknown",
+        )
 
 
 def check_auras(

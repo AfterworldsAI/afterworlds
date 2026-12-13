@@ -211,6 +211,7 @@ def _merged(
         gm_cheating=False,
         player_rolls=False,
         backend=SystemRandomDiceService(7),
+        auras=lambda _mover: None,  # no aura holder in the story
     )
 
 

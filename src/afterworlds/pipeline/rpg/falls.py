@@ -65,6 +65,22 @@ def fall_operation(
     return fall_record(rolled, mover, gm_cheating=gm_cheating, dice=dice)
 
 
+def relentless_asked(fall: FallRoll, mover: TurnCharacter) -> bool:
+    """Whether *fall* would offer *mover* Relentless Rage's save: it is
+    raging with the feature and the fall's damage drops it to 0 without
+    killing it (:func:`.damage.with_relentless_rage`)."""
+    from afterworlds.pipeline.rpg import rage
+
+    return (
+        fall.total > 0
+        and rage.relentless_holder(mover)
+        and take_damage(
+            mover, fall.total, DamageType.BLUDGEONING, critical=False, relentless=True
+        ).outcome
+        == "unconscious_and_dying"
+    )
+
+
 def fall_record(
     fall: FallRoll,
     mover: TurnCharacter,

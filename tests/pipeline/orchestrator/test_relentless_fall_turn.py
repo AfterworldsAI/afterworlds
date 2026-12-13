@@ -16,15 +16,16 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
 from afterworlds.entitlement.enums import RuntimeAccessPath
 from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.mapper import coords, fixture
+from afterworlds.mapper.models import Token
 from afterworlds.models.enums import DiceHandling, RollVisibility, RpgInteractionPhase
 from afterworlds.models.rpg import (
     DiceResult,
@@ -42,7 +43,7 @@ from afterworlds.pipeline.rpg.falls import fall_from, fall_operation, fall_recor
 from afterworlds.pipeline.rpg.models import AdjudicationPassResult, PlayerInputRequired
 from afterworlds.pipeline.rpg.movement import FallRoll, MoveOutcome
 from afterworlds.pipeline.rpg.sequence import ActionResolutionService
-from afterworlds.pipeline.rpg.service import PreparedTurn
+from afterworlds.pipeline.rpg.service import PreparedTurn, RpgAdjudicationPassService
 from afterworlds.pipeline.rpg.steps import AcceptedDecision, SequenceDice
 from afterworlds.services.dnd5e_state import store as character_store
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
@@ -53,6 +54,7 @@ from tests.pipeline.rpg.test_relentless_persistent_rage import (
     _hp,
     _own,
     _raging,
+    _with_state,
 )
 
 TEN_FT = FallRoll(depth_ft=10, expression="1d6", raw_rolls=(6,), total=6, prone=True)
@@ -96,8 +98,23 @@ def _moved(fall: FallRoll = TEN_FT) -> MoveOutcome:
     )
 
 
+def _guard(
+    holders: list[TurnCharacter] | None = None, tokens: tuple[Token, ...] = ()
+) -> Callable[[TurnCharacter], None]:
+    """The adjudication service's fall aura check over *holders* (``None``:
+    no reader wired) and the map's *tokens* after the move."""
+    service = RpgAdjudicationPassService(
+        D20RulesSystemAdapter(),
+        aura_loader=None if holders is None else lambda _story: holders,
+    )
+    return lambda mover: service.fall_auras(uuid4(), mover, tokens)
+
+
 def _merged(
-    hero: TurnCharacter, *, player_rolls: bool = False
+    hero: TurnCharacter,
+    *,
+    player_rolls: bool = False,
+    auras: Callable[[TurnCharacter], None] | None = None,
 ) -> AdjudicationPassResult | str:
     return _with_fall(
         AdjudicationPassResult(proposals=(), writer_views=()),
@@ -107,6 +124,7 @@ def _merged(
         gm_cheating=False,
         player_rolls=player_rolls,
         backend=SystemRandomDiceService(),
+        auras=auras or _guard([]),
     )
 
 
@@ -225,7 +243,16 @@ def test_without_the_typed_save_the_fall_still_refuses_after_its_die() -> None:
 
 
 class _Prepares(spatial._NoRolls):
-    """The adjudication surface a fall's sequence repeats: no proposals."""
+    """The adjudication surface a fall's sequence repeats: no proposals.
+    Its fall aura check is the service's, over *holders*."""
+
+    def __init__(self, holders: list[TurnCharacter] | None = None) -> None:
+        self.holders = [] if holders is None else holders
+
+    def fall_auras(
+        self, story_id: UUID, mover: TurnCharacter, tokens: Iterable[Token]
+    ) -> None:
+        _guard(self.holders, tuple(tokens))(mover)
 
     def prepare_turn(
         self, _story: UUID, sheet: TurnCharacter, proposals: list[Any], **_: Any
@@ -288,10 +315,13 @@ def _turned(
     monkeypatch: pytest.MonkeyPatch,
     adjudication: _Prepares,
     barbarian: TurnCharacter | None = None,
+    snapshot: Any = None,
 ) -> Iterator[Turned]:
     seeded = barbarian or _raging(11, current=AT)
     monkeypatch.setattr(spatial, "srd_character", lambda: seeded)
-    rig = spatial._make_rig(session_factory, adjudication=adjudication)
+    rig = spatial._make_rig(
+        session_factory, snapshot=snapshot, adjudication=adjudication
+    )
     state = rig.orch._rpg_session_resolver(rig.story_id)  # noqa: SLF001
     assert state is not None and state.dice_handling is DiceHandling.AI_ROLLS
 
@@ -569,3 +599,133 @@ def test_the_turn_refuses_the_fall_and_leaves_nothing_pending(
         assert rig.revisions() == before
         assert _hp(_stored(rig)) == AT
         assert spatial._audit_rows(rig) == []
+
+
+# -- an aura that could change the fall's save (CRD Issue 15d, AC1) ----------
+
+
+def _holder(cls: str = "classes.paladin", level: int = 6) -> TurnCharacter:
+    from tests.pipeline.rpg.test_save_contributor_discovery import _pc
+
+    return _pc(cls, level)
+
+
+def _token(holder: TurnCharacter, **kw: Any) -> Token:
+    return Token(
+        token_id="holder",
+        glyph="P",
+        ref=f"character:{holder.sheet_id}",
+        side="party",
+        **({"square": (3, 4)} | kw),
+    )
+
+
+@pytest.mark.parametrize(
+    ("placed", "says"),
+    [
+        ({}, "reach"),  # on the map: no fact types how far its aura reaches
+        ({"hidden": True}, "reach"),  # hidden from the party, still there
+        ({"square": None}, "coarsely"),  # where it is is unknown
+    ],
+)
+def test_a_holder_on_the_movers_map_refuses_before_the_question(
+    rolled: list[str], placed: dict[str, Any], says: str
+) -> None:
+    paladin = _holder()
+    refused = _merged(
+        _raging(11, current=AT), auras=_guard([paladin], (_token(paladin, **placed),))
+    )
+    assert isinstance(refused, str) and says in refused, refused
+    assert str(paladin.sheet_id) in refused
+    assert rolled == []  # no save die
+
+
+@pytest.mark.parametrize(
+    "holders",
+    [
+        [],  # no holder in the story
+        [_holder()],  # a Paladin 6 not on the mover's map: out of range
+    ],
+)
+def test_no_holder_on_the_map_asks_the_question(
+    rolled: list[str], holders: list[TurnCharacter]
+) -> None:
+    merged = _merged(_raging(11, current=AT), auras=_guard(holders))
+    assert isinstance(merged, AdjudicationPassResult) and merged.sequence is not None
+
+
+@pytest.mark.parametrize(
+    "holder",
+    [
+        _holder(level=5),  # no aura yet
+        _holder("classes.bard", 7),  # Countercharm: never this save
+    ],
+)
+def test_a_holder_whose_aura_cannot_change_the_save_is_no_question(
+    rolled: list[str], holder: TurnCharacter
+) -> None:
+    merged = _merged(_raging(11, current=AT), auras=_guard([holder], (_token(holder),)))
+    assert isinstance(merged, AdjudicationPassResult) and merged.sequence is not None
+
+
+def test_unread_holders_refuse_rather_than_omit(rolled: list[str]) -> None:
+    unread = dataclasses.replace(_holder(), index=None)
+    for auras, says in ((_guard(None), "no reader"), (_guard([unread]), "authority")):
+        refused = _merged(_raging(11, current=AT), auras=auras)
+        assert isinstance(refused, str) and says in refused, refused
+    assert rolled == []
+
+
+def test_a_fall_that_brings_no_save_reads_no_aura(rolled: list[str]) -> None:
+    """A fall that leaves Hit Points, or drops a calm Barbarian: no save is
+    offered, so even an unreadable aura answer is never asked for."""
+
+    def never(_mover: TurnCharacter) -> None:
+        raise AssertionError("no save, no aura question")
+
+    calm = _with_state(_raging(11, current=AT), active_effects=())
+    for hero in (_raging(11), calm):
+        merged = _merged(hero, auras=never)
+        assert isinstance(merged, AdjudicationPassResult) and merged.sequence is None
+
+
+def _with_holder(holder: TurnCharacter, **placed: Any) -> Any:
+    snap = fixture.build()
+    return snap.model_copy(update={"tokens": (*snap.tokens, _token(holder, **placed))})
+
+
+def test_the_turn_refuses_a_covered_fall_and_leaves_nothing_pending(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, rolled: list[str]
+) -> None:
+    """Through the Turn: the move's die is drawn (the move rolls it), then
+    the fall refuses before the question: no sequence, no map revision,
+    sheet or audit row."""
+    paladin = _holder()
+    for rig, sequences in _turned(
+        session_factory,
+        monkeypatch,
+        _Prepares([paladin]),
+        snapshot=_with_holder(paladin),
+    ):
+        before = rig.revisions()
+        result = rig.turn("I walk over to the mill door.")
+        assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+        assert "reach" in (result.pipeline_error_summary or "")
+        assert sequences.current(rig.story_id) is None
+        assert rig.revisions() == before
+        assert _hp(_stored(rig)) == AT
+        assert spatial._audit_rows(rig) == []
+        assert rolled == ["1d6"]
+
+
+def test_an_out_of_range_holder_leaves_the_turn_and_its_replay_as_before(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, rolled: list[str]
+) -> None:
+    """A holder in the story but not on the mover's map: asked, answered,
+    and the resume (the fall's replay from the ledger) applies the save."""
+    for rig, sequences in _turned(session_factory, monkeypatch, _Prepares([_holder()])):
+        ready = _answered(rig, sequences, "relentless_rage")
+        assert ready.interaction_phase is RpgInteractionPhase.READY_FOR_NARRATION
+        _resumed(rig, ready.sequence_id)
+        assert _hp(_stored(rig)) == 22
+        assert rolled == ["1d6", "1d20"]
