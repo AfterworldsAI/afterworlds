@@ -326,7 +326,7 @@ function skillName(skill: string): string {
 
 // Primal Knowledge's standing hidden-check preference: one checkbox per skill
 // the option offers. A hidden check never asks; it uses what is set here.
-function StrengthPicker({
+export function StrengthPicker({
   name,
   options,
   value,

@@ -104,7 +104,12 @@ async def accept_character(
         request.app.state.session_factory,
         story_id,
         lambda s: rpg_setup.accept_character(
-            s, story_id, body.expected_candidate_revision, now=now()
+            s,
+            story_id,
+            body.expected_candidate_revision,
+            now=now(),
+            primal_strength=tuple(body.primal_strength),
+            persistent_rage_hidden_initiative=body.persistent_rage_hidden_initiative,
         ),
     )
 

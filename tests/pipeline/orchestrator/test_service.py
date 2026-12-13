@@ -4874,12 +4874,15 @@ class _AdjServiceAnnouncingSequence:
         return True
 
     def adjudicate(self, *args: object, **kwargs: object) -> object:
+        from types import SimpleNamespace
+
         from afterworlds.pipeline.rpg.models import AdjudicationPassResult
 
+        # A paused Turn's start, not a fall's (``SequenceStart.fall``).
         return AdjudicationPassResult(
             proposals=(),
             writer_views=(),
-            sequence=object(),
+            sequence=SimpleNamespace(fall=None),
         )
 
 

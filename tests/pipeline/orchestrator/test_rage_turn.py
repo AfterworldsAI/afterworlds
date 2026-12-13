@@ -8,7 +8,7 @@ use and the Bonus Action. Then one Rage instance spans exploration, combat
 and exploration again under the GameMaster's elapsed-time attestations
 (Owner ruling A), each Turn reloading the sheet from the store.
 
-Every Turn reads the recorded, selected C19 (``test_rage.c19_index``,
+Every Turn reads the recorded, selected release (``test_rage.selected_index``,
 ``real_index``, the certified projection). Characters bound to the
 superseded C18, C17 (which predates C18) and C16, each loaded from its pinned
 committed file, are refused entry: the controls.
@@ -55,7 +55,7 @@ from tests.pipeline.rpg.test_rage import (
     c16_index,
     c17_index,
     c18_index,
-    c19_index,
+    selected_index,
 )
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 from tests.rpg_characters import srd_character
@@ -133,7 +133,7 @@ def test_rage_and_a_strength_option_check_on_a_delivered_turn(
         (3, "classes.barbarian.path_of_the_berserker")
     ]
     [before] = [c for c in state.usage_counters or () if c.entitlement_key == "rages"]
-    barbarian = srd_character(state, index=c19_index())
+    barbarian = srd_character(state, index=selected_index())
     monkeypatch.setattr(spatial_rig, "srd_character", lambda: barbarian)
     adjudication = _Pass(
         session_factory,
@@ -226,7 +226,7 @@ class _Spanning:
         monkeypatch: pytest.MonkeyPatch,
         index: Any = None,
     ) -> None:
-        index = index or c19_index()
+        index = index or selected_index()
         barbarian = srd_character(_integrated(), index=index)
         monkeypatch.setattr(spatial_rig, "srd_character", lambda: barbarian)
         self.factory = session_factory
@@ -436,7 +436,7 @@ _END_ENCOUNTER = {
 def test_the_gamemasters_encounter_carries_one_rage_in_and_out(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On the recorded C19, the GameMaster's own ``start_encounter``
+    """On the selected release, the GameMaster's own ``start_encounter``
     (Initiative rolled through the pass on the rig's seeded dice service, for
     the raging character and an in-memory goblin) and ``end_encounter``
     proposals, on delivered Turns, cross one standing Rage: its instance,
@@ -578,7 +578,7 @@ _SLEPT = {"sleep_seconds": 6 * HOUR, "light_activity_seconds": 2 * HOUR}
 
 
 def _rest_story(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> _Spanning:
-    """A story on the selected C19, whose rest rules it reads as recorded.
+    """A story on the selected release, whose rest rules it reads as recorded.
     The rig summarises after ten delivered Turns, so each story stays under
     that."""
     return _Spanning(session_factory, monkeypatch)
@@ -604,7 +604,7 @@ def _store(story: _Spanning, **update: Any) -> None:
 def test_a_rest_episode_spans_delivered_turns_and_gives_rages_back(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Delivered Turns, the sheet reloaded each Turn, on the selected C19
+    """Delivered Turns, the sheet reloaded each Turn, on the selected release
     with its recorded rest rules. A raging character with every
     Rage spent (as the store has it) starts a Long Rest outside any turn.
     The GameMaster's own ``start_encounter`` rolls Initiative, which code
@@ -801,7 +801,7 @@ def test_a_long_rest_stopped_at_70_then_10_minutes_credits_once_and_inspires(
 def test_a_short_rest_on_delivered_turns_ends_a_rage_and_gives_its_use_back(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On the selected C19: a Short Rest started and finished on delivered
+    """On the selected release: a Short Rest started and finished on delivered
     Turns, kept to light activity, ends the standing Rage and gives one use
     back; its replay fails closed."""
     story = _rest_story(session_factory, monkeypatch)

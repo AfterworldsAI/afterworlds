@@ -88,6 +88,7 @@ from afterworlds.pipeline.rpg.damage import (
     fixed_part,
     preflight,
     take_damage,
+    with_relentless_rage,
 )
 from afterworlds.pipeline.rpg.defense import (
     armor_class,
@@ -743,9 +744,13 @@ def prepare(
     terms = [*fact.hit_damage]
     if hit_clauses.advantage_damage is not None:
         terms.append(hit_clauses.advantage_damage[1])
+    # Relentless Rage's save is the acting character's choice, asked even
+    # after hidden damage (#231 Owner ruling A): the question names only the
+    # drop and the character's own save, never the hidden attack.
+    relentless = target is actor
     for term in terms:
         assert term.damage_type is not None
-        preflight(target, term.damage_type)
+        preflight(target, term.damage_type, relentless=relentless)
     rider_save = _check_rider(
         fact.hit_effect, attacker, target, fact.entry, fact.hit_damage, excluded
     )
@@ -753,7 +758,7 @@ def prepare(
     if fact.hit_effect is not None and fact.hit_effect.conditional_damage:
         damage_type = fact.hit_effect.conditional_damage.term.damage_type
         assert damage_type is not None
-        preflight(target, damage_type)
+        preflight(target, damage_type, relentless=relentless)
     assert fact.attack_bonus is not None
     return PreparedCreatureAttack(
         selection=sel,
@@ -1153,7 +1158,11 @@ def roll(
         critical=critical,
         more=tuple(rest),
         dies_at_zero=prepared.clauses.dies_at_zero,
+        relentless=True,
     )
+    # At a drop to 0, Relentless Rage's save first: the hit effect sees what
+    # it left (the preflight refused a route that cannot offer it).
+    result = with_relentless_rage(target, result, dice)
     taken = [result]
     # The hit effect sees what the damage left.
     target = with_effects(target, list(result.effects))

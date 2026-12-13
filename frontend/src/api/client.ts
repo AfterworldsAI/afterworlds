@@ -21,6 +21,11 @@ export type TranscriptTurn = components["schemas"]["TranscriptTurnDTO"];
 export type BeginStoryResponse = components["schemas"]["BeginStoryResponse"];
 // ADR-015c: RPG product startup.
 export type RpgSetupView = components["schemas"]["RpgSetupViewDTO"];
+// The Sojourner's standing preferences for features the character gains.
+export type RpgAcceptPreferences = Pick<
+  components["schemas"]["RpgAcceptCharacterRequest"],
+  "primal_strength" | "persistent_rage_hidden_initiative"
+>;
 export type RpgSetupConfiguration =
   components["schemas"]["RpgSetupConfigurationDTO"];
 // CRD Issue 15d: the player's sheet review and evidence-only repair.
@@ -290,13 +295,18 @@ export const api = {
       body: JSON.stringify({ package_uuid: packageUuid }),
     }),
 
-  acceptCharacter: (storyId: string, expectedCandidateRevision: number) =>
+  acceptCharacter: (
+    storyId: string,
+    expectedCandidateRevision: number,
+    preferences: RpgAcceptPreferences = {},
+  ) =>
     request<RpgSetupView>(
       `/api/stories/${storyId}/rpg/setup/accept-character`,
       {
         method: "POST",
         body: JSON.stringify({
           expected_candidate_revision: expectedCandidateRevision,
+          ...preferences,
         }),
       },
     ),

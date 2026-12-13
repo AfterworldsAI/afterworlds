@@ -11,6 +11,8 @@ mover's authority (``damage.take_damage``) and writes nothing itself.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
+from typing import TYPE_CHECKING
 
 from afterworlds.ingestion.mechanical.representation import (
     ApplicabilityKind,
@@ -25,11 +27,15 @@ from afterworlds.models.rpg import (
     WriterAdjudicationView,
 )
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
-from afterworlds.pipeline.rpg.damage import take_damage
+from afterworlds.pipeline.rpg.damage import take_damage, with_relentless_rage
 from afterworlds.pipeline.rpg.defense import condition_immune, template_digests
+from afterworlds.pipeline.rpg.dice import request
 from afterworlds.pipeline.rpg.ids import new_id
-from afterworlds.pipeline.rpg.movement import FallRoll
+from afterworlds.pipeline.rpg.movement import FallRoll, fall_request
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
+
+if TYPE_CHECKING:
+    from afterworlds.pipeline.rpg.steps import SequenceDice
 
 #: Damage outcomes after which nothing lands Prone.
 _DEAD = frozenset({"died", "died_massive_damage", "died_by_attack", "already_dead"})
@@ -39,36 +45,88 @@ _DEAD = frozenset({"died", "died_massive_damage", "died_by_attack", "already_dea
 HIT_POINT_TARGETS = frozenset({"current_hp", "temporary_hp", "death_state"})
 
 
+def fall_operation(
+    fall: FallRoll,
+    mover: TurnCharacter,
+    dice: SequenceDice,
+    *,
+    gm_cheating: bool,
+) -> tuple[ResolvedAdjudicationRecord, WriterAdjudicationView]:
+    """The fall as one operation of an action-resolution sequence (CRD Issue
+    15d): its die on the sequence's ledger, then :func:`fall_record` with
+    the sequence as decision source, so Relentless Rage's question pauses
+    durably. *fall* gives the depth, expression and Prone; its die is the
+    one *dice* serves (the move's own roll, accepted when the sequence
+    began, then from the ledger), never rolled again."""
+    if not fall.expression:  # too short to roll: no die, no damage
+        return fall_record(fall, mover, gm_cheating=gm_cheating, dice=dice)
+    result = request(dice, fall.expression, fall_request(fall.depth_ft, dice.actor))
+    rolled = replace(fall, raw_rolls=tuple(result.raw_rolls), total=result.chosen)
+    return fall_record(rolled, mover, gm_cheating=gm_cheating, dice=dice)
+
+
 def fall_record(
-    fall: FallRoll, mover: TurnCharacter, *, gm_cheating: bool
+    fall: FallRoll,
+    mover: TurnCharacter,
+    *,
+    gm_cheating: bool,
+    dice: SequenceDice | None = None,
 ) -> tuple[ResolvedAdjudicationRecord, WriterAdjudicationView]:
     """The fall's record and Writer view for *mover*, or a typed refusal
-    (``AdjudicationRefusal``) when its authority can't settle the damage."""
+    (``AdjudicationRefusal``) when its authority can't settle the damage.
+    *dice*: a sequence's decision source, which offers Relentless Rage's
+    save at a drop to 0 (:func:`.damage.with_relentless_rage`); without
+    one, that drop refuses (the save is never silently skipped)."""
     effects: list[SheetEffect] = []
     damage: dict[str, object] | None = None
     outcome = "none"
     taken = 0
     # A raging mover's Resistance rests on Rage (none certified otherwise).
     templates = template_digests(mover)
-    if fall.total > 0:
-        result = take_damage(mover, fall.total, DamageType.BLUDGEONING, critical=False)
-        effects.extend(result.effects)
-        damage = result.provenance()
-        outcome = result.outcome
-        taken = result.taken
-    prone = "not_applicable"
+    # Prone's authority is read before any damage or decision: a fall that
+    # cannot settle Prone refuses before Relentless Rage is ever asked.
+    immune: bool | AdjudicationRefusal = False
     if fall.prone:
         if not _prone_needs_damage(mover):
             raise AdjudicationRefusal(
                 RefusalKind.MISSING_AUTHORITY,
                 "glossary.falling › prone_on_landing: not Prone on any damage",
             )
+        try:
+            immune = condition_immune(mover, ConditionKind.PRONE)
+        except AdjudicationRefusal as exc:
+            immune = exc  # refuses only where Prone turns out to be needed
+    if fall.total > 0:
+        result = take_damage(
+            mover,
+            fall.total,
+            DamageType.BLUDGEONING,
+            critical=False,
+            relentless=dice is not None,
+        )
+        # Whether Prone is needed rests on the damage taken and on death
+        # alone, which neither Relentless answer changes: settled here,
+        # before the question.
+        if (
+            isinstance(immune, AdjudicationRefusal)
+            and result.taken > 0
+            and result.outcome not in _DEAD
+        ):
+            raise immune
+        if dice is not None:
+            result = with_relentless_rage(mover, result, dice)
+        effects.extend(result.effects)
+        damage = result.provenance()
+        outcome = result.outcome
+        taken = result.taken
+    prone = "not_applicable"
+    if fall.prone:
         if taken == 0:
             # "lands Prone unless it avoids taking any damage from the fall"
             prone = "no_damage"
         elif outcome in _DEAD:
             prone = "dead"
-        elif condition_immune(mover, ConditionKind.PRONE):
+        elif immune:
             prone = "immune"
         elif any(
             c.condition is ConditionKind.PRONE
@@ -120,11 +178,53 @@ def fall_record(
         source="ai",
         gm_cheating_at_roll=gm_cheating,
     )
-    return record, WriterAdjudicationView(
-        check_label=label,
+    return record, writer_view(record)
+
+
+def fall_stored(fall: FallRoll) -> dict[str, object]:
+    """What a sequence keeps of *fall*: never its die (that is a ledger step)."""
+    return {
+        "depth_ft": fall.depth_ft,
+        "expression": fall.expression,
+        "prone": fall.prone,
+    }
+
+
+def fall_from(stored: dict[str, object]) -> FallRoll:
+    return FallRoll(
+        depth_ft=int(stored["depth_ft"]),  # type: ignore[call-overload]
+        expression=str(stored["expression"]),
+        raw_rolls=(),
+        total=0,
+        prone=bool(stored["prone"]),
+    )
+
+
+def is_fall(record: ResolvedAdjudicationRecord) -> bool:
+    """Whether *record* is a fall's: any other record's provenance, however
+    shaped, is simply not one."""
+    try:
+        facts = json.loads(record.modifiers_json)
+    except ValueError:
+        return False
+    return isinstance(facts, dict) and facts.get("operation") == "fall"
+
+
+def writer_view(record: ResolvedAdjudicationRecord) -> WriterAdjudicationView:
+    """A fall record's Writer view, from the record alone (a sequence's
+    delivery rebuilds it from its ledger)."""
+    facts = json.loads(record.modifiers_json)
+    damage = facts["damage"]
+    return WriterAdjudicationView(
+        check_label=record.check_label,
         visibility=RollVisibility.SHOWN,
-        player_facing_summary=_summary(fall, damage, outcome, prone),
-        total=fall.total,
+        player_facing_summary=_summary(
+            facts["depth_ft"],
+            damage,
+            "none" if damage is None else damage["outcome"],
+            facts["prone"],
+        ),
+        total=record.total,
     )
 
 
@@ -150,11 +250,17 @@ def _prone_needs_damage(mover: TurnCharacter) -> bool:
 
 
 def _summary(
-    fall: FallRoll, damage: dict[str, object] | None, outcome: str, prone: str
+    depth_ft: int, damage: dict[str, object] | None, outcome: str, prone: str
 ) -> str:
-    parts = [f"Fell {fall.depth_ft} ft"]
+    parts = [f"Fell {depth_ft} ft"]
     if damage is not None:
         parts.append(f"took {damage['taken']} bludgeoning damage")
+        relentless = damage.get("relentless_rage")
+        if isinstance(relentless, dict) and relentless.get("result") == "succeeded":
+            parts.append(
+                "would have dropped to 0 Hit Points, but Relentless Rage kept them "
+                f"standing at {relentless['hit_points']} Hit Points"
+            )
         follows = {
             "unconscious_and_dying": "dropped to 0 Hit Points, Unconscious",
             "death_save_failure": "already at 0 Hit Points, failed a death save",

@@ -982,6 +982,14 @@ def _moves_alone(
                 "move yet: a creature's move comes with its own turn's edges, "
                 "attacks and effects only",
             )
+        if index < last_move and adapter.may_ask_after_dice(proposal, sheet):
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{proposal.check_label!r} could ask the Sojourner their Relentless "
+                "Rage choice before a creature's move later in the Turn, and the "
+                "Turn can pause for them only after its last move: put the move "
+                "first, or play the rest in a later Turn",
+            )
         if not player_rolls or index > last_move:
             continue
         ref = proposal.subject

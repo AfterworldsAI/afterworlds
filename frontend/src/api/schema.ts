@@ -2938,6 +2938,10 @@ export interface components {
         RpgAcceptCharacterRequest: {
             /** Expected Candidate Revision */
             expected_candidate_revision: number;
+            /** Primal Strength */
+            primal_strength?: string[];
+            /** Persistent Rage Hidden Initiative */
+            persistent_rage_hidden_initiative?: "regain_expended_uses" | null;
             /**
              * Schema Version
              * @default 1
@@ -2987,6 +2991,13 @@ export interface components {
             problems: string[];
             /** Notes */
             notes?: string[];
+            /** Primal Strength Options */
+            primal_strength_options?: string[];
+            /**
+             * Persistent Rage Preference Offered
+             * @default false
+             */
+            persistent_rage_preference_offered: boolean;
             /**
              * Schema Version
              * @default 1

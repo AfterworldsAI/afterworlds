@@ -59,6 +59,7 @@ from afterworlds.models.context import (
 )
 from afterworlds.models.enums import (
     BranchingPlayStatus,
+    DiceHandling,
     IntentType,
     InteractionRejectionReason,
     InteractionStyle,
@@ -1815,6 +1816,10 @@ class OrchestratorService:
                         _scene.mover.roller if _scene.mover is not None else None,
                         sheet,
                         gm_cheating=session_state.gm_cheating,
+                        player_rolls=(
+                            session_state.dice_handling is DiceHandling.PLAYER_ROLLS
+                        ),
+                        backend=_dice_svc,
                     )
                     if isinstance(fell, str):
                         return self._pipeline_error(
@@ -3116,6 +3121,20 @@ class OrchestratorService:
                 elif delivery is not None:
                     assert sequences is not None  # noqa: S101 — resume requires it
                     sequences.complete(session, delivery, writer_result.turn_id)
+                elif (
+                    adj_result.sequence is not None
+                    and adj_result.sequence.fall is not None
+                ):
+                    # CRD Issue 15d: the Turn's other records are its own,
+                    # audited as any; the fall's sequence starts after 5c.
+                    self._write_rpg_audit(
+                        session,
+                        adj_result,
+                        writer_result.turn_id,
+                        story_id,
+                        rpg_session_id,
+                        rpg_character_id,
+                    )
                 elif adj_result.sequence is not None:
                     assert sequences is not None  # noqa: S101 — checked pre-Writer
                     sequences.start(
@@ -3342,6 +3361,7 @@ class OrchestratorService:
             if (
                 delivery is None
                 and adj_result.sequence is not None
+                and adj_result.sequence.fall is None
                 and adj_result.proposals
             ) or (delivery is not None and delivery.due is not None):
                 # ADR-015b 15b-50: a paused Turn that resolved operations
@@ -3363,6 +3383,38 @@ class OrchestratorService:
                         latency,
                         turn_start,
                         f"the delivery checkpoint could not commit: {exc}",
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                        writer_result=writer_result,
+                        rpg_adjudication_result=adj_result,
+                        branching_pass_result=branching_pass_result,
+                    )
+            if (
+                delivery is None
+                and adj_result.sequence is not None
+                and adj_result.sequence.fall is not None
+                and rpg_session_id is not None
+            ):
+                # CRD Issue 15d: a fall that asks the Sojourner starts its
+                # sequence after this Turn applied what it delivered, resting
+                # on the state that leaves.
+                try:
+                    assert self._rpg_sequence_service is not None  # noqa: S101
+                    self._rpg_sequence_service.start(
+                        session,
+                        adj_result.sequence,
+                        story_id=story_id,
+                        session_id=rpg_session_id,
+                        node_id=node_id,
+                        character_id=rpg_sheet.sheet_id,
+                        originating_turn_id=writer_result.turn_id,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    return _error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        f"the fall's sequence could not start: {exc}",
                         input_safety_result=input_safety,
                         planner_result=planner_result,
                         writer_result=writer_result,
@@ -7158,6 +7210,8 @@ def _with_fall(
     sheet: TurnCharacter,
     *,
     gm_cheating: bool,
+    player_rolls: bool,
+    backend: DiceService,
 ) -> AdjudicationPassResult | str:
     """*adj_result* with the move's fall as one more resolved record and
     Writer view (issue #211, ADR-015 Fork B1), or why the Turn refuses it.
@@ -7165,12 +7219,17 @@ def _with_fall(
     The fall lands on the mover, so the mover must be this Turn's character;
     its damage is judged on the Hit Points the Turn read, so no other record
     of the Turn may set them; and a paused or contested Turn audits from its
-    event ledger, which a fall doesn't join."""
+    own event ledger, which a fall doesn't join.
+
+    CRD Issue 15d: a fall whose damage asks the Sojourner (Relentless Rage
+    at a drop to 0) comes back as its own sequence (``SequenceStart.fall``)
+    instead of a record: the move and the Turn's other records are
+    delivered; the fall's die, the choice and the save are its ledger."""
     from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
-    from afterworlds.pipeline.rpg.falls import HIT_POINT_TARGETS, fall_record
+    from afterworlds.pipeline.rpg.falls import HIT_POINT_TARGETS, fall_operation
 
     assert movement.fall is not None  # noqa: S101 — caller checks
-    if roller != ("character", str(sheet.sheet_id)):
+    if roller is None or roller != ("character", str(sheet.sheet_id)):
         return "a fall landed on a mover that is not this Turn's character"
     if adj_result.sequence is not None or adj_result.completed_sequence is not None:
         return (
@@ -7217,8 +7276,74 @@ def _with_fall(
             "a fall in a Turn whose other records enter or end the mover's Rage "
             "or change its rest, whose order against the fall is not established"
         )
+    from uuid import uuid4 as _uuid4
+
+    from afterworlds.models.enums import ResolvedStepKind
+    from afterworlds.models.rpg import DiceResult
+    from afterworlds.pipeline.rpg.falls import fall_stored
+    from afterworlds.pipeline.rpg.models import PlayerInputRequired
+    from afterworlds.pipeline.rpg.movement import fall_request
+    from afterworlds.pipeline.rpg.service import PreparedTurn
+    from afterworlds.pipeline.rpg.steps import (
+        AcceptedRoll,
+        SequenceDice,
+        SequenceStart,
+        build_snapshot,
+    )
+    from afterworlds.services.dnd5e_state.turn import with_effects
+
+    fall = movement.fall
+    # CRD Issue 15d: the fall is one operation of a sequence, so a decision
+    # its damage asks (Relentless Rage at a drop to 0) pauses durably: the
+    # move's own die is that operation's first step, accepted as rolled and
+    # never rolled again; the choice and the save follow it on the ledger.
+    dice = SequenceDice(
+        backend=backend,
+        sequence_id=_uuid4(),
+        actor=roller,
+        player_rolls=player_rolls,
+    )
+    if fall.expression:
+        dice.accept = AcceptedRoll(
+            build_snapshot(
+                fall.expression,
+                fall_request(fall.depth_ft, roller),
+                sequence_id=dice.sequence_id,
+                operation=0,
+                die=0,
+                revision=1,
+            ),
+            DiceResult(
+                expression=fall.expression,
+                raw_rolls=fall.raw_rolls,
+                chosen=fall.total,
+            ),
+            ResolvedStepKind.AI_ROLL,
+        )
+    # The mover as the Turn's other records leave it: what the sequence,
+    # resumed, reads.
+    mover = with_effects(sheet, mine)
     try:
-        record, view = fall_record(movement.fall, sheet, gm_cheating=gm_cheating)
+        with dice.operation(0, False):
+            record, view = fall_operation(fall, mover, dice, gm_cheating=gm_cheating)
+    except PlayerInputRequired as pause:
+        start = SequenceStart(
+            sequence_id=dice.sequence_id,
+            proposals=(),
+            reads=PreparedTurn([], sheet, {}, None, None, {}).reads(),
+            gm_cheating=gm_cheating,
+            player_rolls=player_rolls,
+            records=(),
+            steps=tuple(dice.new_steps),
+            pause=pause,
+            fall=fall_stored(fall),
+        )
+        return adj_result.model_copy(
+            update={
+                "sequence": start,
+                "writer_views": (*adj_result.writer_views, start.announcement()),
+            }
+        )
     except AdjudicationRefusal as exc:
         return f"the fall's damage could not be adjudicated: {exc}"
     return adj_result.model_copy(

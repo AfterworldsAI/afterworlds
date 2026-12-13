@@ -522,9 +522,14 @@ class _AdjServiceAnnouncingPending:
         return True
 
     def adjudicate(self, *args: object, **kwargs: object) -> object:
+        from types import SimpleNamespace
+
         from afterworlds.pipeline.rpg.models import AdjudicationPassResult
 
-        return AdjudicationPassResult(proposals=(), writer_views=(), sequence=object())
+        # A paused Turn's start, not a fall's (``SequenceStart.fall``).
+        return AdjudicationPassResult(
+            proposals=(), writer_views=(), sequence=SimpleNamespace(fall=None)
+        )
 
 
 def _seed_character_sheet(session_factory: object, story_id: UUID) -> object:

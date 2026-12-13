@@ -280,7 +280,7 @@ def _rage_time(
             f"{episode.instance_id} began or was resumed; attest its time "
             "(rage: elapsed) first",
         )
-    terms = rage.terms(index)
+    terms = rage.for_holder(rage.terms(index), index, character.stored.state)
     total = max(
         standing.elapsed_seconds or 0,
         episode.rage_seconds + rested - episode.rage_rested_from,
@@ -337,6 +337,15 @@ def _regained(
     authorities: dict[str, str] = {}
     for counter in state.usage_counters or ():
         if counter.expended == 0:
+            continue
+        # Relentless Rage's DC and Persistent Rage's regain (C20): their own
+        # typed rests, read where Rage's uses are (a credited Short Rest too).
+        reset = rage.rest_reset(index, counter, kind)
+        if reset is not None:
+            after, by = reset
+            authorities |= by
+            if after is not None:
+                out.append((counter, after))
             continue
         found = None if counter.item_id is not None else _uses_of(index, counter)
         if found is None:
@@ -1020,6 +1029,7 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
                 update={
                     "status": "interrupted",
                     "stopped_by": None,
+                    "regain_waits": None,
                     "rested_seconds": episode.rested_seconds + elapsed,
                     "interruptions": episode.interruptions + 1,
                 }
@@ -1108,9 +1118,14 @@ def _effect(
     )
 
 
-def resolve(prepared: PreparedRest) -> tuple[tuple[SheetEffect, ...], str]:
+def resolve(
+    prepared: PreparedRest, dice: object = None
+) -> tuple[tuple[SheetEffect, ...], str]:
     """The step's effects, in order (a Rage's end before any use is given
-    back, the episode last, as one absolute set), and its provenance."""
+    back, the episode last, as one absolute set), and its provenance.
+    Settling an interruption that a Persistent Rage regain waited on offers
+    that regain through *dice*'s decision source, after what the
+    interruption earned (without one, nothing is chosen or spent)."""
     character = prepared.character
     state = character.stored.state
     effects: list[SheetEffect] = []
@@ -1184,6 +1199,23 @@ def resolve(prepared: PreparedRest) -> tuple[tuple[SheetEffect, ...], str]:
                 "after": True,
                 "duplicate_lost": held,
             }
+    stopped = state.rest_anchors.episode if state.rest_anchors else None
+    if prepared.step == "interrupt" and stopped is not None and stopped.regain_waits:
+        # The credit first, then the regain for the uses still expended (the
+        # engine's application of the Owner's player-favourable rule, #231).
+        credited = {
+            (b.counter_id, b.item_id): a
+            for b, a in (benefits.regained if benefits else ())
+        }
+        counters = tuple(
+            credited.get((c.counter_id, c.item_id), c)
+            for c in state.usage_counters or ()
+        )
+        regained, record = rage.settlement_regain(
+            character, counters, dice, stopped.regain_waits
+        )
+        effects += regained
+        provenance["persistent_rage"] = record
     effects.append(
         _effect(character, "rest_anchors", prepared.anchors.model_dump_json())
     )

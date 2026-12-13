@@ -103,6 +103,24 @@ def primal_strength_options(
     return tuple(facts[0].skills) if len(facts) == 1 else ()
 
 
+#: Persistent Rage (Barbarian 15): its standing hidden-Initiative preference
+#: (``Dnd5eCharacterState.persistent_rage_hidden_initiative``).
+PERSISTENT_RAGE = "classes.barbarian.persistent_rage"
+
+
+def persistent_rage_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether *state* may set Persistent Rage's hidden-Initiative
+    preference: a class level of it has gained the feature (#231 Owner
+    decision of 12 December 2026)."""
+    return any(
+        e.entitlement_key == PERSISTENT_RAGE and e.level <= c.level
+        for c in state.classes or ()
+        for e in index.progression(c.class_record_key)
+    )
+
+
 #: Barbarian Unarmored Defense: the alternative base AC a sheet records by the
 #: player's own choice (CRD Issue 15d; ``playing-the-game.md`` "Only One Base
 #: AC"). ``default`` is the ordinary 10 + Dexterity.
@@ -559,6 +577,16 @@ def validate_character(
             for s in state.primal_strength_skills
             if s not in allowed
         ]
+    if state.persistent_rage_hidden_initiative is not None and not (
+        persistent_rage_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "persistent_rage_hidden_initiative",
+                "the character has not gained Persistent Rage",
+            )
+        )
     for i, w in enumerate(state.weapon_proficiencies or ()):
         if w.weapon_record_key is not None:
             path = f"weapon_proficiencies[{i}]"

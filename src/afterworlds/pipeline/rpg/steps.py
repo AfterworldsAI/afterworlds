@@ -572,6 +572,10 @@ class SequenceStart:
     #: ``RouteChoice.as_json()``. Its decision is the sequence's only step;
     #: the move resolves on the delivery Turn, on the route chosen.
     route_choice: dict[str, Any] | None = None
+    #: CRD Issue 15d: a fall whose damage asks the Sojourner (Relentless
+    #: Rage at a drop to 0), as ``{"depth_ft", "expression", "prone"}``. It
+    #: is the sequence's only operation; its die is the first step.
+    fall: dict[str, Any] | None = None
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,

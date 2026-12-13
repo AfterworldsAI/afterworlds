@@ -268,6 +268,9 @@ from tests.ingestion.mechanical.test_rage_benefit_and_rest_facts import (
     TRANCE,
     UNARMORED_DEFENSE,
 )
+from tests.ingestion.mechanical.test_relentless_persistent_rage_facts import (
+    ALL as C20_PAYLOADS,
+)
 
 #: One honest exemplar per family, each annotated with the production-corpus
 #: text it represents. ``EXEMPLARS`` is asserted to cover the whole union below,
@@ -840,6 +843,7 @@ for _payload in (
     RESOURCEFUL,
     INSPIRATION_LIMIT,
     UNARMORED_DEFENSE,
+    *C20_PAYLOADS,
 ):
     _fact = fact_from_payload(_payload)
     EXEMPLARS.setdefault(_fact.FAMILY, _fact)  # type: ignore[union-attr]

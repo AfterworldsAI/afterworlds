@@ -156,10 +156,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7"
+        "sha256:a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389"
     )
-    assert header["projection_uuid"] == "4b8a3123-4f46-55f8-9692-fa6e31a940ae"
-    assert header["representation_schema"] == "5d-representation-schema-31"
+    assert header["projection_uuid"] == "70905440-dfe9-593e-a927-e3cef67b3df0"
+    assert header["representation_schema"] == "5d-representation-schema-32"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)
@@ -276,9 +276,10 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
     guarded = {
         r["id"] for r in inventory["rows"] if r["disposition"] == "guarded_refusal"
     }
-    # The two order bonuses (M1), then the C19 Rage batch: executed on the
-    # recorded C19 where play reaches it, refused precisely elsewhere, so
-    # none closes (review-15d-m1/recording-c19/inventory/dispositions.py).
+    # The two order bonuses (M1), then the Rage batch guarded at C19 and moved
+    # onto the recorded C20: executed where play reaches it, refused precisely
+    # elsewhere, so none closes (review-15d-m1/recording-c19/inventory/ and
+    # review-15d-m1/recording-c20/inventory/dispositions.py).
     assert guarded == {
         "classes.cleric.divine_order/thaumaturge",
         "classes.druid.primal_order/magician",
@@ -296,6 +297,8 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         ),
         "classes.barbarian.persistent_rage/persistent_rage",
         "classes.barbarian.relentless_rage/relentless_rage",
+        # Typed by C20 and guarded with it.
+        "classes.barbarian.feral_instinct/feral_instinct",
         *(
             f"glossary.short_rest/{c}"
             for c in ("short_rest", "starting", "interruptions", "benefits")

@@ -11,7 +11,7 @@ asks at the attack, so no hidden attack is revealed.
 
 The choice is offered only where the effective authority types Barbarian
 Unarmored Defense as ``defense.armor_class`` executes it, as the recorded,
-selected C19 does. The superseded C18 (its pinned file) did not. In-memory
+selected release does. The superseded C18 (its pinned file) did not. In-memory
 variants of the authority the database-bound sheet loads, with the component
 as C18 recorded it or with the fact disabled, offer nothing and refuse a
 request.
@@ -39,7 +39,7 @@ from afterworlds.services.dnd5e_state.errors import (
     StaleRevisionError,
 )
 from afterworlds.services.dnd5e_state.store import StoredCharacter
-from tests.pipeline.rpg.test_rage import c18_index, c19_index, reverted_to_c18
+from tests.pipeline.rpg.test_rage import c18_index, reverted_to_c18, selected_index
 from tests.pipeline.rpg.test_rage_combat import (
     _UNARMORED_DEFENSE,
     UNARMORED,
@@ -102,7 +102,7 @@ def _request(choice: str, revision: int) -> RpgBaseArmorClassRequest:
 
 
 def test_the_choices_follow_the_effective_typed_fact() -> None:
-    selected = c19_index()
+    selected = selected_index()
     assert validation.base_armor_class_options(selected, _legacy()) == tuple(BOTH)
     # Not offered: the superseded C18 (and C19 with its component) types
     # none; the fact disabled (a Shield ends it, which no attack executes); a

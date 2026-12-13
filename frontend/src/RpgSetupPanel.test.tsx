@@ -107,6 +107,7 @@ describe("RpgSetupPanel (ADR-015c)", () => {
       ],
       unresolved: [],
       problems: ["missing_state at ability_scores: not recorded"],
+      persistent_rage_preference_offered: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSetup.mockResolvedValue(
@@ -165,9 +166,14 @@ describe("RpgSetupPanel (ADR-015c)", () => {
       name: "Accept character",
     });
     await waitFor(() => expect(accept).toBeEnabled());
+    // A Wizard gains no feature with a standing preference.
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
     fireEvent.click(accept);
     await waitFor(() =>
-      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 5),
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 5, {
+        primal_strength: [],
+      }),
     );
   });
 
@@ -187,6 +193,7 @@ describe("RpgSetupPanel (ADR-015c)", () => {
           unresolved: [],
           problems: [],
           notes: [note],
+          persistent_rage_preference_offered: false,
           schema_version: 1,
         },
       }),
@@ -204,7 +211,92 @@ describe("RpgSetupPanel (ADR-015c)", () => {
     expect(accept).toBeEnabled();
     fireEvent.click(accept);
     await waitFor(() =>
-      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 2),
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 2, {
+        primal_strength: [],
+      }),
+    );
+  });
+
+  function barbarian15(revision: number): RpgSetupView {
+    return view({
+      phase: "character_creation",
+      selected_package_uuid: PKG,
+      candidate: {
+        revision,
+        path: "gm_led",
+        sheet: [],
+        unresolved: [],
+        problems: [],
+        primal_strength_options: ["perception", "stealth", "survival"],
+        persistent_rage_preference_offered: true,
+        schema_version: 1,
+      },
+    });
+  }
+
+  it("sets Primal Knowledge and Persistent Rage preferences as the features are gained, saving for later by default", async () => {
+    mocks.getRpgSetup.mockResolvedValue(barbarian15(7));
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    const save = await screen.findByRole("radio", { name: "Save for later" });
+    const regain = screen.getByRole("radio", { name: "Regain expended uses" });
+    expect(save).toBeChecked();
+    expect(regain).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Stealth" })).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Stealth" }));
+    fireEvent.click(regain);
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 7, {
+        primal_strength: ["stealth"],
+        persistent_rage_hidden_initiative: "regain_expended_uses",
+      }),
+    );
+  });
+
+  it("drops picks made on a candidate that changed, and sends the defaults for the new one", async () => {
+    mocks.getRpgSetup
+      .mockResolvedValueOnce(barbarian15(7))
+      .mockResolvedValue(barbarian15(8));
+    mocks.acceptCharacter.mockRejectedValueOnce(
+      new ApiRequestError(409, {
+        error_code: "setup_state_conflict",
+        message: "the character candidate changed",
+        detail: null,
+        schema_version: 1,
+      }),
+    );
+    renderPanel();
+    fireEvent.click(
+      await screen.findByRole("radio", { name: "Regain expended uses" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Survival" }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 7, {
+        primal_strength: ["survival"],
+        persistent_rage_hidden_initiative: "regain_expended_uses",
+      }),
+    );
+    // The refusal re-read the view: revision 8 starts from the defaults.
+    expect(
+      await screen.findByText("Character for review (revision 8)"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Save for later" })).toBeChecked();
+    expect(
+      screen.getByRole("checkbox", { name: "Survival" }),
+    ).not.toBeChecked();
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenLastCalledWith(STORY, 8, {
+        primal_strength: [],
+      }),
     );
   });
 

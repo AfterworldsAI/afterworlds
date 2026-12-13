@@ -1,7 +1,8 @@
 """Rests as episodes — CRD Issue 15d (#231).
 
-Every case but the control runs on the recorded, selected C19 (schema 31),
-whose rest rules are checked equal to the raw C19 candidate's below. The
+Every case but the controls runs on the recorded, selected release, whose
+rest rules are checked equal to the raw C19 candidate's below (on the
+superseded C19's pinned file; the selected release carries them unchanged). The
 superseded C18, loaded from its pinned file, types none of them and is
 refused at the release (the historical control). In-memory variants (a
 component reverted to C18's, or removed, or an override marked) are named as
@@ -69,6 +70,7 @@ from tests.pipeline.rpg.test_rage import (
     c18_index,
     c19_index,
     reverted_to_c18,
+    selected_index,
 )
 
 LONG, SHORT = "glossary.long_rest", "glossary.short_rest"
@@ -165,9 +167,10 @@ C19 = Path(__file__).parents[3] / "review-15d-m1" / "candidate-c19" / "c19.json"
 
 def test_the_recorded_c19_carries_exactly_the_candidates_rest_rules() -> None:
     """:data:`C19_REST` is exactly every ``rest_*`` and Heroic Inspiration
-    fact the raw C19 candidate adds, where it adds it; the selected C19
-    carries each beside the superseded C18's own facts there, and nothing
-    else (drift fails here, not in play)."""
+    fact the raw C19 candidate adds, where it adds it; the recorded C19 (its
+    pinned file) carries each beside the superseded C18's own facts there,
+    and nothing else; the selected release carries them unchanged (drift
+    fails here, not in play)."""
     stated: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for entry in json.loads(C19.read_text(encoding="utf-8"))["facts"]:
         if entry["fact"]["family"].startswith(("rest_", "heroic_inspiration_")):
@@ -186,12 +189,17 @@ def test_the_recorded_c19_carries_exactly_the_candidates_rest_rules() -> None:
                 (*(f.fact for f in prior.facts), *map(fact_from_payload, payloads)),
             )
         )
+        now = selected_index().component(record_key, component)
+        assert now is not None
+        assert sorted(map(repr, (f.fact for f in now.facts))) == sorted(
+            map(repr, (f.fact for f in found.facts))
+        )
 
 
 def _barb(**kw: Any) -> TurnCharacter:
     """The rage tests' Barbarian, as a Halfling: its species (a High Elf)
     brings a Trance and a Long Rest option, which the elf cases add back."""
-    built = _barbarian(index=kw.pop("index", None) or c19_index(), **kw)
+    built = _barbarian(index=kw.pop("index", None) or selected_index(), **kw)
     state = built.stored.state
     return _with_state(
         built,
@@ -801,7 +809,7 @@ def test_the_regain_is_bound_to_the_feature_that_types_it() -> None:
     record = _resolve(resting, _short_finish())
     authorities = json.loads(record.modifiers_json)["authorities"]
     assert {f"source:{rage.RAGE}", "source:classes.barbarian"} <= set(authorities)
-    touched = dataclasses.replace(c19_index(), overridden=frozenset({rage.RAGE}))
+    touched = dataclasses.replace(selected_index(), overridden=frozenset({rage.RAGE}))
     resting = _start(_barb(expended=1, index=touched))
     assert f"an override changed {rage.RAGE}" in _refused(
         RefusalKind.INCOMPATIBLE_CERTIFICATION, resting, _short_finish()
@@ -938,7 +946,7 @@ def test_resourceful_fails_safe_on_its_authority_and_state() -> None:
     assert f"source:{HUMAN}" in provenance["authorities"]
     assert _applied(after, record).stored.state == after.stored.state
     # An override on the Human record is not the certified authority.
-    touched = dataclasses.replace(c19_index(), overridden=frozenset({HUMAN}))
+    touched = dataclasses.replace(selected_index(), overridden=frozenset({HUMAN}))
     overridden = _start(_species(_barb(index=touched), HUMAN), "long")
     assert f"an override changed {HUMAN}" in _refused(
         RefusalKind.INCOMPATIBLE_CERTIFICATION, overridden, _long_finish()
@@ -1004,7 +1012,7 @@ def test_the_limit_is_a_governing_component_of_rest(held: bool | None) -> None:
             "an override changed a governing component",
         ),
         (
-            _absent(c19_index(), LIMIT),
+            _absent(selected_index(), LIMIT),
             RefusalKind.MISSING_AUTHORITY,
             f"governing component {LIMIT[0]}/{LIMIT[1]} is absent",
         ),

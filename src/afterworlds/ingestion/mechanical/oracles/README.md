@@ -13,7 +13,26 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c19.json`** (SHA-256 `bac6df17…10e7`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c20.json`** (SHA-256 `a2977e16…b389`)
+— the CRD Issue 15d C20 successor for the same official-order release at
+representation schema 32 (`0019fd65…ec25`, registered lift
+`5d-lift-schema-31-to-32`), oracle identity `67a18826…e860`, projection
+`70905440-dfe9-593e-a927-e3cef67b3df0`. On 12 December 2026 Codex approved C20
+for recording (the native packet at `a7db4c33`) under the Owner's standing
+delegation to approve recordings of verified SRD data; the Owner did not
+approve it personally. `review-15d-m1/recording-c20/record_successor.py`
+recorded it natively on the C19 successor: the `combat-damage-breaking` and
+`classes` batches were excised and their exact approved C20 proposals accepted
+in their place, adding six facts on four components (Relentless Rage's
+zero-Hit-Point save option, Persistent Rage's duration and early-end
+replacements and its Rage-use restoration, Feral Instinct's Initiative
+Advantage, and the Hit Point maximum ceiling on receiving healing). Only those
+batches' reviewer, time and rule differ from the reviewed preview
+(`4789da01…`, a simulation, preserved); the other twenty-two batches' rows
+equal C19's. Record: `review-15d-m1/recording-c20/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c19.json`** (SHA-256
+`bac6df17…10e7`). What follows describes it as it was accepted
 — the CRD Issue 15d C19 successor for the same official-order release at
 representation schema 31 (`a7a29f4e…234c`, registered lift
 `5d-lift-schema-30-to-31`), oracle identity `245a05a4…0007`, projection

@@ -27,6 +27,7 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
     certify_template,
 )
+from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.models import AdjudicationPassResult
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
@@ -109,6 +110,8 @@ def test_a_fall_names_the_movers_rage_and_a_calm_fall_names_none() -> None:
             ("character", str(mover.sheet_id)),
             mover,
             gm_cheating=False,
+            player_rolls=False,
+            backend=SystemRandomDiceService(7),
         )
         assert isinstance(merged, AdjudicationPassResult)
         provenance: dict[str, Any] = json.loads(merged.proposals[-1].modifiers_json)

@@ -26,7 +26,7 @@ from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from tests.pipeline.rpg.test_creature_attacks import _bite
-from tests.pipeline.rpg.test_rage import _rages, c19_index
+from tests.pipeline.rpg.test_rage import _rages, selected_index
 from tests.pipeline.rpg.test_rage_combat import (
     CLUB,
     SCALE,
@@ -52,7 +52,7 @@ ELF = "character_origins.elf"
 
 
 def _marked(*keys: str) -> AuthorityIndex:
-    return dataclasses.replace(c19_index(), overridden=frozenset(keys))
+    return dataclasses.replace(selected_index(), overridden=frozenset(keys))
 
 
 def _bitten(target: Any, dice: _Dice) -> dict[str, Any]:

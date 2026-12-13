@@ -3591,6 +3591,20 @@ class FactFamily(StrEnum):
     HEROIC_INSPIRATION_GAIN = "heroic_inspiration_gain"
     HEROIC_INSPIRATION_LIMIT = "heroic_inspiration_limit"
     UNARMORED_ARMOR_CLASS = "unarmored_armor_class"
+    #: Schema 32, CRD Issue 15d C20. Relentless Rage: a save the subject may
+    #: make on dropping to 0 Hit Points while an effect is active.
+    ZERO_HIT_POINT_SAVE_OPTION = "zero_hit_point_save_option"
+    #: Schema 32, CRD Issue 15d C20. Persistent Rage: an event on which a
+    #: feature's expended uses may be regained.
+    FEATURE_USE_RESTORATION = "feature_use_restoration"
+    #: Schema 32, CRD Issue 15d C20. Persistent Rage: another feature's effect
+    #: lasts a span instead of to a turn edge.
+    EFFECT_DURATION_REPLACEMENT = "effect_duration_replacement"
+    #: Schema 32, CRD Issue 15d C20. Persistent Rage: another feature's effect
+    #: ends early on these events instead of its own.
+    EFFECT_ENDS_EARLY_REPLACEMENT = "effect_ends_early_replacement"
+    #: Schema 32, CRD Issue 15d C20. The most Hit Points a creature can have.
+    HIT_POINT_CEILING = "hit_point_ceiling"
 
 
 # ---------------------------------------------------------------------------
@@ -7863,6 +7877,155 @@ class UnarmoredArmorClassFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ClassLevelMultiple:
+    """Schema 32 (CRD Issue 15d C20): ``times`` the subject's level in the
+    class ``class_record_key``. *"twice your Barbarian level"* is
+    ``times=2`` of ``classes.barbarian``: the class level, not the character
+    level. That the record is a class of this release is relational and
+    checked by the representation validator."""
+
+    class_record_key: str
+    times: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ZeroHitPointSaveOptionFact:
+    """Schema 32 (CRD Issue 15d C20): if the subject drops to 0 Hit Points
+    while the effect of ``while_active`` is active and does not die outright,
+    it may make a ``save`` saving throw against ``dc``; on a success its Hit
+    Points instead change to ``hit_points_on_success``. Each use after the
+    first raises the DC by ``dc_increase_per_later_use``; finishing any rest
+    of ``dc_resets_on_finishing`` resets it to ``dc``. Relentless Rage: *"If
+    you drop to 0 Hit Points while your Rage is active and don't die outright,
+    you can make a DC 10 Constitution saving throw. If you succeed, your Hit
+    Points instead change to a number equal to twice your Barbarian level.
+    Each time you use this feature after the first, the DC increases by 5.
+    When you finish a Short or Long Rest, the DC resets to 10."*
+
+    **An option, not a compulsion** (*"you can"*): the player decides.
+    *"Don't die outright"* defers to the Instant Death rules, which stay
+    their own facts. **What it deliberately does not state.** What counts as
+    a use, whether an interrupted Long Rest's Short Rest benefits finish a
+    Short Rest, and any cap against a reduced Hit Point maximum: the source
+    prints none of them. **Why not** :class:`ZeroHitPointSaveFact`: it is a
+    stat block clause, addressed by entry, with a damage-plus DC and a fixed
+    1 Hit Point. ``dc_resets_on_finishing`` is non-empty and in
+    :class:`RestKind` order.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ZERO_HIT_POINT_SAVE_OPTION
+
+    while_active: ComponentReference
+    save: AbilityScore
+    dc: int
+    dc_increase_per_later_use: int
+    dc_resets_on_finishing: tuple[RestKind, ...]
+    hit_points_on_success: ClassLevelMultiple
+
+
+class UseRestorationEvent(StrEnum):
+    """Schema 32 (CRD Issue 15d C20): an event on which a feature's expended
+    uses may be regained. *"When you roll Initiative"*."""
+
+    ROLLING_INITIATIVE = "rolling_initiative"
+
+
+@dataclass(frozen=True, kw_only=True)
+class FeatureUseRestorationFact:
+    """Schema 32 (CRD Issue 15d C20): on ``on``, the subject may regain all
+    expended uses of the feature whose ``feature_uses`` sits on ``uses_of``;
+    after regaining uses this way it cannot do so again until it finishes
+    ``not_again_until_finishing``. Persistent Rage: *"When you roll
+    Initiative, you can regain all expended uses of Rage. After you regain
+    uses of Rage in this way, you can't do so again until you finish a Long
+    Rest."*
+
+    **Why not** :class:`UseRegain`: its ``on`` is a rest, and rolling
+    Initiative is not one; widening it would change an accepted family.
+    **What it deliberately does not state.** Whether electing it with nothing
+    expended spends the limit, or how it orders against a rest the same roll
+    interrupts. That ``uses_of`` holds a ``feature_uses`` is relational and
+    checked by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FEATURE_USE_RESTORATION
+
+    uses_of: ComponentReference
+    on: UseRestorationEvent
+    not_again_until_finishing: RestKind
+
+
+@dataclass(frozen=True, kw_only=True)
+class EffectDurationReplacementFact:
+    """Schema 32 (CRD Issue 15d C20): for the holder of this feature, the
+    effect whose ``effect_lasts`` sits on ``of`` lasts ``lasts``, with nothing
+    needed to extend it: that component's ``effect_lasts`` and
+    ``effect_extension`` do not apply to it. Persistent Rage: *"your Rage is so
+    fierce that it now lasts for 10 minutes without you needing to do anything
+    to extend it from round to round."*
+
+    **Why not** :class:`EffectLastsFact`: its duration is a turn edge, and
+    this is a span. **Why not** :class:`EffectMaximumDurationFact`: that is a
+    ceiling (*"up to"*); this is how long the effect lasts. The component's
+    own longest duration is not replaced. That ``of`` holds an ``effect_lasts``
+    on another class feature is relational and checked by the representation
+    validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_DURATION_REPLACEMENT
+
+    of: ComponentReference
+    lasts: ElapsedSpan
+
+
+@dataclass(frozen=True, kw_only=True)
+class EffectEndsEarlyReplacementFact:
+    """Schema 32 (CRD Issue 15d C20): for the holder of this feature, the
+    effect whose ``effect_ends_early`` sits on ``of`` ends early when any one of
+    ``when`` happens, instead of on that fact's events. Persistent Rage: *"Your
+    Rage ends early if you have the Unconscious condition (not just the
+    Incapacitated condition) or don Heavy armor."*
+
+    The accepted :class:`EarlyEnd`, in printed order. **Why not** a second
+    :class:`EffectEndsEarlyFact`: on its own component it would sit beside no
+    ``effect_lasts``, and it would say nothing of the one it replaces. That
+    ``of`` holds an ``effect_ends_early`` on another class feature is
+    relational and checked by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_ENDS_EARLY_REPLACEMENT
+
+    of: ComponentReference
+    when: tuple[EarlyEnd, ...]
+
+
+class HitPointCeiling(StrEnum):
+    """Schema 32 (CRD Issue 15d C20): what current Hit Points cannot exceed.
+    *"your Hit Point maximum"*."""
+
+    HIT_POINT_MAXIMUM = "hit_point_maximum"
+
+
+@dataclass(frozen=True, kw_only=True)
+class HitPointCeilingFact:
+    """Schema 32 (CRD Issue 15d C20): a creature's current Hit Points cannot
+    exceed ``at_most``. *"Your Hit Points can't exceed your Hit Point
+    maximum"* (Playing the Game, Receiving Healing).
+
+    **Why not** :class:`HitPointBoundFact`: it states the floor, and giving it a
+    ceiling field would change an accepted family. **What it deliberately does
+    not state.** How the maximum is reduced or restored, or what becomes of Hit
+    Points above it (*"any Hit Points regained in excess of the maximum are
+    lost"* is the healing consequence, read by the runtime). That it sits on a
+    general rule is relational and checked by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HIT_POINT_CEILING
+
+    at_most: HitPointCeiling
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -9092,6 +9255,11 @@ MechanicalFact = (
     | HeroicInspirationGainFact
     | HeroicInspirationLimitFact
     | UnarmoredArmorClassFact
+    | ZeroHitPointSaveOptionFact
+    | FeatureUseRestorationFact
+    | EffectDurationReplacementFact
+    | EffectEndsEarlyReplacementFact
+    | HitPointCeilingFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -13555,6 +13723,9 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     RestAlternativeFact: {"finish_in_hours": 1},
     HeroicInspirationLimitFact: {"at_most": 1},
     UnarmoredArmorClassFact: {"base": 1},
+    # Schema 32 (CRD Issue 15d C20): a printed DC, its step and a multiple.
+    ZeroHitPointSaveOptionFact: {"dc": 1, "dc_increase_per_later_use": 1},
+    ClassLevelMultiple: {"times": 1},
 }
 
 
@@ -14056,6 +14227,26 @@ def _rule_unarmored_armor_class(fact: UnarmoredArmorClassFact) -> list[str]:
     return []
 
 
+def _rule_zero_hit_point_save_option(fact: ZeroHitPointSaveOptionFact) -> list[str]:
+    if not _in_order(fact.dc_resets_on_finishing, list(RestKind)):
+        return ["a save option's DC resets on each rest once, in rest order"]
+    return []
+
+
+def _rule_effect_duration_replacement(
+    fact: EffectDurationReplacementFact,
+) -> list[str]:
+    if fact.lasts.or_until is not None:
+        return ["a replaced duration names no alternative end"]
+    return []
+
+
+def _rule_effect_ends_early_replacement(
+    fact: EffectEndsEarlyReplacementFact,
+) -> list[str]:
+    return _rule_effect_ends_early(EffectEndsEarlyFact(when=fact.when))
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -14094,6 +14285,10 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.REST_INTERRUPTION: _rule_rest_interruption,
     FactFamily.REST_ACTIVITY: _rule_rest_activity,
     FactFamily.UNARMORED_ARMOR_CLASS: _rule_unarmored_armor_class,
+    # Schema 32 (CRD Issue 15d C20), likewise.
+    FactFamily.ZERO_HIT_POINT_SAVE_OPTION: _rule_zero_hit_point_save_option,
+    FactFamily.EFFECT_DURATION_REPLACEMENT: _rule_effect_duration_replacement,
+    FactFamily.EFFECT_ENDS_EARLY_REPLACEMENT: _rule_effect_ends_early_replacement,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -14350,6 +14545,27 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_31_FACT_CLASSES}
+)
+
+#: The five families schema 32 admitted (CRD Issue 15d C20), on the same terms.
+_SCHEMA_32_FACT_CLASSES: tuple[type[Any], ...] = (
+    ZeroHitPointSaveOptionFact,
+    FeatureUseRestorationFact,
+    EffectDurationReplacementFact,
+    EffectEndsEarlyReplacementFact,
+    HitPointCeilingFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_32_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_32_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_32_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -14669,7 +14885,18 @@ assert (
 #: :class:`RestInterrupter`). No field on any accepted family and no
 #: component key, so every accepted fact key and provenance coordinate has the
 #: same canonical form under 30 and 31.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-31"
+#:
+#: Version ``32`` admits five fact families for Relentless and Persistent Rage
+#: (CRD Issue 15d C20): :class:`ZeroHitPointSaveOptionFact`,
+#: :class:`FeatureUseRestorationFact`, :class:`EffectDurationReplacementFact`,
+#: :class:`EffectEndsEarlyReplacementFact` and the Hit Point ceiling a
+#: Relentless Rage success is held under, :class:`HitPointCeilingFact`, with
+#: two vocabularies minted for them (:class:`UseRestorationEvent`,
+#: :class:`HitPointCeiling`) and one value object
+#: (:class:`ClassLevelMultiple`). No field on any accepted family and no
+#: component key, so every accepted fact key and provenance coordinate has the
+#: same canonical form under 31 and 32.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-32"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -15360,6 +15587,16 @@ def _introductions() -> tuple[_Introduction, ...]:
             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_31)
             for member in members
         )
+    # Schema 32 adds five families and the two vocabularies minted with them.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_32)
+        for family in _SCHEMA_32_FAMILIES
+    )
+    for vocabulary, members in _SCHEMA_32_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_32)
+            for member in members
+        )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -15431,6 +15668,7 @@ def _vocabulary_shape(owner: str) -> list[str] | None:
         or _SCHEMA_25_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_29_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_31_VOCABULARY_MEMBERS.get(owner)
+        or _SCHEMA_32_VOCABULARY_MEMBERS.get(owner)
     )
     return None if members is None else sorted(members)
 
@@ -15537,6 +15775,7 @@ def _collect_post_schema_3(
             (_SCHEMA_25_MEMBER_INDEX, SCHEMA_25),
             (_SCHEMA_29_MEMBER_INDEX, SCHEMA_29),
             (_SCHEMA_31_MEMBER_INDEX, SCHEMA_31),
+            (_SCHEMA_32_MEMBER_INDEX, SCHEMA_32),
         ):
             if (
                 type(value).__name__,
@@ -16396,6 +16635,25 @@ _SCHEMA_31_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
     for member in members
 )
 
+SCHEMA_32 = "5d-representation-schema-32"
+
+#: The five families schema 32 admitted, CRD Issue 15d C20.
+_SCHEMA_32_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_32_FACT_CLASSES
+)
+
+#: The two vocabularies minted with them, wholly new.
+_SCHEMA_32_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    cls.__name__: tuple(sorted(m.value for m in cls))
+    for cls in (UseRestorationEvent, HitPointCeiling)
+}
+
+_SCHEMA_32_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_32_VOCABULARY_MEMBERS.items()
+    for member in members
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -16487,6 +16745,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_29_FAMILIES, SCHEMA_29),
     (_SCHEMA_30_FAMILIES, SCHEMA_30),
     (_SCHEMA_31_FAMILIES, SCHEMA_31),
+    (_SCHEMA_32_FAMILIES, SCHEMA_32),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -17053,6 +17312,39 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_29,
             SCHEMA_30,
             SCHEMA_31,
+        }
+    ),
+    SCHEMA_32: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
+            SCHEMA_31,
+            SCHEMA_32,
         }
     ),
 }
@@ -18102,6 +18394,9 @@ _CLOSED_TYPES |= frozenset({CreatureSkillBonus})
 
 #: Schema 31's nested value objects (CRD Issue 15d C19).
 _CLOSED_TYPES |= frozenset({LevelBonus, RestInterrupter})
+
+#: Schema 32's nested value object (CRD Issue 15d C20).
+_CLOSED_TYPES |= frozenset({ClassLevelMultiple})
 
 
 #: Applicability fields whose emptiness is an empty container rather than

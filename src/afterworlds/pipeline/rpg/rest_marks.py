@@ -10,6 +10,8 @@ what; the GameMaster later attests only how long was rested before it
 
 from __future__ import annotations
 
+from typing import Literal
+
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState, RestEvent
 from afterworlds.models.rpg import SheetEffect
 from afterworlds.services.dnd5e_state.turn import TurnSubject
@@ -17,21 +19,31 @@ from afterworlds.services.dnd5e_state.turn import TurnSubject
 __all__ = ["stopped"]
 
 
-def stopped(subject: TurnSubject | None, event: RestEvent) -> tuple[SheetEffect, ...]:
+def stopped(
+    subject: TurnSubject | None,
+    event: RestEvent,
+    *,
+    regain_waits: Literal["ask", "regain_expended_uses"] | None = None,
+) -> tuple[SheetEffect, ...]:
     """The effect recording *event* stopping *subject*'s running rest, or
     nothing: a creature, no rest, a rest not running, or one already stopped
-    (the first executed event stands)."""
+    (the first executed event stands). *regain_waits* also marks Persistent
+    Rage's regain as waiting on the interruption's settlement, and how (the
+    first mark stands)."""
     if subject is None or not isinstance(subject.stored.state, Dnd5eCharacterState):
         return ()
     anchors = subject.stored.state.rest_anchors
     episode = None if anchors is None else anchors.episode
-    if anchors is None or episode is None:
+    if anchors is None or episode is None or episode.status != "running":
         return ()
-    if episode.status != "running" or episode.stopped_by is not None:
+    update: dict[str, object] = {}
+    if episode.stopped_by is None:
+        update["stopped_by"] = event
+    if regain_waits is not None and episode.regain_waits is None:
+        update["regain_waits"] = regain_waits
+    if not update:
         return ()
-    marked = anchors.model_copy(
-        update={"episode": episode.model_copy(update={"stopped_by": event})}
-    )
+    marked = anchors.model_copy(update={"episode": episode.model_copy(update=update)})
     return (
         SheetEffect(
             target="rest_anchors",

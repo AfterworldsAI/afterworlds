@@ -289,6 +289,13 @@ SUPERSEDED_RELEASE_VERSIONS = frozenset(
 #: One at a Time and Barbarian Unarmored Defense, schema 31, lift
 #: ``5d-lift-schema-30-to-31``) ``srd-5-2-1-corpus-8781d4e0-a3b-c19.json``
 #: (recorded 2026-12-12 UTC; see ``review-15d-m1/recording-c19/``).
+#:
+#: ``bac6df17…``: ``srd-5-2-1-corpus-8781d4e0-a3b-c19.json``, superseded by
+#: the Codex-approved (under the Owner's standing delegation) CRD Issue 15d
+#: C20 successor (Relentless Rage, Persistent Rage, Feral Instinct and the
+#: Hit Point maximum ceiling on healing, schema 32, lift
+#: ``5d-lift-schema-31-to-32``) ``srd-5-2-1-corpus-8781d4e0-a3b-c20.json``
+#: (recorded 2026-12-13 UTC; see ``review-15d-m1/recording-c20/``).
 SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
     {
         "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
@@ -306,6 +313,7 @@ SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
         "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",  # noqa: E501  # pragma: allowlist secret
         "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3",  # noqa: E501  # pragma: allowlist secret
         "970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f",  # noqa: E501  # pragma: allowlist secret
+        "bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7",  # noqa: E501  # pragma: allowlist secret
     }
 )
 

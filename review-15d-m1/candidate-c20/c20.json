@@ -1,0 +1,398 @@
+{
+ "anchored_successor_sha256": "bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7",
+ "baseline": {
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c19.json",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-31",
+  "successor": "C19"
+ },
+ "batches": {
+  "classes": [
+   "classes.barbarian.feral_instinct/feral_instinct",
+   "classes.barbarian.persistent_rage/persistent_rage",
+   "classes.barbarian.relentless_rage/relentless_rage"
+  ],
+  "combat-damage-breaking": [
+   "play.damage_and_healing/receiving_healing"
+  ]
+ },
+ "candidate_id": "15d-C20-relentless-and-persistent-rage",
+ "dry_run_base": false,
+ "facts": [
+  {
+   "component_key": "relentless_rage",
+   "fact": {
+    "dc": 10,
+    "dc_increase_per_later_use": 5,
+    "dc_resets_on_finishing": [
+     "short_rest",
+     "long_rest"
+    ],
+    "family": "zero_hit_point_save_option",
+    "hit_points_on_success": {
+     "class_record_key": "classes.barbarian",
+     "times": 2
+    },
+    "save": "constitution",
+    "while_active": {
+     "component_key": "rage",
+     "record_key": "classes.barbarian.rage"
+    }
+   },
+   "more_sources": [
+    {
+     "clause": "Each time you use this feature after the first, the DC increases by 5. When you finish a Short or Long Rest, the DC resets to 10.",
+     "file": "classes.md",
+     "line": 317,
+     "quote": "Each time you use this feature after the first, the DC increases by 5. When you finish a Short or Long Rest, the DC resets to 10."
+    }
+   ],
+   "record_key": "classes.barbarian.relentless_rage",
+   "source": {
+    "clause": "If you drop to 0 Hit Points while your Rage is active and don't die outright, you can make a DC 10 Constitution saving throw. If you succeed, your Hit Points instead change to a number equal to twice your Barbarian level.",
+    "file": "classes.md",
+    "line": 315,
+    "quote": "Your Rage can keep you fighting despite grievous wounds. If you drop to 0 Hit Points while your Rage is active and don't die outright, you can make a DC 10 Constitution saving throw. If you succeed, your Hit Points instead change to a number equal to twice your Barbarian level."
+   }
+  },
+  {
+   "component_key": "persistent_rage",
+   "fact": {
+    "family": "feature_use_restoration",
+    "not_again_until_finishing": "long_rest",
+    "on": "rolling_initiative",
+    "uses_of": {
+     "component_key": "rage",
+     "record_key": "classes.barbarian.rage"
+    }
+   },
+   "record_key": "classes.barbarian.persistent_rage",
+   "source": {
+    "clause": "When you roll Initiative, you can regain all expended uses of Rage. After you regain uses of Rage in this way, you can't do so again until you finish a Long Rest.",
+    "file": "classes.md",
+    "line": 329,
+    "quote": "When you roll Initiative, you can regain all expended uses of Rage. After you regain uses of Rage in this way, you can't do so again until you finish a Long Rest."
+   }
+  },
+  {
+   "component_key": "persistent_rage",
+   "fact": {
+    "family": "effect_duration_replacement",
+    "lasts": {
+     "amount": 10,
+     "or_until": null,
+     "unit": "minute"
+    },
+    "of": {
+     "component_key": "duration",
+     "record_key": "classes.barbarian.rage"
+    }
+   },
+   "record_key": "classes.barbarian.persistent_rage",
+   "source": {
+    "clause": "it now lasts for 10 minutes without you needing to do anything to extend it from round to round.",
+    "file": "classes.md",
+    "line": 331,
+    "quote": "In addition, your Rage is so fierce that it now lasts for 10 minutes without you needing to do anything to extend it from round to round. Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition) or don Heavy armor."
+   }
+  },
+  {
+   "component_key": "persistent_rage",
+   "fact": {
+    "family": "effect_ends_early_replacement",
+    "of": {
+     "component_key": "duration",
+     "record_key": "classes.barbarian.rage"
+    },
+    "when": [
+     {
+      "dons_armor": null,
+      "has_condition": "unconscious"
+     },
+     {
+      "dons_armor": "heavy",
+      "has_condition": null
+     }
+    ]
+   },
+   "record_key": "classes.barbarian.persistent_rage",
+   "source": {
+    "clause": "Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition) or don Heavy armor.",
+    "file": "classes.md",
+    "line": 331,
+    "quote": "In addition, your Rage is so fierce that it now lasts for 10 minutes without you needing to do anything to extend it from round to round. Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition) or don Heavy armor."
+   }
+  },
+  {
+   "component_key": "receiving_healing",
+   "fact": {
+    "at_most": "hit_point_maximum",
+    "family": "hit_point_ceiling"
+   },
+   "record_key": "play.damage_and_healing",
+   "source": {
+    "clause": "Your Hit Points can't exceed your Hit Point maximum",
+    "file": "playing-the-game.md",
+    "line": 1205,
+    "quote": "When you receive healing, add the restored Hit Points to your current Hit Points. Your Hit Points can't exceed your Hit Point maximum, so any Hit Points regained in excess of the maximum are lost. For example, if you receive 8 Hit Points of healing and have 14 Hit Points and a Hit Point maximum of 20, you regain 6 Hit Points, not 8."
+   }
+  },
+  {
+   "component_key": "feral_instinct",
+   "fact": {
+    "family": "advantage",
+    "roll": {
+     "ability": null,
+     "actor": "subject",
+     "context": "initiative"
+    },
+    "state": "advantage"
+   },
+   "record_key": "classes.barbarian.feral_instinct",
+   "source": {
+    "clause": "Your instincts are so honed that you have Advantage on Initiative rolls.",
+    "file": "classes.md",
+    "line": 300,
+    "quote": "Your instincts are so honed that you have Advantage on Initiative rolls."
+   }
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "relentless_rage",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.relentless_rage",
+   "to": "mixed"
+  },
+  {
+   "component_key": "persistent_rage",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.persistent_rage",
+   "to": "mixed"
+  },
+  {
+   "component_key": "receiving_healing",
+   "from": "prose_bound",
+   "record_key": "play.damage_and_healing",
+   "to": "mixed"
+  },
+  {
+   "component_key": "feral_instinct",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.feral_instinct",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "why": "Flavor; no mechanical consequence"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1027,
+    1277
+   ],
+   "why": "The two glossary headings, 'Long Rest' and 'Short Rest'. Each record is already keyed by them"
+  },
+  {
+   "clause": "such as reading, talking, eating, or standing watch",
+   "file": "rules-glossary.md",
+   "lines": [
+    1029
+   ],
+   "why": "The examples of light activity. The typed bound is the level (light_activity); the examples illustrate it and add no field. :1279 names the same four, which is how its 'nothing more strenuous than' reads as light_activity (readings_to_check.activity_is_not_interruption)"
+  },
+  {
+   "clause": "_See also_ \"Short Rest.\"",
+   "file": "rules-glossary.md",
+   "lines": [
+    1050
+   ],
+   "why": "A cross-reference; the benefits it points at are typed as benefits_of: short_rest"
+  },
+  {
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "file": "character-origins.md",
+   "lines": [
+    233
+   ],
+   "why": "Left on character_origins.elf/trance beside the typed alternative. The first sentence says the Elf needs no sleep; the trance's own Long Rest is typed as rest_alternative, so the glossary's 6-hour sleep bound is not what an Elf finishing a Long Rest in trance must meet. Immunity to magical sleep is a condition rule of another kind, not a rest fact, and is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    258
+   ],
+   "why": "The heading 'Level 1: Unarmored Defense'. The record classes.barbarian.unarmored_defense is already keyed by it, and its level is the class progression's (classes.md :74, 'Rage, Unarmored Defense, Weapon Mastery' at level 1), unchanged"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    298
+   ],
+   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.feral_instinct, level 7}"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    313,
+    327
+   ],
+   "why": "The two feature headings, 'Level 11: Relentless Rage' and 'Level 15: Persistent Rage'. Feature gain at Barbarian 11 and 15 is already typed by the class's progression rows (Barbarian Features table, :154 and :186)"
+  },
+  {
+   "clause": "Your Rage can keep you fighting despite grievous wounds.",
+   "file": "classes.md",
+   "lines": [
+    315
+   ],
+   "why": "Introductory sentence; states no rule"
+  },
+  {
+   "clause": "When you receive healing, add the restored Hit Points to your current Hit Points.",
+   "file": "playing-the-game.md",
+   "lines": [
+    1205
+   ],
+   "why": "The rest of the Healing paragraph beside the typed cap: adding restored Hit Points to current Hit Points, 'so any Hit Points regained in excess of the maximum are lost', and the worked example (8 Hit Points of healing at 14 of 20 restores 6). C20 types only the cap 'Your Hit Points can't exceed your Hit Point maximum'; healing arithmetic is not typed here"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17, C18 and C19 fact",
+   "why": "carried from recorded C19 unchanged. C20 adds facts to four prose_bound components and changes only their handling; the Rage facts it refers to (rage/rage feature_uses, rage/duration effect_lasts and effect_ends_early) are referenced, not edited"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    323
+   ],
+   "what": "Orc Relentless Endurance",
+   "why": "A different trait with a similar shape (drop to 1 Hit Point instead, once per Long Rest). Not in scope; zero_hit_point_save_option is a saving-throw option tied to an active effect and is not claimed to fit it"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    6394
+   ],
+   "what": "Ranger Relentless Hunter",
+   "why": "Shares a word only; unrelated"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    891
+   ],
+   "what": "The glossary's Hit Points bounds ('You can't have more Hit Points than your Hit Point maximum, and you can't have less than 0')",
+   "why": "Its batch's accepted proposal is not on disk (no on-disk proposal matches the accepted identity), and the native preview excises every touched batch against its accepted proposal. The ceiling is typed from playing-the-game.md:1205 instead; see readings_to_check.hit_point_ceiling_placement"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    1142
+   ],
+   "what": "'Your current Hit Points can be any number from that maximum down to 0'",
+   "why": "Accepted on play.damage_and_healing/hit_points as hit_point_bound {minimum_current 0}, unchanged. See readings_to_check.hit_point_ceiling_placement"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    1211,
+    1213,
+    1215,
+    1217,
+    1219
+   ],
+   "what": "Instant Death and Massive Damage ('don't die outright')",
+   "why": "Accepted and unchanged on their own play.damage_and_healing components (massive_damage, hit_point_maximum_of_0). Relentless Rage's 'and don't die outright' refers to them; see readings_to_check.dont_die_outright"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",
+  "review-15d-m1/candidate-c19/c19.json": "14e61d2e5217bc901dbcb812624e352f84dd6a35c2f50b510adf987c9170dc7d",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c19.json": "bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7"
+ },
+ "readings_to_check": {
+  "a_use_is_the_save": "classes.md:317 'Each time you use this feature after the first, the DC increases by 5.' Read: a use is making the saving throw, whether it succeeds or fails. DC 10, then 15, 20, ... until a Short or Long Rest finishes. dc_increase_per_later_use 5 states the step; the count of uses is play state",
+  "class_level_times_two": "'twice your Barbarian level' is the Barbarian class level, not character level: ClassLevelMultiple {class_record_key classes.barbarian, times 2}, held under hit_point_ceiling",
+  "dc_reset_on_short_rest_benefits": "classes.md:317 'When you finish a Short or Long Rest, the DC resets to 10.' dc_resets_on_finishing [short_rest, long_rest]. A Long Rest interrupted after at least 1 hour grants 'the benefits of a Short Rest' (rules-glossary.md:1050). Read: that credit resets the DC like a finished Short Rest; the runtime applies it through its rest-episode handling (issue-15d-srd-playability.md), not through a schema field",
+  "dont_die_outright": "classes.md:315 'If you drop to 0 Hit Points while your Rage is active and don't die outright'. The fact has no field for it: 'die outright' names the accepted Instant Death rules (Massive Damage, Hit Point Maximum of 0) on their own components. Read: those are checked first, and the save is offered only to a creature still alive at 0 Hit Points",
+  "feral_instinct_initiative_advantage": "classes.md:300 'Your instincts are so honed that you have Advantage on Initiative rolls.' Typed with the accepted advantage family, byte-identical to the payload recorded on glossary.invisible/surprise (the Invisible condition's Initiative benefit), and the same shape as the recorded Surprise and Incapacitated Initiative Disadvantage: roll {ability null, actor subject, context initiative}, state advantage. ability is null as in that recorded fact (the context names the roll). The sentence states no condition, so the advantage is unconditional for a Barbarian of level 7 or higher; combining it with other Advantage or Disadvantage follows the accepted rules. No new family, vocabulary or schema change",
+  "hit_point_ceiling_placement": "Relentless Rage sets Hit Points to twice the Barbarian level, which can exceed a low Hit Point maximum. The cap is typed as hit_point_ceiling {at_most hit_point_maximum} on play.damage_and_healing/receiving_healing from playing-the-game.md:1205 'Your Hit Points can't exceed your Hit Point maximum'. That sentence sits in the Healing paragraph; reading it as a general cap that also holds a set value (not just healing) is a reading. Two other lines state the same cap: rules-glossary.md:891 (batch not rebuildable, see not_in_this_candidate) and playing-the-game.md:1142 'from that maximum down to 0', the very sentence the recorded floor hit_point_bound {minimum_current 0} was typed from on play.damage_and_healing/hit_points. Placing the ceiling beside the floor would be an equally sound choice; hit_point_bound was not reshaped because recorded releases hold it",
+  "instead_change": "classes.md:315 'If you succeed, your Hit Points instead change to a number equal to twice your Barbarian level.' Read: on success the creature is not reduced to 0 and so does not gain Unconscious; the Rage continues. On failure, or if the option is declined, the creature is at 0 Hit Points, gains Unconscious, and the Rage ends (C17's effect_ends_early: unconscious)",
+  "persistent_replaces_duration": "classes.md:331 'it now lasts for 10 minutes without you needing to do anything to extend it from round to round. Your Rage ends early if you have the Unconscious condition (not just the Incapacitated condition) or don Heavy armor.' effect_duration_replacement and effect_ends_early_replacement replace, for a Barbarian holding this feature, rage/duration's effect_lasts and effect_ends_early. rage/duration's effect_extension and effect_maximum_duration (10 minutes) stay recorded and unchanged: the extension is no longer needed, and the maximum coincides with the new duration. Whether a Persistent Rage may still be extended is moot inside 10 minutes; no fact is removed",
+  "regain_only_if_expended": "classes.md:329 'When you roll Initiative, you can regain all expended uses of Rage. After you regain uses of Rage in this way, you can't do so again until you finish a Long Rest.' Read: the regain is optional; with no expended use there is nothing to regain, it is not offered, and the once-per-Long-Rest limit is not spent",
+  "vocabulary_collision": "HitPointCeiling.HIT_POINT_MAXIMUM and the accepted DeathThreshold share the value 'hit_point_maximum'. They are closed vocabularies used by different families (massive_damage and damage_at_zero_hit_points thresholds; this ceiling) and are listed as context-distinguished in the schema identity test"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: 'use the SRD first, if still unclear prefer the player-favorable outcome wherever no player would prefer worse. Escalate only meaningful unresolved tradeoffs.' Ingestion types only what the SRD states; the rulings below govern runtime play and add no fact or field",
+  "initiative_regain_vs_rest_interruption": "Determined by Codex under the Owner's 15d direction, as relayed in the governing instruction (the instruction's wording, not the Owner's own): 'Codex determines automatic earned interruption credit first, then optional Persistent regain for remaining spent uses, no expenditure when full. Preserve fresh-hour and 10-minute rules.' The question: rolling Initiative both stops a Long or Short Rest (rules-glossary.md:1045, :1289; a Long Rest of at least 1 hour grants Short Rest benefits, :1050, which give back one Rage use) and offers Persistent Rage's regain (classes.md:329), and Simultaneous Effects (rules-glossary.md:1297) covers only things 'at the same time on a turn'. Ordering is runtime-owned; the facts state both rules and no ordering field is typed. Consistent with readings_to_check.regain_only_if_expended",
+  "relentless_save_timing_after_hidden_damage": "Owner's choice A, as relayed in the governing instruction: 'after hidden damage would drop a raging Barbarian to zero without outright death, ask immediately about the optional Relentless save. Reveal only the character consequence and own choice, never hidden source, attack, roll, DC of hidden attack, damage breakdown or modifier.' Timing and visibility are runtime-owned; zero_hit_point_save_option has no timing or visibility field, and the ruling adds none"
+ },
+ "schema_delta": {
+  "new_families": [
+   "effect_duration_replacement",
+   "effect_ends_early_replacement",
+   "feature_use_restoration",
+   "hit_point_ceiling",
+   "zero_hit_point_save_option"
+  ],
+  "new_value_objects": [
+   "ClassLevelMultiple"
+  ],
+  "new_vocabulary": {
+   "HitPointCeiling": [
+    "hit_point_maximum"
+   ],
+   "UseRestorationEvent": [
+    "rolling_initiative"
+   ]
+  },
+  "reused_families": [
+   "advantage"
+  ],
+  "reused_vocabulary": [
+   "AbilityScore",
+   "AdvantageState",
+   "EarlyEnd",
+   "ElapsedSpan",
+   "RestKind",
+   "RollActor",
+   "RollContext"
+  ],
+  "to": "5d-representation-schema-32"
+ },
+ "status": "RAW CANDIDATE: not accepted, recorded or published",
+ "supersedes_c19_not_in_this_candidate": [
+  {
+   "file": "classes.md",
+   "lines": [
+    331
+   ],
+   "what": "Persistent Rage (Barbarian 15)",
+   "why": "Unchanged from C18: untyped, above the delivered advancement"
+  }
+ ]
+}
