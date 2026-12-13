@@ -422,8 +422,16 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C19 successor (schema 31), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C18
+#: Issue 15d C20 successor (schema 32), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C19
+#: (projection ``4b8a3123-…``): C20 adds six facts on four components
+#: (Relentless Rage's save option, Persistent Rage's three replacements,
+#: Feral Instinct's Initiative Advantage and the Hit Point ceiling on
+#: ``play.damage_and_healing/receiving_healing``), in no shared governing set
+#: on the recording head (the Barbarian features are certified per subject by
+#: :func:`certify_template`; ``rage.py`` reads them), so no governing set or
+#: fingerprint moved and the manifest and adapter versions stay
+#: (``review-15d-m1/recording-c20/recert/``). C19 was itself recertified from C18
 #: (projection ``9fd11116-…``): C19 adds seventeen facts on fourteen
 #: components (Rage's three benefits, the rest rules, Trance, Resourceful,
 #: Only One at a Time and Barbarian Unarmored Defense). The rest components
@@ -483,7 +491,7 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("4b8a3123-4f46-55f8-9692-fa6e31a940ae"),
+    UUID("70905440-dfe9-593e-a927-e3cef67b3df0"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:

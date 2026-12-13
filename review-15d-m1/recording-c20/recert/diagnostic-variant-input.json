@@ -1,0 +1,98 @@
+{
+ "facts": [
+  {
+   "component_key": "relentless_rage",
+   "payloads": [
+    {
+     "dc": 10,
+     "dc_increase_per_later_use": 5,
+     "dc_resets_on_finishing": [
+      "short_rest",
+      "long_rest"
+     ],
+     "family": "zero_hit_point_save_option",
+     "hit_points_on_success": {
+      "class_record_key": "classes.barbarian",
+      "times": 2
+     },
+     "save": "constitution",
+     "while_active": {
+      "component_key": "rage",
+      "record_key": "classes.barbarian.rage"
+     }
+    }
+   ],
+   "record_key": "classes.barbarian.relentless_rage"
+  },
+  {
+   "component_key": "persistent_rage",
+   "payloads": [
+    {
+     "family": "feature_use_restoration",
+     "not_again_until_finishing": "long_rest",
+     "on": "rolling_initiative",
+     "uses_of": {
+      "component_key": "rage",
+      "record_key": "classes.barbarian.rage"
+     }
+    },
+    {
+     "family": "effect_duration_replacement",
+     "lasts": {
+      "amount": 10,
+      "or_until": null,
+      "unit": "minute"
+     },
+     "of": {
+      "component_key": "duration",
+      "record_key": "classes.barbarian.rage"
+     }
+    },
+    {
+     "family": "effect_ends_early_replacement",
+     "of": {
+      "component_key": "duration",
+      "record_key": "classes.barbarian.rage"
+     },
+     "when": [
+      {
+       "dons_armor": null,
+       "has_condition": "unconscious"
+      },
+      {
+       "dons_armor": "heavy",
+       "has_condition": null
+      }
+     ]
+    }
+   ],
+   "record_key": "classes.barbarian.persistent_rage"
+  },
+  {
+   "component_key": "receiving_healing",
+   "payloads": [
+    {
+     "at_most": "hit_point_maximum",
+     "family": "hit_point_ceiling"
+    }
+   ],
+   "record_key": "play.damage_and_healing"
+  },
+  {
+   "component_key": "feral_instinct",
+   "payloads": [
+    {
+     "family": "advantage",
+     "roll": {
+      "ability": null,
+      "actor": "subject",
+      "context": "initiative"
+     },
+     "state": "advantage"
+    }
+   ],
+   "record_key": "classes.barbarian.feral_instinct"
+  }
+ ],
+ "source": "tests/pipeline/rpg/test_relentless_persistent_rage.py C20_FACTS at 6af2a32e: the payloads the retired in-memory c20_fixture added to recorded C19 (each component's facts, then these)"
+}

@@ -60,6 +60,8 @@ C17_SHA256 = "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3" 
 C18_SHA256 = "970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f"  # noqa: E501  # pragma: allowlist secret
 #: The recorded CRD Issue 15d C19 successor (2026-12-12 UTC).
 C19_SHA256 = "bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7"  # noqa: E501  # pragma: allowlist secret
+#: The recorded CRD Issue 15d C20 successor (2026-12-13 UTC).
+C20_SHA256 = "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389"  # noqa: E501  # pragma: allowlist secret
 
 
 def _accepted(tmp_path: Path, name: str, reviewer: str) -> Path:
@@ -109,11 +111,11 @@ def test_superseding_the_only_claimant_resolves_nothing(
     assert _resolve_committed_inputs(PACKAGE_UUID, RELEASE_VERSION, tmp_path) is None
 
 
-def test_only_the_predecessor_g1_c5_and_c7_to_c18_are_superseded_by_digest() -> None:
+def test_only_the_predecessor_g1_c5_and_c7_to_c19_are_superseded_by_digest() -> None:
     """The original artifact, its CRD Issue 2b G1 successor, the CRD Issue 15c
     native C5, C7 and C8 successors, the CRD Issue 15b C9 successor, the #211
-    C10 successor and the CRD Issue 15d M1 C11, C12, C13, C14, C15, C16, C17
-    and C18 successors, each kept byte for byte; the CRD Issue 15d C19
+    C10 successor and the CRD Issue 15d M1 C11, C12, C13, C14, C15, C16, C17,
+    C18 and C19 successors, each kept byte for byte; the CRD Issue 15d C20
     successor is the one claimant."""
     directory = oracle.COMMITTED_ORACLE_DIR
     prior = directory / "srd-5-2-1-corpus-8781d4e0-a3b.json"
@@ -131,6 +133,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c18_are_superseded_by_digest() -> 
     c16 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c16.json"
     c17 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c17.json"
     c18 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c18.json"
+    c19 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c19.json"
     assert {
         _digest(prior),
         _digest(g1),
@@ -147,6 +150,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c18_are_superseded_by_digest() -> 
         _digest(c16),
         _digest(c17),
         _digest(c18),
+        _digest(c19),
     } == oracle.SUPERSEDED_ORACLE_SHA256
     assert _digest(g1) == (
         "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258"  # noqa: E501  # pragma: allowlist secret
@@ -174,7 +178,8 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c18_are_superseded_by_digest() -> 
     assert _digest(c16) == C16_SHA256
     assert _digest(c17) == C17_SHA256
     assert _digest(c18) == C18_SHA256
-    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c19.json") == C19_SHA256
+    assert _digest(c19) == C19_SHA256
+    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c20.json") == C20_SHA256
 
 
 #: The eleven proposals the Owner accepted with the exact native C5 packet
@@ -378,8 +383,45 @@ _C19_CANDIDATE = (
 )
 
 
-def test_the_committed_release_resolves_to_the_recorded_c19_successor() -> None:
-    """The C19 successor: C5's eleven accepted proposals, two replaced by C7's,
+#: The two proposals Codex approved, under the Owner's standing delegation,
+#: with the native C20 packet (``review-15d-m1/recording-c20/
+#: codex-approval-2026-12-12.md``).
+_ACCEPTED_C20_PROPOSALS = {
+    "combat-damage-breaking": (
+        "132778a77a6b23d8f3af695bb8fa8fb59606f994602bdf544f39e77300102ae7"  # noqa: E501  # pragma: allowlist secret
+    ),
+    "classes": "423de9a4eea0bd1d1584ee84b2c8ed458cf39680fdf8e31f6a14251bc78263ee",  # noqa: E501  # pragma: allowlist secret
+}
+#: The reviewed raw candidate C20 (revision 2), whose six facts the
+#: recording typed.
+_C20_CANDIDATE = (
+    Path(__file__).resolve().parents[3] / "review-15d-m1/candidate-c20/c20.json"
+)
+
+
+def _candidate_facts_recorded(
+    inputs: oracle.AcceptedInputs, candidate: Path
+) -> tuple[dict[tuple[str, str], list[str]], dict[tuple[str, str], list[str]]]:
+    """Per component, the candidate's facts as recorded, and as reviewed."""
+    raw = json.loads(candidate.read_text("utf-8"))
+    by_component: dict[tuple[str, str], list[str]] = {}
+    for f in raw["facts"]:
+        key = (f["record_key"], f["component_key"])
+        by_component.setdefault(key, []).append(json.dumps(f["fact"], sort_keys=True))
+    recorded = {
+        (c.record_key, c.semantic_key): sorted(
+            p
+            for p in (json.dumps(fact_payload(f), sort_keys=True) for f in c.facts)
+            if p in by_component[(c.record_key, c.semantic_key)]
+        )
+        for c in inputs.oracle.representation.components
+        if (c.record_key, c.semantic_key) in by_component
+    }
+    return recorded, {k: sorted(v) for k, v in by_component.items()}
+
+
+def test_the_committed_release_resolves_to_the_recorded_c20_successor() -> None:
+    """The C20 successor: C5's eleven accepted proposals, two replaced by C7's,
     five (one of them C7's) by C8's, four of C8's by C9's, those four by
     C10's, those four and the 15c classes proposal by C11's, C11's
     ``monsters`` by C12's, Foundations, C8's ``character-origins-feats``
@@ -388,8 +430,9 @@ def test_the_committed_release_resolves_to_the_recorded_c19_successor() -> None:
     ``spell-descriptions``, ``magic-items`` and ``animals`` and C12's
     ``monsters`` by C16's, C15's ``classes`` by C17's, C17's ``classes``
     by C18's, and the 15c ``checks-actions-rests``, C13's
-    ``character-origins-feats`` and C18's ``classes`` by C19's, at the
-    approved oracle identity and schema 31 (C19 records the 30 -> 31 lift)."""
+    ``character-origins-feats`` and C18's ``classes`` by C19's, and the 15c
+    ``combat-damage-breaking`` and C19's ``classes`` by C20's, at the approved
+    oracle identity and schema 32 (C20 records the 31 -> 32 lift)."""
     inputs = oracle.committed_inputs_for(
         "1299484e-c72d-509b-bd8d-d0169ee1f8d2", "5.2.1-corpus.8781d4e0-a3b"
     )
@@ -410,46 +453,41 @@ def test_the_committed_release_resolves_to_the_recorded_c19_successor() -> None:
         **_ACCEPTED_C17_PROPOSALS,
         **_ACCEPTED_C18_PROPOSALS,
         **_ACCEPTED_C19_PROPOSALS,
+        **_ACCEPTED_C20_PROPOSALS,
     }
     assert {k: identities[k] for k in expected} == expected
     assert oracle.oracle_identity(inputs.oracle) == (
-        "245a05a432918905a19c3e7a9a646c0591ba8679cefba83390d2f3e9425a0007"  # noqa: E501  # pragma: allowlist secret
+        "67a188267fa6f107ef6d6981760c63301c5b572a878124ba931b9fcca9ede860"  # noqa: E501  # pragma: allowlist secret
     )
-    assert inputs.oracle.schema_version == "5d-representation-schema-31"
+    assert inputs.oracle.schema_version == "5d-representation-schema-32"
     assert [lf.lift_id for lf in inputs.lifts][-3:] == [
-        "5d-lift-schema-28-to-29",
         "5d-lift-schema-29-to-30",
         "5d-lift-schema-30-to-31",
+        "5d-lift-schema-31-to-32",
     ]
-    # C19: exactly the reviewed candidate's seventeen facts on their fourteen
-    # components (Rage's benefits, the rest rules, Trance, Resourceful, Only
-    # One at a Time, Barbarian Unarmored Defense); the schema-31 families hold
-    # nothing else.
-    c19 = json.loads(_C19_CANDIDATE.read_text("utf-8"))
-    by_component: dict[tuple[str, str], list[str]] = {}
-    for f in c19["facts"]:
-        key = (f["record_key"], f["component_key"])
-        by_component.setdefault(key, []).append(json.dumps(f["fact"], sort_keys=True))
-    recorded = {
-        (c.record_key, c.semantic_key): sorted(
-            p
-            for p in (json.dumps(fact_payload(f), sort_keys=True) for f in c.facts)
-            if p in by_component[(c.record_key, c.semantic_key)]
+    # C20 then C19 (carried unchanged): exactly each reviewed candidate's
+    # facts on its components; each schema's new families hold nothing else.
+    # C20's six: Relentless Rage's save option, Persistent Rage's three
+    # replacements, Feral Instinct's Initiative Advantage and the Hit Point
+    # ceiling on receiving healing. C19's seventeen: Rage's benefits, the rest
+    # rules, Trance, Resourceful, Only One at a Time, Barbarian Unarmored
+    # Defense.
+    for candidate, count in ((_C20_CANDIDATE, 6), (_C19_CANDIDATE, 17)):
+        recorded, reviewed = _candidate_facts_recorded(inputs, candidate)
+        assert recorded == reviewed
+        assert sum(map(len, recorded.values())) == count
+        raw = json.loads(candidate.read_text("utf-8"))
+        new_families = set(raw["schema_delta"]["new_families"])
+        assert Counter(
+            type(f).FAMILY.value
+            for c in inputs.oracle.representation.components
+            for f in (*c.facts, *(f for o in c.options for f in o.facts))
+            if type(f).FAMILY.value in new_families
+        ) == Counter(
+            f["fact"]["family"]
+            for f in raw["facts"]
+            if f["fact"]["family"] in new_families
         )
-        for c in inputs.oracle.representation.components
-        if (c.record_key, c.semantic_key) in by_component
-    }
-    assert recorded == {k: sorted(v) for k, v in by_component.items()}
-    assert sum(map(len, recorded.values())) == 17
-    new_families = set(c19["schema_delta"]["new_families"])
-    assert Counter(
-        type(f).FAMILY.value
-        for c in inputs.oracle.representation.components
-        for f in (*c.facts, *(f for o in c.options for f in o.facts))
-        if type(f).FAMILY.value in new_families
-    ) == Counter(
-        f["fact"]["family"] for f in c19["facts"] if f["fact"]["family"] in new_families
-    )
     # C18, carried unchanged: exactly the reviewed candidate's one fact,
     # Rage's entry refused while wearing Heavy armor, on rage/rage; the only
     # one of its family.

@@ -20,11 +20,13 @@ selected C20:
 * the executable operations whose governing procedure reads a changed
   component: these read typed authority on C20 where C19 had prose only;
 * the in-memory ``c20_fixture`` the runtime cases used before recording
-  (``tests/pipeline/rpg/test_relentless_persistent_rage.py``, C19 with the
-  candidate's payloads injected) holds exactly the recorded facts on its
-  components, so those runs exercised what was recorded. Computed after
-  selection it must still be built on recorded C19, not on the selected
-  release, or it injects C20's facts twice and refuses here.
+  (recorded C19 with the candidate's payloads added) holds exactly the
+  recorded facts on its components, so those runs exercised what was
+  recorded. The fixture was retired once C20 was selected (``6af2a32e``);
+  its payloads (``C20_FACTS`` there) are kept verbatim in
+  ``diagnostic-variant-input.json`` and the variant is rebuilt here from
+  recorded C19 by path, so the check reproduces on a fresh checkout. The
+  first run (on the live fixture, 2026-12-13) wrote the same evidence.
 
 Read-only apart from its evidence file, written before the checks. Run from
 the repository root:
@@ -46,6 +48,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 OUT = HERE / "behaviour-matrix.json"
 CANDIDATE = REPO / "review-15d-m1/candidate-c20/c20.json"
+VARIANT_INPUT = HERE / "diagnostic-variant-input.json"
 FOLLOWUP = HERE.parent / "recorded-followup.json"
 C19_NAME = "srd-5-2-1-corpus-8781d4e0-a3b-c19.json"
 C19_PROJECTION = "4b8a3123-4f46-55f8-9692-fa6e31a940ae"
@@ -130,13 +133,15 @@ def main() -> None:
         COMMITTED_ORACLE_DIR,
         load_accepted_inputs,
     )
-    from afterworlds.ingestion.mechanical.representation import fact_payload
+    from afterworlds.ingestion.mechanical.representation import (
+        fact_from_payload,
+        fact_payload,
+    )
     from afterworlds.pipeline.rpg.capability import (
         MANIFEST,
         CapabilityStatus,
         _governing,
     )
-    from tests.pipeline.rpg import test_relentless_persistent_rage as diagnostic
     from tests.services.dnd5e_state.builders import index_for, real_index
 
     candidate = json.loads(CANDIDATE.read_bytes())
@@ -169,7 +174,17 @@ def main() -> None:
     facts = {k: by_component(i) for k, i in sides.items()}
     added = diff(facts["c19"], facts["c20"])
     changed = set(added)
-    variant = by_component(diagnostic.c20_fixture.__wrapped__())
+    # The retired fixture: each component's C19 facts, then its payloads,
+    # decoded and re-encoded as the fixture's index held them.
+    variant = dict(facts["c19"])
+    for f in json.loads(VARIANT_INPUT.read_bytes())["facts"]:
+        key = f"{f['record_key']}/{f['component_key']}"
+        variant[key] = sorted(
+            [
+                *facts["c19"][key],
+                *(canon(fact_payload(fact_from_payload(p))) for p in f["payloads"]),
+            ]
+        )
     variant_keys = sorted(
         k for k in variant if variant[k] != facts["c19"].get(k) and k in facts["c20"]
     )
