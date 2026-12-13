@@ -53,6 +53,7 @@ from tests.ingestion.mechanical.test_relentless_persistent_rage_on_published_rel
     _audits,
     _delivered,
     _end_encounter,
+    _play,
     _public,
     _rest,
     _set_up,
@@ -227,8 +228,9 @@ def test_a_hidden_creature_rest_reaches_no_one_but_the_gamemaster(
         _edge_roll("begin_turn", vrock),
         _effect(vrock, SCREECH, sheet),
         _edge_roll("end_turn", vrock),
-        *_turn_of(sheet, "character"),
     )
+    # A delivered Turn begins at most one actor turn: the character's is next.
+    _delivered(s, story, *_turn_of(sheet, "character"))
     baseline = _quiet_turn(s, story, sheet)
     character = _state(s, sheet).state
     since = len(s.provider.calls)
@@ -300,7 +302,9 @@ def test_a_shown_creature_rest_gives_the_writer_its_label_alone(
     story, sheet = _set_up(s, 1)
     _dice(monkeypatch, (1, 20))
     vrock = _fight(s, story, sheet, VROCK, "Skreel")
-    _delivered(s, story, *_turn_of(vrock), *_turn_of(sheet, "character"))
+    # A delivered Turn begins at most one actor turn.
+    _delivered(s, story, *_turn_of(vrock))
+    _delivered(s, story, *_turn_of(sheet, "character"))
     baseline = _quiet_turn(s, story, sheet)
     since = len(s.provider.calls)
     who = {"subject": _ref(vrock)}
@@ -322,6 +326,50 @@ def test_a_shown_creature_rest_gives_the_writer_its_label_alone(
     assert "a creature's short rest begins" in writer  # the code's label
     secrets = (vrock, "skreel", *_REST_INTERNALS)
     assert _leaks(s, story, bodies, since, secrets, baseline) == []
+
+
+#: A creature no story holds: a hidden rest naming it is refused.
+SENTINEL = "5e471e1d-0000-4000-8000-00000000a6c7"
+SUMMARY = "pipeline_error_summary"
+
+
+def test_a_refused_hidden_creature_rest_names_nothing_at_the_api(
+    rpg_spine: Spine,
+) -> None:
+    """#231 AC6, through the turn route: a hidden rest for a creature no
+    story holds is refused, alone or beside the character's own shown rest
+    in either order. The Turn response, the public views and the Turn
+    history say neither the creature nor that a rest was asked: only the
+    refusal's kind, the shown control's. Nothing is written. Shown, the
+    same refusal names the creature for the GameMaster to correct."""
+    s = rpg_spine
+    story, sheet = _set_up(s, 1)
+    stranger = {"subject": _ref(SENTINEL)}
+    hidden = _rest("start", rest="long", visibility="hidden", **stranger)
+    mine = _rest("start", rest="short")
+    character = _state(s, sheet).state
+
+    def refused(*rolls: dict[str, Any]) -> dict[str, Any]:
+        body = _play(s, story, *rolls)
+        assert body["disposition"] == "pipeline_error", body
+        return body
+
+    bodies = [refused(hidden), refused(mine, hidden), refused(hidden, mine)]
+    # Every public route and the hidden Turns' own responses, the Turn
+    # history included, before any shown Turn names the sentinel.
+    assert SENTINEL not in _public(s, story, *bodies)
+    assert _audits(s, story, "rest") == []
+    assert _state(s, sheet).state == character
+
+    shown = str(refused(_rest("start", rest="long", **stranger))[SUMMARY])
+    assert SENTINEL in shown  # the sentinel is reachable: the proof is not vacuous
+    kind = shown.split("]", 1)[0] + "]"
+    assert kind.startswith("adjudication pass failed: [")
+    for body in bodies:
+        told = str(body[SUMMARY])
+        assert told.startswith(kind), told  # the client's error kind is kept
+        for secret in ("rest", "creature", "hidden", "long"):
+            assert secret not in told.lower(), (secret, told)
 
 
 def test_rests_stay_each_subjects_own_through_combat_entry(
