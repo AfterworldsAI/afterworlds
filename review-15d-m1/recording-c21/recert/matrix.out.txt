@@ -1,0 +1,91 @@
+behaviour-matrix.json 8462915d4fd5b4e9d3c6792d3b16c31e0387a359702b64a40b6efc48d6c34864
+{
+ "added": {
+  "classes.barbarian.danger_sense/danger_sense": [
+   "{\"family\": \"advantage\", \"roll\": {\"ability\": \"dexterity\", \"actor\": \"subject\", \"context\": \"saving_throw\"}, \"state\": \"advantage\"}"
+  ],
+  "monsters.oni.oni/traits": [
+   "{\"at\": \"start_of_turn\", \"death_only_if_starts_turn_at_zero_without_regenerating\": false, \"entry\": \"Regeneration\", \"family\": \"creature_regeneration\", \"hit_points\": 10, \"minimum_hit_points\": 1, \"section\": \"trait\", \"subject\": \"self\", \"suppressed_by\": [], \"suppressed_turn\": null, \"turn_of\": \"source\"}"
+  ],
+  "monsters.shield_guardian.shield_guardian/traits": [
+   "{\"at\": \"start_of_turn\", \"death_only_if_starts_turn_at_zero_without_regenerating\": false, \"entry\": \"Regeneration\", \"family\": \"creature_regeneration\", \"hit_points\": 10, \"minimum_hit_points\": 1, \"section\": \"trait\", \"subject\": \"self\", \"suppressed_by\": [], \"suppressed_turn\": null, \"turn_of\": \"source\"}"
+  ],
+  "monsters.troll.troll/traits": [
+   "{\"at\": \"start_of_turn\", \"death_only_if_starts_turn_at_zero_without_regenerating\": true, \"entry\": \"Regeneration\", \"family\": \"creature_regeneration\", \"hit_points\": 15, \"minimum_hit_points\": null, \"section\": \"trait\", \"subject\": \"self\", \"suppressed_by\": [\"acid\", \"fire\"], \"suppressed_turn\": \"next\", \"turn_of\": \"source\"}"
+  ],
+  "monsters.troll.troll_limb/traits": [
+   "{\"at\": \"start_of_turn\", \"death_only_if_starts_turn_at_zero_without_regenerating\": true, \"entry\": \"Regeneration\", \"family\": \"creature_regeneration\", \"hit_points\": 5, \"minimum_hit_points\": null, \"section\": \"trait\", \"subject\": \"self\", \"suppressed_by\": [\"acid\", \"fire\"], \"suppressed_turn\": \"next\", \"turn_of\": \"source\"}"
+  ]
+ },
+ "added_equal_the_reviewed_candidate": true,
+ "applicability_changed": {
+  "classes.barbarian.danger_sense/danger_sense": [
+   "null",
+   "{\"condition\": \"incapacitated\", \"kind\": \"condition_state\", \"negated\": true}"
+  ]
+ },
+ "applicability_equal_the_reviewed_candidate": true,
+ "bindings": {
+  "c20": "70905440-dfe9-593e-a927-e3cef67b3df0",
+  "c21": "cb7617d4-474c-57bb-8582-445d6d544202"
+ },
+ "candidate_new_family_facts": 4,
+ "diagnostic_variant_components": [
+  "classes.barbarian.danger_sense/danger_sense",
+  "monsters.oni.oni/traits",
+  "monsters.shield_guardian.shield_guardian/traits",
+  "monsters.troll.troll/traits",
+  "monsters.troll.troll_limb/traits"
+ ],
+ "diagnostic_variant_equals_recorded": true,
+ "facts_on_the_records": {
+  "c20": 147,
+  "c21": 152
+ },
+ "handling_changed": {
+  "classes.barbarian.danger_sense/danger_sense": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.oni.oni/traits": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.shield_guardian.shield_guardian/traits": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.troll.troll_limb/traits": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "handling_equal_the_reviewed_candidate": true,
+ "new_family_facts_in_the_release": {
+  "c20": 0,
+  "c21": 4
+ },
+ "operations_reading_a_changed_component": [],
+ "readers": {
+  "pipeline/rpg/advancement.py": [
+   "classes.barbarian.danger_sense"
+  ],
+  "pipeline/rpg/damage.py": [
+   "CreatureRegenerationFact"
+  ],
+  "pipeline/rpg/saves.py": [
+   "classes.barbarian.danger_sense"
+  ]
+ },
+ "records": [
+  "classes.barbarian",
+  "classes.barbarian.danger_sense",
+  "glossary.dodge",
+  "monsters.oni.oni",
+  "monsters.shield_guardian.shield_guardian",
+  "monsters.troll.troll",
+  "monsters.troll.troll_limb"
+ ],
+ "removed": {}
+}
+behaviour matrix passed

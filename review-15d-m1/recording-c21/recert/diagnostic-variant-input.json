@@ -1,0 +1,54 @@
+{
+ "components": [
+  {
+   "added_facts": [
+    "{\"family\": \"advantage\", \"roll\": {\"ability\": \"dexterity\", \"actor\": \"subject\", \"context\": \"saving_throw\"}, \"state\": \"advantage\"}"
+   ],
+   "applies_when": "{\"condition\": \"incapacitated\", \"kind\": \"condition_state\", \"negated\": true}",
+   "component_key": "danger_sense",
+   "handling": "mixed",
+   "record_key": "classes.barbarian.danger_sense"
+  },
+  {
+   "added_facts": [
+    "{\"at\": \"start_of_turn\", \"death_only_if_starts_turn_at_zero_without_regenerating\": false, \"entry\": \"Regeneration\", \"family\": \"creature_regeneration\", \"hit_points\": 10, \"minimum_hit_points\": 1, \"section\": \"trait\", \"subject\": \"self\", \"suppressed_by\": [], \"suppressed_turn\": null, \"turn_of\": \"source\"}"
+   ],
+   "component_key": "traits",
+   "record_key": "monsters.oni.oni"
+  },
+  {
+   "added_facts": [
+    "{\"at\": \"start_of_turn\", \"death_only_if_starts_turn_at_zero_without_regenerating\": false, \"entry\": \"Regeneration\", \"family\": \"creature_regeneration\", \"hit_points\": 10, \"minimum_hit_points\": 1, \"section\": \"trait\", \"subject\": \"self\", \"suppressed_by\": [], \"suppressed_turn\": null, \"turn_of\": \"source\"}"
+   ],
+   "component_key": "traits",
+   "record_key": "monsters.shield_guardian.shield_guardian"
+  },
+  {
+   "added_facts": [
+    "{\"at\": \"start_of_turn\", \"death_only_if_starts_turn_at_zero_without_regenerating\": true, \"entry\": \"Regeneration\", \"family\": \"creature_regeneration\", \"hit_points\": 15, \"minimum_hit_points\": null, \"section\": \"trait\", \"subject\": \"self\", \"suppressed_by\": [\"acid\", \"fire\"], \"suppressed_turn\": \"next\", \"turn_of\": \"source\"}"
+   ],
+   "component_key": "traits",
+   "record_key": "monsters.troll.troll"
+  },
+  {
+   "added_facts": [
+    "{\"at\": \"start_of_turn\", \"death_only_if_starts_turn_at_zero_without_regenerating\": true, \"entry\": \"Regeneration\", \"family\": \"creature_regeneration\", \"hit_points\": 5, \"minimum_hit_points\": null, \"section\": \"trait\", \"subject\": \"self\", \"suppressed_by\": [\"acid\", \"fire\"], \"suppressed_turn\": \"next\", \"turn_of\": \"source\"}"
+   ],
+   "component_key": "traits",
+   "record_key": "monsters.troll.troll_limb"
+  }
+ ],
+ "selected_projection": "70905440-dfe9-593e-a927-e3cef67b3df0",
+ "sources": [
+  {
+   "file": "tests/pipeline/rpg/test_danger_sense.py",
+   "sha256": "bef8be3904249e2faf5d0ea1bf5869482e3e02948fe14aabe5f03f77fad09118",
+   "variant": "tests.pipeline.rpg.test_danger_sense:c21_variant"
+  },
+  {
+   "file": "tests/pipeline/rpg/test_regeneration.py",
+   "sha256": "da964f652f2aa5ead03161b72d7187e472e8f0a3b45e731267d913883516a6dd",
+   "variant": "tests.pipeline.rpg.test_regeneration:C21@traits"
+  }
+ ]
+}

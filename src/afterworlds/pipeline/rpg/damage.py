@@ -848,10 +848,9 @@ def _regains_at_zero(subject: TurnSubject) -> None:
             "the creature records no hit points or conditions",
         )
     assert subject.index is not None  # regeneration() read it
-    # shortcut: DEATH_SAVING_THROW's set governs falling_unconscious and
-    # death_saving_throws; remains_prone is in no set (as for a natural 20).
-    # Upgrade when begin_turn's set is recertified with them.
-    certify(Operation.DEATH_SAVING_THROW, subject.index)
+    # begin_turn's set governs death_saving_throws and falling_unconscious,
+    # which regaining at 0 reads (remains_prone: every set, as a condition).
+    certify(Operation.BEGIN_TURN, subject.index)
     lifecycle._regain(subject, 0)  # refuses an untyped rule; effects unused
 
 

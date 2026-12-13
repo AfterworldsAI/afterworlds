@@ -1,0 +1,9 @@
+governing-components.json 41ce08b018b9f806a757be6127b00e4d7e5dd075bce259bae4b95c6c2eb05b12
+executable operations: 25
+governing sets moved from C20: none
+fingerprints moved from C20: none
+components changed from C20: ['classes.barbarian.danger_sense/danger_sense', 'monsters.oni.oni/traits', 'monsters.shield_guardian.shield_guardian/traits', 'monsters.troll.troll/traits', 'monsters.troll.troll_limb/traits']
+record templates digest moved: ['classes.barbarian.danger_sense', 'monsters.oni.oni', 'monsters.shield_guardian.shield_guardian', 'monsters.troll.troll', 'monsters.troll.troll_limb']
+pins differing from evidence: none
+packet's (its own head): []
+recertification passed

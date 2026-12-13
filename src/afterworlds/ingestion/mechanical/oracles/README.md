@@ -13,7 +13,25 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c20.json`** (SHA-256 `a2977e16…b389`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c21.json`** (SHA-256 `53e9da06…5832`)
+— the CRD Issue 15d C21 successor for the same official-order release at
+representation schema 33 (`e0e41bb7…8024`, registered lift
+`5d-lift-schema-32-to-33`), oracle identity `41729362…d479`, projection
+`cb7617d4-474c-57bb-8582-445d6d544202`. On 13 December 2026 Codex approved C21
+for recording (the native packet at `10e5308b`) under the Owner's standing
+delegation to approve recordings of verified SRD data; the Owner did not
+approve it personally. `review-15d-m1/recording-c21/record_successor.py`
+recorded it natively on the C20 successor: the `monsters` and `classes`
+batches were excised and their exact approved C21 proposals accepted in their
+place, adding five facts on five components (Danger Sense's Dexterity-save
+Advantage, applying unless the Barbarian is Incapacitated, and Regeneration on
+the Troll, Troll Limb, Oni and Shield Guardian). Only those batches' reviewer,
+time and rule differ from the reviewed preview (`09fe1562…083b`, a simulation,
+preserved); the other twenty-two batches' rows equal C20's. Record:
+`review-15d-m1/recording-c21/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c20.json`** (SHA-256
+`a2977e16…b389`). What follows describes it as it was accepted
 — the CRD Issue 15d C20 successor for the same official-order release at
 representation schema 32 (`0019fd65…ec25`, registered lift
 `5d-lift-schema-31-to-32`), oracle identity `67a18826…e860`, projection

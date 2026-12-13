@@ -790,6 +790,20 @@ def test_the_variant_is_rebuilt_from_c20_and_frozen_input() -> None:
     }
 
 
+def test_a_facts_only_variant_is_compared_on_its_facts_alone() -> None:
+    c20 = {"r/c": {"facts": ["f1"], "applies_when": "null", "handling": "x"}}
+    frozen = {
+        "components": [{"record_key": "r", "component_key": "c", "added_facts": ["f2"]}]
+    }
+    variant = bm.rebuild_variant(c20, frozen)
+    assert variant == {"r/c": {"facts": ["f1", "f2"]}}
+    recorded = {"r/c": {"facts": ["f1", "f2"], "applies_when": "{}", "handling": "y"}}
+    assert bm.variant_equals(variant, recorded)
+    assert not bm.variant_equals(variant, {"r/c": {"facts": ["f1"]}})
+    assert not bm.variant_equals(variant, {})
+    assert not bm.variant_equals({}, recorded)
+
+
 # --------------------------------------------------------------------------
 # Freezing the runtime variant
 # --------------------------------------------------------------------------
@@ -853,3 +867,24 @@ def test_freeze_refuses_a_variant_that_removes_a_fact() -> None:
     variant = _index({"a": _component("a", [], "prose_bound")})
     with pytest.raises(SystemExit, match="removes"):
         fv.differences(selected, variant)
+
+
+@pytest.mark.usefixtures("plain_views")
+def test_an_injection_freezes_only_its_facts_and_refuses_a_replacement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "afterworlds.ingestion.mechanical.representation.fact_payload", lambda f: f
+    )
+    selected = _index({"a": _component("a", [{"family": "other"}], "x")})
+    fact = {"family": "regen", "hp": 10}
+    assert fv.injected(selected, {"r": fact}, "a") == {
+        "r/a": {
+            "record_key": "r",
+            "component_key": "a",
+            "added_facts": [bm.canon(fact)],
+        }
+    }
+    taken = _index({"a": _component("a", [{"family": "regen"}], "x")})
+    with pytest.raises(SystemExit, match="replaces"):
+        fv.injected(taken, {"r": fact}, "a")

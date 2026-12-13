@@ -142,18 +142,31 @@ def rebuild_variant(
     c20: dict[str, dict[str, Any]], frozen: dict[str, Any]
 ) -> dict[str, dict[str, Any]]:
     """Recorded C20's view of each frozen component, with the frozen added
-    facts, applicability and handling applied as the runtime variant did.
-    *c20* maps component key to ``{"facts", "applies_when", "handling"}``;
-    the frozen facts are already canonical (``freeze_variant_input.py``)."""
+    facts applied as the runtime variant did, and its applicability and
+    handling where the variant set them (an index variant does; a facts-only
+    injection such as ``test_regeneration.C21`` does not, so only its facts
+    are compared). *c20* maps component key to ``{"facts", "applies_when",
+    "handling"}``; the frozen values are already canonical."""
     out = {}
     for x in frozen["components"]:
         key = f"{x['record_key']}/{x['component_key']}"
         out[key] = {
             "facts": sorted([*c20[key]["facts"], *x["added_facts"]]),
-            "applies_when": x["applies_when"],
-            "handling": x["handling"],
+            **{f: x[f] for f in ("applies_when", "handling") if f in x},
         }
     return out
+
+
+def variant_equals(
+    variant: dict[str, dict[str, Any]], recorded: dict[str, dict[str, Any]]
+) -> bool:
+    """Every field the variant set equals the recording's, on every
+    component it touched."""
+    return bool(variant) and all(
+        recorded.get(k, {}).get(f) == v
+        for k, x in variant.items()
+        for f, v in x.items()
+    )
 
 
 def problems(evidence: dict[str, Any], followup: dict[str, Any]) -> list[str]:
@@ -286,8 +299,7 @@ def main() -> None:
             )
         ),
         "diagnostic_variant_components": sorted(variant),
-        "diagnostic_variant_equals_recorded": bool(variant)
-        and all(variant[k] == views["c21"].get(k) for k in variant),
+        "diagnostic_variant_equals_recorded": variant_equals(variant, views["c21"]),
     }
     OUT.write_text(
         json.dumps(evidence, indent=1, sort_keys=True) + "\n", "utf-8", newline="\n"
