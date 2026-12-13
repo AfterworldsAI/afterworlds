@@ -587,20 +587,29 @@ def test_a_contributing_class_feature_refuses_once_gained() -> None:
     assert record.outcome == "failure"
 
 
-def test_a_contributing_subclass_feature_refuses() -> None:
-    warlock = ClassLevel(class_record_key="classes.warlock", level=3, hit_die="d8")
-    state = _state(classes=(warlock,), level_history=("classes.warlock",) * 3)
-    record, _ = _resolve(srd_character(state), 10)  # no contributor yet
-    assert record.outcome == "failure"
+def test_a_contributing_subclass_feature_refuses_from_its_gain_level() -> None:
+    """Dark One's Own Luck can add to a check, from the Warlock level its
+    own record types (6): a Fiend below it checks, at it the check refuses."""
+    luck = "classes.warlock.fiend_patron.dark_ones_own_luck"
+    [gained] = [e.level for e in real_index().progression(luck)]
+    assert gained == 6
 
-    fiend = warlock.model_copy(
-        update={"subclass_record_key": "classes.warlock.fiend_patron"}
-    )
-    refusal = _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY,
-        srd_character(_state(classes=(fiend,), level_history=state.level_history)),
-    )
-    assert "classes.warlock.fiend_patron.dark_ones_own_luck" in refusal.detail
+    def fiend(level: int) -> TurnCharacter:
+        warlock = ClassLevel(
+            class_record_key="classes.warlock",
+            level=level,
+            hit_die="d8",
+            subclass_record_key="classes.warlock.fiend_patron",
+        )
+        history = ("classes.warlock",) * level
+        return srd_character(_state(classes=(warlock,), level_history=history))
+
+    for level in (3, gained - 1):
+        record, dice = _resolve(fiend(level), 10)
+        dice.roll.assert_called_once_with("1d20")
+        assert record.outcome == "failure", level
+    refusal = _refused(RefusalKind.UNSUPPORTED_CAPABILITY, fiend(gained))
+    assert luck in refusal.detail
 
 
 def test_a_contributing_species_trait_refuses() -> None:

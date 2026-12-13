@@ -109,8 +109,8 @@ def test_an_override_of_the_grant_source_refuses_the_check_it_decides() -> None:
 def test_a_lore_bonus_proficiency_check_still_refuses_on_a_contributor() -> None:
     """Boundary: Bonus Proficiencies are now admitted (held through their
     eligibility), but a Lore Bard 3's checks still refuse on an unexecuted
-    contributor (Jack of All Trades, Peerless Skill) before any proficiency
-    is read, so no check rests on them yet."""
+    contributor (Jack of All Trades; Peerless Skill is not gained until 14)
+    before any proficiency is read, so no check rests on them yet."""
     index = real_index()
     state = legal_character(index, "classes.bard", 3, hit_die=DieSize.D8, subclass=LORE)
     feature = f"{LORE}.bonus_proficiencies"
@@ -125,6 +125,7 @@ def test_a_lore_bonus_proficiency_check_still_refuses_on_a_contributor() -> None
         _check(SKILL_ABILITY[skill].value, skill.value),
     )
     assert "can contribute to this check" in refusal.detail
+    assert "jack_of_all_trades" in refusal.detail, refusal.detail
 
 
 # ---------------------------------------------------------------------------
