@@ -193,6 +193,13 @@ comparison are later slices. Until then a row closes only as a whole: every
 named option must be proven, and a record cannot close over an open
 component.
 
+*Later (CRD Issue 15d, C21):* a first AC1 comparison now exists for one
+batch: saves, creature damage, turn start and zero HP. See
+`issue-15d-ac1-contributor-comparison.md`. It is not wired into the
+inventory and closes no row. Checks, attacks, falls and Initiative are
+carried over there, not compared. The statement above still holds for
+inventory rows, and neither AC1 nor milestone 1 is complete.
+
 ## Milestone 1 status
 
 Delivered in the first PR: the inventory, its CI and release checks, and the
@@ -228,7 +235,10 @@ Still open in milestone 1:
 * a witnessed result or precise tested refusal for each other priority finding;
 * the contributor comparison of AC1 (a source-reviewed inventory of effects
   that modify checks, saves, attacks, damage, falls and turn/zero-HP
-  triggers, with a controlled negative test);
+  triggers, with a controlled negative test). The saves, creature damage,
+  turn start and zero-HP batch is compared, with controlled negatives, in
+  `issue-15d-ac1-contributor-comparison.md`. Its open findings are assigned
+  to #231 families there. Checks, attacks and falls are not yet compared;
 * sheet legality at creation and advancement (AC2): the Hit Point maximum
   check is built but not in force under C12 (see "Sheet legality: Hit Point
   maximum"); every other field is untouched;
