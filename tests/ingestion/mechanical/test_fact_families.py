@@ -245,9 +245,6 @@ from tests.ingestion.mechanical.test_creature_experience_points_facts import (
 from tests.ingestion.mechanical.test_creature_regeneration_facts import (
     ALL as C21_PAYLOADS,
 )
-from tests.ingestion.mechanical.test_sheet_grant_facts import (
-    ALL as C22_PAYLOADS,
-)
 from tests.ingestion.mechanical.test_feature_effect_facts import (
     PRIMAL_STRENGTH,
     RAGE_CAP,
@@ -276,6 +273,9 @@ from tests.ingestion.mechanical.test_rage_benefit_and_rest_facts import (
 )
 from tests.ingestion.mechanical.test_relentless_persistent_rage_facts import (
     ALL as C20_PAYLOADS,
+)
+from tests.ingestion.mechanical.test_sheet_grant_facts import (
+    ALL as C22_PAYLOADS,
 )
 
 #: One honest exemplar per family, each annotated with the production-corpus

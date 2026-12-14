@@ -294,9 +294,6 @@ from tests.ingestion.mechanical.conftest import (
 from tests.ingestion.mechanical.test_creature_regeneration_facts import (
     ALL as C21_PAYLOADS,
 )
-from tests.ingestion.mechanical.test_sheet_grant_facts import (
-    ALL as C22_PAYLOADS,
-)
 from tests.ingestion.mechanical.test_feature_effect_facts import (
     RAGE_CAP,
     RAGE_ENDS_EARLY,
@@ -309,6 +306,9 @@ from tests.ingestion.mechanical.test_rage_benefit_and_rest_facts import (
 )
 from tests.ingestion.mechanical.test_relentless_persistent_rage_facts import (
     ALL as C20_PAYLOADS,
+)
+from tests.ingestion.mechanical.test_sheet_grant_facts import (
+    ALL as C22_PAYLOADS,
 )
 
 #: The **legacy specimen**: the committed accepted artifact exactly as it stood
