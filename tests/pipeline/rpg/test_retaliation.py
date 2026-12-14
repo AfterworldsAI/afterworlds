@@ -97,12 +97,10 @@ UNARMED_FACTS = {
 }
 
 
-@lru_cache(maxsize=2)
-def typed_index(unarmed: bool = True) -> AuthorityIndex:
+@lru_cache(maxsize=1)
+def typed_index() -> AuthorityIndex:
     """The recorded, selected release (C23), unchanged, once its Retaliation
-    and Unarmed Strike facts are checked to be exactly C23's. Unless
-    *unarmed*: the Unarmed Strike's three components stripped of their facts
-    (a missing-fact mutation), nothing else changed."""
+    and Unarmed Strike facts are checked to be exactly C23's."""
     base = selected_index()
     found = base.component(retaliation.RETALIATION, "retaliation")
     assert found is not None
@@ -114,9 +112,13 @@ def typed_index(unarmed: bool = True) -> AuthorityIndex:
         typed = base.component(UNARMED, component)
         assert typed is not None
         assert tuple(f.fact for f in typed.facts) == (fact_from_payload(payload),)
-    if unarmed:
-        return base
-    return _with_facts({(UNARMED, c): () for c in UNARMED_FACTS}, base)
+    return base
+
+
+def untyped_unarmed_index() -> AuthorityIndex:
+    """Negative fixture only: the selected C23 with the Unarmed Strike's three
+    components stripped of their facts (a missing-fact mutation)."""
+    return _with_facts({(UNARMED, c): () for c in UNARMED_FACTS}, typed_index())
 
 
 def _berserker(
@@ -843,7 +845,7 @@ def test_grapple_and_shove_are_held_before_any_die(option: str) -> None:
 
 
 def test_without_typed_unarmed_strike_facts_the_offer_is_refused() -> None:
-    hero, wolf = _berserker(typed_index(unarmed=False)), _creature(hp=40)
+    hero, wolf = _berserker(untyped_unarmed_index()), _creature(hp=40)
     caught = _refusal(hero, [_bite(wolf, hero), *_offers(hero, wolf)], wolf)
     assert caught.kind is RefusalKind.MISSING_AUTHORITY
     assert UNARMED in caught.detail

@@ -1,15 +1,11 @@
-"""The creature templates whose Initiative code executes — issue #211 M2.
+"""Historical #211 M2 roster: the templates whose printed Initiative modifier
+is exactly their typed Dexterity modifier.
 
-The Rules Package types the Initiative roll itself (``play.combat`` ›
-``initiative_roll``: a Dexterity check) and each template's ability rows, but
-not a stat block's printed Initiative line: that modifier can include more
-than Dexterity (a Proficiency Bonus or a trait), and nothing typed says when.
-So a creature's Initiative is executed only for the templates listed here,
-whose printed Initiative modifier is exactly the Dexterity modifier their
-typed ability row gives; every other template refuses before any die.
-
-The list is evidence, never authority: the typed Dexterity row is the
-number used. ``tests/pipeline/rpg/test_initiative_roster.py`` regenerates it
+No production path reads it. Since C11 types each stat block's printed
+Initiative (``CreatureInitiativeFact``), every printed creature rolls that
+modifier (:mod:`.encounters`) and the four that print none take their creating
+spell's placement (:mod:`.created_turns`). The list is evidence, never
+authority. ``tests/pipeline/rpg/test_initiative_roster.py`` regenerates it
 from the accepted C9 oracle and the pinned community snapshot of the SRD
 5.2.1 stat blocks (checked against the official PDF by
 :mod:`afterworlds.ingestion.source.community_compare`) and pins both.

@@ -1,6 +1,8 @@
-"""Issue #211 M2 — the creature-Initiative roster is generated, not chosen:
-it is exactly the C9 templates whose printed Initiative modifier (pinned SRD
-5.2.1 snapshot) equals the Dexterity modifier of their typed ability row."""
+"""Issue #211 M2 — the historical creature-Initiative roster is generated, not
+chosen: it is exactly the templates whose printed Initiative modifier (pinned
+SRD 5.2.1 snapshot) equals the Dexterity modifier of their typed ability row.
+No production path reads it; play rolls every printed modifier
+(``test_printed_initiative.py``)."""
 
 from __future__ import annotations
 
@@ -72,7 +74,7 @@ def test_the_roster_is_generated_from_the_oracle_and_the_snapshot() -> None:
     }
     assert admitted == initiative_roster.DEXTERITY_ONLY
     # The goblin warrior's printed +2 is its Dexterity 15; the aboleth's +7
-    # adds its Proficiency Bonus, so it refuses.
+    # adds its Proficiency Bonus, so it is off this roster (it still rolls +7).
     assert "monsters.goblins.goblin_warrior" in admitted
     assert "monsters.aboleth.aboleth" not in admitted
 
