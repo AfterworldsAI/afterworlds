@@ -1,0 +1,1572 @@
+{
+ "base": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c21.json",
+  "oracle_identity": "4172936257551740de1b0956fd866e7b0c2ec70e9b307cd8a3a80c37a24ed479",
+  "projection": "cb7617d4-474c-57bb-8582-445d6d544202",
+  "schema": [
+   "5d-representation-schema-33",
+   "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024"
+  ],
+  "sha256": "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832"
+ },
+ "batches": {
+  "character-origins-feats": {
+   "accepted_from_schema": "5d-representation-schema-31",
+   "accepted_proposal_identity": "6f4d4c4e58d709d673fd2cf4eb0fad990ffabfb51dbbfe82658d4cd52465f34c",
+   "accepted_proposal_legal_under_schema_34": true,
+   "accepted_rendered_sha256": "ef110cc40fdb86733323591bba87200cb6baf1df4c7f572bf446f418f331ba70",
+   "applicability_set": [],
+   "claimed_spans": {
+    "character_origins.dragonborn/damage_resistance:damage_response_grant": [
+     "45a02b36-fb71-53cd-bfd0-50547cd9b739"
+    ],
+    "character_origins.dragonborn/speed:speed_grant": [
+     "39121253-5f07-5e2d-9790-9556e52028b2"
+    ],
+    "character_origins.dwarf/dwarven_resilience:condition_save_advantage": [
+     "fed6797d-bca9-5e76-af88-c8c4998b4696"
+    ],
+    "character_origins.dwarf/dwarven_resilience:damage_response_grant": [
+     "fed6797d-bca9-5e76-af88-c8c4998b4696"
+    ],
+    "character_origins.dwarf/speed:speed_grant": [
+     "1c59df81-182d-5af7-878d-da4a0682aaa7"
+    ],
+    "character_origins.elf/elven_lineage:speed_grant": [
+     "b1be94cc-654b-5a8a-916b-b4140e35bbd6"
+    ],
+    "character_origins.elf/speed:speed_grant": [
+     "960022f8-0bc7-5205-a89d-99b646f2c473"
+    ],
+    "character_origins.gnome/speed:speed_grant": [
+     "9d155f55-8c4d-5526-bba3-591b3a15b168"
+    ],
+    "character_origins.goliath/speed:speed_grant": [
+     "b0e3d236-70c5-549f-ada6-8ecf653f53a1"
+    ],
+    "character_origins.halfling/speed:speed_grant": [
+     "4e67569b-3084-56ee-8562-949965cfd60b"
+    ],
+    "character_origins.human/speed:speed_grant": [
+     "f4f46c83-261a-5017-b578-b4152cc904ee"
+    ],
+    "character_origins.orc/speed:speed_grant": [
+     "542f7563-2cf4-590f-8a45-6f43099110b3"
+    ],
+    "character_origins.tiefling/fiendish_legacy:damage_response_grant": [
+     "dd5c158f-89b5-55d5-b26b-89e86ba6afff"
+    ],
+    "character_origins.tiefling/speed:speed_grant": [
+     "0093f237-0c09-55d2-b0a1-cd9e7246a6f6"
+    ],
+    "feats.boon_of_the_night_spirit/shadowy_form:damage_response_grant": [
+     "cd48e794-2071-5868-8e8d-b7a6ebdcc92d"
+    ]
+   },
+   "claims_added": 26,
+   "components_touched": [
+    "character_origins.dragonborn/damage_resistance",
+    "character_origins.dragonborn/speed",
+    "character_origins.dwarf/dwarven_resilience",
+    "character_origins.dwarf/speed",
+    "character_origins.elf/elven_lineage",
+    "character_origins.elf/speed",
+    "character_origins.gnome/speed",
+    "character_origins.goliath/speed",
+    "character_origins.halfling/speed",
+    "character_origins.human/speed",
+    "character_origins.orc/speed",
+    "character_origins.tiefling/fiendish_legacy",
+    "character_origins.tiefling/speed",
+    "feats.boon_of_the_night_spirit/shadowy_form"
+   ],
+   "expected_rules_added": 15,
+   "facts_added": 26,
+   "facts_added_to_mixed": [],
+   "handling_changed": [
+    "character_origins.dragonborn/damage_resistance",
+    "character_origins.dragonborn/speed",
+    "character_origins.dwarf/dwarven_resilience",
+    "character_origins.dwarf/speed",
+    "character_origins.elf/elven_lineage",
+    "character_origins.elf/speed",
+    "character_origins.gnome/speed",
+    "character_origins.goliath/speed",
+    "character_origins.halfling/speed",
+    "character_origins.human/speed",
+    "character_origins.orc/speed",
+    "character_origins.tiefling/fiendish_legacy",
+    "character_origins.tiefling/speed",
+    "feats.boon_of_the_night_spirit/shadowy_form"
+   ],
+   "proposal_identity": "0fc722d1be358db83dcc7a71d448194ec7348bd02ad43628b249732ed8b943f2",
+   "rendered_proposal_bytes": 439757,
+   "rendered_proposal_sha256": "2bd43df59ecab64abb90e2f10769fb3595bd80ffb491f70f873673ff33e695ec",
+   "review_units_given_rules": [
+    "character-origins-feats/boon_of_the_night_spirit",
+    "character-origins-feats/dragonborn",
+    "character-origins-feats/dwarf",
+    "character-origins-feats/elf",
+    "character-origins-feats/gnome",
+    "character-origins-feats/goliath",
+    "character-origins-feats/halfling",
+    "character-origins-feats/human",
+    "character-origins-feats/orc",
+    "character-origins-feats/tiefling"
+   ]
+  },
+  "classes": {
+   "accepted_from_schema": "5d-representation-schema-33",
+   "accepted_proposal_identity": "237d3c2dfdb94e827c53ee05dca824b24243fccbc6e583dc0f265a142054e66e",
+   "accepted_proposal_legal_under_schema_34": true,
+   "accepted_rendered_sha256": "a4e92acb5dd7e090d8c9408432cdba2915eb1286600e3ac42e294ff705292273",
+   "applicability_set": [],
+   "claimed_spans": {
+    "classes.barbarian.fast_movement/fast_movement:speed_increase": [
+     "c06d5957-4ee6-5028-b4f4-2117948055ea"
+    ],
+    "classes.druid.circle_of_the_land.natures_ward/natures_ward:damage_response_grant": [
+     "1e335e22-811c-5420-9710-c995bf32412c"
+    ],
+    "classes.monk.unarmored_defense/unarmored_defense:unarmored_armor_class": [
+     "1e7842a4-487a-5ea5-bc88-0c2888604b8d"
+    ],
+    "classes.monk.unarmored_movement/unarmored_movement:speed_increase": [
+     "325f6dc7-f260-5d32-bafd-77f236fc8f81"
+    ],
+    "classes.ranger.roving/roving:speed_grant": [
+     "760f3335-60dd-557e-9235-c4dc2cd039f0"
+    ],
+    "classes.ranger.roving/roving:speed_increase": [
+     "760f3335-60dd-557e-9235-c4dc2cd039f0"
+    ],
+    "classes.rogue.thief.second_story_work/climber:speed_grant": [
+     "5a7759e9-6188-5bf6-a592-a79acccef711"
+    ],
+    "classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience:unarmored_armor_class": [
+     "f6af0e38-b106-5c4b-ac8b-82e178dfbf4c"
+    ],
+    "classes.sorcerer.draconic_sorcery.elemental_affinity/elemental_affinity:damage_response_grant": [
+     "b6420042-db3e-5ec9-a67e-7568bf5f7b34",
+     "b85e2534-cdbf-5c99-9b37-962c00d1fcce"
+    ],
+    "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience:damage_response_grant": [
+     "f7fe0b02-7517-5502-9d29-410fb2a23184"
+    ]
+   },
+   "claims_added": 34,
+   "components_touched": [
+    "classes.barbarian.fast_movement/fast_movement",
+    "classes.druid.circle_of_the_land.natures_ward/natures_ward",
+    "classes.monk.unarmored_defense/unarmored_defense",
+    "classes.monk.unarmored_movement/unarmored_movement",
+    "classes.ranger.roving/roving",
+    "classes.rogue.thief.second_story_work/climber",
+    "classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience",
+    "classes.sorcerer.draconic_sorcery.elemental_affinity/elemental_affinity",
+    "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience"
+   ],
+   "expected_rules_added": 10,
+   "facts_added": 29,
+   "facts_added_to_mixed": [
+    "classes.druid.circle_of_the_land.natures_ward/natures_ward",
+    "classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience",
+    "classes.sorcerer.draconic_sorcery.elemental_affinity/elemental_affinity",
+    "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience"
+   ],
+   "handling_changed": [
+    "classes.barbarian.fast_movement/fast_movement",
+    "classes.monk.unarmored_defense/unarmored_defense",
+    "classes.monk.unarmored_movement/unarmored_movement",
+    "classes.ranger.roving/roving",
+    "classes.rogue.thief.second_story_work/climber"
+   ],
+   "proposal_identity": "561a7651ce5e0f60a299c2bf49d70e35a40a12f1467ddcb6e88c50cafbf17996",
+   "rendered_proposal_bytes": 3077330,
+   "rendered_proposal_sha256": "961940a15ba5683b59b73114cfb1ac0bbb63269eb99a3ccbbc162482452be52b",
+   "review_units_given_rules": [
+    "classes/barbarian",
+    "classes/circle_of_the_land",
+    "classes/draconic_sorcery",
+    "classes/fiend_patron",
+    "classes/monk",
+    "classes/ranger",
+    "classes/thief"
+   ]
+  }
+ },
+ "builder_sha256": "71ebd3d5cfe13b7381eaa0c7c7cf863798109a700f49a11e27164c5f65f09917",
+ "candidate_id": "15d-C22-sheet-grants-speed-resistance-ac",
+ "checkout": {
+  "head": "c80b62dda16d420b7047db2f789c4bc1633b53af",
+  "uncommitted_under_src_or_tests": [
+   "src/afterworlds/api/dto.py",
+   "src/afterworlds/api/routes/rpg_setup.py",
+   "src/afterworlds/api/rpg_setup.py",
+   "src/afterworlds/api/rpg_sheet.py",
+   "src/afterworlds/pipeline/rpg/adapter.py",
+   "src/afterworlds/pipeline/rpg/attacks.py",
+   "src/afterworlds/pipeline/rpg/capability.py",
+   "src/afterworlds/pipeline/rpg/checks.py",
+   "src/afterworlds/pipeline/rpg/creature_attacks.py",
+   "src/afterworlds/pipeline/rpg/damage.py",
+   "src/afterworlds/pipeline/rpg/defense.py",
+   "src/afterworlds/pipeline/rpg/falls.py",
+   "src/afterworlds/pipeline/rpg/saves.py",
+   "src/afterworlds/services/rpg_setup.py",
+   "src/afterworlds/services/rpg_sheet.py",
+   "tests/pipeline/orchestrator/test_order_bonus_turn.py",
+   "tests/pipeline/orchestrator/test_roll_source_turn.py",
+   "tests/pipeline/rpg/ac1_contributors.json",
+   "tests/pipeline/rpg/test_ac1_contributor_comparison.py",
+   "tests/pipeline/rpg/test_bounded_checks.py",
+   "tests/pipeline/rpg/test_proficiency_legality.py",
+   "tests/pipeline/rpg/test_rage_combat.py",
+   "tests/pipeline/rpg/test_srd_inventory.py",
+   "tests/services/dnd5e_state/test_setup_acquisition_preferences.py",
+   "src/afterworlds/pipeline/rpg/armor_class_legality.py",
+   "src/afterworlds/pipeline/rpg/trait_legality.py",
+   "tests/pipeline/orchestrator/test_m1_contributor_turns.py",
+   "tests/services/dnd5e_state/test_base_armor_class_legality.py",
+   "tests/services/dnd5e_state/test_trait_legality.py"
+  ]
+ },
+ "committed_oracle_files": {
+  "srd-5-2-1-corpus-3fe24ff6-4e3.json": "e6f5f36aa3af13807bbff721797d971dcf0d8e588a97483c7d769cf88cbd1308",
+  "srd-5-2-1-corpus-574662e9-0ef.json": "fc62c47cde83cd341f714b7e51660354a22b69dc59f214c0a6e5ec379dee5a62",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json": "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c7.json": "2853f30a832ca581c9d4169b82d0c360f3d6a2d78f0ad8980de9997eef51f373",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c8.json": "ead7fa9d4fde484098f71221ca5ef82dfb2c82229d8fca80ab5feeb4e4d62d0d",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c.json": "23e5d8e0fac60e3f5417b3a41e40e6f475366dd385856f38c42104f4dd264f69",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c10.json": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c11.json": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c12.json": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c13.json": "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c14.json": "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c15.json": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c16.json": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c17.json": "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c18.json": "970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c19.json": "bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c20.json": "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c21.json": "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832",
+  "srd-5-2-1-corpus-8781d4e0-a3b-g1.json": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+  "srd-5-2-1-corpus-8781d4e0-a3b.json": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c"
+ },
+ "committed_oracle_files_unchanged_by_run": true,
+ "label": "SIMULATION - review-only native preview; not an Owner acceptance",
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25",
+  "5d-lift-schema-25-to-26",
+  "5d-lift-schema-26-to-27",
+  "5d-lift-schema-27-to-28",
+  "5d-lift-schema-28-to-29",
+  "5d-lift-schema-29-to-30",
+  "5d-lift-schema-30-to-31",
+  "5d-lift-schema-31-to-32",
+  "5d-lift-schema-32-to-33",
+  "5d-lift-schema-33-to-34"
+ ],
+ "native": {
+  "applicability_probes_findings": {},
+  "c21_lifted_own_gate_passes": true,
+  "c21_lifted_payload_hash": "d8bbf21d320ee3a94bf5904cb2422705e5295ecd89bf11c5e97161e824741e27",
+  "c21_lifted_projection": "cd8f4521-27ae-5b7b-a65c-5519ad503046",
+  "c21_lifted_reconstruction_clean": true,
+  "c21_lifted_refused_against_preview": true,
+  "feature_cases": {
+   "authority_counts": {
+    "conditional": 1,
+    "rest_selected": 16,
+    "standing": 19
+   },
+   "climber": {
+    "chosen": null,
+    "equal_to_speed": true,
+    "family": "speed_grant",
+    "feet": null,
+    "mode": "climb"
+   },
+   "dragonborn_choice_is_draconic_ancestry": true,
+   "dragonborn_options": [
+    [
+     "black",
+     "acid"
+    ],
+    [
+     "blue",
+     "lightning"
+    ],
+    [
+     "brass",
+     "fire"
+    ],
+    [
+     "bronze",
+     "lightning"
+    ],
+    [
+     "copper",
+     "acid"
+    ],
+    [
+     "gold",
+     "fire"
+    ],
+    [
+     "green",
+     "poison"
+    ],
+    [
+     "red",
+     "fire"
+    ],
+    [
+     "silver",
+     "cold"
+    ],
+    [
+     "white",
+     "cold"
+    ]
+   ],
+   "dwarven_resilience": [
+    {
+     "authority": "standing",
+     "chosen": null,
+     "damage_type": "poison",
+     "except_types": [],
+     "family": "damage_response_grant",
+     "response": "resistance",
+     "scope": "specific",
+     "selected_after": [],
+     "while_in": []
+    },
+    {
+     "condition": "poisoned",
+     "family": "condition_save_advantage",
+     "state": "advantage"
+    }
+   ],
+   "fast_movement": {
+    "family": "speed_increase",
+    "feet": 10,
+    "feet_by_level": [],
+    "not_wearing": [
+     "heavy"
+    ],
+    "not_wielding_shield": false
+   },
+   "fiendish_resilience_types": [
+    "acid",
+    "bludgeoning",
+    "cold",
+    "fire",
+    "lightning",
+    "necrotic",
+    "piercing",
+    "poison",
+    "psychic",
+    "radiant",
+    "slashing",
+    "thunder"
+   ],
+   "monk_column": [
+    [
+     2,
+     10
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     6,
+     15
+    ],
+    [
+     7,
+     15
+    ],
+    [
+     8,
+     15
+    ],
+    [
+     9,
+     15
+    ],
+    [
+     10,
+     20
+    ],
+    [
+     11,
+     20
+    ],
+    [
+     12,
+     20
+    ],
+    [
+     13,
+     20
+    ],
+    [
+     14,
+     25
+    ],
+    [
+     15,
+     25
+    ],
+    [
+     16,
+     25
+    ],
+    [
+     17,
+     25
+    ],
+    [
+     18,
+     30
+    ],
+    [
+     19,
+     30
+    ],
+    [
+     20,
+     30
+    ]
+   ],
+   "night_spirit": {
+    "authority": "conditional",
+    "chosen": null,
+    "damage_type": null,
+    "except_types": [
+     "psychic",
+     "radiant"
+    ],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "all",
+    "selected_after": [],
+    "while_in": [
+     "dim_light",
+     "darkness"
+    ]
+   },
+   "rage_components_hold_no_grant": true,
+   "wood_elf": {
+    "chosen": {
+     "choice": {
+      "component_key": "elven_lineage",
+      "record_key": "character_origins.elf"
+     },
+     "option": "wood_elf"
+    },
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 35,
+    "mode": "walk"
+   }
+  },
+  "malformed_variants": {
+   "chosen_names_no_component": {
+    "findings": 3,
+    "refused_for": [
+     "component character_origins.dragonborn/damage_resistance: damage_response_grant.chosen names character_origins.dragonborn/no_such_component, which is no component of this release"
+    ]
+   },
+   "chosen_option_not_snake_case": {
+    "findings": 4,
+    "refused_for": [
+     "component character_origins.dragonborn/damage_resistance: chosen: a chosen option is a printed name in lower snake case",
+     "component character_origins.dragonborn/damage_resistance: chosen: a chosen option is a printed name in lower snake case"
+    ]
+   },
+   "condition_save_advantage_on_a_general_rule": {
+    "findings": 4,
+    "refused_for": [
+     "component play.damage_and_healing/monster_death: condition_save_advantage sits only on a species, class feature or feat"
+    ]
+   },
+   "conditional_without_illumination": {
+    "findings": 5,
+    "refused_for": [
+     "component feats.boon_of_the_night_spirit/shadowy_form: a grant states its illumination exactly when conditional, each once, in order",
+     "component feats.boon_of_the_night_spirit/shadowy_form: a grant states its illumination exactly when conditional, each once, in order"
+    ]
+   },
+   "fast_movement_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/barbarian: expected rule classes.barbarian.fast_movement/fast_movement requires fact family 'speed_increase', which the component does not carry"
+    ]
+   },
+   "grant_on_a_creature": {
+    "findings": 5,
+    "refused_for": [
+     "component monsters.troll.troll/traits: damage_response_grant sits only on a species, class feature or feat"
+    ]
+   },
+   "increase_feet_and_column": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.fast_movement/fast_movement: a Speed increase states exactly one of ['feet', 'feet_by_level'], got ['feet', 'feet_by_level']",
+     "component classes.barbarian.fast_movement/fast_movement: a Speed increase states exactly one of ['feet', 'feet_by_level'], got ['feet', 'feet_by_level']"
+    ]
+   },
+   "monk_unarmored_defense_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/monk: expected rule classes.monk.unarmored_defense/unarmored_defense requires fact family 'unarmored_armor_class', which the component does not carry"
+    ]
+   },
+   "night_spirit_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit character-origins-feats/boon_of_the_night_spirit: expected rule feats.boon_of_the_night_spirit/shadowy_form requires fact family 'damage_response_grant', which the component does not carry"
+    ]
+   },
+   "night_spirit_made_standing": {
+    "findings": 5,
+    "refused_for": [
+     "component feats.boon_of_the_night_spirit/shadowy_form: a grant states its illumination exactly when conditional, each once, in order",
+     "component feats.boon_of_the_night_spirit/shadowy_form: a grant states its illumination exactly when conditional, each once, in order"
+    ]
+   },
+   "night_spirit_without_its_claims": {
+    "findings": 2,
+    "refused_for": [
+     "review unit character-origins-feats/boon_of_the_night_spirit: expected rule feats.boon_of_the_night_spirit/shadowy_form requires fact family 'damage_response_grant' read from ['cd48e794-2071-5868-8e8d-b7a6ebdcc92d'], and the component carries no fact of that family read from there",
+     "fact ['feats.boon_of_the_night_spirit', 'shadowy_form', 'd34f575e971cd19d']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "poisoned_save_dropped": {
+    "findings": 2,
+    "refused_for": [
+     "review unit character-origins-feats/dwarf: expected rule character_origins.dwarf/dwarven_resilience requires fact family 'condition_save_advantage', which the component does not carry"
+    ]
+   },
+   "rest_selected_unchosen": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience: a rest-selected grant names the option it is",
+     "component classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience: a rest-selected grant names the option it is"
+    ]
+   },
+   "rest_selected_without_rests": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience: a grant states its selecting rests exactly when rest-selected, each once, in rest order",
+     "component classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience: a grant states its selecting rests exactly when rest-selected, each once, in rest order"
+    ]
+   },
+   "species_speed_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit character-origins-feats/dwarf: expected rule character_origins.dwarf/speed requires fact family 'speed_grant', which the component does not carry"
+    ]
+   },
+   "speed_feet_and_equal_to_speed": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.rogue.thief.second_story_work/climber: a granted Speed states exactly one of ['feet', 'equal_to_speed'], got ['feet', 'equal_to_speed']",
+     "component classes.rogue.thief.second_story_work/climber: a granted Speed states exactly one of ['feet', 'equal_to_speed'], got ['feet', 'equal_to_speed']"
+    ]
+   },
+   "speed_grant_on_a_general_rule": {
+    "findings": 5,
+    "refused_for": [
+     "component play.damage_and_healing/monster_death: speed_grant sits only on a species, class feature or feat"
+    ]
+   },
+   "speed_zero": {
+    "findings": 5,
+    "refused_for": [
+     "component character_origins.dwarf/speed: feet 0 is below its least source-valid value 1",
+     "component character_origins.dwarf/speed: feet 0 is below its least source-valid value 1"
+    ]
+   },
+   "standing_in_darkness": {
+    "findings": 5,
+    "refused_for": [
+     "component character_origins.dwarf/dwarven_resilience: a grant states its illumination exactly when conditional, each once, in order",
+     "component character_origins.dwarf/dwarven_resilience: a grant states its illumination exactly when conditional, each once, in order"
+    ]
+   },
+   "walk_equal_to_speed": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.rogue.thief.second_story_work/climber: a Speed equal to the subject's Speed is never Walk",
+     "component classes.rogue.thief.second_story_work/climber: a Speed equal to the subject's Speed is never Walk"
+    ]
+   },
+   "wood_elf_without_its_claims": {
+    "findings": 2,
+    "refused_for": [
+     "review unit character-origins-feats/elf: expected rule character_origins.elf/elven_lineage requires fact family 'speed_grant' read from ['b1be94cc-654b-5a8a-916b-b4140e35bbd6'], and the component carries no fact of that family read from there",
+     "fact ['character_origins.elf', 'elven_lineage', 'd040a9915ec6a6f8']: no provenance to a 5c leaf subspan"
+    ]
+   }
+  },
+  "own_gate_failures": [],
+  "own_gate_passed": true,
+  "payload_hash": "b4031e08ad9e3a8ac563bcb5466abf1e188984e634020a97b7ea4004b704163e",
+  "preview_reconstruction_clean": true,
+  "preview_refused_against_c21_lifted": true,
+  "projection": "b5bfe933-af4c-502d-aa38-b0f195b356df",
+  "schema_33_declaration": {
+   "c21_facts": 5,
+   "every_c21_fact_admitted_under_33_and_34": true,
+   "every_new_family_fact_admitted_under_34": true,
+   "every_new_family_fact_refused_under_33": true,
+   "every_reused_family_fact_admitted_under_33_and_34": true,
+   "preview_declared_at_33_first": [
+    "components[3145].facts[0]: declares schema '5d-representation-schema-33', whose closed union has no 'damage_response_grant' family \u2014 that arrived with 5d-representation-schema-34; refusing to read authority the declared contract cannot state",
+    "components[3145].facts[0].authority: declares schema '5d-representation-schema-33', whose GrantAuthority does not admit 'conditional' \u2014 that arrived with 5d-representation-schema-34; refusing to read a value the declared contract cannot state"
+   ],
+   "preview_declared_at_33_violations": 91,
+   "preview_declared_at_34_violations": 0,
+   "reused_family_facts": 2,
+   "schema_34_family_facts": 53
+  },
+  "validate_candidate_findings": []
+ },
+ "older_schemas": {
+  "accepted_proposals_declared_schema": {
+   "character-origins-feats": "5d-representation-schema-31",
+   "classes": "5d-representation-schema-33"
+  },
+  "anchored_schemas_and_their_lift_paths_to_34": {
+   "5d-representation-schema-15": [
+    "5d-lift-schema-15-to-16",
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34"
+   ],
+   "5d-representation-schema-16": [
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34"
+   ],
+   "5d-representation-schema-19": [
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34"
+   ],
+   "5d-representation-schema-20": [
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34"
+   ],
+   "5d-representation-schema-27": [
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34"
+   ],
+   "5d-representation-schema-28": [
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34"
+   ],
+   "5d-representation-schema-31": [
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34"
+   ],
+   "5d-representation-schema-32": [
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34"
+   ],
+   "5d-representation-schema-33": [
+    "5d-lift-schema-33-to-34"
+   ]
+  },
+  "c21_as_committed_is_legal_under_33_and_under_34": true,
+  "c21_lift_ids": [
+   "5d-lift-schema-33-to-34"
+  ],
+  "c21_lifted_representation_unchanged": true,
+  "verify_lift": {
+   "from": [
+    "5d-representation-schema-33",
+    "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024"
+   ],
+   "lift_id": "5d-lift-schema-33-to-34",
+   "to": [
+    "5d-representation-schema-34",
+    "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d"
+   ],
+   "verified_collections": [
+    "components",
+    "prose_bindings",
+    "provenance",
+    "records",
+    "references",
+    "relationships"
+   ]
+  }
+ },
+ "oracle_identity": "1488245319fca0bf34ac5330798d2146e7251902f3315706bb8745ee066ab572",
+ "pins": {
+  ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+  ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
+  "docs/sources/community/dnd-5e-srd-markdown/character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "docs/sources/community/dnd-5e-srd-markdown/feats.md": "3894f4a147df40adb8b090825b4c2e3e5ee2c67851aca42305b11f2477bcfbf7",
+  "review-15d-m1/candidate-c21/c21.json": "16c8add100c884e88fda0a8d2f31449fdacf7227c6f47b511704b4a7a9b689b8",
+  "review-15d-m1/candidate-c22/c22.json": "b88a11edab9bb76e6ce9bf90bd54e8c6da661c6b03eb8cf4e75e97ea1ad53c84",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c21.json": "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832"
+ },
+ "pins_after": true,
+ "preservation": {
+  "acceptance.batches.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.other_batches": 22,
+  "acceptance.batches.other_batches_identical_in_order": true,
+  "acceptance.records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    172,
+    172
+   ]
+  },
+  "acceptance.records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    1028,
+    1028
+   ]
+  },
+  "acceptance.records.other_batches": 22,
+  "acceptance.records.other_batches_identical_in_order": true,
+  "acceptance.review_unit_records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    33,
+    33
+   ]
+  },
+  "acceptance.review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    36,
+    36
+   ]
+  },
+  "acceptance.review_unit_records.other_batches": 22,
+  "acceptance.review_unit_records.other_batches_identical_in_order": true,
+  "acceptance.schema_anchors.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.order_is_c21s_with_the_touched_moved_last": true,
+  "acceptance.schema_anchors.other_batches": 22,
+  "acceptance.schema_anchors.other_batches_identical_in_order": true,
+  "acceptance.touched_anchors": [
+   {
+    "batch_id": "character-origins-feats",
+    "proposal_identity": "0fc722d1be358db83dcc7a71d448194ec7348bd02ad43628b249732ed8b943f2",
+    "schema_hash": "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d",
+    "schema_version": "5d-representation-schema-34"
+   },
+   {
+    "batch_id": "classes",
+    "proposal_identity": "561a7651ce5e0f60a299c2bf49d70e35a40a12f1467ddcb6e88c50cafbf17996",
+    "schema_hash": "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d",
+    "schema_version": "5d-representation-schema-34"
+   }
+  ],
+  "file.acceptance_keys_differing": [
+   "batches",
+   "lifts",
+   "records",
+   "review_unit_records",
+   "schema_anchors"
+  ],
+  "file.components.already_mixed_kept_their_facts": {
+   "classes.druid.circle_of_the_land.natures_ward/natures_ward": [
+    "mixed",
+    1,
+    5
+   ],
+   "classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience": [
+    "mixed",
+    3,
+    4
+   ],
+   "classes.sorcerer.draconic_sorcery.elemental_affinity/elemental_affinity": [
+    "mixed",
+    1,
+    6
+   ],
+   "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience": [
+    "mixed",
+    1,
+    13
+   ]
+  },
+  "file.components.applicability_set": {},
+  "file.components.changed": [
+   "character_origins.dragonborn/damage_resistance",
+   "character_origins.dragonborn/speed",
+   "character_origins.dwarf/dwarven_resilience",
+   "character_origins.dwarf/speed",
+   "character_origins.elf/elven_lineage",
+   "character_origins.elf/speed",
+   "character_origins.gnome/speed",
+   "character_origins.goliath/speed",
+   "character_origins.halfling/speed",
+   "character_origins.human/speed",
+   "character_origins.orc/speed",
+   "character_origins.tiefling/fiendish_legacy",
+   "character_origins.tiefling/speed",
+   "classes.barbarian.fast_movement/fast_movement",
+   "classes.druid.circle_of_the_land.natures_ward/natures_ward",
+   "classes.monk.unarmored_defense/unarmored_defense",
+   "classes.monk.unarmored_movement/unarmored_movement",
+   "classes.ranger.roving/roving",
+   "classes.rogue.thief.second_story_work/climber",
+   "classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience",
+   "classes.sorcerer.draconic_sorcery.elemental_affinity/elemental_affinity",
+   "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience",
+   "feats.boon_of_the_night_spirit/shadowy_form"
+  ],
+  "file.components.changed_are_exactly_the_candidate_components": true,
+  "file.components.count_before_after": [
+   3956,
+   3956
+  ],
+  "file.components.each_changed_only_by_its_facts_handling_and_applicability": true,
+  "file.components.facts_before_after": [
+   9666,
+   9721
+  ],
+  "file.components.handling_changes": [
+   [
+    "character_origins.dragonborn/damage_resistance",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.dragonborn/speed",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.dwarf/dwarven_resilience",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.dwarf/speed",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.elf/elven_lineage",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.elf/speed",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.gnome/speed",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.goliath/speed",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.halfling/speed",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.human/speed",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.orc/speed",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.tiefling/fiendish_legacy",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "character_origins.tiefling/speed",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.barbarian.fast_movement/fast_movement",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.monk.unarmored_defense/unarmored_defense",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.monk.unarmored_movement/unarmored_movement",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.ranger.roving/roving",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.rogue.thief.second_story_work/climber",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "feats.boon_of_the_night_spirit/shadowy_form",
+    "prose_bound",
+    "mixed"
+   ]
+  ],
+  "file.lift_verified_collections": [
+   "components",
+   "prose_bindings",
+   "provenance",
+   "records",
+   "references",
+   "relationships"
+  ],
+  "file.lifts_are_c21s_plus_exactly_33_to_34": true,
+  "file.obligations.changed_records": [
+   "character_origins.dragonborn",
+   "character_origins.dwarf",
+   "character_origins.elf",
+   "character_origins.gnome",
+   "character_origins.goliath",
+   "character_origins.halfling",
+   "character_origins.human",
+   "character_origins.orc",
+   "character_origins.tiefling",
+   "classes.barbarian.fast_movement",
+   "classes.druid.circle_of_the_land.natures_ward",
+   "classes.monk.unarmored_defense",
+   "classes.monk.unarmored_movement",
+   "classes.ranger.roving",
+   "classes.rogue.thief.second_story_work",
+   "classes.sorcerer.draconic_sorcery.draconic_resilience",
+   "classes.sorcerer.draconic_sorcery.elemental_affinity",
+   "classes.warlock.fiend_patron.fiendish_resilience",
+   "feats.boon_of_the_night_spirit"
+  ],
+  "file.obligations.each_gains_exactly_its_candidate_families": true,
+  "file.obligations.gained": {
+   "character_origins.dragonborn": [
+    "damage_response_grant",
+    "speed_grant"
+   ],
+   "character_origins.dwarf": [
+    "condition_save_advantage",
+    "damage_response_grant",
+    "speed_grant"
+   ],
+   "character_origins.elf": [
+    "speed_grant"
+   ],
+   "character_origins.gnome": [
+    "speed_grant"
+   ],
+   "character_origins.goliath": [
+    "speed_grant"
+   ],
+   "character_origins.halfling": [
+    "speed_grant"
+   ],
+   "character_origins.human": [
+    "speed_grant"
+   ],
+   "character_origins.orc": [
+    "speed_grant"
+   ],
+   "character_origins.tiefling": [
+    "damage_response_grant",
+    "speed_grant"
+   ],
+   "classes.barbarian.fast_movement": [
+    "speed_increase"
+   ],
+   "classes.druid.circle_of_the_land.natures_ward": [
+    "damage_response_grant"
+   ],
+   "classes.monk.unarmored_defense": [
+    "unarmored_armor_class"
+   ],
+   "classes.monk.unarmored_movement": [
+    "speed_increase"
+   ],
+   "classes.ranger.roving": [
+    "speed_grant",
+    "speed_increase"
+   ],
+   "classes.rogue.thief.second_story_work": [
+    "speed_grant"
+   ],
+   "classes.sorcerer.draconic_sorcery.draconic_resilience": [
+    "unarmored_armor_class"
+   ],
+   "classes.sorcerer.draconic_sorcery.elemental_affinity": [
+    "damage_response_grant"
+   ],
+   "classes.warlock.fiend_patron.fiendish_resilience": [
+    "damage_response_grant"
+   ],
+   "feats.boon_of_the_night_spirit": [
+    "damage_response_grant"
+   ]
+  },
+  "file.provenance.added": 60,
+  "file.provenance.added_is_one_contextual_claim_per_fact_and_span": true,
+  "file.provenance.count_before_after": [
+   52422,
+   52482
+  ],
+  "file.provenance.removed": 0,
+  "file.reference_resolutions.identical": true,
+  "file.representation_keys_differing": [
+   "components",
+   "provenance"
+  ],
+  "file.representation_schema": {
+   "hash": "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d",
+   "version": "5d-representation-schema-34"
+  },
+  "file.representation_schema_is_schema_34": true,
+  "file.review_units.changed": [
+   "character-origins-feats/boon_of_the_night_spirit",
+   "character-origins-feats/dragonborn",
+   "character-origins-feats/dwarf",
+   "character-origins-feats/elf",
+   "character-origins-feats/gnome",
+   "character-origins-feats/goliath",
+   "character-origins-feats/halfling",
+   "character-origins-feats/human",
+   "character-origins-feats/orc",
+   "character-origins-feats/tiefling",
+   "classes/barbarian",
+   "classes/circle_of_the_land",
+   "classes/draconic_sorcery",
+   "classes/fiend_patron",
+   "classes/monk",
+   "classes/ranger",
+   "classes/thief"
+  ],
+  "file.review_units.changed_only_by_added_rules": true,
+  "file.review_units.rules_added": 25,
+  "file.review_units.rules_added_are_one_per_component_family_and_spans": true,
+  "file.spans.identical": true,
+  "file.top_level_keys_differing": [
+   "acceptance",
+   "obligations",
+   "representation",
+   "representation_schema",
+   "review_units"
+  ],
+  "named.c21_facts": 5,
+  "named.every_c21_fact_kept_byte_identical": true,
+  "named.every_other_fact_in_the_release_unchanged": true,
+  "named.siblings_identical": {
+   "character_origins.dragonborn/draconic_ancestry": true,
+   "character_origins.elf/trance": true,
+   "classes.barbarian.rage/damage_resistance": true,
+   "classes.barbarian.rage/rage": true,
+   "classes.barbarian.unarmored_defense/unarmored_defense": true,
+   "play.damage_and_healing/monster_death": true
+  },
+  "representation.candidate_facts_before": 0,
+  "representation.candidate_facts_equal_the_candidate": true,
+  "representation.components.removed_added": [
+   23,
+   23
+  ],
+  "representation.new_family_facts_after": {
+   "condition_save_advantage": 1,
+   "damage_response_grant": 36,
+   "speed_grant": 13,
+   "speed_increase": 3
+  },
+  "representation.new_family_facts_before": 0,
+  "representation.prose_bindings.removed_added": [
+   0,
+   0
+  ],
+  "representation.provenance.removed_added": [
+   0,
+   60
+  ],
+  "representation.records.removed_added": [
+   0,
+   0
+  ],
+  "representation.references.removed_added": [
+   0,
+   0
+  ],
+  "representation.relationships.removed_added": [
+   0,
+   0
+  ],
+  "representation.reused_family_facts_before_after": {
+   "unarmored_armor_class": [
+    1,
+    3
+   ]
+  }
+ },
+ "preview_bytes": 46061204,
+ "preview_file": "srd-5-2-1-corpus-8781d4e0-a3b-c22-PREVIEW.json",
+ "preview_sha256": "483d21b0d5b815a0490c87272d2da9f3fdcd89fe0f4ce6b2d4f7a4912f23f3f4",
+ "private_inputs": {
+  "accepted_proposals": {
+   "character-origins-feats": {
+    "declared_schema": "5d-representation-schema-31",
+    "file": "character-origins-feats-C19-PROPOSAL.json (the C19 packet's rendered output)",
+    "proposal_identity": "6f4d4c4e58d709d673fd2cf4eb0fad990ffabfb51dbbfe82658d4cd52465f34c",
+    "rendered_sha256": "ef110cc40fdb86733323591bba87200cb6baf1df4c7f572bf446f418f331ba70"
+   },
+   "classes": {
+    "declared_schema": "5d-representation-schema-33",
+    "file": "classes-C21-PROPOSAL.json (the C21 packet's rendered output)",
+    "proposal_identity": "237d3c2dfdb94e827c53ee05dca824b24243fccbc6e583dc0f265a142054e66e",
+    "rendered_sha256": "a4e92acb5dd7e090d8c9408432cdba2915eb1286600e3ac42e294ff705292273"
+   }
+  },
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
+ },
+ "replay_control": {
+  "c21_lifted_oracle_identity": "751b3f201686ab095d0e40946acb0a53d89b8f49945721ac85e59d996f1fa8fc",
+  "everything_outside_acceptance_equals_c21_lifted": true,
+  "lifts": [
+   "5d-lift-schema-32-to-33",
+   "5d-lift-schema-33-to-34"
+  ],
+  "oracle_identity_equals_c21_lifted": true,
+  "replayed_oracle_identity": "751b3f201686ab095d0e40946acb0a53d89b8f49945721ac85e59d996f1fa8fc",
+  "representation_equals_recorded_c21": true
+ },
+ "schema": [
+  "5d-representation-schema-34",
+  "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d"
+ ],
+ "selection": {
+  "c21": {
+   "certify": {
+    "begin_turn": "certified",
+    "close_door": "certified",
+    "contest": "missing_authority",
+    "creature_attack": "certified",
+    "creature_move": "certified",
+    "creature_save_effect": "certified",
+    "creature_species": "certified",
+    "death_saving_throw": "certified",
+    "decline_reaction": "certified",
+    "difficulty_check": "certified",
+    "end_encounter": "certified",
+    "end_turn": "certified",
+    "fixed_dc_check": "certified",
+    "initiative": "certified",
+    "join_encounter": "certified",
+    "knockout_recovery": "certified",
+    "leave_encounter": "certified",
+    "rage": "certified",
+    "ready": "certified",
+    "rest": "certified",
+    "stabilize": "certified",
+    "stable_recovery": "certified",
+    "start_encounter": "certified",
+    "tool_check": "certified",
+    "weapon_attack": "certified"
+   },
+   "equals_certified_release": true,
+   "projection": "cb7617d4-474c-57bb-8582-445d6d544202"
+  },
+  "c21_is_the_only_unsuperseded_claimant": true,
+  "c21_not_superseded": true,
+  "certified_release": [
+   "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+   "5.2.1-corpus.8781d4e0-a3b",
+   "cb7617d4-474c-57bb-8582-445d6d544202"
+  ],
+  "fingerprints_moved": [],
+  "governing_components": {
+   "begin_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "close_door": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "contest": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_move": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_save_effect": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_species": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "death_saving_throw": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "decline_reaction": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "difficulty_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "fixed_dc_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "initiative": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "join_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "knockout_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "leave_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "rage": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "ready": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "rest": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stabilize": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stable_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "start_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "tool_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "weapon_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   }
+  },
+  "governing_sets_moved": [],
+  "preview": {
+   "certify": {
+    "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
+    "contest": "incompatible_certification",
+    "creature_attack": "incompatible_certification",
+    "creature_move": "incompatible_certification",
+    "creature_save_effect": "incompatible_certification",
+    "creature_species": "incompatible_certification",
+    "death_saving_throw": "incompatible_certification",
+    "decline_reaction": "incompatible_certification",
+    "difficulty_check": "incompatible_certification",
+    "end_encounter": "incompatible_certification",
+    "end_turn": "incompatible_certification",
+    "fixed_dc_check": "incompatible_certification",
+    "initiative": "incompatible_certification",
+    "join_encounter": "incompatible_certification",
+    "knockout_recovery": "incompatible_certification",
+    "leave_encounter": "incompatible_certification",
+    "rage": "incompatible_certification",
+    "ready": "incompatible_certification",
+    "rest": "incompatible_certification",
+    "stabilize": "incompatible_certification",
+    "stable_recovery": "incompatible_certification",
+    "start_encounter": "incompatible_certification",
+    "tool_check": "incompatible_certification",
+    "weapon_attack": "incompatible_certification"
+   },
+   "equals_certified_release": false,
+   "projection": "b5bfe933-af4c-502d-aa38-b0f195b356df"
+  },
+  "preview_not_in_committed_oracles": true,
+  "readers": {
+   "every_other_fact_on_the_touched_records_identical": true,
+   "facts_seen_before_after": [
+    39,
+    94
+   ]
+  },
+  "records_with_changed_components": [
+   "character_origins.dragonborn",
+   "character_origins.dwarf",
+   "character_origins.elf",
+   "character_origins.gnome",
+   "character_origins.goliath",
+   "character_origins.halfling",
+   "character_origins.human",
+   "character_origins.orc",
+   "character_origins.tiefling",
+   "classes.barbarian.fast_movement",
+   "classes.druid.circle_of_the_land.natures_ward",
+   "classes.monk.unarmored_defense",
+   "classes.monk.unarmored_movement",
+   "classes.ranger.roving",
+   "classes.rogue.thief.second_story_work",
+   "classes.sorcerer.draconic_sorcery.draconic_resilience",
+   "classes.sorcerer.draconic_sorcery.elemental_affinity",
+   "classes.warlock.fiend_patron.fiendish_resilience",
+   "feats.boon_of_the_night_spirit"
+  ],
+  "selected_declares_schema_33_under_the_schema_34_build": true,
+  "selected_is_recorded_c21_byte_for_byte": true,
+  "selected_oracle_identity": "4172936257551740de1b0956fd866e7b0c2ec70e9b307cd8a3a80c37a24ed479",
+  "selector_files_sha256": {
+   "MANIFEST.in": "55bae5c49c931bbb3731a576a918a803cd55d18ba78abf4514b2b64cad5f62db",
+   "pyproject.toml": "58f992616ba405045a6992651d69bf6f0ba8e2406af59a876f412f4f913b8206",
+   "src/afterworlds/ingestion/mechanical/oracle.py": "63d6c6e5f5fc960b9bc52986db49686cb004d83613c39960a6d049c1ae34f162",
+   "src/afterworlds/pipeline/rpg/capability.py": "8e304963e5379a2b04868e77a151962bf9e0b7aaf558c30657c0c8af47557d34"
+  }
+ },
+ "selector_files_unchanged_by_run": true,
+ "simulated_evidence": {
+  "accepted_at": "2026-12-13T00:00:00Z",
+  "reviewer": "SIMULATION - not an Owner approval",
+  "rule": "SIMULATION ONLY - CRD Issue 15d C22 native preview; not an Owner acceptance or authorization"
+ },
+ "sweep": {
+  "c21_left_prose_kept_whole": true,
+  "deferrals_named": true,
+  "no_inherited_left_prose_line_is_typed": true,
+  "no_initiative_spells_reading_named": true,
+  "partly_typed_lines": {
+   "character-origins.md": [
+    222,
+    355,
+    361,
+    367
+   ],
+   "classes.md": [
+    4469,
+    8572,
+    8611
+   ]
+  },
+  "typed_lines_per_file": {
+   "character-origins.md": 15,
+   "classes.md": 10,
+   "feats.md": 1
+  }
+ },
+ "touched_batches": [
+  "character-origins-feats",
+  "classes"
+ ]
+}
