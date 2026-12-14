@@ -1312,10 +1312,12 @@ _ACCEPTED_SOURCES = (
     ("classes.barbarian.persistent_rage", "persistent_rage"),
     # Schema 33's (C21): the Troll's Regeneration fills ``suppressed_by``.
     ("monsters.troll.troll", "traits"),
-    # Schema 34's (C22) tuple fields are reached through the first-family
-    # exemplars until a successor records them.
+    # Schema 34's (C22): Boon of the Night Spirit fills ``except_types`` and
+    # ``while_in``; Fiendish Resilience fills ``selected_after``.
+    ("feats.boon_of_the_night_spirit", "shadowy_form"),
+    ("classes.warlock.fiend_patron.fiendish_resilience", "fiendish_resilience"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c21.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c22.json"
 
 
 @cache

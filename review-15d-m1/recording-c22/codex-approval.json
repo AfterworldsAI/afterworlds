@@ -1,0 +1,69 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "I approve C22 at fb95b3eadd59c3bbbf9a9ec4423e4b21a62dfad0 for recording under schema 34 with preview SHA-256 483d21b0d5b815a0490c87272d2da9f3fdcd89fe0f4ce6b2d4f7a4912f23f3f4.",
+  "approval_sentence_source": "Codex's approval relayed exactly to the recording session on 2026-12-13; Codex's words in its first person, not the Owner's",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-13",
+  "receipt": "review-15d-m1/recording-c22/codex-approval-2026-12-13.md",
+  "receipt_sha256": "f1df7f4dd21a33555a6f62c5d8bce1a961b0b2506f8f81d0e4ca216e4439745d",
+  "approved_commit": "fb95b3eadd59c3bbbf9a9ec4423e4b21a62dfad0",
+  "approved_branch": "crd-15d/m1-contributors",
+  "recording_branch": "crd-15d/m1-contributors",
+  "approved_packet": "review-15d-m1/native-c22/",
+  "approved_packet_report_sha256": "382ab1f7a44d66d9dff41e5d066a96b53e0d0b5bb55e3a1460d66c5356c2c0ea",
+  "approved_delta_report_sha256": "7ee09fe267d565498f9b06204dd2b755d89cf5cfa768ee7355610758b7ee89b8",
+  "approved_builder_sha256": "71ebd3d5cfe13b7381eaa0c7c7cf863798109a700f49a11e27164c5f65f09917",
+  "approved_delta_check_sha256": "c0dca7370ddeafa60abf93cc3a655aebb8291cb0309aaa583a1e0bf5de68c8ae",
+  "codex_reported_checks": "Codex independently reproduced delta_check",
+  "c22_sha256": "b88a11edab9bb76e6ce9bf90bd54e8c6da661c6b03eb8cf4e75e97ea1ad53c84",
+  "reviewed_preview_sha256": "483d21b0d5b815a0490c87272d2da9f3fdcd89fe0f4ce6b2d4f7a4912f23f3f4",
+  "summary": "types 55 facts on 23 components: Speed, Resistance and Armor Class sheet grants for species, feats and class features, each grant with typed authority (standing, conditional or rest_selected)",
+  "proposals": {
+    "character-origins-feats": {
+      "proposal_identity": "0fc722d1be358db83dcc7a71d448194ec7348bd02ad43628b249732ed8b943f2",
+      "rendered_sha256": "2bd43df59ecab64abb90e2f10769fb3595bd80ffb491f70f873673ff33e695ec"
+    },
+    "classes": {
+      "proposal_identity": "561a7651ce5e0f60a299c2bf49d70e35a40a12f1467ddcb6e88c50cafbf17996",
+      "rendered_sha256": "961940a15ba5683b59b73114cfb1ac0bbb63269eb99a3ccbbc162482452be52b"
+    }
+  },
+  "replaced_proposals": {
+    "character-origins-feats": {
+      "proposal_identity": "6f4d4c4e58d709d673fd2cf4eb0fad990ffabfb51dbbfe82658d4cd52465f34c",
+      "rendered_sha256": "ef110cc40fdb86733323591bba87200cb6baf1df4c7f572bf446f418f331ba70"
+    },
+    "classes": {
+      "proposal_identity": "237d3c2dfdb94e827c53ee05dca824b24243fccbc6e583dc0f265a142054e66e",
+      "rendered_sha256": "a4e92acb5dd7e090d8c9408432cdba2915eb1286600e3ac42e294ff705292273"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-34",
+    "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d"
+  ],
+  "lift": "5d-lift-schema-33-to-34",
+  "oracle_identity": "1488245319fca0bf34ac5330798d2146e7251902f3315706bb8745ee066ab572",
+  "projection": "b5bfe933-af4c-502d-aa38-b0f195b356df",
+  "projection_payload_hash": "b4031e08ad9e3a8ac563bcb5466abf1e188984e634020a97b7ea4004b704163e",
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c21.json",
+  "prior_oracle_sha256": "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c22.json",
+  "permits": [
+    "recording the C22 successor on the unchanged recorded C21 successor under schema 34",
+    "selecting the recorded C22 successor",
+    "recertifying the affected authority and behaviour",
+    "verifying publication in a private store copy"
+  ],
+  "does_not_permit": [
+    "pushing",
+    "publishing to an external shared store",
+    "deployment or production activation",
+    "merging to main",
+    "rewriting the approved packet or older releases",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the two touched batches. Not publication, deployment or activation. Runtime, sheet, inventory and Initiative work belong to peers."
+}

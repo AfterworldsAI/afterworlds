@@ -303,6 +303,13 @@ SUPERSEDED_RELEASE_VERSIONS = frozenset(
 #: Regeneration, schema 33, lift ``5d-lift-schema-32-to-33``)
 #: ``srd-5-2-1-corpus-8781d4e0-a3b-c21.json`` (recorded 2026-12-13 UTC; see
 #: ``review-15d-m1/recording-c21/``).
+#:
+#: ``53e9da06…``: ``srd-5-2-1-corpus-8781d4e0-a3b-c21.json``, superseded by
+#: the Codex-approved (under the Owner's standing delegation) CRD Issue 15d
+#: C22 successor (Speed, Resistance and Armor Class sheet grants with typed
+#: authority, schema 34, lift ``5d-lift-schema-33-to-34``)
+#: ``srd-5-2-1-corpus-8781d4e0-a3b-c22.json`` (recorded 2026-12-14 UTC; see
+#: ``review-15d-m1/recording-c22/``).
 SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
     {
         "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
@@ -322,6 +329,7 @@ SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
         "970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f",  # noqa: E501  # pragma: allowlist secret
         "bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7",  # noqa: E501  # pragma: allowlist secret
         "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389",  # noqa: E501  # pragma: allowlist secret
+        "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832",  # noqa: E501  # pragma: allowlist secret
     }
 )
 

@@ -13,7 +13,25 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c21.json`** (SHA-256 `53e9da06…5832`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c22.json`** (SHA-256 `294a6e72…9f26`)
+— the CRD Issue 15d C22 successor for the same official-order release at
+representation schema 34 (`296300d2…aa5d`, registered lift
+`5d-lift-schema-33-to-34`), oracle identity `14882453…b572`, projection
+`b5bfe933-af4c-502d-aa38-b0f195b356df`. On 13 December 2026 Codex approved C22
+for recording (the native packet at `fb95b3ea`) under the Owner's standing
+delegation to approve recordings of verified SRD data; the Owner did not
+approve it personally. `review-15d-m1/recording-c22/record_successor.py`
+recorded it natively on the C21 successor (2026-12-14 UTC): the
+`character-origins-feats` and `classes` batches were excised and their exact
+approved C22 proposals accepted in their place, adding 55 sheet grants on 23
+components (Speed, Resistance and Armor Class for species, feats and class
+features, each with typed authority: standing, conditional or rest-selected).
+Only those batches' reviewer, time and rule differ from the reviewed preview
+(`483d21b0…f3f4`, a simulation, preserved); the other twenty-two batches' rows
+equal C21's. Record: `review-15d-m1/recording-c22/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c21.json`** (SHA-256
+`53e9da06…5832`). What follows describes it as it was accepted
 — the CRD Issue 15d C21 successor for the same official-order release at
 representation schema 33 (`e0e41bb7…8024`, registered lift
 `5d-lift-schema-32-to-33`), oracle identity `41729362…d479`, projection
