@@ -1,0 +1,282 @@
+{
+ "advantage_facts_before_after": [
+  41,
+  42
+ ],
+ "applicability_is_the_recorded_incapacitated_term_negated": true,
+ "applicability_set": {
+  "classes.barbarian.danger_sense/danger_sense": {
+   "any_of": [],
+   "comparison": null,
+   "condition": "incapacitated",
+   "kind": "condition_state",
+   "negated": true,
+   "phase": null,
+   "quantity": null,
+   "trigger": null,
+   "value": null
+  }
+ },
+ "claimed_spans": {
+  "classes.barbarian.danger_sense/danger_sense:advantage": [
+   "b2802e05-488a-5e70-8835-153bc81d8def"
+  ],
+  "monsters.oni.oni/traits:creature_regeneration": [
+   "b3337905-3858-5528-88e9-222919244767"
+  ],
+  "monsters.shield_guardian.shield_guardian/traits:creature_regeneration": [
+   "a1f1484f-2cfd-5a76-abf4-4827576d646e"
+  ],
+  "monsters.troll.troll/traits:creature_regeneration": [
+   "803a159d-c49b-52df-bd2b-361f0d31c2fc"
+  ],
+  "monsters.troll.troll_limb/traits:creature_regeneration": [
+   "d18b8f3b-be74-55d5-82ae-5c7b215dd820"
+  ]
+ },
+ "claims_added": 5,
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "classes.barbarian.danger_sense/danger_sense",
+  "monsters.oni.oni/traits",
+  "monsters.shield_guardian.shield_guardian/traits",
+  "monsters.troll.troll/traits",
+  "monsters.troll.troll_limb/traits"
+ ],
+ "danger_sense_reuses_the_recorded_dodge_dexterity_save_advantage": true,
+ "every_other_fact_unchanged": true,
+ "expected_rules_added": 5,
+ "facts_added_equal_the_printed_clauses": {
+  "classes.barbarian.danger_sense/danger_sense": [
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": "dexterity",
+     "actor": "subject",
+     "context": "saving_throw"
+    },
+    "state": "advantage"
+   }
+  ],
+  "monsters.oni.oni/traits": [
+   {
+    "at": "start_of_turn",
+    "death_only_if_starts_turn_at_zero_without_regenerating": false,
+    "entry": "Regeneration",
+    "family": "creature_regeneration",
+    "hit_points": 10,
+    "minimum_hit_points": 1,
+    "section": "trait",
+    "subject": "self",
+    "suppressed_by": [],
+    "suppressed_turn": null,
+    "turn_of": "source"
+   }
+  ],
+  "monsters.shield_guardian.shield_guardian/traits": [
+   {
+    "at": "start_of_turn",
+    "death_only_if_starts_turn_at_zero_without_regenerating": false,
+    "entry": "Regeneration",
+    "family": "creature_regeneration",
+    "hit_points": 10,
+    "minimum_hit_points": 1,
+    "section": "trait",
+    "subject": "self",
+    "suppressed_by": [],
+    "suppressed_turn": null,
+    "turn_of": "source"
+   }
+  ],
+  "monsters.troll.troll/traits": [
+   {
+    "at": "start_of_turn",
+    "death_only_if_starts_turn_at_zero_without_regenerating": true,
+    "entry": "Regeneration",
+    "family": "creature_regeneration",
+    "hit_points": 15,
+    "minimum_hit_points": null,
+    "section": "trait",
+    "subject": "self",
+    "suppressed_by": [
+     "acid",
+     "fire"
+    ],
+    "suppressed_turn": "next",
+    "turn_of": "source"
+   }
+  ],
+  "monsters.troll.troll_limb/traits": [
+   {
+    "at": "start_of_turn",
+    "death_only_if_starts_turn_at_zero_without_regenerating": true,
+    "entry": "Regeneration",
+    "family": "creature_regeneration",
+    "hit_points": 5,
+    "minimum_hit_points": null,
+    "section": "trait",
+    "subject": "self",
+    "suppressed_by": [
+     "acid",
+     "fire"
+    ],
+    "suppressed_turn": "next",
+    "turn_of": "source"
+   }
+  ]
+ },
+ "facts_added_to_mixed": {
+  "monsters.troll.troll/traits": [
+   "created_creature_turn",
+   "creature_entry_usage"
+  ]
+ },
+ "handling_changes": {
+  "classes.barbarian.danger_sense/danger_sense": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.oni.oni/traits": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.shield_guardian.shield_guardian/traits": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.troll.troll_limb/traits": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-32-to-33",
+ "obligations_changed": [
+  "classes.barbarian.danger_sense",
+  "monsters.oni.oni",
+  "monsters.shield_guardian.shield_guardian",
+  "monsters.troll.troll",
+  "monsters.troll.troll_limb"
+ ],
+ "other_batches_identical_in_order": 22,
+ "preview_sha256": "09fe1562f9ca17723f4748be2a79230a60bf69532a1eee9f2bd52ba4c5e1083b",
+ "provenance_before_after": [
+  52417,
+  52422
+ ],
+ "provenance_removed": 0,
+ "recorded_c20_sha256": "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389",
+ "regeneration_lines": {
+  "Oni": 12637,
+  "Shield Guardian": 15131,
+  "Troll": 17248,
+  "Troll Limb": 17329
+ },
+ "result": "all checks passed",
+ "review_units_changed": [
+  "classes/barbarian",
+  "monsters/oni.oni",
+  "monsters/shield_guardian.shield_guardian",
+  "monsters/troll.troll",
+  "monsters/troll.troll_limb"
+ ],
+ "schema": [
+  {
+   "hash": "0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25",
+   "version": "5d-representation-schema-32"
+  },
+  {
+   "hash": "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024",
+   "version": "5d-representation-schema-33"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "classes",
+  "monsters"
+ ],
+ "sources_sha256": {
+  "classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2"
+ },
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "batches.monsters": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1028
+  },
+  "records.monsters": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 3139
+  },
+  "review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 36
+  },
+  "review_unit_records.monsters": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 414
+  },
+  "schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
+  "schema_anchors.monsters": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ },
+ "zero_hit_point_rules_dodge_and_usage_rules_unchanged": true
+}

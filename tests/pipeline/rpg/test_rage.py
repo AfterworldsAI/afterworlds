@@ -211,13 +211,30 @@ def c19_index() -> AuthorityIndex:
     return index
 
 
+#: The superseded C20 successor's projection and pinned committed file.
+C20_PROJECTION = "70905440-dfe9-593e-a927-e3cef67b3df0"
+C20_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c20.json"
+C20_ORACLE_IDENTITY = "67a188267fa6f107ef6d6981760c63301c5b572a878124ba931b9fcca9ede860"  # noqa: E501  # pragma: allowlist secret
+
+
+@lru_cache(maxsize=1)
+def c20_index() -> AuthorityIndex:
+    """The superseded C20, from its pinned committed file under the
+    projection it derives: nothing injected. The predecessor control."""
+    inputs = load_accepted_inputs(COMMITTED_ORACLE_DIR / C20_FILE)
+    assert oracle_identity(inputs.oracle) == C20_ORACLE_IDENTITY
+    index = index_for(inputs)
+    assert str(index.binding.mechanical_projection_uuid) == C20_PROJECTION
+    return index
+
+
 def selected_index() -> AuthorityIndex:
     """The recorded, selected release (``real_index``): nothing injected.
     Its projection is the certified one, never a superseded predecessor's."""
     index = real_index()
     projection = index.binding.mechanical_projection_uuid
     assert projection == CERTIFIED_RELEASE[2]
-    assert str(projection) not in {C18_PROJECTION, C19_PROJECTION}
+    assert str(projection) not in {C18_PROJECTION, C19_PROJECTION, C20_PROJECTION}
     return index
 
 

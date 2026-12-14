@@ -88,7 +88,9 @@ from afterworlds.pipeline.rpg.damage import (
     fixed_part,
     preflight,
     take_damage,
+    undead_fortitude,
     with_relentless_rage,
+    with_undead_fortitude,
 )
 from afterworlds.pipeline.rpg.defense import (
     armor_class,
@@ -726,6 +728,13 @@ def prepare(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"{where} prints a charge twice, which is not executable here",
         )
+    fortitude = undead_fortitude(target)
+    if hit_clauses.dies_at_zero and fortitude is not None:
+        # Both trigger on the same reduction to 0; their order is the GM's.
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{where} kills at 0 Hit Points and the target has {fortitude[0]}",
+        )
     holds = _predicate(sel, hit_clauses, target, where, rider_ft)
     rider_charged = (
         None
@@ -1163,6 +1172,9 @@ def roll(
     # At a drop to 0, Relentless Rage's save first: the hit effect sees what
     # it left (the preflight refused a route that cannot offer it).
     result = with_relentless_rage(target, result, dice)
+    result = with_undead_fortitude(
+        target, result, dice, critical=critical, parts=tuple(parts)
+    )
     taken = [result]
     # The hit effect sees what the damage left.
     target = with_effects(target, list(result.effects))

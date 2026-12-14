@@ -1370,3 +1370,10 @@ class CreatureState(_SharedState):
     #: CRD Issue 15c: a source-open Humanoid's recorded species (see the
     #: class above). ``None``: not recorded, never "not an Elf".
     species: CreatureSpeciesSelection | None = None
+    #: CRD Issue 15d (#231): its rests, as the GameMaster names them for it
+    #: (``rest`` with ``subject``). ``None``: it has never rested in play.
+    rest_anchors: RestAnchors | None = None
+    #: CRD Issue 15d (#231): it took damage of a type its Regeneration names
+    #: since its last turn began, so the trait doesn't function when its next
+    #: turn begins (which clears this). ``None``/false: nothing suppresses it.
+    regeneration_suppressed: bool | None = None

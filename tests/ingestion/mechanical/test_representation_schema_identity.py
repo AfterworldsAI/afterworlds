@@ -656,7 +656,11 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: Restamped at schema 32 the same way: Relentless and Persistent Rage, raw
 #: candidate C20 (CRD Issue 15d, preview only). Schema 31 (``SCHEMA_31_HASH``,
 #: bound into the recorded C19) stays its historical anchor.
-EXPECTED_SCHEMA_HASH = "0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 33 the same way: monster Regeneration, raw candidate
+#: C21 (CRD Issue 15d, preview only). Schema 32 (``SCHEMA_32_HASH``, bound into
+#: the recorded C20) stays its historical anchor.
+EXPECTED_SCHEMA_HASH = "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

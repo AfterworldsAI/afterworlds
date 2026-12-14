@@ -110,6 +110,7 @@ def test_the_committed_oracle_directory_holds_one_artifact_per_release() -> None
         "srd-5-2-1-corpus-8781d4e0-a3b-c18.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-c19.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-c20.json",
+        "srd-5-2-1-corpus-8781d4e0-a3b-c21.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-g1.json",
         "srd-5-2-1-corpus-8781d4e0-a3b.json",
     ]
@@ -298,7 +299,7 @@ def test_a_superseded_release_is_refused_although_its_file_matches() -> None:
     )
     assert current is not None
     assert hashlib.sha256(serialize_accepted_inputs(current)).hexdigest() == (
-        "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389"  # noqa: E501  # pragma: allowlist secret
+        "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832"  # noqa: E501  # pragma: allowlist secret
     )
 
 

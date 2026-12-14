@@ -1269,6 +1269,7 @@ def test_a_raging_fall_is_halved_through_the_turn() -> None:
         gm_cheating=False,
         player_rolls=False,
         backend=SystemRandomDiceService(7),
+        auras=lambda _mover: None,  # no aura holder in the story
     )
     assert isinstance(merged, AdjudicationPassResult)
     [record] = merged.proposals
@@ -1287,6 +1288,7 @@ def test_a_fall_beside_a_rage_change_in_the_same_turn_is_refused() -> None:
         gm_cheating=False,
         player_rolls=False,
         backend=SystemRandomDiceService(7),
+        auras=lambda _mover: None,  # no aura holder in the story
     )
     assert isinstance(refused, str) and "enter or end the mover's Rage" in refused
 
@@ -1305,6 +1307,7 @@ def test_a_fall_beside_a_rage_extension_is_ordered_either_way() -> None:
         gm_cheating=False,
         player_rolls=False,
         backend=SystemRandomDiceService(7),
+        auras=lambda _mover: None,  # no aura holder in the story
     )
     assert isinstance(merged, AdjudicationPassResult)
     assert json.loads(merged.proposals[-1].modifiers_json)["damage"]["taken"] == 2
@@ -1479,8 +1482,8 @@ def test_relentless_rage_refuses_damage_on_a_route_not_offering_it() -> None:
     the damage preflight, before any die (a refusal after the dice is a
     preflight gap); a Trampling Charge offers it (its answers:
     ``test_relentless_persistent_rage``). Not raging, the trample is taken
-    with no question. (A Dexterity breath on any Barbarian 2+ already
-    refuses before any die, on Danger Sense.)"""
+    with no question. (A Dexterity save effect on a Barbarian 2+ has Danger
+    Sense's Advantage: ``test_danger_sense``.)"""
     with pytest.raises(AdjudicationRefusal) as caught:
         damage.preflight(_raging(level=11), DamageType.BLUDGEONING)
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY

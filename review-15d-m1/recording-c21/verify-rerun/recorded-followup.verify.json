@@ -1,0 +1,147 @@
+{
+ "mode": "verify",
+ "recorded_at": "2026-12-13T18:33:57Z",
+ "successor": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c21.json",
+ "successor_sha256": "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832",
+ "successor_bytes": 46007871,
+ "prior_successor_sha256_after": "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389",
+ "reviewed_preview_sha256": "09fe1562f9ca17723f4748be2a79230a60bf69532a1eee9f2bd52ba4c5e1083b",
+ "approver": "Codex (under Owner delegation)",
+ "approval_copy": "review-15d-m1/recording-c21/codex-approval.json",
+ "approval_copy_sha256": "52aed974b25089eb6c6adc0a61e99e0b5fae320f543f650c25f8f38d2eaab4ff",
+ "approved_commit": "10e5308b07cff89c1141cdd382cedc33f5f9fb78",
+ "approved_branch": "crd-15d/creature-uses-and-saves",
+ "recording_branch": "crd-15d/creature-uses-and-saves",
+ "receipt_sha256": "e5c2532383f5dca6f59f9bac7293695a120e82d9d5c0b42c1c5baceac2e49c97",
+ "approved_packet_report_sha256": "58487cf3213c2b951a649b074311b49e630372164f5de3d2820f1ead67898da7",
+ "approved_delta_report_sha256": "e28443c7b6b1fb50cd2a73f8362854cb3c97b549b7d0a16b2be28bc75c01e502",
+ "approved_builder_sha256": "0f4e22f1a845931e01efa3d03cb8ace35d01217ec80d3a0b5830f2898dc0f84c",
+ "approved_delta_check_sha256": "bac1b86177f3b3fe2a563ede062bac0834fcb7842aa125f11097cf8a8b1bd951",
+ "packet_checkout": {
+  "head": "ff2d2e7328fa55111086b5dc86454916ed0bdc6b",
+  "uncommitted_under_src_or_tests": [
+   "src/afterworlds/models/dnd5e_state.py",
+   "src/afterworlds/models/rpg.py",
+   "src/afterworlds/pipeline/rpg/adapter.py",
+   "src/afterworlds/pipeline/rpg/attacks.py",
+   "src/afterworlds/pipeline/rpg/bystanders.py",
+   "src/afterworlds/pipeline/rpg/caller.py",
+   "src/afterworlds/pipeline/rpg/creature_attacks.py",
+   "src/afterworlds/pipeline/rpg/creature_effects.py",
+   "src/afterworlds/pipeline/rpg/damage.py",
+   "src/afterworlds/pipeline/rpg/economy.py",
+   "src/afterworlds/pipeline/rpg/rest.py",
+   "src/afterworlds/pipeline/rpg/rest_marks.py",
+   "src/afterworlds/pipeline/rpg/saves.py",
+   "src/afterworlds/pipeline/rpg/service.py",
+   "src/afterworlds/pipeline/rpg/spatial_turn.py",
+   "src/afterworlds/services/dnd5e_state/effects.py",
+   "tests/ingestion/mechanical/test_creature_reward_family_on_published_release.py",
+   "tests/pipeline/rpg/test_actor_turns.py",
+   "tests/pipeline/rpg/test_creature_clauses.py",
+   "tests/pipeline/rpg/test_relentless_persistent_rage.py",
+   "tests/ingestion/mechanical/test_creature_rest_on_published_release.py",
+   "tests/ingestion/mechanical/test_undead_fortitude_on_published_release.py",
+   "tests/pipeline/orchestrator/test_creature_rest_turn.py",
+   "tests/pipeline/rpg/ac1_contributors.json",
+   "tests/pipeline/rpg/test_ac1_contributor_comparison.py",
+   "tests/pipeline/rpg/test_regeneration.py",
+   "tests/pipeline/rpg/test_rest_creature.py",
+   "tests/pipeline/rpg/test_save_contributor_discovery.py",
+   "tests/pipeline/rpg/test_undead_fortitude.py"
+  ]
+ },
+ "proposal_identities": {
+  "monsters": "6362b43fced5015afe7724c9d2bf33faad143f5da85067706fba687957d0b1dd",
+  "classes": "237d3c2dfdb94e827c53ee05dca824b24243fccbc6e583dc0f265a142054e66e"
+ },
+ "schema": [
+  "5d-representation-schema-33",
+  "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024"
+ ],
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25",
+  "5d-lift-schema-25-to-26",
+  "5d-lift-schema-26-to-27",
+  "5d-lift-schema-27-to-28",
+  "5d-lift-schema-28-to-29",
+  "5d-lift-schema-29-to-30",
+  "5d-lift-schema-30-to-31",
+  "5d-lift-schema-31-to-32",
+  "5d-lift-schema-32-to-33"
+ ],
+ "oracle_identity": "4172936257551740de1b0956fd866e7b0c2ec70e9b307cd8a3a80c37a24ed479",
+ "projection": "cb7617d4-474c-57bb-8582-445d6d544202",
+ "payload_hash": "04d13eccb97f9bcb515b48f1d20afee335425b581e55294885875187dcecec67",
+ "g1_sha256_after": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+ "predecessor_sha256_after": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
+ "comparison_with_reviewed_preview": {
+  "outside_acceptance_differences": [],
+  "acceptance_equal_after_blanking_evidence": true,
+  "other_acceptance_collections_equal": [
+   "lifts",
+   "reference_resolution_records",
+   "schema_anchors"
+  ],
+  "non_evidence_differences": [],
+  "untouched_rows_in_same_order": {
+   "batches": true,
+   "records": true,
+   "review_unit_records": true
+  },
+  "evidence_changed": {
+   "batches.rule": 2,
+   "records.accepted_at": 4167,
+   "records.reviewer": 4167,
+   "review_unit_records.accepted_at": 450,
+   "review_unit_records.reviewer": 450
+  },
+  "evidence_rows_changed": {
+   "batches": 2,
+   "records": 4167,
+   "review_unit_records": 450
+  },
+  "evidence_changed_outside_touched": []
+ },
+ "untouched_rows_equal_c20_successor": {
+  "untouched_batches": 22,
+  "batches": true,
+  "records": true,
+  "review_unit_records": true,
+  "schema_anchors": true
+ },
+ "native": {
+  "validate_candidate_findings": [],
+  "validate_candidate_finding_count": 0,
+  "verify_reconstruction": [],
+  "reconstructed_payload_identical": true,
+  "reidentified_projection": "cb7617d4-474c-57bb-8582-445d6d544202",
+  "projection": "cb7617d4-474c-57bb-8582-445d6d544202",
+  "payload_hash": "04d13eccb97f9bcb515b48f1d20afee335425b581e55294885875187dcecec67",
+  "gate_passed": true,
+  "gate_failures": []
+ },
+ "carried_from_packet": [
+  "native.malformed_variants",
+  "native.schema_32_declaration",
+  "native.feature_cases",
+  "native.applicability_probes_findings",
+  "native.c20_lifted_refused_against_preview",
+  "native.preview_refused_against_c20_lifted",
+  "replay_control",
+  "preservation",
+  "older_schemas",
+  "sweep",
+  "selection.readers",
+  "c21-delta.json"
+ ]
+}

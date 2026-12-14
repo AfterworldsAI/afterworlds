@@ -1181,6 +1181,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "CreatureEntryUsageFact.forms",
     "CreatureMultiattackFact.alternatives",
     "CreatureMultiattackFact.replacements",
+    "CreatureRegenerationFact.suppressed_by",
     "CreatureRollModifierFact.effects",
     "CreatureSaveEffectFact.failure_damage",
     "CreatureSizeFact.sizes",
@@ -1304,8 +1305,10 @@ _ACCEPTED_SOURCES = (
     # fills its ``when``.
     ("classes.barbarian.relentless_rage", "relentless_rage"),
     ("classes.barbarian.persistent_rage", "persistent_rage"),
+    # Schema 33's (C21): the Troll's Regeneration fills ``suppressed_by``.
+    ("monsters.troll.troll", "traits"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c20.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c21.json"
 
 
 @cache

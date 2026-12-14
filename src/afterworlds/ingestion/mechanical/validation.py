@@ -55,6 +55,7 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatedCreatureTurnFact,
     CreatureExperiencePointsFact,
     CreatureInitiativeFact,
+    CreatureRegenerationFact,
     CreatureSizeFact,
     CreatureSkillsFact,
     CreatureSpeedFact,
@@ -1335,6 +1336,8 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     HeroicInspirationLimitFact: (RecordKind.GENERAL_RULE, "a general rule"),
     # Schema 32 (C20): the Hit Point ceiling, on the general rule printing it.
     HitPointCeilingFact: (RecordKind.GENERAL_RULE, "a general rule"),
+    # Schema 33 (C21): a Regeneration trait, on the creature printing it.
+    CreatureRegenerationFact: (RecordKind.CREATURE, "a creature"),
 }
 #: Families that qualify a duration, so sit beside an ``effect_lasts``.
 _DURATION_QUALIFIERS: tuple[type, ...] = (
@@ -1465,7 +1468,8 @@ def feature_effect_placement_violations(
     family only on a class feature, at most once per component, a duration
     qualifier beside its ``effect_lasts`` and an entry restriction beside its
     ``action_economy``; and (schema 31) each rest family only on a glossary
-    rule (a rest alternative only on a species), at most once per component.
+    rule (a rest alternative only on a species), at most once per component;
+    and (schema 33) a regeneration only on a creature, at most once.
     Single-sourced: the corpus validator and
     the Rules Package override path (``rules_authority.application``) both ask
     it, so an override cannot leave a state the corpus would refuse. Only

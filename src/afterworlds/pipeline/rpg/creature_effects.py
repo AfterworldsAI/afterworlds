@@ -67,6 +67,7 @@ from afterworlds.pipeline.rpg.damage import (
     preflight,
     take_damage,
     with_relentless_rage,
+    with_undead_fortitude,
 )
 from afterworlds.pipeline.rpg.defense import (
     condition_immune,
@@ -770,6 +771,9 @@ def roll(
             # At a drop to 0, Relentless Rage's save before any rider (the
             # preflight refused a route that cannot offer it).
             hit = with_relentless_rage(target, hit, dice)
+            hit = with_undead_fortitude(
+                target, hit, dice, critical=False, parts=tuple(own)
+            )
             effects.extend(hit.effects)
             result["damage"] = hit.provenance()
             target = with_effects(target, list(hit.effects))

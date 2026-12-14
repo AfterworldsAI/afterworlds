@@ -114,16 +114,17 @@ NOW = "2026-10-09T00:00:00Z"
 PACKAGE = "1299484e-c72d-509b-bd8d-d0169ee1f8d2"
 RELEASE = "5.2.1-corpus.8781d4e0-a3b"
 #: The effective projection the accepted authority derives: the CRD Issue 15d
-#: C20 successor recorded 2026-12-13 UTC at schema 32 (C19's ``4b8a3123-…``,
-#: C18's ``9fd11116-…``, C17's ``e43087f2-…``, C16's ``ef142713-…``, C15's
-#: ``82d3eacc-…``, C14's ``0c04114b-…``, C13's ``9b87c94e-…``, C12's
-#: ``1093cf94-…``, C11's ``b6f63629-…``, C10's ``7670c4b3-…``, C9's ``3703faf5-…``, C8's
-#: ``e4f8f4fb-…``, C7's ``8446ab6b-…``, the native C5 successor's
-#: ``44f212d5-…``, G1's ``efab27a9-…`` and the restart's ``1f0db408-…`` were
-#: its predecessors', superseded by digest).
-PROJECTION = "70905440-dfe9-593e-a927-e3cef67b3df0"
-ORACLE_FILE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c20.json"
-ORACLE_SHA256 = "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389"  # noqa: E501  # pragma: allowlist secret
+#: C21 successor recorded 2026-12-13 UTC at schema 33 (C20's ``70905440-…``,
+#: C19's ``4b8a3123-…``, C18's ``9fd11116-…``, C17's ``e43087f2-…``, C16's
+#: ``ef142713-…``, C15's ``82d3eacc-…``, C14's ``0c04114b-…``, C13's
+#: ``9b87c94e-…``, C12's ``1093cf94-…``, C11's ``b6f63629-…``, C10's
+#: ``7670c4b3-…``, C9's ``3703faf5-…``, C8's ``e4f8f4fb-…``, C7's
+#: ``8446ab6b-…``, the native C5 successor's ``44f212d5-…``, G1's
+#: ``efab27a9-…`` and the restart's ``1f0db408-…`` were its predecessors',
+#: superseded by digest).
+PROJECTION = "cb7617d4-474c-57bb-8582-445d6d544202"
+ORACLE_FILE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c21.json"
+ORACLE_SHA256 = "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832"  # noqa: E501  # pragma: allowlist secret
 ACCEPTED_RECORDS = 1847
 
 #: One real accepted record, read back with its exact provenance.

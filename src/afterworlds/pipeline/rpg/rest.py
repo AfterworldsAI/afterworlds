@@ -60,6 +60,7 @@ from typing import Literal
 from afterworlds.ingestion.mechanical.representation import (
     _CALENDAR_SECONDS,
     ConditionKind,
+    CreatureEntryUsageFact,
     FeatureUsesFact,
     HealingFact,
     HeroicInspirationGainFact,
@@ -74,9 +75,13 @@ from afterworlds.ingestion.mechanical.representation import (
     RestResumptionFact,
     RestStartRequirementFact,
     RetryRestrictionFact,
+    UsageKind,
+    UsageLimitRuleFact,
+    UsageRuleKind,
 )
 from afterworlds.models.dnd5e_state import (
     ActiveEffect,
+    CreatureState,
     Dnd5eCharacterState,
     RecordChoice,
     RestAnchors,
@@ -102,7 +107,11 @@ from afterworlds.pipeline.rpg.capability import (
 from afterworlds.pipeline.rpg.checks import _features
 from afterworlds.pipeline.rpg.defense import facts_of
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
-from afterworlds.services.dnd5e_state.turn import TurnCharacter
+from afterworlds.services.dnd5e_state.turn import (
+    TurnCharacter,
+    TurnCreature,
+    TurnSubject,
+)
 
 __all__ = ["REST_OPTIONS", "PreparedRest", "prepare", "resolve"]
 
@@ -135,11 +144,24 @@ _REST_SELECTIONS = (
     "rest_activity",
 )
 #: The selections a ``rest`` never names: a ``rage``'s others, less the
-#: rest's own, and ``rage`` itself.
+#: rest's own and ``subject`` (the creature resting, :func:`_resting`), and
+#: ``rage`` itself.
 _OTHER_SELECTIONS = (
-    *(n for n in rage._OTHER_SELECTIONS if n not in (*_REST_SELECTIONS, "rest_step")),
+    *(
+        n
+        for n in rage._OTHER_SELECTIONS
+        if n not in (*_REST_SELECTIONS, "rest_step", "subject")
+    ),
     "rage",
 )
+#: Where the typed limited-usage notations say how a creature's uses return
+#: (``monsters.md``:427-433).
+_LIMITED_USAGE = ("monsters.parts_of_a_stat_block", "limited_usage")
+#: The counted entry usages a creature's counters record.
+_COUNTED = {
+    UsageKind.RECHARGE: UsageRuleKind.RECHARGE,
+    UsageKind.PER_DAY: UsageRuleKind.PER_DAY,
+}
 
 _SHORT, _LONG = frozenset({RestKind.SHORT_REST}), frozenset({RestKind.LONG_REST})
 _BOTH = _SHORT | _LONG
@@ -236,6 +258,10 @@ class _Benefits:
     declined: tuple[str, ...]
     #: Human Resourceful on a Long Rest (:func:`_resourceful`).
     inspired: _Inspiration | None = None
+    #: A creature recording no usage counters: ``True`` when this rest gives
+    #: back every use its stat block counts, so its counters are recorded
+    #: (none spent); ``False`` when they stay unknown; ``None`` otherwise.
+    uses_recorded: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -260,16 +286,25 @@ class PreparedRest:
     #: The step's own facts for the record (time, event, credit).
     detail: dict[str, object] | None = None
     rage_time: _RageTime | None = None
+    #: The creature the GameMaster names resting (``subject``); ``None``:
+    #: the acting character.
+    creature: TurnCreature | None = None
+
+    @property
+    def resting(self) -> TurnSubject:
+        return self.character if self.creature is None else self.creature
 
 
 def _rage_time(
-    index: AuthorityIndex, character: TurnCharacter, episode: RestEpisode, rested: int
+    index: AuthorityIndex, character: TurnSubject, episode: RestEpisode, rested: int
 ) -> _RageTime | None:
     """A standing Rage after *rested* seconds of this rest's game time in
     all (an interruption's attested exertion included): at least
     its time at the rest's anchor plus the rest since (time between segments
     is not counted, so this is a lower bound; a total already attested higher
     stands). Absolute, so applying it twice changes nothing."""
+    if not isinstance(character, TurnCharacter):
+        return None  # a creature holds no Rage
     standing = rage.active(character)
     if standing is None:
         return None
@@ -288,11 +323,13 @@ def _rage_time(
     return _RageTime(standing, total, terms.cap_seconds, terms.authorities)
 
 
-def _anchored(character: TurnCharacter, episode: RestEpisode) -> RestEpisode:
+def _anchored(character: TurnSubject, episode: RestEpisode) -> RestEpisode:
     """*episode* anchoring a Rage standing now at its current total, even
     the one already anchored: time attested on it while the rest was
     interrupted (``rage: elapsed``) is the new base, the rest's own time
     already in that total is not counted again."""
+    if not isinstance(character, TurnCharacter):
+        return episode
     standing = rage.active(character)
     if standing is None:
         return episode
@@ -576,11 +613,13 @@ def _slots(state: Dnd5eCharacterState, kind: RestKind) -> None:
 
 
 def _alternative(
-    index: AuthorityIndex, state: Dnd5eCharacterState, kind: RestKind
+    index: AuthorityIndex, state: Dnd5eCharacterState | CreatureState, kind: RestKind
 ) -> tuple[RestAlternativeFact, str] | None:
     """The typed other way the character's species finishes *kind* (an
     Elf's Trance), with its record."""
-    if state.species is None:
+    # shortcut: a creature's recorded species grants no typed trance here;
+    # read it when a creature's species traits are executed.
+    if not isinstance(state, Dnd5eCharacterState) or state.species is None:
         return None
     record = state.species.record_key
     found = [
@@ -606,7 +645,7 @@ _READS = {
 
 def _activity(
     index: AuthorityIndex,
-    state: Dnd5eCharacterState,
+    state: Dnd5eCharacterState | CreatureState,
     kind: RestKind,
     activity: RestActivity | None,
 ) -> tuple[int, dict[str, object], dict[str, str]]:
@@ -777,6 +816,140 @@ def _benefits(
     )
 
 
+def _creature_uses(
+    index: AuthorityIndex, creature: TurnCreature, kind: RestKind
+) -> tuple[tuple[tuple[UsageCounter, UsageCounter], ...], dict[str, str], bool | None]:
+    """The creature's spent uses *kind* gives back by the typed limited-usage
+    notations (``regain`` or ``also_regain``), with the records they rest on;
+    and, when it records no counters (unknown, never assumed unspent),
+    whether this rest gives back every use its stat block counts, so that
+    none can be spent once it is over."""
+    template = creature.stored.state.template_record_key
+    record, component = _LIMITED_USAGE
+    rules: dict[UsageRuleKind, UsageLimitRuleFact] = {}
+    for fact in facts_of(index, record, component):
+        if isinstance(fact, UsageLimitRuleFact):
+            if fact.kind in rules:
+                raise _refuse(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"{record}/{component} types two {fact.kind.value} rules",
+                )
+            rules[fact.kind] = fact
+    usages = {
+        f.entry: f
+        for f in facts_of(index, template)
+        if isinstance(f, CreatureEntryUsageFact)
+    }
+    authorities = {
+        f"source:{r}": certify_template(index, r) for r in (record, template)
+    }
+
+    def back(usage: CreatureEntryUsageFact) -> bool:
+        rule = rules.get(_COUNTED[usage.kind])
+        if rule is None:
+            raise _refuse(
+                RefusalKind.MISSING_AUTHORITY,
+                f"{record}/{component} types no {usage.kind.value} rule under this "
+                "binding",
+            )
+        return kind in rule.regain or kind in rule.also_regain
+
+    counters = creature.stored.state.usage_counters
+    if counters is None:
+        # Any other usage (legendary, form-only, a required entry) keeps it unknown.
+        every = all(u.kind in _COUNTED and back(u) for u in usages.values())
+        return (), authorities, every
+    out = []
+    for counter in counters:
+        if not counter.expended:
+            continue
+        entry = counter.counter_id.removeprefix(f"{template}/")
+        usage = usages.get(entry)
+        if usage is None or usage.kind not in _COUNTED or entry == counter.counter_id:
+            raise _untyped(f"the creature has expended uses of {counter.counter_id}")
+        if back(usage):
+            out.append((counter, counter.model_copy(update={"expended": 0})))
+    return tuple(out), authorities, None
+
+
+def _creature_benefits(
+    index: AuthorityIndex,
+    creature: TurnCreature,
+    kind: RestKind,
+    proposal: RollProposal,
+) -> _Benefits:
+    """What *kind*'s benefits do to this creature (the same typed rest, with
+    no class feature, species option or Rage), or a typed refusal before
+    anything is written."""
+    state = creature.stored.state
+    hp = state.hit_points
+    assert hp is not None and state.conditions is not None  # noqa: S101 — checked
+    held = {c.condition for c in state.conditions}
+    if ConditionKind.UNCONSCIOUS in held:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "the creature is Unconscious: its own recovery ends that first",
+        )
+    if state.active_effects:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"active effect {state.active_effects[0].source.record_key} is not "
+            "executed across a rest",
+        )
+    if proposal.rest_options is not None:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "a creature's rest offers no optional change to answer",
+        )
+    hit_points_before = None
+    if kind is RestKind.SHORT_REST:
+        if proposal.hit_point_dice is None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "say whether the creature spends Hit Point Dice on this Short Rest "
+                "(hit_point_dice: spend or decline)",
+            )
+        if proposal.hit_point_dice == "spend":
+            raise _untyped("the creature spends Hit Point Dice")
+    else:
+        if proposal.hit_point_dice is not None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "Hit Point Dice are spent on a Short Rest, not a Long Rest",
+            )
+        if ConditionKind.EXHAUSTION in held:
+            raise _untyped("the creature has Exhaustion")
+        if hp.maximum_reduction:
+            raise _untyped("the creature's Hit Point maximum is reduced")
+        if hp.temporary:
+            raise _untyped("the creature has temporary Hit Points")
+        if any(a.amount < 0 for a in state.ability_adjustments or ()):
+            raise _untyped("an ability score of the creature is reduced")
+        healing = _one(index, "glossary.long_rest", "benefits", HealingFact)
+        if not healing.restores_all_hit_points:
+            raise _refuse(
+                RefusalKind.MISSING_AUTHORITY,
+                "the Long Rest's typed healing is not the full restoration",
+            )
+        hit_points_before = hp.current
+    regained, authorities, every = _creature_uses(index, creature, kind)
+    return _Benefits(
+        kind, regained, authorities, hit_points_before, (), None, uses_recorded=every
+    )
+
+
+def _benefits_of(
+    index: AuthorityIndex,
+    resting: TurnSubject,
+    kind: RestKind,
+    proposal: RollProposal,
+    rage_time: _RageTime | None,
+) -> _Benefits:
+    if isinstance(resting, TurnCreature):
+        return _creature_benefits(index, resting, kind, proposal)
+    return _benefits(index, resting, kind, proposal, rage_time)
+
+
 def _selections(proposal: RollProposal, step: str) -> None:
     allowed = _STEP_SELECTIONS[step]
     attestation = proposal.attestation
@@ -838,8 +1011,38 @@ def _named(
     return episode
 
 
-def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
-    """Validate a rest step before any effect, or refuse (typed)."""
+def _resting(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> TurnCreature | None:
+    """The creature the GameMaster names resting (``subject``), read under
+    its own binding; ``None`` names the acting character."""
+    ref = proposal.subject
+    if ref is None:
+        return None
+    if ref.kind != "creature":
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "a rest's subject names a creature; leave it out for the acting "
+            "character",
+        )
+    creature = subjects.get(("creature", str(ref.subject_id)))
+    if not isinstance(creature, TurnCreature) or creature.stored.revision == 0:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"creature {ref.subject_id} is no creature of this story",
+        )
+    return creature
+
+
+def prepare(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject] | None = None,
+) -> PreparedRest:
+    """Validate a rest step, the acting character's or the creature the
+    GameMaster names in ``subject``, before any effect, or refuse (typed)."""
     step = proposal.rest_step
     if step is None:
         raise _refuse(
@@ -847,22 +1050,25 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
             "rest names its rest_step: start, interrupt, resume, finish or abandon",
         )
     _selections(proposal, step)
-    index = character.index
+    creature = _resting(proposal, character, subjects or {})
+    resting: TurnSubject = character if creature is None else creature
+    index = resting.index
     if index is None:
         raise _refuse(
             RefusalKind.MISSING_AUTHORITY,
-            "the character's exact binding authority was not resolved",
+            "the resting subject's exact binding authority was not resolved",
         )
     certificate = certify(Operation.REST, index)
-    state = character.stored.state
+    state = resting.stored.state
     hp, death = state.hit_points, state.death_state
+    who = "the character" if creature is None else "the creature"
     if hp is None or death is None or state.conditions is None:
         raise _refuse(
             RefusalKind.MISSING_STATE,
-            "the character records no hit points, death state or conditions",
+            f"{who} records no hit points, death state or conditions",
         )
     if death.dead:
-        raise _refuse(RefusalKind.INVALID_SELECTION, "the character is dead")
+        raise _refuse(RefusalKind.INVALID_SELECTION, f"{who} is dead")
     anchors = state.rest_anchors or RestAnchors()
     attestation = proposal.attestation
 
@@ -874,7 +1080,15 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
         **detail: object,
     ) -> PreparedRest:
         return PreparedRest(
-            step, character, certificate, episode, after, benefits, detail, rage_time
+            step,
+            character,
+            certificate,
+            episode,
+            after,
+            benefits,
+            detail,
+            rage_time,
+            creature,
         )
 
     if step == "start":
@@ -889,14 +1103,14 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
         if ConditionKind.UNCONSCIOUS in {c.condition for c in state.conditions}:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
-                "the character is Unconscious: its own recovery ends that first",
+                f"{who} is Unconscious: its own recovery ends that first",
             )
         need = _rule(index, kind, "starting", RestStartRequirementFact)
         if hp.current < need.minimum_hit_points:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
                 f"a {_NAMES[kind]} starts with at least {need.minimum_hit_points} "
-                f"Hit Point(s); the character has {hp.current}",
+                f"Hit Point(s); {who} has {hp.current}",
             )
         if kind is RestKind.LONG_REST:
             _interval(index, anchors, attestation)
@@ -906,7 +1120,7 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
             )
         name = f"rest-{anchors.begun + 1}"
         episode = _anchored(
-            character,
+            resting,
             RestEpisode(instance_id=name, rest=kind.value, segment=f"{name}.1"),
         )
         after = anchors.model_copy(
@@ -929,7 +1143,7 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
         episode = _named(anchors, attestation, ("interrupted",))
         _rule(index, RestKind.LONG_REST, "resuming", RestResumptionFact)
         resumed = _anchored(
-            character,
+            resting,
             episode.model_copy(
                 update={
                     "status": "running",
@@ -1009,15 +1223,15 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
         # rested (benefits and the episode count only *elapsed*).
         rage_time = _rage_time(
             index,
-            character,
+            resting,
             episode,
             episode.rested_seconds + elapsed + (exertion or 0),
         )
         benefits = None
         if credited:
             assert rule.benefits_of is not None  # noqa: S101
-            benefits = _benefits(
-                index, character, rule.benefits_of, proposal, rage_time
+            benefits = _benefits_of(
+                index, resting, rule.benefits_of, proposal, rage_time
             )
         elif proposal.hit_point_dice is not None or proposal.rest_options is not None:
             raise _refuse(
@@ -1082,8 +1296,8 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
             RefusalKind.INVALID_SELECTION,
             f"the attested activity is longer than the {rested} seconds rested",
         )
-    rage_time = _rage_time(index, character, episode, rested)
-    benefits = _benefits(index, character, kind, proposal, rage_time)
+    rage_time = _rage_time(index, resting, episode, rested)
+    benefits = _benefits_of(index, resting, kind, proposal, rage_time)
     benefits = replace(benefits, authorities=benefits.authorities | authorities)
     field = (
         "last_short_rest_marker"
@@ -1104,7 +1318,7 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRest:
 
 
 def _effect(
-    character: TurnCharacter,
+    subject: TurnSubject,
     target: str,
     value_json: str,
     operation: Literal["set", "apply_effect", "end_effect"] = "set",
@@ -1113,8 +1327,8 @@ def _effect(
         target=target,
         operation=operation,
         value_json=value_json,
-        subject_kind="character",
-        subject_id=character.subject_id,
+        subject_kind="creature" if isinstance(subject, TurnCreature) else "character",
+        subject_id=subject.subject_id,
     )
 
 
@@ -1126,7 +1340,7 @@ def resolve(
     Settling an interruption that a Persistent Rage regain waited on offers
     that regain through *dice*'s decision source, after what the
     interruption earned (without one, nothing is chosen or spent)."""
-    character = prepared.character
+    character = prepared.resting
     state = character.stored.state
     effects: list[SheetEffect] = []
     provenance: dict[str, object] = {
@@ -1137,6 +1351,11 @@ def resolve(
         "certificate": prepared.certificate.as_json(),
         **(prepared.detail or {}),
     }
+    if prepared.creature is not None:
+        provenance["subject"] = {
+            "kind": "creature",
+            "subject_id": str(prepared.creature.subject_id),
+        }
     timed = prepared.rage_time
     if timed is not None:
         # The rest's time counts on a standing Rage, with or without benefits.
@@ -1178,6 +1397,11 @@ def resolve(
             }
             for before, after in benefits.regained
         ]
+        if benefits.uses_recorded is not None:
+            # Uses never recorded stay unknown unless this rest gave them all back.
+            provenance["uses_recorded"] = benefits.uses_recorded
+            if benefits.uses_recorded:
+                effects.append(_effect(character, "usage_counters", "[]"))
         if benefits.hit_points_before is not None:
             assert state.hit_points is not None  # noqa: S101 — prepare checked
             effects.append(
@@ -1211,6 +1435,8 @@ def resolve(
             credited.get((c.counter_id, c.item_id), c)
             for c in state.usage_counters or ()
         )
+        # Only the acting character's Initiative marks a regain as waiting.
+        assert isinstance(character, TurnCharacter)  # noqa: S101
         regained, record = rage.settlement_regain(
             character, counters, dice, stopped.regain_waits
         )

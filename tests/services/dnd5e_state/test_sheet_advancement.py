@@ -801,24 +801,26 @@ def test_a_gained_level_brings_its_features_guards_into_play() -> None:
     operation its holder's unexecuted feature could change applies from the
     gained level, read from the class level like any other holder. A Fighter
     who gains level 2 holds Tactical Mind, so an ability check that level 1
-    made is refused; a Barbarian who gains level 2 holds Danger Sense, so a
-    Dexterity save is refused. Each is a typed refusal before any die."""
+    made is refused, a typed refusal before any die. (Danger Sense, held
+    until C21, now executes: the test below.)"""
     index = real_index()
-    for class_key, operation, feature in (
-        (FIGHTER, lambda c: checks.prepare(check_proposal(), c), "tactical_mind"),
-        (
-            BARBARIAN,
-            lambda c: saves.prepare(c, AbilityScore.DEXTERITY, 12, "x"),
-            "danger_sense",
-        ),
-    ):
-        before = _at(class_key, 1)
-        operation(srd_character(before))
-        after = advancement.gained_state(index, before, class_key, FIXED)
-        with pytest.raises(AdjudicationRefusal) as caught:
-            operation(srd_character(after))
-        assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
-        assert feature in caught.value.detail
+    before = _at(FIGHTER, 1)
+    checks.prepare(check_proposal(), srd_character(before))
+    after = advancement.gained_state(index, before, FIGHTER, FIXED)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        checks.prepare(check_proposal(), srd_character(after))
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert "tactical_mind" in caught.value.detail
+
+
+def test_a_barbarian_gaining_level_2_has_danger_sense_on_dexterity_saves() -> None:
+    index = real_index()
+    before = _at(BARBARIAN, 1)
+    dex = saves.prepare(srd_character(before), AbilityScore.DEXTERITY, 12, "x")
+    assert dex.advantage_sources == ()
+    after = advancement.gained_state(index, before, BARBARIAN, FIXED)
+    dex = saves.prepare(srd_character(after), AbilityScore.DEXTERITY, 12, "x")
+    assert dex.advantage_sources == ("classes.barbarian.danger_sense/danger_sense",)
 
 
 def test_refusals_write_nothing(table: Table, srd_content: Seeder) -> None:

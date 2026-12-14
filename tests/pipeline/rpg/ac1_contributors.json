@@ -1,0 +1,2511 @@
+{
+ "about": "AC1 contributor comparison for #231 milestone 1 (CRD Issue 15d), batch: saves, creature damage, turn start, zero HP. Maintained by hand; see docs/architecture/issue-15d-ac1-contributor-comparison.md.",
+ "source_root": "docs/sources/community/dnd-5e-srd-markdown",
+ "scans": [
+  {
+   "id": "character",
+   "files": [
+    "classes.md",
+    "feats.md",
+    "character-origins.md"
+   ],
+   "section": null,
+   "patterns": [
+    "saving throws?\\b",
+    "D20 Tests?\\b",
+    "\\b0 Hit Points|Hit Points? instead",
+    "start of (each of )?(your|its|their|the \\w+'s) (next )?turns?",
+    "Resistance to|Immunity to|reduce the damage|damage you take|takes? (no|half) damage|reduces? (it|that damage|the damage|the total)|\\bhalve"
+   ]
+  },
+  {
+   "id": "creature_traits",
+   "files": [
+    "monsters-A-Z.md",
+    "animals.md"
+   ],
+   "section": "Traits",
+   "patterns": [
+    "saving throws?\\b|Saving Throw",
+    "\\b0 Hit Points|Hit Points? instead|\\bdies\\b|destroyed",
+    "(start|end) of (each of )?(its|their|the \\w+'s) (next )?turns?|ends any turn|starts its turn",
+    "Resistance|Immunity to \\w+ damage|takes? (no|half) damage|\\d+ damage or more|damage (it|the \\w+) takes|regains?"
+   ]
+  }
+ ],
+ "reasons": {
+  "proficiency_table": "a class's saving-throw proficiencies: a grant, read through validated save-proficiency grants (play.proficiency), not a modifier",
+  "proficiency_grant": "a feature granting save proficiency: read through validated save-proficiency grants, not a modifier",
+  "save_dc_definition": "defines the holder's own save DC for effects it causes; a DC, not a contributor to anyone's save",
+  "forces_target_save": "the holder's own feature forcing another creature's save; belongs to that feature's causing operation (none exists in this batch), not to the saver",
+  "spellcasting": "a spell or Metamagic feature: no general cast operation exists, so it cannot reach these paths (#231 milestone 3)",
+  "concentration": "a Concentration save: no Concentration-maintenance save operation exists in this batch",
+  "attack_path": "changes attack rolls or attack options: the attack contributor comparison, not this batch",
+  "other_family": "changes movement, reactions, cover or another family outside save, damage, turn-start and zero-HP",
+  "rage_upkeep": "an action that extends Rage; not a modifier of the save it forces",
+  "wild_shape": "retained statistics in Wild Shape: no Wild Shape operation exists (unreachable here)",
+  "fall_path": "a fall-damage reduction: the fall path, not this batch (carried over in the doc)",
+  "end_turn": "an end-of-turn trigger: the end_turn edge, a sibling of this batch's turn-start path (open, listed in the doc)",
+  "healing_path": "limits regaining Hit Points: the healing path, not this batch",
+  "after_death_narrative": "a consequence after the creature is destroyed, outside the encounter (reforming elsewhere, days later); the encounter's death result itself is unchanged",
+  "item_or_object": "a carried object's own statistics, not a modifier of the creature's rolls or damage"
+ },
+ "rows": {
+  "danger_sense": {
+   "source": "classes.md:270",
+   "quote": "Advantage on Dexterity saving throws",
+   "path": "save",
+   "names": [
+    "classes.barbarian.danger_sense"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 2
+     },
+     "ability": "dexterity",
+     "shows": "2d20kh1"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 1
+     },
+     "ability": "dexterity"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 2
+     },
+     "ability": "wisdom"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_danger_sense.py"
+   ],
+   "note": "Executed on the selected C21 (typed fact): Advantage on a Barbarian 2's Dexterity save. The Incapacitated exclusion is proven in test_danger_sense.py, not here."
+  },
+  "indomitable": {
+   "source": "classes.md:4761",
+   "quote": "you can reroll it with a bonus equal to your Fighter level",
+   "path": "save",
+   "names": [
+    "classes.fighter.indomitable"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 9
+     },
+     "ability": "wisdom"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 8
+     },
+     "ability": "wisdom"
+    }
+   ]
+  },
+  "indomitable_might": {
+   "source": "classes.md:339",
+   "quote": "Strength saving throw is less than your Strength score",
+   "path": "save",
+   "names": [
+    "indomitable_might"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 18
+     },
+     "ability": "strength"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 18
+     },
+     "ability": "wisdom"
+    }
+   ],
+   "finding": "A Barbarian 18's Strength save rolls a plain d20 total; the source lets the total be replaced by the Strength score when lower. No save contributor list names Indomitable Might, so the save neither applies nor refuses it.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: save contributors"
+  },
+  "monk_evasion": {
+   "source": "classes.md:5133",
+   "quote": "you instead take no damage if you succeed",
+   "path": "save",
+   "names": [
+    "classes.monk.evasion"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 7
+     },
+     "ability": "dexterity"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 7
+     },
+     "ability": "strength"
+    }
+   ],
+   "finding": "Refused on every Dexterity save, including saves with no half-damage clause (Evasion cannot change those): a guarded over-refusal the save seam cannot tell apart, since saves.prepare is not told the effect's damage.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: saves.prepare is not told the effect's damage"
+  },
+  "disciplined_survivor": {
+   "source": "classes.md:5165",
+   "quote": "you can expend 1 Focus Point to reroll it",
+   "path": "save",
+   "names": [
+    "classes.monk.disciplined_survivor"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 14
+     },
+     "ability": "wisdom"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 13
+     },
+     "ability": "wisdom"
+    }
+   ]
+  },
+  "aura_of_protection": {
+   "source": "classes.md:5625",
+   "quote": "gain a bonus to saving throws equal to your Charisma modifier",
+   "path": "save, death save, bystander",
+   "names": [
+    "classes.paladin.aura_of_protection",
+    "an aura held by another creature"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "ability": "wisdom"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 5,
+      "species": "human"
+     },
+     "ability": "wisdom"
+    },
+    {
+     "role": "applicable",
+     "kind": "death_save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     }
+    },
+    {
+     "role": "applicable",
+     "kind": "aura_route",
+     "expect": "refused_naming",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human"
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "in_range": true
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human"
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "in_range": false
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human"
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 5,
+      "species": "human"
+     },
+     "in_range": true
+    },
+    {
+     "role": "applicable",
+     "kind": "aura_route",
+     "expect": "refused_naming",
+     "saver": {
+      "creature": "animals.wolf",
+      "hp": 11,
+      "down": true,
+      "treatment": "character"
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "in_range": true
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_save_contributor_discovery.py"
+   ],
+   "note": "Protected, not executed. An ally's aura now refuses a dying subject's turn-start death save before any die, through the service's discovery (savers() plus bystanders.zero_hp_savers). The #231 priority finding is a precise tested refusal; its bonus is still open for final playability (#231 M1 family: roll alterations, bystanders and turn triggers). A holder named out of range, or a Paladin 5 (no aura yet, Human so no species trait answers), rolls."
+  },
+  "aura_of_courage": {
+   "source": "classes.md:5635",
+   "quote": "Immunity to the Frightened condition",
+   "path": "save",
+   "names": [
+    "classes.paladin.aura_of_courage"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 10
+     },
+     "ability": "wisdom",
+     "imposes": [
+      "frightened"
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "refused_other",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 10
+     },
+     "ability": "wisdom",
+     "masked_by": "classes.paladin.aura_of_protection"
+    }
+   ]
+  },
+  "aura_of_devotion": {
+   "source": "classes.md:5978",
+   "quote": "Immunity to the Charmed condition",
+   "path": "save",
+   "names": [
+    "classes.paladin.oath_of_devotion.aura_of_devotion"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_other",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 7,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "ability": "wisdom",
+     "imposes": [
+      "charmed"
+     ],
+     "masked_by": "classes.paladin.aura_of_protection"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 3,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "ability": "wisdom",
+     "imposes": [
+      "charmed"
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 5,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "ability": "wisdom",
+     "imposes": [
+      "charmed"
+     ]
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_save_contributor_discovery.py"
+   ],
+   "note": "#231 priority finding \"prove a level-3 Devotion Paladin can save\": a Human Devotion Paladin 3 now rolls its Charmed save. Subclass contributors are held from their typed gain level (grants.gained_by in saves._held_keys). The builder's default Elf would answer Fey Ancestry first, so the below-level cases are Human. At 7 the hold returns, masked by Aura of Protection (6), which is found first."
+  },
+  "holy_nimbus": {
+   "source": "classes.md:5988",
+   "quote": "Advantage on any saving throw you are forced to make by a Fiend or an Undead",
+   "path": "save",
+   "names": [
+    "classes.paladin.oath_of_devotion.holy_nimbus"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_other",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 20,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "ability": "wisdom",
+     "masked_by": "classes.paladin.aura_of_protection"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 3,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "ability": "wisdom"
+    }
+   ],
+   "note": "Held from Paladin 20 (typed gain level); a Human Devotion Paladin 3 rolls. Masked at 20 by Aura of Protection, found first."
+  },
+  "rogue_evasion": {
+   "source": "classes.md:7016",
+   "quote": "you instead take no damage if you succeed",
+   "path": "save",
+   "names": [
+    "classes.rogue.evasion"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 7
+     },
+     "ability": "dexterity"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 6
+     },
+     "ability": "dexterity"
+    }
+   ]
+  },
+  "stroke_of_luck": {
+   "source": "classes.md:7050",
+   "quote": "If you fail a D20 Test, you can turn the roll into a 20",
+   "path": "save",
+   "names": [
+    "stroke_of_luck"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 20
+     },
+     "ability": "wisdom"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 19
+     },
+     "ability": "wisdom"
+    }
+   ],
+   "finding": "A Rogue 20's failed save is never offered Stroke of Luck (a failed D20 Test may become a 20): no save list names it, so the save neither offers nor refuses it (#231 priority family: Stroke of Luck's post-roll effect).",
+   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save contributors"
+  },
+  "dark_ones_own_luck": {
+   "source": "classes.md:9719",
+   "quote": "When you make an ability check or a saving throw, you can use this feature to add 1d10",
+   "path": "save",
+   "names": [
+    "classes.warlock.fiend_patron.dark_ones_own_luck"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 6,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "ability": "wisdom"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "sub": "classes.warlock.fiend_patron",
+      "species": "human"
+     },
+     "ability": "wisdom"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 5,
+      "sub": "classes.warlock.fiend_patron",
+      "species": "human"
+     },
+     "ability": "wisdom"
+    }
+   ],
+   "note": "Held from Warlock 6 (typed gain level); a Fiend Warlock 3 or 5 rolls."
+  },
+  "boon_of_fate": {
+   "source": "feats.md:139",
+   "quote": "apply the total rolled as a bonus or penalty to the d20 roll",
+   "path": "save, bystander",
+   "names": [
+    "feats.boon_of_fate"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "feat": "feats.boon_of_fate"
+     },
+     "ability": "dexterity"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3
+     },
+     "ability": "dexterity"
+    }
+   ],
+   "note": "Another holder's Improve Fate is a bystander aura (bystanders.AURAS) with the same discovery boundary as aura_of_protection."
+  },
+  "dwarven_resilience": {
+   "source": "character-origins.md:172",
+   "quote": "Advantage on saving throws you make to avoid or end the Poisoned condition",
+   "path": "save, damage",
+   "names": [
+    "character_origins.dwarf/dwarven_resilience"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "dwarf"
+     },
+     "ability": "constitution",
+     "imposes": [
+      "poisoned"
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "dwarf"
+     },
+     "ability": "constitution"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "dwarf"
+     },
+     "damage_type": "poison",
+     "amount": 6
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "dwarf"
+     },
+     "attacker": "animals.swarm_of_insects",
+     "entry": "Bites"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "dwarf"
+     },
+     "damage_type": "fire",
+     "amount": 6
+    }
+   ],
+   "finding": "Poison damage to a Dwarf is taken in full: the character damage path reads only recorded responses and Rage, so the species Resistance is neither applied nor refused (#231 priority finding 1, still open on the route).",
+   "owner": "#231 M1 (priority finding), family: Character defenses and derived state; seam: damage.preflight / defense.damage_responses"
+  },
+  "fey_ancestry": {
+   "source": "character-origins.md:229",
+   "quote": "Advantage on saving throws you make to avoid or end the Charmed condition",
+   "path": "save",
+   "names": [
+    "character_origins.elf/fey_ancestry"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3
+     },
+     "ability": "wisdom",
+     "imposes": [
+      "charmed"
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3
+     },
+     "ability": "wisdom"
+    }
+   ]
+  },
+  "gnomish_cunning": {
+   "source": "character-origins.md:245",
+   "quote": "Advantage on Intelligence, Wisdom, and Charisma saving throws",
+   "path": "save",
+   "names": [
+    "character_origins.gnome/gnomish_cunning"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "gnome"
+     },
+     "ability": "intelligence"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "gnome"
+     },
+     "ability": "dexterity"
+    }
+   ]
+  },
+  "brave": {
+   "source": "character-origins.md:287",
+   "quote": "Advantage on saving throws you make to avoid or end the Frightened condition",
+   "path": "save",
+   "names": [
+    "character_origins.halfling/brave"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "halfling"
+     },
+     "ability": "wisdom",
+     "imposes": [
+      "frightened"
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "refused_other",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "halfling"
+     },
+     "ability": "wisdom",
+     "masked_by": "character_origins.halfling/luck"
+    }
+   ]
+  },
+  "halfling_luck": {
+   "source": "character-origins.md:291",
+   "quote": "When you roll a 1 on the d20 of a D20 Test, you can reroll the die",
+   "path": "save, death save",
+   "names": [
+    "character_origins.halfling/luck"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "halfling"
+     },
+     "ability": "dexterity"
+    },
+    {
+     "role": "applicable",
+     "kind": "death_save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "halfling"
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "gnome"
+     },
+     "ability": "dexterity"
+    }
+   ]
+  },
+  "heroic_inspiration": {
+   "source": "rules-glossary.md",
+   "quote": null,
+   "path": "save",
+   "names": [
+    "heroic_inspiration"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "heroic_inspiration": true
+     },
+     "ability": "dexterity"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "heroic_inspiration": false
+     },
+     "ability": "dexterity"
+    }
+   ],
+   "finding": "A character holding Heroic Inspiration saves without being offered its reroll: the stored flag is read by no save path (#231 priority finding: a sourced reroll versus a result replacement).",
+   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save/roll decision path"
+  },
+  "bardic_inspiration": {
+   "source": "classes.md:818",
+   "quote": "when the creature fails a D20 Test",
+   "path": "save, bystander",
+   "not_probed": "No sheet state records a Bardic Inspiration die granted to another creature, so no save can hold one yet; it becomes a contributor the moment such state exists (#231 milestone 3).",
+   "owner": "#231 M3 (proposed), family: Roll alterations, bystanders and turn triggers"
+  },
+  "countercharm": {
+   "source": "classes.md:876",
+   "quote": "you can take a Reaction to cause the save to be",
+   "path": "bystander",
+   "names": [
+    "aura held by another creature"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "aura_check",
+     "expect": "refused_naming",
+     "holder": {
+      "cls": "classes.bard",
+      "level": 7
+     },
+     "in_range": true
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_check",
+     "expect": "silent",
+     "holder": {
+      "cls": "classes.bard",
+      "level": 7
+     },
+     "in_range": false
+    }
+   ],
+   "note": "The aura check runs only where adapter.savers() names the saver (see aura_of_protection's finding)."
+  },
+  "staggering_blow": {
+   "source": "classes.md:323",
+   "quote": "Disadvantage on the next saving throw it makes",
+   "path": "save (target)",
+   "evidence": [
+    "tests/pipeline/rpg/test_saves.py"
+   ],
+   "note": "Lives on the target as a recorded active effect; every save refuses an unexecuted active effect (saves.refuse_contributors). No operation applies it yet."
+  },
+  "rage_strength_save": {
+   "source": "classes.md:246",
+   "quote": "Advantage on Strength checks and Strength saving throws",
+   "path": "save",
+   "names": [
+    "classes.barbarian.rage"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "executed",
+     "subject": {
+      "raging_barbarian": 3
+     },
+     "ability": "strength"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "raging_barbarian": 3
+     },
+     "ability": "wisdom"
+    }
+   ]
+  },
+  "rage_resistance": {
+   "source": "classes.md:242",
+   "quote": "Resistance to Bludgeoning, Piercing, and Slashing damage",
+   "path": "damage",
+   "names": [],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "executed",
+     "subject": {
+      "raging_barbarian": 3
+     },
+     "damage_type": "slashing",
+     "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "raging_barbarian": 3
+     },
+     "damage_type": "fire",
+     "amount": 6
+    }
+   ]
+  },
+  "mindless_rage": {
+   "source": "classes.md:361",
+   "quote": "Immunity to the Charmed and Frightened conditions while your Rage is active",
+   "path": "save",
+   "names": [
+    "classes.barbarian.mindless_rage"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 6,
+      "sub": "classes.barbarian.path_of_the_berserker",
+      "raging": true
+     },
+     "ability": "wisdom",
+     "imposes": [
+      "frightened"
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 6,
+      "sub": "classes.barbarian.path_of_the_berserker"
+     },
+     "ability": "wisdom",
+     "imposes": [
+      "frightened"
+     ]
+    }
+   ],
+   "finding": "A raging Berserker 6 makes an ordinary Wisdom save against an effect that would frighten it, though Mindless Rage gives it Immunity to Frightened while raging: neither the save nor the condition immunity reads the feature, so a failure can frighten it.",
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: saves / defense.condition_immune"
+  },
+  "relentless_rage": {
+   "source": "classes.md:315",
+   "quote": "If you drop to 0 Hit Points while your Rage is active",
+   "path": "zero-HP",
+   "evidence": [
+    "tests/ingestion/mechanical/test_relentless_persistent_rage_on_published_release.py",
+    "tests/ingestion/mechanical/test_relentless_trample_on_published_release.py"
+   ],
+   "names": [
+    "an aura held by another creature"
+   ],
+   "cases": [
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 11,
+      "hp": 2
+     },
+     "damage_type": "slashing",
+     "amount": 5
+    },
+    {
+     "role": "applicable",
+     "kind": "aura_route",
+     "expect": "refused_naming",
+     "saver": {
+      "raging_barbarian": 11,
+      "bitten": true
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "in_range": true
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "raging_barbarian": 3,
+      "bitten": true
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "in_range": true
+    }
+   ],
+   "note": "Executed while raging on the delivered route (published proofs listed); without Rage the drop is ordinary, as the inapplicable damage case shows. Its zero-HP save is now discovered for an ally's aura: a raging Barbarian 11 bitten with a Paladin 6 named in range refuses before any die; a raging Barbarian 3 (no Relentless Rage yet) is rolled."
+  },
+  "survivor_defy_death": {
+   "source": "classes.md:4817",
+   "quote": "You have Advantage on Death Saving Throws",
+   "path": "death save",
+   "names": [
+    "classes.fighter.champion.survivor"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "death_save",
+     "expect": "refused_other",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 18,
+      "sub": "classes.fighter.champion"
+     },
+     "masked_by": "classes.fighter.indomitable"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "death_save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 3,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "death_save",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 8,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     }
+    }
+   ],
+   "note": "Held from Fighter 18 (typed gain level); a Champion 3 or 8 rolls its death save. Masked at 18 by Indomitable (9), found first; Survivor's own hold at 18 is proven in test_save_contributor_discovery.py."
+  },
+  "heroic_rally": {
+   "source": "classes.md:4819",
+   "quote": "you regain Hit Points equal to 5 plus your Constitution modifier if you are Bloodied",
+   "path": "turn start",
+   "names": [
+    "heroic_rally"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 18,
+      "sub": "classes.fighter.champion",
+      "hp": 20
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 17,
+      "sub": "classes.fighter.champion",
+      "hp": 20
+     }
+    }
+   ],
+   "finding": "A Bloodied Champion 18's turn begins without Heroic Rally's healing: begin_turn reads no character start-of-turn feature (#231 priority finding: Champion start-turn benefit).",
+   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: adapter._resolve_edge"
+  },
+  "superior_defense": {
+   "source": "classes.md:5173",
+   "quote": "At the start of your turn, you can expend 3 Focus Points",
+   "path": "turn start",
+   "names": [
+    "superior_defense"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 18
+     }
+    }
+   ],
+   "finding": "A Monk 18's turn begins with no Superior Defense option offered (an unoffered optional activation, not a wrong result).",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: begin_turn"
+  },
+  "night_spirit": {
+   "source": "feats.md:173",
+   "quote": "While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant",
+   "path": "damage",
+   "names": [
+    "feats.boon_of_the_night_spirit"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "feat": "feats.boon_of_the_night_spirit"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "target_light": "dim"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "feat": "feats.boon_of_the_night_spirit"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "target_light": "bright"
+    }
+   ],
+   "finding": "Shadowy Form's Resistance is never applied in Dim Light or Darkness, though the route carries the target's light (#231 priority finding 2).",
+   "owner": "#231 M1 (priority finding), family: Conditional resistance; seam: damage.preflight"
+  },
+  "dragonborn_resistance": {
+   "source": "character-origins.md:156",
+   "quote": "Resistance to the damage type determined by your Draconic Ancestry",
+   "path": "damage",
+   "names": [
+    "character_origins.dragonborn"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "dragonborn"
+     },
+     "damage_type": "fire",
+     "amount": 6
+    }
+   ],
+   "finding": "A Dragonborn takes full damage of every type; neither the ancestry's Resistance nor its missing ancestry choice is read.",
+   "owner": "#231 M2 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+  },
+  "tiefling_resistance": {
+   "source": "character-origins.md:367",
+   "quote": "You have Resistance to Fire damage",
+   "path": "damage",
+   "names": [
+    "character_origins.tiefling"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "tiefling"
+     },
+     "damage_type": "fire",
+     "amount": 6
+    }
+   ],
+   "finding": "A Tiefling takes full damage of its legacy's type (Poison, Necrotic or Fire); the legacy Resistance is not read.",
+   "owner": "#231 M2 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+  },
+  "stones_endurance": {
+   "source": "character-origins.md:271",
+   "quote": "When you take damage, you can take a Reaction to roll 1d12",
+   "path": "damage",
+   "names": [
+    "character_origins.goliath"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    }
+   ],
+   "finding": "A Goliath hit by a creature is never offered Stone's Endurance (use versus decline, #231 priority finding).",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: creature damage decision path"
+  },
+  "relentless_endurance": {
+   "source": "character-origins.md:323",
+   "quote": "you can drop to 1 Hit Point instead",
+   "path": "zero-HP",
+   "names": [
+    "character_origins.orc"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "orc",
+      "hp": 2
+     },
+     "damage_type": "slashing",
+     "amount": 5
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "orc",
+      "hp": 20
+     },
+     "damage_type": "slashing",
+     "amount": 5
+    }
+   ],
+   "finding": "An Orc dropped to 0 Hit Points falls Unconscious and dying without Relentless Endurance being offered (use versus decline, #231 priority finding).",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: zero-HP decision path"
+  },
+  "natures_ward": {
+   "source": "classes.md:4469",
+   "quote": "you have Resistance to a damage type associated with your current land choice",
+   "path": "damage",
+   "names": [
+    "nature"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.druid",
+      "level": 10,
+      "sub": "classes.druid.circle_of_the_land"
+     },
+     "damage_type": "fire",
+     "amount": 6
+    }
+   ],
+   "finding": "A Circle of the Land Druid 10 takes full damage of its land's type; neither the Resistance nor the land choice it needs is read.",
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+  },
+  "elemental_affinity": {
+   "source": "classes.md:8611",
+   "quote": "You have Resistance to that damage type",
+   "path": "damage",
+   "names": [
+    "elemental_affinity"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.sorcerer",
+      "level": 6,
+      "sub": "classes.sorcerer.draconic_sorcery"
+     },
+     "damage_type": "fire",
+     "amount": 6
+    }
+   ],
+   "finding": "A Draconic Sorcerer 6 takes full damage of its affinity type.",
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+  },
+  "fiendish_resilience": {
+   "source": "classes.md:9725",
+   "quote": "You have Resistance to that damage type until you choose a different one",
+   "path": "damage",
+   "names": [
+    "fiendish_resilience"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 10,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "damage_type": "fire",
+     "amount": 6
+    }
+   ],
+   "finding": "A Fiend Warlock 10 takes full damage of its chosen type; the choice is not recorded or asked for.",
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+  },
+  "superior_hunters_defense": {
+   "source": "classes.md:6764",
+   "quote": "give yourself Resistance to that damage",
+   "path": "damage",
+   "names": [
+    "superior_hunters_defense"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_other",
+     "subject": {
+      "cls": "classes.ranger",
+      "level": 15,
+      "sub": "classes.ranger.hunter"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "masked_by": "classes.ranger.hunter.defensive_tactics"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.ranger",
+      "level": 15,
+      "sub": "classes.ranger.hunter"
+     },
+     "damage_type": "fire",
+     "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.ranger",
+      "level": 3,
+      "sub": "classes.ranger.hunter",
+      "species": "human"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    }
+   ],
+   "finding": "Masked on creature attacks by the earlier Defensive Tactics refusal; on damage that is not an attack (the shared damage seam every save effect uses) the reaction is never offered.",
+   "owner": "#231 M1 (priority finding), family: Character defenses and derived state; seam: damage decision path"
+  },
+  "deflect_attacks": {
+   "source": "classes.md:5105",
+   "quote": "If you reduce the damage to 0",
+   "path": "damage",
+   "names": [
+    "classes.monk.deflect_attacks"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 3
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "refused_other",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 2
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "masked_by": "classes.monk.unarmored_defense"
+    }
+   ],
+   "note": "The inapplicable Monk 2 is refused by Unarmored Defense (a separate #231 priority finding), so this pair cannot show over-refusal by Deflect Attacks itself."
+  },
+  "uncanny_dodge": {
+   "source": "classes.md:7012",
+   "quote": "halve the attack's damage against you",
+   "path": "damage",
+   "names": [
+    "classes.rogue.uncanny_dodge"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 5
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 4
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    }
+   ]
+  },
+  "dark_ones_blessing": {
+   "source": "classes.md:9682",
+   "quote": "When you reduce an enemy to 0 Hit Points, you gain Temporary Hit Points",
+   "path": "zero-HP (kill benefit)",
+   "names": [
+    "dark_ones_blessing",
+    "temporary_hp"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 2
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 30
+     }
+    }
+   ],
+   "finding": "A Fiend Warlock 3 who drops an enemy to 0 Hit Points gains no Temporary Hit Points: zero-HP outcomes read no kill benefit of the attacker or of a bystander within 10 feet (#231 priority finding: source-eligible kill benefits).",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: zero-HP kill benefits"
+  },
+  "gift_of_the_protectors": {
+   "source": "classes.md:9050",
+   "quote": "the creature magically drops to 1 Hit Point instead",
+   "path": "zero-HP (bystander)",
+   "not_probed": "An Eldritch Invocation (Pact of the Tome) is not recorded on the sheet the save and damage paths read, so no subject can hold it yet; a recorded invocation must be added to this comparison when it exists.",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers"
+  },
+  "magic_items": {
+   "source": "magic-items.md",
+   "quote": null,
+   "path": "save, death save, damage",
+   "names": [
+    "magic_items."
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "items": [
+       "magic_items.ring_of_resistance"
+      ]
+     },
+     "ability": "dexterity"
+    },
+    {
+     "role": "applicable",
+     "kind": "death_save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "items": [
+       "magic_items.periapt_of_wound_closure"
+      ]
+     }
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "items": [
+       "magic_items.ring_of_resistance"
+      ]
+     },
+     "damage_type": "fire",
+     "amount": 6
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "items": [
+       "magic_items.armor_of_resistance"
+      ]
+     },
+     "damage_type": "fire",
+     "amount": 6
+    }
+   ],
+   "finding": "Saves and death saves refuse any equipped or attuned magic item, but character damage has no such guard: a wearer of a Ring or Armor of Resistance takes full damage of its type.",
+   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+  },
+  "undead_fortitude": {
+   "source": "monsters-A-Z.md:19481",
+   "quote": "it makes a Constitution saving throw (DC 5 plus the damage taken)",
+   "path": "zero-HP (creature damage)",
+   "typed_entries": [
+    "Undead Fortitude"
+   ],
+   "names": [
+    "undead_fortitude",
+    "Undead Fortitude",
+    "an aura held by another creature"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "target": {
+      "creature": "monsters.zombies.zombie",
+      "hp": 2
+     },
+     "shows": "Undead Fortitude"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {
+      "creature": "monsters.zombies.zombie",
+      "hp": 20
+     }
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "target": {
+      "creature": "monsters.zombies.ogre_zombie",
+      "hp": 2
+     },
+     "shows": "ogre_zombie/Undead Fortitude"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {
+      "creature": "monsters.zombies.ogre_zombie",
+      "hp": 50
+     }
+    },
+    {
+     "role": "applicable",
+     "kind": "aura_route",
+     "expect": "refused_naming",
+     "saver": {
+      "creature": "monsters.zombies.zombie",
+      "hp": 15,
+      "bitten": true
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "in_range": true
+    },
+    {
+     "role": "applicable",
+     "kind": "aura_route",
+     "expect": "refused_naming",
+     "saver": {
+      "creature": "monsters.zombies.ogre_zombie",
+      "hp": 15,
+      "bitten": true
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "in_range": true
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "creature": "monsters.zombies.zombie",
+      "hp": 15,
+      "bitten": true
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "in_range": false
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_undead_fortitude.py",
+    "tests/ingestion/mechanical/test_undead_fortitude_on_published_release.py"
+   ],
+   "note": "Both Zombies (monsters-A-Z.md:19481 Zombie, :19555 Ogre Zombie) execute their save when a club drops them to 0. Its save is discovered for an ally's aura and refuses before any die when one is named in range. The Radiant and Critical Hit exclusions are proven in the listed tests, not here."
+  },
+  "regeneration": {
+   "source": "monsters-A-Z.md:17248",
+   "quote": "The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate",
+   "path": "zero-HP, turn start",
+   "names": [
+    "Regeneration",
+    "regeneration"
+   ],
+   "typed_entries": [
+    "Regeneration"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "target": {
+      "creature": "monsters.troll.troll",
+      "hp": 2
+     },
+     "shows": "unconscious_regenerating"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "target": {
+      "creature": "monsters.troll.troll_limb",
+      "hp": 2
+     },
+     "shows": "unconscious_regenerating"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {
+      "creature": "monsters.troll.troll",
+      "hp": 84
+     }
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.troll.troll",
+      "hp": 84
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "shows": "regeneration_suppressed"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.troll.troll",
+      "hp": 84
+     },
+     "damage_type": "slashing",
+     "amount": 6
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.troll.troll",
+      "hp": 84,
+      "down": true
+     },
+     "shows": "\"result\": \"regenerated\""
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.troll.troll",
+      "hp": 84,
+      "down": true,
+      "suppressed": true
+     },
+     "shows": "\"result\": \"died\""
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.troll.troll_limb",
+      "hp": 14,
+      "down": true
+     },
+     "shows": "\"regained\": 5"
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.oni.oni",
+      "hp": 10,
+      "max_hp": 119
+     },
+     "shows": "\"regained\": 10"
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.shield_guardian.shield_guardian",
+      "hp": 10,
+      "max_hp": 142
+     },
+     "shows": "\"regained\": 10"
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.oni.oni",
+      "hp": 119,
+      "down": true,
+      "treatment": "character"
+     },
+     "shows": [
+      "\"result\": \"below_minimum\"",
+      "\"operation\": \"death_saving_throw\""
+     ]
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.shield_guardian.shield_guardian",
+      "hp": 142,
+      "down": true,
+      "treatment": "character"
+     },
+     "shows": [
+      "\"result\": \"below_minimum\"",
+      "\"operation\": \"death_saving_throw\""
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "creature": "monsters.troll.troll",
+      "hp": 84,
+      "down": true,
+      "treatment": "character"
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "species": "human"
+     },
+     "in_range": true
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_regeneration.py",
+    "tests/pipeline/rpg/test_creature_effects.py"
+   ],
+   "note": "All four Regeneration traits are typed on the selected C21: Oni :12637 and Shield Guardian :15131 (10 Hit Points, \"if it has at least 1 Hit Point\"), and Troll :17248 (15) and Troll Limb :17329 (5), with Acid/Fire suppression and deferred death. A Troll dropped to 0 falls Unconscious, not dead. A slashing hit on a Troll at 84 rolls, so the earlier any-amount refusal is gone. Fire marks its next turn suppressed. At its turn start a downed Troll regains and wakes; suppressed, it dies; the Limb regains 5. The Oni and the Shield Guardian regain 10. An Oni or Shield Guardian held at 0 under character treatment correctly does not regenerate (below its \"at least 1 Hit Point\") and makes its death save. The turn-start record keeps the Regeneration read (below_minimum) beside the save (adapter._resolve_edge; tests/pipeline/rpg/test_ac1_contributor_comparison.py::test_a_turn_start_death_save_keeps_its_regeneration_record). Any Recharge d6 rolled first is kept beside the save too (fa22acff; test_creature_effects.py). Only the save's d20 is rolled. A downed Troll brings no death save, so an ally's named aura asks nothing.",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers"
+  },
+  "misty_escape": {
+   "source": "monsters-A-Z.md:17693",
+   "quote": "If the vampire drops to 0 Hit Points outside its resting place",
+   "path": "zero-HP",
+   "names": [
+    "Misty Escape"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "target": {
+      "creature": "monsters.vampires.vampire",
+      "hp": 2
+     }
+    }
+   ],
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers"
+  },
+  "multiple_heads": {
+   "source": "monsters-A-Z.md:9763",
+   "quote": "Whenever the hydra takes 25 damage or more on a single turn, one of its heads dies",
+   "path": "creature damage",
+   "names": [
+    "Multiple Heads"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.hydra.hydra",
+      "hp": 148
+     },
+     "damage_type": "slashing",
+     "amount": 30
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.hydra.hydra",
+      "hp": 148
+     },
+     "damage_type": "slashing",
+     "amount": 10
+    }
+   ],
+   "finding": "A Hydra taking 25+ damage loses no head (its head count, its Bite count and its death when all heads die are untracked): damage neither applies nor refuses Multiple Heads.",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage"
+  },
+  "death_burst": {
+   "source": "monsters-A-Z.md:10982",
+   "quote": "Death Burst",
+   "path": "zero-HP (bystander)",
+   "names": [
+    "Death Burst",
+    "Death Throes"
+   ],
+   "typed_entries": [
+    "Death Burst",
+    "Death Throes"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {
+      "creature": "monsters.mephits.dust_mephit",
+      "hp": 2
+     }
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {
+      "creature": "monsters.balor.balor",
+      "hp": 2
+     }
+    }
+   ],
+   "finding": "A Mephit's Death Burst and the Balor's Death Throes are typed (clause_trigger + creature_save_effect) but killing the creature resolves no burst: the bystanders' saves and damage at its death are silently skipped.",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature zero-HP triggers"
+  },
+  "absorption": {
+   "source": "monsters-A-Z.md:6285",
+   "quote": "it regains a number of Hit Points equal to the Lightning damage dealt",
+   "path": "creature damage",
+   "names": [
+    "Absorption"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.flesh_golem.flesh_golem",
+      "hp": 50,
+      "max_hp": 127
+     },
+     "damage_type": "lightning",
+     "amount": 6
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.iron_golem.iron_golem",
+      "hp": 50,
+      "max_hp": 252
+     },
+     "damage_type": "fire",
+     "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.flesh_golem.flesh_golem",
+      "hp": 50,
+      "max_hp": 127
+     },
+     "damage_type": "slashing",
+     "amount": 6
+    }
+   ],
+   "finding": "Partly executed: the selected C21 types each Absorption as an Immunity, so the golem takes no damage (outcome \"absorbed\"), but it does not regain the Hit Points the source gives it (a damaged Flesh Golem hit by 6 Lightning stays at 50, not 56).",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage responses; trait typing"
+  },
+  "magic_resistance": {
+   "source": "monsters-A-Z.md:924",
+   "quote": null,
+   "path": "save (creature)",
+   "names": [
+    "Magic Resistance"
+   ],
+   "typed_entries": [
+    "Magic Resistance"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_save",
+     "expect": "refused_naming",
+     "subject": {
+      "creature": "monsters.balor.balor",
+      "hp": 50
+     },
+     "ability": "dexterity"
+    }
+   ],
+   "finding": "Over-refusal: a Magic Resistance creature refuses every save, including against nonmagical effects (its typed circumstance, spells and magical effects, is not evaluable), so it cannot save against a Topple or a creature's breath.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: saves._creature_trait"
+  },
+  "greater_magic_resistance": {
+   "source": "monsters-A-Z.md:13797",
+   "quote": null,
+   "path": "save (creature)",
+   "names": [
+    "Magic Resistance"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_save",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.rakshasa.rakshasa",
+      "hp": 50
+     },
+     "ability": "dexterity"
+    }
+   ],
+   "finding": "The Rakshasa's Greater Magic Resistance is prose in C21, so its saves neither apply nor refuse it (Magic Resistance, typed, refuses). Silent is right against a nonmagical effect; against a magical one it is an omission.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: creature trait typing"
+  },
+  "legendary_resistance": {
+   "source": "monsters-A-Z.md:75",
+   "quote": null,
+   "path": "save (creature)",
+   "names": [
+    "Legendary Resistance"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_save",
+     "expect": "refused_naming",
+     "subject": {
+      "creature": "monsters.black_dragons.adult_black_dragon",
+      "hp": 50
+     },
+     "ability": "dexterity"
+    }
+   ],
+   "note": "Typed as a save override and refused (the creature's choice after a failed save is not executed). Only the Adult Black Dragon is probed; entry names vary by uses per day, so the typed-member parity check does not cover this group (limit)."
+  },
+  "aura_of_authority": {
+   "source": "monsters-A-Z.md:9519",
+   "quote": "the hobgoblin and its allies have Advantage on attack rolls and saving throws",
+   "path": "save (creature, bystander)",
+   "names": [
+    "Aura of Authority"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_save",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.hobgoblins.hobgoblin_captain",
+      "hp": 50
+     },
+     "ability": "dexterity"
+    }
+   ],
+   "finding": "A Hobgoblin Captain saves without Aura of Authority's Advantage (prose in C21), and its allies' saves never discover it: bystander discovery covers only character-held auras (bystanders.AURAS).",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: creature saves / bystander discovery"
+  },
+  "creature_evasion": {
+   "source": "monsters-A-Z.md:543",
+   "quote": null,
+   "path": "damage (creature save effect)",
+   "names": [
+    "Evasion"
+   ],
+   "typed_entries": [
+    "Evasion"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "breath_on_creature",
+     "expect": "silent",
+     "target": {
+      "creature": "monsters.assassin.assassin",
+      "hp": 97
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "breath_on_creature",
+     "expect": "silent",
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 40
+     }
+    }
+   ],
+   "finding": "An Assassin that succeeds on a Dexterity save against a half-damage effect (a Black Dragon Wyrmling's Acid Breath) takes half damage, though its Evasion is typed (creature_save_damage_override) to take none: the save effect's damage neither applies nor refuses it.",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature_effects save damage"
+  },
+  "bloodied_frenzy": {
+   "source": "monsters-A-Z.md:1489",
+   "quote": null,
+   "path": "save (creature)",
+   "names": [
+    "Bloodied Frenzy"
+   ],
+   "typed_entries": [
+    "Bloodied Frenzy"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_save",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.berserker.berserker",
+      "hp": 10,
+      "max_hp": 67
+     },
+     "ability": "dexterity"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_save",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.berserker.berserker",
+      "hp": 67
+     },
+     "ability": "dexterity"
+    }
+   ]
+  },
+  "sunlight": {
+   "source": "monsters-A-Z.md:17606",
+   "quote": null,
+   "path": "save (creature)",
+   "evidence": [
+    "tests/pipeline/rpg/test_creature_effects.py"
+   ],
+   "note": "Typed creature_roll_modifier turning on sunlight; executed or refused through the sunlight-exposure determination (adapter.sunlight_rollers) with its own tests."
+  },
+  "start_turn_bystander_auras": {
+   "source": "monsters-A-Z.md:77",
+   "quote": null,
+   "path": "turn start (bystander)",
+   "names": [
+    "Stench",
+    "ghast"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3
+     },
+     "others": [
+      {
+       "creature": "monsters.ghast.ghast",
+       "hp": 36
+      }
+     ]
+    }
+   ],
+   "finding": "A character starting its turn beside a Ghast (Stench), Hezrou, Pit Fiend (Fear Aura), Gibbering Mouther, Sea Hag or Aboleth (Mucus Cloud) is never asked for the start-of-turn save: begin_turn has no discovery of another creature's start-turn aura, though these entries are typed.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: begin_turn bystander discovery; #211 spatial facts"
+  },
+  "creature_start_turn_triggers": {
+   "source": "monsters-A-Z.md:1163",
+   "quote": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage",
+   "path": "turn start",
+   "names": [
+    "Barbed Hide",
+    "Berserk"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.clay_golem.clay_golem",
+      "hp": 20,
+      "max_hp": 123
+     }
+    }
+   ],
+   "finding": "A Bloodied Clay or Flesh Golem starts its turn with no Berserk d6, and a grappling or grappled Barbed Devil deals no Barbed Hide damage: begin_turn reads neither (prose in C21).",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: begin_turn"
+  },
+  "damage_side_effects": {
+   "source": "monsters-A-Z.md:15129",
+   "quote": null,
+   "path": "creature damage",
+   "names": [
+    "Bound",
+    "Freeze",
+    "Aversion"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.shield_guardian.shield_guardian",
+      "hp": 142
+     },
+     "damage_type": "slashing",
+     "amount": 10
+    }
+   ],
+   "finding": "Damage-triggered consequences in prose (Shield Guardian's Bound transfer to the amulet's wearer, Water Elemental's Freeze, Flesh Golem's Aversion to Fire, the oozes' Corrosive Form on the attacker, the Nightmare's Confer Fire Resistance on a rider) are not applied or refused by creature damage. Only the Shield Guardian is probed; the others share the shape (limit).",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage"
+  },
+  "engulf_save": {
+   "source": "monsters-A-Z.md:6665",
+   "quote": "has Disadvantage on the saving throw",
+   "path": "save (target)",
+   "not_probed": "The Gelatinous Cube's Engulf, which this trait modifies, is a movement-triggered effect with no operation in this batch; its save is unreachable here.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers"
+  }
+ },
+ "hits": {
+  "character-origins.md:152": "-forces_target_save",
+  "character-origins.md:156": "dragonborn_resistance",
+  "character-origins.md:172": "dwarven_resilience",
+  "character-origins.md:229": "fey_ancestry",
+  "character-origins.md:245": "gnomish_cunning",
+  "character-origins.md:267": "-other_family",
+  "character-origins.md:271": "stones_endurance",
+  "character-origins.md:287": "brave",
+  "character-origins.md:291": "halfling_luck",
+  "character-origins.md:323": "relentless_endurance",
+  "character-origins.md:355": "tiefling_resistance",
+  "character-origins.md:361": "tiefling_resistance",
+  "character-origins.md:367": "tiefling_resistance",
+  "classes.md:18": "-proficiency_table",
+  "classes.md:242": "rage_resistance",
+  "classes.md:246": "rage_strength_save",
+  "classes.md:253": "-rage_upkeep",
+  "classes.md:270": "danger_sense",
+  "classes.md:274": "-attack_path",
+  "classes.md:311": "-other_family",
+  "classes.md:315": "relentless_rage",
+  "classes.md:323": "staggering_blow",
+  "classes.md:325": "-attack_path",
+  "classes.md:339": "indomitable_might",
+  "classes.md:361": "mindless_rage",
+  "classes.md:369": "-forces_target_save",
+  "classes.md:388": "-proficiency_table",
+  "classes.md:818": "bardic_inspiration",
+  "classes.md:876": "countercharm",
+  "classes.md:1727": "-proficiency_table",
+  "classes.md:2184": "-save_dc_definition",
+  "classes.md:2186": "-forces_target_save",
+  "classes.md:2190": "-forces_target_save",
+  "classes.md:2202": "-forces_target_save",
+  "classes.md:2993": "-proficiency_table",
+  "classes.md:3505": "-wild_shape",
+  "classes.md:4457": "-forces_target_save",
+  "classes.md:4469": "natures_ward",
+  "classes.md:4519": "-proficiency_table",
+  "classes.md:4761": "indomitable",
+  "classes.md:4817": "survivor_defy_death",
+  "classes.md:4819": "heroic_rally",
+  "classes.md:4836": "-proficiency_table",
+  "classes.md:5082": "-save_dc_definition",
+  "classes.md:5105": "deflect_attacks",
+  "classes.md:5117": "-fall_path",
+  "classes.md:5125": "-forces_target_save",
+  "classes.md:5133": "monk_evasion",
+  "classes.md:5163": "-proficiency_grant",
+  "classes.md:5165": "disciplined_survivor",
+  "classes.md:5173": "superior_defense",
+  "classes.md:5193": "-other_family",
+  "classes.md:5195": "-forces_target_save",
+  "classes.md:5197": "-forces_target_save",
+  "classes.md:5211": "-forces_target_save",
+  "classes.md:5230": "-proficiency_table",
+  "classes.md:5599": "-save_dc_definition",
+  "classes.md:5625": "aura_of_protection",
+  "classes.md:5631": "-forces_target_save",
+  "classes.md:5635": "aura_of_courage",
+  "classes.md:5978": "aura_of_devotion",
+  "classes.md:5982": "-other_family",
+  "classes.md:5988": "holy_nimbus",
+  "classes.md:6009": "-proficiency_table",
+  "classes.md:6764": "superior_hunters_defense",
+  "classes.md:6781": "-proficiency_table",
+  "classes.md:7000": "-save_dc_definition",
+  "classes.md:7002": "-forces_target_save",
+  "classes.md:7006": "-forces_target_save",
+  "classes.md:7012": "uncanny_dodge",
+  "classes.md:7016": "rogue_evasion",
+  "classes.md:7030": "-forces_target_save",
+  "classes.md:7032": "-forces_target_save",
+  "classes.md:7034": "-forces_target_save",
+  "classes.md:7038": "-proficiency_grant",
+  "classes.md:7050": "stroke_of_luck",
+  "classes.md:7111": "-proficiency_table",
+  "classes.md:7655": "-spellcasting",
+  "classes.md:7656": "-spellcasting",
+  "classes.md:7678": "-concentration",
+  "classes.md:7684": "-spellcasting",
+  "classes.md:8611": "elemental_affinity",
+  "classes.md:8640": "-proficiency_table",
+  "classes.md:8947": "-spellcasting",
+  "classes.md:9005": "-concentration",
+  "classes.md:9050": "gift_of_the_protectors",
+  "classes.md:9066": "-save_dc_definition",
+  "classes.md:9682": "dark_ones_blessing",
+  "classes.md:9719": "dark_ones_own_luck",
+  "classes.md:9725": "fiendish_resilience",
+  "classes.md:9729": "-forces_target_save",
+  "classes.md:9748": "-proficiency_table",
+  "classes.md:11470": "-spellcasting",
+  "classes.md:11474": "-spellcasting",
+  "feats.md:119": "-attack_path",
+  "feats.md:139": "boon_of_fate",
+  "feats.md:173": "night_spirit",
+  "monsters-A-Z.md:73": "-after_death_narrative",
+  "monsters-A-Z.md:75": "legendary_resistance",
+  "monsters-A-Z.md:77": "start_turn_bystander_auras",
+  "monsters-A-Z.md:543": "creature_evasion",
+  "monsters-A-Z.md:838": "-end_turn",
+  "monsters-A-Z.md:918": "death_burst",
+  "monsters-A-Z.md:920": "-end_turn",
+  "monsters-A-Z.md:922": "legendary_resistance",
+  "monsters-A-Z.md:924": "magic_resistance",
+  "monsters-A-Z.md:1163": "creature_start_turn_triggers",
+  "monsters-A-Z.md:1165": "-after_death_narrative",
+  "monsters-A-Z.md:1167": "magic_resistance",
+  "monsters-A-Z.md:1325": "magic_resistance",
+  "monsters-A-Z.md:1489": "bloodied_frenzy",
+  "monsters-A-Z.md:1726": "legendary_resistance",
+  "monsters-A-Z.md:1823": "legendary_resistance",
+  "monsters-A-Z.md:1921": "damage_side_effects",
+  "monsters-A-Z.md:2229": "legendary_resistance",
+  "monsters-A-Z.md:2324": "legendary_resistance",
+  "monsters-A-Z.md:2422": "-after_death_narrative",
+  "monsters-A-Z.md:2424": "magic_resistance",
+  "monsters-A-Z.md:2653": "legendary_resistance",
+  "monsters-A-Z.md:2750": "legendary_resistance",
+  "monsters-A-Z.md:3013": "legendary_resistance",
+  "monsters-A-Z.md:3113": "legendary_resistance",
+  "monsters-A-Z.md:3537": "-after_death_narrative",
+  "monsters-A-Z.md:3539": "magic_resistance",
+  "monsters-A-Z.md:3787": "absorption",
+  "monsters-A-Z.md:3789": "creature_start_turn_triggers",
+  "monsters-A-Z.md:3793": "magic_resistance",
+  "monsters-A-Z.md:4346": "legendary_resistance",
+  "monsters-A-Z.md:4443": "legendary_resistance",
+  "monsters-A-Z.md:4631": "-healing_path",
+  "monsters-A-Z.md:5007": "-after_death_narrative",
+  "monsters-A-Z.md:5009": "magic_resistance",
+  "monsters-A-Z.md:5097": "-after_death_narrative",
+  "monsters-A-Z.md:5099": "magic_resistance",
+  "monsters-A-Z.md:5597": "magic_resistance",
+  "monsters-A-Z.md:5772": "-after_death_narrative",
+  "monsters-A-Z.md:5774": "magic_resistance",
+  "monsters-A-Z.md:5862": "-after_death_narrative",
+  "monsters-A-Z.md:5864": "magic_resistance",
+  "monsters-A-Z.md:5866": "-item_or_object",
+  "monsters-A-Z.md:6119": "-end_turn",
+  "monsters-A-Z.md:6278": "damage_side_effects",
+  "monsters-A-Z.md:6280": "creature_start_turn_triggers",
+  "monsters-A-Z.md:6285": "absorption",
+  "monsters-A-Z.md:6287": "magic_resistance",
+  "monsters-A-Z.md:6665": "engulf_save",
+  "monsters-A-Z.md:6748": "start_turn_bystander_auras",
+  "monsters-A-Z.md:6991": "start_turn_bystander_auras",
+  "monsters-A-Z.md:7074": "-after_death_narrative",
+  "monsters-A-Z.md:7076": "magic_resistance",
+  "monsters-A-Z.md:7722": "legendary_resistance",
+  "monsters-A-Z.md:7821": "legendary_resistance",
+  "monsters-A-Z.md:8002": "damage_side_effects",
+  "monsters-A-Z.md:8240": "legendary_resistance",
+  "monsters-A-Z.md:8337": "legendary_resistance",
+  "monsters-A-Z.md:8735": "-after_death_narrative",
+  "monsters-A-Z.md:9203": "-after_death_narrative",
+  "monsters-A-Z.md:9205": "magic_resistance",
+  "monsters-A-Z.md:9207": "start_turn_bystander_auras",
+  "monsters-A-Z.md:9519": "aura_of_authority",
+  "monsters-A-Z.md:9676": "-after_death_narrative",
+  "monsters-A-Z.md:9678": "magic_resistance",
+  "monsters-A-Z.md:9763": "multiple_heads",
+  "monsters-A-Z.md:9844": "-after_death_narrative",
+  "monsters-A-Z.md:9846": "magic_resistance",
+  "monsters-A-Z.md:9930": "magic_resistance",
+  "monsters-A-Z.md:10183": "absorption",
+  "monsters-A-Z.md:10187": "magic_resistance",
+  "monsters-A-Z.md:10431": "legendary_resistance",
+  "monsters-A-Z.md:10613": "-after_death_narrative",
+  "monsters-A-Z.md:10692": "legendary_resistance",
+  "monsters-A-Z.md:10694": "-after_death_narrative",
+  "monsters-A-Z.md:10887": "magic_resistance",
+  "monsters-A-Z.md:10982": "death_burst",
+  "monsters-A-Z.md:11139": "-after_death_narrative",
+  "monsters-A-Z.md:11141": "magic_resistance",
+  "monsters-A-Z.md:11315": "death_burst",
+  "monsters-A-Z.md:11395": "death_burst",
+  "monsters-A-Z.md:11475": "death_burst",
+  "monsters-A-Z.md:11554": "death_burst",
+  "monsters-A-Z.md:12020": "legendary_resistance",
+  "monsters-A-Z.md:12022": "magic_resistance",
+  "monsters-A-Z.md:12024": "-after_death_narrative",
+  "monsters-A-Z.md:12129": "-after_death_narrative",
+  "monsters-A-Z.md:12131": "magic_resistance",
+  "monsters-A-Z.md:12228": "magic_resistance",
+  "monsters-A-Z.md:12322": "damage_side_effects",
+  "monsters-A-Z.md:12637": "regeneration",
+  "monsters-A-Z.md:13194": "-after_death_narrative",
+  "monsters-A-Z.md:13196": "start_turn_bystander_auras",
+  "monsters-A-Z.md:13198": "legendary_resistance",
+  "monsters-A-Z.md:13200": "magic_resistance",
+  "monsters-A-Z.md:13288": "-after_death_narrative",
+  "monsters-A-Z.md:13290": "magic_resistance",
+  "monsters-A-Z.md:13545": "magic_resistance",
+  "monsters-A-Z.md:13713": "magic_resistance",
+  "monsters-A-Z.md:13797": "greater_magic_resistance",
+  "monsters-A-Z.md:13799": "-after_death_narrative",
+  "monsters-A-Z.md:14030": "legendary_resistance",
+  "monsters-A-Z.md:14125": "legendary_resistance",
+  "monsters-A-Z.md:14221": "-end_turn",
+  "monsters-A-Z.md:14644": "-end_turn",
+  "monsters-A-Z.md:14724": "magic_resistance",
+  "monsters-A-Z.md:14880": "start_turn_bystander_auras",
+  "monsters-A-Z.md:15049": "absorption",
+  "monsters-A-Z.md:15129": "damage_side_effects",
+  "monsters-A-Z.md:15131": "regeneration",
+  "monsters-A-Z.md:15368": "legendary_resistance",
+  "monsters-A-Z.md:15465": "legendary_resistance",
+  "monsters-A-Z.md:15780": "-after_death_narrative",
+  "monsters-A-Z.md:15782": "legendary_resistance",
+  "monsters-A-Z.md:15784": "magic_resistance",
+  "monsters-A-Z.md:15964": "magic_resistance",
+  "monsters-A-Z.md:16048": "legendary_resistance",
+  "monsters-A-Z.md:16144": "legendary_resistance",
+  "monsters-A-Z.md:16244": "-after_death_narrative",
+  "monsters-A-Z.md:16635": "magic_resistance",
+  "monsters-A-Z.md:16900": "legendary_resistance",
+  "monsters-A-Z.md:16902": "magic_resistance",
+  "monsters-A-Z.md:17246": "-end_turn",
+  "monsters-A-Z.md:17248": "regeneration",
+  "monsters-A-Z.md:17329": "regeneration",
+  "monsters-A-Z.md:17331": "-after_death_narrative",
+  "monsters-A-Z.md:17407": "legendary_resistance",
+  "monsters-A-Z.md:17409": "magic_resistance",
+  "monsters-A-Z.md:17604": "-after_death_narrative",
+  "monsters-A-Z.md:17606": "sunlight",
+  "monsters-A-Z.md:17691": "legendary_resistance",
+  "monsters-A-Z.md:17693": "misty_escape",
+  "monsters-A-Z.md:17706": "sunlight",
+  "monsters-A-Z.md:17807": "-after_death_narrative",
+  "monsters-A-Z.md:17809": "magic_resistance",
+  "monsters-A-Z.md:18047": "damage_side_effects",
+  "monsters-A-Z.md:18713": "legendary_resistance",
+  "monsters-A-Z.md:18806": "legendary_resistance",
+  "monsters-A-Z.md:19481": "undead_fortitude",
+  "monsters-A-Z.md:19555": "undead_fortitude"
+ }
+}

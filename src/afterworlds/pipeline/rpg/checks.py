@@ -82,7 +82,7 @@ from afterworlds.pipeline.rpg.dice import (
     decide,
     request,
 )
-from afterworlds.pipeline.rpg.grants import ability_score, chosen_option
+from afterworlds.pipeline.rpg.grants import ability_score, chosen_option, gained_by
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.pipeline.rpg.proficiency_legality import (
     skill_proficiency,
@@ -642,10 +642,8 @@ def _skill_applies(index: AuthorityIndex) -> bool:
 def _features(
     state: Dnd5eCharacterState, index: AuthorityIndex, contributors: frozenset[str]
 ) -> set[str]:
-    """Class features the character has gained, by typed progression level.
-
-    A subclass feature has no typed gain level; holding the subclass counts as
-    holding it (conservative).
+    """Class features the character has gained, by typed progression level;
+    a subclass feature from the level its own record types (``gained_by``).
     """
     held: set[str] = set()
     for cl in state.classes or ():
@@ -654,7 +652,11 @@ def _features(
                 held.add(entry.entitlement_key)
         if cl.subclass_record_key:
             prefix = cl.subclass_record_key + "."
-            held |= {k for k in contributors if k.startswith(prefix)}
+            held |= {
+                k
+                for k in contributors
+                if k.startswith(prefix) and gained_by(index, k, cl.level)
+            }
     return held
 
 

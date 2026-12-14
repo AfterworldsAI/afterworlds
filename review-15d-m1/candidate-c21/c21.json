@@ -1,0 +1,410 @@
+{
+ "anchored_successor_sha256": "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389",
+ "baseline": {
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c20.json",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-32",
+  "successor": "C20"
+ },
+ "batches": {
+  "classes": [
+   "classes.barbarian.danger_sense/danger_sense"
+  ],
+  "monsters": [
+   "monsters.oni.oni/traits",
+   "monsters.shield_guardian.shield_guardian/traits",
+   "monsters.troll.troll/traits",
+   "monsters.troll.troll_limb/traits"
+  ]
+ },
+ "candidate_id": "15d-C21-danger-sense-and-regeneration",
+ "component_applicability": [
+  {
+   "applies_when": {
+    "condition": "incapacitated",
+    "kind": "condition_state",
+    "negated": true
+   },
+   "component_key": "danger_sense",
+   "record_key": "classes.barbarian.danger_sense",
+   "source": {
+    "clause": "unless you have the Incapacitated condition",
+    "file": "classes.md",
+    "line": 270,
+    "quote": "You gain an uncanny sense of when things aren't as they should be, giving you an edge when you dodge perils. You have Advantage on Dexterity saving throws unless you have the Incapacitated condition."
+   }
+  }
+ ],
+ "dry_run_base": false,
+ "facts": [
+  {
+   "component_key": "danger_sense",
+   "fact": {
+    "family": "advantage",
+    "roll": {
+     "ability": "dexterity",
+     "actor": "subject",
+     "context": "saving_throw"
+    },
+    "state": "advantage"
+   },
+   "record_key": "classes.barbarian.danger_sense",
+   "source": {
+    "clause": "You have Advantage on Dexterity saving throws unless you have the Incapacitated condition.",
+    "file": "classes.md",
+    "line": 270,
+    "quote": "You gain an uncanny sense of when things aren't as they should be, giving you an edge when you dodge perils. You have Advantage on Dexterity saving throws unless you have the Incapacitated condition."
+   }
+  },
+  {
+   "component_key": "traits",
+   "fact": {
+    "at": "start_of_turn",
+    "death_only_if_starts_turn_at_zero_without_regenerating": true,
+    "entry": "Regeneration",
+    "family": "creature_regeneration",
+    "hit_points": 15,
+    "minimum_hit_points": null,
+    "section": "trait",
+    "subject": "self",
+    "suppressed_by": [
+     "acid",
+     "fire"
+    ],
+    "suppressed_turn": "next",
+    "turn_of": "source"
+   },
+   "record_key": "monsters.troll.troll",
+   "source": {
+    "clause": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+    "file": "monsters-A-Z.md",
+    "line": 17248,
+    "quote": "**_Regeneration._** The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+   }
+  },
+  {
+   "component_key": "traits",
+   "fact": {
+    "at": "start_of_turn",
+    "death_only_if_starts_turn_at_zero_without_regenerating": true,
+    "entry": "Regeneration",
+    "family": "creature_regeneration",
+    "hit_points": 5,
+    "minimum_hit_points": null,
+    "section": "trait",
+    "subject": "self",
+    "suppressed_by": [
+     "acid",
+     "fire"
+    ],
+    "suppressed_turn": "next",
+    "turn_of": "source"
+   },
+   "record_key": "monsters.troll.troll_limb",
+   "source": {
+    "clause": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+    "file": "monsters-A-Z.md",
+    "line": 17329,
+    "quote": "**_Regeneration._** The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+   }
+  },
+  {
+   "component_key": "traits",
+   "fact": {
+    "at": "start_of_turn",
+    "death_only_if_starts_turn_at_zero_without_regenerating": false,
+    "entry": "Regeneration",
+    "family": "creature_regeneration",
+    "hit_points": 10,
+    "minimum_hit_points": 1,
+    "section": "trait",
+    "subject": "self",
+    "suppressed_by": [],
+    "suppressed_turn": null,
+    "turn_of": "source"
+   },
+   "record_key": "monsters.oni.oni",
+   "source": {
+    "clause": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+    "file": "monsters-A-Z.md",
+    "line": 12637,
+    "quote": "**_Regeneration._** The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+   }
+  },
+  {
+   "component_key": "traits",
+   "fact": {
+    "at": "start_of_turn",
+    "death_only_if_starts_turn_at_zero_without_regenerating": false,
+    "entry": "Regeneration",
+    "family": "creature_regeneration",
+    "hit_points": 10,
+    "minimum_hit_points": 1,
+    "section": "trait",
+    "subject": "self",
+    "suppressed_by": [],
+    "suppressed_turn": null,
+    "turn_of": "source"
+   },
+   "record_key": "monsters.shield_guardian.shield_guardian",
+   "source": {
+    "clause": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+    "file": "monsters-A-Z.md",
+    "line": 15131,
+    "quote": "**_Regeneration._** The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+   }
+  }
+ ],
+ "facts_added_to_mixed": [
+  {
+   "component_key": "traits",
+   "record_key": "monsters.troll.troll"
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "danger_sense",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.danger_sense",
+   "to": "mixed"
+  },
+  {
+   "component_key": "traits",
+   "from": "prose_bound",
+   "record_key": "monsters.troll.troll_limb",
+   "to": "mixed"
+  },
+  {
+   "component_key": "traits",
+   "from": "prose_bound",
+   "record_key": "monsters.oni.oni",
+   "to": "mixed"
+  },
+  {
+   "component_key": "traits",
+   "from": "prose_bound",
+   "record_key": "monsters.shield_guardian.shield_guardian",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "why": "Flavor; no mechanical consequence"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1027,
+    1277
+   ],
+   "why": "The two glossary headings, 'Long Rest' and 'Short Rest'. Each record is already keyed by them"
+  },
+  {
+   "clause": "such as reading, talking, eating, or standing watch",
+   "file": "rules-glossary.md",
+   "lines": [
+    1029
+   ],
+   "why": "The examples of light activity. The typed bound is the level (light_activity); the examples illustrate it and add no field. :1279 names the same four, which is how its 'nothing more strenuous than' reads as light_activity (readings_to_check.activity_is_not_interruption)"
+  },
+  {
+   "clause": "_See also_ \"Short Rest.\"",
+   "file": "rules-glossary.md",
+   "lines": [
+    1050
+   ],
+   "why": "A cross-reference; the benefits it points at are typed as benefits_of: short_rest"
+  },
+  {
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "file": "character-origins.md",
+   "lines": [
+    233
+   ],
+   "why": "Left on character_origins.elf/trance beside the typed alternative. The first sentence says the Elf needs no sleep; the trance's own Long Rest is typed as rest_alternative, so the glossary's 6-hour sleep bound is not what an Elf finishing a Long Rest in trance must meet. Immunity to magical sleep is a condition rule of another kind, not a rest fact, and is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    258
+   ],
+   "why": "The heading 'Level 1: Unarmored Defense'. The record classes.barbarian.unarmored_defense is already keyed by it, and its level is the class progression's (classes.md :74, 'Rage, Unarmored Defense, Weapon Mastery' at level 1), unchanged"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    298
+   ],
+   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.feral_instinct, level 7}"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    313,
+    327
+   ],
+   "why": "The two feature headings, 'Level 11: Relentless Rage' and 'Level 15: Persistent Rage'. Feature gain at Barbarian 11 and 15 is already typed by the class's progression rows (Barbarian Features table, :154 and :186)"
+  },
+  {
+   "clause": "Your Rage can keep you fighting despite grievous wounds.",
+   "file": "classes.md",
+   "lines": [
+    315
+   ],
+   "why": "Introductory sentence; states no rule"
+  },
+  {
+   "clause": "When you receive healing, add the restored Hit Points to your current Hit Points.",
+   "file": "playing-the-game.md",
+   "lines": [
+    1205
+   ],
+   "why": "The rest of the Healing paragraph beside the typed cap: adding restored Hit Points to current Hit Points, 'so any Hit Points regained in excess of the maximum are lost', and the worked example (8 Hit Points of healing at 14 of 20 restores 6). C20 types only the cap 'Your Hit Points can't exceed your Hit Point maximum'; healing arithmetic is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    268
+   ],
+   "why": "The feature heading 'Level 2: Danger Sense'. Feature gain at Barbarian 2 is already typed by the class's progression row (Barbarian Features table, :82), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.danger_sense, level 2}"
+  },
+  {
+   "clause": "You gain an uncanny sense of when things aren't as they should be, giving you an edge when you dodge perils.",
+   "file": "classes.md",
+   "lines": [
+    270
+   ],
+   "why": "Introductory sentence; states no rule. The second sentence of :270 is typed"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17, C18, C19 and C20 fact",
+   "why": "carried from recorded C20 unchanged. C21 adds facts and one applicability to five components of the classes and monsters batches, changing only their facts, that applicability and, for the four prose_bound ones, their handling"
+  },
+  {
+   "what": "creature Recharge and X/Day usage",
+   "why": "Already typed in recorded C20 and not edited: the general rules on monsters.parts_of_a_stat_block/limited_usage (usage_limit_rule recharge {die d6, roll_at start_of_turn, turn_of subject, also_regain [short_rest, long_rest]}, per_day {regain [long_rest]}, recharge_after_rest {regain [short_rest, long_rest]}; monsters.md:429, :431, :433) and creature_entry_usage on 86 Recharge X-Y entries and 59 X/Day entries (32 of them Legendary Resistance). Every 'Recharge X-Y' and 'X/Day' entry heading in monsters-A-Z.md and animals.md reconciles to one of these facts with its printed values, except the two rows below"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    3897
+   ],
+   "what": "Cloaker Phantasms (Recharge after a Short or Long Rest)",
+   "why": "Source-fixed usage left untyped in C5 (its deriver matched 'Recharges after a Short or Long Rest'; the Cloaker prints 'Recharge'). UsageKind has no recharge_after_rest member; schema 33 could admit one, but the entry casts Mirror Image and creature spellcasting is not executable, so there is no current play need. Open under creature spellcasting; Codex (13 Dec 2026, relayed): 'Keep spellcasting cases open.'"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    12241
+   ],
+   "what": "Night Hag Nightmare Haunting (1/Day; Requires Soul Bag)",
+   "why": "Source-fixed usage left untyped since C5 (no pattern for the compound parenthetical). It needs two usage kinds on one entry, which the runtime refuses as 'two usages'. The entry casts Dream, and creature spellcasting is not executable, so no current play need. Open under creature spellcasting; Codex (13 Dec 2026, relayed): 'Keep spellcasting cases open.'"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "what": "Creature Spellcasting 'N/Day' and 'N/Day Each' spell lists (52 lines)",
+   "why": "Per-day limits on spells inside a Spellcasting entry. No creature spellcasting family is typed; they belong with creature spellcasting, outside this batch"
+  },
+  {
+   "what": "Undead Fortitude (Zombie, Ogre Zombie)",
+   "why": "Already typed in recorded C20 and not edited: zero_hit_point_save {trigger damage_reduces_subject_to_zero_hit_points, save constitution, dc {base 5, plus damage_taken}, unless {damage_type radiant, critical_hit true}, on_success {instead_of_zero_hit_points true, set_hit_points 1}} on monsters.zombies.zombie/traits and monsters.zombies.ogre_zombie/traits (monsters-A-Z.md:19481, :19555). Its execution is runtime work"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    17246
+   ],
+   "what": "Troll Loathsome Limbs",
+   "why": "Only its 4/Day usage is typed (C20). The severed limb becoming a Troll Limb, the Exhaustion level per missing limb and regrowth on regaining Hit Points are untyped and stay prose on the same traits component. Open; the runtime refuses at the trigger"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    17693
+   ],
+   "what": "Vampire Misty Escape",
+   "why": "Also replaces 0-Hit-Point death (Shape-Shift to mist, else destroyed). C20 types only its reference to Shape-Shift. Open; the runtime refuses"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    15129,
+    15133,
+    17331
+   ],
+   "what": "The other entries of the touched traits components: Shield Guardian Bound and Spell Storing, Troll Limb Troll Spawn",
+   "why": "Unchanged prose on the same components; C21 adds only the Regeneration fact beside them"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "review-15d-m1/candidate-c20/c20.json": "4ecaca8de003fe5ddde457da590069c1149c3a6a90db22d594f63bbdef36bd3e",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c20.json": "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389"
+ },
+ "readings_to_check": {
+  "advantage_meets_disadvantage": "Restrained imposes Disadvantage on Dexterity saving throws (rules-glossary.md:1222). The general Advantage rule cancels them; nothing is typed here",
+  "danger_sense_gain_level": "Gain at Barbarian 2 is the recorded progression row; the fact states no level and the runtime reads the gain from progression",
+  "danger_sense_payload_reuse": "The fact is the accepted advantage family, byte-identical to the Dexterity-save Advantage recorded on glossary.dodge/dodge_benefits. The family and every vocabulary value are already recorded, so schema 32 is unchanged",
+  "danger_sense_unless_is_applicability_not_termination": "'unless you have the Incapacitated condition' is typed as the component's applies_when, Applicability {kind condition_state, condition incapacitated, negated true}: the benefit does not apply while the subject is Incapacitated and applies again when the condition ends. Dodge's 'You lose these benefits if you have the Incapacitated condition' (rules-glossary.md:756) is instead an effect_termination on its own component, because Dodge is a timed effect that ends. glossary.magic/long_casting is the accepted precedent for a mixed component carrying applies_when with contextual fact claims and no component claim. Codex (13 Dec 2026, relayed): 'Danger Sense applicability approved.'",
+  "incapacitated_includes_conditions_that_impose_it": "Paralyzed, Petrified, Stunned and Unconscious each state 'You have the Incapacitated condition' (rules-glossary.md:1127, :1153, :1423, :1507) and also automatically fail Dexterity saving throws (:1131, :1159, :1425, :1513), so the Advantage is moot for them. Runtime-owned; no field is typed",
+  "no_blinded_or_deafened_exception": "SRD 5.2.1 :270 names only Incapacitated. A Blinded or Deafened Barbarian keeps the Advantage",
+  "regeneration_death_override": "'The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate' is death_only_if_starts_turn_at_zero_without_regenerating true. Codex (13 Dec 2026, relayed): 'Specific death ONLY on its turn at zero failing regeneration overrides immediate death or death from failures.' So it sets aside the instant deaths (playing-the-game.md:1211-1219, recorded on play.damage_and_healing/monster_death, hit_point_maximum_of_0 and massive_damage) and death from Death Saving Throw failures (death_saving_throws, damage_at_0_hit_points) for the Troll and Troll Limb. Order at the start of its turn: at 0 Hit Points and suppressed, it dies; otherwise it regains its Hit Points (0 -> 15 or 5) and lives. Either way no living creature is left at 0 Hit Points at the start of its turn, so it never makes a Death Saving Throw. The regain is held under the recorded hit_point_ceiling and any regain prohibition. The Oni and Shield Guardian print no override, so Monster Death applies to them",
+  "regeneration_minimum_hit_points": "'if it has at least 1 Hit Point' (Oni :12637, Shield Guardian :15131) is minimum_hit_points 1. Monster Death (playing-the-game.md:1215, recorded on play.damage_and_healing/monster_death) still kills either at 0, so the gate matters only where that rule is set aside; the fact states the printed gate and no more",
+  "regeneration_new_family": "No schema-32 family states an entry-keyed, turn-start regain with damage-type suppression and a death override, so schema 33 admits creature_regeneration. It reuses only accepted vocabularies (EntrySection, EntrySubject, RecurrenceBoundary, TurnOwner, TurnWhich, DamageType) and adds no field or member to any accepted family or vocabulary",
+  "regeneration_suppression": "'If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn' is suppressed_by [acid, fire] and suppressed_turn next. Readings left to the runtime, consistent with SRD first: damage of that type actually taken (after Resistance or Immunity) counts, including at 0 Hit Points; 'next turn' is the creature's first turn beginning after the damage, so damage on its own turn suppresses the following one",
+  "regeneration_turn_of_source": "'at the start of each of its turns' is the turn of the creature printing the entry: TurnOwner source, as the entry's subject is self",
+  "troll_at_zero_hit_points_before_its_turn": "RESOLVED by Codex (13 Dec 2026, relayed): 'Troll zero HP is resolved by SRD playing-the-game.md:1209,1227: if not dead instantly, Unconscious until regaining HP.' A Troll or Troll Limb reduced to 0 Hit Points does not die instantly (regeneration_death_override), so by :1209 and :1227 it has the Unconscious condition until it regains any Hit Points. That is the recorded general rule on play.damage_and_healing/falling_unconscious (condition_effect unconscious applies; zero_hit_point_outcome unconscious_and_dying until regains_hit_points). Its Death Saving Throw half is never reached (regeneration_death_override). 'No new condition fact required if already typed generally': no condition or state is typed on the Regeneration facts"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: 'SRD 5.2.1 first, then player-favorable interpretation when no meaningful competing benefit.' Ingestion types only what the SRD states. No ruling was needed for Danger Sense: the printed sentence fixes the roll, the state and the exception"
+ },
+ "schema_delta": {
+  "new_families": [
+   "creature_regeneration"
+  ],
+  "new_value_objects": [],
+  "new_vocabulary": {},
+  "reused_families": [
+   "advantage"
+  ],
+  "reused_vocabulary": [
+   "AbilityScore",
+   "AdvantageState",
+   "ApplicabilityKind",
+   "ConditionKind",
+   "DamageType",
+   "EntrySection",
+   "EntrySubject",
+   "RecurrenceBoundary",
+   "RollActor",
+   "RollContext",
+   "TurnOwner",
+   "TurnWhich"
+  ],
+  "to": "5d-representation-schema-33"
+ },
+ "status": "RAW CANDIDATE: not accepted, recorded or published"
+}

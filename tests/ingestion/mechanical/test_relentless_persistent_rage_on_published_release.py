@@ -88,12 +88,14 @@ _CONFIG = {
 
 
 def _sheet_for(level: int) -> dict[str, Any]:
-    """A Path of the Berserker Barbarian *level*: the shared legal cohort, the
-    fixed Hit Point value at every level after the first (and the maximum it
-    states), Unarmored Defense chosen. Setup validates every field."""
+    """A Barbarian *level* (Path of the Berserker from level 3): the shared
+    legal cohort, the fixed Hit Point value at every level after the first
+    (and the maximum it states), Unarmored Defense chosen. Setup validates
+    every field."""
     index = real_index()
+    subclass = BERSERKER if level >= 3 else None
     state = legal_character(
-        index, BARBARIAN, level, subclass=BERSERKER, hit_die=DieSize.D12
+        index, BARBARIAN, level, subclass=subclass, hit_die=DieSize.D12
     ).model_copy(
         update={
             "hit_point_gains": (HitPointGain(method="level_1"),)

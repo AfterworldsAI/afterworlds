@@ -1810,6 +1810,8 @@ class OrchestratorService:
                     # Issue #211: the fall's damage and Prone are Sojourn's,
                     # audited and applied with the Turn like any roll.
                     assert _scene is not None  # noqa: S101 — set with movement
+                    assert self._spatial is not None  # noqa: S101 — set with _scene
+                    _landed = self._spatial.scene_after(_scene, movement).truth.tokens
                     fell = _with_fall(
                         adj_result,
                         movement,
@@ -1820,6 +1822,10 @@ class OrchestratorService:
                             session_state.dice_handling is DiceHandling.PLAYER_ROLLS
                         ),
                         backend=_dice_svc,
+                        # CRD Issue 15d: the map as the move leaves it.
+                        auras=lambda mover: _adj_svc.fall_auras(
+                            story_id, mover, _landed
+                        ),
                     )
                     if isinstance(fell, str):
                         return self._pipeline_error(
@@ -7212,6 +7218,7 @@ def _with_fall(
     gm_cheating: bool,
     player_rolls: bool,
     backend: DiceService,
+    auras: Callable[[TurnCharacter], None],
 ) -> AdjudicationPassResult | str:
     """*adj_result* with the move's fall as one more resolved record and
     Writer view (issue #211, ADR-015 Fork B1), or why the Turn refuses it.
@@ -7224,9 +7231,14 @@ def _with_fall(
     CRD Issue 15d: a fall whose damage asks the Sojourner (Relentless Rage
     at a drop to 0) comes back as its own sequence (``SequenceStart.fall``)
     instead of a record: the move and the Turn's other records are
-    delivered; the fall's die, the choice and the save are its ledger."""
+    delivered; the fall's die, the choice and the save are its ledger.
+    *auras* refuses, before that question, a save an aura could change."""
     from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
-    from afterworlds.pipeline.rpg.falls import HIT_POINT_TARGETS, fall_operation
+    from afterworlds.pipeline.rpg.falls import (
+        HIT_POINT_TARGETS,
+        fall_operation,
+        relentless_asked,
+    )
 
     assert movement.fall is not None  # noqa: S101 — caller checks
     if roller is None or roller != ("character", str(sheet.sheet_id)):
@@ -7324,6 +7336,8 @@ def _with_fall(
     # resumed, reads.
     mover = with_effects(sheet, mine)
     try:
+        if relentless_asked(fall, mover):
+            auras(mover)
         with dice.operation(0, False):
             record, view = fall_operation(fall, mover, dice, gm_cheating=gm_cheating)
     except PlayerInputRequired as pause:

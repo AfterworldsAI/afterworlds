@@ -3605,6 +3605,8 @@ class FactFamily(StrEnum):
     EFFECT_ENDS_EARLY_REPLACEMENT = "effect_ends_early_replacement"
     #: Schema 32, CRD Issue 15d C20. The most Hit Points a creature can have.
     HIT_POINT_CEILING = "hit_point_ceiling"
+    #: Schema 33, CRD Issue 15d C21. A stat block's Regeneration trait.
+    CREATURE_REGENERATION = "creature_regeneration"
 
 
 # ---------------------------------------------------------------------------
@@ -8026,6 +8028,45 @@ class HitPointCeilingFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class CreatureRegenerationFact:
+    """Schema 33 (CRD Issue 15d C21): the stat-block entry ``entry`` regains
+    ``subject`` ``hit_points`` Hit Points ``at`` each turn of ``turn_of``, if
+    it has at least ``minimum_hit_points`` (``None``: no gate). Taking damage
+    of a type in ``suppressed_by`` stops it working on ``suppressed_turn`` of
+    the creature. Troll: *"The troll regains 15 Hit Points at the start of
+    each of its turns. If the troll takes Acid or Fire damage, this trait
+    doesn't function on the troll's next turn. The troll dies only if it starts
+    its turn with 0 Hit Points and doesn't regenerate."* Oni: *"... if it has
+    at least 1 Hit Point."*
+
+    ``death_only_if_starts_turn_at_zero_without_regenerating`` is the Troll's
+    last sentence: it dies only then, setting aside Monster Death, the other
+    instant deaths and Death Saving Throw failures; at 0 Hit Points before that
+    turn the general Falling Unconscious rule applies (Codex, C21).
+    **Why not** a ``creature_entry_usage`` or a clause family: it is a standing
+    trait with no use, trigger or target. **What it deliberately does not
+    state.** Whether the damage was reduced by Resistance or taken at 0 Hit
+    Points, or the order against other start-of-turn effects; the source prints
+    none of them. ``suppressed_by`` is in :class:`DamageType` order and empty
+    exactly when ``suppressed_turn`` is ``None``. That it sits on a creature is
+    relational and checked by the representation validator.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_REGENERATION
+
+    entry: str
+    section: EntrySection
+    subject: EntrySubject
+    hit_points: int
+    at: RecurrenceBoundary
+    turn_of: TurnOwner
+    minimum_hit_points: int | None
+    suppressed_by: tuple[DamageType, ...]
+    suppressed_turn: TurnWhich | None
+    death_only_if_starts_turn_at_zero_without_regenerating: bool
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -9260,6 +9301,7 @@ MechanicalFact = (
     | EffectDurationReplacementFact
     | EffectEndsEarlyReplacementFact
     | HitPointCeilingFact
+    | CreatureRegenerationFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -13726,6 +13768,8 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     # Schema 32 (CRD Issue 15d C20): a printed DC, its step and a multiple.
     ZeroHitPointSaveOptionFact: {"dc": 1, "dc_increase_per_later_use": 1},
     ClassLevelMultiple: {"times": 1},
+    # Schema 33 (CRD Issue 15d C21): Hit Points regained and the gate.
+    CreatureRegenerationFact: {"hit_points": 1, "minimum_hit_points": 1},
 }
 
 
@@ -14247,6 +14291,28 @@ def _rule_effect_ends_early_replacement(
     return _rule_effect_ends_early(EffectEndsEarlyFact(when=fact.when))
 
 
+def _rule_creature_regeneration(fact: CreatureRegenerationFact) -> list[str]:
+    findings = []
+    if fact.suppressed_by and not _in_order(fact.suppressed_by, list(DamageType)):
+        findings.append(
+            "a regeneration's suppressing damage types are each once, in order"
+        )
+    if bool(fact.suppressed_by) != (fact.suppressed_turn is not None):
+        findings.append(
+            "a regeneration names suppressing damage exactly when it names the "
+            "turn it is suppressed on"
+        )
+    if (
+        fact.death_only_if_starts_turn_at_zero_without_regenerating
+        and fact.minimum_hit_points is not None
+    ):
+        findings.append(
+            "a regeneration gated on Hit Points above 0 cannot be what keeps its "
+            "creature alive at 0"
+        )
+    return findings
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -14289,6 +14355,8 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.ZERO_HIT_POINT_SAVE_OPTION: _rule_zero_hit_point_save_option,
     FactFamily.EFFECT_DURATION_REPLACEMENT: _rule_effect_duration_replacement,
     FactFamily.EFFECT_ENDS_EARLY_REPLACEMENT: _rule_effect_ends_early_replacement,
+    # Schema 33 (CRD Issue 15d C21), likewise.
+    FactFamily.CREATURE_REGENERATION: _rule_creature_regeneration,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -14566,6 +14634,21 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_32_FACT_CLASSES}
+)
+
+#: The one family schema 33 admitted (CRD Issue 15d C21), on the same terms.
+_SCHEMA_33_FACT_CLASSES: tuple[type[Any], ...] = (CreatureRegenerationFact,)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_33_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_33_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_33_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -14896,7 +14979,13 @@ assert (
 #: (:class:`ClassLevelMultiple`). No field on any accepted family and no
 #: component key, so every accepted fact key and provenance coordinate has the
 #: same canonical form under 31 and 32.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-32"
+#:
+#: Version ``33`` admits one fact family, the monster Regeneration trait (CRD
+#: Issue 15d C21): :class:`CreatureRegenerationFact`. It mints no vocabulary
+#: and no value object, and adds no field on any accepted family and no
+#: component key, so every accepted fact key and provenance coordinate has the
+#: same canonical form under 32 and 33.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-33"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -15597,6 +15686,11 @@ def _introductions() -> tuple[_Introduction, ...]:
             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_32)
             for member in members
         )
+    # Schema 33 adds one family and no vocabulary.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_33)
+        for family in _SCHEMA_33_FAMILIES
+    )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -16654,6 +16748,13 @@ _SCHEMA_32_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
     for member in members
 )
 
+SCHEMA_33 = "5d-representation-schema-33"
+
+#: The one family schema 33 admitted, CRD Issue 15d C21. No vocabulary.
+_SCHEMA_33_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_33_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -16746,6 +16847,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_30_FAMILIES, SCHEMA_30),
     (_SCHEMA_31_FAMILIES, SCHEMA_31),
     (_SCHEMA_32_FAMILIES, SCHEMA_32),
+    (_SCHEMA_33_FAMILIES, SCHEMA_33),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -17345,6 +17447,40 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_30,
             SCHEMA_31,
             SCHEMA_32,
+        }
+    ),
+    SCHEMA_33: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
+            SCHEMA_31,
+            SCHEMA_32,
+            SCHEMA_33,
         }
     ),
 }

@@ -25,12 +25,12 @@ def stopped(
     *,
     regain_waits: Literal["ask", "regain_expended_uses"] | None = None,
 ) -> tuple[SheetEffect, ...]:
-    """The effect recording *event* stopping *subject*'s running rest, or
-    nothing: a creature, no rest, a rest not running, or one already stopped
-    (the first executed event stands). *regain_waits* also marks Persistent
-    Rage's regain as waiting on the interruption's settlement, and how (the
-    first mark stands)."""
-    if subject is None or not isinstance(subject.stored.state, Dnd5eCharacterState):
+    """The effect recording *event* stopping *subject*'s running rest (a
+    character's or a creature's), or nothing: no rest, a rest not running,
+    or one already stopped (the first executed event stands). *regain_waits*
+    also marks Persistent Rage's regain as waiting on the interruption's
+    settlement, and how (the first mark stands)."""
+    if subject is None:
         return ()
     anchors = subject.stored.state.rest_anchors
     episode = None if anchors is None else anchors.episode
@@ -49,7 +49,11 @@ def stopped(
             target="rest_anchors",
             operation="set",
             value_json=marked.model_dump_json(),
-            subject_kind="character",
+            subject_kind=(
+                "character"
+                if isinstance(subject.stored.state, Dnd5eCharacterState)
+                else "creature"
+            ),
             subject_id=subject.subject_id,
         ),
     )

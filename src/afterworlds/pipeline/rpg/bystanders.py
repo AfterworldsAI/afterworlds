@@ -17,7 +17,9 @@ other subject the turn read. An anonymous yes/no never stands in for it.
 * **Auras** that change another creature's saves (Aura of Protection and its
   kin, Boon of Fate's Improve Fate, Countercharm): code finds every holder in
   the story; the GameMaster states which cover a saver. A covering aura is
-  not executed here and refuses; a holder named out of range does not.
+  not executed here and refuses; a holder named out of range does not. A
+  fall's save has no GameMaster answer: the map after the move decides
+  (:func:`fall_auras`).
 
 Who is an enemy or an ally is the GameMaster's identification; code does not
 derive allegiance (no accepted state records it), and records the named
@@ -26,8 +28,11 @@ subjects in provenance.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
 from afterworlds.ingestion.mechanical.representation import ConditionKind
-from afterworlds.models.rpg import SubjectRef
+from afterworlds.models.rpg import RollProposal, SubjectRef
 from afterworlds.pipeline.rpg import familiars
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.conditions import cannot_act, effective
@@ -37,7 +42,19 @@ from afterworlds.services.dnd5e_state.turn import (
     TurnSubject,
 )
 
-__all__ = ["AURAS", "allies", "aura_holders", "check_auras", "enemies"]
+if TYPE_CHECKING:
+    from afterworlds.mapper.models import Token
+
+__all__ = [
+    "AURAS",
+    "ZERO_HP_AURAS",
+    "allies",
+    "aura_holders",
+    "check_auras",
+    "enemies",
+    "fall_auras",
+    "zero_hp_savers",
+]
 
 #: Features by which one creature changes another's saving throws, read from
 #: the save-contributor scan (``saves/save-contributor-scan.md``).
@@ -49,6 +66,13 @@ AURAS: frozenset[str] = frozenset(
         "classes.bard.countercharm",
         "feats.boon_of_fate",
     }
+)
+
+#: The :data:`AURAS` that can change a zero-HP save (a death save, Relentless
+#: Rage's, Undead Fortitude's): none is against Charmed or Frightened, the
+#: only saves Aura of Courage, Aura of Devotion and Countercharm bear on.
+ZERO_HP_AURAS: frozenset[str] = frozenset(
+    {"classes.paladin.aura_of_protection", "feats.boon_of_fate"}
 )
 
 
@@ -144,22 +168,105 @@ def aura_holders(characters: list[TurnCharacter]) -> list[TurnCharacter]:
     return out
 
 
+def zero_hp_savers(
+    proposal: RollProposal,
+    character: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> list[tuple[str, str]]:
+    """The subjects *proposal* could make save outside the saves it forces
+    (CRD Issue 15d, AC1): a dying ``begin_turn`` subject's death save, and a
+    damage target that saves when dropped to 0 Hit Points (a raging Relentless
+    Rage holder; a creature printing Undead Fortitude). An external aura could
+    change each, so each is checked like a forced saver."""
+    from afterworlds.pipeline.rpg import damage, lifecycle, rage
+
+    def read(ref: SubjectRef) -> TurnSubject | None:
+        key = (ref.kind, str(ref.subject_id))
+        return character if key == _key(character) else subjects.get(key)
+
+    if proposal.operation == "begin_turn" and proposal.subject is not None:
+        subject = read(proposal.subject)
+        try:
+            dying = subject is not None and lifecycle.dying(subject)
+        except AdjudicationRefusal:
+            return []  # the edge's own preflight refuses it, in order
+        # Regeneration that settles its 0 (a Troll) brings no death save.
+        if subject is None or not dying or damage.settles_at_turn_start(subject):
+            return []
+        return [_key(subject)]
+    sel = proposal.weapon_attack or proposal.creature_attack
+    effect = proposal.creature_save_effect
+    targets = (sel.target,) if sel is not None else effect.targets if effect else ()
+    out = []
+    for ref in targets:
+        target = read(ref)
+        if (isinstance(target, TurnCharacter) and rage.relentless_holder(target)) or (
+            target is not None and damage.undead_fortitude(target) is not None
+        ):
+            out.append(_key(target))
+    return out
+
+
+def fall_auras(
+    holders: list[TurnCharacter], mover: TurnCharacter, tokens: Iterable[Token]
+) -> None:
+    """Refuse, before Relentless Rage's question, a fall's save an aura could
+    change (CRD Issue 15d). No GameMaster names who covers a fall, so the map
+    as the move leaves it decides: a holder with no token on the mover's map
+    is out of range; one placed only coarsely refuses (its place is unknown);
+    one placed refuses, since no fact types the aura's reach."""
+    from afterworlds.pipeline.rpg.saves import _held_keys
+
+    placed = {t.ref: t for t in tokens}
+    for holder in holders:
+        index = holder.index
+        if (
+            holder.sheet_id == mover.sheet_id
+            or index is None
+            or not _held_keys(holder, index, AURAS) & ZERO_HP_AURAS
+        ):
+            continue
+        token = placed.get(f"character:{holder.sheet_id}")
+        if token is None:
+            continue
+        if token.square is None:
+            raise _refuse(
+                RefusalKind.MISSING_STATE,
+                f"aura holder {holder.sheet_id} is placed only coarsely, so whether "
+                "its aura covers the fall's save is unknown",
+            )
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"aura holder {holder.sheet_id} is on the mover's map and no fact types "
+            "its aura's reach, so whether it changes the fall's save is unknown",
+        )
+
+
 def check_auras(
     holders: list[TurnCharacter],
     savers: list[tuple[str, str]],
     in_range: tuple[SubjectRef, ...] | None,
+    relevant: frozenset[str] = AURAS,
 ) -> None:
     """Refuse a save an aura held by another creature could change: the
     GameMaster names which holders' auras cover the savers; a covering aura
-    is not executed here."""
+    is not executed here. *relevant*: the auras that can change these saves
+    (a holder of only others is no question)."""
+    from afterworlds.pipeline.rpg.saves import _held_keys
+
     others = [h for h in holders if ("character", str(h.subject_id)) not in savers]
-    if not savers or not others:
+    changing = [
+        h
+        for h in others
+        if h.index is not None and _held_keys(h, h.index, AURAS) & relevant
+    ]
+    if not savers or not changing:
         return
     if in_range is None:
         raise _refuse(
             RefusalKind.MISSING_STATE,
             "name which of these aura holders cover the savers (an empty list if "
-            "none): " + ", ".join(str(h.subject_id) for h in others),
+            "none): " + ", ".join(str(h.subject_id) for h in changing),
         )
     known = {str(h.subject_id) for h in others}
     for ref in in_range:
@@ -167,7 +274,7 @@ def check_auras(
             raise _refuse(
                 RefusalKind.INVALID_SELECTION, f"{ref.subject_id} holds no such aura"
             )
-    if in_range:
+    if {str(r.subject_id) for r in in_range} & {str(h.subject_id) for h in changing}:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             "an aura held by another creature can change this save and is not "

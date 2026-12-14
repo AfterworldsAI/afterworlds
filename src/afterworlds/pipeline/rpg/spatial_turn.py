@@ -2476,9 +2476,12 @@ def body_state(subject: TurnSubject) -> Literal["dead", "incapacitated"] | None:
         return "dead"
     if hp is not None and hp.current <= 0:
         if isinstance(subject, TurnCreature):
-            treatment = subject.stored.state.zero_hit_point_treatment
-            if treatment is not None and not treatment.as_character:
-                return "dead"  # a monster dies at 0 Hit Points
+            from afterworlds.pipeline.rpg.damage import possible_conditions
+
+            # A monster dies at 0 Hit Points, unless its Regeneration defers
+            # that death to its turn's start (it lies Unconscious until then).
+            if not possible_conditions(subject):
+                return "dead"
         return "incapacitated"  # Unconscious, or not yet known to be dead
     if subject.index is None:
         return None

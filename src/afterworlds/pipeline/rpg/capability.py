@@ -102,8 +102,16 @@ __all__ = [
 #: operation was then remade as a persistent episode (start, interrupt,
 #: resume, finish, abandon), governing also each rest's ``starting`` and the
 #: Long Rest's ``resuming``; unpublished, so the versions are kept.
-MANIFEST_VERSION = "15b-manifest-12"
-ADAPTER_VERSION = "15b-d20-16"
+#: CRD Issue 15d (#231) C21: ``begin_turn`` governs what a typed
+#: Regeneration's regain at 0 reads (``death_saving_throws``,
+#: ``falling_unconscious``); a fingerprint published under ``-12`` (on
+#: ``main``) moves, so the manifest version moves. Runtime behaviour also
+#: changed since ``-16`` was published on ``main`` (Danger Sense, creature
+#: limited uses and rests, Undead Fortitude and Regeneration, zero-HP aura
+#: refusals, subclass gain levels, withheld hidden refusals), so the adapter
+#: version moves too.
+MANIFEST_VERSION = "15b-manifest-13"
+ADAPTER_VERSION = "15b-d20-17"
 
 
 class RefusalKind(StrEnum):
@@ -420,10 +428,29 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
     (_DAMAGE, "falling_unconscious"),
     (_DAMAGE, "stable"),
 )
+#: A typed Regeneration's regain at 0 as the creature's turn begins
+#: (``damage.regenerate`` -> ``lifecycle._regain``): the counters reset and
+#: the falling Unconscious ends. Prone after it (``glossary.unconscious``) is
+#: governed for every operation through ``CONDITION_RECORDS``.
+_RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
+    (_DAMAGE, "death_saving_throws"),
+    (_DAMAGE, "falling_unconscious"),
+)
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C20 successor (schema 32), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C19
+#: Issue 15d C21 successor (schema 33), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C20
+#: (projection ``70905440-…``): C21 adds five facts on five components
+#: (Danger Sense's Dexterity-save Advantage, applying unless Incapacitated,
+#: and the Troll's, Troll Limb's, Oni's and Shield Guardian's Regeneration),
+#: all on per-subject records (certified by :func:`certify_template`) in no
+#: shared governing set, so no governing set moved with the data
+#: (``review-15d-m1/recording-c21/recert/``). With it, ``begin_turn`` executes
+#: a typed Regeneration, whose regain at 0 reads the death-save counters'
+#: reset and the falling Unconscious: those join its governing set (Prone
+#: after Unconscious is already governed through ``CONDITION_RECORDS``), so
+#: its fingerprint is re-pinned and the manifest version moves. C20 was
+#: itself recertified from C19
 #: (projection ``4b8a3123-…``): C20 adds six facts on four components
 #: (Relentless Rage's save option, Persistent Rage's three replacements,
 #: Feral Instinct's Initiative Advantage and the Hit Point ceiling on
@@ -491,7 +518,7 @@ _DEATH_SAVE_PROCEDURE: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("70905440-dfe9-593e-a927-e3cef67b3df0"),
+    UUID("cb7617d4-474c-57bb-8582-445d6d544202"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -661,10 +688,12 @@ MANIFEST: dict[Operation, Capability] = {
             "turn is active; at most one per delivered Turn"
         ),
         effects=(
-            "the subject's turn instance begins (an appended edge); a dying "
-            "subject makes its death save"
+            "the subject's turn instance begins (an appended edge); a creature's "
+            "typed Regeneration regains Hit Points (at 0 ending its fall's "
+            "Unconscious, leaving it Prone) or, where it defers death, the "
+            "creature dies; a dying subject makes its death save"
         ),
-        fingerprint="87e613c653e85610544f83b5aedc90eb2476480fd833a7ff50a4f1c252544665",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="56bb5622c2e5dd73783c6e5e90ca129d60d90982f3ba25e9679eb9f5fce45dae",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_TURN: Capability(
         Operation.END_TURN,
@@ -1067,7 +1096,7 @@ def _governing(
             *_AMMUNITION_SUPPLIES,
             *_BLOODIED_PROCEDURE,
         ),
-        Operation.BEGIN_TURN: _TURN_PROCEDURE,
+        Operation.BEGIN_TURN: (*_TURN_PROCEDURE, *_RECOVERY_AT_ZERO),
         Operation.END_TURN: _TURN_PROCEDURE,
         Operation.DEATH_SAVING_THROW: _DEATH_SAVE_PROCEDURE,
         Operation.STABILIZE: (*_FIRST_AID_PROCEDURE, *_ECONOMY_PROCEDURE),

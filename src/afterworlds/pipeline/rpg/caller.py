@@ -350,7 +350,9 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " that does not take its Opportunity Attack or"
                                 " readied action. For close_door answering a"
                                 " trigger: the creature shutting its readied"
-                                " door. Null otherwise."
+                                " door. For rest: a creature of the story that"
+                                " rests (null: the acting character). Null"
+                                " otherwise."
                             ),
                         },
                         "species": {
@@ -732,7 +734,8 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                         "rest_step": _selection(
                             ["start", "interrupt", "resume", "finish", "abandon"],
                             "For rest, outside combat and any turn: start the"
-                            " acting character's rest (with rest); interrupt"
+                            " acting character's rest, or the rest of the"
+                            " creature subject names (with rest); interrupt"
                             " it, attestation.elapsed_seconds being the game"
                             " time rested since its start or latest"
                             " resumption; resume an interrupted Long Rest;"
@@ -822,6 +825,15 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " exertion_seconds, how long the exertion"
                                 " itself lasted. Null otherwise."
                             ),
+                        },
+                        "auras_in_range": _SUBJECT_LIST
+                        | {
+                            "description": (
+                                "For begin_turn of a dying subject: which"
+                                " creatures marked save_aura in the scene have"
+                                " it within an aura that covers it (an empty"
+                                " list if none). Null otherwise."
+                            )
                         },
                         "reaction_to": {
                             "oneOf": [{"type": "string"}, {"type": "null"}],

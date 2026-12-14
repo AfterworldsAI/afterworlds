@@ -141,6 +141,8 @@ __all__ = [
     "SCHEMA_31_VERSION",
     "SCHEMA_32_HASH",
     "SCHEMA_32_VERSION",
+    "SCHEMA_33_HASH",
+    "SCHEMA_33_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -218,6 +220,8 @@ SCHEMA_31_VERSION = "5d-representation-schema-31"
 SCHEMA_31_HASH = "a7a29f4e1f8e55453fd4cf2cc365adcfb5d027ffe39f6a392754f5443e33234c"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_32_VERSION = "5d-representation-schema-32"
 SCHEMA_32_HASH = "0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_33_VERSION = "5d-representation-schema-33"
+SCHEMA_33_HASH = "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1159,6 +1163,27 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "rather than asserting. A schema-31 declaration carrying a new "
             "family or member is refused by the introduction manifest, never "
             "flattened. The policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_32_VERSION, SCHEMA_32_HASH): SchemaLift(
+        lift_id="5d-lift-schema-32-to-33",
+        from_version=SCHEMA_32_VERSION,
+        from_hash=SCHEMA_32_HASH,
+        to_version=SCHEMA_33_VERSION,
+        to_hash=SCHEMA_33_HASH,
+        rationale=(
+            "Schema 33 admits one family for the monster Regeneration trait "
+            "(CRD Issue 15d C21): creature_regeneration, built only from "
+            "accepted vocabularies. It mints no vocabulary and no value object, "
+            "and adds no field to any accepted family, no member to any "
+            "accepted vocabulary, no value shape on an accepted family and no "
+            "component key. Nothing accepted moves. No accepted component "
+            "states a fact of the new family, so every accepted payload -- and "
+            "its fact key and provenance coordinate -- is byte-identical under "
+            "both contracts, which verify_lift proves element by element rather "
+            "than asserting. A schema-32 declaration carrying the new family is "
+            "refused by the introduction manifest, never flattened. The policy "
+            "contract does not move with it."
         ),
     ),
 }

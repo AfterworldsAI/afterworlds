@@ -54,6 +54,7 @@ from afterworlds.pipeline.rpg import (
     creature_attacks,
     creature_effects,
     creature_types,
+    damage,
     encounters,
     familiars,
     lifecycle,
@@ -68,7 +69,7 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
     certify,
 )
-from afterworlds.services.dnd5e_state.turn import TurnCreature
+from afterworlds.services.dnd5e_state.turn import TurnCreature, with_effects
 
 _Outcome = Literal[
     "success", "failure", "critical_success", "critical_failure", "undetermined"
@@ -391,10 +392,8 @@ def _initiative_stops(
     acting character's Persistent Rage regain may wait on that rest."""
     out: list[SheetEffect] = []
     for ref in rollers:
-        if ref.kind != "character":
-            continue
-        me = ref.subject_id == character.subject_id
-        subject = character if me else subjects.get(("character", str(ref.subject_id)))
+        me = ref.kind == "character" and ref.subject_id == character.subject_id
+        subject = character if me else subjects.get((ref.kind, str(ref.subject_id)))
         waits = rage.regain_waits(character, hidden) if me else None
         out += rest_marks.stopped(subject, "rolling_initiative", regain_waits=waits)
     return tuple(out)
@@ -512,6 +511,9 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
         return "Rages" if mode == "enter" else "Keeps raging"
     if operation == Operation.REST.value:
         name = "Short Rest" if provenance.get("rest") == "short_rest" else "Long Rest"
+        if provenance.get("subject") is not None:
+            # Not the character's: the Writer must not narrate it resting.
+            name = f"A creature's {name}"
         suffix = {
             "start": " begins",
             "interrupt": " interrupted",
@@ -604,15 +606,16 @@ class D20RulesSystemAdapter:
             subject = _edge_subject(proposal, character, subjects or {})
             # The preflight view carries every condition earlier operations
             # could apply: an Unconscious subject may be dying by the time its
-            # turn begins, so its death save is checked now.
+            # turn begins, so its death save is checked now, unless its
+            # Regeneration settles 0 Hit Points instead (checked here).
             unconscious = any(
                 c.condition is ConditionKind.UNCONSCIOUS
                 for c in subject.stored.state.conditions or ()
             )
-            if proposal.operation == Operation.BEGIN_TURN.value and (
-                lifecycle.dying(subject) or unconscious
-            ):
-                lifecycle.prepare(subject)
+            if proposal.operation == Operation.BEGIN_TURN.value:
+                settled = damage.settles_at_turn_start(subject)
+                if (lifecycle.dying(subject) or unconscious) and not settled:
+                    lifecycle.prepare(subject)
             return
         if proposal.operation in _ENCOUNTER:
             self._prepare_encounter(proposal, character, subjects or {})
@@ -633,7 +636,7 @@ class D20RulesSystemAdapter:
             rage.prepare(proposal, character)
             return
         if proposal.operation == Operation.REST.value:
-            rest.prepare(proposal, character)
+            rest.prepare(proposal, character, subjects or {})
             return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             creature_attacks.prepare(proposal, character, subjects or {})
@@ -677,7 +680,7 @@ class D20RulesSystemAdapter:
         if proposal.operation in _EDGES:
             return _expired(proposal, character, subjects, coordination)
         if proposal.operation == Operation.REST.value:
-            return rest.resolve(rest.prepare(proposal, character))[0]
+            return rest.resolve(rest.prepare(proposal, character, subjects))[0]
         # Initiative is certain whatever its dice: a rest step later in the
         # Turn is checked against the rest it stops.
         if proposal.operation in _ENTRY:
@@ -719,8 +722,9 @@ class D20RulesSystemAdapter:
                 }
         if proposal.operation == Operation.BEGIN_TURN.value:
             subject = _edge_subject(proposal, _character, subjects)
-            if lifecycle.dying(subject):
-                # A natural 20 ends Unconscious and leaves the subject Prone.
+            if lifecycle.dying(subject) or damage.may_wake_at_turn_start(subject):
+                # A natural 20, or Regeneration at 0, ends Unconscious and
+                # leaves the subject Prone.
                 return {attacks.subject_key(subject): frozenset({ConditionKind.PRONE})}
         return {}
 
@@ -1076,7 +1080,9 @@ class D20RulesSystemAdapter:
                     rage.prepare(proposal, character), coordination, dice=dice_service
                 )
                 if proposal.operation == Operation.RAGE.value
-                else rest.resolve(rest.prepare(proposal, character), dice_service)
+                else rest.resolve(
+                    rest.prepare(proposal, character, subjects or {}), dice_service
+                )
             )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
@@ -1420,9 +1426,14 @@ class D20RulesSystemAdapter:
         )
         expired = _expired(proposal, character, subjects, coordination)
         recharges: list[dict[str, object]] = []
+        regeneration: dict[str, object] | None = None
         if kind == "begin" and isinstance(subject, TurnCreature):
+            # Regeneration, or the Troll's death, before any death save: the
+            # save sees what it left (Codex, C21).
+            regenerated, regeneration = damage.regenerate(subject)
+            subject = with_effects(subject, list(regenerated))
             recharged, recharges = creature_effects.recharge(subject, dice_service)
-            expired = (*expired, *recharged)
+            expired = (*expired, *regenerated, *recharged)
         if kind == "begin" and lifecycle.dying(subject):
             saved = lifecycle.roll(lifecycle.prepare(subject), dice_service)
             outcomes: dict[str, _Outcome] = {
@@ -1435,12 +1446,24 @@ class D20RulesSystemAdapter:
             outcome = outcomes[saved.outcome]
             if saved.chosen == 1:
                 outcome = "critical_failure"
+            provenance = saved.provenance_json()
+            # What the turn start did before the death save is kept too: the
+            # recharge d6 and the Regeneration read (an Oni held at 0 under
+            # character treatment doesn't regenerate, then saves).
+            before: dict[str, object] = {
+                **({"recharge": recharges} if recharges else {}),
+                **({"regeneration": regeneration} if regeneration else {}),
+            }
+            if before:
+                provenance = json.dumps(
+                    {**json.loads(provenance), **before}, sort_keys=True
+                )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
                 visibility=proposal.visibility,
                 expression=saved.prepared.expression,
                 raw_rolls=saved.raw_rolls,
-                modifiers_json=saved.provenance_json(),
+                modifiers_json=provenance,
                 total=saved.chosen,
                 dc=saved.prepared.rule.success_minimum,
                 outcome=outcome,
@@ -1459,6 +1482,7 @@ class D20RulesSystemAdapter:
                     "operation": proposal.operation,
                     "subject": proposal.subject.model_dump(mode="json"),
                     "recharge": recharges,
+                    **({"regeneration": regeneration} if regeneration else {}),
                 },
                 sort_keys=True,
             ),

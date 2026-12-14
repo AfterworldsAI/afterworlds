@@ -487,6 +487,7 @@ def test_a_newcomer_is_read_from_its_stat_block_and_not_stored_yet() -> None:
     assert state.hit_points is not None
     assert (state.hit_points.current, state.hit_points.maximum) == (10, 10)
     assert (state.conditions, state.active_effects, state.hazards) == ((), (), ())
+    assert state.usage_counters == ()  # recorded, none spent (#231)
     assert state.zero_hit_point_treatment is not None
     assert not state.zero_hit_point_treatment.as_character
     spared = encounters.newcomer(_STORY_ID, _newcomer(treat_as_character=True), _ACTOR)

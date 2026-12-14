@@ -2,8 +2,8 @@
 (Barbarian 15), ``classes.md``:313-331.
 
 Every executing case reads the recorded, selected release
-(``test_rage.selected_index``), C20, whose five schema-32 facts and Feral
-Instinct's Advantage are checked equal to the package session's committed
+(``test_rage.selected_index``). C20 typed its five schema-32 facts and Feral
+Instinct's Advantage, checked equal to the package session's committed
 payloads
 (``tests/ingestion/mechanical/test_relentless_persistent_rage_facts.py``)
 below. The superseded C19 (its pinned file) types none of them and is
@@ -96,6 +96,7 @@ from tests.pipeline.rpg.test_rage import (
     _with_facts,
     _with_state,
     c19_index,
+    c20_index,
     selected_index,
 )
 from tests.pipeline.rpg.test_rage_combat import (
@@ -136,12 +137,13 @@ C20_FACTS: dict[tuple[str, str], tuple[dict[str, Any], ...]] = {
 
 def test_c20_types_what_the_superseded_c19_did_not() -> None:
     """The superseded C19 (its pinned file) types none of the six facts; the
-    selected release carries each beside C19's own facts there, and nothing
-    else. On C19, Relentless Rage's reader refuses by name."""
-    before, selected = c19_index(), selected_index()
+    recorded C20 (its pinned file) carries each beside C19's own facts there,
+    and nothing else; the selected release carries them unchanged. On C19,
+    Relentless Rage's reader refuses by name."""
+    before, recorded = c19_index(), c20_index()
     for (record, component), payloads in C20_FACTS.items():
         prior = before.component(record, component)
-        found = selected.component(record, component)
+        found = recorded.component(record, component)
         assert prior is not None and found is not None
         families = {f.fact.FAMILY.value for f in prior.facts}  # type: ignore[attr-defined]
         assert not families & {p["family"] for p in payloads}
@@ -150,6 +152,11 @@ def test_c20_types_what_the_superseded_c19_did_not() -> None:
                 repr,
                 (*(f.fact for f in prior.facts), *map(fact_from_payload, payloads)),
             )
+        )
+        now = selected_index().component(record, component)
+        assert now is not None
+        assert sorted(map(repr, (f.fact for f in now.facts))) == sorted(
+            map(repr, (f.fact for f in found.facts))
         )
     assert rage.relentless_save(_raging(11)).dc == 10
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -970,7 +977,16 @@ def test_no_rage_is_spent_before_the_interruption_is_settled(
     resting = _resting(expended, **REGAIN)
     with pytest.raises(AdjudicationRefusal) as caught:
         _turn(resting, _initiative(hidden=hidden), _rage())
-    assert "settle it first" in caught.value.detail
+    # #231 AC6: beside a hidden Initiative the player is told the refusal's
+    # kind alone; the backend keeps the refusal itself as its chained cause.
+    cause = caught.value.__cause__ if hidden else caught.value
+    assert isinstance(cause, AdjudicationRefusal)
+    assert "settle it first" in cause.detail
+    assert caught.value.kind is cause.kind is RefusalKind.INVALID_SELECTION
+    if hidden:
+        told = str(caught.value).lower()
+        for private in ("settle", "rest", "rage", "initiative", "interrupt"):
+            assert private not in told, private
     settled, _ = _settle(
         stopped, _step("interrupt", "rest-1.1", 600), _Decider("keep_persistent_rage")
     )
@@ -1146,6 +1162,8 @@ def test_a_turn_with_a_sequence_pauses_for_relentless_after_the_bites_dice(
         ),
         coordination_loader=lambda _story: StoredCoordination(_STORY_ID, 1, document),
         bounded_loader=lambda _story, _ref: [],
+        # Relentless Rage's save is checked against the story's auras.
+        aura_loader=lambda _story: [],
     ).adjudicate(
         _make_assembled(),
         _make_session(DiceHandling.AI_ROLLS),
@@ -1201,6 +1219,7 @@ def _sequenced(character: TurnCharacter, *proposals: RollProposal) -> Any:
             _STORY_ID, 1, TurnCoordination()
         ),
         bounded_loader=lambda _story, _ref: [],
+        aura_loader=lambda _story: [],  # as production wires it
     ).adjudicate(
         _make_assembled(),
         _make_session(DiceHandling.AI_ROLLS),

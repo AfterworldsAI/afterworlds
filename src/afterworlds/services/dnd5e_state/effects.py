@@ -133,6 +133,20 @@ def _usage_counter(state: _State, effect: SheetEffect, value: object) -> _State:
     return state.model_copy(update={"usage_counters": (*kept, counter)})
 
 
+def _usage_counters(state: _State, effect: SheetEffect, value: object) -> _State:
+    """Record a creature's unrecorded usage counters as none spent, once a
+    rest gave back every use it counts (CRD Issue 15d, #231). Recorded
+    counters are never replaced whole, so a replay of a recorded set is a
+    no-op and nothing already spent is erased."""
+    if not isinstance(state, CreatureState):
+        raise ValueError("usage_counters: only a creature's are recorded whole")
+    if effect.operation != "set" or value != []:
+        raise ValueError("usage_counters: set an empty JSON array")
+    if state.usage_counters:
+        raise ValueError("usage_counters: the creature already records spent uses")
+    return state.model_copy(update={"usage_counters": ()})
+
+
 def _creature_species(state: _State, effect: SheetEffect, value: object) -> _State:
     if not isinstance(state, CreatureState):
         raise ValueError("creature_species: only a creature records one")
@@ -172,6 +186,8 @@ def _apply(state: _State, effects: tuple[SheetEffect, ...]) -> _State:
                 state = _death_state(state, effect, value)
             elif effect.target == "usage_counter":
                 state = _usage_counter(state, effect, value)
+            elif effect.target == "usage_counters":
+                state = _usage_counters(state, effect, value)
             elif effect.target == "creature_species":
                 state = _creature_species(state, effect, value)
             elif effect.target == "rest_anchors":
@@ -180,6 +196,13 @@ def _apply(state: _State, effects: tuple[SheetEffect, ...]) -> _State:
                 state = state.model_copy(
                     update={"rest_anchors": RestAnchors.model_validate(value)}
                 )
+            elif effect.target == "regeneration_suppressed":
+                # Set whole, so a replay is a no-op.
+                if not isinstance(state, CreatureState):
+                    raise ValueError("regeneration_suppressed: only a creature's")
+                if effect.operation != "set" or type(value) is not bool:
+                    raise ValueError("regeneration_suppressed: set true or false")
+                state = state.model_copy(update={"regeneration_suppressed": value})
             elif effect.target == "heroic_inspiration":
                 # A character holds at most one; set whole, so a replay is a no-op.
                 if not isinstance(state, Dnd5eCharacterState):
