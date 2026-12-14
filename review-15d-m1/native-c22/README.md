@@ -195,10 +195,10 @@ C21 lifted to 34 passes its own gate at `cd8f4521-27ae-5b7b-a65c-5519ad503046`, 
 
 The proof ran at `c80b62dd`, the mint.
 
-- **After it:** `bb199400` changed only the import order in two test modules.
-- **Unchanged since then:** `src/afterworlds/ingestion/`, `candidate-c22/`, the SRD sources and the native scripts.
+- **After it:** `bb199402` changed only the import order in two test modules, and `fb95b3ea` added this packet and `candidate-c22/README.md`. `git diff --stat c80b62dd HEAD -- src/afterworlds/ingestion review-15d-m1/candidate-c22 tests/ingestion` shows only those three files.
+- **Unchanged since then:** `src/afterworlds/ingestion/`, the candidate data, the SRD sources and the native scripts.
 - **Listed in the report's `checkout` block:** peers' uncommitted runtime edits under `src/afterworlds/api/`, `pipeline/rpg/` (including `capability.py`) and `services/`, and tests under `tests/pipeline/` and `tests/services/`.
-- No file under `ingestion/` was modified.
+- No file under `src/afterworlds/ingestion/` was modified. A peer has since edited `tests/ingestion/mechanical/test_relentless_persistent_rage_on_published_release.py`, a publishing test that this build does not run.
 
 ## Reproduce
 
