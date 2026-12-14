@@ -161,7 +161,13 @@ def _set_up(s: Spine, level: int, preference: str | None = None) -> tuple[str, s
     assert candidate["problems"] == [], candidate["problems"]
     # Offered only to a character gaining Persistent Rage (Barbarian 15).
     assert candidate["persistent_rage_preference_offered"] is (level >= 15)
-    accept: dict[str, Any] = {"expected_candidate_revision": candidate["revision"]}
+    # Only One Base AC: the bases differ, so the Sojourner chooses Unarmored
+    # Defense on Accept (CRD Issue 15d AC2), as the sheet above records it.
+    assert candidate["base_armor_class_options"] == ["default", "unarmored_defense"]
+    accept: dict[str, Any] = {
+        "expected_candidate_revision": candidate["revision"],
+        "base_armor_class": "unarmored_defense",
+    }
     if preference is not None:
         accept["persistent_rage_hidden_initiative"] = preference
     _op(s, story, "accept-character", accept)
@@ -386,6 +392,27 @@ def _hidden_scimitar(goblin: str, sheet: str) -> dict[str, Any]:
     }
 
 
+def _hidden_shortbow(goblin: str, sheet: str) -> dict[str, Any]:
+    """The goblin's hidden Shortbow from beyond 5 feet. Retaliation answers
+    only damage "from a creature that is within 5 feet" (classes.md:365),
+    so no Reaction of the Barbarian's can answer this hit."""
+    return {
+        **_hidden_scimitar(goblin, sheet),
+        "check_label": "Shortbow",
+        "creature_attack": {
+            **_hidden_scimitar(goblin, sheet)["creature_attack"],
+            "entry": "Shortbow",
+            "range": "within_normal_range",
+            "target_within_5_feet": False,
+            "hostiles_within_5_feet": [],
+        },
+    }
+
+
+#: What a hidden goblin attack must never show the Sojourner.
+_SECRETS = ("grik", "goblin", "scimitar", "shortbow", "creature_attack")
+
+
 def _public(s: Spine, story: str, *bodies: dict[str, Any]) -> str:
     """Everything the Sojourner's public routes show for the story, and the
     given Turn responses, as one lowercase text."""
@@ -544,14 +571,15 @@ def test_a_hidden_hit_asks_relentless_at_once_and_reveals_nothing_hidden(
     raging: bool,
     uses: int,
 ) -> None:
-    """Owner ruling A. The goblin's hidden Scimitar hits (1d6 + 2, halved by
-    Rage: 2) a raging Barbarian 11 at 1 Hit Point, which would drop it to 0
-    without killing it outright. The Turn pauses at once with the player's
-    own choice; the question, every public view and the delivered Turn
-    reveal no source, attack, roll, the attack's DC, damage or modifier.
-    A success sets twice the Barbarian level (22) and the Rage stands; a
-    failed save is still a use and drops to 0, ending the Rage; declining
-    spends nothing."""
+    """Owner ruling A. The goblin's hidden Shortbow, from beyond 5 feet, hits
+    (1d6 + 2, halved by Rage: 2) a raging Barbarian 11 at 1 Hit Point, which
+    would drop it to 0 without killing it outright. Retaliation can't answer
+    a source beyond 5 feet (``_hidden_shortbow``), so no Reaction is open.
+    The Turn pauses at once with the player's own choice; the question,
+    every public view and the delivered Turn reveal no source, attack, roll,
+    the attack's DC, damage or modifier. A success sets twice the Barbarian
+    level (22) and the Rage stands; a failed save is still a use and drops
+    to 0, ending the Rage; declining spends nothing."""
     s = rpg_spine
     story, sheet, goblin = _raging_at_one(s, monkeypatch)
     _d20(monkeypatch, 18, *(() if save is None else (save,)))
@@ -559,7 +587,7 @@ def test_a_hidden_hit_asks_relentless_at_once_and_reveals_nothing_hidden(
         s,
         story,
         _edge_roll("begin_turn", goblin),
-        _hidden_scimitar(goblin, sheet),
+        _hidden_shortbow(goblin, sheet),
         _edge_roll("end_turn", goblin),
     )
     decision = _decision(s, story)
@@ -568,7 +596,7 @@ def test_a_hidden_hit_asks_relentless_at_once_and_reveals_nothing_hidden(
         "drop_to_0",
     ]
     asked = _public(s, story, paused)
-    for secret in (goblin, "grik", "goblin", "scimitar", "creature_attack"):
+    for secret in (goblin, *_SECRETS):
         assert secret not in asked, secret
     # Nothing is applied before the answer.
     assert _state(s, sheet).state.hit_points.current == 1
@@ -578,13 +606,48 @@ def test_a_hidden_hit_asks_relentless_at_once_and_reveals_nothing_hidden(
     assert (_standing(s, sheet) is not None) is raging
     assert _counter(s, sheet, rage.RELENTLESS_COUNTER) == uses
     shown = _public(s, story, paused, delivered)
-    for secret in (goblin, "grik", "goblin", "scimitar", "creature_attack"):
+    for secret in (goblin, *_SECRETS):
         assert secret not in shown, secret
     if option == "relentless_rage" and hit_points:
         # Recharge: finishing a Short Rest resets the save's DC.
         _end_encounter(s, story, sheet)
         _short_rest(s, story, 1)
         assert _counter(s, sheet, rage.RELENTLESS_COUNTER) == 0
+
+
+def test_a_hidden_hit_within_5_feet_holds_an_eligible_retaliation(
+    rpg_spine: Spine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Retaliation answers damage from a creature within 5 feet and states
+    no sight requirement (classes.md:365); a hidden roll does not rule it
+    out. The goblin's hidden Scimitar, within 5 feet of the raging
+    Barbarian 11 whose Reaction is unspent, has no executable path for that
+    Reaction, so it is held before any die: the Turn fails with the
+    refusal's kind only (#231 AC6). Nothing is rolled, asked, applied or
+    spent, and no public view names the source or the Reaction."""
+    s = rpg_spine
+    story, sheet, goblin = _raging_at_one(s, monkeypatch)
+    before = _state(s, sheet)
+    thrown = _d20(monkeypatch, 18)
+    held = _play(
+        s,
+        story,
+        _edge_roll("begin_turn", goblin),
+        _hidden_scimitar(goblin, sheet),
+        _edge_roll("end_turn", goblin),
+    )
+    assert held["disposition"] == "pipeline_error", held
+    assert thrown == []
+    pending = _pending(s, story)
+    assert not (pending and pending.get("pending_decision")), pending
+    after = _state(s, sheet)
+    assert after.revision == before.revision
+    assert after.state.hit_points.current == 1
+    assert _standing(s, sheet) is not None
+    assert _counter(s, sheet, rage.RELENTLESS_COUNTER) == 0
+    shown = _public(s, story, held)
+    for secret in (goblin, *_SECRETS, "retaliation"):
+        assert secret not in shown, secret
 
 
 # ---------------------------------------------------------------------------

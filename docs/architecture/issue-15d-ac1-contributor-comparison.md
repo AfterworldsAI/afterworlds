@@ -379,3 +379,417 @@ its shape.
 * A new scanned source line fails the test until it is given a disposition.
 * A new contributor found elsewhere becomes a new row; per AC1, it reopens
   the affected claims.
+
+## M1 contributors batch (13 December 2026; local, `crd-15d/m1-contributors`)
+
+This section adds to the record above and supersedes "Priority findings on
+other paths" for the paths it compares. It closes no milestone and activates
+nothing. The runtime is `15b-d20-18` on C21. The catalogue now has 91 rows,
+303 dispositioned scan hits and 212 probe cases: 19 executed, 83 refused
+naming the contributor, 11 refused by another named refusal (`masked_by`),
+and 99 silent.
+
+**Paths now compared.** Checks (ability, skill, tool and raw Strength),
+attacks against the character and by it, damage (character and creature
+sources, breaths and poison riders), falls, Initiative and encounter order,
+and `begin_turn`. A `begin_turn` probe goes through `adapter.resolve_roll`,
+which reaches the resolution guard with no preflight.
+
+**Scan additions.** The `character_rolls` scan gained `\bStrength checks?\b`
+and `\btakes? damage\b|\bdamage (you|it) takes?\b`. Every new hit has a
+disposition. `classes.md:9068` (a Warlock invocation) takes the new reason
+`unrecorded_invocation`.
+
+**Guards added or now proven (refused by name before any die or write).**
+Sneak Attack and Monk Unarmored Defense already refused. This batch proves
+them (and narrows the Monk's refusal), and adds the rest. The full list of
+damage-route species and items is in the commit message.
+
+| Contributor | Path and guard |
+| --- | --- |
+| Dwarven Resilience, Shadowy Form | Damage of the resisted type, and poison riders on a creature's attack |
+| Goliath giant ancestry | Damage when Stone's Endurance or Storm's Thunder could answer (Storm's Thunder only when the recorded ancestry is `storm_giant`, character-origins.md:273); an unrecorded ancestry refuses |
+| Orc Relentless Endurance | Damage to an Orc above 0 Hit Points (holder-wide, see below) |
+| Halfling Luck | Every D20 Test the Halfling rolls, Initiative included |
+| Stroke of Luck | Death saves and the checks it can turn; inapplicable on Initiative |
+| Sneak Attack | The Rogue's weapon attacks |
+| Remarkable Athlete, Thief's Reflexes | Initiative and encounter entry |
+| Heroic Rally | The Champion 18's Bloodied turn start |
+| Monk Unarmored Defense | AC while unarmored and without a Shield |
+| Slow Fall, Ring of Feather Falling | A fall onto the holder, before any fall effect (the move's die is the mapper's; the Turn writes nothing) |
+| Retaliation, Cutting Words | A creature's damage roll against the holder (Reactions) |
+
+**Over-refusals removed.** `checks._beyond` drops held contributors whose
+source cannot reach the check:
+* Reliable Talent needs a skill or tool;
+* Jack of All Trades needs a skill;
+* Indomitable Might and Large Form need Strength;
+* Large Form is not held before level 5;
+* Powerful Build is held only while the Goliath is Grappled;
+* Remarkable Athlete is held only on Initiative or Athletics;
+* Peerless Skill, Tactical Mind and Stroke of Luck are not held on
+  Initiative;
+* Wild Shape is held only in a form.
+
+Monk Unarmored Defense is inert in armor or behind a Shield
+(classes.md:5072). An armored or shielded Monk's AC now plays from the armor,
+or from 10 + Dexterity when untrained with a Shield.
+
+**Delivered Turns.** `tests/pipeline/orchestrator/test_m1_contributor_turns.py`
+runs the real adjudication pass. Fiendish Resilience damage, Sneak Attack,
+Thief's Reflexes Initiative and Heroic Rally at 3 Hit Points each fail the
+Turn closed, shown or hidden, with:
+* the contributor named (shown only);
+* no die and no revision change;
+* no audit row and no encounter.
+
+The file also covers:
+* a Wizard 3 playing the same Turns;
+* a Fighter 2 entering an encounter;
+* a venomous snake's poison rider against a Dwarf, refused before any die;
+* a breath on a Dragonborn with no recorded resistance;
+* a fall onto a Slow Fall Monk.
+
+A Bloodied Champion's mid-Turn resolution guard is not reachable in a
+delivered Turn, since a delivered Turn begins at most one actor turn. The
+`resolve_roll` probes cover it.
+
+**Controlled negatives.** New pairs prove that the comparison detects each
+omission:
+* Large Form refuses a level 5 Goliath's Strength check, and is silent at
+  level 3 and on Initiative;
+* Powerful Build refuses while Grappled and is silent otherwise;
+* Stroke of Luck refuses on a death save and a raw Strength check, is masked
+  by Reliable Talent on Acrobatics and by Sneak Attack on a weapon attack,
+  and is silent on Initiative;
+* Storm's Thunder refuses for a recorded `storm_giant` ancestry and is
+  silent for `fire_giant`;
+* Retaliation refuses at Berserker 10 and is silent at 9.
+
+**Still outstanding (each with its owner in the catalogue).**
+* *M1.* Heroic Inspiration: a holder's save is offered no reroll, and it is
+  not guarded (Human Resourceful sets it on every Long Rest). Heroic Warrior
+  depends on that row. Relentless Endurance and Dark One's Blessing are
+  guarded holder-wide, so their inapplicable cases refuse.
+* *Proposed M4, silent:* Superior Defense, start-of-turn bystander auras
+  (Ghast and others), creature start-turn triggers (Berserk, Barbed Hide),
+  damage side effects (Bound, Freeze, Aversion to Fire), Multiple Heads,
+  Death Burst and Death Throes, Greater Magic Resistance, Aura of Authority
+  and creature Evasion.
+
+**Limits.** This adds to the limits above.
+* Druid 2 Wild Shape has no probe in a form.
+* Initiative probes cover the contributors named here. They are not a
+  witness for the 336 creature Initiative profiles (see the playability
+  document).
+
+## C22 runtime batch (13 December 2026; local, uncommitted, `crd-15d/m1-contributors`)
+
+This adds to the M1 contributors batch and supersedes its rows where they
+differ. It runs on the selected C22 release (schema 34), with the runtime at
+`15b-d20-18`. Earlier published runs straddled the schema-34 mint and are
+stale, so they are not evidence for this state. The capability, inventory and
+AC code in `defense.py` belong to the AC2 peer; this batch leaves them
+unchanged. It closes no milestone and activates nothing.
+
+The catalogue has 91 rows, 303 dispositioned hits and 230 probe cases:
+* 26 executed;
+* 82 refused naming the contributor;
+* 10 refused by another named refusal;
+* 112 silent.
+
+**Now executed on the C22 typed facts.**
+
+| Contributor | Runtime |
+| --- | --- |
+| Dwarven Resilience | A save to avoid Poisoned rolls with Advantage (`saves._condition_saves`). Poison damage takes Resistance, on the seam and through a creature's bite. |
+| Draconic Ancestry, Fiendish Legacy | Resistance for the recorded option only (`defense.grant_responses`). An unrecorded option still refuses the types it could reach. |
+| Boon of the Night Spirit (Shadowy Form) | Resistance within Dim Light or Darkness (Magical Darkness counts as Darkness). No Resistance in Bright Light. Psychic and Radiant are never covered. |
+| A recorded damage response | It plays when a held standing typed grant from its own source explains it. AC2 validates the entry. Otherwise it still refuses. |
+| Speed grants (`spatial_turn.granted_speeds`) | Fast Movement (+10 unless in Heavy armor), Unarmored Movement by Monk level (none in armor or with a Shield), Roving (+10, plus Climb and Swim equal to Speed) and Climber (Climb equal to Speed). |
+
+**Night Spirit with unknown light.** When the route carries no light (a save
+effect or a fall), or only obscurement (Heavily Obscured states no light), the
+damage refuses before any die and names `boon_of_the_night_spirit`. The light
+is never guessed.
+
+**Holder-wide refusals narrowed where they cannot apply.**
+* *Attunement.* Items that require attunement act only when attuned to the
+  holder (`defense.active_items`, `falls`). Ring of Resistance needs no
+  attunement. An unattuned Armor of Resistance or Ring of Feather Falling
+  now plays.
+* *Missile items.* Gloves of Missile Snaring and the Shield of Missile
+  Attraction answer only a ranged attack's damage, a creature's or a
+  character's (a thrown weapon counts as ranged). They are silent on melee
+  and on falls.
+* *Spent Reactions.* Reaction answers (Retaliation, Cutting Words, Storm's
+  Thunder, the Gloves) are skipped once the encounter records the target's
+  Reaction as spent (`damage.reaction_gone`).
+* *Relentless Endurance.* An Orc above 0 Hit Points refuses only when the
+  damage's most, less its Temporary Hit Points, could drop it to 0
+  (`damage.most_damage`: a creature attack's dice doubled for a possible
+  Critical Hit, or a save effect's failure damage). Damage that can never
+  drop it now rolls. An actual drop to 0 still refuses at the seam.
+  Preflight reads the Turn's starting Hit Points. So when an earlier
+  operation of the same Turn can already damage an Orc above 0 Hit Points,
+  a later damaging operation on it refuses before any die and needs a later
+  Turn (`adapter.relentless_targets`).
+* *Speed.* A granted increase or relational Speed is held, not added, when
+  the sheet records a Speed that AC2 legality finds its sources don't grant
+  (`SPEED_UNVALIDATED`). This catches a recorded walk Speed that already
+  folds the increase in.
+* *Monk Unarmored Defense.* The Monk 2 control in `deflect_attacks` is now
+  silent, because the AC2 typed base runs it.
+
+**Controlled negatives.**
+* With `saves._condition_saves` bypassed, the Dwarf's save is refused by the
+  trait hold. With the hold also dropped, it is reported as an omission.
+* With `defense.grant_responses` bypassed, the Dwarf's Poison and the Night
+  Spirit's Fire in Darkness are reported as omissions.
+
+**Evidence.** All runs are focused only, with no coverage and not the full
+suite:
+* `test_ac1_contributor_comparison.py`: 196 passed.
+* `test_c22_grant_runtime.py`: 17 passed. It covers:
+  * Speeds, and the hold for an unvalidated recorded Speed;
+  * the explained recorded response;
+  * the Orc's most at preflight and at the seam, and `most_damage`;
+  * through the adjudication service: a Brown Bear's Multiattack refused by
+    Retaliation until the encounter records the Reaction spent, and its
+    second hit on an Orc refused before any die (a Human takes both);
+  * `relentless_targets`, which counts an Orc above 0 Hit Points and no
+    other target;
+  * the attunement list pinned to `magic-items.md` type lines.
+* `test_m1_contributor_turns.py`: a Venomous Snake's bite against a Dwarf
+  now plays on a delivered Turn. Its d20 is real, so the test asserts the
+  Turn rolls, not the Resistance; the seam probes show the Resistance.
+* Final source, focused files:
+  * AC1, turns, creature attacks and effects, falls, saves and damage
+    lifecycle: 273 passed;
+  * `test_c22_grant_runtime.py` and `test_relentless_fall_turn.py`: 43
+    passed;
+  * `test_adjudication_service.py`: 13 passed;
+  * selected `test_certification.py` nodes (the C22 successor, the
+    Regeneration begin, the C22 AC base override, an unrelated override): 5
+    passed.
+* Run before the last service and adapter edit, which changed only the
+  same-Turn Orc guard:
+  * movement conditions, trait legality, weapon attacks and save discovery:
+    243 passed;
+  * Rage combat and spatial turns: 128 passed.
+* Not run: the rest of `test_certification.py` (it outran 600 seconds),
+  `test_rage.py`, `test_rage_turn.py` and `test_spatial_claims.py`.
+
+Black, Ruff and mypy pass on the touched files. Full CI is left to Codex.
+
+**Remaining cases (each still refuses by name before any die, unless marked
+otherwise).**
+* *Over-refusal: Multiattack on an Orc.* A second damaging operation on an
+  Orc in one Turn refuses even where the total cannot drop it: a Brown
+  Bear's Bite (at most 19) and Claw (at most 11) against 40 Hit Points. A
+  running per-target total of the most fed into preflight would remove it.
+* *Orc in a fall.* Falls skip preflight. A lethal fall refuses at the seam
+  after the mapper's fall die, and the Turn writes nothing. A survivable fall
+  plays (probed: 7 damage against 2 and 20 Hit Points).
+* *Ranged weapon attack.* The `attacks.py` range class reaching the missile
+  items has no test of its own. The seam is covered through `preflight`
+  (AC1 `magic_items` rows).
+* Rest-selected grants (Fiendish Resilience, Nature's Ward): no sheet
+  records the selection.
+* Elemental Affinity: its chosen type is a class-side option that no sheet
+  records.
+* Untyped damage contributors still in the lists: Goliath Stone's Endurance,
+  and Superior Hunter's Defense.
+* Magic items on saves and death saves remain blanket.
+* The saves to *end* Poisoned have no route here.
+* Relentless Endurance refuses on a route that does not know its most: a
+  character's weapon attack (`attacks.py`), or a damage term with runtime
+  addends.
+* `ADAPTER_VERSION` stays `15b-d20-18` and the capability inventory is
+  unchanged, although runtime behaviour changed. Both are for their owner to
+  update.
+* A spent Reaction is known only where the route carries coordination. The
+  Reaction contributors to AC (Uncanny Dodge, Deflect Attacks, Cutting Words
+  on the attack roll) are the AC2 peer's and are unchanged.
+* Night Spirit refuses on falls and on save effects, which carry no light.
+* A grant with a qualifier or condition holds the move (`GRANT_HELD`) or
+  refuses the damage.
+* Heroic Inspiration and Halfling Luck rerolls are left to the Owner.
+
+### Integration correction (14 December 2026; local, uncommitted)
+
+**Published Relentless hidden hits.** The three published cases
+(`test_a_hidden_hit_asks_relentless_at_once_and_reveals_nothing_hidden`)
+failed because the Turn never paused for Relentless Rage. The published
+Barbarian 11 is a Berserker; the SRD has no other Barbarian subclass, so
+every Barbarian 11+ holds Retaliation. The M1 Reaction guard
+(`damage.preflight`) refused the goblin's hidden Scimitar before any die,
+since Retaliation could answer it. A seam probe reproduced the refusal:
+it names Retaliation, and plays once the Reaction is spent.
+
+*Review-loop boundary (14 December 2026): incorrect cross-rule authority.*
+A first correction exempted Retaliation from a hidden source. It cited
+Owner ruling A and ADR-015b 15b-42 for that. Neither supports it:
+* Ruling A governs only the Relentless question.
+* 15b-42 governs Opportunity Attacks.
+* Retaliation (classes.md:365) states no sight requirement.
+* A hidden roll is a privacy setting, not a finding about what the reactor
+  perceives.
+
+That exemption is removed from code, tests and the catalogue. Its
+published passes below are superseded.
+
+The guard (`damage.preflight`) now holds an eligible Reaction before any
+die, shown or hidden. A Reaction is ruled out, and the damage plays, only
+when one of these is true:
+* the Reaction is spent in the encounter;
+* a condition keeps the target from taking Reactions: Incapacitated, typed
+  `ActionRestrictionFact(reaction)`, read through `conditions.cannot_act`,
+  which Unconscious includes;
+* for Retaliation only, the selection states the creature is not within 5
+  feet (`target_within_5_feet` is `False`), its own trigger.
+
+Only the two attack routes carry the distance. A save effect states none,
+so it holds whenever the Reaction is open.
+
+The published Relentless cases now use a genuinely unavailable Reaction:
+the goblin's hidden Shortbow from beyond 5 feet. They keep every
+confidentiality assertion. A separate published case holds the eligible
+one: a hidden Scimitar within 5 feet, Reaction unspent.
+* It fails with the refusal's kind only (#231 AC6).
+* Nothing is rolled, asked, applied or spent.
+* No public view names the goblin, the attack or Retaliation.
+
+Boundaries:
+* *Why before any die, not after the Relentless answer.* Whether the
+  survivor could still react depends on the dice: a failed or declined
+  Relentless leaves it down at 0, Unconscious. Holding after the answer
+  would strand a rolled attack, a rolled save and a spent use, with no path
+  to finish them. It would also need the player-facing Reaction decision
+  path that doesn't exist yet. So the hold also covers hits that would
+  have ended with the target down. That is conservative, not a waiver.
+* *Privacy.* A hidden hit with an eligible Reaction fails the Turn, and the
+  player sees only `adjudication pass failed: [unsupported_capability]`.
+  The cause stays on the backend. The failure itself tells the player that
+  something was refused that Turn. A privacy-preserving way to offer the
+  Reaction is pending; no policy is invented here.
+* *Sibling audit (false inference "hidden roll, so unseen source").* No
+  other Reaction guard used it:
+  * The Opportunity Attack sight rule keys on the mover's recorded
+    Invisible condition (`spatial_turn.py`, `_character_pause`): already
+    safe.
+  * `service.py` reads visibility only to withhold refusal detail and
+    record privacy: already safe.
+  * The AC-side Reactions (`defense.py`, the AC2 peer's) don't read
+    visibility: out of scope.
+  * The hidden-roll branches at `adapter.py:1336` and `attacks.py:1757`
+    are the actor's own choices, not Reactions: out of scope.
+* Cutting Words, the Gloves and Storm's Thunder stay guarded as before.
+  They gain only the spent and incapacitated rules, which apply to every
+  Reaction.
+
+**Night Spirit on a character's weapon attack.** The selection's
+`target_light` now reaches `preflight` and each `take_damage` call (a hit,
+the knockout choice, Graze). A Night Spirit target takes Resistance in Dim
+Light and none in Bright Light. A save effect carries no light, so it
+still refuses consistently.
+
+**Speed held before every priced move.** `spatial_turn.price_character`
+backs both the API wiring and the orchestrator. It now holds every move
+(`speed_hold`), not only when a feature changes Speed, when:
+* AC2 legality finds a recorded Speed its sources don't grant, or omits
+  one they grant (`trait_legality.failures`, path `speeds`).
+* Worn armor's typed `strength_minimum` is above the adjusted Strength.
+  The "reduce Speed by 10 feet" text (equipment.md:455) is prose-bound on
+  C22 (`equipment.armor.strength` types no fact), so it is held, not
+  applied. *To confirm:* this is a behaviour change. Such a wearer moved at
+  full Speed before; now every move is held, where the SRD would allow it
+  at 10 feet less.
+
+Reachability and valid play:
+* Setup refuses new faulty sheets (`rpg_setup` runs `trait_legality`), so
+  a faulty sheet reaches pricing only when it was stored before that
+  check. Such a sheet is not refused at load.
+* The hold names sheet review, which offers each faulty entry's removal
+  and adds a determined omission.
+* A sheet with no walking Speed still can't be priced, as before.
+* A valid sheet moves. C21 and earlier bindings are not judged, so they
+  are not held.
+* On C22 only species grant a recorded Speed, and no writer after setup
+  (level gain included) changes the species or recorded Speeds. So a valid
+  sheet can't become faulty later. Orchestrator movement turns built with
+  species, Speed or armor overrides: 102 passed.
+* `service._can_continue` asks only whether a mover mid-move still has a
+  walking Speed. Its move was priced through `price_character` before any
+  step, and neither the Speeds nor the armor change mid-move.
+* Armor probe on the selected release: Chain Mail requires 13, Plate and
+  Splint 15. Other armor, including Ring Mail, requires none. No mithral
+  `equipment.armor` record exists.
+
+**Dwarf delivered damage, deterministic.** With the dice pinned to d20 15,
+d4 3 and d6 6, the Venomous Snake's Bite against a Dwarf Wizard 3 is
+audited as rolled 11 and taken 8 (5 Piercing plus 3 of 6 Poison), with
+`resistance`. The sheet records the drop (`max(0, current - 8)`).
+
+**Evidence after the boundary correction (focused).**
+* The AC1 `retaliation` row's silent cases: Reaction spent, Incapacitated,
+  not within 5 feet. Its guard text no longer cites the ruling or 15b-42.
+* `test_c22_grant_runtime.py`:
+  * a hidden bear Multiattack on an unspent Berserker refuses before any
+    die, with the detail withheld and Retaliation on the backend cause;
+    spent, it rolls;
+  * Incapacitated or Unconscious Berserker and Lore Bard targets are not
+    held.
+* `test_m1_contributor_turns.py` gains a `damage-retaliation` case: shown
+  and hidden fail closed before any die, the hidden one with its kind only.
+* Relentless/Persistent Rage, Relentless fall turn, Rage combat, AC1, C22
+  runtime, M1 turns, creature attacks and effects, weapon attacks: 573
+  passed.
+* Rage turn, Rage, Persistent Rage settlement: 79 passed.
+* Published (`test_relentless_persistent_rage_on_published_release.py`):
+  the three Relentless cases on the hidden Shortbow beyond 5 feet, and the
+  held eligible Scimitar case, in one run: 4 passed. No source changed
+  during the run.
+* Black, Ruff and mypy are clean on the touched files.
+
+**Evidence of the first correction (superseded where it rests on the hidden
+exemption).**
+* The AC1 `retaliation` row gained a hidden-source case (since removed) and
+  a not-within-5-feet case. `test_ac1_contributor_comparison.py`: 196
+  passed.
+* `test_c22_grant_runtime.py` and `test_weapon_attacks.py`, rerun after
+  the last `attacks.py` edit: 148 passed.
+* `test_c22_grant_runtime.py`: 29 passed.
+* `test_m1_contributor_turns.py`: 9 passed.
+* The three published hidden-hit cases
+  (`test_relentless_persistent_rage_on_published_release.py`, one
+  parameter per run: `succeeded`, `failed`, `declined`): 1 passed each.
+  Rerun together after the last AC1 edit, with `test_c22_grant_runtime.py`:
+  32 passed. *Superseded:* those passes relied on the removed hidden
+  exemption (the hidden Scimitar). A peer session's `spatial_turn.py`/`defense.py` edit
+  (`speed_authorities`, 01:42) may have landed during that run. C22 runtime,
+  M1 turns, orchestrator spatial turns and movement conditions, rerun after
+  it: 80 passed.
+* AC1, creature attacks and effects, weapon attacks: 346 passed (before
+  the last `attacks.py` edit; the weapon-attack file was rerun above).
+* Movement conditions, spatial turns, falls: 56 passed.
+* Relentless and Persistent Rage, Relentless fall turn, Rage combat: 187
+  passed.
+* Spatial claims, saves, damage lifecycle, adjudication service: 48 passed.
+* Movement and creature moves: 114 passed.
+* API pipeline wiring: 5 passed.
+* Black, Ruff and mypy are clean on the touched files.
+
+**Remaining.**
+* A creature hit within 5 feet (or at an unstated distance) of a Berserker
+  10+ whose Reaction is open is held before any die, shown or hidden. There
+  is no executable Retaliation and no privacy-preserving decision path for
+  it. So Relentless Rage from such a hit is reachable only once the
+  Reaction is unavailable.
+* Magic armor (a `magic_items` record such as Armor of Resistance) is not
+  read for its base armor's Strength requirement, because `_worn_armor`
+  reads only `equipment.armor` records. Such a wearer is priced at full
+  Speed.
+* Untouched: the AC-side Reactions (the AC2 peer's).
+* `target_within_5_feet: false` is the GameMaster's statement. Code checks
+  it against positions only at an interruption point.

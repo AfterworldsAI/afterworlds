@@ -51,6 +51,7 @@ from afterworlds.pipeline.rpg import (
     attacks,
     checks,
     contests,
+    created_turns,
     creature_attacks,
     creature_effects,
     creature_types,
@@ -69,7 +70,12 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
     certify,
 )
-from afterworlds.services.dnd5e_state.turn import TurnCreature, with_effects
+from afterworlds.pipeline.rpg.defense import _held_features
+from afterworlds.services.dnd5e_state.turn import (
+    TurnCharacter,
+    TurnCreature,
+    with_effects,
+)
 
 _Outcome = Literal[
     "success", "failure", "critical_success", "critical_failure", "undetermined"
@@ -88,6 +94,28 @@ _ENTRY = (Operation.START_ENCOUNTER.value, Operation.JOIN_ENCOUNTER.value)
 _ATTESTATIONS = (Operation.STABLE_RECOVERY.value, Operation.KNOCKOUT_RECOVERY.value)
 #: Operations whose validity turns on a subject's zero-HP lifecycle state.
 _LIFECYCLE = (Operation.STABILIZE.value, *_ATTESTATIONS)
+
+#: Survivor's Heroic Rally (``classes.md``:4819, Champion 18): *"At the start
+#: of each of your turns, you regain Hit Points equal to 5 plus your
+#: Constitution modifier if you are Bloodied and have at least 1 Hit Point."*
+HEROIC_RALLY = "classes.fighter.champion.survivor"
+
+
+def _refuse_turn_start_features(subject: object) -> None:
+    """Refuse, before any die, a turn start that an untyped character feature
+    would change (CRD Issue 15d AC1, #231 M1): Heroic Rally's healing, when
+    its holder is Bloodied with at least 1 Hit Point."""
+    if not isinstance(subject, TurnCharacter) or subject.index is None:
+        return
+    hp = subject.stored.state.hit_points
+    if hp is None or hp.current < 1 or not damage.bloodied(subject):
+        return
+    if HEROIC_RALLY in _held_features(subject, subject.index):
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{HEROIC_RALLY}/heroic_rally heals the Bloodied character as its "
+            "turn begins and is not executable here",
+        )
 
 
 def _edge_subject(
@@ -114,6 +142,16 @@ def _edge_subject(
         )
     certify(Operation(proposal.operation or ""), subject.index)
     familiars.require_present(subject)
+    if proposal.operation == Operation.BEGIN_TURN.value:
+        # #231 M1: a steed's turn is its own only unridden or after an
+        # Incapacitated creator, as it stands now.
+        created_turns.own_turn(
+            ref, subject, (character, *subjects.values()), proposal.riding
+        )
+    elif proposal.riding:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION, "riding is named only for begin_turn"
+        )
     return subject
 
 
@@ -541,7 +579,7 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
 if TYPE_CHECKING:
     from afterworlds.models.rules_package import ActiveRuleSlice
     from afterworlds.pipeline.rpg.dice import DiceService
-    from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnSubject
+    from afterworlds.services.dnd5e_state.turn import TurnSubject
 
 
 def context_hash(character: TurnCharacter) -> str:
@@ -582,11 +620,14 @@ class D20RulesSystemAdapter:
         proposal: RollProposal,
         character: TurnCharacter,
         subjects: dict[tuple[str, str], TurnSubject] | None = None,
+        coordination: TurnCoordination | None = None,
     ) -> None:
         """Raise a typed refusal unless *proposal* can run as a backend roll.
 
         Pure: no dice, pending roll or record. Callers check every proposal of
-        a turn before any of them has an effect.
+        a turn before any of them has an effect. *coordination*: the Turn's as
+        this proposal finds it (a creature's damage reads whether its target's
+        Reaction is spent).
         """
         _settle_first(proposal, character)
         if proposal.reaction_to is not None and proposal.operation not in (
@@ -613,6 +654,7 @@ class D20RulesSystemAdapter:
                 for c in subject.stored.state.conditions or ()
             )
             if proposal.operation == Operation.BEGIN_TURN.value:
+                _refuse_turn_start_features(subject)
                 settled = damage.settles_at_turn_start(subject)
                 if (lifecycle.dying(subject) or unconscious) and not settled:
                     lifecycle.prepare(subject)
@@ -639,10 +681,10 @@ class D20RulesSystemAdapter:
             rest.prepare(proposal, character, subjects or {})
             return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
-            creature_attacks.prepare(proposal, character, subjects or {})
+            creature_attacks.prepare(proposal, character, subjects or {}, coordination)
             return
         if proposal.operation == Operation.CREATURE_SAVE_EFFECT.value:
-            creature_effects.prepare(proposal, character, subjects or {})
+            creature_effects.prepare(proposal, character, subjects or {}, coordination)
             return
         if proposal.operation == Operation.CREATURE_SPECIES.value:
             creature_types.prepare_species(proposal, subjects or {})
@@ -844,6 +886,36 @@ class D20RulesSystemAdapter:
             ref = proposal.subject
             return {(ref.kind, str(ref.subject_id))}
         return set()
+
+    def relentless_targets(
+        self,
+        proposal: RollProposal,
+        character: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> set[tuple[str, str]]:
+        """The Orcs above 0 Hit Points *proposal*'s damage can reach: whether Relentless
+        Endurance can answer turns on Hit Points an earlier operation of the
+        Turn may already have lowered (#231 M1)."""
+        sel = proposal.weapon_attack or proposal.creature_attack
+        effect = proposal.creature_save_effect
+        refs = [sel.target] if sel is not None else []
+        refs += list(effect.targets) if effect is not None else []
+        found: set[tuple[str, str]] = set()
+        for ref in refs:
+            key = (ref.kind, str(ref.subject_id))
+            subject = (
+                character
+                if key == attacks.subject_key(character)
+                else subjects.get(key)
+            )
+            hp = subject.stored.state.hit_points if subject is not None else None
+            if (
+                subject is not None
+                and damage.relentless_endurance(subject)
+                and (hp is None or hp.current > 0)
+            ):
+                found.add(key)
+        return found
 
     def savers(
         self,
@@ -1123,7 +1195,9 @@ class D20RulesSystemAdapter:
             )
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             struck = creature_attacks.roll(
-                creature_attacks.prepare(proposal, character, subjects or {}),
+                creature_attacks.prepare(
+                    proposal, character, subjects or {}, coordination
+                ),
                 dice_service,
                 coordination,
             )
@@ -1178,7 +1252,9 @@ class D20RulesSystemAdapter:
             )
         if proposal.operation == Operation.CREATURE_SAVE_EFFECT.value:
             effect = creature_effects.roll(
-                creature_effects.prepare(proposal, character, subjects or {}),
+                creature_effects.prepare(
+                    proposal, character, subjects or {}, coordination
+                ),
                 dice_service,
                 coordination,
             )
@@ -1424,6 +1500,18 @@ class D20RulesSystemAdapter:
         source: Literal["hidden", "ai"] = (
             "hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai"
         )
+        steed: dict[str, object] | None = None
+        if kind == "begin":
+            # The Turn's earlier operations may have left it Bloodied since
+            # the preflight: fail closed rather than skip the healing.
+            _refuse_turn_start_features(subject)
+            # Why a steed's turn is its own, kept with the edge (#231 M1).
+            steed = created_turns.own_turn(
+                proposal.subject,
+                subject,
+                (character, *subjects.values()),
+                proposal.riding,
+            )
         expired = _expired(proposal, character, subjects, coordination)
         recharges: list[dict[str, object]] = []
         regeneration: dict[str, object] | None = None
@@ -1453,6 +1541,7 @@ class D20RulesSystemAdapter:
             before: dict[str, object] = {
                 **({"recharge": recharges} if recharges else {}),
                 **({"regeneration": regeneration} if regeneration else {}),
+                **({"steed": steed} if steed else {}),
             }
             if before:
                 provenance = json.dumps(
@@ -1483,6 +1572,7 @@ class D20RulesSystemAdapter:
                     "subject": proposal.subject.model_dump(mode="json"),
                     "recharge": recharges,
                     **({"regeneration": regeneration} if regeneration else {}),
+                    **({"steed": steed} if steed else {}),
                 },
                 sort_keys=True,
             ),

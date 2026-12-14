@@ -92,6 +92,7 @@ from afterworlds.pipeline.rpg import (
     bystanders,
     checks,
     committed,
+    created_turns,
     creature_attacks,
     creature_effects,
     creature_rewards,
@@ -120,6 +121,7 @@ from afterworlds.pipeline.rpg.config import (
     ADJUDICATION_MAX_TOKENS,
     AdjudicationConfig,
 )
+from afterworlds.pipeline.rpg.damage import RELENTLESS_ENDURANCE
 from afterworlds.pipeline.rpg.defense import turns_on_sunlight
 from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, RollRequest
 from afterworlds.pipeline.rpg.dice import decide as dice_decide
@@ -2628,6 +2630,8 @@ class RpgAdjudicationPassService:
         possible: dict[tuple[str, str], set[ConditionKind]] = {}
         moved: set[tuple[str, str]] = set()
         changed: set[tuple[str, str]] = set()
+        # Orcs above 0 Hit Points an earlier operation can damage.
+        damaged: set[tuple[str, str]] = set()
         # Subjects an earlier operation could change in a way a move's price
         # reads: `changed`, less a turn the mover opens without a death save
         # (issue #211 M2b3c1), which leaves it as the Turn read it.
@@ -2646,6 +2650,17 @@ class RpgAdjudicationPassService:
                     f"{proposal.check_label!r} turns on {kind} {subject_id}'s "
                     "zero-HP state, which an earlier operation of this turn can "
                     "change; it needs a later turn",
+                )
+            # Its preflight judged the drop to 0 on the Turn's Hit Points.
+            orcs = self._adapter.relentless_targets(proposal, sheet, subjects)
+            relentless, damaged = damaged & orcs, damaged | orcs
+            if relentless:
+                kind, subject_id = sorted(relentless)[0]
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r} damages {kind} {subject_id}, whose "
+                    f"{RELENTLESS_ENDURANCE} turns on Hit Points an earlier "
+                    "operation of this turn can lower; it needs a later turn",
                 )
             if proposal.creature_move is not None:
                 mover = proposal.creature_move.mover
@@ -2713,7 +2728,12 @@ class RpgAdjudicationPassService:
             # ``ambiguous`` or ``established`` call stands in as exposed here.
             view_subjects = encounters.lit(view_subjects, exposure)
             try:
-                self._adapter.require_supported(proposal, view, view_subjects)
+                self._adapter.require_supported(
+                    proposal,
+                    view,
+                    view_subjects,
+                    documents.get(delivered + offset),
+                )
             except AdjudicationRefusal:
                 raise
             except Exception as exc:
@@ -3229,6 +3249,17 @@ class RpgAdjudicationPassService:
         # CRD Issue 15d: a newcomer has no instance to read until its entry
         # is delivered, so it is read from its stat block instead.
         entering = encounters.newcomers(proposals)
+        # #231 M1: a join's tie order names those already in the fight; they
+        # are read where they can be, so a placed arrival's creator and a
+        # creature placed behind its creator are known before any die. One
+        # that cannot be read is left to the ordinary checks.
+        standing: dict[tuple[str, str], SubjectRef] = {}
+        for proposal in proposals:
+            if proposal.operation == "join_encounter" and proposal.encounter:
+                standing |= {
+                    (r.kind, str(r.subject_id)): r for r in proposal.encounter.tie_order
+                }
+        standing.pop(("character", str(sheet.sheet_id)), None)
         for proposal in proposals:
             named = [proposal.subject]
             if proposal.creature_move is not None:
@@ -3275,15 +3306,25 @@ class RpgAdjudicationPassService:
         made: dict[tuple[str, str], TurnSubject] = {}
         for entry_key, new in entering.items():
             refs.pop(entry_key, None)
+            standing.pop(entry_key, None)
             made[entry_key] = encounters.newcomer(story_id, new, sheet)
-        if not refs:
+        if not refs and not standing:
             return made
         if self._subject_loader is None:
+            if not refs:
+                return made
             raise AdjudicationRefusal(
                 RefusalKind.MISSING_STATE,
                 "no subject reader is wired, so a target cannot be read",
             )
         subjects: dict[tuple[str, str], TurnSubject] = dict(made)
+        for key, ref in standing.items():
+            if key in refs:
+                continue
+            try:
+                subjects[key] = self._subject_loader(story_id, ref)
+            except Exception:  # noqa: BLE001 - optional context, see above
+                continue
         for key, ref in refs.items():
             try:
                 subjects[key] = self._subject_loader(story_id, ref)
@@ -3295,6 +3336,28 @@ class RpgAdjudicationPassService:
                     f"{ref.kind} {ref.subject_id} could not be read for this "
                     f"story: {exc}",
                 ) from exc
+        # #231 M1: a steed's turn turns on whether its creator is
+        # Incapacitated, so a creature creator is read with its begin_turn
+        # where it can be (one that cannot is refused by the turn's check).
+        for proposal in proposals:
+            ref = proposal.subject
+            begun = subjects.get((ref.kind, str(ref.subject_id))) if ref else None
+            summon = (
+                begun.stored.state.summon
+                if isinstance(begun, TurnCreature) and created_turns.ridable(begun)
+                else None
+            )
+            by = summon.summoner_subject if summon is not None else None
+            if proposal.operation != "begin_turn" or by is None:
+                continue
+            if ("creature", str(by)) in subjects or by == sheet.sheet_id:
+                continue
+            try:
+                subjects[("creature", str(by))] = self._subject_loader(
+                    story_id, SubjectRef(kind="creature", subject_id=by)
+                )
+            except Exception:  # noqa: BLE001 - optional context, see above
+                continue
         return subjects
 
     def _creature_award(

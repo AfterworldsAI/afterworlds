@@ -1051,8 +1051,12 @@ def test_a_recorded_unarmored_defense_choice_on_untyped_authority_refuses() -> N
     assert UNARMORED in caught.value.detail
 
 
-def test_a_shield_that_ends_unarmored_defense_is_not_executed() -> None:
-    """In-memory variant: no recorded release types a Shield ending it."""
+def test_a_shield_that_ends_unarmored_defense_makes_it_inert() -> None:
+    """In-memory variant (no recorded release types a Shield ending the
+    Barbarian's): executed as the Monk's is. Without a Shield the recorded
+    choice stands; behind one, the ordinary base."""
+    from tests.pipeline.rpg.test_weapon_attacks import SHIELD
+
     no_shield = dataclasses.replace(
         selected_index(),
         records={
@@ -1064,21 +1068,55 @@ def test_a_shield_that_ends_unarmored_defense_is_not_executed() -> None:
             ),
         },
     )
-    with pytest.raises(AdjudicationRefusal) as caught:
-        defense.armor_class(_barbarian(index=no_shield))
-    assert UNARMORED in caught.value.detail
+    assert defense.armor_class(_scored(_barbarian(index=no_shield), 14, 16)).source == (
+        UNARMORED
+    )
+    shielded = _scored(_barbarian(index=no_shield, items=(SHIELD,)), 14, 16)
+    assert defense.armor_class(shielded).source == "play.d20_tests/base_ac"
 
 
-def test_monk_unarmored_defense_still_refuses() -> None:
+def test_monk_unarmored_defense_is_executed() -> None:
+    """Recorded C22 types the Monk's own base (10 + Dexterity + Wisdom)."""
     from tests.rpg_characters import srd_character
     from tests.services.dnd5e_state.builders import legal_character
 
-    monk = srd_character(
-        legal_character(real_index(), "classes.monk", 1), index=selected_index()
+    state = legal_character(real_index(), "classes.monk", 1).model_copy(
+        update={
+            "base_armor_class": BaseArmorClass(
+                source=GrantSource(
+                    record_key="classes.monk.unarmored_defense",
+                    component_key="unarmored_defense",
+                )
+            )
+        }
     )
-    with pytest.raises(AdjudicationRefusal) as caught:
-        defense.armor_class(monk)
-    assert "classes.monk.unarmored_defense" in caught.value.detail
+    monk = srd_character(state, index=selected_index())
+    ac = defense.armor_class(monk)
+    assert (ac.value, ac.source) == (
+        10 + _mod(monk, "dexterity") + _mod(monk, "wisdom"),
+        "classes.monk.unarmored_defense",
+    )
+
+
+def test_monk_unarmored_defense_is_inert_behind_a_shield() -> None:
+    """#231 M1: "While you aren't wearing armor or wielding a Shield"
+    (classes.md:5072), so a Monk wielding a Shield gets the default 10 +
+    Dexterity, not a refusal (untrained, the Shield adds nothing)."""
+    from tests.pipeline.rpg.test_weapon_attacks import SHIELD
+    from tests.rpg_characters import srd_character
+    from tests.services.dnd5e_state.builders import legal_character
+
+    state = legal_character(real_index(), "classes.monk", 1)
+    monk = srd_character(state, items=(SHIELD,), index=selected_index())
+    assert defense.armor_class(monk).value == 10 + _mod(monk, "dexterity")
+    # In Leather Armor: the armor is evaluated (11 + Dexterity).
+    leather = dataclasses.replace(item("equipment.armor.leather_armor"), equipped=True)
+    armored = srd_character(state, items=(leather,), index=selected_index())
+    ac = defense.armor_class(armored)
+    assert (ac.value, ac.source) == (
+        11 + _mod(armored, "dexterity"),
+        "equipment.armor.leather_armor",
+    )
 
 
 def test_concentrating_still_refuses_entry() -> None:

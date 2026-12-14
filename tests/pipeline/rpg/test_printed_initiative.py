@@ -3,7 +3,8 @@ the modifier its stat block prints (C11's ``CreatureInitiativeFact``), at
 Initiative and when it joins at the start of a round. The modifier is used as
 recorded, never rebuilt from Dexterity, and the printed score never stands in
 for the roll. The four stat blocks that print no Initiative entry are placed
-by the spell that creates them and are never rolled in.
+by the spell that creates them and are never rolled in
+(``test_created_creature_turns.py``).
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import json
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -185,34 +187,156 @@ def test_a_stat_block_with_no_printed_initiative_is_never_rolled_in(
 
 
 @pytest.mark.parametrize(("template", "spell"), sorted(UNPRINTED.items()))
-def test_its_creating_effect_places_it_and_that_refusal_comes_first(
+def test_its_creating_spell_places_it_on_its_creators_count(
     template: str, spell: str
 ) -> None:
-    """With its origin recorded, the creating spell's printed placement is
-    what refuses: specific timing is preserved and not replaced by a roll."""
+    """With its origin and creator recorded, the creating spell's printed
+    placement is executed: the creator's count, and no die of its own
+    (``test_created_creature_turns.py`` holds each placement's order). The
+    steed enters only while its creator has the Incapacitated condition:
+    whether it is ridden is not recorded."""
+    from tests.pipeline.rpg.test_created_creature_turns import _incapacitated
+
+    steed = spell == "spells.find_steed"
+    wizard = _incapacitated() if steed else _attacker()
     creature = _creature(template)
     state = creature.stored.state.model_copy(
         update={
             "summon": SummonOrigin(
-                source=GrantSource(record_key=spell, component_key="effect")
+                source=GrantSource(record_key=spell, component_key="effect"),
+                summoner_subject=wizard.subject_id,
             )
         }
     )
     summoned = dataclasses.replace(
         creature, stored=dataclasses.replace(creature.stored, state=state)
     )
-    wizard = _attacker()
-    detail = _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, wizard, _start([wizard, summoned]), summoned
+    dice = _dice(10)
+    record = _resolve(wizard, _start([wizard, summoned]), dice, summoned)
+    # The wizard's alone (with Disadvantage while Incapacitated).
+    assert dice.calls == ["2d20kl1" if steed else "1d20"]
+    totals = dict(_order(record))
+    assert totals[str(summoned.subject_id)] == totals[str(wizard.subject_id)]
+
+
+#: The eight sunlight profiles enter in the shade: the GameMaster's call.
+_SHADE = {"exposure": "none", "basis": "Under the forest canopy at dusk."}
+
+
+#: Printed, and no newcomer: "HP Half the HP maximum of its summoner"
+#: (``magic-items.md``:2954), a creation by the Mysterious Deck's card that
+#: is not executed. It enters as a continuing creature with recorded Hit
+#: Points.
+AVATAR = "magic_items.mysterious_deck.avatar_of_death"
+
+
+def _entry(operation: str, wizard: Any, new: Any) -> Any:
+    """*new* entering as a newcomer, read from its stat block at entry; the
+    Avatar of Death as the continuing creature it alone can be."""
+    if new.template == AVATAR:
+        creature, newcomers = _creature(AVATAR), []
+    else:
+        creature = encounters.newcomer(uuid4(), new, wizard)
+        newcomers = [new.model_dump(mode="json")]
+    proposal = (
+        _start([wizard, creature])
+        if operation == "start_encounter"
+        else _join([creature], [wizard, creature])
     )
-    assert f"was created by {spell}, which places its turn" in detail
+    assert proposal.encounter is not None
+    ref = {"kind": "creature", "subject_id": str(creature.subject_id)}
+    lit = new.template in SUNLIGHT
+    return creature, proposal.model_copy(
+        update={
+            "encounter": type(proposal.encounter).model_validate(
+                {
+                    **proposal.encounter.model_dump(mode="json"),
+                    "newcomers": newcomers,
+                    "sunlight": [{"subjects": [ref], **_SHADE}] if lit else [],
+                }
+            )
+        }
+    )
+
+
+@pytest.mark.parametrize("operation", ["start_encounter", "join_encounter"])
+def test_every_printed_profile_rolls_its_printed_modifier_through_the_adapter(
+    operation: str,
+) -> None:
+    """All 332 printed profiles enter a legal encounter with the Sojourner's
+    wizard through the production adapter (``resolve_roll``), each instance
+    made as production makes a newcomer's (its printed Hit Points, nothing
+    spent): one d20 each, the recorded total its face plus exactly its
+    printed modifier, and nothing refused. The eight whose roll turns on
+    sunlight enter with the GameMaster's determination."""
+    index = real_index()
+    printed = [
+        key
+        for key in sorted(index.records)
+        if index.kind(key) is RecordKind.CREATURE and key not in UNPRINTED
+    ]
+    assert len(printed) == 332
+    adapter = D20RulesSystemAdapter()
+    wrong: dict[str, object] = {}
+    wizard = _attacker()
+    for key in printed:
+        modifier = _printed(key).modifier
+        assert modifier is not None
+        joining = operation == "join_encounter"
+        dice = _dice(*([7] if joining else [12, 7]))
+        new = encounters.NewCombatant.model_validate(
+            {
+                "subject": {"kind": "creature", "subject_id": str(uuid4())},
+                "name": key,
+                "template": key,
+            }
+        )
+        try:
+            creature, proposal = _entry(operation, wizard, new)
+            record = adapter.resolve_roll(
+                proposal,
+                wizard,
+                None,
+                dice,
+                False,
+                _subjects(creature),
+                _fight((wizard, 30)) if joining else None,
+            )
+        except AdjudicationRefusal as refusal:
+            wrong[key] = refusal
+            continue
+        event = record.encounter_event
+        totals = {str(p.subject.subject_id): p.total for p in event.order}
+        mine = [r for r in json.loads(record.modifiers_json)["rolls"] if r["templates"]]
+        got = (
+            dice.calls[-1],
+            totals[str(creature.subject_id)],
+            [r["modifier"] for r in mine],
+        )
+        if got != ("1d20", 7 + modifier, [modifier]):
+            wrong[key] = got
+    assert wrong == {}
+
+
+def test_the_avatar_of_death_is_no_newcomer_for_want_of_hit_points() -> None:
+    """Its Hit Points are its summoner's, halved: a newcomer read from the
+    stat block alone refuses before any die, with that reason."""
+    new = encounters.NewCombatant.model_validate(
+        {
+            "subject": {"kind": "creature", "subject_id": str(uuid4())},
+            "name": "Avatar",
+            "template": AVATAR,
+        }
+    )
+    with pytest.raises(AdjudicationRefusal, match="Hit Points") as caught:
+        encounters.newcomer(uuid4(), new, _attacker())
+    assert caught.value.kind is RefusalKind.MISSING_AUTHORITY
 
 
 def test_every_stat_block_is_accounted_for_and_the_inventory_agrees() -> None:
-    """All 336 profiles through the code path both entry points share: 332
-    roll exactly their printed modifier (eight of them once their sunlight
-    exposure is determined), the four unprinted ones refuse and nothing else
-    does, and the checked-in inventory says the same."""
+    """All 336 profiles: 332 print an Initiative entry (eight of them roll it
+    once their sunlight exposure is determined), the four unprinted ones are
+    the spells' own creatures, and the checked-in inventory says the same."""
     index = real_index()
     found: dict[str, set[str]] = {
         "admitted": set(),
@@ -222,19 +346,12 @@ def test_every_stat_block_is_accounted_for_and_the_inventory_agrees() -> None:
     for key in sorted(index.records):
         if index.kind(key) is not RecordKind.CREATURE:
             continue
-        creature = _creature(key)
-        ref = encounters.SubjectRef(kind="creature", subject_id=creature.subject_id)
-        try:
-            group = encounters._creature((ref,), creature, False)  # noqa: SLF001
-        except AdjudicationRefusal as refusal:
-            assert refusal.kind is RefusalKind.UNSUPPORTED_CAPABILITY, key
-            assert "prints no Initiative entry" in refusal.detail, refusal
+        if _printed(key).modifier is None:
             found["unprinted"].add(key)
-            continue
-        assert group.modifier == _printed(key).modifier, key
-        assert group.expression == "1d20", key
-        assert encounters.sunlight_bearing(index, key) == bool(group.in_sunlight)
-        found["sunlight" if group.in_sunlight else "admitted"].add(key)
+        elif encounters.sunlight_bearing(index, key):
+            found["sunlight"].add(key)
+        else:
+            found["admitted"].add(key)
     assert found["unprinted"] == set(UNPRINTED)
     assert found["sunlight"] == SUNLIGHT
     assert len(found["admitted"]) == 324

@@ -37,6 +37,7 @@ from afterworlds.ingestion.mechanical.representation import (
     AutomaticOutcome,
     AutomaticOutcomeFact,
     ConditionKind,
+    ConditionSaveAdvantageFact,
     CreatureAbilityScoreFact,
     CreatureRollModifierFact,
     CreatureSaveOverrideFact,
@@ -118,7 +119,18 @@ SAVE_CONTRIBUTORS: dict[str, _Relevance] = {
     "classes.rogue.evasion": _DEX,
     "classes.warlock.fiend_patron.dark_ones_own_luck": _ANY,
     "feats.boon_of_fate": _ANY,
+    # CRD Issue 15d AC1 (#231 M1): a failed D20 Test may become a 20
+    # (classes.md:7050); a Strength save's total may become the Strength score
+    # (:339); Immunity to Charmed and Frightened while raging (:361).
+    "classes.rogue.stroke_of_luck": _ANY,
+    "classes.barbarian.indomitable_might": (frozenset({AbilityScore.STRENGTH}), None),
+    "classes.barbarian.path_of_the_berserker.mindless_rage": (
+        None,
+        frozenset({ConditionKind.CHARMED, ConditionKind.FRIGHTENED}),
+    ),
 }
+#: Contributors held only while their holder's Rage stands.
+_WHILE_RAGING = frozenset({"classes.barbarian.path_of_the_berserker.mindless_rage"})
 SAVE_CONTRIBUTING_TRAITS: dict[tuple[str, str], _Relevance] = {
     ("character_origins.dwarf", "dwarven_resilience"): _avoiding(
         ConditionKind.POISONED
@@ -184,6 +196,61 @@ def _danger_sense(
     ):
         return (), authorities
     return (f"{DANGER_SENSE}/danger_sense",), authorities
+
+
+def _condition_saves(
+    character: TurnCharacter,
+    index: AuthorityIndex,
+    imposes: frozenset[ConditionKind],
+    ability: AbilityScore | None = None,
+) -> tuple[frozenset[tuple[str, str]], list[str], list[str], dict[str, str]]:
+    """The C22 typed ``condition_save_advantage`` of *character*'s species
+    traits on a save that avoids one of *imposes* (Dwarven Resilience:
+    *"Advantage on saving throws you make to avoid or end the Poisoned
+    condition"*, #231 M1): the traits executed, the Advantage and
+    Disadvantage sources, and the certified digests of the traits this save
+    rests on (each that applies, or whose contributor hold, for *ability*
+    and *imposes*, its execution lifts). A trait typed with a qualifier or
+    condition stays held (it refuses as before)."""
+    species = character.stored.state.species
+    record = index.record(species.record_key) if species is not None else None
+    executed: set[tuple[str, str]] = set()
+    advantage: list[str] = []
+    disadvantage: list[str] = []
+    for component in record.components if record is not None else ():
+        typed = [
+            ef
+            for ef in component.facts
+            if isinstance(ef.fact, ConditionSaveAdvantageFact)
+        ]
+        if not typed or component.applies_when is not None:
+            continue
+        if any(ef.qualifier is not None for ef in typed):
+            continue
+        assert species is not None
+        executed.add((species.record_key, component.semantic_key))
+        where = f"{species.record_key}/{component.semantic_key}"
+        for ef in typed:
+            fact = ef.fact
+            assert isinstance(fact, ConditionSaveAdvantageFact)
+            if fact.condition not in imposes:
+                continue
+            if fact.state is AdvantageState.ADVANTAGE:
+                advantage.append(where)
+            else:
+                disadvantage.append(where)
+    applied = {w.split("/")[0] for w in advantage + disadvantage}
+    rests_on = {
+        k
+        for k, trait in executed
+        if k in applied
+        or (
+            (k, trait) in SAVE_CONTRIBUTING_TRAITS
+            and _relevant(SAVE_CONTRIBUTING_TRAITS[(k, trait)], ability, imposes)
+        )
+    }
+    authorities = {f"source:{k}": certify_template(index, k) for k in sorted(rests_on)}
+    return frozenset(executed), advantage, disadvantage, authorities
 
 
 def _relevant(
@@ -363,12 +430,13 @@ def refuse_contributors(
     extra: frozenset[str] = frozenset(),
     executed: frozenset[str] = frozenset(),
     executed_features: frozenset[str] = frozenset(),
+    executed_traits: frozenset[tuple[str, str]] = frozenset(),
 ) -> None:
     """Refuse when anything not executed here could change *subject*'s save:
     an active effect (but the *executed* instances), a relevant feature,
-    feat, trait or *extra* key (but the *executed_features*), a magical
-    contagion or magic item; a creature's save override or a standing trait
-    that changes saves."""
+    feat, trait or *extra* key (but the *executed_features* and
+    *executed_traits*), a magical contagion or magic item; a creature's save
+    override or a standing trait that changes saves."""
     from afterworlds.pipeline.rpg.defense import facts_of
 
     def unsupported(what: str) -> AdjudicationRefusal:
@@ -398,6 +466,8 @@ def refuse_contributors(
         return
     character = subject.stored.state
     held = _held_keys(subject, index, extra) - executed_features
+    if rage.active(subject) is None:
+        held -= _WHILE_RAGING
     found = sorted(
         k
         for k in held & SAVE_CONTRIBUTORS.keys()
@@ -409,8 +479,10 @@ def refuse_contributors(
     if character.species is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the saver records no species")
     for (record, trait), relevance in sorted(SAVE_CONTRIBUTING_TRAITS.items()):
-        if record == character.species.record_key and _relevant(
-            relevance, ability, imposes
+        if (
+            record == character.species.record_key
+            and (record, trait) not in executed_traits
+            and _relevant(relevance, ability, imposes)
         ):
             raise unsupported(f"species trait {record}/{trait}")
     if any(h.kind == "contagion" for h in character.hazards or ()):
@@ -465,6 +537,9 @@ def _character(
     # when the condition-applying path records that end.
     kept = raging is not None and rage.kept_through(character, imposes)
     sensed = _danger_sense(character, index, ability)
+    traits, trait_adv, trait_dis, trait_sources = _condition_saves(
+        character, index, imposes, ability
+    )
     refuse_contributors(
         character,
         index,
@@ -474,13 +549,16 @@ def _character(
         executed_features=(
             frozenset({DANGER_SENSE}) if sensed is not None else frozenset()
         ),
+        executed_traits=traits,
     )
 
     score, _ = ability_score(index, state, ability)
     modifier = (score - 10) // 2
     breakdown = {f"{ability.value}_modifier": modifier}
     authorities: dict[str, str] = dict(raging.authorities) if raging else {}
+    authorities |= trait_sources
     advantage = list(raging.advantage) if raging else []
+    advantage += trait_adv
     if sensed is not None:
         advantage += sensed[0]
         authorities |= sensed[1]
@@ -508,7 +586,7 @@ def _character(
             for g in state.saving_throw_proficiencies or ()
             if g.ability is ability
         }
-    disadvantage: list[str] = []
+    disadvantage: list[str] = list(trait_dis)
     if untrained_armor(character, index):
         for f in facts_of(index, "equipment.armor", "light_medium_or_heavy_armor"):
             if isinstance(f, ArmorTrainingPenaltyFact) and ability in f.abilities:

@@ -2496,6 +2496,144 @@ def body_state(subject: TurnSubject) -> Literal["dead", "incapacitated"] | None:
 
 #: Reviewed effects that never change Speed (the Sap and Vex masteries).
 _NOT_SPEED = frozenset({"equipment.weapons.sap", "equipment.weapons.vex"})
+#: A held grant typed in a shape not executed here (#231 M1): every route of
+#: the mover is refused with this player-safe reason.
+GRANT_HELD = "a feature that can change this character's Speed is not executable here"
+SPEED_UNVALIDATED = (
+    "the sheet's recorded Speeds don't match what its sources grant (review the "
+    "sheet), so this character's moves can't be priced here"
+)
+SPEED_OVERRIDDEN = (
+    "a house rule changed what this character's Speed comes from, so its moves "
+    "can't be priced here"
+)
+ARMOR_STRENGTH_HELD = (
+    "worn armor's Strength requirement is above this character's Strength, and "
+    "how it changes Speed is not executable here"
+)
+
+
+def speed_hold(character: TurnCharacter) -> str | None:
+    """Why *character*'s moves can't be priced from its sheet (#231 M1):
+    a recorded Speed its sources don't grant, or a standing one they grant
+    that it omits (AC2 legality), or worn armor whose Strength requirement
+    is above its Strength (equipment.md: that rule is prose-bound, untyped)."""
+    from afterworlds.ingestion.mechanical.representation import AbilityScore
+    from afterworlds.pipeline.rpg import trait_legality
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+    from afterworlds.pipeline.rpg.defense import _worn_armor
+    from afterworlds.pipeline.rpg.grants import ability_score
+
+    index = character.index
+    assert index is not None
+    state = character.stored.state
+    if any(f.path == "speeds" for f in trait_legality.failures(index, state)):
+        return SPEED_UNVALIDATED
+    minimum = max(
+        (f.strength_minimum or 0 for _, f in _worn_armor(character, index)), default=0
+    )
+    if minimum:
+        try:
+            strength, _ = ability_score(index, state, AbilityScore.STRENGTH)
+        except AdjudicationRefusal as refusal:
+            return refusal.detail
+        if strength < minimum:
+            return ARMOR_STRENGTH_HELD
+    return None
+
+
+def speed_authorities(character: TurnCharacter) -> dict[str, str]:
+    """The certified digests of every record *character*'s priced Speed rests
+    on (#231 M1), keyed ``source:<record>``: each recorded Speed's source, each
+    held feature or feat typing a ``speed_increase`` or ``speed_grant`` (read
+    even where its armor or Shield condition makes it inert), and the worn
+    armor whose category and Strength requirement are read. An override of
+    one refuses (:func:`.capability.certify_template`)."""
+    from afterworlds.ingestion.mechanical.representation import (
+        SpeedGrantFact,
+        SpeedIncreaseFact,
+    )
+    from afterworlds.pipeline.rpg.capability import (
+        certify_template,
+        require_grant_baseline,
+    )
+    from afterworlds.pipeline.rpg.defense import _held_features, _worn_armor
+
+    index = character.index
+    assert index is not None
+    held = _held_features(character, index)
+    # A held grant an override removed is folded in nowhere and certified by
+    # nothing below; the recorded Speeds' own sources are held by legality.
+    require_grant_baseline(index, held, ("speed_increase", "speed_grant"))
+    keys = {s.source.record_key for s in character.stored.state.speeds or ()}
+    keys |= {record for record, _ in _worn_armor(character, index)}
+    for key in held:
+        record = index.record(key)
+        if record is not None and any(
+            isinstance(ef.fact, SpeedIncreaseFact | SpeedGrantFact)
+            for c in record.components
+            for ef in c.facts
+        ):
+            keys.add(key)
+    return {f"source:{k}": certify_template(index, k) for k in sorted(keys)}
+
+
+def granted_speeds(character: TurnCharacter, profile: MoverProfile) -> MoverProfile:
+    """*profile* (the sheet's recorded Speeds) with the C22 typed grants of
+    the features and feats *character* holds (#231 M1): each
+    ``speed_increase`` whose armor and Shield condition holds now adds to its
+    Speed (Fast Movement, Unarmored Movement by Monk level, Roving), then each
+    ``speed_grant`` equal to its Speed gives that mode at least that Speed
+    (Roving's Climb and Swim, the Thief's Climber). A standing number is the
+    sheet's, validated where it is recorded (AC2). A grant with a qualifier
+    or condition holds the profile."""
+    from afterworlds.ingestion.mechanical.representation import (
+        MovementMode,
+        SpeedGrantFact,
+        SpeedIncreaseFact,
+    )
+    from afterworlds.models.dnd5e_vocabulary import ArmorCategory
+    from afterworlds.pipeline.rpg.defense import _held_features, _worn_armor
+
+    index = character.index
+    assert index is not None
+    state = character.stored.state
+    worn = {ArmorCategory(f.category.value) for _, f in _worn_armor(character, index)}
+    shielded = any(
+        i.equipped and i.record_key == "equipment.armor.shield" for i in character.items
+    )
+    levels = {c.class_record_key: c.level for c in state.classes or ()}
+    walk, relational = profile.walk_ft, set()
+    for key in sorted(_held_features(character, index)):
+        record = index.record(key)
+        for component in record.components if record is not None else ():
+            for ef in component.facts:
+                fact = ef.fact
+                if not isinstance(fact, SpeedIncreaseFact | SpeedGrantFact):
+                    continue
+                if ef.qualifier is not None or component.applies_when is not None:
+                    return replace(profile, held=GRANT_HELD)
+                if isinstance(fact, SpeedGrantFact):
+                    if fact.equal_to_speed:
+                        relational.add(fact.mode)
+                    continue
+                if worn & set(fact.not_wearing) or (
+                    fact.not_wielding_shield and shielded
+                ):
+                    continue  # "while you aren't wearing ... or wielding a Shield"
+                if fact.feet is not None:
+                    walk += fact.feet
+                    continue
+                level = levels.get(".".join(key.split(".")[:2]), 0)
+                walk += max(
+                    (b.bonus for b in fact.feet_by_level if b.level <= level), default=0
+                )
+    return replace(
+        profile,
+        walk_ft=walk,
+        climb_ft=max(profile.climb_ft, walk if MovementMode.CLIMB in relational else 0),
+        swim_ft=max(profile.swim_ft, walk if MovementMode.SWIM in relational else 0),
+    )
 
 
 def price_character(
@@ -2510,6 +2648,19 @@ def price_character(
     profile = profile_from_state(str(character.sheet_id), character.stored.state)
     if profile is None:
         return None
+    profile = granted_speeds(character, profile)
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+
+    try:
+        speed_authorities(character)
+    except AdjudicationRefusal as refusal:
+        overridden = refusal.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
+        profile = replace(
+            profile, held=SPEED_OVERRIDDEN if overridden else SPEED_UNVALIDATED
+        )
+    hold = speed_hold(character) if profile.held is None else None
+    if hold is not None:
+        profile = replace(profile, held=hold)
     limited = under_conditions(profile, character)
     if limited is None:
         return None

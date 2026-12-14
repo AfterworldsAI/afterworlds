@@ -110,8 +110,21 @@ __all__ = [
 #: limited uses and rests, Undead Fortitude and Regeneration, zero-HP aura
 #: refusals, subclass gain levels, withheld hidden refusals), so the adapter
 #: version moves too.
-MANIFEST_VERSION = "15b-manifest-13"
-ADAPTER_VERSION = "15b-d20-17"
+#: CRD Issue 15d (#231) M1 contributors: checks, Initiative, saves, the
+#: character's own attacks, damage to a character, falls and its turn start
+#: refuse unexecuted contributors before any die, and check contributors whose
+#: source cannot reach a check (Initiative above all) no longer refuse it.
+#: Runtime behaviour changed since ``-17`` was published on ``main`` under an
+#: unchanged governing set and manifest, so only the adapter version moves.
+#: CRD Issue 15d (#231) M1 Initiative: ``start_encounter`` and
+#: ``join_encounter`` place a creature its spell creates on its creator's
+#: count, reading C11's created-creature turn on four spells' ``effect``;
+#: those join their governing set, so their fingerprint, published under
+#: ``-13`` (on ``main``), moves and the manifest version moves. A steed's
+#: ``begin_turn`` reads Find Steed's (unridden, Owner Decision 2026-12-05 D2 a),
+#: which joins its governing set too: its ``-13`` fingerprint moves as well.
+MANIFEST_VERSION = "15b-manifest-14"
+ADAPTER_VERSION = "15b-d20-18"
 
 
 class RefusalKind(StrEnum):
@@ -243,6 +256,12 @@ _ENCOUNTER_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("monsters.parts_of_a_stat_block", "hit_points"),
     # And a creature rolls with the Initiative modifier its stat block prints.
     ("monsters.parts_of_a_stat_block", "initiative"),
+    # A creature its spell places on its creator's count (#231 M1, C11):
+    # the creating component the placement is read from.
+    ("spells.animate_objects", "effect"),
+    ("spells.find_steed", "effect"),
+    ("spells.giant_insect", "effect"),
+    ("spells.summon_dragon", "effect"),
 )
 #: Ending one, or a combatant leaving its order.
 _ENCOUNTER_END_PROCEDURE: tuple[tuple[str, str], ...] = (
@@ -438,9 +457,20 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C21 successor (schema 33), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C20
-#: (projection ``70905440-…``): C21 adds five facts on five components
+#: Issue 15d C22 successor (schema 34), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C21
+#: (projection ``cb7617d4-…``): C22 adds 55 sheet grants (Speed, Resistance
+#: and Armor Class, with typed authority) on 23 components of nineteen
+#: species, feat and class feature records, all per-subject (certified by
+#: :func:`certify_template`) and in no shared governing set, so no governing
+#: set moved with the data (``review-15d-m1/recording-c22/recert/``). With
+#: it, ``start_encounter`` and ``join_encounter`` read C11's created-creature
+#: turn on four spells' ``effect``: those join their governing set, so their
+#: fingerprint is re-pinned and the manifest version moves; ``begin_turn``
+#: reads Find Steed's for a steed's own turn, so it governs that one ``effect``
+#: and is re-pinned too. C21 was itself
+#: recertified from
+#: C20 (projection ``70905440-…``): C21 adds five facts on five components
 #: (Danger Sense's Dexterity-save Advantage, applying unless Incapacitated,
 #: and the Troll's, Troll Limb's, Oni's and Shield Guardian's Regeneration),
 #: all on per-subject records (certified by :func:`certify_template`) in no
@@ -518,7 +548,7 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("cb7617d4-474c-57bb-8582-445d6d544202"),
+    UUID("b5bfe933-af4c-502d-aa38-b0f195b356df"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -685,15 +715,21 @@ MANIFEST: dict[Operation, Capability] = {
         CapabilityStatus.EXECUTABLE,
         inputs=(
             "a character or creature of the story the GameMaster names, when no "
-            "turn is active; at most one per delivered Turn"
+            "turn is active; at most one per delivered Turn; for a steed its "
+            "spell made (Find Steed) whose creator is not Incapacitated, the "
+            "GameMaster's riding fact for it: its turn begins only unridden (a "
+            "ridden steed is a controlled mount, not executed), and a missing "
+            "or conflicting fact is refused"
         ),
         effects=(
             "the subject's turn instance begins (an appended edge); a creature's "
             "typed Regeneration regains Hit Points (at 0 ending its fall's "
             "Unconscious, leaving it Prone) or, where it defers death, the "
-            "creature dies; a dying subject makes its death save"
+            "creature dies; a dying subject makes its death save; a steed's "
+            "turn records why it is its own (creator Incapacitated, or "
+            "unridden) in its provenance"
         ),
-        fingerprint="56bb5622c2e5dd73783c6e5e90ca129d60d90982f3ba25e9679eb9f5fce45dae",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="fb05ee383b05edc057fb03b83cd629fe3b36712440dd9576161ef6abe1a92055",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_TURN: Capability(
         Operation.END_TURN,
@@ -798,17 +834,37 @@ MANIFEST: dict[Operation, Capability] = {
             "creature_initiative fact, never rebuilt from Dexterity; the "
             "printed score is not used); a stat block that prints none is "
             "refused. Identical creatures share one roll, unless the map "
-            "hides one of them from the party. No turn active, no encounter "
-            "tracked"
+            "hides one of them from the party. A creature whose recorded "
+            "origin is the spell that prints its stat block (Animate Objects, "
+            "Giant Insect, Summon Dragon, Find Steed), with its creator "
+            "recorded and not dismissed (and still holding the sustaining "
+            "effect its origin records, if any), takes its spell's placement "
+            "instead of a roll (C11's created_creature_turn). Its creator "
+            "enters the fight with it. Find Steed's steed, its creator not "
+            "Incapacitated, enters only on the GameMaster's riding fact that "
+            "nobody rides it (Owner Decision 2026-12-05 D2 a): it then shares "
+            "its creator's count, the tie ordered by the tie order; a ridden "
+            "steed (controlled mount movement is not executed), and one with "
+            "no riding fact or a conflicting one, is refused. Every other "
+            "recorded placement (an item's or a creature's creation, "
+            "Simulacrum, a polymorph form), an origin naming a component that "
+            "carries no placement, are refused before any die. No turn "
+            "active, no encounter tracked"
         ),
         effects=(
             "every Initiative rolled on the dice rails (surprise: Disadvantage), "
-            "ordered highest first with ties in the GameMaster's tie order, and "
-            "recorded as the encounter's order (an appended event); each "
+            "ordered highest first with ties in the GameMaster's tie order; a "
+            "placed creature takes its creator's total with no die and its "
+            "turn immediately after its creator's, whatever the tie order "
+            "(Find Steed's steed, while its creator is Incapacitated, "
+            "likewise); an unridden steed with a capable creator takes its "
+            "creator's total with no die, ordered among the tie as the tie "
+            "order says, and recorded as the encounter's order (an appended "
+            "event); each "
             "newcomer's instance created with it through the 2b state service; "
             "a turn then begins only for the next combatant, in a later Turn"
         ),
-        fingerprint="1d5a47f90820e3abf7057012bec0190f5bd1f765f54f232674ff60d29c9fa864",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="7e97c9a9b305b3909a5bfe7b2a6d4d7fd0df77b172288690b525745b97da8100",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.JOIN_ENCOUNTER: Capability(
         Operation.JOIN_ENCOUNTER,
@@ -819,17 +875,23 @@ MANIFEST: dict[Operation, Capability] = {
             "continuing creature of the story or a newcomer naming its stat "
             "block; those unaware of the fight; the GameMaster's tie order "
             "over everyone in the fight afterwards, those already in it in "
-            "their Initiative order. A creature its creating effect places "
-            "otherwise than by its own roll is refused, and so is a stat block "
-            "that prints no Initiative entry"
+            "their Initiative order. A creature its spell places takes the "
+            "same placement as at a start, its creator arriving with it or "
+            "standing in the order. Every other recorded placement is refused, "
+            "and so is a stat block that prints no Initiative entry and is not "
+            "so placed. The tie order's creatures already in the fight are "
+            "read with the Turn"
         ),
         effects=(
             "each arrival's Initiative rolled on the dice rails (unaware: "
             "Disadvantage) and ranked among the recorded totals, which stand "
             "(an appended event); each newcomer's instance created with it; "
-            "the round runs from the top of the new order"
+            "the round runs from the top of the new order; a placed arrival "
+            "takes its creator's standing total with no die, immediately "
+            "behind its creator; a creature placed behind its creator earlier "
+            "stays there, and an arrival tied with that creator goes after it"
         ),
-        fingerprint="1d5a47f90820e3abf7057012bec0190f5bd1f765f54f232674ff60d29c9fa864",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="7e97c9a9b305b3909a5bfe7b2a6d4d7fd0df77b172288690b525745b97da8100",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_ENCOUNTER: Capability(
         Operation.END_ENCOUNTER,
@@ -1025,11 +1087,14 @@ EXCLUSIONS: tuple[str, ...] = (
     "general healing, untyped rest benefits and resurrection",
     # Issue #211 M2 (ADR-015b 15b-48) records the Initiative order, whose
     # turn is next and movement spent. CRD Issue 15d executes an ordinary
-    # arrival joining at the start of a round (join_encounter).
+    # arrival joining at the start of a round (join_encounter), and #231 M1
+    # the placement four spells print for the creature they create.
     "Initiative ties among characters, a character joining an encounter "
     "under way, an arrival entering mid-round, and the turn an effect "
-    "prints for a creature it creates other than rolling its own Initiative "
-    "(Split, summoned and conjured creatures); rolled stat-block Hit Points",
+    "prints for a creature it creates other than rolling its own Initiative, "
+    "beyond Animate Objects, Find Steed, Giant Insect and Summon Dragon "
+    "(Split, other summoned and conjured creatures, an item's or a "
+    "creature's creation); rolled stat-block Hit Points",
     "ammunition recovery after a fight (the source rule is kept, not executed)",
     # Issue #211 M2b executes a GameMaster creature's Opportunity Attack on
     # the Sojourner's ordinary move; the rest of ADR-015b Group 18 follows.
@@ -1096,7 +1161,13 @@ def _governing(
             *_AMMUNITION_SUPPLIES,
             *_BLOODIED_PROCEDURE,
         ),
-        Operation.BEGIN_TURN: (*_TURN_PROCEDURE, *_RECOVERY_AT_ZERO),
+        # A steed's own turn reads Find Steed's placement (#231 M1, D2 a);
+        # not in _TURN_PROCEDURE, which end_turn shares and which reads none.
+        Operation.BEGIN_TURN: (
+            *_TURN_PROCEDURE,
+            *_RECOVERY_AT_ZERO,
+            ("spells.find_steed", "effect"),
+        ),
         Operation.END_TURN: _TURN_PROCEDURE,
         Operation.DEATH_SAVING_THROW: _DEATH_SAVE_PROCEDURE,
         Operation.STABILIZE: (*_FIRST_AID_PROCEDURE, *_ECONOMY_PROCEDURE),
@@ -1152,6 +1223,75 @@ def _governing(
             )
         for c in record.components:
             yield record_key, c.semantic_key
+
+
+#: The per-subject grant components the C22 consumers fold in with no other
+#: hold behind them (#231 M1): per family, each source-reviewed component the
+#: certified release types it on and how many facts of it that component
+#: carries (pinned against the selected release in ``test_certification``).
+#: Damage reads ``damage_response_grant`` on the species and held features and
+#: feats; a move reads ``speed_increase`` and ``speed_grant`` on held ones. A
+#: grant an override removed leaves nothing for :func:`certify_template` to
+#: refuse, so the reader compares (:func:`require_grant_baseline`); a removed
+#: governing input invalidates certification as a changed one does (AC5).
+GRANT_BASELINE: dict[str, dict[tuple[str, str], int]] = {
+    "damage_response_grant": {
+        ("character_origins.dragonborn", "damage_resistance"): 10,
+        ("character_origins.dwarf", "dwarven_resilience"): 1,
+        ("character_origins.tiefling", "fiendish_legacy"): 3,
+        ("classes.druid.circle_of_the_land.natures_ward", "natures_ward"): 4,
+        ("classes.sorcerer.draconic_sorcery.elemental_affinity", "elemental_affinity"): 5,  # noqa: E501
+        ("classes.warlock.fiend_patron.fiendish_resilience", "fiendish_resilience"): 12,
+        ("feats.boon_of_the_night_spirit", "shadowy_form"): 1,
+    },
+    "speed_increase": {
+        ("classes.barbarian.fast_movement", "fast_movement"): 1,
+        ("classes.monk.unarmored_movement", "unarmored_movement"): 1,
+        ("classes.ranger.roving", "roving"): 1,
+    },
+    "speed_grant": {
+        ("character_origins.dragonborn", "speed"): 1,
+        ("character_origins.dwarf", "speed"): 1,
+        ("character_origins.elf", "elven_lineage"): 1,
+        ("character_origins.elf", "speed"): 1,
+        ("character_origins.gnome", "speed"): 1,
+        ("character_origins.goliath", "speed"): 1,
+        ("character_origins.halfling", "speed"): 1,
+        ("character_origins.human", "speed"): 1,
+        ("character_origins.orc", "speed"): 1,
+        ("character_origins.tiefling", "speed"): 1,
+        ("classes.ranger.roving", "roving"): 2,
+        ("classes.rogue.thief.second_story_work", "climber"): 1,
+    },
+}  # fmt: skip
+
+
+def grant_count(index: AuthorityIndex, record: str, component: str, family: str) -> int:
+    """How many *family* facts *record*/*component* carries under *index*."""
+    c = index.component(record, component)
+    return sum(type(ef.fact).FAMILY.value == family for ef in c.facts) if c else 0
+
+
+def require_grant_baseline(
+    index: AuthorityIndex, records: Iterable[str], families: Iterable[str]
+) -> None:
+    """Refuse (incompatible certification) when a baseline component of any
+    of *records* carries a different number of *families* facts than the
+    certified release: a held grant removed (or added) by an override. A
+    record outside the baseline is not read for these families, so an
+    override of it (a house-ruled Rage) is left to its own reader."""
+    read = set(records)
+    for family in families:
+        for (record, component), count in GRANT_BASELINE[family].items():
+            if record in read and grant_count(index, record, component, family) != (
+                count
+            ):
+                raise AdjudicationRefusal(
+                    RefusalKind.INCOMPATIBLE_CERTIFICATION,
+                    f"{record}/{component} carries a different {family} than the "
+                    "release this adapter was certified against (an override "
+                    "removed or added one)",
+                )
 
 
 def certify_template(index: AuthorityIndex, template: str) -> str:

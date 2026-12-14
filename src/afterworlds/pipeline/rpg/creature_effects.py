@@ -64,7 +64,9 @@ from afterworlds.pipeline.rpg.conditions import established
 from afterworlds.pipeline.rpg.damage import (
     DamageTaken,
     fixed_part,
+    most_damage,
     preflight,
+    reaction_gone,
     take_damage,
     with_relentless_rage,
     with_undead_fortitude,
@@ -548,6 +550,7 @@ def prepare(
     proposal: RollProposal,
     actor: TurnCharacter,
     subjects: dict[tuple[str, str], TurnSubject],
+    coordination: TurnCoordination | None = None,
 ) -> PreparedSaveEffect:
     """Validate a ``creature_save_effect`` and prepare every target's save,
     or refuse (typed)."""
@@ -634,9 +637,16 @@ def prepare(
         # Relentless Rage's save is the acting character's choice, asked even
         # after hidden damage (#231 Owner ruling A), naming nothing hidden.
         relentless = target is actor
+        most = most_damage(fact.failure_damage, critical=False)
         for term in fact.failure_damage:
             assert term.damage_type is not None
-            preflight(target, term.damage_type, relentless=relentless)
+            preflight(
+                target,
+                term.damage_type,
+                relentless=relentless,
+                most=most,
+                reaction_spent=reaction_gone(coordination, target),
+            )
         # The target's immunity to each condition a failure imposes, read
         # before any die (it can refuse for an unvalidated recorded one).
         # "a creature that has the Prone condition" (Trample): read from the

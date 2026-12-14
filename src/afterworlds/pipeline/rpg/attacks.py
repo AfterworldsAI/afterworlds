@@ -138,7 +138,7 @@ from afterworlds.pipeline.rpg.dice import (
     decide,
     request,
 )
-from afterworlds.pipeline.rpg.grants import ability_score, weapon_mastery
+from afterworlds.pipeline.rpg.grants import ability_score, gained_by, weapon_mastery
 from afterworlds.pipeline.rpg.hands import check_weapon_grip
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import (
@@ -201,6 +201,16 @@ ATTACK_CONTRIBUTORS: frozenset[str] = frozenset(
         "feats.boon_of_combat_prowess",
         "feats.boon_of_irresistible_offense",
         "character_origins.goliath",
+        # CRD Issue 15d AC1 (#231 M1): Luck rerolls a natural 1 on any D20
+        # Test (character-origins.md:291); Stroke of Luck turns a failed one
+        # into a 20 (classes.md:7050); Dark One's Blessing gives Temporary Hit
+        # Points when the holder drops an enemy to 0 (:9682).
+        "character_origins.halfling",
+        "classes.rogue.stroke_of_luck",
+        "classes.warlock.fiend_patron.dark_ones_blessing",
+        # Peerless Skill adds a Bardic Inspiration die to a failed attack roll
+        # (classes.md:1710).
+        "classes.bard.college_of_lore.peerless_skill",
     }
 )
 
@@ -403,7 +413,11 @@ def _held(index: AuthorityIndex, state: Dnd5eCharacterState) -> set[str]:
         }
         if cl.subclass_record_key:
             prefix = cl.subclass_record_key + "."
-            held |= {k for k in index.records if k.startswith(prefix)}
+            held |= {
+                k
+                for k in index.records
+                if k.startswith(prefix) and gained_by(index, k, cl.level)
+            }
     for choice in state.choices or ():
         held |= {s.record_key for s in choice.selected if isinstance(s, RecordChoice)}
     if state.species is not None:
@@ -967,7 +981,11 @@ def _mastery_outcome(
     if name is WeaponMastery.GRAZE:
         modifier = prepared.breakdown[f"{prepared.ability.value}_modifier"]
         grazed = take_damage(
-            target, max(0, modifier), prepared.damage_type, critical=False
+            target,
+            max(0, modifier),
+            prepared.damage_type,
+            critical=False,
+            light=prepared.selection.target_light,
         )
         grazed = with_undead_fortitude(
             target,
@@ -1321,7 +1339,13 @@ def prepare(
         raise _refuse(
             RefusalKind.MISSING_AUTHORITY, f"{weapon.record} states no damage dice"
         )
-    preflight(target, weapon.damage.damage_type)
+    preflight(
+        target,
+        weapon.damage.damage_type,
+        attack="ranged" if ranged else "melee",
+        light=sel.target_light,
+        within_5_feet=within_5_feet,
+    )
     knockout = knockout_rule(target) if sel.knock_out or not ranged else None
     if sel.knock_out and (
         ranged or knockout is None or knockout.attack is not RangeClass.MELEE
@@ -1519,10 +1543,13 @@ def _damage_or_knockout(
     action-resolution sequence) asks the Sojourner, with each option's
     effects computed here. A direct call without one keeps the selection."""
     target, kind = prepared.target, prepared.damage_type
+    light = prepared.selection.target_light
     if not prepared.knockout_available:
-        return take_damage(target, amount, kind, critical=critical)
-    plain = take_damage(target, amount, kind, critical=critical)
-    knocked = take_damage(target, amount, kind, critical=critical, knock_out=True)
+        return take_damage(target, amount, kind, critical=critical, light=light)
+    plain = take_damage(target, amount, kind, critical=critical, light=light)
+    knocked = take_damage(
+        target, amount, kind, critical=critical, knock_out=True, light=light
+    )
     if knocked.outcome != "knocked_out":
         return plain  # the hit would not reduce the target to 0 Hit Points
     name = _title(prepared.weapon)

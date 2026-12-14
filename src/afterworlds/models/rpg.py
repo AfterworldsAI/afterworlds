@@ -372,6 +372,22 @@ class SunlightCall(BaseModel):
         return self
 
 
+class SteedRiding(BaseModel):
+    """The GameMaster's contextual fact whether anyone rides a creature its
+    spell made a steed (*Find Steed*: "functions as a controlled mount while
+    you ride it"), from what the story has established, as it enters a fight
+    or as its turn begins (#231 M1, Owner Decision 2026-12-05 D2 a). Unridden,
+    with its creator capable, it takes its own turn on its creator's count,
+    the tie ordered as any other; ridden, it is refused, since controlled
+    mount movement is not executed. An Incapacitated creator governs either
+    way. Kept with the operation's provenance, never on a player surface."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    steed: SubjectRef
+    ridden: StrictBool
+
+
 class EncounterSelection(BaseModel):
     """What the GameMaster names when combat starts (issue #211 M2, ADR-015b
     15b-48): every combatant; those surprised by the start (``glossary.
@@ -386,7 +402,8 @@ class EncounterSelection(BaseModel):
     ``newcomers`` are the combatants with no mechanical instance yet, and
     ``tokens`` those the story already placed on the map. ``sunlight`` says
     whether each combatant whose stat block turns on it is in sunlight
-    (:class:`SunlightCall`). ``unseen`` is
+    (:class:`SunlightCall`). ``riding`` says whether anyone rides each
+    arriving steed (:class:`SteedRiding`). ``unseen`` is
     code-owned: the combatants whose token the map hides from the party, set
     from the map before anything is read; whatever a model put there is
     overwritten."""
@@ -399,6 +416,7 @@ class EncounterSelection(BaseModel):
     newcomers: tuple[NewCombatant, ...] = ()
     tokens: tuple[TokenBinding, ...] = ()
     sunlight: tuple[SunlightCall, ...] = ()
+    riding: tuple[SteedRiding, ...] = ()
     unseen: tuple[SubjectRef, ...] = ()
 
 
@@ -607,8 +625,12 @@ class RollProposal(BaseModel):
     #: holders whose aura covers the subject's death save (an empty list:
     #: none). An operation with a selection names them in it.
     auras_in_range: tuple[SubjectRef, ...] | None = None
+    #: #231 M1: for ``begin_turn`` of a steed its spell made, whether anyone
+    #: rides it now (:class:`SteedRiding`); not needed while its creator is
+    #: Incapacitated.
+    riding: tuple[SteedRiding, ...] = ()
 
-    @field_validator("sunlight", mode="before")
+    @field_validator("sunlight", "riding", mode="before")
     @classmethod
     def _no_calls(cls, value: object) -> object:
         return () if value is None else value

@@ -150,8 +150,13 @@ INITIATIVE_CONTRIBUTORS: frozenset[str] = frozenset(
         "classes.barbarian.feral_instinct",
         "classes.fighter.champion.remarkable_athlete",
         "feats.alert",
+        # Two turns in the first round, the second at Initiative minus 10
+        # (classes.md:7094): the encounter order (CRD Issue 15d, #231 M1).
+        "classes.rogue.thief.thiefs_reflexes",
     }
 )
+RELIABLE_TALENT = "classes.rogue.reliable_talent"
+_LARGE_FORM = "character_origins.goliath/large_form"
 #: Feral Instinct (``classes.md``:300): Advantage on Initiative, executed
 #: where its C20 fact is typed (:func:`_feral_instinct`).
 FERAL_INSTINCT = "classes.barbarian.feral_instinct"
@@ -667,6 +672,7 @@ def _refuse_contributors(
     ability: AbilityScore,
     extra: frozenset[str] = frozenset(),
     executed: rage.CheckRage | None = None,
+    inapplicable: frozenset[str] = frozenset(),
 ) -> None:
     def unsupported(what: str) -> AdjudicationRefusal:
         return _refuse(
@@ -682,7 +688,7 @@ def _refuse_contributors(
     ]
     if unexecuted:
         raise unsupported(f"active effect {unexecuted[0].source.record_key}")
-    contributors = (CHECK_CONTRIBUTING_FEATURES | extra) - done.features
+    contributors = (CHECK_CONTRIBUTING_FEATURES | extra) - done.features - inapplicable
     found = sorted(_features(state, index, contributors) & contributors)
     found += sorted(
         f.feat_record_key
@@ -692,7 +698,12 @@ def _refuse_contributors(
     if found:
         raise unsupported(f"feature or feat {found[0]}")
     assert state.species is not None
+    level = sum(c.level for c in state.classes or ())
     for record, trait in sorted(CHECK_CONTRIBUTING_TRAITS):
+        if f"{record}/{trait}" in inapplicable:
+            continue
+        if f"{record}/{trait}" == _LARGE_FORM and level < 5:
+            continue  # "Starting at character level 5" (character-origins.md:275)
         if record == state.species.record_key:
             raise unsupported(f"species trait {record}/{trait}")
     if any(h.kind == "contagion" for h in state.hazards or ()):
@@ -937,6 +948,44 @@ def contest_check(
     return _prepared(Operation.CONTEST, spec, character, index, certificate)
 
 
+def _beyond(spec: _Spec, initiative: bool, character: TurnCharacter) -> frozenset[str]:
+    """Held check contributors whose own source text cannot reach this check
+    (CRD Issue 15d, #231 M1 over-refusals): refusing them blocked unrelated
+    play, Initiative above all."""
+    out = set()
+    if spec.skill is None and spec.tool is None:
+        # "an ability check that uses one of your skill or tool proficiencies"
+        out.add(RELIABLE_TALENT)  # classes.md:7020
+    if spec.skill is None:
+        # "a skill proficiency you lack" (classes.md:856)
+        out.add("classes.bard.jack_of_all_trades")
+    if spec.ability is not AbilityScore.STRENGTH:
+        # "your total for a Strength check" (classes.md:339); Large Form's
+        # "Advantage on Strength checks" (character-origins.md:275)
+        out |= {"classes.barbarian.indomitable_might", _LARGE_FORM}
+    # "an ability check you make to end the Grappled condition"
+    # (character-origins.md:277): only a Grappled character's check can be one.
+    conditions = character.stored.state.conditions or ()
+    if not any(c.condition is ConditionKind.GRAPPLED for c in conditions):
+        out.add("character_origins.goliath/powerful_build")
+    if not initiative and spec.skill is not Skill.ATHLETICS:
+        # "Initiative rolls and Strength (Athletics) checks" (classes.md:4797)
+        out.add("classes.fighter.champion.remarkable_athlete")
+    if initiative:
+        # Each triggers on a failed check or D20 Test (classes.md:1710, 4741,
+        # 7050); an Initiative roll has no DC and cannot fail.
+        out |= {
+            "classes.bard.college_of_lore.peerless_skill",
+            "classes.fighter.tactical_mind",
+            "classes.rogue.stroke_of_luck",
+        }
+    if not any(e.form_record_key for e in character.stored.state.active_effects or ()):
+        # Wild Shape changes checks only in an assumed form (classes.md:3454),
+        # recorded as an active effect, which refuses on its own.
+        out.add("classes.druid.wild_shape")
+    return frozenset(out)
+
+
 def _prepared(
     operation: Operation,
     spec: _Spec,
@@ -952,7 +1001,15 @@ def _prepared(
     if feral is not None:
         extra -= {FERAL_INSTINCT}
     raging = rage.for_check(character, index, ability, spec.contexts)
-    _refuse_contributors(character, state, index, ability, extra, raging)
+    _refuse_contributors(
+        character,
+        state,
+        index,
+        ability,
+        extra,
+        raging,
+        _beyond(spec, initiative, character),
+    )
     authorities = _refuse_order_bonus(state, index, skill)
     advantage, disadvantage = _advantage(
         character, index, ability, skill, spec.contexts

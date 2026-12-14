@@ -53,6 +53,22 @@ _SUNLIGHT_CALL_SCHEMA: dict[str, Any] = {
     "required": ["subjects", "exposure", "basis"],
     "additionalProperties": False,
 }
+#: Whether anyone rides a steed its spell made (#231 M1, ``SteedRiding``).
+_RIDING_SCHEMA: dict[str, Any] = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {"steed": _SUBJECT_SCHEMA, "ridden": {"type": "boolean"}},
+        "required": ["steed", "ridden"],
+        "additionalProperties": False,
+    },
+}
+_RIDING_TEXT = (
+    " riding: for each steed a spell made (template"
+    " spells.find_steed.otherworldly_steed) whose creator is not"
+    " Incapacitated, {steed, ridden}: whether anyone rides it, as the story"
+    " has established; never guessed."
+)
 _LIGHT = ["bright", "dim", "darkness", "magical_darkness", "heavily_obscured"]
 #: The GameMaster's judgment whether the character knows of a defeat or a
 #: helper's part (``models.rpg.CharacterKnowledge``).
@@ -604,6 +620,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "type": "array",
                                             "items": _SUNLIGHT_CALL_SCHEMA,
                                         },
+                                        "riding": _RIDING_SCHEMA,
                                     },
                                     "required": ["combatants"],
                                     "additionalProperties": False,
@@ -645,7 +662,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " whose finding the scene's encounter lists"
                                 " and whose circumstances these share) and"
                                 " basis, the conditions you relied on."
-                                " Null otherwise."
+                                f"{_RIDING_TEXT} Null otherwise."
                             ),
                         },
                         "attestation": {
@@ -834,6 +851,14 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " it within an aura that covers it (an empty"
                                 " list if none). Null otherwise."
                             )
+                        },
+                        "riding": {
+                            "oneOf": [_RIDING_SCHEMA, {"type": "null"}],
+                            "description": (
+                                "For begin_turn of a steed a spell made, unless"
+                                " its creator is Incapacitated: the steed's"
+                                f" riding now.{_RIDING_TEXT} Null otherwise."
+                            ),
                         },
                         "reaction_to": {
                             "oneOf": [{"type": "string"}, {"type": "null"}],

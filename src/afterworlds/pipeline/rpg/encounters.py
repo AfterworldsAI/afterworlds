@@ -15,7 +15,7 @@ those surprised, and a tie order; code does the rest on the dice rails:
   trait affecting its checks, an active effect, a magic item, a condition)
   still refuses or applies as before. A stat block that prints no Initiative
   entry (the four a spell creates) is never rolled in: its creating effect
-  places its turn.
+  places its turn (:mod:`.created_turns`).
 * **Surprise** (``glossary.surprise`` › ``surprised``): a combatant the
   GameMaster names surprised has Disadvantage on its roll.
 * **Identical creatures** (one template, both surprised or neither) share one
@@ -52,9 +52,15 @@ it joins a fight under way (``join_encounter``):
   ruling), and acts on its count in that round. Combatants already in the
   order keep their totals and their places;
 * a creature an effect created takes the turn placement that effect prints
-  (``CreatedCreatureTurnFact``). Only "rolls its own Initiative" is executed
-  here; any other placement refuses rather than roll a turn the source does
-  not give it.
+  (``CreatedCreatureTurnFact``, :mod:`.created_turns`). "Rolls its own
+  Initiative" is a roll. A spell's own creature whose creator is recorded
+  takes its creator's count, with no die, immediately after the creator's
+  turn (*Find Steed*'s only while its creator is Incapacitated: whether its
+  creator rides it is not recorded). Its creator enters with it or is
+  already in the order. A later join keeps each creature already placed
+  so directly behind its creator: an arrival tied with the creator goes
+  after them. Any other placement refuses rather than roll a turn the
+  source does not give it.
 
 A narrative mention needs none of this: only a combatant is checked.
 
@@ -107,8 +113,6 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     AdvantageFact,
     AdvantageState,
-    CreatedCreatureTurn,
-    CreatedCreatureTurnFact,
     CreatureDefenseFact,
     CreatureInitiativeFact,
     CreatureRollModifierFact,
@@ -144,7 +148,7 @@ from afterworlds.models.rpg import (
     TokenBinding,
 )
 from afterworlds.persistence.orm.spatial import SpatialMapORM
-from afterworlds.pipeline.rpg import checks, rage
+from afterworlds.pipeline.rpg import checks, created_turns, rage
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -251,6 +255,26 @@ class InitiativeGroup:
 
 
 @dataclass(frozen=True)
+class Placed:
+    """A created creature entering on its creator's count, with no die."""
+
+    member: SubjectRef
+    creator: UUID
+    source: str
+    turn: str
+    #: It takes its turn immediately after its creator's; otherwise it is
+    #: tied with its creator and ordered by the tie order.
+    after: bool
+    hidden: bool
+    templates: dict[str, str]
+    #: The creating component it was placed by, with its content identity.
+    authority: dict[str, str]
+    #: For a steed: the GameMaster's fact whether anyone rides it (``None``
+    #: when not stated, as while its creator is Incapacitated).
+    ridden: bool | None = None
+
+
+@dataclass(frozen=True)
 class PreparedStart:
     """A checked ``start_encounter`` or ``join_encounter``."""
 
@@ -264,6 +288,12 @@ class PreparedStart:
     #: Each combatant whose roll turns on sunlight, with the index of the
     #: selection's sunlight call that covers it.
     sunlight: tuple[tuple[SubjectRef, int], ...] = ()
+    #: Each created creature its creating effect places: never in a group.
+    placed: tuple[Placed, ...] = ()
+    #: For a join, each creature already in the fight whose recorded creation
+    #: places it on its creator's count, with its creator's id: kept behind
+    #: that creator when the order shows it there.
+    standing: tuple[tuple[SubjectRef, UUID], ...] = ()
 
     @property
     def joining(self) -> bool:
@@ -280,6 +310,8 @@ class RolledStart:
     #: Each sunlight finding this entry settled, and each coin it flipped.
     sunlight: tuple[SunlightFound, ...] = ()
     coins: tuple[dict[str, object], ...] = ()
+    #: Each placed creature's key, with its creator's.
+    creators: tuple[tuple[tuple[str, str], tuple[str, str]], ...] = ()
 
     @property
     def raw_rolls(self) -> tuple[int, ...]:
@@ -301,8 +333,31 @@ class RolledStart:
         )
 
     def provenance_json(self) -> str:
+        totals = {_key(p.subject): p.total for p in self.order}
+        creators = dict(self.creators)
+        # Each created creature its creating effect placed: its creator's
+        # count, and no die. Absent when none was, so an entry without one
+        # logs the payload it always did.
+        placed = [
+            {
+                "member": p.member.model_dump(mode="json"),
+                "creator": dict(
+                    zip(("kind", "subject_id"), creators[_key(p.member)], strict=True)
+                ),
+                "source": p.source,
+                "turn": p.turn,
+                "immediately_after_creator": p.after,
+                "unseen": p.hidden,
+                **({} if p.ridden is None else {"ridden": p.ridden}),
+                "total": totals[_key(p.member)],
+                "templates": p.templates,
+                "authority": p.authority,
+            }
+            for p in self.prepared.placed
+        ]
         return json.dumps(
             {
+                **({"placed": placed} if placed else {}),
                 "operation": self.prepared.certificate.operation.value,
                 "encounter_id": str(self.encounter_id),
                 "certificate": self.prepared.certificate.as_json(),
@@ -412,25 +467,8 @@ def _creature(
     index = creature.index
     assert index is not None
     template = template_of(creature)
-    summon = creature.stored.state.summon
-    if summon is not None:
-        # Specific beats general: the creating effect prints when its
-        # creature acts, and only "rolls its own Initiative" is a roll.
-        source = summon.source
-        placed = [
-            f.turn
-            for f in facts_of(index, source.record_key, source.component_key)
-            if isinstance(f, CreatedCreatureTurnFact)
-            and f.turn is not CreatedCreatureTurn.OWN_ROLL
-        ]
-        if placed:
-            raise _refuse(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"creature {creature.subject_id} was created by "
-                f"{source.record_key}, which places its turn "
-                f"({placed[0].value}); that placement is not executable here, "
-                "and it does not roll Initiative as an ordinary combatant",
-            )
+    # A creature its creating effect places never reaches here
+    # (:func:`created_turns.placement`, read first).
     digest = certify_template(index, template)
     unexecuted = other_effects(creature)
     if unexecuted:
@@ -664,8 +702,20 @@ def prepare_start(
                     "encounter.sunlight names a combatant, in one call",
                 )
             calls[_key(ref)] = at
+    # #231 M1: each riding fact names an arriving steed its spell made, once.
+    for steed in selection.riding:
+        created_turns.riding(steed.steed, selection.riding)
+        if _key(steed.steed) not in named or not created_turns.ridable(
+            _subject(steed.steed, actor, subjects)
+        ):
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"encounter.riding names {steed.steed.kind} "
+                f"{steed.steed.subject_id}, which is no arriving steed a spell made",
+            )
     exposures: list[tuple[SubjectRef, int]] = []
     groups: list[InitiativeGroup] = []
+    placed: list[Placed] = []
     for ref in combatants:
         subject = _subject(ref, actor, subjects)
         assert subject.index is not None
@@ -678,6 +728,22 @@ def prepare_start(
             rage.initiative_preflight(subject)
             continue
         assert isinstance(subject, TurnCreature)
+        # Specific beats general: its creating effect places its turn.
+        placement = created_turns.placement(subject)
+        if placement is not None:
+            ridden = created_turns.riding(ref, selection.riding)
+            placed.append(
+                _on_count(
+                    ref,
+                    subject,
+                    placement,
+                    actor,
+                    subjects,
+                    _key(ref) in unseen,
+                    ridden,
+                )
+            )
+            continue
         alone, called = _exposed(
             replace(
                 _creature((ref,), subject, _key(ref) in surprised),
@@ -708,6 +774,34 @@ def prepare_start(
                 members=(*merged.members, ref),
                 templates={**merged.templates, **alone.templates},
             )
+    rolling = {_key(m) for g in groups for m in g.members}
+    for entry in placed:
+        creator = [r for r in combatants if r.subject_id == entry.creator]
+        if creator and _key(creator[0]) not in rolling:
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"creature {entry.member.subject_id} takes its creator's count, "
+                f"and its creator {entry.creator} is itself placed by its "
+                "creating effect in this entry",
+            )
+        if not creator and not joining:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"creature {entry.member.subject_id} takes its turn on its "
+                f"creator's count ({entry.source}): its creator {entry.creator} "
+                "enters the fight with it",
+            )
+        # A join's tie order names everyone in the fight afterwards, those
+        # standing included (checked against the order by provisional).
+        if not creator and entry.creator not in {
+            r.subject_id for r in selection.tie_order
+        }:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"creature {entry.member.subject_id} takes its turn on its "
+                f"creator's count ({entry.source}), and its creator "
+                f"{entry.creator} is not in the Initiative order",
+            )
     single = len(combatants) == 1 and not joining
     admitted = []
     for new in selection.newcomers:
@@ -735,7 +829,103 @@ def prepare_start(
         certificate=certificate,
         admitted=tuple(admitted),
         sunlight=tuple(exposures),
+        placed=tuple(placed),
+        standing=_standing(selection, subjects, actor) if joining else (),
     )
+
+
+def _standing(
+    selection: EncounterSelection,
+    subjects: dict[tuple[str, str], TurnSubject],
+    actor: TurnCharacter,
+) -> tuple[tuple[SubjectRef, UUID], ...]:
+    """Each creature of a join's tie order already in the fight (read with
+    the Turn) whose recorded creation places it immediately after its
+    creator's turn. A steed tied on its creator's count is the tie order's."""
+    named = {_key(r) for r in selection.combatants}
+    out = []
+    for ref in selection.tie_order:
+        creature = subjects.get(_key(ref))
+        if _key(ref) in named or not isinstance(creature, TurnCreature):
+            continue
+        try:
+            placement = created_turns.placement(creature)
+            if placement is None:
+                continue
+            creator = next(
+                (
+                    s
+                    for s in (actor, *subjects.values())
+                    if s.subject_id == placement.creator
+                ),
+                None,
+            )
+            # Riding aside: only an Incapacitated creator puts its steed
+            # immediately after it.
+            if created_turns.follows(placement, creator, ridden=False):
+                out.append((ref, placement.creator))
+        except AdjudicationRefusal:
+            # It entered otherwise (by a roll) or no longer qualifies: its
+            # standing place is the order's.
+            continue
+    return tuple(out)
+
+
+def _on_count(
+    ref: SubjectRef,
+    creature: TurnCreature,
+    placement: created_turns.Placement,
+    actor: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+    hidden: bool,
+    ridden: bool | None,
+) -> Placed:
+    """*creature*'s entry on its creator's count: whether it follows the
+    creator's turn, read now (the creator's conditions as the Turn reads
+    them, and for a steed whether anyone rides it), and its stat block
+    certified. No die."""
+    index = creature.index
+    assert index is not None
+    creator: TurnSubject | None = next(
+        (s for s in (actor, *subjects.values()) if s.subject_id == placement.creator),
+        None,
+    )
+    created_turns.sustained(placement, creator)
+    return Placed(
+        member=ref,
+        creator=placement.creator,
+        source=placement.source,
+        turn=placement.fact.turn.value,
+        after=created_turns.follows(placement, creator, ridden),
+        hidden=hidden,
+        templates={
+            f"creature:{creature.subject_id}": certify_template(
+                index, template_of(creature)
+            )
+        },
+        authority=placement.authority,
+        ridden=ridden,
+    )
+
+
+def _pinned(
+    order: Sequence[InitiativeEntry], standing: Sequence[tuple[SubjectRef, UUID]]
+) -> list[tuple[SubjectRef, tuple[str, str]]]:
+    """Each of *standing* the recorded *order* shows directly behind its
+    creator (or behind that creator's others), on its count, with the
+    creator's key: placed there by its creating effect, it stays there."""
+    created = {_key(ref): (ref, by) for ref, by in standing}
+    out: list[tuple[SubjectRef, tuple[str, str]]] = []
+    for at, entry in enumerate(order):
+        creator = entry.subject
+        for later in order[at + 1 :]:
+            found = created.get((later.subject.kind, str(later.subject.subject_id)))
+            if found is None or found[1] != creator.subject_id:
+                break
+            if later.total != entry.total:
+                break
+            out.append((found[0], (creator.kind, str(creator.subject_id))))
+    return out
 
 
 def _settle(
@@ -1071,6 +1261,20 @@ def roll_start(
         totals = {
             (e.subject.kind, str(e.subject.subject_id)): e.total for e in standing.order
         }
+    # Each placed creature's creator, found before any coin or die: one
+    # rolling now, or already in the order.
+    counted = {*totals, *(_key(m) for g in prepared.groups for m in g.members)}
+    creators: dict[tuple[str, str], tuple[str, str]] = {}
+    for entry in prepared.placed:
+        creator = next((k for k in counted if k[1] == str(entry.creator)), None)
+        if creator is None:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"creature {entry.member.subject_id} takes its turn on its "
+                f"creator's count ({entry.source}), and its creator "
+                f"{entry.creator} is not in the Initiative order",
+            )
+        creators[_key(entry.member)] = creator
     groups, found, coins = _settle(prepared, known, dice)
     for group in groups:
         result = request(
@@ -1080,10 +1284,24 @@ def roll_start(
         rolls.append((group, result.raw_rolls, result.chosen, total))
         for member in group.members:
             totals[_key(member)] = total
+    for created, by in creators.items():
+        totals[created] = totals[by]
     rank = {_key(r): i for i, r in enumerate(prepared.precedence)}
-    ordered = sorted(
-        prepared.precedence, key=lambda r: (-totals[_key(r)], rank[_key(r)])
-    )
+    # A creature that takes its turn immediately after its creator's goes
+    # there whatever the tie order; those of one creator in the tie order.
+    pairs = [(p.member, creators[_key(p.member)]) for p in prepared.placed if p.after]
+    if prepared.joining and document is not None and document.encounter is not None:
+        pairs += _pinned(document.encounter.order, prepared.standing)
+    following: dict[tuple[str, str], list[SubjectRef]] = {}
+    for member, by in sorted(pairs, key=lambda p: rank[_key(p[0])]):
+        following.setdefault(by, []).append(member)
+    behind = {_key(r) for refs in following.values() for r in refs}
+    ordered: list[SubjectRef] = []
+    for ref in sorted(
+        (r for r in prepared.precedence if _key(r) not in behind),
+        key=lambda r: (-totals[_key(r)], rank[_key(r)]),
+    ):
+        ordered += [ref, *following.get(_key(ref), ())]
     order = tuple(InitiativePlace(subject=r, total=totals[_key(r)]) for r in ordered)
     return RolledStart(
         prepared=prepared,
@@ -1092,6 +1310,7 @@ def roll_start(
         order=order,
         sunlight=found,
         coins=coins,
+        creators=tuple(creators.items()),
     )
 
 
