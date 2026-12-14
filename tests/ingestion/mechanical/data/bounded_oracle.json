@@ -491,7 +491,7 @@
         "from_hash": "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d",
         "from_version": "5d-representation-schema-34",
         "lift_id": "5d-lift-schema-34-to-35",
-        "to_hash": "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04",
+        "to_hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
         "to_version": "5d-representation-schema-35",
         "verified_collections": [
           "components",
@@ -663,7 +663,7 @@
     ]
   },
   "representation_schema": {
-    "hash": "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04",
+    "hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
     "version": "5d-representation-schema-35"
   },
   "semantic_policy_hash": "da63b8940c5b3997b44d53e02941389b68e2a2ba35250e73194d38bb1d74cde7",

@@ -229,7 +229,7 @@ SCHEMA_33_HASH = "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a80
 SCHEMA_34_VERSION = "5d-representation-schema-34"
 SCHEMA_34_HASH = "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_35_VERSION = "5d-representation-schema-35"
-SCHEMA_35_HASH = "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_35_HASH = "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1223,9 +1223,11 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
         to_version=SCHEMA_35_VERSION,
         to_hash=SCHEMA_35_HASH,
         rationale=(
-            "Schema 35 admits three families (CRD Issue 15d C23): "
-            "damage_triggered_attack, die_reroll and "
-            "advantage_die_alteration_limit, and one member of the accepted "
+            "Schema 35 admits six families (CRD Issue 15d C23): "
+            "damage_triggered_attack, die_reroll, "
+            "advantage_die_alteration_limit, and the Unarmed Strike's "
+            "attack_reach, effect_option_choice and formula_attack, and one "
+            "member of the accepted "
             "ExpendableResource vocabulary (heroic_inspiration) for the "
             "accepted resource_expenditure family; schema 6's introduction "
             "row for that vocabulary is frozen to the two members it "

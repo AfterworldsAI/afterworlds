@@ -1,9 +1,12 @@
 """Schema 35 families (CRD Issue 15d, raw candidate C23): Berserker
-Retaliation, Halfling Luck, Heroic Inspiration and the one-die limit under
-Advantage or Disadvantage. ``damage_triggered_attack`` (Retaliation's trigger
-and attack options), ``die_reroll`` (Luck, Heroic Inspiration),
-``advantage_die_alteration_limit`` (playing-the-game.md:413) and the
-``heroic_inspiration`` member of the accepted ``ExpendableResource``.
+Retaliation, Halfling Luck, Heroic Inspiration, the one-die limit under
+Advantage or Disadvantage, and the Unarmed Strike. ``damage_triggered_attack``
+(Retaliation's trigger and attack options), ``die_reroll`` (Luck, Heroic
+Inspiration), ``advantage_die_alteration_limit`` (playing-the-game.md:413), the
+``heroic_inspiration`` member of the accepted ``ExpendableResource``, and
+``attack_reach``, ``effect_option_choice`` and ``formula_attack``
+(rules-glossary.md:1493-1497). Gift of the Depths reuses the accepted
+schema-34 ``speed_grant``.
 
 Covers the payload boundary, the intrinsic invariants, schema legality,
 placement and the relational pairings, on the payloads the candidate types and
@@ -17,8 +20,12 @@ from typing import Any
 import pytest
 
 from afterworlds.ingestion.mechanical.representation import (
+    ComponentDraft,
+    ComponentHandling,
     MalformedFactPayloadError,
+    RecordDraft,
     RecordKind,
+    RepresentationDraft,
     fact_from_payload,
     fact_invariant_violations,
     fact_payload,
@@ -30,6 +37,7 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_35_VERSION,
 )
 from afterworlds.ingestion.mechanical.validation import (
+    _validate_feature_effects,
     feature_effect_placement_violations,
 )
 
@@ -79,8 +87,59 @@ ONE_DIE: dict[str, Any] = {
     "at_most_dice": 1,
     "roller_chooses": True,
 }
-ALL = [RETALIATION, LUCK, INSPIRATION_REROLL, INSPIRATION_SPENT, ONE_DIE]
-IDS = ["retaliation", "luck", "inspiration-reroll", "inspiration-spent", "one-die"]
+#: The Unarmed Strike (rules-glossary.md:1493): "a melee attack ... a target
+#: within 5 feet of you".
+UNARMED_REACH: dict[str, Any] = {
+    "family": "attack_reach",
+    "range_class": "melee",
+    "reach_feet": 5,
+}
+#: :1495: "Whenever you use your Unarmed Strike, choose one of the following
+#: options for its effect."
+UNARMED_CHOICE: dict[str, Any] = {
+    "family": "effect_option_choice",
+    "options": ["damage_option", "grapple_option", "shove_option"],
+}
+#: :1497: "Your bonus to the roll equals your Strength modifier plus your
+#: Proficiency Bonus. On a hit, the target takes Bludgeoning damage equal to 1
+#: plus your Strength modifier."
+UNARMED_DAMAGE: dict[str, Any] = {
+    "family": "formula_attack",
+    "attack_ability": "strength",
+    "adds_proficiency_bonus": True,
+    "damage_type": "bludgeoning",
+    "damage_base": 1,
+    "damage_ability": "strength",
+}
+#: Gift of the Depths (classes.md:9040): "you gain a Swim Speed equal to your
+#: Speed" -- the accepted schema-34 shape Climber uses.
+GIFT_SWIM: dict[str, Any] = {
+    "family": "speed_grant",
+    "mode": "swim",
+    "feet": None,
+    "equal_to_speed": True,
+    "chosen": None,
+}
+ALL = [
+    RETALIATION,
+    LUCK,
+    INSPIRATION_REROLL,
+    INSPIRATION_SPENT,
+    ONE_DIE,
+    UNARMED_REACH,
+    UNARMED_CHOICE,
+    UNARMED_DAMAGE,
+]
+IDS = [
+    "retaliation",
+    "luck",
+    "inspiration-reroll",
+    "inspiration-spent",
+    "one-die",
+    "unarmed-reach",
+    "unarmed-choice",
+    "unarmed-damage",
+]
 
 
 @pytest.mark.parametrize("payload", ALL, ids=IDS)
@@ -94,7 +153,9 @@ def test_each_payload_round_trips_and_is_schema_35_only(
     assert post_schema_3_violations(fact, SCHEMA_34_VERSION)
 
 
-@pytest.mark.parametrize("payload", [REACTION, ONE_ATTACK], ids=["reaction", "one"])
+@pytest.mark.parametrize(
+    "payload", [REACTION, ONE_ATTACK, GIFT_SWIM], ids=["reaction", "one", "gift-swim"]
+)
 def test_the_reused_opportunity_attack_shape_is_legal_under_both(
     payload: dict[str, Any],
 ) -> None:
@@ -128,6 +189,16 @@ def test_the_schema_6_expendable_resources_stay_as_accepted() -> None:
         ({**LUCK, "on_face": 21}, "a face only of the d20 it names"),
         ({**LUCK, "on_face": 0}, "below its least"),
         ({**ONE_DIE, "at_most_dice": 0}, "below its least"),
+        ({**UNARMED_REACH, "reach_feet": 0}, "below its least"),
+        ({**UNARMED_DAMAGE, "damage_base": -1}, "below its least"),
+        (
+            {**UNARMED_CHOICE, "options": ["damage_option"]},
+            "at least two distinct option components",
+        ),
+        (
+            {**UNARMED_CHOICE, "options": ["damage_option", "damage_option"]},
+            "at least two distinct option components",
+        ),
     ],
     ids=[
         "means-empty",
@@ -138,6 +209,10 @@ def test_the_schema_6_expendable_resources_stay_as_accepted() -> None:
         "face-21",
         "face-0",
         "limit-zero",
+        "reach-zero",
+        "damage-base-negative",
+        "one-option",
+        "option-twice",
     ],
 )
 def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
@@ -154,6 +229,12 @@ def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
         {**LUCK, "must_use_new_roll": "yes"},
         {k: v for k, v in ONE_DIE.items() if k != "roller_chooses"},
         {**INSPIRATION_SPENT, "resource": "inspiration"},
+        {**UNARMED_REACH, "range_class": "reach"},
+        {**UNARMED_DAMAGE, "attack_ability": "brawn"},
+        {**UNARMED_DAMAGE, "damage_type": "blunt"},
+        {**UNARMED_DAMAGE, "adds_proficiency_bonus": "yes"},
+        {k: v for k, v in UNARMED_DAMAGE.items() if k != "damage_ability"},
+        {**UNARMED_CHOICE, "options": "damage_option"},
     ],
     ids=[
         "bad-range",
@@ -162,6 +243,12 @@ def test_a_wrong_shape_is_refused(payload: dict[str, Any], needle: str) -> None:
         "must-use-not-bool",
         "chooser-required",
         "bad-resource",
+        "reach-bad-range",
+        "bad-attack-ability",
+        "bad-damage-type",
+        "proficiency-not-bool",
+        "damage-ability-required",
+        "options-not-a-list",
     ],
 )
 def test_a_malformed_payload_does_not_build(payload: dict[str, Any]) -> None:
@@ -197,6 +284,19 @@ def test_the_candidate_components_place_cleanly() -> None:
     assert (
         feature_effect_placement_violations(
             _facts(ONE_DIE), RecordKind.GENERAL_RULE, "c"
+        )
+        == []
+    )
+    for unarmed in (UNARMED_REACH, UNARMED_CHOICE, UNARMED_DAMAGE):
+        assert (
+            feature_effect_placement_violations(
+                _facts(unarmed), RecordKind.GLOSSARY_RULE, "c"
+            )
+            == []
+        )
+    assert (
+        feature_effect_placement_violations(
+            _facts(GIFT_SWIM), RecordKind.CLASS_FEATURE, "c"
         )
         == []
     )
@@ -238,6 +338,21 @@ def test_the_candidate_components_place_cleanly() -> None:
             "states 2 advantage_die_alteration_limit facts; a component has at most "
             "one",
         ),
+        (
+            (UNARMED_DAMAGE,),
+            RecordKind.CLASS_FEATURE,
+            "formula_attack sits only on a glossary rule",
+        ),
+        (
+            (UNARMED_REACH,),
+            RecordKind.GENERAL_RULE,
+            "attack_reach sits only on a glossary rule",
+        ),
+        (
+            (UNARMED_CHOICE, UNARMED_CHOICE),
+            RecordKind.GLOSSARY_RULE,
+            "states 2 effect_option_choice facts; a component has at most one",
+        ),
     ],
     ids=[
         "attack-on-a-rule",
@@ -246,6 +361,9 @@ def test_the_candidate_components_place_cleanly() -> None:
         "spent-without-reroll",
         "limit-on-a-species",
         "limit-twice",
+        "formula-on-a-feature",
+        "reach-on-a-general-rule",
+        "choice-twice",
     ],
 )
 def test_a_misplaced_or_unpaired_fact_is_refused(
@@ -254,3 +372,44 @@ def test_a_misplaced_or_unpaired_fact_is_refused(
     assert feature_effect_placement_violations(_facts(*facts), kind, "x") == [
         f"x: {finding}"
     ]
+
+
+def _unarmed_draft(options: list[str]) -> RepresentationDraft:
+    key = "glossary.unarmed_strike"
+    siblings = ("damage_option", "grapple_option", "shove_option")
+    return RepresentationDraft(
+        records=(RecordDraft(semantic_key=key, kind=RecordKind.GLOSSARY_RULE),),
+        components=(
+            ComponentDraft(
+                record_key=key,
+                semantic_key="effect_choice",
+                handling=ComponentHandling.STRUCTURED,
+                facts=(fact_from_payload({**UNARMED_CHOICE, "options": options}),),
+            ),
+            *(
+                ComponentDraft(
+                    record_key=key,
+                    semantic_key=s,
+                    handling=ComponentHandling.STRUCTURED,
+                )
+                for s in siblings
+            ),
+        ),
+        prose_bindings=(),
+        relationships=(),
+        references=(),
+        provenance=(),
+    )
+
+
+def test_an_effect_choice_names_only_sibling_components() -> None:
+    assert _validate_feature_effects(_unarmed_draft(UNARMED_CHOICE["options"])) == []
+    for options, stray in (
+        (["damage_option", "kick_option"], "kick_option"),
+        (["effect_choice", "shove_option"], "effect_choice"),
+    ):
+        findings = _validate_feature_effects(_unarmed_draft(options))
+        assert findings == [
+            "component glossary.unarmed_strike/effect_choice: effect_option_choice "
+            f"names {[stray]}, which are no other component of this record"
+        ], findings

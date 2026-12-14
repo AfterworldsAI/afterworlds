@@ -1123,7 +1123,7 @@ _MERGED_COMPONENT_FIELDS: dict[str, frozenset[str]] = {
             "prose_retention_reason_code",
         }
     ),
-    # Schema 35 adds three fact families, one vocabulary member and no
+    # Schema 35 adds six fact families, one vocabulary member and no
     # component key, likewise.
     SCHEMA_35_VERSION: frozenset(
         {

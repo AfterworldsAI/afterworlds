@@ -3627,6 +3627,12 @@ class FactFamily(StrEnum):
     #: Schema 35. How many of an Advantage or Disadvantage roll's two d20s
     #: a reroll or replacement reaches.
     ADVANTAGE_DIE_ALTERATION_LIMIT = "advantage_die_alteration_limit"
+    #: Schema 35. An attack's own range class and reach (the Unarmed Strike).
+    ATTACK_REACH = "attack_reach"
+    #: Schema 35. One of a record's sibling option components, chosen per use.
+    EFFECT_OPTION_CHOICE = "effect_option_choice"
+    #: Schema 35. An attack whose bonus and damage are printed formulas.
+    FORMULA_ATTACK = "formula_attack"
 
 
 # ---------------------------------------------------------------------------
@@ -8305,6 +8311,73 @@ class AdvantageDieAlterationLimitFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class AttackReachFact:
+    """Schema 35 (CRD Issue 15d C23): the record's attack is a ``range_class``
+    attack against a target within ``reach_feet`` feet of the attacker. The
+    Unarmed Strike: *"a melee attack that involves you using your body to
+    damage, grapple, or shove a target within 5 feet of you"*.
+
+    **Why not** :class:`WeaponRangeClassFact`: that is a weapon's printed
+    group, and the Unarmed Strike is printed as *"Instead of using a weapon"*;
+    a reader of weapons must not find it. **Why not** :class:`AttackRollFact`:
+    its bonus is a stat block's printed number. Sits only on a glossary rule,
+    at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ATTACK_REACH
+
+    range_class: RangeClass
+    reach_feet: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class EffectOptionChoiceFact:
+    """Schema 35 (CRD Issue 15d C23): each time the record's effect is used,
+    the user chooses exactly one of ``options``, each a sibling component of
+    the same record, in printed order. The Unarmed Strike: *"Whenever you use
+    your Unarmed Strike, choose one of the following options for its effect."*
+    (Damage, Grapple, Shove).
+
+    **Why not** :attr:`ComponentDraft.options`: the accepted record prints each
+    option as its own component, with its own accepted facts and provenance,
+    and folding them into one component would move them. This names them in
+    place. That each option is a component of the record is relational and
+    checked by the representation validator. Sits only on a glossary rule, at
+    most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_OPTION_CHOICE
+
+    options: tuple[str, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class FormulaAttackFact:
+    """Schema 35 (CRD Issue 15d C23): the user makes an attack roll against the
+    target with a bonus of its ``attack_ability`` modifier, plus its
+    Proficiency Bonus when ``adds_proficiency_bonus``; on a hit, the target
+    takes ``damage_type`` damage equal to ``damage_base`` plus the user's
+    ``damage_ability`` modifier. The Unarmed Strike's Damage option: *"You make
+    an attack roll against the target. Your bonus to the roll equals your
+    Strength modifier plus your Proficiency Bonus. On a hit, the target takes
+    Bludgeoning damage equal to 1 plus your Strength modifier."*
+
+    **Why not** :class:`DamageFact` with ``flat_amount``: the accepted damage
+    roll rule does not add the ability modifier to a fixed amount (the
+    Blowgun's), so ``1`` there would lose *"plus your Strength modifier"*.
+    **Why not** a weapon's attack: the bonus here is printed, and needs no
+    weapon proficiency. The formula is the whole attack; nothing else adds to
+    it unless another rule says so. Sits only on a glossary rule, at most once
+    per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FORMULA_ATTACK
+
+    attack_ability: AbilityScore
+    adds_proficiency_bonus: bool
+    damage_type: DamageType
+    damage_base: int
+    damage_ability: AbilityScore
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -9547,6 +9620,9 @@ MechanicalFact = (
     | DamageTriggeredAttackFact
     | DieRerollFact
     | AdvantageDieAlterationLimitFact
+    | AttackReachFact
+    | EffectOptionChoiceFact
+    | FormulaAttackFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -14022,6 +14098,9 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     DamageTriggeredAttackFact: {"from_creature_within_ft": 1},
     DieRerollFact: {"on_face": 1},
     AdvantageDieAlterationLimitFact: {"at_most_dice": 1},
+    # A reach in feet, and the damage formula's printed base (1).
+    AttackReachFact: {"reach_feet": 1},
+    FormulaAttackFact: {"damage_base": 0},
 }
 
 
@@ -14640,6 +14719,16 @@ def _rule_die_reroll(fact: DieRerollFact) -> list[str]:
     return []
 
 
+def _rule_effect_option_choice(fact: EffectOptionChoiceFact) -> list[str]:
+    if (
+        len(fact.options) < 2
+        or len(set(fact.options)) != len(fact.options)
+        or not all(isinstance(o, str) and o for o in fact.options)
+    ):
+        return ["an effect choice names at least two distinct option components"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -14691,6 +14780,7 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     # Schema 35 (CRD Issue 15d C23), likewise.
     FactFamily.DAMAGE_TRIGGERED_ATTACK: _rule_damage_triggered_attack,
     FactFamily.DIE_REROLL: _rule_die_reroll,
+    FactFamily.EFFECT_OPTION_CHOICE: _rule_effect_option_choice,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -15006,11 +15096,14 @@ _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_34_FACT_CLASSES}
 )
 
-#: The three families schema 35 admitted (CRD Issue 15d C23), on the same terms.
+#: The six families schema 35 admitted (CRD Issue 15d C23), on the same terms.
 _SCHEMA_35_FACT_CLASSES: tuple[type[Any], ...] = (
     DamageTriggeredAttackFact,
     DieRerollFact,
     AdvantageDieAlterationLimitFact,
+    AttackReachFact,
+    EffectOptionChoiceFact,
+    FormulaAttackFact,
 )
 _FACT_TYPES.update(
     {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_35_FACT_CLASSES}
@@ -15368,9 +15461,11 @@ assert (
 #: no component key, so every accepted fact key and provenance coordinate has
 #: the same canonical form under 33 and 34.
 #:
-#: Version ``35`` admits three fact families (CRD Issue 15d C23):
-#: :class:`DamageTriggeredAttackFact`, :class:`DieRerollFact` and
-#: :class:`AdvantageDieAlterationLimitFact`, and one member of an accepted
+#: Version ``35`` admits six fact families (CRD Issue 15d C23):
+#: :class:`DamageTriggeredAttackFact`, :class:`DieRerollFact`,
+#: :class:`AdvantageDieAlterationLimitFact`, and the Unarmed Strike's
+#: :class:`AttackReachFact`, :class:`EffectOptionChoiceFact` and
+#: :class:`FormulaAttackFact`, and one member of an accepted
 #: vocabulary, ``ExpendableResource.HEROIC_INSPIRATION``, for the accepted
 #: ``resource_expenditure``. No field on any accepted family and no
 #: component key, so every accepted fact key and provenance coordinate has
@@ -17204,7 +17299,7 @@ _SCHEMA_34_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
 
 SCHEMA_35 = "5d-representation-schema-35"
 
-#: The three families schema 35 admitted, CRD Issue 15d C23.
+#: The six families schema 35 admitted, CRD Issue 15d C23.
 _SCHEMA_35_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_35_FACT_CLASSES
 )

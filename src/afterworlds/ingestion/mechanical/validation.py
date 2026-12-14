@@ -51,6 +51,7 @@ from afterworlds.ingestion.mechanical.representation import (
     AmmunitionKind,
     AmmunitionSupplyFact,
     AttackDamageBonusFact,
+    AttackReachFact,
     CharacterAdvancementRowFact,
     CheckAbilityOptionFact,
     ClassHitPointsFact,
@@ -75,11 +76,13 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectExtensionFact,
     EffectLastsFact,
     EffectMaximumDurationFact,
+    EffectOptionChoiceFact,
     EffectProhibitionFact,
     ExpendableResource,
     FactFamily,
     FeatureUseRestorationFact,
     FeatureUsesFact,
+    FormulaAttackFact,
     GrantedActivity,
     HeroicInspirationGainFact,
     HeroicInspirationLimitFact,
@@ -1354,6 +1357,11 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     # Schema 35 (C23): the one-die limit binds every roll, so it sits on the
     # general rule printing it.
     AdvantageDieAlterationLimitFact: (RecordKind.GENERAL_RULE, "a general rule"),
+    # Schema 35 (C23): the Unarmed Strike's own attack, on the glossary rule
+    # printing it.
+    AttackReachFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
+    EffectOptionChoiceFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
+    FormulaAttackFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
 }
 #: Schema 34 (CRD Issue 15d C22): a character's sheet grants, each only on the
 #: species trait, class feature or feat granting it; any number per component
@@ -1474,6 +1482,18 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                         f"{where}: {cast(Any, fact).FAMILY.value}.chosen names "
                         f"{ref.record_key}/{ref.component_key}, which is no "
                         "component of this release"
+                    )
+            if isinstance(fact, EffectOptionChoiceFact):
+                stray = [
+                    o
+                    for o in fact.options
+                    if o == component.semantic_key
+                    or (component.record_key, o) not in present
+                ]
+                if stray:
+                    findings.append(
+                        f"{where}: effect_option_choice names {stray}, which are "
+                        "no other component of this record"
                     )
             if isinstance(fact, CheckAbilityOptionFact):
                 ref = fact.while_active
