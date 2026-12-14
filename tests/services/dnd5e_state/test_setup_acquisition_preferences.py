@@ -44,6 +44,9 @@ from tests.services.dnd5e_state.test_sheet_revision import NO_RULE, seeded
 Seeder = Callable[..., None]
 BARBARIAN = "classes.barbarian"
 PRIMAL_SKILLS = ["acrobatics", "intimidation", "perception", "stealth", "survival"]
+# A barbarian's base AC calculations differ, so Accept carries the player's
+# choice (CRD Issue 15d AC2); these tests are about the preferences beside it.
+BASE_AC = {"base_armor_class": "default"}
 
 
 def _barbarian(level: int) -> Dnd5eCharacterState:
@@ -161,6 +164,7 @@ def test_a_barbarian_15_sets_persistent_rage_on_accept(
         {
             "expected_candidate_revision": shown.revision,
             "primal_strength": ["survival", "stealth"],
+            **BASE_AC,
             **sent,
         },
     )
@@ -179,7 +183,11 @@ def test_a_barbarian_3_sets_primal_knowledge_or_leaves_it_unset(
     _accept(
         table,
         story,
-        {"expected_candidate_revision": shown.revision, "primal_strength": []},
+        {
+            "expected_candidate_revision": shown.revision,
+            "primal_strength": [],
+            **BASE_AC,
+        },
     )
     state = _stored(table, story)
     assert state is not None
@@ -247,7 +255,7 @@ def test_a_stale_revision_or_a_retry_after_accepting_changes_nothing(
     )
     assert stale.status_code == 409
     assert _stored(table, story) is None
-    _accept(table, story, {"expected_candidate_revision": shown.revision})
+    _accept(table, story, {"expected_candidate_revision": shown.revision, **BASE_AC})
     # The retry (a lost response, or a changed mind) is the accepted no-op:
     # Accept is not a way to edit the preference afterwards.
     _accept(
@@ -275,7 +283,7 @@ def test_the_view_offers_nothing_once_accepted(
     table: Table, srd_content: Seeder
 ) -> None:
     story, shown = _candidate(table, srd_content, _barbarian(15))
-    _accept(table, story, {"expected_candidate_revision": shown.revision})
+    _accept(table, story, {"expected_candidate_revision": shown.revision, **BASE_AC})
     with table.factory() as s:
         candidate = setup_seam.build_setup_view(s, story).candidate
     assert candidate is not None

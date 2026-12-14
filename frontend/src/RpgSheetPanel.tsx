@@ -64,11 +64,14 @@ type LevelPick = {
 type StrengthDraft = { revision: number; skills: string[] };
 type BaseAc = NonNullable<RpgSheetView["base_armor_class"]>;
 type BaseAcDraft = { revision: number; choice: BaseAc };
-// Only One Base AC (playing-the-game.md): the calculations a sheet offers.
-const BASE_AC_LABELS: Record<BaseAc, string> = {
+// Only One Base AC (playing-the-game.md): the calculations a sheet offers,
+// each named by the feature it comes from.
+export const BASE_AC_LABELS: Record<BaseAc, string> = {
   default: "Default: 10 + Dexterity modifier",
   unarmored_defense:
-    "Unarmored Defense: 10 + Dexterity and Constitution modifiers, without armor",
+    "Barbarian Unarmored Defense: 10 + Dexterity and Constitution modifiers, without armor",
+  monk_unarmored_defense: "Monk Unarmored Defense, without armor or a Shield",
+  draconic_resilience: "Draconic Resilience, without armor",
 };
 type GainReview = {
   revision: number;
@@ -1136,7 +1139,7 @@ export default function RpgSheetPanel({
       {((view.grant_problems ?? []).length > 0 ||
         (view.grant_overlaps ?? []).length > 0) && (
         <>
-          <h4>Proficiencies and training</h4>
+          <h4>Recorded grants to check</h4>
           <ul>
             {(view.grant_problems ?? []).map((problem) => (
               <li key={`${problem.path}:${problem.detail}`}>

@@ -822,6 +822,17 @@ def _twice_skilled(
         update={
             "species": OriginSelection(record_key="character_origins.human"),
             "choices": (),
+            # The builder's Elf Speed, cited from the species now held.
+            "speeds": tuple(
+                g.model_copy(
+                    update={
+                        "source": GrantSource(
+                            record_key="character_origins.human", component_key="speed"
+                        )
+                    }
+                )
+                for g in base.speeds or ()
+            ),
             "feats": (
                 *(base.feats or ()),
                 *(

@@ -73,9 +73,11 @@ from afterworlds.persistence.orm.dnd5e_state import (
 )
 from afterworlds.pipeline.rpg import (
     advancement,
+    armor_class_legality,
     encounter_rewards,
     proficiency_legality,
     sheet_legality,
+    trait_legality,
 )
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.services.dnd5e_state import service as character_service
@@ -149,9 +151,12 @@ def hit_point_problems(
 def _judge_revision(
     index: AuthorityIndex, stored: Dnd5eCharacterState, state: Dnd5eCharacterState
 ) -> None:
-    failures = sheet_legality.revision_failures(
-        index, stored, state
-    ) + proficiency_legality.revision_failures(index, stored, state)
+    failures = (
+        sheet_legality.revision_failures(index, stored, state)
+        + proficiency_legality.revision_failures(index, stored, state)
+        + armor_class_legality.revision_failures(index, stored, state)
+        + trait_legality.revision_failures(index, stored, state)
+    )
     if failures:
         raise InvalidStateError(failures)
 
@@ -295,6 +300,8 @@ _PICKS = (
     "forgo",
     "primal_strength",
 )
+#: Removal keys :mod:`trait_legality` owns (``trait_legality.key``).
+_TRAIT_KEYS = tuple(f"{name}:" for name in trait_legality.FIELDS)
 #: Any Hit Point evidence: what a level's picks record does not depend on it.
 FIXED_GAIN = HitPointGain(method="fixed")
 
@@ -405,8 +412,11 @@ class SheetReview:
     #: The player's open Hit Point Die request, awaiting its result.
     die_request: DieRequest | None = None
     #: Why the recorded proficiencies and training are not the ones the
-    #: sheet's sources state (``proficiency_legality``); empty when they are.
-    #: They do not block a level: a sheet is never refused for what it was.
+    #: sheet's sources state (``proficiency_legality``), then why the recorded
+    #: base AC is not one the character has (``armor_class_legality``), then
+    #: why a recorded Speed or damage response is not (``trait_legality``); empty
+    #: when they are. They do not block a level: a sheet is never refused for
+    #: what it was.
     grant_problems: tuple[StateFailure, ...] = ()
     #: After the repair the sources determine: the choices still to make,
     #: with their legal picks, and the recorded grants no held source
@@ -415,6 +425,10 @@ class SheetReview:
     findings: tuple[proficiency_legality.Finding, ...] = ()
     #: Recorded picks another source also gives: legal, counted once.
     overlaps: tuple[str, ...] = ()
+    #: Recorded Speeds and damage responses that are not standing grants of
+    #: a held source, or that conflict (``trait_legality``): the player keeps
+    #: or removes each (repair ``remove`` by ``trait_legality.key``).
+    trait_findings: tuple[trait_legality.TraitFinding, ...] = ()
     #: Primal Knowledge's choice is open and every skill it offers is held:
     #: the earlier choices' picks that may move to it (Owner ruling).
     exchanges: tuple[proficiency_legality.Exchange, ...] = ()
@@ -429,8 +443,10 @@ class SheetReview:
     #: ``primal_strength_skills`` are those set.
     primal_strength_options: tuple[Skill, ...] = ()
     #: The base AC calculations the player may record (Only One Base AC),
-    #: empty with no alternative; the sheet's ``base_armor_class`` is the one
-    #: recorded (:func:`validation.base_armor_class_choice`).
+    #: empty with no alternative; the ordinary base alone when the recorded
+    #: choice fails (its repair, :func:`armor_class_legality.choices`). The
+    #: sheet's ``base_armor_class`` is the one recorded
+    #: (:func:`validation.base_armor_class_choice`).
     base_armor_class_options: tuple[validation.BaseArmorClassChoice, ...] = ()
 
 
@@ -704,13 +720,19 @@ def _full_repair(
                 )
             )
         return state, held, (), ()
+    # Speed and damage-response removals are judged on the sheet as stored.
+    traits = tuple(k for k in remove if k.startswith(_TRAIT_KEYS))
+    state, removed = trait_legality.edited(index, state, traits)
+    state, added = trait_legality.repaired(index, state)
+    removed += added
+    remove = tuple(k for k in remove if k not in traits)
     state, changes = proficiency_legality.repaired(index, state)
     state, edits, warnings = proficiency_legality.edited(
         index, state, choose, remove, exchange, specialization
     )
-    if unestablished is not None and not changes + edits:
+    if unestablished is not None and not removed + changes + edits:
         raise unestablished
-    return state, held, changes + edits, warnings
+    return state, held, removed + changes + edits, warnings
 
 
 def _proposal(
@@ -1010,10 +1032,13 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     state = stored.state
     problems = sheet_legality.hit_point_failures(index, state)
     grant_problems = proficiency_legality.grant_failures(index, state)
+    trait_problems = trait_legality.failures(index, state)
     waiting = _held_event(session, story_id, stored) is not None
     proposal = None
     if (
-        (problems and state.hit_point_gains is not None) or grant_problems
+        (problems and state.hit_point_gains is not None)
+        or grant_problems
+        or trait_problems
     ) and not waiting:
         # Not established: ``problems`` says why already.
         with contextlib.suppress(InvalidStateError):
@@ -1065,7 +1090,10 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
             () if blockers else _offers(index, state, _dice_handling(session, story_id))
         ),
         die_request=_open_die_request(session, story_id, stored),
-        grant_problems=grant_problems,
+        grant_problems=grant_problems
+        + armor_class_legality.failures(index, state)
+        + trait_problems,
+        trait_findings=() if closed else trait_legality.findings(index, state),
         # Nothing is offered while the GameMaster's ruling waits, or when the
         # repair on offer is one (it writes no field, so takes no pick).
         choices=() if closed else proficiency_legality.open_choices(index, base),
@@ -1074,7 +1102,7 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         specialize=specialize,
         fallback_blocked=fallback_blocked,
         primal_strength_options=validation.primal_strength_options(index, state),
-        base_armor_class_options=validation.base_armor_class_options(index, state),
+        base_armor_class_options=armor_class_legality.choices(index, state),
         overlaps=(
             tuple(
                 proficiency_legality.overlap(pick, other)
@@ -1710,10 +1738,12 @@ def set_base_armor_class(
 ) -> StoredCharacter:
     """Record which base AC calculation the character uses (``playing-the-
     game.md`` "Only One Base AC": the player's own choice), between rolls:
-    *choice* is one of :func:`validation.base_armor_class_options`. The
-    sheet's ``base_armor_class`` is its owner; incoming attacks read it, and
-    with none recorded where the calculations differ they refuse before any
-    die. Nothing asks at the attack, so no attack, hidden or not, is revealed.
+    *choice* is one of :func:`armor_class_legality.choices`: a typed
+    alternative's, or the ordinary base where the recorded choice fails (an
+    invented or unjudgeable one: its repair). The sheet's ``base_armor_class``
+    is its owner; incoming attacks read it, and with none recorded where the
+    calculations differ they refuse before any die. Nothing asks at the
+    attack, so no attack, hidden or not, is revealed.
 
     Refused, with nothing written, exactly as the Primal Knowledge preference:
     a revision other than the one reviewed; a roll or turn of the story in
@@ -1730,7 +1760,7 @@ def set_base_armor_class(
         raise AffectedEventsPendingError(
             "finish the roll or turn in progress before changing the sheet"
         )
-    options = validation.base_armor_class_options(index, stored.state)
+    options = armor_class_legality.choices(index, stored.state)
     if choice not in options:
         raise InvalidStateError(
             (

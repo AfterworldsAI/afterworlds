@@ -92,6 +92,14 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
         and state.setup_phase is RpgSetupPhase.CHARACTER_CREATION
         else ((), False)
     )
+    bases = (
+        rpg_setup.base_armor_class_offers(
+            session, setup.selected_package_uuid, candidate.proposal, now=now()
+        )
+        if candidate is not None
+        and state.setup_phase is RpgSetupPhase.CHARACTER_CREATION
+        else ()
+    )
     return RpgSetupViewDTO(
         phase=state.setup_phase.value,
         play_status=state.play_status.value,
@@ -114,6 +122,7 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
                 notes=candidate.notes,
                 primal_strength_options=[s.value for s in strength],
                 persistent_rage_preference_offered=persistent,
+                base_armor_class_options=list(bases),
             )
             if candidate is not None
             else None

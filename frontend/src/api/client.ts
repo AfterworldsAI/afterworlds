@@ -21,10 +21,11 @@ export type TranscriptTurn = components["schemas"]["TranscriptTurnDTO"];
 export type BeginStoryResponse = components["schemas"]["BeginStoryResponse"];
 // ADR-015c: RPG product startup.
 export type RpgSetupView = components["schemas"]["RpgSetupViewDTO"];
-// The Sojourner's standing preferences for features the character gains.
+// The Sojourner's standing preferences for features the character gains, and
+// their base Armor Class where the candidate's calculations differ.
 export type RpgAcceptPreferences = Pick<
   components["schemas"]["RpgAcceptCharacterRequest"],
-  "primal_strength" | "persistent_rage_hidden_initiative"
+  "primal_strength" | "persistent_rage_hidden_initiative" | "base_armor_class"
 >;
 export type RpgSetupConfiguration =
   components["schemas"]["RpgSetupConfigurationDTO"];
@@ -390,7 +391,7 @@ export const api = {
     storyId: string,
     body: {
       expected_sheet_revision: number;
-      base_armor_class: "default" | "unarmored_defense";
+      base_armor_class: components["schemas"]["RpgBaseArmorClassRequest"]["base_armor_class"];
     },
   ) =>
     request<RpgSheetView>(

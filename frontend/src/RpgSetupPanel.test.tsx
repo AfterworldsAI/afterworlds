@@ -300,6 +300,67 @@ describe("RpgSetupPanel (ADR-015c)", () => {
     );
   });
 
+  it("asks the player for the base Armor Class where the candidate's calculations differ", async () => {
+    const offered = barbarian15(9);
+    mocks.getRpgSetup.mockResolvedValue({
+      ...offered,
+      candidate: {
+        ...offered.candidate!,
+        base_armor_class_options: ["default", "unarmored_defense"],
+      },
+    });
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    const unarmored = await screen.findByRole("radio", {
+      name: /^Barbarian Unarmored Defense/,
+    });
+    // No default: Accept waits for the player's choice.
+    expect(unarmored).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Default/ })).not.toBeChecked();
+    const accept = screen.getByRole("button", { name: "Accept character" });
+    expect(accept).toBeDisabled();
+    fireEvent.click(unarmored);
+    expect(accept).toBeEnabled();
+    fireEvent.click(accept);
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 9, {
+        primal_strength: [],
+        base_armor_class: "unarmored_defense",
+      }),
+    );
+  });
+
+  it("names each alternative base by its feature and sends the one chosen", async () => {
+    const offered = barbarian15(9);
+    mocks.getRpgSetup.mockResolvedValue({
+      ...offered,
+      candidate: {
+        ...offered.candidate!,
+        base_armor_class_options: ["default", "monk_unarmored_defense"],
+      },
+    });
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    const monk = await screen.findByRole("radio", {
+      name: /^Monk Unarmored Defense/,
+    });
+    expect(
+      screen.queryByRole("radio", { name: /^Barbarian Unarmored Defense/ }),
+    ).toBeNull();
+    fireEvent.click(monk);
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 9, {
+        primal_strength: [],
+        base_armor_class: "monk_unarmored_defense",
+      }),
+    );
+  });
+
   it("saves an edited configuration, then confirms only the GM's summary at its revision", async () => {
     const summarized = view({
       phase: "play_configuration",
