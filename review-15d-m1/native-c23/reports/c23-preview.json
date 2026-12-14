@@ -10,6 +10,46 @@
   "sha256": "294a6e728631a32ef9ca57aceabde921120887604195b8c0e626b84ef6d89f26"
  },
  "batches": {
+  "actions-pilot": {
+   "accepted_from_schema": "5d-representation-schema-15",
+   "accepted_proposal_identity": "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",
+   "accepted_proposal_legal_under_schema_35": true,
+   "accepted_rendered_sha256": "be243936b025d7dda8ef60c13e6e8c1f9940dda03963adb31f1ff15139291ff6",
+   "applicability_set": [],
+   "claimed_spans": {
+    "glossary.unarmed_strike/damage_option:formula_attack": [
+     "7c1fcf4b-9a8b-57f7-a012-b76bc417c895",
+     "7d7788ac-394f-50dd-8116-a4186cd36e39",
+     "8b133bd5-1e84-51c5-b020-1b79846e928d"
+    ],
+    "glossary.unarmed_strike/definition:attack_reach": [
+     "e0ad23dd-7127-5e8c-9934-abde41e845b7"
+    ],
+    "glossary.unarmed_strike/effect_choice:effect_option_choice": [
+     "e039c9cd-5fe2-59a7-b100-38ffd13f9840"
+    ]
+   },
+   "claims_added": 5,
+   "components_touched": [
+    "glossary.unarmed_strike/damage_option",
+    "glossary.unarmed_strike/definition",
+    "glossary.unarmed_strike/effect_choice"
+   ],
+   "expected_rules_added": 3,
+   "facts_added": 3,
+   "facts_added_to_mixed": [],
+   "handling_changed": [
+    "glossary.unarmed_strike/damage_option",
+    "glossary.unarmed_strike/definition",
+    "glossary.unarmed_strike/effect_choice"
+   ],
+   "proposal_identity": "30f0358b885ab002db2061bff30d4aa3190d360751a8beddf7b7655e3861c988",
+   "rendered_proposal_bytes": 143147,
+   "rendered_proposal_sha256": "42d69d97108d9db892c021d96307a88e5e172dfce76a209b08b2e481c58e4781",
+   "review_units_given_rules": [
+    "actions-pilot/unarmed_strike"
+   ]
+  },
   "character-origins-feats": {
    "accepted_from_schema": "5d-representation-schema-34",
    "accepted_proposal_identity": "0fc722d1be358db83dcc7a71d448194ec7348bd02ad43628b249732ed8b943f2",
@@ -31,9 +71,9 @@
    "handling_changed": [
     "character_origins.halfling/luck"
    ],
-   "proposal_identity": "5f0856b21fcdb4f6b3f3e7f6a33520abfcb995575e8c2f4e4eea53de08b6ae69",
+   "proposal_identity": "6f1c977886bc33ef3a3e079694ed9800cae7c730cb8209b7c7dfa8093ea2c211",
    "rendered_proposal_bytes": 440223,
-   "rendered_proposal_sha256": "9daf44c14ac909aad74395d4e4947f845680c5958ef5cd54a0b4db557ba1023f",
+   "rendered_proposal_sha256": "39043135d9bf2a94b1cb344d4bdaa39a0a489970f37bd639ae31bc630b8404d1",
    "review_units_given_rules": [
     "character-origins-feats/halfling"
    ]
@@ -67,11 +107,39 @@
     "play.d20_tests/heroic_inspiration",
     "play.d20_tests/rerolls"
    ],
-   "proposal_identity": "b3ab690eb7124ade88aa4b37c6939b3784d73b413bc086fd41fa8abb63bcb568",
+   "proposal_identity": "5a0c4b652a3299e521adcae800eb978aff2689edd5325021b7f454ad0da5381f",
    "rendered_proposal_bytes": 211634,
-   "rendered_proposal_sha256": "06a1c24b5ce46d5fd554a3284b95acd81bb016390d431fa1ca6c6fc1022f7b7b",
+   "rendered_proposal_sha256": "d421e77317e92a10b6a21dfde7a12f35056ec581cb761aa8cca4b5ff70046060",
    "review_units_given_rules": [
     "checks-actions-rests/d20_tests"
+   ]
+  },
+  "class-option-catalogues": {
+   "accepted_from_schema": "5d-representation-schema-16",
+   "accepted_proposal_identity": "6d11f46a95c5a03d519be29ccaea43895ede4930d678116c7b0615e9a24236c2",
+   "accepted_proposal_legal_under_schema_35": true,
+   "accepted_rendered_sha256": "b4f6f226b013c9271d59afa4247bc021ba5a591cce88353185a58c0ffcb6884d",
+   "applicability_set": [],
+   "claimed_spans": {
+    "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths:speed_grant": [
+     "0fbe6494-a501-5970-897f-2c635f9e3378"
+    ]
+   },
+   "claims_added": 1,
+   "components_touched": [
+    "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths"
+   ],
+   "expected_rules_added": 1,
+   "facts_added": 1,
+   "facts_added_to_mixed": [],
+   "handling_changed": [
+    "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths"
+   ],
+   "proposal_identity": "f251bfdda8d19c5d03cccf481bd208575e0c8939544cc47eb119875d0475bcc3",
+   "rendered_proposal_bytes": 276527,
+   "rendered_proposal_sha256": "d35fcc923a4d3525fab63a2f2e0230505d9350c03acdbc52c43a2362ab274fbe",
+   "review_units_given_rules": [
+    "class-option-catalogues/gift_of_the_depths"
    ]
   },
   "classes": {
@@ -101,26 +169,22 @@
     "classes.barbarian.path_of_the_berserker.retaliation/retaliation"
    ],
    "handling_changed": [],
-   "proposal_identity": "1e5b930a2cbe31bd5a4ab88e91b8da02eaa9ca7f5c70f19d01a55b58e2df4f79",
+   "proposal_identity": "8a4242b9242c5f0f2d46d83d0cb521159ccee3cb31ce392ca9ad4bd4bfb3b273",
    "rendered_proposal_bytes": 3079196,
-   "rendered_proposal_sha256": "e05433258e74910fbde9bf80a5de0bbbeaa4a1d662804bc80f46c8520ca17314",
+   "rendered_proposal_sha256": "110359f77c56dc2529c934e79bc1ec6b2552c5f8ee8dfd08aba4c1be7b72bd96",
    "review_units_given_rules": [
     "classes/path_of_the_berserker"
    ]
   }
  },
- "builder_sha256": "7e87fe924d88da3d041275e09a140a5207e4d48595c41c4b98cf86d9258180ea",
+ "builder_sha256": "975d8995b4ecb7d6a56d7f6c498bce921f0e47e0ae6836cd7034733f42345abb",
  "candidate_id": "15d-C23-retaliation-and-rerolls",
  "checkout": {
-  "head": "f06432e37433629e01203e1cb051c920e7f5775d",
+  "head": "1dd08a8bf41a5fe4347262057428d06b6b3ef0ef",
   "uncommitted_under_src_or_tests": [
    "src/afterworlds/api/dto.py",
    "src/afterworlds/api/routes/rpg_setup.py",
    "src/afterworlds/api/rpg_setup.py",
-   "src/afterworlds/ingestion/mechanical/projection.py",
-   "src/afterworlds/ingestion/mechanical/representation.py",
-   "src/afterworlds/ingestion/mechanical/schema_lift.py",
-   "src/afterworlds/ingestion/mechanical/validation.py",
    "src/afterworlds/models/dnd5e_state.py",
    "src/afterworlds/models/rpg.py",
    "src/afterworlds/pipeline/orchestrator/service.py",
@@ -131,32 +195,30 @@
    "src/afterworlds/pipeline/rpg/creature_effects.py",
    "src/afterworlds/pipeline/rpg/damage.py",
    "src/afterworlds/pipeline/rpg/dice.py",
+   "src/afterworlds/pipeline/rpg/rage.py",
    "src/afterworlds/pipeline/rpg/reactions.py",
+   "src/afterworlds/pipeline/rpg/roll_evidence.py",
    "src/afterworlds/pipeline/rpg/saves.py",
    "src/afterworlds/pipeline/rpg/sequence.py",
    "src/afterworlds/pipeline/rpg/service.py",
    "src/afterworlds/pipeline/rpg/steps.py",
    "src/afterworlds/services/dnd5e_state/validation.py",
    "src/afterworlds/services/rpg_setup.py",
-   "tests/ingestion/mechanical/_schema_pins.py",
-   "tests/ingestion/mechanical/data/bounded_oracle.json",
-   "tests/ingestion/mechanical/test_character_origins_feats_proposal.py",
-   "tests/ingestion/mechanical/test_fact_families.py",
-   "tests/ingestion/mechanical/test_reference_alternatives.py",
-   "tests/ingestion/mechanical/test_representation_schema_identity.py",
-   "tests/ingestion/mechanical/test_review_round_7_draft_exact_types.py",
-   "tests/ingestion/mechanical/test_review_round_9_schema_version_payloads.py",
-   "tests/ingestion/mechanical/test_schema_12_practical_reliability.py",
-   "tests/ingestion/mechanical/test_schema_version_legality.py",
-   "tests/ingestion/mechanical/test_subclass_refusal_at_authority_seams.py",
+   "tests/ingestion/mechanical/test_relentless_persistent_rage_on_published_release.py",
+   "tests/ingestion/mechanical/test_relentless_trample_on_published_release.py",
    "tests/pipeline/orchestrator/test_relentless_fall_turn.py",
+   "tests/pipeline/rpg/ac1_contributors.json",
    "tests/pipeline/rpg/test_rage_combat.py",
    "tests/pipeline/rpg/test_relentless_persistent_rage.py",
    "tests/pipeline/rpg/test_srd_inventory.py",
    "tests/services/dnd5e_state/test_round_trip_and_readiness.py",
+   "tests/services/dnd5e_state/test_setup_acquisition_preferences.py",
    "src/afterworlds/pipeline/rpg/rerolls.py",
    "src/afterworlds/pipeline/rpg/retaliation.py",
-   "tests/ingestion/mechanical/test_retaliation_and_reroll_facts.py"
+   "tests/pipeline/orchestrator/test_reroll_turn.py",
+   "tests/pipeline/orchestrator/test_retaliation_turn.py",
+   "tests/pipeline/rpg/test_rerolls.py",
+   "tests/pipeline/rpg/test_retaliation.py"
   ]
  },
  "committed_oracle_files": {
@@ -209,11 +271,21 @@
  "native": {
   "applicability_probes_findings": {},
   "c22_lifted_own_gate_passes": true,
-  "c22_lifted_payload_hash": "479db8b0396cfb07cdda676a1575aba6ed054867a40686dbdf053a1535a2f543",
-  "c22_lifted_projection": "f5170d44-50b6-5698-b5b6-6ef99bf85ddc",
+  "c22_lifted_payload_hash": "31b388174d55bf8f77a88c750e058cb0c781264981a95cec5559a067506eb321",
+  "c22_lifted_projection": "f19ca6f5-f575-5dc4-9121-a352ada21681",
   "c22_lifted_reconstruction_clean": true,
   "c22_lifted_refused_against_preview": true,
   "feature_cases": {
+   "gift": [
+    {
+     "chosen": null,
+     "equal_to_speed": true,
+     "family": "speed_grant",
+     "feet": null,
+     "mode": "swim"
+    }
+   ],
+   "gift_equals_rovings_swim_speed": true,
    "heroic_inspiration": [
     {
      "context": null,
@@ -238,7 +310,6 @@
      "on_face": 1
     }
    ],
-   "no_new_family_on_the_unarmed_strike": true,
    "one_die": [
     {
      "at_most_dice": 1,
@@ -264,15 +335,55 @@
     "progression_entry"
    ],
    "retaliation_shape_equals_the_opportunity_attack": true,
+   "unarmed_choice": [
+    {
+     "family": "effect_option_choice",
+     "options": [
+      "damage_option",
+      "grapple_option",
+      "shove_option"
+     ]
+    }
+   ],
+   "unarmed_choice_names_its_record_components": true,
+   "unarmed_damage": [
+    {
+     "adds_proficiency_bonus": true,
+     "attack_ability": "strength",
+     "damage_ability": "strength",
+     "damage_base": 1,
+     "damage_type": "bludgeoning",
+     "family": "formula_attack"
+    }
+   ],
+   "unarmed_reach": [
+    {
+     "family": "attack_reach",
+     "range_class": "melee",
+     "reach_feet": 5
+    }
+   ],
    "unarmed_strike_handling": {
-    "damage_option": "prose_bound",
-    "definition": "prose_bound",
-    "effect_choice": "prose_bound",
+    "damage_option": "mixed",
+    "definition": "mixed",
+    "effect_choice": "mixed",
     "grapple_option": "mixed",
     "shove_option": "prose_bound"
    }
   },
   "malformed_variants": {
+   "gift_swim_speed_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit class-option-catalogues/gift_of_the_depths: expected rule classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths requires fact family 'speed_grant', which the component does not carry"
+    ]
+   },
+   "gift_swim_speed_on_a_general_rule": {
+    "findings": 5,
+    "refused_for": [
+     "component play.damage_and_healing/monster_death: speed_grant sits only on a species, class feature or feat"
+    ]
+   },
    "inspiration_cost_dropped": {
     "findings": 2,
     "refused_for": [
@@ -381,14 +492,78 @@
     "refused_for": [
      "component classes.barbarian.path_of_the_berserker.retaliation/retaliation: damage_triggered_attack sits beside the Reaction and the one attack roll it is taken with"
     ]
+   },
+   "unarmed_choice_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit actions-pilot/unarmed_strike: expected rule glossary.unarmed_strike/effect_choice requires fact family 'effect_option_choice', which the component does not carry"
+    ]
+   },
+   "unarmed_choice_names_a_stray_option": {
+    "findings": 4,
+    "refused_for": [
+     "component glossary.unarmed_strike/effect_choice: effect_option_choice names ['trip_option'], which are no other component of this record"
+    ]
+   },
+   "unarmed_choice_of_one_option": {
+    "findings": 5,
+    "refused_for": [
+     "component glossary.unarmed_strike/effect_choice: an effect choice names at least two distinct option components",
+     "component glossary.unarmed_strike/effect_choice: an effect choice names at least two distinct option components"
+    ]
+   },
+   "unarmed_damage_attack_dropped": {
+    "findings": 5,
+    "refused_for": [
+     "review unit actions-pilot/unarmed_strike: expected rule glossary.unarmed_strike/damage_option requires fact family 'formula_attack', which the component does not carry"
+    ]
+   },
+   "unarmed_damage_attack_on_a_class_feature": {
+    "findings": 7,
+    "refused_for": [
+     "component classes.barbarian.path_of_the_berserker.retaliation/retaliation: formula_attack sits only on a glossary rule"
+    ]
+   },
+   "unarmed_damage_attack_twice": {
+    "findings": 2,
+    "refused_for": [
+     "component glossary.unarmed_strike/damage_option: states 2 formula_attack facts; a component has at most one"
+    ]
+   },
+   "unarmed_damage_base_negative": {
+    "findings": 7,
+    "refused_for": [
+     "component glossary.unarmed_strike/damage_option: damage_base -1 is below its least source-valid value 0",
+     "component glossary.unarmed_strike/damage_option: damage_base -1 is below its least source-valid value 0"
+    ]
+   },
+   "unarmed_reach_0_feet": {
+    "findings": 5,
+    "refused_for": [
+     "component glossary.unarmed_strike/definition: reach_feet 0 is below its least source-valid value 1",
+     "component glossary.unarmed_strike/definition: reach_feet 0 is below its least source-valid value 1"
+    ]
+   },
+   "unarmed_reach_on_a_class_feature": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.path_of_the_berserker.retaliation/retaliation: attack_reach sits only on a glossary rule"
+    ]
+   },
+   "unarmed_reach_without_its_claims": {
+    "findings": 2,
+    "refused_for": [
+     "review unit actions-pilot/unarmed_strike: expected rule glossary.unarmed_strike/definition requires fact family 'attack_reach' read from ['e0ad23dd-7127-5e8c-9934-abde41e845b7'], and the component carries no fact of that family read from there",
+     "fact ['glossary.unarmed_strike', 'definition', '0607b8c06c7731c1']: no provenance to a 5c leaf subspan"
+    ]
    }
   },
   "own_gate_failures": [],
   "own_gate_passed": true,
-  "payload_hash": "b5ee643043de8f579514924bd13e6933f90cf3c9aafb08c0355b7c27accde6d7",
+  "payload_hash": "4337fa0878647ccda418a8fa3a432b1c74dacc74cf9927d0a75e564b5b80a69b",
   "preview_reconstruction_clean": true,
   "preview_refused_against_c22_lifted": true,
-  "projection": "3ced5593-0c85-5475-b475-c3d8ac598201",
+  "projection": "4e35ede4-abc9-50bb-8e96-cb8a4942b8b1",
   "schema_34_declaration": {
    "c22_facts": 55,
    "every_c22_fact_admitted_under_34_and_35": true,
@@ -398,20 +573,22 @@
    "heroic_inspiration_member_refused_under_34_admitted_under_35": true,
    "heroic_inspiration_spends": 1,
    "preview_declared_at_34_first": [
-    "components[2663].facts[3]: declares schema '5d-representation-schema-34', whose closed union has no 'damage_triggered_attack' family \u2014 that arrived with 5d-representation-schema-35; refusing to read authority the declared contract cannot state",
-    "components[3140].facts[0]: declares schema '5d-representation-schema-34', whose closed union has no 'advantage_die_alteration_limit' family \u2014 that arrived with 5d-representation-schema-35; refusing to read authority the declared contract cannot state"
+    "components[2659].facts[3]: declares schema '5d-representation-schema-34', whose closed union has no 'damage_triggered_attack' family \u2014 that arrived with 5d-representation-schema-35; refusing to read authority the declared contract cannot state",
+    "components[2683].facts[0]: declares schema '5d-representation-schema-34', whose closed union has no 'formula_attack' family \u2014 that arrived with 5d-representation-schema-35; refusing to read authority the declared contract cannot state"
    ],
-   "preview_declared_at_34_violations": 5,
+   "preview_declared_at_34_violations": 8,
    "preview_declared_at_35_violations": 0,
-   "reused_family_facts": 2,
-   "schema_35_family_facts": 4
+   "reused_family_facts": 3,
+   "schema_35_family_facts": 7
   },
   "validate_candidate_findings": []
  },
  "older_schemas": {
   "accepted_proposals_declared_schema": {
+   "actions-pilot": "5d-representation-schema-15",
    "character-origins-feats": "5d-representation-schema-34",
    "checks-actions-rests": "5d-representation-schema-31",
+   "class-option-catalogues": "5d-representation-schema-16",
    "classes": "5d-representation-schema-34"
   },
   "anchored_schemas_and_their_lift_paths_to_35": {
@@ -544,7 +721,7 @@
    "lift_id": "5d-lift-schema-34-to-35",
    "to": [
     "5d-representation-schema-35",
-    "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04"
+    "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787"
    ],
    "verified_collections": [
     "components",
@@ -556,7 +733,7 @@
    ]
   }
  },
- "oracle_identity": "bc5393703348e8b2aca72dad09531a77fb7841974eda8c54a48cc52842430f44",
+ "oracle_identity": "a289372023ab9c6f2d0fd6d1e6b44dc98426cc62587c61e0693fe3f4453e20c7",
  "pins": {
   ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
   ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
@@ -565,11 +742,21 @@
   "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",
   "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md": "3fa8904be1e84bfafda24bf673c5e30ad899bd4135809a4c4dfd1d738f0d5ead",
   "review-15d-m1/candidate-c22/c22.json": "b88a11edab9bb76e6ce9bf90bd54e8c6da661c6b03eb8cf4e75e97ea1ad53c84",
-  "review-15d-m1/candidate-c23/c23.json": "db0db97641aee1937f53bb05fc896aa06c75b1fa40ad41b24290e6a12d99ea29",
+  "review-15d-m1/candidate-c23/c23.json": "885336f1190d057c8ff5dc5a5b00ff3d3e3ea59f29481794e5570a9aa71e0fd3",
   "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c22.json": "294a6e728631a32ef9ca57aceabde921120887604195b8c0e626b84ef6d89f26"
  },
  "pins_after": true,
  "preservation": {
+  "acceptance.batches.actions-pilot": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
   "acceptance.batches.character-origins-feats": {
    "fields_differing": [
     "proposal_identity",
@@ -590,6 +777,16 @@
     1
    ]
   },
+  "acceptance.batches.class-option-catalogues": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
   "acceptance.batches.classes": {
    "fields_differing": [
     "proposal_identity",
@@ -600,8 +797,18 @@
     1
    ]
   },
-  "acceptance.batches.other_batches": 21,
+  "acceptance.batches.other_batches": 19,
   "acceptance.batches.other_batches_identical_in_order": true,
+  "acceptance.records.actions-pilot": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    75,
+    75
+   ]
+  },
   "acceptance.records.character-origins-feats": {
    "fields_differing": [
     "accepted_at",
@@ -622,6 +829,16 @@
     125
    ]
   },
+  "acceptance.records.class-option-catalogues": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    135,
+    135
+   ]
+  },
   "acceptance.records.classes": {
    "fields_differing": [
     "accepted_at",
@@ -632,8 +849,18 @@
     1028
    ]
   },
-  "acceptance.records.other_batches": 21,
+  "acceptance.records.other_batches": 19,
   "acceptance.records.other_batches_identical_in_order": true,
+  "acceptance.review_unit_records.actions-pilot": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    13,
+    13
+   ]
+  },
   "acceptance.review_unit_records.character-origins-feats": {
    "fields_differing": [
     "accepted_at",
@@ -654,6 +881,16 @@
     7
    ]
   },
+  "acceptance.review_unit_records.class-option-catalogues": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    40,
+    40
+   ]
+  },
   "acceptance.review_unit_records.classes": {
    "fields_differing": [
     "accepted_at",
@@ -664,8 +901,19 @@
     36
    ]
   },
-  "acceptance.review_unit_records.other_batches": 21,
+  "acceptance.review_unit_records.other_batches": 19,
   "acceptance.review_unit_records.other_batches_identical_in_order": true,
+  "acceptance.schema_anchors.actions-pilot": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
   "acceptance.schema_anchors.character-origins-feats": {
    "fields_differing": [
     "proposal_identity",
@@ -688,6 +936,17 @@
     1
    ]
   },
+  "acceptance.schema_anchors.class-option-catalogues": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
   "acceptance.schema_anchors.classes": {
    "fields_differing": [
     "proposal_identity",
@@ -700,25 +959,37 @@
    ]
   },
   "acceptance.schema_anchors.order_is_c22s_with_the_touched_moved_last": true,
-  "acceptance.schema_anchors.other_batches": 21,
+  "acceptance.schema_anchors.other_batches": 19,
   "acceptance.schema_anchors.other_batches_identical_in_order": true,
   "acceptance.touched_anchors": [
    {
+    "batch_id": "actions-pilot",
+    "proposal_identity": "30f0358b885ab002db2061bff30d4aa3190d360751a8beddf7b7655e3861c988",
+    "schema_hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
+    "schema_version": "5d-representation-schema-35"
+   },
+   {
+    "batch_id": "class-option-catalogues",
+    "proposal_identity": "f251bfdda8d19c5d03cccf481bd208575e0c8939544cc47eb119875d0475bcc3",
+    "schema_hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
+    "schema_version": "5d-representation-schema-35"
+   },
+   {
     "batch_id": "checks-actions-rests",
-    "proposal_identity": "b3ab690eb7124ade88aa4b37c6939b3784d73b413bc086fd41fa8abb63bcb568",
-    "schema_hash": "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04",
+    "proposal_identity": "5a0c4b652a3299e521adcae800eb978aff2689edd5325021b7f454ad0da5381f",
+    "schema_hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
     "schema_version": "5d-representation-schema-35"
    },
    {
     "batch_id": "character-origins-feats",
-    "proposal_identity": "5f0856b21fcdb4f6b3f3e7f6a33520abfcb995575e8c2f4e4eea53de08b6ae69",
-    "schema_hash": "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04",
+    "proposal_identity": "6f1c977886bc33ef3a3e079694ed9800cae7c730cb8209b7c7dfa8093ea2c211",
+    "schema_hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
     "schema_version": "5d-representation-schema-35"
    },
    {
     "batch_id": "classes",
-    "proposal_identity": "1e5b930a2cbe31bd5a4ab88e91b8da02eaa9ca7f5c70f19d01a55b58e2df4f79",
-    "schema_hash": "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04",
+    "proposal_identity": "8a4242b9242c5f0f2d46d83d0cb521159ccee3cb31ce392ca9ad4bd4bfb3b273",
+    "schema_hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
     "schema_version": "5d-representation-schema-35"
    }
   ],
@@ -740,6 +1011,10 @@
   "file.components.changed": [
    "character_origins.halfling/luck",
    "classes.barbarian.path_of_the_berserker.retaliation/retaliation",
+   "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths",
+   "glossary.unarmed_strike/damage_option",
+   "glossary.unarmed_strike/definition",
+   "glossary.unarmed_strike/effect_choice",
    "play.d20_tests/heroic_inspiration",
    "play.d20_tests/rerolls"
   ],
@@ -751,11 +1026,31 @@
   "file.components.each_changed_only_by_its_facts_handling_and_applicability": true,
   "file.components.facts_before_after": [
    9721,
-   9728
+   9732
   ],
   "file.components.handling_changes": [
    [
     "character_origins.halfling/luck",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "glossary.unarmed_strike/damage_option",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "glossary.unarmed_strike/definition",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "glossary.unarmed_strike/effect_choice",
     "prose_bound",
     "mixed"
    ],
@@ -782,6 +1077,8 @@
   "file.obligations.changed_records": [
    "character_origins.halfling",
    "classes.barbarian.path_of_the_berserker.retaliation",
+   "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+   "glossary.unarmed_strike",
    "play.d20_tests"
   ],
   "file.obligations.each_gains_exactly_its_candidate_families": true,
@@ -794,17 +1091,25 @@
     "action_economy",
     "damage_triggered_attack"
    ],
+   "classes.warlock.eldritch_invocation_options.gift_of_the_depths": [
+    "speed_grant"
+   ],
+   "glossary.unarmed_strike": [
+    "attack_reach",
+    "effect_option_choice",
+    "formula_attack"
+   ],
    "play.d20_tests": [
     "advantage_die_alteration_limit",
     "die_reroll",
     "resource_expenditure"
    ]
   },
-  "file.provenance.added": 7,
+  "file.provenance.added": 13,
   "file.provenance.added_is_one_contextual_claim_per_fact_and_span": true,
   "file.provenance.count_before_after": [
    52482,
-   52489
+   52495
   ],
   "file.provenance.removed": 0,
   "file.reference_resolutions.identical": true,
@@ -813,17 +1118,19 @@
    "provenance"
   ],
   "file.representation_schema": {
-   "hash": "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04",
+   "hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
    "version": "5d-representation-schema-35"
   },
   "file.representation_schema_is_schema_35": true,
   "file.review_units.changed": [
+   "actions-pilot/unarmed_strike",
    "character-origins-feats/halfling",
    "checks-actions-rests/d20_tests",
+   "class-option-catalogues/gift_of_the_depths",
    "classes/path_of_the_berserker"
   ],
   "file.review_units.changed_only_by_added_rules": true,
-  "file.review_units.rules_added": 7,
+  "file.review_units.rules_added": 11,
   "file.review_units.rules_added_are_one_per_component_family_and_spans": true,
   "file.spans.identical": true,
   "file.top_level_keys_differing": [
@@ -838,11 +1145,9 @@
   "named.every_other_fact_in_the_release_unchanged": true,
   "named.siblings_identical": {
    "classes.barbarian.rage/rage_damage": true,
+   "classes.ranger.roving/roving": true,
    "glossary.heroic_inspiration/heroic_inspiration": true,
    "glossary.opportunity_attacks/opportunity_attack": true,
-   "glossary.unarmed_strike/damage_option": true,
-   "glossary.unarmed_strike/definition": true,
-   "glossary.unarmed_strike/effect_choice": true,
    "glossary.unarmed_strike/grapple_option": true,
    "glossary.unarmed_strike/shove_option": true,
    "play.d20_tests/only_one_heroic_inspiration": true,
@@ -851,13 +1156,16 @@
   "representation.candidate_facts_before": 0,
   "representation.candidate_facts_equal_the_candidate": true,
   "representation.components.removed_added": [
-   4,
-   4
+   8,
+   8
   ],
   "representation.new_family_facts_after": {
    "advantage_die_alteration_limit": 1,
+   "attack_reach": 1,
    "damage_triggered_attack": 1,
-   "die_reroll": 2
+   "die_reroll": 2,
+   "effect_option_choice": 1,
+   "formula_attack": 1
   },
   "representation.new_family_facts_before": 0,
   "representation.prose_bindings.removed_added": [
@@ -866,7 +1174,7 @@
   ],
   "representation.provenance.removed_added": [
    0,
-   7
+   13
   ],
   "representation.records.removed_added": [
    0,
@@ -892,14 +1200,24 @@
    "resource_expenditure": [
     2,
     3
+   ],
+   "speed_grant": [
+    13,
+    14
    ]
   }
  },
- "preview_bytes": 46066131,
+ "preview_bytes": 46073431,
  "preview_file": "srd-5-2-1-corpus-8781d4e0-a3b-c23-PREVIEW.json",
- "preview_sha256": "ca269dcb6241d92fcd0efa4c6218102e6cb807944c7702b9aaece14a873efd2e",
+ "preview_sha256": "5b6490d5a10561ef437c59506da886c68c3a451cd390af0c077d3a0d8741626c",
  "private_inputs": {
   "accepted_proposals": {
+   "actions-pilot": {
+    "declared_schema": "5d-representation-schema-15",
+    "file": "actions-pilot-RECOVERED-8781d4e0-a3b-PROPOSAL.json (recovered; content identity equals recorded C22's anchor)",
+    "proposal_identity": "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",
+    "rendered_sha256": "be243936b025d7dda8ef60c13e6e8c1f9940dda03963adb31f1ff15139291ff6"
+   },
    "character-origins-feats": {
     "declared_schema": "5d-representation-schema-34",
     "file": "character-origins-feats-C22-PROPOSAL.json (the C22 packet's rendered output)",
@@ -912,6 +1230,12 @@
     "proposal_identity": "850774468a6b36efd48186656e2f685c1024ccd622660ae14f5181b8471549e5",
     "rendered_sha256": "0d505a283611c9dd79ac8494730bf51aab6f050785c307ee93418f29f13a35f6"
    },
+   "class-option-catalogues": {
+    "declared_schema": "5d-representation-schema-16",
+    "file": "class-option-catalogues-RECOVERED-8781d4e0-a3b-PROPOSAL.json (recovered; content identity equals recorded C22's anchor)",
+    "proposal_identity": "6d11f46a95c5a03d519be29ccaea43895ede4930d678116c7b0615e9a24236c2",
+    "rendered_sha256": "b4f6f226b013c9271d59afa4247bc021ba5a591cce88353185a58c0ffcb6884d"
+   },
    "classes": {
     "declared_schema": "5d-representation-schema-34",
     "file": "classes-C22-PROPOSAL.json (the C22 packet's rendered output)",
@@ -922,20 +1246,46 @@
   "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
   "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
  },
+ "recovered_authority": {
+  "actions-pilot": {
+   "declared_schema_is_anchored": true,
+   "file_pinned": true,
+   "identity_equals_c22_anchor": true,
+   "typed_here": true
+  },
+  "class-option-catalogues": {
+   "declared_schema_is_anchored": true,
+   "file_pinned": true,
+   "identity_equals_c22_anchor": true,
+   "typed_here": true
+  },
+  "gift_of_the_depths_spans_accepted_in": [
+   "class-option-catalogues"
+  ],
+  "rules-glossary-completion": {
+   "declared_schema_is_anchored": true,
+   "file_pinned": true,
+   "identity_equals_c22_anchor": true,
+   "typed_here": false
+  },
+  "unarmed_strike_spans_accepted_in": [
+   "actions-pilot"
+  ]
+ },
  "replay_control": {
-  "c22_lifted_oracle_identity": "f60f25224fcfe684f27aee15812fa039d58568d691feedad5fe3f9b0b9cba04c",
+  "c22_lifted_oracle_identity": "e4401fbe7a20ff93591c106dacfe14abf4a0c456b93831883bd6b7637a270301",
   "everything_outside_acceptance_equals_c22_lifted": true,
   "lifts": [
    "5d-lift-schema-33-to-34",
    "5d-lift-schema-34-to-35"
   ],
   "oracle_identity_equals_c22_lifted": true,
-  "replayed_oracle_identity": "f60f25224fcfe684f27aee15812fa039d58568d691feedad5fe3f9b0b9cba04c",
+  "replayed_oracle_identity": "e4401fbe7a20ff93591c106dacfe14abf4a0c456b93831883bd6b7637a270301",
   "representation_equals_recorded_c22": true
  },
  "schema": [
   "5d-representation-schema-35",
-  "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04"
+  "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787"
  ],
  "selection": {
   "c22": {
@@ -1134,19 +1484,21 @@
     "weapon_attack": "incompatible_certification"
    },
    "equals_certified_release": false,
-   "projection": "3ced5593-0c85-5475-b475-c3d8ac598201"
+   "projection": "4e35ede4-abc9-50bb-8e96-cb8a4942b8b1"
   },
   "preview_not_in_committed_oracles": true,
   "readers": {
    "every_other_fact_on_the_touched_records_identical": true,
    "facts_seen_before_after": [
-    18,
-    25
+    19,
+    30
    ]
   },
   "records_with_changed_components": [
    "character_origins.halfling",
    "classes.barbarian.path_of_the_berserker.retaliation",
+   "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+   "glossary.unarmed_strike",
    "play.d20_tests"
   ],
   "selected_declares_schema_34_under_the_schema_35_build": true,
@@ -1166,40 +1518,38 @@
   "rule": "SIMULATION ONLY - CRD Issue 15d C23 native preview; not an Owner acceptance or authorization"
  },
  "sweep": {
-  "c19_deferral_superseded": true,
+  "c19_and_c22_deferrals_superseded": true,
   "c22_left_prose_kept_whole": true,
+  "codex_determinations_named_and_not_as_rulings": true,
   "deferrals_named": true,
   "no_inherited_left_prose_line_is_typed": true,
+  "no_missing_authority_left": true,
   "one_die_reading_named": true,
-  "owner_rulings_named": true,
+  "owner_decision_named": true,
   "partly_typed_lines": {
+   "classes.md": [
+    9040
+   ],
    "playing-the-game.md": [
     419
+   ],
+   "rules-glossary.md": [
+    1493
    ]
   },
+  "recovered_authority_named": true,
   "typed_lines_per_file": {
    "character-origins.md": 1,
-   "classes.md": 1,
-   "playing-the-game.md": 2
-  },
-  "unarmed_strike_missing_authority_named": true
+   "classes.md": 2,
+   "playing-the-game.md": 2,
+   "rules-glossary.md": 3
+  }
  },
  "touched_batches": [
+  "actions-pilot",
+  "class-option-catalogues",
   "checks-actions-rests",
   "character-origins-feats",
   "classes"
- ],
- "unarmed_strike_authority": {
-  "anchored_proposal_identity": "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",
-  "anchored_proposal_on_disk": false,
-  "batches_of_its_spans": [
-   "actions-pilot"
-  ],
-  "named_missing_in_the_candidate": true,
-  "on_disk_actions_pilot_proposals": {
-   ".claude/review-notes/issue-5d-actions-pilot-REGEN-3fe24ff6-PROPOSAL.json": "86d51bf772cb977aded2b43beeee6c34f3bd91816b9af0d05bee8c5a904401d2",
-   ".claude/review-notes/issue-5d-actions-pilot-REGEN-574662e9-PROPOSAL.json": "62594095afb7eefbaaab0b36bc600eafd40001b78eba3145ee75f4f96ce88da0"
-  },
-  "spans": 12
- }
+ ]
 }

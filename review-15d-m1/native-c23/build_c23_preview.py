@@ -11,27 +11,29 @@ Construction (``native-c22/build_c22_preview.py``, adapted to C23):
 
 * prior: the recorded C22 successor ``srd-5-2-1-corpus-8781d4e0-a3b-c22.json``
   at schema 34, read only;
-* three touched batches, in the base's anchor order: ``checks-actions-rests``
-  (Heroic Inspiration's reroll and cost, the one-die rule under Advantage or
-  Disadvantage), ``character-origins-feats`` (Halfling Luck) and ``classes``
-  (Berserker Retaliation). 7 facts on 4 components: 3 move prose_bound ->
-  mixed, Retaliation (already mixed) gains its 3. Each batch's accepted
-  proposal is the one it was last recorded from, pinned by rendered digest and
-  identity-matched to the base's schema anchor;
+* five touched batches, in the base's anchor order: ``actions-pilot`` (the
+  Unarmed Strike's reach, effect choice and damage attack),
+  ``class-option-catalogues`` (Gift of the Depths' Swim Speed),
+  ``checks-actions-rests`` (Heroic Inspiration's reroll and cost, the one-die
+  rule under Advantage or Disadvantage), ``character-origins-feats`` (Halfling
+  Luck) and ``classes`` (Berserker Retaliation). 11 facts on 8 components: 7
+  move prose_bound -> mixed, Retaliation (already mixed) gains its 3. Each
+  batch's accepted proposal is pinned by rendered digest and identity-matched
+  to the base's schema anchor. The two recovered proposals (paths named by the
+  candidate's ``recovered_authority``) are loaded from JSON with
+  ``expected_identity`` set to that anchor: no pickle is read;
 * one contextual provenance claim per fact and source span, and one
   ExpectedRule per component and family;
 * each batch is excised claim-based (``scripts/excise.py``, unchanged) and its
   new proposal accepted natively with SIMULATED evidence. The proposals declare
   schema 35, so native acceptance verifies and records ``5d-lift-schema-34-to-35``;
-* the Unarmed Strike is not typed: its batch ``actions-pilot`` is anchored at
-  a proposal that is not on disk (proved here, ``unarmed_strike_authority``);
 * control: the same chain with nothing added gives back recorded C22, lifted.
 
-``--dry`` stops after pins, the sweep, the candidate's round trip, the span
-search and the anchor check. Every output is deterministic and write-once. The
-isolated release store is only ever copied privately. The preview oracle and
-the proposals go to the git-ignored ``preview/``; the asserted proofs go to
-``reports/``.
+``--dry`` stops after pins, the sweep, the recovered-authority proof, the
+candidate's round trip, the span search and the anchor check. Every output is
+deterministic and write-once. The isolated release store is only ever copied
+privately. The preview oracle and the proposals go to the git-ignored
+``preview/``; the asserted proofs go to ``reports/``.
 """
 
 from __future__ import annotations
@@ -102,13 +104,17 @@ from afterworlds.ingestion.mechanical.representation import (  # noqa: E402
     ActionEconomyFact,
     AdvantageDieAlterationLimitFact,
     AttackMadeWith,
+    AttackReachFact,
     DamageTriggeredAttackFact,
     DieRerollFact,
+    EffectOptionChoiceFact,
     ExpendableResource,
+    FormulaAttackFact,
     ProvenanceClaim,
     ProvenanceRole,
     ProvenanceTargetKind,
     ResourceExpenditureFact,
+    SpeedGrantFact,
     fact_from_payload,
     fact_invariant_violations,
     fact_payload,
@@ -139,7 +145,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union
 
 SCHEMA = (
     "5d-representation-schema-35",
-    "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04",  # pragma: allowlist secret  # noqa: E501
+    "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",  # pragma: allowlist secret  # noqa: E501
 )
 #: The recorded schema 34 is the frozen, registered lift source.
 BASE_SCHEMA = (
@@ -180,6 +186,16 @@ CANDIDATE: dict[str, Any] = {}
 #: The accepted proposal each touched batch is recorded from, in the base's
 #: anchor order: rendered SHA-256, proposal identity, declared schema.
 ACCEPTED: dict[str, tuple[str, str, str]] = {
+    "actions-pilot": (
+        "be243936b025d7dda8ef60c13e6e8c1f9940dda03963adb31f1ff15139291ff6",  # pragma: allowlist secret  # noqa: E501
+        "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",  # pragma: allowlist secret  # noqa: E501
+        "5d-representation-schema-15",
+    ),
+    "class-option-catalogues": (
+        "b4f6f226b013c9271d59afa4247bc021ba5a591cce88353185a58c0ffcb6884d",  # pragma: allowlist secret  # noqa: E501
+        "6d11f46a95c5a03d519be29ccaea43895ede4930d678116c7b0615e9a24236c2",  # pragma: allowlist secret  # noqa: E501
+        "5d-representation-schema-16",
+    ),
     "checks-actions-rests": (
         "0d505a283611c9dd79ac8494730bf51aab6f050785c307ee93418f29f13a35f6",  # pragma: allowlist secret  # noqa: E501
         "850774468a6b36efd48186656e2f685c1024ccd622660ae14f5181b8471549e5",  # pragma: allowlist secret  # noqa: E501
@@ -196,7 +212,21 @@ ACCEPTED: dict[str, tuple[str, str, str]] = {
         "5d-representation-schema-34",
     ),
 }
+#: Recovered, identity-matched to the base's anchors; not typed here, only
+#: proved (rules-glossary-completion: the glossary twin is not needed).
+RECOVERED_UNTYPED = {
+    "rules-glossary-completion": (
+        "d184f15cfbe9e2d30fdc611f5030527d9e8c31261273842babd5f71a9ce9b2ec",  # pragma: allowlist secret  # noqa: E501
+        "38dc2df713e64a8da6a7713f19b4ecb4ce58fbd47303de2c68d2b9195b2db34f",  # pragma: allowlist secret  # noqa: E501
+        "5d-representation-schema-16",
+    ),
+}
+AP, COC = "actions-pilot", "class-option-catalogues"
 FROM_PACKET = {
+    AP: "actions-pilot-RECOVERED-8781d4e0-a3b-PROPOSAL.json (recovered; content "
+    "identity equals recorded C22's anchor)",
+    COC: "class-option-catalogues-RECOVERED-8781d4e0-a3b-PROPOSAL.json (recovered; "
+    "content identity equals recorded C22's anchor)",
     "checks-actions-rests": (
         "checks-actions-rests-C19-PROPOSAL.json (the C19 packet's rendered output)"
     ),
@@ -207,6 +237,8 @@ FROM_PACKET = {
 }
 #: The record-key prefix each touched batch's components carry.
 PREFIX = {
+    AP: ("glossary.",),
+    COC: ("classes.",),
     "checks-actions-rests": ("play.",),
     "character-origins-feats": ("character_origins.", "feats."),
     "classes": ("classes.",),
@@ -227,6 +259,8 @@ ORIGIN = (
     "proposal {identity} with its raw C23 facts ({what}), at schema 35"
 )
 ORIGIN_WHAT = {
+    AP: "the Unarmed Strike's reach, effect choice and damage attack",
+    COC: "Gift of the Depths' Swim Speed",
     "checks-actions-rests": "Heroic Inspiration's reroll and cost, and the one-die "
     "rule under Advantage or Disadvantage",
     "character-origins-feats": "Halfling Luck's reroll",
@@ -251,6 +285,9 @@ NEW_TYPES = {
     DamageTriggeredAttackFact: 1,
     DieRerollFact: 2,
     AdvantageDieAlterationLimitFact: 1,
+    AttackReachFact: 1,
+    EffectOptionChoiceFact: 1,
+    FormulaAttackFact: 1,
 }
 FAMILIES = {cls.FAMILY.value: n for cls, n in NEW_TYPES.items()}
 #: Accepted families C23 reuses, and how many facts of each it adds.
@@ -258,8 +295,9 @@ REUSED = {
     ActionAllowanceFact.FAMILY.value: 1,
     ActionEconomyFact.FAMILY.value: 1,
     ResourceExpenditureFact.FAMILY.value: 1,
+    SpeedGrantFact.FAMILY.value: 1,
 }
-FACTS, COMPONENTS, MOVES = 7, 4, 3
+FACTS, COMPONENTS, MOVES = 11, 8, 7
 RET = ("classes.barbarian.path_of_the_berserker.retaliation", "retaliation")
 LUCK = ("character_origins.halfling", "luck")
 HI = ("play.d20_tests", "heroic_inspiration")
@@ -271,11 +309,27 @@ HI_LIMIT = ("play.d20_tests", "only_one_heroic_inspiration")
 #: A general rule and a creature, recorded in C21, for placement probes.
 MONSTER_DEATH = ("play.damage_and_healing", "monster_death")
 UNARMED = "glossary.unarmed_strike"
-UNARMED_BATCH = "actions-pilot"
+U_DEF, U_CHOICE, U_DAMAGE = (
+    (UNARMED, "definition"),
+    (UNARMED, "effect_choice"),
+    (UNARMED, "damage_option"),
+)
+GIFT = (
+    "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+    "gift_of_the_depths",
+)
+#: The accepted (C22) Roving, whose Swim Speed shape Gift of the Depths reuses.
+ROVING = ("classes.ranger.roving", "roving")
 BATCH_OF: dict[tuple[str, str], str] = {}
 ALREADY_MIXED: list[tuple[str, str]] = []
 MOVED: list[tuple[str, str]] = []
 TOUCHED_RECORDS: list[str] = []
+#: Codex SRD/engineering determinations: never Owner decisions.
+DETERMINATIONS = (
+    "retaliation_damage_source",
+    "luck_on_either_die",
+    "heroic_inspiration_cost",
+)
 #: No applicability: every C23 condition is typed on its fact.
 APPLIES: dict[tuple[str, str], Any] = {}
 #: The spans each component's facts are claimed on (found by search, then held
@@ -288,17 +342,24 @@ SPANS: dict[tuple[tuple[str, str], str], tuple[str, ...]] = {
     (RET, "action_economy"): ("03006973-3bdc-552c-9878-91bf5b865468",),
     (RET, "action_allowance"): ("03006973-3bdc-552c-9878-91bf5b865468",),
     (RET, "damage_triggered_attack"): ("03006973-3bdc-552c-9878-91bf5b865468",),
+    (U_DEF, "attack_reach"): ("e0ad23dd-7127-5e8c-9934-abde41e845b7",),
+    (U_CHOICE, "effect_option_choice"): ("e039c9cd-5fe2-59a7-b100-38ffd13f9840",),
+    (U_DAMAGE, "formula_attack"): (
+        "7c1fcf4b-9a8b-57f7-a012-b76bc417c895",
+        "7d7788ac-394f-50dd-8116-a4186cd36e39",
+        "8b133bd5-1e84-51c5-b020-1b79846e928d",
+    ),
+    (GIFT, "speed_grant"): ("0fbe6494-a501-5970-897f-2c635f9e3378",),
 }
 #: Accepted siblings that must stay byte-identical: the Opportunity Attack,
-#: the Heroic Inspiration limit and gain, the glossary's Heroic Inspiration,
-#: every Unarmed Strike component, Rage Damage and the general rule probed.
+#: the Heroic Inspiration limit, the glossary's Heroic Inspiration (no twin),
+#: the untyped Unarmed Strike options, Roving, Rage Damage and the general
+#: rule probed.
 SIBLINGS = (
     OA,
     HI_LIMIT,
     ("glossary.heroic_inspiration", "heroic_inspiration"),
-    (UNARMED, "definition"),
-    (UNARMED, "effect_choice"),
-    (UNARMED, "damage_option"),
+    ROVING,
     (UNARMED, "grapple_option"),
     (UNARMED, "shove_option"),
     ("classes.barbarian.rage", "rage_damage"),
@@ -386,7 +447,7 @@ def private_inputs(root: Path, paths: dict[str, Path]) -> dict[str, MechanicalPr
     out = {}
     for batch, (rendered, identity, declared) in ACCEPTED.items():
         assert sha(paths[batch].read_bytes()) == rendered, batch
-        p = load_proposal(paths[batch])
+        p = load_proposal(paths[batch], expected_identity=identity)
         assert proposal_identity(p) == identity, batch
         assert p.schema_version == declared, (batch, p.schema_version)
         out[batch] = p
@@ -473,21 +534,27 @@ def sweep() -> dict[str, Any]:
         ),
         "one_die_reading_named": "one_die_under_advantage_or_disadvantage"
         in CANDIDATE["readings_to_check"],
-        "owner_rulings_named": {
-            "retaliation_when_hidden",
-            "retaliation_damage_source",
-            "luck_on_either_die",
-            "heroic_inspiration_cost",
-        }
-        <= set(CANDIDATE["rulings"]),
-        "unarmed_strike_missing_authority_named": [
-            (m["record_key"], m["batch"]) for m in CANDIDATE["missing_authority"]
-        ]
-        == [(UNARMED, UNARMED_BATCH)],
-        "c19_deferral_superseded": [
+        # The one Owner decision is relayed; the three readings are Codex's.
+        "owner_decision_named": "retaliation_when_hidden" in CANDIDATE["rulings"],
+        "codex_determinations_named_and_not_as_rulings": set(
+            CANDIDATE["determinations"]
+        )
+        == {*DETERMINATIONS, "who"}
+        and not set(DETERMINATIONS) & set(CANDIDATE["rulings"])
+        and "NOT Owner decisions" in CANDIDATE["determinations"]["who"],
+        "no_missing_authority_left": "missing_authority" not in CANDIDATE,
+        "recovered_authority_named": sorted(
+            (r["batch"], r["anchored_proposal_identity"], r["typed_here"])
+            for r in CANDIDATE["recovered_authority"]
+        )
+        == sorted(
+            [(b, ACCEPTED[b][1], True) for b in (AP, COC)]
+            + [(b, v[1], False) for b, v in RECOVERED_UNTYPED.items()]
+        ),
+        "c19_and_c22_deferrals_superseded": [
             (e["file"], e["lines"]) for e in CANDIDATE["supersedes_deferrals"]
         ]
-        == [("playing-the-game.md", [413, 419])],
+        == [("playing-the-game.md", [413, 419]), ("classes.md", [9040])],
     }
 
 
@@ -692,7 +759,7 @@ def control(
     """Replay with nothing added: each accepted proposal, redeclared at schema
     35 and otherwise unchanged, chained the same way, must give back recorded
     C22 lifted to schema 35."""
-    same = {
+    same: dict[str, tuple[Any, Any, Any]] = {
         b: (
             p,
             dataclasses.replace(p, schema_version=SCHEMA[0], schema_hash=SCHEMA[1]),
@@ -1091,9 +1158,17 @@ def feature_cases(rep: Any) -> dict[str, Any]:
             fact_payload(f)["family"] for f in facts_on(rep, HI_LIMIT)
         ),
         "unarmed_strike_handling": {x.semantic_key: x.handling.value for x in unarmed},
-        "no_new_family_on_the_unarmed_strike": not [
-            f for x in unarmed for f in x.all_facts() if type(f) in NEW_TYPES
-        ],
+        "unarmed_reach": of(U_DEF, AttackReachFact),
+        "unarmed_choice": of(U_CHOICE, EffectOptionChoiceFact),
+        "unarmed_choice_names_its_record_components": all(
+            o in {x.semantic_key for x in unarmed}
+            for f in of(U_CHOICE, EffectOptionChoiceFact)
+            for o in f["options"]
+        ),
+        "unarmed_damage": of(U_DAMAGE, FormulaAttackFact),
+        "gift": of(GIFT, SpeedGrantFact),
+        "gift_equals_rovings_swim_speed": of(GIFT, SpeedGrantFact)
+        == [f for f in of(ROVING, SpeedGrantFact) if f["mode"] == "swim"],
     }
 
 
@@ -1150,53 +1225,88 @@ def assert_cases(found: dict[str, Any]) -> None:
         "heroic_inspiration_limit"
     ], found["heroic_inspiration_limit_unchanged_families"]
     assert found["unarmed_strike_handling"] == {
-        "damage_option": "prose_bound",
-        "definition": "prose_bound",
-        "effect_choice": "prose_bound",
+        "damage_option": "mixed",
+        "definition": "mixed",
+        "effect_choice": "mixed",
         "grapple_option": "mixed",
         "shove_option": "prose_bound",
     }, found["unarmed_strike_handling"]
-    assert found["no_new_family_on_the_unarmed_strike"]
-
-
-def unarmed_strike_authority(base: AcceptedInputs) -> dict[str, Any]:
-    """Every Unarmed Strike span is accepted in ``actions-pilot``, and no
-    proposal on disk has that batch's anchored identity, so it is not excised
-    or typed here."""
-    batch_of_span = {r.span_id: r.batch_id for r in base.acceptances}
-    spans = sorted(
+    assert found["unarmed_reach"] == [
+        {"family": "attack_reach", "range_class": "melee", "reach_feet": 5}
+    ], found["unarmed_reach"]
+    assert found["unarmed_choice"] == [
         {
+            "family": "effect_option_choice",
+            "options": ["damage_option", "grapple_option", "shove_option"],
+        }
+    ], found["unarmed_choice"]
+    assert found["unarmed_choice_names_its_record_components"]
+    assert found["unarmed_damage"] == [
+        {
+            "family": "formula_attack",
+            "attack_ability": "strength",
+            "adds_proficiency_bonus": True,
+            "damage_type": "bludgeoning",
+            "damage_base": 1,
+            "damage_ability": "strength",
+        }
+    ], found["unarmed_damage"]
+    assert found["gift"] == [
+        {
+            "family": "speed_grant",
+            "mode": "swim",
+            "feet": None,
+            "equal_to_speed": True,
+            "chosen": None,
+        }
+    ], found["gift"]
+    assert found["gift_equals_rovings_swim_speed"]
+
+
+def recovered_authority(base: AcceptedInputs) -> dict[str, Any]:
+    """Each recovered proposal the candidate names: the file is pinned by
+    digest, loads from JSON with ``expected_identity`` set to recorded C22's
+    anchor, and declares the anchored schema; the typed components' spans are
+    all accepted in the batch they are typed from. No pickle is read."""
+    anchors = {a.batch_id: a for a in base.schema_anchors}
+    batch_of_span = {r.span_id: r.batch_id for r in base.acceptances}
+    pins = {**{b: ACCEPTED[b] for b in (AP, COC)}, **RECOVERED_UNTYPED}
+    out: dict[str, Any] = {}
+    for r in CANDIDATE["recovered_authority"]:
+        batch, path = r["batch"], REPO / r["rendered_file"]
+        rendered, identity, declared = pins[batch]
+        p = load_proposal(path, expected_identity=anchors[batch].proposal_identity)
+        out[batch] = {
+            "file_pinned": sha(path.read_bytes()) == rendered == r["rendered_sha256"],
+            "identity_equals_c22_anchor": proposal_identity(p)
+            == identity
+            == anchors[batch].proposal_identity
+            == r["anchored_proposal_identity"],
+            "declared_schema_is_anchored": p.schema_version
+            == declared
+            == anchors[batch].schema_version
+            == r["schema"],
+            "typed_here": r["typed_here"],
+        }
+    for tag, record in (("unarmed_strike", UNARMED), ("gift_of_the_depths", GIFT[0])):
+        spans = {
             b.span_id
             for b in base.oracle.representation.prose_bindings
-            if b.record_key == UNARMED
+            if b.record_key == record
         }
-    )
-    (anchor,) = [a for a in base.schema_anchors if a.batch_id == UNARMED_BATCH]
-    on_disk = {
-        p.relative_to(REPO).as_posix(): proposal_identity(load_proposal(p))
-        for p in sorted(
-            (REPO / ".claude/review-notes").glob("*actions-pilot*PROPOSAL*")
-        )
-    }
-    return {
-        "spans": len(spans),
-        "batches_of_its_spans": sorted({batch_of_span[s] for s in spans}),
-        "anchored_proposal_identity": anchor.proposal_identity,
-        "on_disk_actions_pilot_proposals": on_disk,
-        "anchored_proposal_on_disk": anchor.proposal_identity in on_disk.values(),
-        "named_missing_in_the_candidate": [
-            (m["record_key"], m["batch"], m["anchored_proposal_identity"])
-            for m in CANDIDATE["missing_authority"]
-        ]
-        == [(UNARMED, UNARMED_BATCH, anchor.proposal_identity)],
-    }
+        out[f"{tag}_spans_accepted_in"] = sorted({batch_of_span[s] for s in spans})
+    return out
 
 
-def assert_unarmed(found: dict[str, Any]) -> None:
-    assert found["spans"] > 0 and found["batches_of_its_spans"] == [UNARMED_BATCH]
-    assert found["on_disk_actions_pilot_proposals"], found
-    assert not found["anchored_proposal_on_disk"], found
-    assert found["named_missing_in_the_candidate"], found
+def assert_recovered(found: dict[str, Any]) -> None:
+    assert set(found) >= {AP, COC, *RECOVERED_UNTYPED}, found
+    for batch in (AP, COC, *RECOVERED_UNTYPED):
+        row = found[batch]
+        assert row["file_pinned"] and row["identity_equals_c22_anchor"], row
+        assert row["declared_schema_is_anchored"], row
+        assert row["typed_here"] is (batch in ACCEPTED), row
+    assert found["unarmed_strike_spans_accepted_in"] == [AP], found
+    assert found["gift_of_the_depths_spans_accepted_in"] == [COC], found
 
 
 # ---------------------------------------------------------------------------
@@ -1300,7 +1410,14 @@ ECONOMY, ALLOWANCE, SPEND = (
     ActionAllowanceFact,
     ResourceExpenditureFact,
 )
+REACH, CHOICE, FORMULA, SWIM = (
+    AttackReachFact,
+    EffectOptionChoiceFact,
+    FormulaAttackFact,
+    SpeedGrantFact,
+)
 PLACED = "sits only on a species, class feature or feat"
+ON_GLOSSARY = "sits only on a glossary rule"
 PAIRED = "sits beside the Reaction and the one attack roll it is taken with"
 
 
@@ -1377,6 +1494,48 @@ MALFORMED: dict[str, tuple[Any, str]] = {
         _without_claims(RET, _is(ATTACK)),
         "",
     ),
+    "unarmed_reach_on_a_class_feature": (
+        _move(U_DEF, RET, REACH),
+        f"attack_reach {ON_GLOSSARY}",
+    ),
+    "unarmed_damage_attack_on_a_class_feature": (
+        _move(U_DAMAGE, RET, FORMULA),
+        f"formula_attack {ON_GLOSSARY}",
+    ),
+    "unarmed_reach_0_feet": (
+        _swap(U_DEF, _is(REACH), reach_feet=0),
+        "is below its least source-valid value",
+    ),
+    "unarmed_damage_base_negative": (
+        _swap(U_DAMAGE, _is(FORMULA), damage_base=-1),
+        "is below its least source-valid value",
+    ),
+    "unarmed_damage_attack_twice": (
+        _second(U_DAMAGE, FORMULA, damage_base=0),
+        "states 2 formula_attack facts",
+    ),
+    "unarmed_choice_of_one_option": (
+        _swap(U_CHOICE, _is(CHOICE), options=("damage_option",)),
+        "an effect choice names at least two distinct option components",
+    ),
+    "unarmed_choice_names_a_stray_option": (
+        _swap(U_CHOICE, _is(CHOICE), options=("damage_option", "trip_option")),
+        "which are no other component of this record",
+    ),
+    "unarmed_damage_attack_dropped": (
+        _drop(U_DAMAGE, _is(FORMULA)),
+        _drop_needle("formula_attack"),
+    ),
+    "unarmed_choice_dropped": (
+        _drop(U_CHOICE, _is(CHOICE)),
+        _drop_needle("effect_option_choice"),
+    ),
+    "gift_swim_speed_on_a_general_rule": (
+        _move(GIFT, MONSTER_DEATH, SWIM),
+        f"speed_grant {PLACED}",
+    ),
+    "gift_swim_speed_dropped": (_drop(GIFT, _is(SWIM)), _drop_needle("speed_grant")),
+    "unarmed_reach_without_its_claims": (_without_claims(U_DEF, _is(REACH)), ""),
 }
 #: No applicability probe: C23 sets no component applicability.
 PROBES: dict[str, Any] = {}
@@ -1404,7 +1563,9 @@ def schema_34_refusals(rep: Any) -> dict[str, Any]:
         if (x.record_key, x.semantic_key, canon(fact_payload(f))) in kept
     ]
     whole = schema_binding_violations(rep, BASE_SCHEMA)
-    reused = [f for f in facts_on(rep, RET) if type(f) in (ECONOMY, ALLOWANCE)]
+    reused = [f for f in facts_on(rep, RET) if type(f) in (ECONOMY, ALLOWANCE)] + [
+        f for f in facts_on(rep, GIFT) if type(f) is SWIM
+    ]
     return {
         "reused_family_facts": len(reused),
         "every_reused_family_fact_admitted_under_34_and_35": not any(
@@ -1531,8 +1692,9 @@ def assert_native(nat: dict[str, Any]) -> None:
     s34 = nat["schema_34_declaration"]
     assert s34["schema_35_family_facts"] == sum(NEW_TYPES.values())
     assert s34["c22_facts"] == 55
-    # Retaliation's reaction and one attack; the spend is schema-35-only.
-    assert s34["reused_family_facts"] == 2
+    # Retaliation's reaction and one attack, and Gift's Swim Speed; the spend
+    # is schema-35-only.
+    assert s34["reused_family_facts"] == 3
     assert s34["every_reused_family_fact_admitted_under_34_and_35"]
     assert s34["every_new_family_fact_refused_under_34"]
     assert s34["every_new_family_fact_admitted_under_35"]
@@ -1820,9 +1982,15 @@ def main() -> None:
         assert sha(p.read_bytes()) == digest, p
     oracles_before = oracle_files()
     selectors_before = {f: sha((REPO / f).read_bytes()) for f in SELECTOR_FILES}
+    recovered_files = {
+        r["batch"]: REPO / r["rendered_file"]
+        for r in CANDIDATE["recovered_authority"]
+        if r["typed_here"]
+    }
     accepted = private_inputs(
         args.inputs,
         {
+            **recovered_files,
             "checks-actions-rests": args.checks,
             "character-origins-feats": args.origins,
             "classes": args.classes,
@@ -1835,8 +2003,8 @@ def main() -> None:
     assert (base.oracle.schema_version, base.oracle.schema_hash) == BASE_SCHEMA
     assert oracle_identity(base.oracle) == BASE_ORACLE_IDENTITY
     built = build(base, accepted, facts)
-    unarmed = unarmed_strike_authority(base)
-    assert_unarmed(unarmed)
+    recovered = recovered_authority(base)
+    assert_recovered(recovered)
     found_spans = {(r["key"], r["payload"]["family"]): r["spans"] for r in facts}
     if args.dry:
         print(
@@ -1845,7 +2013,7 @@ def main() -> None:
                     "dry": "pins, sweep, candidate round trip, span search, anchors",
                     "checkout": where,
                     "sweep": swept,
-                    "unarmed_strike_authority": unarmed,
+                    "recovered_authority": recovered,
                     "spans_pinned": found_spans == SPANS,
                     "spans_found": {
                         f"{'/'.join(k[0])}:{k[1]}": list(v)
@@ -1931,7 +2099,7 @@ def main() -> None:
         "preservation": pres,
         "older_schemas": older,
         "native": nat,
-        "unarmed_strike_authority": unarmed,
+        "recovered_authority": recovered,
         "selection": sel,
         "committed_oracle_files_unchanged_by_run": oracle_files() == oracles_before,
         "committed_oracle_files": oracles_before,
@@ -1951,7 +2119,7 @@ def main() -> None:
     assert_preserved(pres)
     assert_older(older)
     assert_native(nat)
-    assert_unarmed(unarmed)
+    assert_recovered(recovered)
     assert_selection(sel)
     assert report["pins_after"] and report["committed_oracle_files_unchanged_by_run"]
     assert report["selector_files_unchanged_by_run"]

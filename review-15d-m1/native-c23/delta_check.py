@@ -5,18 +5,20 @@ nothing from ``build_c23_preview.py`` or the candidates. It reads:
 
 * the recorded C22 successor (committed);
 * the preview oracle (git-ignored ``preview/``);
-* classes.md, character-origins.md and playing-the-game.md, whose Retaliation,
-  Luck, Heroic Inspiration and one-die sentences it parses again itself.
+* classes.md, character-origins.md, playing-the-game.md and rules-glossary.md,
+  whose Retaliation, Gift of the Depths, Luck, Heroic Inspiration, one-die and
+  Unarmed Strike sentences it parses again itself.
 
     python review-15d-m1/native-c23/delta_check.py
 
-It asserts that the preview is recorded C22 plus exactly C23's 7 printed facts
-(three schema-35 families, the accepted Opportunity Attack's reaction and one
-attack, and the accepted ``resource_expenditure`` with its new member), and
-what necessarily moves with them, with every other fact untouched -- the
-Opportunity Attack, the Heroic Inspiration limit and every Unarmed Strike
-component included. It writes ``reports/c23-delta.json`` (write-once: an
-existing report must be reproduced byte for byte).
+It asserts that the preview is recorded C22 plus exactly C23's 11 printed
+facts (six schema-35 families, the accepted Opportunity Attack's reaction and
+one attack, the accepted ``resource_expenditure`` with its new member, and
+Roving's accepted Swim Speed shape), and what necessarily moves with them,
+with every other fact untouched -- the Opportunity Attack, the Heroic
+Inspiration limit, the glossary's Heroic Inspiration, Roving and the Unarmed
+Strike's Grapple and Shove included. It writes ``reports/c23-delta.json``
+(write-once: an existing report must be reproduced byte for byte).
 """
 
 from __future__ import annotations
@@ -38,12 +40,34 @@ C22 = (
 PREVIEW = HERE / "preview/srd-5-2-1-corpus-8781d4e0-a3b-c23-PREVIEW.json"
 SRC = REPO / "docs/sources/community/dnd-5e-srd-markdown"
 REPORT = HERE / "reports/c23-delta.json"
-BATCHES = {"checks-actions-rests", "character-origins-feats", "classes"}
+BATCHES = {
+    "actions-pilot",
+    "class-option-catalogues",
+    "checks-actions-rests",
+    "character-origins-feats",
+    "classes",
+}
+#: Recorded C22's anchored proposal identity of the two recovered batches.
+RECOVERED = {
+    "actions-pilot": "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",  # pragma: allowlist secret  # noqa: E501
+    "class-option-catalogues": "6d11f46a95c5a03d519be29ccaea43895ede4930d678116c7b0615e9a24236c2",  # pragma: allowlist secret  # noqa: E501
+}
 RET = ("classes.barbarian.path_of_the_berserker.retaliation", "retaliation")
 LUCK = ("character_origins.halfling", "luck")
 HI = ("play.d20_tests", "heroic_inspiration")
 RR = ("play.d20_tests", "rerolls")
 OA = ("glossary.opportunity_attacks", "opportunity_attack")
+UNARMED = "glossary.unarmed_strike"
+U_DEF, U_CHOICE, U_DAMAGE = (
+    (UNARMED, "definition"),
+    (UNARMED, "effect_choice"),
+    (UNARMED, "damage_option"),
+)
+GIFT = (
+    "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+    "gift_of_the_depths",
+)
+ROVING = ("classes.ranger.roving", "roving")
 #: Already mixed in C22 (its level-10 progression entry); gains its facts.
 ALREADY_MIXED = {RET}
 #: Accepted siblings that must not move.
@@ -51,32 +75,34 @@ KEPT = [
     OA,
     ("play.d20_tests", "only_one_heroic_inspiration"),
     ("glossary.heroic_inspiration", "heroic_inspiration"),
-    *(
-        ("glossary.unarmed_strike", k)
-        for k in (
-            "definition",
-            "effect_choice",
-            "damage_option",
-            "grapple_option",
-            "shove_option",
-        )
-    ),
+    ROVING,
+    (UNARMED, "grapple_option"),
+    (UNARMED, "shove_option"),
     ("classes.barbarian.rage", "rage_damage"),
 ]
-SOURCES = ("character-origins.md", "classes.md", "playing-the-game.md")
+SOURCES = (
+    "character-origins.md",
+    "classes.md",
+    "playing-the-game.md",
+    "rules-glossary.md",
+)
 OLD = {
     "version": "5d-representation-schema-34",
     "hash": "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d",  # pragma: allowlist secret  # noqa: E501
 }
 NEW = {
     "version": "5d-representation-schema-35",
-    "hash": "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04",  # pragma: allowlist secret  # noqa: E501
+    "hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",  # pragma: allowlist secret  # noqa: E501
 }
 NEW_FAMILIES = {
     "damage_triggered_attack",
     "die_reroll",
     "advantage_die_alteration_limit",
+    "attack_reach",
+    "effect_option_choice",
+    "formula_attack",
 }
+REUSED = ("action_economy", "action_allowance", "resource_expenditure", "speed_grant")
 #: Fields a re-issued acceptance row of a touched batch may differ in.
 EVIDENCE = {
     "batches": {"rule", "proposal_identity"},
@@ -180,6 +206,56 @@ def printed() -> dict[tuple[str, str], list[dict[str, Any]]]:
             "roller_chooses": True,
         }
     ]
+    gl = (SRC / "rules-glossary.md").read_text(encoding="utf-8")
+    unarmed = section(gl, "#### Unarmed Strike")
+    melee, reach = one(
+        r"this is an Unarmed Strike\W(?:a|an) (melee) attack that involves you using "
+        r"your body to damage, grapple, or shove a target within (\d+) feet of you\.",
+        unarmed,
+    )
+    out[U_DEF] = [
+        {"family": "attack_reach", "range_class": melee, "reach_feet": int(reach)}
+    ]
+    one(r"(choose one of the following options for its effect)\.", unarmed)
+    out[U_CHOICE] = [
+        {
+            "family": "effect_option_choice",
+            "options": [
+                f"{snake(name)}_option"
+                for name in re.findall(r"^_(\w+)\._ ", unarmed, re.MULTILINE)
+            ],
+        }
+    ]
+    attack, proficiency, kind, base, damage = one(
+        r"_Damage\._ You make an attack roll against the target\. Your bonus to the "
+        r"roll equals your (\w+) modifier plus (your Proficiency Bonus)\. On a hit, "
+        r"the target takes (\w+) damage equal to (\d+) plus your (\w+) modifier\.",
+        unarmed,
+    )
+    out[U_DAMAGE] = [
+        {
+            "family": "formula_attack",
+            "attack_ability": snake(attack),
+            "adds_proficiency_bonus": bool(proficiency),
+            "damage_type": snake(kind),
+            "damage_base": int(base),
+            "damage_ability": snake(damage),
+        }
+    ]
+    (mode,) = one(
+        r"You can breathe underwater, and you gain a (\w+) Speed equal to your "
+        r"Speed\.",
+        section(cl, "#### Gift of the Depths"),
+    )
+    out[GIFT] = [
+        {
+            "family": "speed_grant",
+            "mode": snake(mode),
+            "feet": None,
+            "equal_to_speed": True,
+            "chosen": None,
+        }
+    ]
     return out
 
 
@@ -195,8 +271,8 @@ def every_fact(comp: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def spends_inspiration(f: dict[str, Any]) -> bool:
-    return f["family"] == "resource_expenditure" and (
-        f["resource"] == "heroic_inspiration"
+    return bool(
+        f["family"] == "resource_expenditure" and f["resource"] == "heroic_inspiration"
     )
 
 
@@ -207,8 +283,8 @@ def main() -> None:
     old_bytes, new_bytes = C22.read_bytes(), PREVIEW.read_bytes()
     G, P = json.loads(old_bytes), json.loads(new_bytes)
     want = printed()
-    assert sum(map(len, want.values())) == 7
-    assert len(want) == 4
+    assert sum(map(len, want.values())) == 11
+    assert len(want) == 8
 
     differing = sorted(k for k in G.keys() | P.keys() if G.get(k) != P.get(k))
     assert differing == [
@@ -256,16 +332,24 @@ def main() -> None:
         if f["family"] in ("action_economy", "action_allowance")
     )
     assert oa_shape == sorted(canon(f) for f in want[RET][:2]), oa_shape
+    # Gift of the Depths' Swim Speed is Roving's accepted one, fact for fact.
+    assert want[GIFT] == [
+        f
+        for f in gc[ROVING]["facts"]
+        if f["family"] == "speed_grant" and f["mode"] == "swim"
+    ], gc[ROVING]["facts"]
     unarmed = {
-        k[1]: gc[k]["handling"] for k in KEPT if k[0] == "glossary.unarmed_strike"
+        k[1]: [gc[k]["handling"], pc[k]["handling"]] for k in pc if k[0] == UNARMED
     }
     assert unarmed == {
-        "definition": "prose_bound",
-        "effect_choice": "prose_bound",
-        "damage_option": "prose_bound",
-        "grapple_option": "mixed",
-        "shove_option": "prose_bound",
+        "definition": ["prose_bound", "mixed"],
+        "effect_choice": ["prose_bound", "mixed"],
+        "damage_option": ["prose_bound", "mixed"],
+        "grapple_option": ["mixed", "mixed"],
+        "shove_option": ["prose_bound", "prose_bound"],
     }, unarmed
+    # The effect choice names other components of its own record.
+    assert set(want[U_CHOICE][0]["options"]) <= set(unarmed) - {"effect_choice"}
 
     def family_count(X: dict[tuple[str, str], Any]) -> Counter[str]:
         return Counter(f["family"] for comp in X.values() for f in every_fact(comp))
@@ -277,7 +361,7 @@ def main() -> None:
         for X in (gc, pc)
     ]
     assert spends == [0, 1], spends
-    for reused in ("action_economy", "action_allowance", "resource_expenditure"):
+    for reused in REUSED:
         assert gf[reused] > 0, reused
     assert pf - gf == Counter(f["family"] for fs in want.values() for f in fs) and not (
         gf - pf
@@ -300,7 +384,9 @@ def main() -> None:
     bound: dict[tuple[str, str], set[str]] = {}
     for b in gr["prose_bindings"]:
         bound.setdefault((b["record_key"], b["component_key"]), set()).add(b["span_id"])
-    targets = {(*k, fact_key(f)): (k, f) for k, fs in want.items() for f in fs}
+    targets: dict[tuple[str, ...], tuple[tuple[str, str], dict[str, Any]]] = {
+        (*k, fact_key(f)): (k, f) for k, fs in want.items() for f in fs
+    }
     claimed: dict[tuple[str, ...], list[str]] = {t: [] for t in targets}
     for claim in added:
         assert (claim["target_kind"], claim["role"]) == ("fact", "contextual"), claim
@@ -309,9 +395,14 @@ def main() -> None:
         key, _ = targets[target]
         assert claim["span_id"] in bound[key], claim
         claimed[target].append(claim["span_id"])
-    assert all(len(s) == 1 for s in claimed.values()), claimed
+    # One span per fact, except the Unarmed Strike's damage attack: its three
+    # sentences are three spans.
+    assert {targets[t][0]: len(s) for t, s in claimed.items() if len(s) != 1} == {
+        U_DAMAGE: 3
+    }, claimed
+    assert all(len(set(s)) == len(s) for s in claimed.values()), claimed
     assert len(pr["provenance"]) == len(gr["provenance"]) + len(added)
-    assert len(added) == len(targets) == 7
+    assert len(targets) == 11 and len(added) == 13
 
     gu = {u["unit_id"]: u for u in G["review_units"]}
     pu = {u["unit_id"]: u for u in P["review_units"]}
@@ -389,11 +480,12 @@ def main() -> None:
                 NEW["version"],
                 NEW["hash"],
             ), anchor
-        if anchor["batch_id"] == "actions-pilot":
-            # The Unarmed Strike's batch is not touched.
-            assert anchor["proposal_identity"] == (
-                "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014"  # pragma: allowlist secret  # noqa: E501
-            ), anchor
+    # The recovered proposals are the ones recorded C22 anchors these batches at.
+    assert {
+        a["batch_id"]: a["proposal_identity"]
+        for a in ga["schema_anchors"]
+        if a["batch_id"] in RECOVERED
+    } == RECOVERED
     simulated = {
         r["batch_id"]
         for coll in ("records", "review_unit_records")
@@ -422,6 +514,8 @@ def main() -> None:
         "handling_changes": handling,
         "facts_added_to_mixed": sorted("/".join(k) for k in ALREADY_MIXED),
         "retaliation_shape_equals_the_opportunity_attack": True,
+        "gift_of_the_depths_equals_rovings_swim_speed": True,
+        "recovered_batches_anchored_in_recorded_c22": RECOVERED,
         "every_other_fact_unchanged": True,
         "accepted_siblings_unchanged": sorted("/".join(k) for k in KEPT),
         "unarmed_strike_handling": unarmed,

@@ -1,11 +1,9 @@
 {
  "accepted_siblings_unchanged": [
   "classes.barbarian.rage/rage_damage",
+  "classes.ranger.roving/roving",
   "glossary.heroic_inspiration/heroic_inspiration",
   "glossary.opportunity_attacks/opportunity_attack",
-  "glossary.unarmed_strike/damage_option",
-  "glossary.unarmed_strike/definition",
-  "glossary.unarmed_strike/effect_choice",
   "glossary.unarmed_strike/grapple_option",
   "glossary.unarmed_strike/shove_option",
   "play.d20_tests/only_one_heroic_inspiration"
@@ -23,6 +21,20 @@
   "classes.barbarian.path_of_the_berserker.retaliation/retaliation:damage_triggered_attack": [
    "03006973-3bdc-552c-9878-91bf5b865468"
   ],
+  "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths:speed_grant": [
+   "0fbe6494-a501-5970-897f-2c635f9e3378"
+  ],
+  "glossary.unarmed_strike/damage_option:formula_attack": [
+   "7c1fcf4b-9a8b-57f7-a012-b76bc417c895",
+   "7d7788ac-394f-50dd-8116-a4186cd36e39",
+   "8b133bd5-1e84-51c5-b020-1b79846e928d"
+  ],
+  "glossary.unarmed_strike/definition:attack_reach": [
+   "e0ad23dd-7127-5e8c-9934-abde41e845b7"
+  ],
+  "glossary.unarmed_strike/effect_choice:effect_option_choice": [
+   "e039c9cd-5fe2-59a7-b100-38ffd13f9840"
+  ],
   "play.d20_tests/heroic_inspiration:die_reroll": [
    "79cf638a-18ea-538f-9596-fce9648bc5c8"
   ],
@@ -33,7 +45,7 @@
    "ed92b944-c402-5ff6-a571-d6c0550e9e28"
   ]
  },
- "claims_added": 7,
+ "claims_added": 13,
  "collections_identical": [
   "records",
   "prose_bindings",
@@ -51,11 +63,15 @@
  "components_changed": [
   "character_origins.halfling/luck",
   "classes.barbarian.path_of_the_berserker.retaliation/retaliation",
+  "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths",
+  "glossary.unarmed_strike/damage_option",
+  "glossary.unarmed_strike/definition",
+  "glossary.unarmed_strike/effect_choice",
   "play.d20_tests/heroic_inspiration",
   "play.d20_tests/rerolls"
  ],
  "every_other_fact_unchanged": true,
- "expected_rules_added": 7,
+ "expected_rules_added": 11,
  "facts_added_equal_the_printed_clauses": {
   "character_origins.halfling/luck": [
    {
@@ -87,6 +103,42 @@
     "range_class": "melee"
    }
   ],
+  "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths": [
+   {
+    "chosen": null,
+    "equal_to_speed": true,
+    "family": "speed_grant",
+    "feet": null,
+    "mode": "swim"
+   }
+  ],
+  "glossary.unarmed_strike/damage_option": [
+   {
+    "adds_proficiency_bonus": true,
+    "attack_ability": "strength",
+    "damage_ability": "strength",
+    "damage_base": 1,
+    "damage_type": "bludgeoning",
+    "family": "formula_attack"
+   }
+  ],
+  "glossary.unarmed_strike/definition": [
+   {
+    "family": "attack_reach",
+    "range_class": "melee",
+    "reach_feet": 5
+   }
+  ],
+  "glossary.unarmed_strike/effect_choice": [
+   {
+    "family": "effect_option_choice",
+    "options": [
+     "damage_option",
+     "grapple_option",
+     "shove_option"
+    ]
+   }
+  ],
   "play.d20_tests/heroic_inspiration": [
    {
     "context": null,
@@ -111,8 +163,25 @@
  "facts_added_to_mixed": [
   "classes.barbarian.path_of_the_berserker.retaliation/retaliation"
  ],
+ "gift_of_the_depths_equals_rovings_swim_speed": true,
  "handling_changes": {
   "character_origins.halfling/luck": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.unarmed_strike/damage_option": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.unarmed_strike/definition": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.unarmed_strike/effect_choice": [
    "prose_bound",
    "mixed"
   ],
@@ -133,27 +202,38 @@
  "lift_added": "5d-lift-schema-34-to-35",
  "new_family_facts_after": {
   "advantage_die_alteration_limit": 1,
+  "attack_reach": 1,
   "damage_triggered_attack": 1,
-  "die_reroll": 2
+  "die_reroll": 2,
+  "effect_option_choice": 1,
+  "formula_attack": 1
  },
  "obligations_changed": [
   "character_origins.halfling",
   "classes.barbarian.path_of_the_berserker.retaliation",
+  "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+  "glossary.unarmed_strike",
   "play.d20_tests"
  ],
- "other_batches_identical_in_order": 21,
- "preview_sha256": "ca269dcb6241d92fcd0efa4c6218102e6cb807944c7702b9aaece14a873efd2e",
+ "other_batches_identical_in_order": 19,
+ "preview_sha256": "5b6490d5a10561ef437c59506da886c68c3a451cd390af0c077d3a0d8741626c",
  "provenance_before_after": [
   52482,
-  52489
+  52495
  ],
  "provenance_removed": 0,
  "recorded_c22_sha256": "294a6e728631a32ef9ca57aceabde921120887604195b8c0e626b84ef6d89f26",
+ "recovered_batches_anchored_in_recorded_c22": {
+  "actions-pilot": "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",
+  "class-option-catalogues": "6d11f46a95c5a03d519be29ccaea43895ede4930d678116c7b0615e9a24236c2"
+ },
  "result": "all checks passed",
  "retaliation_shape_equals_the_opportunity_attack": true,
  "review_units_changed": [
+  "actions-pilot/unarmed_strike",
   "character-origins-feats/halfling",
   "checks-actions-rests/d20_tests",
+  "class-option-catalogues/gift_of_the_depths",
   "classes/path_of_the_berserker"
  ],
  "schema": [
@@ -162,19 +242,22 @@
    "version": "5d-representation-schema-34"
   },
   {
-   "hash": "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04",
+   "hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
    "version": "5d-representation-schema-35"
   }
  ],
  "simulated_evidence_only_on": [
+  "actions-pilot",
   "character-origins-feats",
   "checks-actions-rests",
+  "class-option-catalogues",
   "classes"
  ],
  "sources_sha256": {
   "character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
   "classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
-  "playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76"
+  "playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",
+  "rules-glossary.md": "3fa8904be1e84bfafda24bf673c5e30ad899bd4135809a4c4dfd1d738f0d5ead"
  },
  "top_level_keys_differing": [
   "acceptance",
@@ -184,6 +267,13 @@
   "review_units"
  ],
  "touched_batch_rows": {
+  "batches.actions-pilot": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
   "batches.character-origins-feats": {
    "fields_differing": [
     "proposal_identity",
@@ -198,12 +288,26 @@
    ],
    "rows": 1
   },
+  "batches.class-option-catalogues": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
   "batches.classes": {
    "fields_differing": [
     "proposal_identity",
     "rule"
    ],
    "rows": 1
+  },
+  "records.actions-pilot": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 75
   },
   "records.character-origins-feats": {
    "fields_differing": [
@@ -219,12 +323,26 @@
    ],
    "rows": 125
   },
+  "records.class-option-catalogues": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 135
+  },
   "records.classes": {
    "fields_differing": [
     "accepted_at",
     "reviewer"
    ],
    "rows": 1028
+  },
+  "review_unit_records.actions-pilot": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 13
   },
   "review_unit_records.character-origins-feats": {
    "fields_differing": [
@@ -240,12 +358,27 @@
    ],
    "rows": 7
   },
+  "review_unit_records.class-option-catalogues": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 40
+  },
   "review_unit_records.classes": {
    "fields_differing": [
     "accepted_at",
     "reviewer"
    ],
    "rows": 36
+  },
+  "schema_anchors.actions-pilot": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
   },
   "schema_anchors.character-origins-feats": {
    "fields_differing": [
@@ -263,6 +396,14 @@
    ],
    "rows": 1
   },
+  "schema_anchors.class-option-catalogues": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
   "schema_anchors.classes": {
    "fields_differing": [
     "proposal_identity",
@@ -273,10 +414,25 @@
   }
  },
  "unarmed_strike_handling": {
-  "damage_option": "prose_bound",
-  "definition": "prose_bound",
-  "effect_choice": "prose_bound",
-  "grapple_option": "mixed",
-  "shove_option": "prose_bound"
+  "damage_option": [
+   "prose_bound",
+   "mixed"
+  ],
+  "definition": [
+   "prose_bound",
+   "mixed"
+  ],
+  "effect_choice": [
+   "prose_bound",
+   "mixed"
+  ],
+  "grapple_option": [
+   "mixed",
+   "mixed"
+  ],
+  "shove_option": [
+   "prose_bound",
+   "prose_bound"
+  ]
  }
 }

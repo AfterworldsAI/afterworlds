@@ -7,6 +7,11 @@
   "successor": "C22"
  },
  "batches": {
+  "actions-pilot": [
+   "glossary.unarmed_strike/damage_option",
+   "glossary.unarmed_strike/definition",
+   "glossary.unarmed_strike/effect_choice"
+  ],
   "character-origins-feats": [
    "character_origins.halfling/luck"
   ],
@@ -14,12 +19,21 @@
    "play.d20_tests/heroic_inspiration",
    "play.d20_tests/rerolls"
   ],
+  "class-option-catalogues": [
+   "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths"
+  ],
   "classes": [
    "classes.barbarian.path_of_the_berserker.retaliation/retaliation"
   ]
  },
  "candidate_id": "15d-C23-retaliation-and-rerolls",
  "component_applicability": [],
+ "determinations": {
+  "heroic_inspiration_cost": "The cost is represented as proposed: resource_expenditure with the new ExpendableResource member heroic_inspiration (readings_to_check.heroic_inspiration_cost_reuses_resource_expenditure)",
+  "luck_on_either_die": "Luck can reroll a 1 on either die before the kept result is determined. Runtime behaviour only, within the one-die limit; die_reroll is unchanged (readings_to_check.one_die_under_advantage_or_disadvantage)",
+  "retaliation_damage_source": "Damage from an attributable creature includes its effects and damage against Temp HP. Runtime behaviour only; damage_triggered_attack is unchanged (readings_to_check.retaliation_damage_from_a_creature_is_open, retaliation_damage_absorbed_by_temporary_hit_points)",
+  "who": "Codex SRD/engineering determinations, relayed 14 Dec 2026. NOT Owner decisions. Earlier versions of this packet (commit d84302a4) wrongly labelled them 'Owner instruction'"
+ },
  "dry_run_base": false,
  "facts": [
   {
@@ -133,6 +147,88 @@
     "line": 413,
     "quote": "When you have Advantage or Disadvantage and something in the game lets you reroll or replace the d20, you can reroll or replace only one die, not both. You choose which one."
    }
+  },
+  {
+   "component_key": "definition",
+   "fact": {
+    "family": "attack_reach",
+    "range_class": "melee",
+    "reach_feet": 5
+   },
+   "record_key": "glossary.unarmed_strike",
+   "source": {
+    "clause": "a melee attack that involves you using your body to damage, grapple, or shove a target within 5 feet of you",
+    "file": "rules-glossary.md",
+    "line": 1493,
+    "quote": "Instead of using a weapon to make a melee attack, you can use a punch, kick, headbutt, or similar forceful blow. In game terms, this is an Unarmed Strike—a melee attack that involves you using your body to damage, grapple, or shove a target within 5 feet of you."
+   }
+  },
+  {
+   "component_key": "effect_choice",
+   "fact": {
+    "family": "effect_option_choice",
+    "options": [
+     "damage_option",
+     "grapple_option",
+     "shove_option"
+    ]
+   },
+   "record_key": "glossary.unarmed_strike",
+   "source": {
+    "clause": "Whenever you use your Unarmed Strike, choose one of the following options for its effect.",
+    "file": "rules-glossary.md",
+    "line": 1495,
+    "quote": "Whenever you use your Unarmed Strike, choose one of the following options for its effect."
+   }
+  },
+  {
+   "component_key": "damage_option",
+   "fact": {
+    "adds_proficiency_bonus": true,
+    "attack_ability": "strength",
+    "damage_ability": "strength",
+    "damage_base": 1,
+    "damage_type": "bludgeoning",
+    "family": "formula_attack"
+   },
+   "more_sources": [
+    {
+     "clause": "Your bonus to the roll equals your Strength modifier plus your Proficiency Bonus.",
+     "file": "rules-glossary.md",
+     "line": 1497,
+     "quote": "_Damage._ You make an attack roll against the target. Your bonus to the roll equals your Strength modifier plus your Proficiency Bonus. On a hit, the target takes Bludgeoning damage equal to 1 plus your Strength modifier."
+    },
+    {
+     "clause": "On a hit, the target takes Bludgeoning damage equal to 1 plus your Strength modifier.",
+     "file": "rules-glossary.md",
+     "line": 1497,
+     "quote": "_Damage._ You make an attack roll against the target. Your bonus to the roll equals your Strength modifier plus your Proficiency Bonus. On a hit, the target takes Bludgeoning damage equal to 1 plus your Strength modifier."
+    }
+   ],
+   "record_key": "glossary.unarmed_strike",
+   "source": {
+    "clause": "You make an attack roll against the target.",
+    "file": "rules-glossary.md",
+    "line": 1497,
+    "quote": "_Damage._ You make an attack roll against the target. Your bonus to the roll equals your Strength modifier plus your Proficiency Bonus. On a hit, the target takes Bludgeoning damage equal to 1 plus your Strength modifier."
+   }
+  },
+  {
+   "component_key": "gift_of_the_depths",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": true,
+    "family": "speed_grant",
+    "feet": null,
+    "mode": "swim"
+   },
+   "record_key": "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+   "source": {
+    "clause": "you gain a Swim Speed equal to your Speed",
+    "file": "classes.md",
+    "line": 9040,
+    "quote": "You can breathe underwater, and you gain a Swim Speed equal to your Speed."
+   }
   }
  ],
  "facts_added_to_mixed": [
@@ -158,6 +254,30 @@
    "component_key": "rerolls",
    "from": "prose_bound",
    "record_key": "play.d20_tests",
+   "to": "mixed"
+  },
+  {
+   "component_key": "definition",
+   "from": "prose_bound",
+   "record_key": "glossary.unarmed_strike",
+   "to": "mixed"
+  },
+  {
+   "component_key": "effect_choice",
+   "from": "prose_bound",
+   "record_key": "glossary.unarmed_strike",
+   "to": "mixed"
+  },
+  {
+   "component_key": "damage_option",
+   "from": "prose_bound",
+   "record_key": "glossary.unarmed_strike",
+   "to": "mixed"
+  },
+  {
+   "component_key": "gift_of_the_depths",
+   "from": "prose_bound",
+   "record_key": "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
    "to": "mixed"
   }
  ],
@@ -328,31 +448,28 @@
     415
    ],
    "why": "The Heroic Inspiration example under Interactions with Rerolls stays supporting prose on play.d20_tests/rerolls. It illustrates :413 with Heroic Inspiration and states no rule of its own"
-  }
- ],
- "missing_authority": [
+  },
   {
-   "anchored_proposal_identity": "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",
-   "batch": "actions-pilot",
-   "components": [
-    "damage_option",
-    "definition",
-    "effect_choice"
-   ],
    "file": "rules-glossary.md",
    "lines": [
-    1493,
-    1495,
-    1497
+    1493
    ],
-   "record_key": "glossary.unarmed_strike",
-   "why": "Asked for alongside Retaliation where possible. Every glossary.unarmed_strike span is accepted in batch actions-pilot, and recorded C22's schema anchor for that batch is the identity above. That accepted proposal is not on disk: the two on-disk actions-pilot proposals (.claude/review-notes/issue-5d-actions-pilot-REGEN-3fe24ff6-PROPOSAL.json, -574662e9-) have other identities, and the private release store holds no proposals. A native build excises a batch against its accepted proposal, so these components cannot be typed natively. No fact is stated for them; they stay prose_bound. Retaliation's made_with keeps unarmed_strike because Retaliation prints it"
+   "why": "The Unarmed Strike definition's first sentence ('Instead of using a weapon to make a melee attack, you can use a punch, kick, headbutt, or similar forceful blow.') stays prose on glossary.unarmed_strike/definition: it names the blows and states no rule beyond the second sentence, which is typed (attack_reach)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    9038,
+    9040,
+    9042
+   ],
+   "why": "Gift of the Depths' prerequisite (Level 5+ Warlock), 'You can breathe underwater' and the free Water Breathing cast once per Long Rest stay prose on its one component; only the Swim Speed is typed (speed_grant). Not asked for, and no accepted family states breathing or a free spell cast"
   }
  ],
  "not_in_this_candidate": [
   {
    "what": "every C17 to C22 fact",
-   "why": "carried from recorded C22 unchanged. C23 adds facts to 4 components of the classes, character-origins-feats and checks-actions-rests batches, changing only their facts and, for the 3 prose_bound ones, their handling"
+   "why": "carried from recorded C22 unchanged. C23 adds facts to 8 components of the classes, character-origins-feats, checks-actions-rests, actions-pilot and class-option-catalogues batches, changing only their facts and, for the 7 prose_bound ones, their handling"
   },
   {
    "file": "rules-glossary.md",
@@ -360,7 +477,7 @@
     867
    ],
    "what": "The glossary's Heroic Inspiration reroll ('If you (a player character) have Heroic Inspiration, you can expend it to reroll any die immediately after rolling it, and you must use the new roll.')",
-   "why": "Restates playing-the-game.md:419, which C23 types. Its component is in rules-glossary-completion, anchored at proposal 38dc2df713e64a8da6a7713f19b4ecb4ce58fbd47303de2c68d2b9195b2db34f (schema 16), which is not on disk, so the batch cannot be excised natively (as at C19). Its '(a player character)' agrees with the sidebar's 'you' on a character sheet"
+   "why": "Restates playing-the-game.md:419, which C23 types. Its batch's accepted proposal (rules-glossary-completion, 38dc2df713e64a8da6a7713f19b4ecb4ce58fbd47303de2c68d2b9195b2db34f, schema 16) is now recovered (recovered_authority), so it could be typed; it is not needed. The runtime reroll reader reads play.d20_tests, and a second die_reroll and resource_expenditure for one reroll would give readers two copies of it. The batch is not excised. Its '(a player character)' agrees with the sidebar's 'you' on a character sheet"
   },
   {
    "file": "classes.md",
@@ -464,6 +581,15 @@
    ],
    "what": "The Opportunity Attack's trigger and attack terms ('a creature that you can see leaves your reach ... one melee attack with a weapon or an Unarmed Strike against that creature')",
    "why": "Accepted as action_economy reaction plus action_allowance attack_roll with the trigger in prose (glossary.opportunity_attacks). Its trigger is movement, not damage, so damage_triggered_attack does not fit it; unchanged"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1499,
+    1501
+   ],
+   "what": "The Unarmed Strike's Grapple and Shove options' saving throw, DC ('8 plus your Strength modifier and Proficiency Bonus'), size limit and free-hand terms",
+   "why": "Not asked for (Retaliation's Unarmed Strike damage was). Grapple keeps its accepted condition_effect grappled and Shove stays prose; effect_option_choice names both as options without typing them"
   }
  ],
  "pins": {
@@ -476,30 +602,62 @@
  },
  "readings_to_check": {
   "die_reroll_context_selects_the_die": "die_reroll's context states which die: set, the d20 of a roll of that kind (Luck: d20_test, 'the d20 of a D20 Test'); null, any die of any roll (Heroic Inspiration: 'reroll any die'). A separate die field would repeat this and was dropped. on_face is stated only with a context (a d20 face, 1 to 20)",
+  "gift_of_the_depths_reuses_speed_grant": "'you gain a Swim Speed equal to your Speed' is speed_grant (mode swim, feet null, equal_to_speed true, chosen null), the accepted C22 shape of Climber's identical wording, held for as long as the invocation is (an Eldritch Invocation is a class_feature record, where speed_grant may sit). Relational: it follows the current Speed (C22 equal_to_speed_is_relational)",
   "heroic_inspiration_cost_reuses_resource_expenditure": "'you can expend it' is resource_expenditure {resource: heroic_inspiration, expended: true}, the accepted family for 'expending any resources' (Ready), with one new ExpendableResource member. It sits beside the die_reroll it pays for. Holding it is limited by the accepted heroic_inspiration_limit (at most 1); gaining it by heroic_inspiration_gain (Resourceful) or a GM award (prose)",
   "heroic_inspiration_timing_is_the_family_meaning": "'immediately after rolling it': die_reroll states a reroll of a die just rolled, which Luck's 'When you roll a 1 ... you can reroll the die' also is. No timing field; a later reroll of an earlier die is not admitted by the family",
   "luck_reaches_every_d20_test_including_initiative": "D20 Test is the umbrella for attack rolls, ability checks and saving throws (rules-glossary.md:573), so context d20_test reaches all three; Initiative is a Dexterity check (playing-the-game.md:891), so Luck applies to it. RollContext.D20_TEST is the accepted umbrella member, not three facts",
   "must_use_new_roll_is_final": "Both rerolls print 'you must use the new roll': the reroll replaces the result and is not optional once taken. A Luck reroll that shows 1 again stands; 'the new roll' is the one used, and C23 states nothing more. Only Wish (not typed) prints an optional reroll",
-  "one_die_under_advantage_or_disadvantage": "advantage_die_alteration_limit {at_most_dice: 1, roller_chooses: true} is :413 for every reroll or replacement of the d20 when a roll has Advantage or Disadvantage: one of the two dice, the roller chooses which. It binds every roll, so it sits only on a general rule. Which dice are eligible is each reroll's own fact (Luck: a die showing on_face). Whether Luck may reroll the discarded die of an Advantage roll is not printed; it is settled for runtime by rulings.luck_on_either_die, and the fact is unchanged",
-  "retaliation_damage_absorbed_by_temporary_hit_points": "'If you have Temporary Hit Points and take damage, those points are lost first' (playing-the-game.md:1253): damage wholly absorbed by Temporary Hit Points is still damage taken, so it meets the trigger. C23 states no Hit Point threshold or minimum, and none is printed. Settled for runtime by rulings.retaliation_damage_source",
-  "retaliation_damage_from_a_creature_is_open": "Whether damage from a creature's spell, area, hazard it created or ongoing effect is 'damage from a creature' is not printed. C23 states the source is a creature within 5 feet and nothing about the means. Settled for runtime by rulings.retaliation_damage_source (effects of an attributable creature count); the fact is unchanged. The runtime must know the damaging creature and its distance, or refuse, as it already does for an unstated distance",
-  "retaliation_prints_no_sight_requirement": "Retaliation's trigger names distance and source only. The Opportunity Attack prints 'a creature that you can see' (rules-glossary.md:1121); Retaliation prints no such condition, so no sight or awareness field is stated. This is the textual ground of the Owner's ruling (rulings.retaliation_when_hidden), which is runtime behaviour and is not written into any fact",
+  "one_die_under_advantage_or_disadvantage": "advantage_die_alteration_limit {at_most_dice: 1, roller_chooses: true} is :413 for every reroll or replacement of the d20 when a roll has Advantage or Disadvantage: one of the two dice, the roller chooses which. It binds every roll, so it sits only on a general rule. Which dice are eligible is each reroll's own fact (Luck: a die showing on_face). Whether Luck may reroll the discarded die of an Advantage roll is not printed; it is determined for runtime by determinations.luck_on_either_die (Codex, not the Owner), and the fact is unchanged",
+  "retaliation_damage_absorbed_by_temporary_hit_points": "'If you have Temporary Hit Points and take damage, those points are lost first' (playing-the-game.md:1253): damage wholly absorbed by Temporary Hit Points is still damage taken, so it meets the trigger. C23 states no Hit Point threshold or minimum, and none is printed. Determined for runtime by determinations.retaliation_damage_source (Codex, not the Owner)",
+  "retaliation_damage_from_a_creature_is_open": "Whether damage from a creature's spell, area, hazard it created or ongoing effect is 'damage from a creature' is not printed. C23 states the source is a creature within 5 feet and nothing about the means. Determined for runtime by determinations.retaliation_damage_source (Codex, not the Owner) (effects of an attributable creature count); the fact is unchanged. The runtime must know the damaging creature and its distance, or refuse, as it already does for an unstated distance",
+  "retaliation_prints_no_sight_requirement": "Retaliation's trigger names distance and source only. The Opportunity Attack prints 'a creature that you can see' (rules-glossary.md:1121); Retaliation prints no such condition, so no sight or awareness field is stated. This is the textual ground of the Owner decision (rulings.retaliation_when_hidden), which is runtime behaviour and is not written into any fact",
   "retaliation_reuses_the_opportunity_attack_shape": "'you can take a Reaction to make one melee attack' is typed exactly as the accepted Opportunity Attack's identical wording: action_economy {cost: reaction} and action_allowance {activity: attack_roll, count: 1, per: owning_effect}. damage_triggered_attack adds only what Retaliation prints beyond it: the trigger (damage from a creature within 5 feet), melee, and 'a weapon or an Unarmed Strike' as AttackMadeWith (the vocabulary Rage Damage's 'with either a weapon or an Unarmed Strike' minted at C19). 'against that creature' is the family's meaning: the target is the creature that dealt the damage",
   "retaliation_timing_is_the_general_reaction_rule": "'In terms of timing, a Reaction takes place immediately after its trigger unless the Reaction's description says otherwise' (playing-the-game.md:697). Retaliation says nothing otherwise, so no triggered_resolution or timing fact is added; Ready's own triggered_resolution stays Ready's",
-  "retaliation_unarmed_strike_options_not_restated": "An Unarmed Strike used for Retaliation offers its own Damage, Grapple and Shove choice (rules-glossary.md:1493-1499, 'a melee attack that involves you using your body to damage, grapple, or shove'; 'Whenever you use your Unarmed Strike, choose one of the following options'). C23 neither restates nor narrows them, as the accepted Attack action and Opportunity Attack do not. Whether the runtime offers Grapple and Shove through Retaliation follows the Unarmed Strike rule it already applies to those two"
+  "retaliation_unarmed_strike_options_not_restated": "An Unarmed Strike used for Retaliation offers its own Damage, Grapple and Shove choice (rules-glossary.md:1493-1501), now typed where asked: effect_option_choice names the three option components, and the Damage option is formula_attack. C23 neither restates nor narrows them on Retaliation, as the accepted Attack action and Opportunity Attack do not",
+  "unarmed_strike_damage_needs_no_weapon_proficiency": "formula_attack (attack_ability strength, adds_proficiency_bonus true, damage_type bludgeoning, damage_base 1, damage_ability strength) is :1497. The Proficiency Bonus is printed, so it applies without a weapon proficiency. The formula is the whole attack: the general damage roll rule adds no other modifier, and a later rule that changes it (Monk Martial Arts, Tavern Brawler, Unarmed Fighting; not typed) does so by its own words. Rage Damage's unarmed_strike half adds to the damage dealt, as its own fact states",
+  "unarmed_strike_definition_is_melee_within_5_feet": "attack_reach (range_class melee, reach_feet 5) is :1493's 'a melee attack ... a target within 5 feet of you'. The body parts and 'damage, grapple, or shove' are the options' own components; the first sentence stays prose",
+  "unarmed_strike_effect_choice_names_its_option_components": "effect_option_choice.options are the record's accepted sibling components damage_option, grapple_option and shove_option, in printed order, derived from the section's option names. One is chosen per use ('Whenever you use your Unarmed Strike'). ComponentDraft.options is not used: it would fold three accepted components, with their facts and provenance, into one",
+  "unarmed_strike_needs_its_own_families": "No accepted shape states the Unarmed Strike. weapon_range_class is a weapon's printed group, and the Unarmed Strike is 'Instead of using a weapon'; attack_roll's bonus is a stat block's number; damage with flat_amount 1 is read under the accepted damage_roll_rule, which adds no ability modifier to a fixed amount (the Blowgun), so '1 plus your Strength modifier' would lose its modifier. Schema 35 (unrecorded) is amended with attack_reach, effect_option_choice and formula_attack, one per accepted component, each only on a glossary rule"
  },
+ "recovered_authority": [
+  {
+   "anchored_proposal_identity": "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",
+   "batch": "actions-pilot",
+   "rendered_file": ".claude-pr/recover23-scratch/out/actions-pilot-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "be243936b025d7dda8ef60c13e6e8c1f9940dda03963adb31f1ff15139291ff6",
+   "schema": "5d-representation-schema-15",
+   "typed_here": true
+  },
+  {
+   "anchored_proposal_identity": "6d11f46a95c5a03d519be29ccaea43895ede4930d678116c7b0615e9a24236c2",
+   "batch": "class-option-catalogues",
+   "rendered_file": ".claude-pr/recover23-scratch/out/class-option-catalogues-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "b4f6f226b013c9271d59afa4247bc021ba5a591cce88353185a58c0ffcb6884d",
+   "schema": "5d-representation-schema-16",
+   "typed_here": true
+  },
+  {
+   "anchored_proposal_identity": "38dc2df713e64a8da6a7713f19b4ecb4ce58fbd47303de2c68d2b9195b2db34f",
+   "batch": "rules-glossary-completion",
+   "rendered_file": ".claude-pr/recover23-scratch/out/rules-glossary-completion-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "d184f15cfbe9e2d30fdc611f5030527d9e8c31261273842babd5f71a9ce9b2ec",
+   "schema": "5d-representation-schema-16",
+   "typed_here": false
+  }
+ ],
+ "recovered_authority_how": "Each file is verified, not trusted: load_proposal(expected_identity=<recorded C22 schema_anchors identity>) re-derives the content identity of the rendered JSON and refuses on mismatch, and the native build pins its SHA-256. The anchor is read from the tracked, SHA-pinned C22 oracle. No pickle is read: the recovery's chain unpickling only produced the files, and the content identity is the proof. Independent route: rebinding the tracked issue-5d-<batch>-REGEN-3fe24ff6-PROPOSAL.json gives the same bytes (.claude-pr/recover23-scratch/README.md)",
  "rulings": {
   "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: 'SRD 5.2.1 first, then player-favorable interpretation when no meaningful competing benefit.' Ingestion types only what the SRD states",
-  "heroic_inspiration_cost": "Owner instruction, 14 Dec 2026: 'Heroic resource as proposed is fine.' Settles resource_expenditure with the new ExpendableResource member heroic_inspiration (readings_to_check.heroic_inspiration_cost_reuses_resource_expenditure)",
-  "luck_on_either_die": "Owner instruction, 14 Dec 2026: 'Luck can reroll a 1 on either die before determining kept result.' Runtime behaviour only, within the one-die limit; die_reroll is unchanged (readings_to_check.one_die_under_advantage_or_disadvantage)",
-  "retaliation_damage_source": "Owner instruction, 14 Dec 2026: 'Damage from an attributable creature includes effects and damage against Temp HP.' Runtime behaviour only; damage_triggered_attack is unchanged (readings_to_check.retaliation_damage_from_a_creature_is_open, retaliation_damage_absorbed_by_temporary_hit_points)",
-  "retaliation_when_hidden": "Owner Decision A, 14 Dec 2026, as relayed in the governing instruction: 'Owner A Dec 14: offer Retaliation even when hidden, DM judges exceptional continued concealment, protect secrets.' Runtime behaviour only. No fact states sight, awareness or concealment; the trigger prints none (readings_to_check.retaliation_prints_no_sight_requirement)"
+  "retaliation_when_hidden": "Owner decision, 14 Dec 2026, relayed in the governing instructions (paraphrased, not the Owner's own words): offer Retaliation, with the DM judging extraordinary continuing concealment, and preserve ambush and plot secrets. Runtime behaviour only. No fact states sight, awareness or concealment; the trigger prints none (readings_to_check.retaliation_prints_no_sight_requirement)"
  },
  "schema_delta": {
   "new_families": [
    "advantage_die_alteration_limit",
+   "attack_reach",
    "damage_triggered_attack",
-   "die_reroll"
+   "die_reroll",
+   "effect_option_choice",
+   "formula_attack"
   ],
   "new_value_objects": [],
   "new_vocabulary": {},
@@ -511,14 +669,18 @@
   "reused_families": [
    "action_allowance",
    "action_economy",
-   "resource_expenditure"
+   "resource_expenditure",
+   "speed_grant"
   ],
   "reused_vocabulary": [
+   "AbilityScore",
    "ActionCost",
    "AllowanceScope",
    "AttackMadeWith",
+   "DamageType",
    "ExpendableResource",
    "GrantedActivity",
+   "MovementMode",
    "RangeClass",
    "RollContext"
   ],
@@ -534,6 +696,14 @@
     419
    ],
    "why": "C19 deferred these as untyped accepted prose, not as a prose ruling, and no later candidate carried the deferral. C23 types :413's limit and :419's reroll. :415 and :419's first sentence stay prose (left_prose_bound_added)"
+  },
+  {
+   "deferred_by": "C22 not_in_this_candidate ('Gift of the Depths (Eldritch Invocation, Swim Speed equal to your Speed)': its class-option-catalogues proposal was not available)",
+   "file": "classes.md",
+   "lines": [
+    9040
+   ],
+   "why": "The class-option-catalogues accepted proposal is now recovered and matches recorded C22's anchor by content identity (recovered_authority). C23 types the Swim Speed with C22's accepted speed_grant shape, as Climber and Roving. candidate-c22 is unchanged"
   }
  ]
 }

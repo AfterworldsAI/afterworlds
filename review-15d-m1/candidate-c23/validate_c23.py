@@ -51,19 +51,48 @@ LUCK = "character_origins.halfling/luck"
 HI = "play.d20_tests/heroic_inspiration"
 RR = "play.d20_tests/rerolls"
 GLOSSARY_HI = "glossary.heroic_inspiration/heroic_inspiration"
-OWNER_A = (
-    "Owner A Dec 14: offer Retaliation even when hidden, DM judges exceptional "
-    "continued concealment, protect secrets."
+#: The Owner decision's terms (relayed; paraphrased, never quoted as the
+#: Owner's words).
+OWNER_TERMS = (
+    "Owner decision",
+    "paraphrased, not the Owner's own words",
+    "offer Retaliation",
+    "extraordinary continuing concealment",
+    "ambush and plot secrets",
 )
-#: The Owner's 14 Dec instruction, word for word, per ruling key.
-OWNER_DEC14 = {
-    "retaliation_damage_source": "Damage from an attributable creature includes "
-    "effects and damage against Temp HP.",
-    "luck_on_either_die": "Luck can reroll a 1 on either die before determining "
-    "kept result.",
-    "heroic_inspiration_cost": "Heroic resource as proposed is fine.",
+#: Codex SRD/engineering determinations: never attributed to the Owner.
+DETERMINATIONS = {
+    "retaliation_damage_source",
+    "luck_on_either_die",
+    "heroic_inspiration_cost",
 }
 UNARMED = "glossary.unarmed_strike"
+U_DEF = f"{UNARMED}/definition"
+U_CHOICE = f"{UNARMED}/effect_choice"
+U_DAMAGE = f"{UNARMED}/damage_option"
+GIFT = (
+    "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths"
+)
+#: Recovered accepted proposals: batch -> (rendered file, rendered SHA-256).
+#: Their content identity against the recorded anchor needs project code; the
+#: native builder proves it (``load_proposal(expected_identity=...)``).
+RECOVERED = {
+    "actions-pilot": (
+        ".claude-pr/recover23-scratch/out/actions-pilot-RECOVERED-8781d4e0-a3b-"
+        "PROPOSAL.json",
+        "be243936b025d7dda8ef60c13e6e8c1f9940dda03963adb31f1ff15139291ff6",  # pragma: allowlist secret  # noqa: E501
+    ),
+    "class-option-catalogues": (
+        ".claude-pr/recover23-scratch/out/class-option-catalogues-RECOVERED-"
+        "8781d4e0-a3b-PROPOSAL.json",
+        "b4f6f226b013c9271d59afa4247bc021ba5a591cce88353185a58c0ffcb6884d",  # pragma: allowlist secret  # noqa: E501
+    ),
+    "rules-glossary-completion": (
+        ".claude-pr/recover23-scratch/out/rules-glossary-completion-RECOVERED-"
+        "8781d4e0-a3b-PROPOSAL.json",
+        "d184f15cfbe9e2d30fdc611f5030527d9e8c31261273842babd5f71a9ce9b2ec",  # pragma: allowlist secret  # noqa: E501
+    ),
+}
 #: Lines that reroll or replace a roll, a die or a result. Headings are not
 #: rules and are skipped (the sweep reads ``#`` lines out).
 SWEEP = re.compile(
@@ -85,6 +114,11 @@ READINGS = {
     "heroic_inspiration_cost_reuses_resource_expenditure",
     "heroic_inspiration_timing_is_the_family_meaning",
     "one_die_under_advantage_or_disadvantage",
+    "unarmed_strike_needs_its_own_families",
+    "unarmed_strike_definition_is_melee_within_5_feet",
+    "unarmed_strike_effect_choice_names_its_option_components",
+    "unarmed_strike_damage_needs_no_weapon_proficiency",
+    "gift_of_the_depths_reuses_speed_grant",
 }
 
 
@@ -117,7 +151,7 @@ def expected_facts() -> dict[str, list[dict[str, Any]]]:
     )
     heading = lines_of("classes.md")[n - 3]
     assert heading == "#### Level 10: Retaliation", heading
-    ret = [
+    ret: list[dict[str, Any]] = [
         {"family": "action_economy", "cost": "reaction"},
         {
             "family": "action_allowance",
@@ -151,7 +185,7 @@ def expected_facts() -> dict[str, list[dict[str, Any]]]:
         r"If you have Heroic Inspiration, you can expend it to reroll any die "
         r"immediately after rolling it, and you must use the new roll\.$",
     )
-    hi = [
+    hi: list[dict[str, Any]] = [
         {
             "family": "die_reroll",
             "context": None,
@@ -177,7 +211,73 @@ def expected_facts() -> dict[str, list[dict[str, Any]]]:
             "roller_chooses": True,
         }
     ]
-    return {RET: ret, LUCK: luck, HI: hi, RR: rr}
+    _, m = find(
+        "rules-glossary.md",
+        r"this is an Unarmed Strike—a (\w+) attack that involves you using your "
+        r"body to damage, grapple, or shove a target within (\d+) feet of you\.$",
+    )
+    u_def = [
+        {
+            "family": "attack_reach",
+            "range_class": m.group(1),
+            "reach_feet": int(m.group(2)),
+        }
+    ]
+    n, _ = find(
+        "rules-glossary.md",
+        r"^Whenever you use your Unarmed Strike, choose one of the following "
+        r"options for its effect\.$",
+    )
+    gl = lines_of("rules-glossary.md")
+    # The option paragraphs follow the choice, up to the next heading.
+    options = []
+    for line in gl[n:]:
+        if line.startswith("#"):
+            break
+        if hit := re.match(r"^_(\w+)\._ ", line):
+            options.append(hit.group(1).lower() + "_option")
+    u_choice = [{"family": "effect_option_choice", "options": options}]
+    _, m = find(
+        "rules-glossary.md",
+        r"^_Damage\._ You make an attack roll against the target\. Your bonus to the "
+        r"roll equals your (\w+) modifier plus your Proficiency Bonus\. On a hit, the "
+        r"target takes (\w+) damage equal to (\d+) plus your (\w+) modifier\.$",
+    )
+    u_damage = [
+        {
+            "family": "formula_attack",
+            "attack_ability": m.group(1).lower(),
+            "adds_proficiency_bonus": True,
+            "damage_type": m.group(2).lower(),
+            "damage_base": int(m.group(3)),
+            "damage_ability": m.group(4).lower(),
+        }
+    ]
+    n, m = find(
+        "classes.md",
+        r"^You can breathe underwater, and you gain a (\w+) Speed equal to your "
+        r"Speed\.$",
+    )
+    assert lines_of("classes.md")[n - 5] == "#### Gift of the Depths"
+    gift = [
+        {
+            "family": "speed_grant",
+            "mode": m.group(1).lower(),
+            "feet": None,
+            "equal_to_speed": True,
+            "chosen": None,
+        }
+    ]
+    return {
+        RET: ret,
+        LUCK: luck,
+        HI: hi,
+        RR: rr,
+        U_DEF: u_def,
+        U_CHOICE: u_choice,
+        U_DAMAGE: u_damage,
+        GIFT: gift,
+    }
 
 
 def load() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
@@ -244,7 +344,7 @@ def checks(
         ),
     )
     # The typed facts.
-    ok("exactly_the_four_components", set(typed) == set(want))
+    ok("exactly_the_eight_components", set(typed) == set(want))
     ok(
         "each_component_holds_exactly_its_reread_facts",
         all(
@@ -255,7 +355,12 @@ def checks(
     )
     srd = {
         name: lines_of(name)
-        for name in ("classes.md", "character-origins.md", "playing-the-game.md")
+        for name in (
+            "classes.md",
+            "character-origins.md",
+            "playing-the-game.md",
+            "rules-glossary.md",
+        )
     }
     ok(
         "every_source_quote_is_its_line_and_holds_its_clause",
@@ -282,13 +387,17 @@ def checks(
             (LUCK, "character-origins.md", 291),
             (HI, "playing-the-game.md", 419),
             (RR, "playing-the-game.md", 413),
+            (U_DEF, "rules-glossary.md", 1493),
+            (U_CHOICE, "rules-glossary.md", 1495),
+            (U_DAMAGE, "rules-glossary.md", 1497),
+            (GIFT, "classes.md", 9040),
         },
     )
     # Batches, from the recorded acceptance records of each target's bound spans.
     bound: dict[str, set[str]] = {}
     for b in rep["prose_bindings"]:
         k = f"{b['record_key']}/{b['component_key']}"
-        if k in want or k == GLOSSARY_HI:
+        if k in want or k in (GLOSSARY_HI, GIFT):
             bound.setdefault(k, set()).add(batch_of_span[b["span_id"]])
     ok(
         "batches_are_the_recorded_batches_of_the_bound_spans",
@@ -314,7 +423,7 @@ def checks(
         ),
     )
     ok(
-        "handling_moves_are_the_three_prose_bound_targets",
+        "handling_moves_are_the_seven_prose_bound_targets",
         sorted(
             (h["record_key"] + "/" + h["component_key"], h["from"], h["to"])
             for h in c["handling_moves"]
@@ -324,7 +433,7 @@ def checks(
             for k in want
             if comps[k]["handling"] == "prose_bound" and comps[k]["facts"] == []
         )
-        and len(c["handling_moves"]) == 3,
+        and len(c["handling_moves"]) == 7,
     )
     ok(
         "retaliation_keeps_its_progression_entry_and_stays_mixed",
@@ -338,7 +447,9 @@ def checks(
         "record_kinds_for_placement",
         kinds["classes.barbarian.path_of_the_berserker.retaliation"] == "class_feature"
         and kinds["character_origins.halfling"] == "species"
-        and kinds["play.d20_tests"] == "general_rule",
+        and kinds["play.d20_tests"] == "general_rule"
+        and kinds[UNARMED] == "glossary_rule"
+        and kinds[GIFT.split("/")[0]] == "class_feature",
     )
     ok(
         "no_c23_family_or_member_in_the_base",
@@ -384,10 +495,17 @@ def checks(
     )
     # Schema delta.
     ok(
-        "schema_delta_is_35_with_three_families_and_one_member",
+        "schema_delta_is_35_with_six_families_and_one_member",
         c["schema_delta"]["to"] == "5d-representation-schema-35"
         and sorted(c["schema_delta"]["new_families"])
-        == ["advantage_die_alteration_limit", "damage_triggered_attack", "die_reroll"]
+        == [
+            "advantage_die_alteration_limit",
+            "attack_reach",
+            "damage_triggered_attack",
+            "die_reroll",
+            "effect_option_choice",
+            "formula_attack",
+        ]
         and c["schema_delta"]["new_vocabulary_members"]
         == {"ExpendableResource": ["heroic_inspiration"]}
         and c["schema_delta"]["new_vocabulary"] == {}
@@ -421,14 +539,18 @@ def checks(
             if re.search(r"see|sight|hidden|conceal|aware", k)
         ],
     )
-    # Glossary twin: untyped, in its unavailable batch.
+    # Glossary twin: untyped (not needed), its batch recovered but not excised.
     ok(
         "glossary_twin_untyped_in_rules_glossary_completion",
         comps[GLOSSARY_HI]["handling"] == "prose_bound"
         and comps[GLOSSARY_HI]["facts"] == []
         and bound[GLOSSARY_HI] == {"rules-glossary-completion"}
+        and "rules-glossary-completion" not in c["batches"]
         and any(
-            e.get("file") == "rules-glossary.md" and e.get("lines") == [867]
+            e.get("file") == "rules-glossary.md"
+            and e.get("lines") == [867]
+            and "now recovered" in e["why"]
+            and "not needed" in e["why"]
             for e in c["not_in_this_candidate"]
         )
         and "If you (a player character) have Heroic Inspiration, you can expend it to "
@@ -437,10 +559,15 @@ def checks(
     # Prose kept and superseded deferrals.
     added = c["left_prose_bound"][len(c22["left_prose_bound"]) :]
     ok(
-        "left_prose_is_c22s_plus_exactly_two",
+        "left_prose_is_c22s_plus_exactly_four",
         c["left_prose_bound"][: len(c22["left_prose_bound"])] == c22["left_prose_bound"]
         and [(e["file"], e["lines"]) for e in added]
-        == [("playing-the-game.md", [419]), ("playing-the-game.md", [415])],
+        == [
+            ("playing-the-game.md", [419]),
+            ("playing-the-game.md", [415]),
+            ("rules-glossary.md", [1493]),
+            ("classes.md", [9038, 9040, 9042]),
+        ],
     )
     typed_lines = {(f["source"]["file"], f["source"]["line"]) for f in c["facts"]}
     inherited = {
@@ -453,11 +580,17 @@ def checks(
         if e.get("file") == "playing-the-game.md"
         and {413, 419} <= set(e.get("lines", []))
     ]
+    c22_gift = [
+        e
+        for e in c22["not_in_this_candidate"]
+        if "Gift of the Depths" in e.get("what", "") and e.get("lines") == [9040]
+    ]
     ok(
-        "c19_deferral_is_superseded_by_name",
+        "c19_and_c22_deferrals_are_superseded_by_name",
         len(c19_deferral) == 1
+        and len(c22_gift) == 1
         and [(e.get("file"), e.get("lines")) for e in c.get("supersedes_deferrals", [])]
-        == [("playing-the-game.md", [413, 419])],
+        == [("playing-the-game.md", [413, 419]), ("classes.md", [9040])],
     )
     # Sweep: every reroll or replacement line is typed or named.
     named = {
@@ -480,51 +613,57 @@ def checks(
     # Readings and rulings.
     ok("readings_name_every_open_question", set(c["readings_to_check"]) >= READINGS)
     ok(
-        "owner_ruling_a_is_quoted_as_relayed_and_in_no_fact",
-        OWNER_A in c["rulings"].get("retaliation_when_hidden", "")
+        "owner_decision_is_relayed_unquoted_and_in_no_fact",
+        all(t in c["rulings"].get("retaliation_when_hidden", "") for t in OWNER_TERMS)
+        and "Owner A Dec 14" not in json.dumps(c)
         and "default_for_15d" in c["rulings"]
         and not [f for f in c["facts"] if "hidden" in json.dumps(f["fact"])],
     )
     ok(
-        "owner_dec14_instructions_are_quoted_word_for_word",
-        all(q in c["rulings"].get(k, "") for k, q in OWNER_DEC14.items()),
+        "codex_determinations_are_never_attributed_to_the_owner",
+        set(c.get("determinations", {})) == DETERMINATIONS | {"who"}
+        and "NOT Owner decisions" in c["determinations"]["who"]
+        and not set(c["rulings"]) & DETERMINATIONS
+        and "Owner instruction" not in json.dumps(c["rulings"])
+        and "Owner instruction" not in json.dumps(c["readings_to_check"])
+        and "Owner"
+        not in json.dumps({k: v for k, v in c["determinations"].items() if k != "who"}),
     )
-    # The Unarmed Strike: every span in one batch whose anchored proposal is not
-    # on disk, so nothing of it is typed and the missing authority is named.
+    # The Unarmed Strike: every span in actions-pilot, now recovered; the three
+    # asked-for components typed, Grapple as accepted, Shove prose.
     us_spans = {
         b["span_id"] for b in rep["prose_bindings"] if b["record_key"] == UNARMED
     }
     us_batches = {batch_of_span[s] for s in us_spans}
-    # Whether an on-disk proposal has the anchored identity needs project code;
-    # the native builder proves it (``unarmed_strike_authority``).
-    anchor = {a["batch_id"]: a for a in oracle["acceptance"]["schema_anchors"]}
-    glossary = lines_of("rules-glossary.md")
-    named_missing = [
-        m for m in c.get("missing_authority", []) if m["record_key"] == UNARMED
-    ]
-    missing = named_missing[0] if len(named_missing) == 1 else {"lines": [1, 1, 1]}
-    ok(
-        "unarmed_strike_missing_authority_is_named_and_nothing_typed",
-        len(named_missing) == 1
-        and us_batches == {"actions-pilot"}
-        and missing.get("batch") == "actions-pilot"
-        and missing.get("anchored_proposal_identity")
-        == anchor["actions-pilot"]["proposal_identity"]
-        and set(missing.get("components", []))
-        == {"definition", "effect_choice", "damage_option"}
-        and all(
-            comps[f"{UNARMED}/{k}"]["handling"] == "prose_bound"
-            for k in missing.get("components", [])
-        )
-        and not [f for f in c["facts"] if f["record_key"] == UNARMED]
-        and glossary[missing["lines"][0] - 1].startswith("Instead of using a weapon")
-        and glossary[missing["lines"][1] - 1].startswith(
-            "Whenever you use your Unarmed"
-        )
-        and glossary[missing["lines"][2] - 1].startswith("_Damage._"),
-    )
-    # The accepted proposals a native preview must excise against are on disk.
     anchors = {a["batch_id"]: a for a in oracle["acceptance"]["schema_anchors"]}
+    us_typed = {f["component_key"] for f in c["facts"] if f["record_key"] == UNARMED}
+    ok(
+        "unarmed_strike_is_typed_from_its_recovered_batch",
+        us_batches == {"actions-pilot"}
+        and us_typed == {"definition", "effect_choice", "damage_option"}
+        and comps[f"{UNARMED}/grapple_option"]["facts"]
+        == [
+            {"condition": "grappled", "effect": "applies", "family": "condition_effect"}
+        ]
+        and comps[f"{UNARMED}/shove_option"]["handling"] == "prose_bound"
+        and set(want[U_CHOICE][0]["options"])
+        <= {k.split("/")[1] for k in comps if k.startswith(UNARMED + "/")}
+        and "missing_authority" not in c,
+    )
+    climber = [
+        f
+        for f in comps["classes.rogue.thief.second_story_work/climber"]["facts"]
+        if f["family"] == "speed_grant"
+    ]
+    ok(
+        "gift_of_the_depths_is_climbers_accepted_shape",
+        len(climber) == 1
+        and {**climber[0], "mode": "swim"} == want[GIFT][0]
+        and bound[GIFT] == {"class-option-catalogues"},
+    )
+    # Every accepted proposal a native preview excises against is on disk: the
+    # three native renders, and the two recovered batches C23 types.
+    recovered = {e["batch"]: e for e in c.get("recovered_authority", [])}
     present = True
     for batch, (rendered, report) in PROPOSALS.items():
         r = json.loads((REPO / report).read_text(encoding="utf-8"))["batches"][batch]
@@ -533,9 +672,23 @@ def checks(
             and sha(REPO / rendered) == r["rendered_proposal_sha256"]
             and r["proposal_identity"] == anchors[batch]["proposal_identity"]
         )
+    for batch, (rendered, digest) in RECOVERED.items():
+        e = recovered.get(batch, {})
+        present &= (
+            (REPO / rendered).exists()
+            and sha(REPO / rendered) == digest == e.get("rendered_sha256")
+            and e.get("rendered_file") == rendered
+            and e.get("anchored_proposal_identity")
+            == anchors[batch]["proposal_identity"]
+            and e.get("schema") == anchors[batch]["schema_version"]
+            and e.get("typed_here") == (batch in c["batches"])
+        )
     ok(
-        "accepted_proposals_of_the_three_batches_are_on_disk",
-        present and set(c["batches"]) == set(PROPOSALS),
+        "accepted_proposals_of_the_five_batches_are_on_disk_and_anchored",
+        present
+        and set(recovered) == set(RECOVERED)
+        and set(c["batches"])
+        == set(PROPOSALS) | {"actions-pilot", "class-option-catalogues"},
     )
     return out
 
@@ -548,7 +701,8 @@ def mutations() -> dict[str, Callable[[dict[str, Any]], None]]:
             if f"{f['record_key']}/{f['component_key']}" == key
             and f["fact"]["family"] == family
         ]
-        return f
+        out: dict[str, Any] = f
+        return out
 
     def drop(key: str, family: str) -> Callable[[dict[str, Any]], None]:
         def go(c: dict[str, Any]) -> None:
@@ -587,7 +741,12 @@ def mutations() -> dict[str, Callable[[dict[str, Any]], None]]:
     def owner_edited(c: dict[str, Any]) -> None:
         c["rulings"]["retaliation_when_hidden"] = c["rulings"][
             "retaliation_when_hidden"
-        ].replace("even when hidden", "unless hidden")
+        ].replace("extraordinary continuing concealment", "any concealment")
+
+    def owner_quoted(c: dict[str, Any]) -> None:
+        c["rulings"][
+            "retaliation_when_hidden"
+        ] += " 'Owner A Dec 14: offer Retaliation even when hidden.'"
 
     def sight_field(c: dict[str, Any]) -> None:
         fact(c, RET, "damage_triggered_attack")["source_must_be_seen"] = True
@@ -617,18 +776,28 @@ def mutations() -> dict[str, Callable[[dict[str, Any]], None]]:
             e for e in c["not_in_this_candidate"] if e.get("lines") != [7020]
         ]
 
-    def luck_ruling_edited(c: dict[str, Any]) -> None:
-        c["rulings"]["luck_on_either_die"] = c["rulings"]["luck_on_either_die"].replace(
-            "either die", "the kept die"
-        )
+    def determination_as_owner(c: dict[str, Any]) -> None:
+        c["rulings"]["luck_on_either_die"] = "Owner instruction, 14 Dec 2026: " + c[
+            "determinations"
+        ].pop("luck_on_either_die")
 
-    def unarmed_typed(c: dict[str, Any]) -> None:
+    def determination_label_dropped(c: dict[str, Any]) -> None:
+        c["determinations"]["who"] = "Owner decisions, relayed 14 Dec 2026"
+
+    def shove_typed(c: dict[str, Any]) -> None:
         extra = copy.deepcopy(c["facts"][0])
-        extra.update(record_key=UNARMED, component_key="damage_option")
+        extra.update(record_key=UNARMED, component_key="shove_option")
         c["facts"].append(extra)
 
-    def unarmed_unnamed(c: dict[str, Any]) -> None:
-        c["missing_authority"] = []
+    def options_reordered(c: dict[str, Any]) -> None:
+        f = fact(c, U_CHOICE, "effect_option_choice")
+        f["options"] = list(reversed(f["options"]))
+
+    def recovered_anchor_edited(c: dict[str, Any]) -> None:
+        c["recovered_authority"][0]["anchored_proposal_identity"] = "0" * 64
+
+    def glossary_twin_batch(c: dict[str, Any]) -> None:
+        c["batches"]["rules-glossary-completion"] = [GLOSSARY_HI]
 
     def drop_reading(c: dict[str, Any]) -> None:
         del c["readings_to_check"]["retaliation_damage_from_a_creature_is_open"]
@@ -670,9 +839,30 @@ def mutations() -> dict[str, Callable[[dict[str, Any]], None]]:
         "batches_swapped": swap_batch,
         "stroke_of_luck_unnamed": drop_deferral,
         "reliable_talent_replacement_unnamed": drop_replacement_deferral,
-        "luck_ruling_edited": luck_ruling_edited,
-        "unarmed_strike_typed_without_authority": unarmed_typed,
-        "unarmed_strike_missing_authority_unnamed": unarmed_unnamed,
+        "owner_decision_quoted_as_the_owner_s_words": owner_quoted,
+        "codex_determination_attributed_to_the_owner": determination_as_owner,
+        "determinations_relabelled_as_owner_decisions": determination_label_dropped,
+        "unarmed_shove_typed_unasked": shove_typed,
+        "unarmed_reach_10": set_(U_DEF, "attack_reach", "reach_feet", 10),
+        "unarmed_options_reordered": options_reordered,
+        "unarmed_shove_option_dropped": set_(
+            U_CHOICE,
+            "effect_option_choice",
+            "options",
+            ["damage_option", "grapple_option"],
+        ),
+        "unarmed_no_proficiency": set_(
+            U_DAMAGE, "formula_attack", "adds_proficiency_bonus", False
+        ),
+        "unarmed_damage_base_0": set_(U_DAMAGE, "formula_attack", "damage_base", 0),
+        "unarmed_dexterity": set_(
+            U_DAMAGE, "formula_attack", "attack_ability", "dexterity"
+        ),
+        "unarmed_piercing": set_(U_DAMAGE, "formula_attack", "damage_type", "piercing"),
+        "gift_climb": set_(GIFT, "speed_grant", "mode", "climb"),
+        "gift_fixed_30": set_(GIFT, "speed_grant", "feet", 30),
+        "recovered_anchor_edited": recovered_anchor_edited,
+        "glossary_twin_batch_added": glossary_twin_batch,
         "open_reading_dropped": drop_reading,
     }
 

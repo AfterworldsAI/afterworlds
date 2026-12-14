@@ -7,7 +7,8 @@ only, so it reads no project code. Run from the checkout's root:
 
     python review-15d-m1/candidate-c23/derive_c23.py
 
-Reads the pinned character-origins.md, classes.md and playing-the-game.md, the
+Reads the pinned character-origins.md, classes.md, playing-the-game.md and
+rules-glossary.md, the
 C22 raw candidate and the **recorded** C22 successor, and writes ``c23.json``:
 
 * ``classes``: on Retaliation, beside its accepted ``progression_entry``, the
@@ -18,7 +19,12 @@ C22 raw candidate and the **recorded** C22 successor, and writes ``c23.json``:
   D20 Test showing 1; must use the new roll);
 * ``checks-actions-rests``: ``die_reroll`` (any die) and ``resource_expenditure``
   (Heroic Inspiration) on the sidebar's reroll sentence, and
-  ``advantage_die_alteration_limit`` on Interactions with Rerolls.
+  ``advantage_die_alteration_limit`` on Interactions with Rerolls;
+* ``actions-pilot`` (recovered accepted proposal): the Unarmed Strike's
+  ``attack_reach`` (definition), ``effect_option_choice`` (effect choice) and
+  ``formula_attack`` (Damage option);
+* ``class-option-catalogues`` (recovered accepted proposal): Gift of the
+  Depths' ``speed_grant`` (a Swim Speed equal to Speed, as C22's Climber).
 
 Each value is parsed from its source line; lines are found by section and
 wording, never by number. The default base is the recorded
@@ -39,6 +45,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 SOURCES = "docs/sources/community/dnd-5e-srd-markdown"
 ORIGINS, CLASSES, PLAY = "character-origins.md", "classes.md", "playing-the-game.md"
+GLOSSARY = "rules-glossary.md"
 ORACLE = (
     "src/afterworlds/ingestion/mechanical/oracles/"
     "srd-5-2-1-corpus-8781d4e0-a3b-c22.json"
@@ -52,7 +59,7 @@ SOURCE_PINS = {
     ORIGINS: "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",  # noqa: E501  # pragma: allowlist secret
     CLASSES: "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",  # noqa: E501  # pragma: allowlist secret
     PLAY: "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",  # noqa: E501  # pragma: allowlist secret
-    "rules-glossary.md": "3fa8904be1e84bfafda24bf673c5e30ad899bd4135809a4c4dfd1d738f0d5ead",  # noqa: E501  # pragma: allowlist secret
+    GLOSSARY: "3fa8904be1e84bfafda24bf673c5e30ad899bd4135809a4c4dfd1d738f0d5ead",  # noqa: E501  # pragma: allowlist secret
 }
 SCHEMA_34 = (
     "5d-representation-schema-34",
@@ -61,26 +68,44 @@ SCHEMA_34 = (
 SCHEMA_35 = "5d-representation-schema-35"
 NEW_FAMILIES = (
     "advantage_die_alteration_limit",
+    "attack_reach",
     "damage_triggered_attack",
     "die_reroll",
+    "effect_option_choice",
+    "formula_attack",
 )
 OB, CL, CAR = "character-origins-feats", "classes", "checks-actions-rests"
+AP, COC = "actions-pilot", "class-option-catalogues"
 RETALIATION = ("classes.barbarian.path_of_the_berserker.retaliation", "retaliation")
 LUCK = ("character_origins.halfling", "luck")
 INSPIRATION = ("play.d20_tests", "heroic_inspiration")
 REROLLS = ("play.d20_tests", "rerolls")
+UNARMED = "glossary.unarmed_strike"
+U_DEFINITION = (UNARMED, "definition")
+U_CHOICE = (UNARMED, "effect_choice")
+U_DAMAGE = (UNARMED, "damage_option")
+GIFT = (
+    "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+    "gift_of_the_depths",
+)
 #: The components C23 types: (record, component, batch, base handling).
 TARGETS = (
     (*RETALIATION, CL, "mixed"),
     (*LUCK, OB, "prose_bound"),
     (*INSPIRATION, CAR, "prose_bound"),
     (*REROLLS, CAR, "prose_bound"),
+    (*U_DEFINITION, AP, "prose_bound"),
+    (*U_CHOICE, AP, "prose_bound"),
+    (*U_DAMAGE, AP, "prose_bound"),
+    (*GIFT, COC, "prose_bound"),
 )
 #: Record kinds the placement rules read.
 KINDS = {
     RETALIATION[0]: "class_feature",
     LUCK[0]: "species",
     INSPIRATION[0]: "general_rule",
+    UNARMED: "glossary_rule",
+    GIFT[0]: "class_feature",
 }
 #: Retaliation's only fact in the base.
 RETALIATION_BASE = [
@@ -292,6 +317,107 @@ def play(pl: list[str]) -> list[dict[str, Any]]:
     return facts
 
 
+def unarmed(gl: list[str], components: set[str]) -> list[dict[str, Any]]:
+    """The Unarmed Strike's definition, effect choice and Damage option
+    (rules-glossary.md, #### Unarmed Strike). The options are the section's
+    italic option names, each the record's ``<name>_option`` component."""
+    where = section(gl, "#### Unarmed Strike")
+    n = one(gl, where, "In game terms, this is an Unarmed Strike")
+    m = re.fullmatch(
+        r"Instead of using a weapon to make a melee attack, you can use a punch, "
+        r"kick, headbutt, or similar forceful blow\. In game terms, this is an "
+        r"Unarmed Strike—(a (melee) attack that involves you using your body "
+        r"to damage, grapple, or shove a target within (\d+) feet of you)\.",
+        gl[n - 1],
+    )
+    assert m, gl[n - 1]
+    facts = [
+        row(
+            U_DEFINITION,
+            {
+                "family": "attack_reach",
+                "range_class": m.group(2),
+                "reach_feet": int(m.group(3)),
+            },
+            src(GLOSSARY, gl, n, m.group(1)),
+        )
+    ]
+    n = one(gl, where, "choose one of the following options")
+    clause = (
+        "Whenever you use your Unarmed Strike, choose one of the following "
+        "options for its effect."
+    )
+    assert gl[n - 1] == clause, gl[n - 1]
+    names = [
+        mm.group(1).lower()
+        for i in where
+        if i > n - 1 and (mm := re.match(r"_([A-Z][a-z]+)\._ ", gl[i]))
+    ]
+    options = [f"{name}_option" for name in names]
+    assert options == ["damage_option", "grapple_option", "shove_option"], options
+    assert set(options) <= components, (options, components)
+    facts.append(
+        row(
+            U_CHOICE,
+            {"family": "effect_option_choice", "options": options},
+            src(GLOSSARY, gl, n, clause),
+        )
+    )
+    n = one(gl, where, "_Damage._")
+    m = re.fullmatch(
+        r"_Damage\._ (You make an attack roll against the target\. Your bonus to "
+        r"the roll equals your (Strength) modifier plus (your Proficiency Bonus)\. "
+        r"On a hit, the target takes (Bludgeoning) damage equal to (\d+) plus your "
+        r"(Strength) modifier\.)",
+        gl[n - 1],
+    )
+    assert m, gl[n - 1]
+    # One source per sentence: each sentence is its own source span.
+    first, *more = [s + "." for s in m.group(1).removesuffix(".").split(". ")]
+    assert len(more) == 2, more
+    damage = row(
+        U_DAMAGE,
+        {
+            "family": "formula_attack",
+            "attack_ability": m.group(2).lower(),
+            "adds_proficiency_bonus": True,
+            "damage_type": m.group(4).lower(),
+            "damage_base": int(m.group(5)),
+            "damage_ability": m.group(6).lower(),
+        },
+        src(GLOSSARY, gl, n, first),
+    )
+    damage["more_sources"] = [src(GLOSSARY, gl, n, s) for s in more]
+    facts.append(damage)
+    return facts
+
+
+def gift(cl: list[str]) -> list[dict[str, Any]]:
+    """Gift of the Depths' Swim Speed, the accepted C22 ``speed_grant`` shape
+    Climber uses (classes.md, #### Gift of the Depths)."""
+    where = section(cl, "#### Gift of the Depths")
+    n = one(cl, where, "Swim Speed")
+    m = re.fullmatch(
+        r"You can breathe underwater, and (you gain a (Swim) Speed equal to your "
+        r"Speed)\.",
+        cl[n - 1],
+    )
+    assert m, cl[n - 1]
+    return [
+        row(
+            GIFT,
+            {
+                "family": "speed_grant",
+                "mode": m.group(2).lower(),
+                "feet": None,
+                "equal_to_speed": True,
+                "chosen": None,
+            },
+            src(CLASSES, cl, n, m.group(1)),
+        )
+    ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", type=Path, default=REPO / ORACLE)
@@ -315,12 +441,23 @@ def main() -> None:
     def read(name: str) -> list[str]:
         return (REPO / SOURCES / name).read_text(encoding="utf-8").splitlines()
 
-    facts = [*retaliation(read(CLASSES)), *luck(read(ORIGINS)), *play(read(PLAY))]
+    unarmed_components = {
+        c["semantic_key"]
+        for c in oracle["representation"]["components"]
+        if c["record_key"] == UNARMED
+    }
+    facts = [
+        *retaliation(read(CLASSES)),
+        *luck(read(ORIGINS)),
+        *play(read(PLAY)),
+        *unarmed(read(GLOSSARY), unarmed_components),
+        *gift(read(CLASSES)),
+    ]
     batch_of = {(r, c): b for r, c, b, _ in TARGETS}
     assert {(f["record_key"], f["component_key"]) for f in facts} == set(batch_of)
     reviewed = json.loads((HERE / "reviewed.json").read_text(encoding="utf-8"))
     base_rel = ORACLE if recorded else str(args.base)
-    candidate = {
+    candidate: dict[str, Any] = {
         "candidate_id": "15d-C23-retaliation-and-rerolls",
         "status": "RAW CANDIDATE: not accepted, recorded or published",
         "dry_run_base": not recorded,
@@ -341,13 +478,17 @@ def main() -> None:
                 "action_allowance",
                 "action_economy",
                 "resource_expenditure",
+                "speed_grant",
             ],
             "reused_vocabulary": [
+                "AbilityScore",
                 "ActionCost",
                 "AllowanceScope",
                 "AttackMadeWith",
+                "DamageType",
                 "ExpendableResource",
                 "GrantedActivity",
+                "MovementMode",
                 "RangeClass",
                 "RollContext",
             ],
@@ -359,7 +500,7 @@ def main() -> None:
         },
         "batches": {
             b: sorted(f"{r}/{c}" for r, c, bb, _ in TARGETS if bb == b)
-            for b in (CAR, OB, CL)
+            for b in (AP, CAR, OB, COC, CL)
         },
         "facts": facts,
         "component_applicability": [],
