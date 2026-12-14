@@ -1,6 +1,6 @@
 # C23 recording (#231): recorded and selected
 
-**Status (2026-12-14).** Codex approved C23 under the Owner's standing delegation; the Owner did not approve it personally. The receipt is `codex-approval-2026-12-14.md`; its machine copy is `codex-approval.json` (`66a81ccf…940f`), with `approver_is_owner` false. C23 is recorded, verified, selected and recertified locally. Not committed, pushed, published or activated.
+**Status (2026-12-14).** Codex approved C23 under the Owner's standing delegation; the Owner did not approve it personally. The receipt is `codex-approval-2026-12-14.md`; its machine copy is `codex-approval.json` (`66a81ccf…940f`), with `approver_is_owner` false. C23 is recorded, verified, selected and recertified, and committed on `crd-15d/m1-contributors` (recording `84ef589f`; inventory `31bb5c8b`). Not pushed, published or activated.
 
 | | |
 |---|---|
@@ -58,16 +58,16 @@ The recorder then reloads each file with its anchored identity.
   - every moved governing set changed only among C23's 8 components;
   - no stale C22 template digest is stored in `src/` or `tests/`.
 
-  All 25 executable operations' governing sets and fingerprints moved, and all 25 are re-pinned under the unpublished `15b-manifest-14`. The adapter stays `15b-d20-18`. The packet, under its head's `capability.py`, did not see this move. It comes from the capability session's changes: every operation now governs the `play.d20_tests` reroll components, and `weapon_attack` governs the Unarmed Strike and Retaliation's Reaction.
+  All 25 executable operations' governing sets and fingerprints moved, and all 25 are re-pinned under the unpublished `15b-manifest-14`. The adapter is `15b-d20-18` for this whole unpublished PR, play changes after it was set included. The packet, under its head's `capability.py`, did not see this move. It comes from the capability session's changes: every operation now governs the `play.d20_tests` reroll components, and `weapon_attack` governs the Unarmed Strike and Retaliation's Reaction.
 
 ## Runtime on C23
 
 - Owner, 14 December 2026:
   - the Sojourner is offered Retaliation, and Sojourn never takes it for them;
   - the GameMaster determines when the source exceptionally stays hidden (`source_remains_hidden`);
-  - successful ambushes and plot information are preserved: the question names no creature, and an offer that is not triggered leaves only a hidden record.
+  - successful ambushes and plot information are preserved: the question is anonymous. It may indicate proximity but hides the source's identity and plot facts, and an offer that is not triggered leaves only a hidden record.
 - Halfling Luck and Heroic Inspiration execute as post-roll rerolls (`rerolls.py`), so the 13 December Luck refusal is superseded.
-- Codex's readings, awaiting Owner review:
+- Codex's engineering readings (no Owner approval needed):
   - Luck rerolls a 1 on either die;
   - a reroll chains only on the same die;
   - temporary Hit Points absorbing damage still trigger Retaliation;
@@ -95,8 +95,7 @@ The relayed sentence is "Under standing Owner delegation Codex, not Owner, appro
 ## Boundary
 
 - Owned by the capability session and not edited here: `capability.py`, its manifest and fingerprints, `GRANT_BASELINE`, and `tests/pipeline/rpg/test_certification*` (with `test_bounded_checks`' manifest version).
-- Peer pins left unchanged:
-  - `test_srd_inventory.py` and the inventory still bind C22;
-  - `test_gift_of_the_depths` and `test_trait_legality` load C22 by path for their in-memory overlays.
+- The inventory and `test_srd_inventory.py` bind C23, written by the M1 contributor migration (`../m1-contributors/inventory/`) and committed at `31bb5c8b`.
+- `test_gift_of_the_depths` runs on C23 with C22 as a pinned historical control.
 - `docs/architecture/issue-15d-srd-playability.md` records C23 in "C23: recorded and selected". It also marks the 13 December Retaliation, Luck and Heroic Inspiration tradeoffs as superseded.
 - The C22 evidence, the C23 candidate and the native packet are unchanged.

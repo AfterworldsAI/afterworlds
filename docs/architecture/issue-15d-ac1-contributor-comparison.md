@@ -483,7 +483,7 @@ omission:
   witness for the 336 creature Initiative profiles (see the playability
   document).
 
-## C22 runtime batch (13 December 2026; local, uncommitted, `crd-15d/m1-contributors`)
+## C22 runtime batch (13 December 2026; `crd-15d/m1-contributors`)
 
 This adds to the M1 contributors batch and supersedes its rows where they
 differ. It runs on the selected C22 release (schema 34), with the runtime at
@@ -616,7 +616,7 @@ otherwise).**
   refuses the damage.
 * Heroic Inspiration and Halfling Luck rerolls are left to the Owner.
 
-### Integration correction (14 December 2026; local, uncommitted)
+### Integration correction (14 December 2026)
 
 **Published Relentless hidden hits.** The three published cases
 (`test_a_hidden_hit_asks_relentless_at_once_and_reveals_nothing_hidden`)
@@ -793,3 +793,50 @@ exemption).**
 * Untouched: the AC-side Reactions (the AC2 peer's).
 * `target_within_5_feet: false` is the GameMaster's statement. Code checks
   it against positions only at an interruption point.
+
+## C23 (14 December 2026)
+
+This supersedes the sections above where they differ. The comparison runs on
+the selected release, now C23. For the binding, the Owner decisions and the
+engineering readings, see "C23 current status" in
+`issue-15d-srd-playability.md`. No catalogue count is restated here.
+
+* *Halfling Luck and Heroic Inspiration* execute as rerolls (`rerolls.py`).
+  Their rows expect `executed`, with the reroll in the roll record, and
+  their evidence is `test_reroll_turn.py`. This supersedes:
+  * the M1 batch's Halfling Luck guard (every D20 Test, Initiative
+    included);
+  * the M1 batch's Heroic Inspiration item under "Still outstanding";
+  * the C22 batch's "left to the Owner".
+* *Brave.* The "Halfling, by Luck" masking under "Findings" no longer
+  applies: where C23 types Luck, saves no longer refuse for it
+  (`saves.py`). Brave refuses only a save to avoid the Frightened condition,
+  and its inapplicable save rolls.
+* *Retaliation.* The catalogue's seam probe carries no offer, so it still
+  refuses by name; its spent, Incapacitated and not-within-5-feet cases
+  roll. In play, a creature's attack or save effect carries the GameMaster's
+  offer and the player chooses (`test_retaliation.py`,
+  `test_retaliation_turn.py`). The Integration correction's "Remaining"
+  hold (an open-Reaction Berserker held before any die, shown or hidden) is
+  superseded, except where the offer cannot be carried:
+  * a creature's Opportunity Attack on the moving character;
+  * a committed move's own effect;
+  * an Unarmed Strike's Grapple or Shove.
+
+  Cutting Words, Storm's Thunder and the Gloves stay guarded.
+* *Orc.* The M1 table's "above 0 Hit Points (holder-wide)" was already
+  narrowed by the C22 batch; C23 leaves that narrowing unchanged.
+* *Initiative.* The M1 limit that no probe witnesses the 336 profiles is
+  superseded by `test_printed_initiative.py`. It drives all 332 printed
+  profiles through `resolve_roll`. The 4 unprinted ones are placed by their
+  creating spells only as stored creatures with a recorded origin; nothing
+  in play casts those spells.
+* *Catalogue text predating C23's recording.* The `retaliation` guard still
+  says its evidence runs on an in-memory variant "until C23 is recorded", and
+  the `heroic_warrior` finding still says no roll reads Heroic Inspiration.
+  Both are for the catalogue's owner to update.
+* *Still outstanding (examples):* Stroke of Luck, Dark One's Blessing
+  (holder-wide), Goliath Stone Giant or unrecorded ancestry, the other M1
+  and C22 guards above, and the proposed M4 silent rows. Heroic Warrior's
+  case stays `silent`: begin_turn gives no Heroic Inspiration, though a held
+  one now rerolls.
