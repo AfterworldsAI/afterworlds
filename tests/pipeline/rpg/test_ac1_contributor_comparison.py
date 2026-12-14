@@ -57,7 +57,7 @@ from afterworlds.models.dnd5e_state import (
     VocabularyChoice,
     ZeroHitPointTreatment,
 )
-from afterworlds.models.enums import RollVisibility
+from afterworlds.models.enums import RollPurpose, RollVisibility
 from afterworlds.models.rpg import RollProposal
 from afterworlds.pipeline.rpg import (
     adapter,
@@ -68,6 +68,7 @@ from afterworlds.pipeline.rpg import (
     defense,
     falls,
     lifecycle,
+    rerolls,
     saves,
 )
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
@@ -77,7 +78,9 @@ from afterworlds.pipeline.rpg.capability import (
     certify,
 )
 from afterworlds.pipeline.rpg.defense import facts_of
+from afterworlds.pipeline.rpg.dice import RollRequest
 from afterworlds.pipeline.rpg.movement import FallRoll
+from afterworlds.pipeline.rpg.steps import SequenceDice
 from afterworlds.services.dnd5e_state.store import StoredCreature
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
@@ -94,6 +97,7 @@ from tests.pipeline.rpg.test_rage import (
     _with_state,
     selected_index,
 )
+from tests.pipeline.rpg.test_rerolls import Scripted
 from tests.pipeline.rpg.test_save_contributor_discovery import _turn
 from tests.pipeline.rpg.test_weapon_attacks import (
     CLUB,
@@ -287,6 +291,8 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
         update["choices"] = (*(state.choices or ()), recorded)
     if "heroic_inspiration" in spec:
         update["heroic_inspiration"] = spec["heroic_inspiration"]
+    if "hidden_reroll" in spec:
+        update["heroic_inspiration_hidden_reroll"] = spec["hidden_reroll"]
     items = tuple(_wielded(k) for k in spec.get("items", ()))
     character = srd_character(state.model_copy(update=update), items=items, index=index)
     if "attuned" in spec:  # equipped items attuned to this character
@@ -589,6 +595,31 @@ def _fall(case: dict[str, Any]) -> dict[str, Any]:
     return {"facts": facts, "changed": facts["damage"]["taken"] != fall.total}
 
 
+def _reroll(case: dict[str, Any]) -> dict[str, Any]:
+    """The character's hidden die (*purpose*, *expression*, ``1d20`` by
+    default) in the shared dice path, its holders bound from the subject
+    (``rerolls.bind``): the backend shows a 1, then a 20. Hidden, a reroll
+    is taken without asking, so the faces kept are what the code did."""
+    character = _character(case["subject"])
+    me = _key(character)
+    dice = SequenceDice(
+        backend=Scripted(1, 20),  # type: ignore[arg-type]
+        sequence_id=uuid4(),
+        actor=me,
+        player_rolls=False,
+    )
+    rerolls.bind(dice, character, {})
+    request = RollRequest(purpose=RollPurpose(case["purpose"]), roller=me, label="ac1")
+    with dice.operation(0, True):
+        result = dice.roll_described(case.get("expression", "1d20"), request)
+    return {
+        "raw": result.raw_rolls,
+        "rerolls": dice.rerolled.get(0, []),
+        "spent": [e.target for e in dice.spent_effects.get(0, [])],
+        "changed": result.raw_rolls != (1,),
+    }
+
+
 def _aura_check(case: dict[str, Any]) -> dict[str, Any]:
     holder = _character(case["holder"])
     in_range = (_ref(holder),) if case["in_range"] else ()
@@ -611,6 +642,7 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "check": _check,
     "initiative": _initiative,
     "fall": _fall,
+    "reroll": _reroll,
 }
 
 
@@ -774,6 +806,17 @@ def test_dropping_an_initiative_contributor_is_reported(
         checks.INITIATIVE_CONTRIBUTORS - {"classes.rogue.thief.thiefs_reflexes"},
     )
     assert _omitted(compare("thiefs_reflexes"), "thiefs_reflexes[0] applicable")
+
+
+def test_emptying_the_reroll_holders_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no holder bound to the dice, the natural 1 stands: the omitted
+    Luck and Heroic Inspiration are reported, never read as correct."""
+    monkeypatch.setattr(rerolls, "holders", lambda *_: {})
+    for where in ("[0]", "[1]", "[2]"):
+        assert _omitted(compare("halfling_luck"), f"halfling_luck{where} applicable")
+    assert _omitted(compare("heroic_inspiration"), "heroic_inspiration[0] applicable")
 
 
 def test_bypassing_the_fall_guard_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:

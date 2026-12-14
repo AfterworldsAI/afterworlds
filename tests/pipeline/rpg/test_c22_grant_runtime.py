@@ -20,6 +20,7 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageType,
     DiceExpression,
     DieSize,
+    ProgressionEntryFact,
 )
 from afterworlds.models.dnd5e_state import (
     ConditionInstance,
@@ -50,7 +51,7 @@ from tests.pipeline.rpg.test_adjudication_service import (
     _make_session,
 )
 from tests.pipeline.rpg.test_creature_attacks import _bite
-from tests.pipeline.rpg.test_rage import selected_index
+from tests.pipeline.rpg.test_rage import _with_facts, selected_index
 from tests.pipeline.rpg.test_weapon_attacks import (
     CLUB,
     _attacker,
@@ -282,15 +283,34 @@ def _bear_turn(
     return dice
 
 
+def _untyped_berserker(level: int) -> TurnCharacter:
+    """A Berserker *level* on the selected release with Retaliation's C23
+    facts removed (its progression entry kept): a missing-fact mutation, so
+    its damage is held by the damage route's own guard (C23 offers it to the
+    player instead: test_retaliation)."""
+    sub = "classes.barbarian.path_of_the_berserker"
+    feature = (f"{sub}.retaliation", "retaliation")
+    base = selected_index()
+    found = base.component(*feature)
+    assert found is not None
+    kept = tuple(
+        f.fact for f in found.facts if isinstance(f.fact, ProgressionEntryFact)
+    )
+    assert 0 < len(kept) < len(found.facts)
+    index = _with_facts({feature: kept}, base)
+    state = legal_character(index, "classes.barbarian", level, subclass=sub)
+    return srd_character(state, index=index)
+
+
 def test_a_reaction_spent_in_the_encounter_reaches_the_damage_guard() -> None:
     """Service -> adapter -> ``prepare`` -> ``preflight``: Retaliation refuses
     the bear's Multiattack before any die while the Berserker's Reaction is
     unspent, and the turn rolls once the encounter records it spent."""
-    berserker = _sheet(
-        "classes.barbarian", 10, sub="classes.barbarian.path_of_the_berserker"
-    )
+    berserker = _untyped_berserker(10)
+    dice = MagicMock()
     with pytest.raises(AdjudicationRefusal, match="retaliation"):
-        _bear_turn(berserker)
+        _bear_turn(berserker, dice=dice)
+    assert dice.roll.call_args_list == []
     assert _bear_turn(berserker, spent=True).roll.call_args_list != []
 
 
@@ -300,15 +320,13 @@ def test_a_hidden_hit_holds_an_eligible_retaliation_before_any_die() -> None:
     whose Reaction is unspent fails before any die, its detail withheld
     (#231 AC6) and Retaliation named only on the backend cause. Spent, the
     hidden Multiattack rolls."""
-    berserker = _sheet(
-        "classes.barbarian", 11, sub="classes.barbarian.path_of_the_berserker"
-    )
+    berserker = _untyped_berserker(11)
     dice = MagicMock()
     with pytest.raises(AdjudicationRefusal) as refused:
         _bear_turn(berserker, hidden=True, dice=dice)
     assert dice.roll.call_args_list == []
     assert "retaliation" in str(refused.value.__cause__)
-    assert "retaliation" not in str(refused.value)
+    assert "retaliation" not in str(refused.value).lower()
     assert _bear_turn(berserker, spent=True, hidden=True).roll.call_args_list != []
 
 

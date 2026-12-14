@@ -876,21 +876,20 @@
     {
      "role": "inapplicable",
      "kind": "save",
-     "expect": "refused_other",
+     "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "halfling"
      },
-     "ability": "wisdom",
-     "masked_by": "character_origins.halfling/luck"
+     "ability": "wisdom"
     }
    ]
   },
   "halfling_luck": {
    "source": "character-origins.md:291",
    "quote": "When you roll a 1 on the d20 of a D20 Test, you can reroll the die",
-   "path": "save, death save, check, attack",
+   "path": "the shared dice path: save, death save, check, Initiative, attack",
    "names": [
     "character_origins.halfling/luck",
     "character_origins.halfling can"
@@ -898,99 +897,123 @@
    "cases": [
     {
      "role": "applicable",
-     "kind": "save",
-     "expect": "refused_naming",
+     "kind": "reroll",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "halfling"
      },
-     "ability": "dexterity"
+     "purpose": "saving_throw",
+     "shows": [
+      "\"ability\": \"luck\"",
+      "\"replaced\": 1",
+      "\"raw\": [20]"
+     ]
     },
     {
      "role": "applicable",
-     "kind": "death_save",
-     "expect": "refused_naming",
+     "kind": "reroll",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "halfling"
-     }
+     },
+     "purpose": "attack",
+     "shows": [
+      "\"ability\": \"luck\"",
+      "\"replaced\": 1",
+      "\"raw\": [20]"
+     ]
+    },
+    {
+     "role": "applicable",
+     "kind": "reroll",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "halfling"
+     },
+     "purpose": "ability_check",
+     "shows": [
+      "\"ability\": \"luck\"",
+      "\"replaced\": 1",
+      "\"raw\": [20]"
+     ]
     },
     {
      "role": "inapplicable",
-     "kind": "save",
+     "kind": "reroll",
      "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "gnome"
      },
-     "ability": "dexterity"
+     "purpose": "saving_throw"
     },
     {
-     "role": "applicable",
-     "kind": "weapon_attack",
-     "expect": "refused_naming",
-     "attacker_subject": {
+     "role": "inapplicable",
+     "kind": "reroll",
+     "expect": "silent",
+     "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "halfling"
      },
-     "target": {
-      "creature": "animals.wolf",
-      "hp": 11
-     }
-    },
-    {
-     "role": "inapplicable",
-     "kind": "weapon_attack",
-     "expect": "silent",
-     "attacker_subject": {
-      "cls": "classes.wizard",
-      "level": 3,
-      "species": "human"
-     },
-     "target": {
-      "creature": "animals.wolf",
-      "hp": 11
-     }
+     "purpose": "damage",
+     "expression": "1d6"
     }
+   ],
+   "evidence": [
+    "tests/pipeline/orchestrator/test_reroll_turn.py"
    ]
   },
   "heroic_inspiration": {
    "source": "rules-glossary.md",
    "quote": null,
-   "path": "save",
+   "path": "the shared dice path: any die the holder rolls",
    "names": [
     "heroic_inspiration"
    ],
    "cases": [
     {
      "role": "applicable",
-     "kind": "save",
-     "expect": "silent",
+     "kind": "reroll",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
-      "heroic_inspiration": true
+      "species": "human",
+      "heroic_inspiration": true,
+      "hidden_reroll": "reroll_natural_1"
      },
-     "ability": "dexterity"
+     "purpose": "saving_throw",
+     "shows": [
+      "\"ability\": \"heroic_inspiration\"",
+      "\"spent\": [\"heroic_inspiration\"]",
+      "\"raw\": [20]"
+     ]
     },
     {
      "role": "inapplicable",
-     "kind": "save",
+     "kind": "reroll",
      "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
+      "species": "human",
       "heroic_inspiration": false
      },
-     "ability": "dexterity"
+     "purpose": "saving_throw"
     }
    ],
-   "finding": "A character holding Heroic Inspiration rolls without being offered its reroll: the stored flag is read by no roll path (#231 priority finding: a sourced reroll versus a result replacement). Not guarded: Human Resourceful sets it on every Long Rest (rest.py), so refusing while it is held would refuse every die of a rested Human. Flagged for the Owner (refuse every roll while held, or execute the reroll through the decision path once typed).",
-   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save/roll decision path"
+   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save/roll decision path",
+   "evidence": [
+    "tests/pipeline/orchestrator/test_reroll_turn.py"
+   ]
   },
   "bardic_inspiration": {
    "source": "classes.md:818",
@@ -3948,7 +3971,11 @@
      "note": "the creature is not within 5 feet"
     }
    ],
-   "guard": "A creature damage roll against the holder, shown or hidden, from within 5 feet or at an unstated distance, refuses before any die while its Reaction is unspent and no condition keeps it from taking Reactions (damage.preflight); a hidden Turn's refusal carries its kind only (#231 AC6). Retaliation states no sight requirement, so a hidden roll does not rule it out. A creature the selection states is not within 5 feet cannot trigger it. A fall is no creature's roll and keeps its own guards (#231 M1 guarded refusal, row open)."
+   "evidence": [
+    "tests/pipeline/rpg/test_retaliation.py",
+    "tests/pipeline/orchestrator/test_retaliation_turn.py"
+   ],
+   "guard": "On a binding that does not type Retaliation's trigger and attack (C22, the cases here), a creature damage roll against the holder, shown or hidden, from within 5 feet or at an unstated distance, refuses before any die while its Reaction is unspent and no condition keeps it from taking Reactions (damage.preflight); a hidden Turn's refusal carries its kind only (#231 AC6). Retaliation states no sight requirement, so a hidden roll does not rule it out. A creature the selection states is not within 5 feet cannot trigger it. A fall is no creature's roll and keeps its own guards. Where the binding types it (C23's damage_triggered_attack, action_economy and action_allowance; #231 Owner choice A), the creature's attack or save effect must state the distance and be followed by the GameMaster's offer (retaliation.check_turn, before any die), and the player chooses after qualifying damage (temporary Hit Points absorbing it count) to strike back or let it go. The offers name every melee weapon in hand and the Unarmed Strike's typed Damage option, with one judgment, visibility and scene, and no preselected mastery; the evidence files execute that on an in-memory variant until C23 is recorded. The Unarmed Strike's Grapple and Shove, a creature's Opportunity Attack on the moving holder and a committed move's own effect stay held (#231 M1 guarded refusal, row open)."
   },
   "storms_thunder": {
    "source": "character-origins.md:273",

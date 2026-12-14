@@ -583,6 +583,13 @@ def prepare(
     keys = [(r.kind, str(r.subject_id)) for r in sel.targets]
     if len(set(keys)) != len(keys):
         raise _refuse(RefusalKind.INVALID_SELECTION, "a target is named twice")
+    near = sel.targets_within_5_feet
+    if near is not None and not {(r.kind, str(r.subject_id)) for r in near} <= set(
+        keys
+    ):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION, "targets_within_5_feet names only targets"
+        )
     _enemy_cohort(sel, fact, source, keys, actor, subjects)
     t = fact.targets
     if t.count is not None and len(keys) > t.count:
@@ -638,6 +645,14 @@ def prepare(
         # after hidden damage (#231 Owner ruling A), naming nothing hidden.
         relentless = target is actor
         most = most_damage(fact.failure_damage, critical=False)
+        from afterworlds.pipeline.rpg import retaliation
+
+        within = (
+            None
+            if near is None
+            else (ref.kind, str(ref.subject_id))
+            in {(r.kind, str(r.subject_id)) for r in near}
+        )
         for term in fact.failure_damage:
             assert term.damage_type is not None
             preflight(
@@ -646,6 +661,9 @@ def prepare(
                 relentless=relentless,
                 most=most,
                 reaction_spent=reaction_gone(coordination, target),
+                within_5_feet=within,
+                # Typed, offered after the damage (#231 Owner choice A).
+                retaliation=relentless and retaliation.typed(target.index),
             )
         # The target's immunity to each condition a failure imposes, read
         # before any die (it can refuse for an unvalidated recorded one).

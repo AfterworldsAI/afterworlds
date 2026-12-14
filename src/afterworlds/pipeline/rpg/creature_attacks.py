@@ -769,6 +769,11 @@ def prepare(
         [*terms, *([conditional.term] if conditional is not None else [])]
     )
     gone = reaction_gone(coordination, target)
+    from afterworlds.pipeline.rpg import retaliation
+
+    # Typed, the Sojourner's Retaliation is offered after the damage (#231
+    # Owner choice A; the Turn's check requires the offer), like Relentless.
+    offered = relentless and retaliation.typed(target.index)
 
     def check(damage_type: DamageType) -> None:
         preflight(
@@ -780,6 +785,7 @@ def prepare(
             most=most,
             reaction_spent=gone,
             within_5_feet=within_5_feet,
+            retaliation=offered,
         )
 
     for term in terms:

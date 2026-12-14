@@ -2542,6 +2542,15 @@ def speed_hold(character: TurnCharacter) -> str | None:
     return None
 
 
+def _chosen(character: TurnCharacter) -> frozenset[str]:
+    """The invocations *character*'s sheet validly records choosing (Gift of
+    the Depths' Swim Speed): never assumed from Warlock levels alone."""
+    from afterworlds.pipeline.rpg.invocations import held_invocations
+
+    assert character.index is not None
+    return held_invocations(character.index, character.stored.state)
+
+
 def speed_authorities(character: TurnCharacter) -> dict[str, str]:
     """The certified digests of every record *character*'s priced Speed rests
     on (#231 M1), keyed ``source:<record>``: each recorded Speed's source, each
@@ -2554,14 +2563,32 @@ def speed_authorities(character: TurnCharacter) -> dict[str, str]:
         SpeedIncreaseFact,
     )
     from afterworlds.pipeline.rpg.capability import (
+        AdjudicationRefusal,
+        RefusalKind,
         certify_template,
         require_grant_baseline,
     )
     from afterworlds.pipeline.rpg.defense import _held_features, _worn_armor
+    from afterworlds.pipeline.rpg.invocations import (
+        _recorded,
+        prerequisite_failures,
+    )
+    from afterworlds.services.dnd5e_state.errors import FailureCode
 
     index = character.index
     assert index is not None
-    held = _held_features(character, index)
+    # A recorded pick whose reviewed prerequisite can't be judged (stripped,
+    # overridden or drifted) fails its guard, which would price the move
+    # without its grant: refused, as an override of the grant is.
+    for _, failure in prerequisite_failures(index, character.stored.state):
+        if failure.code is FailureCode.MISSING_AUTHORITY:
+            raise AdjudicationRefusal(
+                RefusalKind.INCOMPATIBLE_CERTIFICATION, failure.detail
+            )
+    # Every invocation the sheet records choosing, validated or not: a house
+    # rule on one fails its guard, which would price the move without it.
+    picked = {record for _, record in _recorded(character.stored.state)}
+    held = _held_features(character, index) | _chosen(character) | picked
     # A held grant an override removed is folded in nowhere and certified by
     # nothing below; the recorded Speeds' own sources are held by legality.
     require_grant_baseline(index, held, ("speed_increase", "speed_grant"))
@@ -2604,7 +2631,7 @@ def granted_speeds(character: TurnCharacter, profile: MoverProfile) -> MoverProf
     )
     levels = {c.class_record_key: c.level for c in state.classes or ()}
     walk, relational = profile.walk_ft, set()
-    for key in sorted(_held_features(character, index)):
+    for key in sorted(_held_features(character, index) | _chosen(character)):
         record = index.record(key)
         for component in record.components if record is not None else ():
             for ef in component.facts:

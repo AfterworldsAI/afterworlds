@@ -1383,6 +1383,7 @@ def _sequence_dice(barbarian: TurnCharacter, **kw: Any) -> SequenceDice:
         sequence_id=_SEQUENCE,
         actor=("character", str(barbarian.subject_id)),
         player_rolls=False,
+        holders={},  # no reroll holder (CRD Issue 15d)
         **kw,
     )
 

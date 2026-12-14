@@ -145,6 +145,7 @@ def _replayed(
         player_rolls=player_rolls,
         rolls={0: [die.roll]},
         accept=AcceptedDecision(snapshot, answer, 0, 0),
+        holders={},  # no reroll holder (CRD Issue 15d)
     )
     with dice.operation(0, False):
         return fall_operation(fall_from(start.fall), hero, dice, gm_cheating=False)
@@ -218,6 +219,51 @@ def test_replayed_decline_drops_to_0_and_spends_no_use(rolled: list[str]) -> Non
     assert facts["damage"]["relentless_rage"]["result"] == "declined"
     assert "usage_counter" not in [e.target for e in record.sheet_effects]
     assert "Unconscious" in view.player_facing_summary
+
+
+def test_a_heroic_inspiration_holder_may_reroll_the_falls_die(
+    rolled: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CRD Issue 15d: the move's die, accepted as rolled, is described as
+    the operation describes it, so the holder is asked once it shows and
+    the replay reproduces it; the reroll's die is the fall's damage."""
+    from afterworlds.pipeline.rpg import rerolls
+
+    hero = _raging(11)
+    actor = ("character", str(hero.sheet_id))
+    holder = rerolls.Holder(
+        subject=actor, heroic=rerolls.Source(rerolls.HEROIC, False, None, "digest")
+    )
+    monkeypatch.setattr(
+        rerolls, "holder_of", lambda c: holder if c.sheet_id == hero.sheet_id else None
+    )
+    merged = _merged(hero)
+    assert isinstance(merged, AdjudicationPassResult)
+    start = merged.sequence
+    assert start is not None and start.pause.decision is not None
+    snapshot = start.pause.decision[0]
+    assert [o.option_id for o in snapshot.options] == ["heroic_inspiration:0", "keep"]
+    assert rolled == []
+    [die] = start.steps
+    assert die.roll is not None and die.roll.snapshot.adjustment_options
+    dice = SequenceDice(
+        backend=SystemRandomDiceService(),
+        sequence_id=start.sequence_id,
+        actor=actor,
+        player_rolls=False,
+        rolls={0: [die.roll]},
+        accept=AcceptedDecision(snapshot, "heroic_inspiration:0", 0, 0),
+    )
+    assert start.fall is not None
+    rerolls.bind(dice, hero, {})
+    with dice.operation(0, False):
+        record, _ = fall_operation(fall_from(start.fall), hero, dice, gm_cheating=False)
+    assert rolled == ["1d6"]  # the reroll, drawn once
+    claimed = rerolls.claim(record, dice, 0)
+    assert [e.target for e in claimed.sheet_effects][-1:] == ["heroic_inspiration"]
+    [taken] = json.loads(claimed.modifiers_json)["rerolls"]
+    assert taken["ability"] == "heroic_inspiration"
+    dice.unclaimed()
 
 
 def test_a_player_rolled_story_asks_for_the_save_die_next(rolled: list[str]) -> None:

@@ -612,12 +612,20 @@ def test_a_contributing_subclass_feature_refuses_from_its_gain_level() -> None:
     assert luck in refusal.detail
 
 
-def test_a_contributing_species_trait_refuses() -> None:
-    halfling = OriginSelection(record_key="character_origins.halfling")
+def test_a_contributing_species_trait_refuses_until_it_executes() -> None:
+    """With Luck's typed facts removed from the selected release (a
+    missing-fact mutation), the check refuses it by name before any die; on
+    the selected C23 the dice path executes Luck, so the check rolls."""
+    from tests.pipeline.rpg.test_rage import _with_facts
+
+    halfling = _state(species=OriginSelection(record_key="character_origins.halfling"))
+    untyped = _with_facts({("character_origins.halfling", "luck"): ()})
     refusal = _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, srd_character(_state(species=halfling))
+        RefusalKind.UNSUPPORTED_CAPABILITY, srd_character(halfling, index=untyped)
     )
     assert "character_origins.halfling/luck" in refusal.detail
+    _, dice = _resolve(srd_character(halfling), 10)
+    dice.roll.assert_called_once_with("1d20")
 
 
 def _held(record_key: str, *, equipped: bool) -> ItemInstance:

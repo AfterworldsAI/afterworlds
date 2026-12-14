@@ -123,6 +123,9 @@ __all__ = [
 #: ``-13`` (on ``main``), moves and the manifest version moves. A steed's
 #: ``begin_turn`` reads Find Steed's (unridden, Owner Decision 2026-12-05 D2 a),
 #: which joins its governing set too: its ``-13`` fingerprint moves as well.
+#: Selecting C23 (still ``-14``, unpublished): every operation governs the
+#: reroll rules and ``weapon_attack`` the Unarmed Strike and the Reaction, so
+#: every fingerprint is re-pinned.
 MANIFEST_VERSION = "15b-manifest-14"
 ADAPTER_VERSION = "15b-d20-18"
 
@@ -302,6 +305,16 @@ _WEAPON_ATTACK_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("glossary.immunity", "no_effect"),
 )
 _WEAPON_ATTACK_RECORD_PREFIXES = ("equipment.weapons", "equipment.armor")
+#: Berserker Retaliation's attack (#231 M1, C23), a ``weapon_attack``: the
+#: Unarmed Strike it may use (reach, effect options, the Damage option it
+#: executes) and the Reaction it spends, as the Sojourner's Opportunity
+#: Attack does. The feature itself is per-subject (``certify_template``).
+_RETALIATION_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.unarmed_strike", "definition"),
+    ("glossary.unarmed_strike", "effect_choice"),
+    ("glossary.unarmed_strike", "damage_option"),
+    ("glossary.reaction", "reaction"),
+)
 #: The Bloodied predicate (``damage.bloodied``): the universal procedure and
 #: the Hit Point rules it reads, for every operation a Bloodied trait,
 #: hit-effect damage or save can turn on.
@@ -457,8 +470,20 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C22 successor (schema 34), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C21
+#: Issue 15d C23 successor (schema 35), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C22
+#: (projection ``b5bfe933-…``): C23 adds 11 facts on 8 components. Heroic
+#: Inspiration's reroll and cost and the one-die limit under Advantage or
+#: Disadvantage are on ``play.d20_tests``, which every operation now governs
+#: (the reroll follows a holder's die in the shared dice path), and the
+#: Unarmed Strike's reach, effect options and Damage option, which
+#: ``weapon_attack`` now governs with the Reaction a Retaliation spends
+#: (``creature_save_effect`` governs that Reaction too): every fingerprint
+#: moved and is re-pinned in the unpublished manifest
+#: (``review-15d-m1/recording-c23/recert/``). Halfling Luck, Berserker
+#: Retaliation and Gift of the Depths' Swim Speed are per-subject, certified
+#: per read, a removed one refused by its contributor hold or, for the Swim
+#: Speed, by :data:`GRANT_BASELINE`. C22 was itself recertified from C21
 #: (projection ``cb7617d4-…``): C22 adds 55 sheet grants (Speed, Resistance
 #: and Armor Class, with typed authority) on 23 components of nineteen
 #: species, feat and class feature records, all per-subject (certified by
@@ -548,7 +573,7 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("b5bfe933-af4c-502d-aa38-b0f195b356df"),
+    UUID("4e35ede4-abc9-50bb-8e96-cb8a4942b8b1"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -564,6 +589,13 @@ _CHECK_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.d20_tests", "advantage_disadvantage"),
     ("play.d20_tests", "roll_two_d20s"),
     ("play.d20_tests", "no_stacking"),
+    # Post-roll rerolls (#231 M1, C23): Heroic Inspiration's reroll and cost,
+    # and the one-die limit under Advantage or Disadvantage that every reroll
+    # obeys. They follow a holder's die in the shared dice path (rerolls.py),
+    # whatever the operation, so every operation governs them. Halfling Luck
+    # is per-subject (certified per read; its contributor holds back it up).
+    ("play.d20_tests", "heroic_inspiration"),
+    ("play.d20_tests", "rerolls"),
     ("play.six_abilities", "ability_modifiers"),
     ("play.six_abilities", "round_down"),
     ("play.proficiency.proficiency_bonus", "proficiency_bonus_bands"),
@@ -592,8 +624,13 @@ MANIFEST: dict[Operation, Capability] = {
             "Advantage/Disadvantage and automatic outcomes from recorded "
             "conditions"
         ),
-        effects="success or failure against the typed DC; no state mutation",
-        fingerprint="1bd59d78e2d1242114dc51bf2d0b87298647804aa0694c1299a4c0ff07f13363",  # noqa: E501  # pragma: allowlist secret
+        effects=(
+            "success or failure against the typed DC; no state mutation but a "
+            "reroll's (C23: Halfling Luck on a 1, or Heroic Inspiration expended, "
+            "one die of Advantage or Disadvantage, offered after the die as on "
+            "any operation rolling the holder's dice)"
+        ),
+        fingerprint="3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DIFFICULTY_CHECK: Capability(
         Operation.DIFFICULTY_CHECK,
@@ -603,8 +640,11 @@ MANIFEST: dict[Operation, Capability] = {
             "difficulty identity of the typed Typical DCs table; the same "
             "character inputs as a fixed-DC check"
         ),
-        effects="success or failure against the band's DC; no state mutation",
-        fingerprint="cf5cceb71bccab4669486638edaf556e192693413b39357539af1794ffa2c234",  # noqa: E501  # pragma: allowlist secret
+        effects=(
+            "success or failure against the band's DC; no state mutation but a "
+            "reroll's (as for a fixed-DC check)"
+        ),
+        fingerprint="899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.SAVING_THROW: Capability(
         Operation.SAVING_THROW,
@@ -626,7 +666,7 @@ MANIFEST: dict[Operation, Capability] = {
             "Gaming Set or Musical Instrument"
         ),
         effects="success or failure against the activity's printed DC",
-        fingerprint="929069d89f6eb1e3c7aac49cede11b5fdd2b7d6ab502f9eb92c1e21e4df1e088",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.INITIATIVE: Capability(
         Operation.INITIATIVE,
@@ -636,7 +676,7 @@ MANIFEST: dict[Operation, Capability] = {
             "Disadvantage from typed condition facts, including Initiative's own"
         ),
         effects="an Initiative total with outcome `undetermined`; no order",
-        fingerprint="2128e4ed48b6cd8c78ead7fd34db1dcad5b8195442fb31706ffed5c69436f9be",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.WEAPON_ATTACK: Capability(
         Operation.WEAPON_ATTACK,
@@ -647,16 +687,21 @@ MANIFEST: dict[Operation, Capability] = {
             "contextual facts (range band, cover, light, named enemies within 5 "
             "feet for a ranged attack, hand facts); validated proficiency and "
             "ability; for an Ammunition weapon, a held ammunition item whose typed "
-            "supply serves it"
+            "supply serves it; as Berserker Retaliation (C23), offered after "
+            "damage from a creature within 5 feet, a melee weapon in hand or "
+            "the typed Unarmed Strike against that creature"
         ),
         effects=(
             "hit, miss or Critical Hit against the target's AC; damage with its "
             "responses, temporary HP and zero-HP consequences on the target; "
             "masteries; the Light and Nick extra attacks; one ammunition expended "
             "per attack, hit or miss, by CAS on the holding (none left removes "
-            "it). Not yet: sight that needs a sense's range"
+            "it); a Retaliation spends the Reaction, its Unarmed Strike's Damage "
+            "option rolling Strength plus Proficiency Bonus and dealing 1 plus "
+            "Strength Bludgeoning. Not yet: sight that needs a sense's range; an "
+            "Unarmed Strike outside Retaliation, its Grapple and Shove"
         ),
-        fingerprint="c300a9ca00877390339759decf9884f5029aa7d6ea3100d33432f3ef4e21a6aa",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="98494226f77fbb4e4f8b3e282e8e302f950e1b41289bc356551a066cc264cfd8",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DEATH_SAVING_THROW: Capability(
         Operation.DEATH_SAVING_THROW,
@@ -671,7 +716,7 @@ MANIFEST: dict[Operation, Capability] = {
             "Stable with a rolled recovery interval; three failures death; a "
             "natural 20 regains 1 Hit Point, ending Unconscious and leaving Prone"
         ),
-        fingerprint="a50a0bee9828fedc5f8e6c84c9f130d7e0abdc5743d7bc1dfff6420ea4750d61",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.STABILIZE: Capability(
         Operation.STABILIZE,
@@ -685,7 +730,7 @@ MANIFEST: dict[Operation, Capability] = {
             "on a success, a dying subject becomes Stable with a rolled recovery "
             "interval, or a knockout's Unconscious ends, leaving it Prone"
         ),
-        fingerprint="883d7298958b7f109afff97c78ac567e4e1d862e234a038bd2c2bbd2e707d8b4",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.STABLE_RECOVERY: Capability(
         Operation.STABLE_RECOVERY,
@@ -698,7 +743,7 @@ MANIFEST: dict[Operation, Capability] = {
             "once the rolled interval has elapsed: 1 Hit Point regained, "
             "Unconscious ended, Prone; the instance consumed"
         ),
-        fingerprint="a5d3c3c9f8a6f6c4fbffea8f9f68a0502474c35d4f8eae8cf93040149f375bd0",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.KNOCKOUT_RECOVERY: Capability(
         Operation.KNOCKOUT_RECOVERY,
@@ -708,7 +753,7 @@ MANIFEST: dict[Operation, Capability] = {
             "began was completed (OD-15c-2)"
         ),
         effects="the knockout's Unconscious ends, leaving the creature Prone",
-        fingerprint="a5d3c3c9f8a6f6c4fbffea8f9f68a0502474c35d4f8eae8cf93040149f375bd0",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.BEGIN_TURN: Capability(
         Operation.BEGIN_TURN,
@@ -729,14 +774,14 @@ MANIFEST: dict[Operation, Capability] = {
             "turn records why it is its own (creator Incapacitated, or "
             "unridden) in its provenance"
         ),
-        fingerprint="fb05ee383b05edc057fb03b83cd629fe3b36712440dd9576161ef6abe1a92055",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="5e43e5965e50e1a091045625403f46bc7358b95d93ea425c40f21250a4cd9ac5",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_TURN: Capability(
         Operation.END_TURN,
         CapabilityStatus.EXECUTABLE,
         inputs="the subject whose turn is active",
         effects="its turn instance ends (an appended edge)",
-        fingerprint="87e613c653e85610544f83b5aedc90eb2476480fd833a7ff50a4f1c252544665",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="ae8ed90aecf62cfc393458854f1704266893851ad919cb4ef87e10d511e5acb4",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_ATTACK: Capability(
         Operation.CREATURE_ATTACK,
@@ -759,11 +804,13 @@ MANIFEST: dict[Operation, Capability] = {
             "(C8): a spared target takes the damage and makes no save; as an "
             "Opportunity Attack (issue #211 M2b), one melee entry at the "
             "trigger's reach against the mover, spending the creature's "
-            "Reaction instead of an action. Not executed (refused): speed "
+            "Reaction instead of an action; a damaged character's Berserker "
+            "Retaliation offered after it (C23, a weapon_attack; untyped, that "
+            "damage is held). Not executed (refused): speed "
             "changes, forced movement, legendary actions, a type or species not "
             "established (creature_types.py)"
         ),
-        fingerprint="241458c76fceb6bf6bb482e65e196d7b8c0f49cee293b5a7d42bc0f91321a0a0",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="396ff78c252e87af6f993d700c39339832f5f4690b918dc42a27f978f111d23c",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SAVE_EFFECT: Capability(
         Operation.CREATURE_SAVE_EFFECT,
@@ -778,11 +825,13 @@ MANIFEST: dict[Operation, Capability] = {
             "damage rolled once: full on a failure, halved on a success when "
             "printed; a typed condition on a failure; the use spent; targets "
             "that must have a condition (from the source, or at all) and the "
-            "GameMaster's enemies. Not executed (refused): creature-type, "
+            "GameMaster's enemies; a damaged character's Berserker Retaliation "
+            "offered after it (C23, a weapon_attack; untyped, that damage is "
+            "held). Not executed (refused): creature-type, "
             "sight, environment or trigger predicates, formula DCs, failure "
             "effects beyond a condition"
         ),
-        fingerprint="e09799e62b4e25f16f1c23523c725ba4269c253bf80d48f73741a2b36541e41b",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="dcd9befc58b461d0c49e6db05f2651925f457dd2df9c0a8be316ed72ba8ef4ef",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SPECIES: Capability(
         Operation.CREATURE_SPECIES,
@@ -798,7 +847,7 @@ MANIFEST: dict[Operation, Capability] = {
             "predicates (the Ghoul's Elf exception). No traits, numbers or type "
             "change"
         ),
-        fingerprint="bafd77c6c5edad6892dbce70bdfb34ad5a60636198ef82d64e71fb5b0b360e41",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CONTEST: Capability(
         Operation.CONTEST,
@@ -818,7 +867,7 @@ MANIFEST: dict[Operation, Capability] = {
             "damage, movement, attitude or resource change. The initiator's one "
             "action in an active turn; none outside one"
         ),
-        fingerprint="20afc845fd4bd53808301cf05675159fcd39b9e8963a3ad872b9ab5ca799e2c4",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.START_ENCOUNTER: Capability(
         Operation.START_ENCOUNTER,
@@ -864,7 +913,7 @@ MANIFEST: dict[Operation, Capability] = {
             "newcomer's instance created with it through the 2b state service; "
             "a turn then begins only for the next combatant, in a later Turn"
         ),
-        fingerprint="7e97c9a9b305b3909a5bfe7b2a6d4d7fd0df77b172288690b525745b97da8100",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.JOIN_ENCOUNTER: Capability(
         Operation.JOIN_ENCOUNTER,
@@ -891,7 +940,7 @@ MANIFEST: dict[Operation, Capability] = {
             "behind its creator; a creature placed behind its creator earlier "
             "stays there, and an arrival tied with that creator goes after it"
         ),
-        fingerprint="7e97c9a9b305b3909a5bfe7b2a6d4d7fd0df77b172288690b525745b97da8100",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_ENCOUNTER: Capability(
         Operation.END_ENCOUNTER,
@@ -901,7 +950,7 @@ MANIFEST: dict[Operation, Capability] = {
             "the encounter state cleared (an appended event); turns are free "
             "again (15c)"
         ),
-        fingerprint="0683da892ee1d09afd217a94d40d3ca78be3741fa48c76f54ec507b16993fd8e",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.LEAVE_ENCOUNTER: Capability(
         Operation.LEAVE_ENCOUNTER,
@@ -914,7 +963,7 @@ MANIFEST: dict[Operation, Capability] = {
             "it leaves the Initiative order (an appended event); the same "
             "combatant stays next, or a new round starts at the top"
         ),
-        fingerprint="0683da892ee1d09afd217a94d40d3ca78be3741fa48c76f54ec507b16993fd8e",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DECLINE_REACTION: Capability(
         Operation.DECLINE_REACTION,
@@ -927,7 +976,7 @@ MANIFEST: dict[Operation, Capability] = {
             "the GameMaster's decision recorded with the Turn, no die rolled; "
             "the Reaction is not spent and the move goes on"
         ),
-        fingerprint="748b556e71bca9d2caac0cab17d8edd1d5d1b797239380f212dd3c92fe9a41c1",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_MOVE: Capability(
         Operation.CREATURE_MOVE,
@@ -946,7 +995,7 @@ MANIFEST: dict[Operation, Capability] = {
             "react; a route that would draw a GameMaster creature's "
             "Opportunity Attack is refused"
         ),
-        fingerprint="7c6c7d928b9e7f01084b17d3abad044581eb96e6e63d0de9e6a1d6c588eab03d",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.READY: Capability(
         Operation.READY,
@@ -962,7 +1011,7 @@ MANIFEST: dict[Operation, Capability] = {
             "the start of its next turn or until it takes a Reaction; no die "
             "rolled"
         ),
-        fingerprint="eebafd0cc6864752c61a5944df71dd643a4ef41a0a4beffd36aa4dd9b75e0adb",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CLOSE_DOOR: Capability(
         Operation.CLOSE_DOOR,
@@ -977,7 +1026,7 @@ MANIFEST: dict[Operation, Capability] = {
             "spent and the door shut on the map, and the rest of the "
             "creature's route is walked against it. No die rolled"
         ),
-        fingerprint="9ac79185da87d2051294249f49b323fde4eda9bb4e844ffd491b982e46ae918a",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.RAGE: Capability(
         Operation.RAGE,
@@ -1022,11 +1071,12 @@ MANIFEST: dict[Operation, Capability] = {
             "character and damage to it; a save or hit effect imposing a "
             "condition that ends the Rage; Persistent Rage; damage to a "
             "raging holder of Relentless Rage; entry or extension while "
-            "concentrating; Rage Damage on an Unarmed Strike (no such attack "
-            "runs); spells (no cast operation). Rest recovery of its uses: "
+            "concentrating; spells (no cast operation). Rage Damage on an "
+            "Unarmed Strike applies where one runs (a Retaliation, C23) and "
+            "its typed means names it. Rest recovery of its uses: "
             "``rest``"
         ),
-        fingerprint="6326ccfedc30dd99e280674ad2e3b4846380eff807134cbe005872e6ed078570",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.REST: Capability(
         Operation.REST,
@@ -1068,7 +1118,7 @@ MANIFEST: dict[Operation, Capability] = {
             "not anchored to the rest, and abandoning a rest with an "
             "interruption unsettled"
         ),
-        fingerprint="8b02095b75a4ea5b5fd21690a6a46e23e508a8d6e2d82a4548bcf24655f17bc4",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",  # noqa: E501  # pragma: allowlist secret
     ),
 }
 
@@ -1096,6 +1146,12 @@ EXCLUSIONS: tuple[str, ...] = (
     "(Split, other summoned and conjured creatures, an item's or a "
     "creature's creation); rolled stat-block Hit Points",
     "ammunition recovery after a fight (the source rule is kept, not executed)",
+    # #231 M1, C23 types Halfling Luck and Heroic Inspiration only; the rest
+    # stay held where they could change a roll (their contributor tables).
+    "rerolls and replacements beyond Halfling Luck and Heroic Inspiration "
+    "(Indomitable, Disciplined Survivor, Countercharm, Empowered and Seeking "
+    "Spell, Stroke of Luck, Reliable Talent, Indomitable Might, Glibness, "
+    "Luck Blade, Stone of Good Luck, Wish) and Heroic Warrior's gain",
     # Issue #211 M2b executes a GameMaster creature's Opportunity Attack on
     # the Sojourner's ordinary move; the rest of ADR-015b Group 18 follows.
     # M2b3c1 moves GameMaster creatures but refuses a move that provokes.
@@ -1103,7 +1159,8 @@ EXCLUSIONS: tuple[str, ...] = (
     # (an attack or a door shut) on a GameMaster creature's move.
     "Reactions other than Opportunity Attacks and the Sojourner's Ready on "
     "a GameMaster creature's move (a GameMaster creature's Ready, readied "
-    "spells, movement and other responses, spell and feature Reactions), and "
+    "spells, movement and other responses, spell Reactions and feature "
+    "Reactions other than Berserker Retaliation), and "
     "acting after an interrupted move in the same Turn",
     "a GameMaster creature's move that would draw an Opportunity Attack, and "
     "a creature move in a Turn that pauses for the Sojourner",
@@ -1156,6 +1213,7 @@ def _governing(
         Operation.INITIATIVE: _INITIATIVE_PROCEDURE,
         Operation.WEAPON_ATTACK: (
             *_WEAPON_ATTACK_PROCEDURE,
+            *_RETALIATION_PROCEDURE,
             *SAVE_PROCEDURE,
             *_ECONOMY_PROCEDURE,
             *_AMMUNITION_SUPPLIES,
@@ -1179,6 +1237,9 @@ def _governing(
             *_WEAPON_ATTACK_PROCEDURE,
             *_ECONOMY_PROCEDURE,
             *_BLOODIED_PROCEDURE,
+            # A target's Retaliation is offered only while its Reaction is
+            # unspent (#231 M1, C23); creature_attack governs it already.
+            ("glossary.reaction", "reaction"),
         ),
         Operation.CREATURE_ATTACK: (
             *_CREATURE_ATTACK_PROCEDURE,
@@ -1225,7 +1286,7 @@ def _governing(
             yield record_key, c.semantic_key
 
 
-#: The per-subject grant components the C22 consumers fold in with no other
+#: The per-subject grant components the C22 and C23 consumers fold in with no other
 #: hold behind them (#231 M1): per family, each source-reviewed component the
 #: certified release types it on and how many facts of it that component
 #: carries (pinned against the selected release in ``test_certification``).
@@ -1262,6 +1323,8 @@ GRANT_BASELINE: dict[str, dict[tuple[str, str], int]] = {
         ("character_origins.tiefling", "speed"): 1,
         ("classes.ranger.roving", "roving"): 2,
         ("classes.rogue.thief.second_story_work", "climber"): 1,
+        # C23: read for a Warlock whose sheet records choosing it.
+        ("classes.warlock.eldritch_invocation_options.gift_of_the_depths", "gift_of_the_depths"): 1,  # noqa: E501
     },
 }  # fmt: skip
 

@@ -62,7 +62,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState
 from afterworlds.models.enums import RollPurpose, RollVisibility
 from afterworlds.models.rpg import RollProposal
-from afterworlds.pipeline.rpg import rage
+from afterworlds.pipeline.rpg import rage, rerolls
 from afterworlds.pipeline.rpg.capability import (
     FIXED_DC_CHECKS,
     TOOL_COMPONENTS,
@@ -699,8 +699,13 @@ def _refuse_contributors(
         raise unsupported(f"feature or feat {found[0]}")
     assert state.species is not None
     level = sum(c.level for c in state.classes or ())
+    # Luck, once typed, is the dice path's own post-roll reroll (CRD Issue
+    # 15d, #231 M1): it no longer refuses the check.
+    luck = rerolls.luck_executable(state.species.record_key, index)
     for record, trait in sorted(CHECK_CONTRIBUTING_TRAITS):
         if f"{record}/{trait}" in inapplicable:
+            continue
+        if luck and f"{record}/{trait}" == rerolls.LUCK_REF:
             continue
         if f"{record}/{trait}" == _LARGE_FORM and level < 5:
             continue  # "Starting at character level 5" (character-origins.md:275)

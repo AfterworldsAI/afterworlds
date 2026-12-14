@@ -49,7 +49,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RollSpec,
 )
 from afterworlds.models.enums import RollPurpose
-from afterworlds.pipeline.rpg import rage
+from afterworlds.pipeline.rpg import rage, rerolls
 from afterworlds.pipeline.rpg.capability import (
     SAVE_PROCEDURE,
     AdjudicationRefusal,
@@ -478,6 +478,10 @@ def refuse_contributors(
         raise unsupported(f"feature or feat {found[0]}")
     if character.species is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the saver records no species")
+    if rerolls.luck_executable(character.species.record_key, index):
+        # Luck, typed, is the dice path's post-roll reroll (CRD Issue 15d,
+        # #231 M1), death saves included.
+        executed_traits |= {rerolls.LUCK_TRAIT}
     for (record, trait), relevance in sorted(SAVE_CONTRIBUTING_TRAITS.items()):
         if (
             record == character.species.record_key

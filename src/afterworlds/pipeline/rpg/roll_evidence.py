@@ -240,7 +240,34 @@ def _judge_ledger_row(session: Session, story_id: UUID, row: Any) -> _Judgment:
         # shortcut: a contest's outcome is its ContestResolution, read through
         # the counterpart's (possibly unperceived) roll; not proved here.
         return _unverified(EvidenceBasis.UNPROVABLE_SHAPE)
+    if snapshot.reroll is not None or _rerolled(session, story_id, event):
+        # shortcut: a rerolled roll's outcome is its composed pool, read
+        # across its reroll events; neither row alone is it. Not proved here.
+        return _unverified(EvidenceBasis.UNPROVABLE_SHAPE)
     return _prove(row.visibility, payload, snapshot)
+
+
+def _rerolled(session: Session, story_id: UUID, event: ActionResolutionEvent) -> bool:
+    """Whether a later roll of *event*'s sequence rerolls one of its dice
+    (ADR-015b Group 3 post-roll amendment): its own outcome is superseded."""
+    from afterworlds.persistence.orm.rpg import ActionResolutionEventORM
+    from afterworlds.pipeline.rpg.sequence import _event_from
+
+    for candidate in session.execute(
+        sa.select(ActionResolutionEventORM).where(
+            ActionResolutionEventORM.story_id == str(story_id),
+            ActionResolutionEventORM.sequence_id == str(event.sequence_id),
+        )
+    ).scalars():
+        try:
+            payload = _event_from(candidate).payload
+        except (ValueError, TypeError, ValidationError) as exc:
+            raise _Corrupt from exc
+        if isinstance(payload, RollEventPayload):
+            link = payload.instruction_snapshot.reroll
+            if link is not None and link.rerolls_step_id == event.step_id:
+                return True
+    return False
 
 
 def _ledger_event(

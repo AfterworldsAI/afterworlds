@@ -101,6 +101,8 @@ from afterworlds.pipeline.rpg import (
     encounter_rewards,
     encounters,
     reactions,
+    rerolls,
+    retaliation,
     specialty,
 )
 from afterworlds.pipeline.rpg.caller import (
@@ -355,7 +357,10 @@ def _ledger(
             document = _planned_move(
                 document, proposal, index, subjects, planner, plans
             )
-        offered = reactions.is_offer(proposal)
+        # The Sojourner's Retaliation is spent only if triggered and taken
+        # (the resolve tail), and a Turn may offer it after each hit: checked
+        # before any die by retaliation.check_turn, never spent here.
+        offered = reactions.is_offer(proposal) and not retaliation.is_offer(proposal)
         if proposal.operation == _READY and proposal.ready is not None:
             if ready_check is None:
                 raise AdjudicationRefusal(
@@ -572,8 +577,8 @@ def _offered(
             else:
                 _check_ready_offer(nxt, plan, pause, readied)
             continue
-        if not reactions.is_offer(proposal):
-            continue
+        if not reactions.is_offer(proposal) or retaliation.is_offer(proposal):
+            continue  # a Retaliation answers damage (retaliation.check_turn)
         moved_at = _move_index(proposals, index)
         before = proposals[moved_at] if moved_at >= 0 else None
         planned_move = moves.get(moved_at)
@@ -979,7 +984,18 @@ def _moves_alone(
     sheet, subjects = prepared.sheet, prepared.subjects
     actor = ("character", str(sheet.subject_id))
     last_move = max(prepared.moves)
+    # CRD Issue 15d: a shown die of a reroll holder asks after it is rolled
+    # (Heroic Inspiration, Luck), whoever rolls it: the same pause.
+    rerolling = actor in rerolls.holders(sheet, subjects)
     for index, proposal in enumerate(prepared.proposals):
+        if retaliation.is_offer(proposal) and index < last_move:
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{proposal.check_label!r} could ask the Sojourner their "
+                "Retaliation before a creature's move later in the Turn, and the "
+                "Turn can pause for them only after its last move: put the move "
+                "first, or play the rest in a later Turn",
+            )
         if reactions.is_offer(proposal):
             continue  # the Sojourner's own, checked with its move (M2b3c2)
         if proposal.operation not in _WITH_MOVES or proposal.reaction_to:
@@ -997,7 +1013,8 @@ def _moves_alone(
                 "Turn can pause for them only after its last move: put the move "
                 "first, or play the rest in a later Turn",
             )
-        if not player_rolls or index > last_move:
+        shown_reroll = rerolling and proposal.visibility is not RollVisibility.HIDDEN
+        if not (player_rolls or shown_reroll) or index > last_move:
             continue
         ref = proposal.subject
         own_turn = (
@@ -1009,9 +1026,10 @@ def _moves_alone(
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"{proposal.check_label!r} could ask the Sojourner for a die "
-                "before a creature's move later in the Turn, and the Turn can "
-                "pause for their dice only after its last move: put the move "
-                "first, or play the rest in a later Turn",
+                "or whether to reroll one before a creature's move later in "
+                "the Turn, and the Turn can pause for them only after its "
+                "last move: put the move first, or play the rest in a later "
+                "Turn",
             )
 
 
@@ -1052,7 +1070,12 @@ def _paused_offer(
     ``None`` for any other pause; their Ready's response pauses the same
     way (M2c)."""
     op = _paused_at(pause)
-    if 0 <= op < len(proposals) and reactions.is_offer(proposals[op]):
+    if (
+        0 <= op < len(proposals)
+        and reactions.is_offer(proposals[op])
+        # A Retaliation's question pauses like any decision (CRD Issue 15d).
+        and not retaliation.is_offer(proposals[op])
+    ):
         return op
     return None
 
@@ -1100,13 +1123,18 @@ def _keep_going(
 ) -> bool:
     """The Sojourner's "keep going?" after an Opportunity Attack changed
     their character mid-move (ADR-015b 15b-45): asked as that operation's
-    decision, so a sequence pauses for it and replays it. A creature's
-    attack asks no decision, so the operation's first index is free. With
+    decision, so a sequence pauses for it and replays it, numbered after
+    any question the attack itself asked the mover (CRD Issue 15d). With
     no decision source (no sequence can be persisted) the move stops there,
     as before."""
     if operation is None:
         return False
     with operation(index, False):
+        # CRD Issue 15d: the attack may have asked the mover first (a reroll
+        # of their save, Relentless Rage); this question follows those.
+        after = getattr(type(dice_service), "after_earlier_questions", None)
+        if after is not None:
+            after(dice_service, index, reactions.KEEP_GOING_SOURCE)
         choice = dice_decide(
             dice_service,
             DecisionRequest(
@@ -1355,6 +1383,17 @@ def _decisions_offered(proposals: list[RollProposal]) -> None:
                 "a hidden melee attack by the acting character could not offer its "
                 "knockout decision without revealing the hit",
             )
+
+
+def _acting(proposal: RollProposal) -> tuple[str, str] | None:
+    """The creature whose attack or save effect *proposal* is."""
+    if proposal.creature_attack is not None:
+        ref = proposal.creature_attack.attacker
+    elif proposal.creature_save_effect is not None:
+        ref = proposal.creature_save_effect.source
+    else:
+        return None
+    return (ref.kind, str(ref.subject_id))
 
 
 def _melee(sel: WeaponAttackSelection) -> bool:
@@ -2066,6 +2105,7 @@ class RpgAdjudicationPassService:
                 prepared, session_state.gm_cheating, dice, records
             )
         except PlayerInputRequired as pause:
+            dice.unclaimed(paused=True)
             offer = _paused_offer(pause, prepared.proposals)
             after_moves = bool(prepared.moves) and _paused_at(pause) > max(
                 prepared.moves
@@ -2124,6 +2164,7 @@ class RpgAdjudicationPassService:
                     "sequence": start,
                 }
             )
+        dice.unclaimed()
         completed = None
         if any(r.contest_resolution is not None for r in records):
             completed = CompletedSequence(
@@ -2457,6 +2498,7 @@ class RpgAdjudicationPassService:
             )
         except PlayerInputRequired as pause:
             assert isinstance(dice, SequenceDice)  # only a sequence pauses
+            dice.unclaimed(paused=True)
             op = (
                 pause.roll.operation_index
                 if isinstance(pause.roll, RollInstructionSnapshot)
@@ -2498,6 +2540,8 @@ class RpgAdjudicationPassService:
                     "stopped_by": at,
                 }
             )
+        if isinstance(dice, SequenceDice):
+            dice.unclaimed()
         return usage.model_copy(
             update={
                 **read,
@@ -2598,6 +2642,11 @@ class RpgAdjudicationPassService:
             )
             proposals = [charged.get(i, p) for i, p in enumerate(proposals)]
         _offered(proposals, moves, sheet, delivered, decisions)
+        # CRD Issue 15d (#231): the Sojourner's Retaliation after each
+        # creature operation that can damage them from within 5 feet.
+        retaliation.check_turn(
+            proposals, sheet, subjects, documents, delivered, decisions
+        )
         _trampled(
             proposals, moves, delivered, subjects, mapped=creature_moves is not None
         )
@@ -2605,6 +2654,10 @@ class RpgAdjudicationPassService:
         self._limited_uses(ahead, subjects)
         _ammunition_supply(ahead, sheet)
         _species_once(proposals)
+        if ahead:
+            # CRD Issue 15d: post-roll rerolls, their overrides and shapes
+            # refused before any die; without a sequence none can be asked.
+            rerolls.preflight(sheet, subjects, sequences=decisions)
         if decisions:
             _decisions_offered(proposals)
         aura_holders = self._auras(story_id, sheet, proposals, subjects, delivered)
@@ -2628,6 +2681,9 @@ class RpgAdjudicationPassService:
         # with a subject's conditions, so passing that state covers whichever
         # outcome the dice give.
         possible: dict[tuple[str, str], set[ConditionKind]] = {}
+        # Conditions only an offered Retaliation could apply, by subject.
+        offer_only: dict[tuple[str, str], set[ConditionKind]] = {}
+        actor_key = ("character", str(sheet.subject_id))
         moved: set[tuple[str, str]] = set()
         changed: set[tuple[str, str]] = set()
         # Orcs above 0 Hit Points an earlier operation can damage.
@@ -2691,7 +2747,11 @@ class RpgAdjudicationPassService:
                     (r.kind, str(r.subject_id))
                     for r in (effect.source, *effect.targets)
                 }
-            if reactions.is_offer(proposal) and proposal.weapon_attack is not None:
+            if (
+                reactions.is_offer(proposal)
+                and not retaliation.is_offer(proposal)
+                and proposal.weapon_attack is not None
+            ):
                 # The Sojourner's Opportunity Attack on the move just before
                 # it: code checked its distance at the interruption point.
                 target = proposal.weapon_attack.target
@@ -2723,7 +2783,17 @@ class RpgAdjudicationPassService:
                 # to: what later operations state about where it is was
                 # judged on the planned route, so they need a later Turn.
                 moved.add(("creature", str(plan.mover.subject_id)))
-            view, view_subjects = with_possible(ahead_sheet, ahead_subjects, possible)
+            shown = {key: set(kinds) for key, kinds in possible.items()}
+            if retaliation.is_offer(proposal) and actor_key in shown:
+                # Down or unable to react, the offer is not triggered: never a
+                # refusal after the creature's dice.
+                shown[actor_key] -= retaliation.NO_REACTION
+            acting = _acting(proposal)
+            if acting is not None and acting in shown:
+                # Only a taken Retaliation could leave the creature unable to
+                # act; its later operation then lapses (_resolve_one).
+                shown[acting] -= offer_only.get(acting, set()) & retaliation.NO_REACTION
+            view, view_subjects = with_possible(ahead_sheet, ahead_subjects, shown)
             # Dice-free: whether it is in sunlight changes no refusal, so an
             # ``ambiguous`` or ``established`` call stands in as exposed here.
             view_subjects = encounters.lit(view_subjects, exposure)
@@ -2750,15 +2820,25 @@ class RpgAdjudicationPassService:
                 ahead_sheet, ahead_subjects = advanced(
                     ahead_sheet, ahead_subjects, previewed
                 )
-            for key, kinds in self._adapter.possible_conditions(
-                proposal, view, view_subjects
-            ).items():
-                possible.setdefault(key, set()).update(kinds)
+            added = {
+                key: set(kinds)
+                for key, kinds in self._adapter.possible_conditions(
+                    proposal, view, view_subjects
+                ).items()
+            }
             sel = proposal.weapon_attack
             if decisions and sel is not None and _melee(sel):
                 # The knockout decision may leave the target Unconscious.
                 key = (sel.target.kind, str(sel.target.subject_id))
-                possible.setdefault(key, set()).add(ConditionKind.UNCONSCIOUS)
+                added.setdefault(key, set()).add(ConditionKind.UNCONSCIOUS)
+            for who, kinds in added.items():
+                if retaliation.is_offer(proposal):
+                    offer_only.setdefault(who, set()).update(
+                        kinds - possible.get(who, set())
+                    )
+                elif who in offer_only:
+                    offer_only[who] -= kinds
+                possible.setdefault(who, set()).update(kinds)
         return PreparedTurn(
             proposals=proposals,
             sheet=sheet,
@@ -2833,7 +2913,7 @@ class RpgAdjudicationPassService:
                 if (
                     triggered
                     and answered is not None
-                    and answered(dice_service, index)
+                    and answered(dice_service, index, reactions.KEEP_GOING_SOURCE)
                     and _keep_going(dice_service, proposal, index, current, operation)
                 ):
                     kept.add(index)
@@ -2867,6 +2947,20 @@ class RpgAdjudicationPassService:
                     record = record.model_copy(
                         update={"sheet_effects": (*record.sheet_effects, *used)}
                     )
+                records.append(record)
+            elif retaliation.is_offer(proposal):
+                record = self._retaliate(
+                    proposal,
+                    index,
+                    proposals,
+                    records,
+                    current,
+                    current_subjects,
+                    document,
+                    gm_cheating,
+                    dice_service,
+                    operation,
+                )
                 records.append(record)
             elif reactions.is_offer(proposal):
                 moved_at = _move_index(proposals, index)
@@ -3150,6 +3244,83 @@ class RpgAdjudicationPassService:
             ),
         )
 
+    def _retaliate(
+        self,
+        proposal: RollProposal,
+        index: int,
+        proposals: list[RollProposal],
+        records: list[ResolvedAdjudicationRecord],
+        current: TurnCharacter,
+        current_subjects: dict[tuple[str, str], TurnSubject],
+        document: TurnCoordination | None,
+        gm_cheating: bool,
+        dice_service: DiceService,
+        operation: Callable[[int, bool], AbstractContextManager[None]] | None,
+    ) -> ResolvedAdjudicationRecord:
+        """The Sojourner's Retaliation (CRD Issue 15d, #231 Owner choice A),
+        judged on the state the creature's operation left: not triggered (no
+        question, nothing spent, hidden), or asked once for the group of
+        offers at its first, since Sojourn never takes a Reaction for them.
+        The player strikes back with one offered weapon, spending their
+        Reaction (the resolve tail), or lets it go, spending nothing."""
+        first, end = retaliation.group(proposals, index)
+        if index > first:
+            # The group's one question, or its not triggering, was settled at
+            # its first offer: read before the trigger, which a sibling taken
+            # earlier in the group (its Reaction now spent) would change.
+            choice = retaliation.chosen(records[first])
+            if choice is None:
+                reason = json.loads(records[first].modifiers_json).get("reason")
+                return retaliation.not_triggered(proposal, gm_cheating, str(reason))
+            if choice != f"{retaliation.TAKE}:{index - first}":
+                return retaliation.not_chosen(proposal, gm_cheating, choice)
+        found = retaliation.trigger(
+            proposals, records, first, current, current_subjects, document
+        )
+        if isinstance(found, str):
+            return retaliation.not_triggered(proposal, gm_cheating, found)
+        mine = f"{retaliation.TAKE}:{index - first}"
+        hit: retaliation.Trigger = found
+
+        def strike(
+            scope: Callable[[int, bool], AbstractContextManager[None]] | None,
+        ) -> ResolvedAdjudicationRecord:
+            record, skipped = self._resolve_one(
+                proposal,
+                index,
+                records,
+                current,
+                current_subjects,
+                document,
+                gm_cheating,
+                dice_service,
+                scope,
+            )
+            if skipped:
+                return record  # lapsed: never stamped taken, nothing spent
+            return retaliation.taken(proposal, record, hit, current, mine)
+
+        if index > first:
+            return strike(operation)  # the player chose this one (above)
+        if operation is None:
+            raise PreflightGapError(
+                "the Sojourner's Retaliation needs a sequence to ask them"
+            )
+        request = retaliation.request(
+            current, retaliation.weapons(current, proposals[first:end])
+        )
+        # One operation scope for the question and the attack, so a replay
+        # meets the answer and the dice in the order they were drawn.
+        with operation(index, proposal.visibility is RollVisibility.HIDDEN):
+            asked = dice_decide(dice_service, request)
+            if asked == mine:
+                return strike(None)
+        # Only an option offered strikes back; anything else lets it go.
+        if asked in {o.option_id for o in request.options[:-1]}:
+            assert asked is not None  # noqa: S101 — an offered option
+            return retaliation.not_chosen(proposal, gm_cheating, asked)
+        return retaliation.declined(proposal, gm_cheating, hit, current)
+
     def _resolve_one(
         self,
         proposal: RollProposal,
@@ -3178,6 +3349,12 @@ class RpgAdjudicationPassService:
             # the mover (issue #211 M2b): no later trigger is reached, and
             # the mover's turn is not ended for them.
             return self._adapter.not_triggered(proposal, gm_cheating, "lapsed"), True
+        acting = _acting(proposal)
+        if acting is not None and retaliation.lapse(current_subjects.get(acting)):
+            # An earlier operation of the Turn (the Sojourner's Retaliation)
+            # left the creature dead or unable to act: the rest of its action
+            # never comes, and no die is drawn (CRD Issue 15d).
+            return self._adapter.not_triggered(proposal, gm_cheating, "lapsed"), True
         skipped = (sel is not None and sel.cleave and not _cleaves(records)) or (
             creature is not None and creature.follows_up and not _follows_up(records)
         )
@@ -3186,6 +3363,9 @@ class RpgAdjudicationPassService:
                 proposal, gm_cheating, "cleave" if sel is not None else "follow_up"
             )
             return record, True
+        # CRD Issue 15d: who may reroll this operation's dice once they show,
+        # from the state it resolves against.
+        rerolls.bind(dice_service, current, current_subjects)
         counted = _CountingDice(dice_service)
         hidden = proposal.visibility is RollVisibility.HIDDEN
         scope = operation(index, hidden) if operation is not None else nullcontext()
@@ -3217,6 +3397,7 @@ class RpgAdjudicationPassService:
                     ),
                     document,
                 )
+            resolved = rerolls.claim(resolved, dice_service, index)
             return _determined(resolved, found), False
         except PlayerInputRequired:
             raise
@@ -3412,6 +3593,9 @@ class RpgAdjudicationPassService:
                 continue
             end = index
             while end < len(proposals):
+                if end > index and retaliation.is_offer(proposals[end]):
+                    end += 1  # the Sojourner's Retaliation between its attacks
+                    continue
                 nxt = proposals[end].creature_attack
                 if nxt is None or not nxt.multiattack or nxt.attacker != sel.attacker:
                     break

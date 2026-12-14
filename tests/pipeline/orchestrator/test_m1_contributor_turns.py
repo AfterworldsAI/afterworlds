@@ -150,6 +150,9 @@ CASES = [
         "fiendish_resilience",
         id="damage-fiendish-resilience",
     ),
+    # C23 types Retaliation (offered on delivered Turns: test_retaliation_turn);
+    # outside an encounter no Reaction can be taken, so the hit still fails
+    # closed before any die, naming it.
     pytest.param(
         "damage",
         {
@@ -157,8 +160,8 @@ CASES = [
             "level": 10,
             "sub": "classes.barbarian.path_of_the_berserker",
         },
-        "retaliation",
-        id="damage-retaliation",
+        "Retaliation",
+        id="damage-retaliation-outside-an-encounter",
     ),
     pytest.param(
         "attack",

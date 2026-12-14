@@ -57,10 +57,21 @@ from tests.services.dnd5e_state.builders import (
 )
 
 WOLF = "animals.wolf"
-#: The approved CRD Issue 15d C22 successor's projection (recorded
-#: 2026-12-14 UTC, schema 34), and the C21, C20, C19, C18, C17, C16, C15, C14,
-#: C13, C12, C11, C10, C9 and C8 successors superseded by digest before it.
+#: The approved CRD Issue 15d C23 successor's projection (recorded
+#: 2026-12-14 UTC, schema 35), and the C22, C21, C20, C19, C18, C17, C16, C15,
+#: C14, C13, C12, C11, C10, C9 and C8 successors superseded by digest before it.
+C23_PROJECTION = "4e35ede4-abc9-50bb-8e96-cb8a4942b8b1"
+#: The five records whose components C23 typed its 11 facts on.
+C23_RECORDS = (
+    "character_origins.halfling",
+    "classes.barbarian.path_of_the_berserker.retaliation",
+    "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+    "glossary.unarmed_strike",
+    "play.d20_tests",
+)
 C22_PROJECTION = "b5bfe933-af4c-502d-aa38-b0f195b356df"
+C22_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c22.json"
+C22_ORACLE_IDENTITY = "1488245319fca0bf34ac5330798d2146e7251902f3315706bb8745ee066ab572"  # noqa: E501  # pragma: allowlist secret
 #: The nineteen records whose components C22 typed its 55 sheet grants on.
 C22_RECORDS = (
     "character_origins.dragonborn",
@@ -272,6 +283,11 @@ MOVED_BY_C21: frozenset[Operation] = frozenset()
 #: records, in no governing set: the recertification
 #: (``review-15d-m1/recording-c22/recert/``) moved none.
 MOVED_BY_C22: frozenset[Operation] = frozenset()
+#: C23 typed Heroic Inspiration's reroll and the one-die limit, which every
+#: operation governs (the reroll follows a holder's die in the shared dice
+#: path), and the Unarmed Strike: every fingerprint moved, on every earlier
+#: successor (``review-15d-m1/recording-c23/recert/``).
+MOVED_BY_C23 = frozenset(op for op, cap in MANIFEST.items() if cap.fingerprint)
 
 
 def _refused_as_superseded(
@@ -283,11 +299,12 @@ def _refused_as_superseded(
 ) -> None:
     """Only the certified release (and C11's one moved fingerprint, on a
     successor before C11, C19's three, on any successor before C19, and
-    C20's, C21's and C22's, on any successor before them) differs; the
+    C20's, C21's, C22's and C23's, on any successor before them) differs; the
     certificate is refused before any dice."""
     moved = governing_fingerprint(index, operation) != MANIFEST[operation].fingerprint
     before = MOVED_BY_C19 if before_c19 else frozenset()
-    expected = moved_since | MOVED_BY_C20 | MOVED_BY_C21 | MOVED_BY_C22 | before
+    later = MOVED_BY_C20 | MOVED_BY_C21 | MOVED_BY_C22 | MOVED_BY_C23
+    expected = moved_since | later | before
     assert moved is (operation in expected)
     with pytest.raises(AdjudicationRefusal) as caught:
         certify(operation, index)
@@ -417,6 +434,22 @@ def _superseded_c17_index() -> Any:
 
 
 @cache
+def _superseded_c22_inputs() -> Any:
+    """The superseded C22 successor, loaded from its committed file."""
+    inputs = load_accepted_inputs(COMMITTED_ORACLE_DIR / C22_FILE)
+    assert oracle_identity(inputs.oracle) == C22_ORACLE_IDENTITY
+    return inputs
+
+
+@cache
+def _superseded_c22_index() -> Any:
+    """C22 bound under the projection it derives (not a hand-made identity)."""
+    index = index_for(_superseded_c22_inputs())
+    assert index.binding.mechanical_projection_uuid == UUID(C22_PROJECTION)
+    return index
+
+
+@cache
 def _superseded_c21_inputs() -> Any:
     """The superseded C21 successor, loaded from its committed file."""
     inputs = load_accepted_inputs(COMMITTED_ORACLE_DIR / C21_FILE)
@@ -480,7 +513,7 @@ def _superseded_c18_index() -> Any:
     return index
 
 
-def test_every_executable_operation_certifies_on_the_selected_c22_successor() -> None:
+def test_every_executable_operation_certifies_on_the_selected_c23_successor() -> None:
     index = real_index()
     # CRD Issue 15d adds join_encounter, then rage, then rest
     assert len(EXECUTABLE) == 24
@@ -489,10 +522,10 @@ def test_every_executable_operation_certifies_on_the_selected_c22_successor() ->
         index.binding.release_version,
         index.binding.mechanical_projection_uuid,
     ) == CERTIFIED_RELEASE
-    assert CERTIFIED_RELEASE[2] == UUID(C22_PROJECTION)
+    assert CERTIFIED_RELEASE[2] == UUID(C23_PROJECTION)
     for operation in EXECUTABLE:
         certificate = certify(operation, index)
-        assert certificate.projection_uuid == UUID(C22_PROJECTION)
+        assert certificate.projection_uuid == UUID(C23_PROJECTION)
         assert certificate.fingerprint == MANIFEST[operation].fingerprint
 
 
@@ -561,7 +594,7 @@ def test_an_override_of_a_spell_placement_refuses_combat_entry(
 def test_the_grant_baseline_is_exactly_the_selected_releases() -> None:
     """``GRANT_BASELINE`` is what the certified release carries, component by
     component, for each family it holds (no drift either way), all on
-    records C22 typed."""
+    records C22 or C23 (Gift of the Depths' Swim Speed) typed."""
     from afterworlds.pipeline.rpg.capability import GRANT_BASELINE, grant_count
 
     index = real_index()
@@ -573,7 +606,8 @@ def test_the_grant_baseline_is_exactly_the_selected_releases() -> None:
             if (n := grant_count(index, key, c.semantic_key, family))
         }
         assert carried == baseline, family
-        assert {record for record, _ in baseline} <= set(C22_RECORDS), family
+        typed = {*C22_RECORDS, *C23_RECORDS}
+        assert {record for record, _ in baseline} <= typed, family
 
 
 FIND_STEED = ("spells.find_steed", "effect")
@@ -678,16 +712,48 @@ def test_an_override_of_a_c22_armor_class_base_refuses_the_target(record: str) -
 
 
 @pytest.mark.parametrize("operation", EXECUTABLE, ids=lambda op: op.value)
+def test_the_superseded_c22_successor_is_refused(operation: Operation) -> None:
+    """A story still bound to C22 is refused every operation before any die."""
+    index = _superseded_c22_index()
+    # Every fingerprint moved with C23 (computed: MOVED_BY_C23).
+    _refused_as_superseded(index, operation, frozenset(), before_c19=False)
+
+
+def test_the_contest_is_refused_on_the_superseded_c22_successor_with_s1() -> None:
+    index = index_for(_superseded_c22_inputs(), (s1_entry(),))
+    assert governing_fingerprint(index, Operation.CONTEST) != (
+        MANIFEST[Operation.CONTEST].fingerprint
+    )
+    with pytest.raises(AdjudicationRefusal) as caught:
+        certify(Operation.CONTEST, index)
+    assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
+
+
+def test_only_the_five_c23_records_are_stale_from_c22() -> None:
+    """C23 typed 11 facts on 8 components of five records: a subject
+    certificate made on C22 for one of them is stale on C23, and every other
+    record (the other species, Rage, every creature template) keeps its
+    digest."""
+    new, old = real_index(), _superseded_c22_index()
+    assert new.records.keys() == old.records.keys()
+    moved = [
+        k for k in new.records if certify_template(old, k) != certify_template(new, k)
+    ]
+    assert sorted(moved) == list(C23_RECORDS)
+
+
+@pytest.mark.parametrize("operation", EXECUTABLE, ids=lambda op: op.value)
 def test_the_superseded_c21_successor_is_refused(operation: Operation) -> None:
     """A story still bound to C21 is refused every operation before any die."""
     index = _superseded_c21_index()
-    # Only C22's moved fingerprints differ.
+    # Only C22's and C23's moved fingerprints differ (C23's: all).
     _refused_as_superseded(index, operation, frozenset(), before_c19=False)
 
 
 def test_the_contest_is_refused_on_the_superseded_c21_successor_with_s1() -> None:
     index = index_for(_superseded_c21_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -700,7 +766,7 @@ def test_only_the_nineteen_c22_records_are_stale_from_c21() -> None:
     certificate made on C21 for one of them is stale on C22, and every other
     record, Rage, the Barbarian's Unarmored Defense and every creature
     template among them, keeps its digest."""
-    new, old = real_index(), _superseded_c21_index()
+    new, old = _superseded_c22_index(), _superseded_c21_index()
     assert new.records.keys() == old.records.keys()
     moved = [
         k for k in new.records if certify_template(old, k) != certify_template(new, k)
@@ -712,13 +778,14 @@ def test_only_the_nineteen_c22_records_are_stale_from_c21() -> None:
 def test_the_superseded_c20_successor_is_refused(operation: Operation) -> None:
     """A story still bound to C20 is refused every operation before any die."""
     index = _superseded_c20_index()
-    # Only C21's and C22's moved fingerprints differ.
+    # Only C21's, C22's and C23's moved fingerprints differ (C23's: all).
     _refused_as_superseded(index, operation, frozenset(), before_c19=False)
 
 
 def test_the_contest_is_refused_on_the_superseded_c20_successor_with_s1() -> None:
     index = index_for(_superseded_c20_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -744,13 +811,14 @@ def test_only_the_five_c21_records_are_stale_from_c20() -> None:
 def test_the_superseded_c19_successor_is_refused(operation: Operation) -> None:
     """A story still bound to C19 is refused every operation before any die."""
     index = _superseded_c19_index()
-    # Only C20's, C21's and C22's moved fingerprints differ.
+    # Every later successor's moved fingerprints differ (C23's: all).
     _refused_as_superseded(index, operation, frozenset(), before_c19=False)
 
 
 def test_the_contest_is_refused_on_the_superseded_c19_successor_with_s1() -> None:
     index = index_for(_superseded_c19_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -776,13 +844,14 @@ def test_only_the_four_c20_records_are_stale_from_c19() -> None:
 def test_the_superseded_c18_successor_is_refused(operation: Operation) -> None:
     """A story still bound to C18 is refused every operation before any die."""
     index = _superseded_c18_index()
-    # Only C19's three moved fingerprints (and C20's) differ.
+    # C19's three moved fingerprints and every later one differ (C23's: all).
     _refused_as_superseded(index, operation, frozenset())
 
 
 def test_the_contest_is_refused_on_the_superseded_c18_successor_with_s1() -> None:
     index = index_for(_superseded_c18_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -813,7 +882,8 @@ def test_the_superseded_c17_successor_is_refused(operation: Operation) -> None:
 
 def test_the_contest_is_refused_on_the_superseded_c17_successor_with_s1() -> None:
     index = index_for(_superseded_c17_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -845,7 +915,8 @@ def test_the_superseded_c16_successor_is_refused(operation: Operation) -> None:
 
 def test_the_contest_is_refused_on_the_superseded_c16_successor_with_s1() -> None:
     index = index_for(_superseded_c16_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -877,7 +948,8 @@ def test_the_superseded_c15_successor_is_refused(operation: Operation) -> None:
 
 def test_the_contest_is_refused_on_the_superseded_c15_successor_with_s1() -> None:
     index = index_for(_superseded_c15_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -909,7 +981,8 @@ def test_the_superseded_c14_successor_is_refused(operation: Operation) -> None:
 
 def test_the_contest_is_refused_on_the_superseded_c14_successor_with_s1() -> None:
     index = index_for(_superseded_c14_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -939,7 +1012,8 @@ def test_the_superseded_c13_successor_is_refused(operation: Operation) -> None:
 
 def test_the_contest_is_refused_on_the_superseded_c13_successor_with_s1() -> None:
     index = index_for(_superseded_c13_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -970,7 +1044,8 @@ def test_the_superseded_c12_successor_is_refused(operation: Operation) -> None:
 
 def test_the_contest_is_refused_on_the_superseded_c12_successor_with_s1() -> None:
     index = index_for(c12_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -1019,7 +1094,8 @@ def test_the_superseded_c11_successor_is_refused(operation: Operation) -> None:
 
 def test_the_contest_is_refused_on_the_superseded_c11_successor_with_s1() -> None:
     index = index_for(_superseded_c11_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -1052,7 +1128,8 @@ def test_the_contest_is_refused_on_the_superseded_c10_successor_with_s1() -> Non
     """With the accepted S1 supplement applied, C10 has the contest's governing
     component at the pinned fingerprint and is still not the certified release."""
     index = index_for(_superseded_c10_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -1062,9 +1139,10 @@ def test_the_contest_is_refused_on_the_superseded_c10_successor_with_s1() -> Non
 
 def test_the_contest_is_refused_on_the_superseded_c9_successor_with_s1() -> None:
     """With the accepted S1 supplement applied, C9 has the contest's governing
-    component at the pinned fingerprint and is still not the certified release."""
+    component and is still not the certified release."""
     index = index_for(_superseded_c9_inputs(), (s1_entry(),))
-    assert governing_fingerprint(index, Operation.CONTEST) == (
+    # C23 moved the contest's fingerprint too (its reroll rules).
+    assert governing_fingerprint(index, Operation.CONTEST) != (
         MANIFEST[Operation.CONTEST].fingerprint
     )
     with pytest.raises(AdjudicationRefusal) as caught:
@@ -1123,7 +1201,7 @@ def test_the_contest_certifies_only_with_the_s1_supplement() -> None:
     certificate = certify(Operation.CONTEST, index)
     assert certificate.fingerprint == MANIFEST[Operation.CONTEST].fingerprint
     assert certificate.override_set_uuid == index.binding.override_set_uuid
-    assert certificate.projection_uuid == UUID(C22_PROJECTION)
+    assert certificate.projection_uuid == UUID(C23_PROJECTION)
     # S1 changes no other operation's governing set.
     for operation in EXECUTABLE:
         assert certify(operation, index).fingerprint == MANIFEST[operation].fingerprint

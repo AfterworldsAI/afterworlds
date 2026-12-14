@@ -70,6 +70,10 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.dnd5e_vocabulary import ORIGIN_CHOICE_SOURCES
 from afterworlds.pipeline.rpg.armor_class_legality import gained
+from afterworlds.pipeline.rpg.invocations import (
+    held_invocations,
+    prerequisite_failures,
+)
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.errors import (
     FailureCode,
@@ -151,6 +155,7 @@ def _holds(index: AuthorityIndex, state: Dnd5eCharacterState, record: str) -> bo
         or record in {c.subclass_record_key for c in classes if c.subclass_record_key}
         or any(f.feat_record_key == record for f in state.feats or ())
         or gained(index, state, record)
+        or record in held_invocations(index, state)
     )
 
 
@@ -344,8 +349,7 @@ def _speed_problem(
         return (
             "equals the character's Speed as it stands (increases included), "
             "so it is not recorded as a number",
-            "none: it equals the character's Speed. A move does not yet derive "
-            "it, so without this entry a move has no such Speed until it does",
+            "none: a move derives it from the character's Speed",
         )
     if grant.feet not in {f.feet for f in usable if isinstance(f, SpeedGrantFact)}:
         return (
@@ -505,6 +509,10 @@ def _faults(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Fault]:
                     "which of them stands; remove the others",
                 )
             )
+    # An invocation pick its reviewed prerequisite refuses (Gift of the Depths
+    # below Warlock 5): it grants nothing, and setup or a revision adding it is
+    # refused; the player changes the pick.
+    out += [_Fault(i, f) for i, f in prerequisite_failures(index, state)]
     return out + _omissions(index, state)
 
 

@@ -903,11 +903,13 @@ def for_attack(
     ability: AbilityScore,
     selection: WeaponAttackSelection,
     hidden: bool,
+    made_with: AttackMadeWith = AttackMadeWith.WEAPON,
 ) -> AttackRage | None:
-    """Rage's part in *character*'s weapon attack made using *ability*, or
-    ``None`` when it is not raging. The bonus is added only to an attack made
-    using the typed ability with a weapon; it is not a die, so a Critical Hit
-    does not double it."""
+    """Rage's part in *character*'s attack made using *ability* with
+    *made_with* (a weapon or an Unarmed Strike), or ``None`` when it is not
+    raging. The bonus is added only to an attack made using the typed ability
+    with a typed means; it is not a die, so a Critical Hit does not double
+    it."""
     standing = active(character)
     if standing is None:
         return None
@@ -916,9 +918,7 @@ def for_attack(
     found, typed = _standing_benefits(character, standing)
     owner, level = _owner(index, character.stored.state)  # the row's level
     bonus = 0
-    if typed.damage.ability is ability and AttackMadeWith.WEAPON in (
-        typed.damage.made_with
-    ):
+    if typed.damage.ability is ability and made_with in typed.damage.made_with:
         bonus = _bonus(typed.damage, level)
     return AttackRage(
         instance_id=standing.instance_id,

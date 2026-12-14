@@ -4,6 +4,7 @@ and typed condition effects including automatic failure."""
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -108,11 +109,17 @@ def test_a_held_save_contributor_refuses() -> None:
     assert "danger_sense" in refusal.detail
 
 
-def test_a_contributing_species_trait_refuses() -> None:
+def test_a_contributing_species_trait_refuses_until_it_executes() -> None:
+    """Luck on the historical C22 (untyped) refuses the save; on the selected
+    C23 the dice path executes it, so the save prepares."""
+    from tests.services.dnd5e_state.test_trait_legality import c22_index
+
     halfling = _wizard(species=OriginSelection(record_key="character_origins.halfling"))
-    refusal = _refused(halfling, AbilityScore.WISDOM)
+    untyped = dataclasses.replace(halfling, index=c22_index())
+    refusal = _refused(untyped, AbilityScore.WISDOM)
     assert refusal.kind is RefusalKind.UNSUPPORTED_CAPABILITY
-    assert "character_origins.halfling" in refusal.detail
+    assert "character_origins.halfling/luck" in refusal.detail
+    assert saves.prepare(halfling, AbilityScore.WISDOM, 12, "x").expression == "1d20"
 
 
 def test_exhaustion_refuses_and_unrecorded_conditions_are_missing_state() -> None:

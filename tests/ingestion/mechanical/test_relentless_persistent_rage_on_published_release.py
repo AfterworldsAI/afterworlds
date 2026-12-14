@@ -621,9 +621,10 @@ def test_a_hidden_hit_within_5_feet_holds_an_eligible_retaliation(
     """Retaliation answers damage from a creature within 5 feet and states
     no sight requirement (classes.md:365); a hidden roll does not rule it
     out. The goblin's hidden Scimitar, within 5 feet of the raging
-    Barbarian 11 whose Reaction is unspent, has no executable path for that
-    Reaction, so it is held before any die: the Turn fails with the
-    refusal's kind only (#231 AC6). Nothing is rolled, asked, applied or
+    Barbarian 11 whose Reaction is unspent, is proposed with no Retaliation
+    offer after it (on a release that does not type Retaliation, there is no
+    executable path for it either), so it is held before any die: the Turn
+    fails with the refusal's kind only (#231 AC6). Nothing is rolled, asked, applied or
     spent, and no public view names the source or the Reaction."""
     s = rpg_spine
     story, sheet, goblin = _raging_at_one(s, monkeypatch)

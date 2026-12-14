@@ -550,6 +550,7 @@ def test_the_question_pauses_after_the_dice_and_resumes_on_the_same_rolls() -> N
             sequence_id=_SEQUENCE,
             actor=actor,
             player_rolls=False,
+            holders={},  # no reroll holder (CRD Issue 15d)
             **kw,
         )
 
@@ -584,6 +585,160 @@ def test_the_question_pauses_after_the_dice_and_resumes_on_the_same_rolls() -> N
     )
     assert replay.modifiers_json == record.modifiers_json
     assert replay.sheet_effects == record.sheet_effects
+
+
+def test_a_characters_rerolls_follow_its_flag_species_and_typing() -> None:
+    """CRD Issue 15d: Heroic Inspiration only while held, Luck only for a
+    Halfling, each as the selected C23 types it, with the standing
+    hidden-roll preference read from the sheet."""
+    from afterworlds.pipeline.rpg import rerolls
+
+    barbarian = _raging(5)
+
+    def typed(holder: Any, ability: str) -> tuple[Any, ...]:
+        source = holder.source(ability)
+        assert source is not None and source.digest
+        return source.ability, source.d20_test_only, source.on_face
+
+    assert rerolls.holder_of(barbarian) is None  # neither held nor a Halfling
+    species = barbarian.stored.state.species
+    assert species is not None and species.record_key != "character_origins.halfling"
+    inspired = _with_state(
+        barbarian,
+        heroic_inspiration=True,
+        heroic_inspiration_hidden_reroll="reroll_natural_1",
+    )
+    holder = rerolls.holder_of(inspired)
+    assert holder is not None and holder.luck is None
+    assert typed(holder, rerolls.HEROIC) == (rerolls.HEROIC, False, None)
+    assert holder.hidden_heroic == "reroll_natural_1"
+    halfling = _with_state(
+        barbarian,
+        species=species.model_copy(update={"record_key": "character_origins.halfling"}),
+    )
+    holder = rerolls.holder_of(halfling)
+    assert holder is not None and holder.heroic is None
+    assert typed(holder, rerolls.LUCK) == (rerolls.LUCK, True, 1)
+
+
+def test_a_halflings_save_refuses_luck_until_it_executes() -> None:
+    """CRD Issue 15d: on the historical C22 (untyped), Luck is a contributor
+    the Relentless save cannot apply, so its guard refuses (the operation
+    there refuses its release first); on the selected C23 (typed) the dice
+    path applies it and the save resolves."""
+    from afterworlds.ingestion.mechanical.representation import AbilityScore
+    from afterworlds.pipeline.rpg import saves
+    from tests.services.dnd5e_state.test_trait_legality import c22_index
+
+    raging = _raging(11, current=3)
+    species = raging.stored.state.species
+    assert species is not None
+    halfling = _with_state(
+        raging,
+        species=species.model_copy(update={"record_key": "character_origins.halfling"}),
+    )
+    untyped = dataclasses.replace(halfling, index=c22_index())
+    with pytest.raises(AdjudicationRefusal) as refused:
+        saves.prepare(untyped, AbilityScore.CONSTITUTION, 10, "relentless_rage")
+    assert "character_origins.halfling/luck" in refused.value.detail
+    actor = ("character", str(halfling.subject_id))
+
+    def run(*faces: int, **kw: Any) -> Any:
+        source = SequenceDice(
+            backend=_Backend(attack=faces[0], damage=faces[1]),
+            sequence_id=_SEQUENCE,
+            actor=actor,
+            player_rolls=False,
+            holders={},
+            **kw,
+        )
+        with source.operation(0, hidden=False):
+            return _bitten(halfling, source), source
+
+    def resumed() -> Any:
+        with pytest.raises(PlayerInputRequired) as paused:
+            run(19, 4)
+        snapshot, op, index = paused.value.decision
+        first = SequenceDice(
+            backend=_Backend(attack=19, damage=4),
+            sequence_id=_SEQUENCE,
+            actor=actor,
+            player_rolls=False,
+            holders={},
+        )
+        with first.operation(0, hidden=False), pytest.raises(PlayerInputRequired):
+            _bitten(halfling, first)
+        rolled = [s.roll for s in first.new_steps if s.roll is not None]
+        accept = AcceptedDecision(snapshot, "relentless_rage", op, index)
+        return run(18, 4, rolls={0: rolled}, accept=accept)[0]
+
+    record = resumed()
+    [hit] = json.loads(record.modifiers_json)["damage"]
+    assert hit["relentless_rage"]["result"] == "succeeded"
+
+
+@pytest.mark.parametrize("hidden", [True, False])
+def test_luck_rerolls_the_relentless_save_after_the_question(hidden: bool) -> None:
+    """CRD Issue 15d: the Relentless save is a D20 Test of the holder's. A
+    hidden 1 takes Luck without asking; a shown 1 asks as the operation's
+    next question. Either way the save stands on the reroll."""
+    from afterworlds.models.rpg import DiceResult
+    from afterworlds.pipeline.rpg import rerolls
+
+    barbarian = _raging(11, current=3)
+    actor = ("character", str(barbarian.subject_id))
+    luck = rerolls.Source(rerolls.LUCK, True, 1, "digest")
+    lucky = {actor: rerolls.Holder(subject=actor, luck=luck)}
+
+    class Faces:
+        def __init__(self, *faces: int) -> None:
+            self.faces = list(faces)
+
+        def roll(self, expression: str) -> DiceResult:
+            face = self.faces.pop(0)
+            return DiceResult(expression=expression, raw_rolls=(face,), chosen=face)
+
+    def dice(*faces: int, **kw: Any) -> SequenceDice:
+        return SequenceDice(
+            backend=Faces(*faces),
+            sequence_id=_SEQUENCE,
+            actor=actor,
+            player_rolls=False,
+            holders=lucky,
+            **kw,
+        )
+
+    def bite(source: SequenceDice) -> Any:
+        with source.operation(0, hidden=hidden):
+            return _bitten(barbarian, source, hidden=hidden)
+
+    first = dice(19, 4)
+    with pytest.raises(PlayerInputRequired) as paused:
+        bite(first)
+    snapshot, op, index = paused.value.decision
+    rolled = [s.roll for s in first.new_steps if s.roll is not None]
+    relentless = AcceptedDecision(snapshot, "relentless_rage", op, index)
+    resumed = dice(1, 18, rolls={0: rolled}, accept=relentless)
+    if not hidden:
+        with pytest.raises(PlayerInputRequired) as asked:
+            bite(resumed)
+        question, op, index = asked.value.decision
+        assert index == 1
+        assert [o.option_id for o in question.options] == ["luck:0", "keep"]
+        rolled += [s.roll for s in resumed.new_steps if s.roll is not None]
+        resumed = dice(
+            18,
+            rolls={0: rolled},
+            decisions={0: [relentless]},
+            accept=AcceptedDecision(question, "luck:0", op, index),
+        )
+    record = bite(resumed)
+    [hit] = json.loads(record.modifiers_json)["damage"]
+    assert hit["relentless_rage"]["result"] == "succeeded"
+    assert hit["relentless_rage"]["save"]["raw_rolls"] == [18]
+    reroll = [s.roll for s in resumed.new_steps if s.roll is not None][-1]
+    assert reroll.snapshot.reroll is not None and reroll.result.raw_rolls == (18,)
+    assert not resumed.spent_effects  # Luck is free
 
 
 # ---------------------------------------------------------------------------
@@ -1330,3 +1485,37 @@ def test_a_relentless_question_before_a_later_creature_move_refuses_before_dice(
     assert "Relentless Rage choice before a creature's move" in caught.value.detail
     check(_barbarian(level=11, index=selected_index()))  # calm: nothing to ask
     check(_raging(5))  # no Relentless Rage
+
+
+def test_a_shown_reroll_before_a_later_creature_move_refuses_before_dice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CRD Issue 15d: a reroll holder's shown die asks once it is rolled,
+    whoever rolls it, so like a player-rolled die it is refused before a
+    later creature move."""
+    from afterworlds.pipeline.rpg import rerolls, service
+    from afterworlds.pipeline.rpg.service import PreparedTurn
+
+    wolf = _wolf()
+    barbarian = _barbarian(level=11, index=selected_index())
+    actor = ("character", str(barbarian.subject_id))
+    bite = _bite(wolf, barbarian)
+    prepared = PreparedTurn(
+        proposals=[bite, bite],
+        sheet=barbarian,
+        subjects={("creature", str(wolf.subject_id)): wolf},
+        coordination=None,
+        discovery=None,
+        openers={},
+        moves={1: None},  # type: ignore[dict-item]
+    )
+
+    class Saving(D20RulesSystemAdapter):
+        def savers(self, *_: Any) -> Any:
+            return {actor}
+
+    service._moves_alone(prepared, Saving(), False, ())  # no holder: nothing asks
+    monkeypatch.setattr(rerolls, "holders", lambda *_: {actor: object()})
+    with pytest.raises(AdjudicationRefusal) as caught:
+        service._moves_alone(prepared, Saving(), False, ())
+    assert "whether to reroll one" in caught.value.detail

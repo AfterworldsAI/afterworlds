@@ -7292,6 +7292,7 @@ def _with_fall(
 
     from afterworlds.models.enums import ResolvedStepKind
     from afterworlds.models.rpg import DiceResult
+    from afterworlds.pipeline.rpg import rerolls
     from afterworlds.pipeline.rpg.falls import fall_stored
     from afterworlds.pipeline.rpg.models import PlayerInputRequired
     from afterworlds.pipeline.rpg.movement import fall_request
@@ -7315,11 +7316,22 @@ def _with_fall(
         actor=roller,
         player_rolls=player_rolls,
     )
+    # The mover as the Turn's other records leave it: what the sequence,
+    # resumed, reads.
+    mover = with_effects(sheet, mine)
+    try:
+        # CRD Issue 15d: the mover may reroll the fall's die or a save it
+        # asks (Heroic Inspiration, Luck), as the Turn leaves them.
+        rerolls.bind(dice, mover, {})
+    except AdjudicationRefusal as exc:
+        return f"the fall's damage could not be adjudicated: {exc}"
     if fall.expression:
         dice.accept = AcceptedRoll(
             build_snapshot(
                 fall.expression,
-                fall_request(fall.depth_ft, roller),
+                # Described as the operation will describe it, its post-roll
+                # options included, so the accepted die is reproduced.
+                dice.announced(fall.expression, fall_request(fall.depth_ft, roller)),
                 sequence_id=dice.sequence_id,
                 operation=0,
                 die=0,
@@ -7332,15 +7344,15 @@ def _with_fall(
             ),
             ResolvedStepKind.AI_ROLL,
         )
-    # The mover as the Turn's other records leave it: what the sequence,
-    # resumed, reads.
-    mover = with_effects(sheet, mine)
     try:
         if relentless_asked(fall, mover):
             auras(mover)
         with dice.operation(0, False):
             record, view = fall_operation(fall, mover, dice, gm_cheating=gm_cheating)
+        record = rerolls.claim(record, dice, 0)
+        dice.unclaimed()
     except PlayerInputRequired as pause:
+        dice.unclaimed(paused=True)
         start = SequenceStart(
             sequence_id=dice.sequence_id,
             proposals=(),
