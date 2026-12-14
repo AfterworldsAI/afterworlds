@@ -1,0 +1,2352 @@
+{
+ "anchored_successor_sha256": "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832",
+ "baseline": {
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c21.json",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-33",
+  "successor": "C21"
+ },
+ "batches": {
+  "character-origins-feats": [
+   "character_origins.dragonborn/damage_resistance",
+   "character_origins.dragonborn/speed",
+   "character_origins.dwarf/dwarven_resilience",
+   "character_origins.dwarf/speed",
+   "character_origins.elf/elven_lineage",
+   "character_origins.elf/speed",
+   "character_origins.gnome/speed",
+   "character_origins.goliath/speed",
+   "character_origins.halfling/speed",
+   "character_origins.human/speed",
+   "character_origins.orc/speed",
+   "character_origins.tiefling/fiendish_legacy",
+   "character_origins.tiefling/speed",
+   "feats.boon_of_the_night_spirit/shadowy_form"
+  ],
+  "classes": [
+   "classes.barbarian.fast_movement/fast_movement",
+   "classes.druid.circle_of_the_land.natures_ward/natures_ward",
+   "classes.monk.unarmored_defense/unarmored_defense",
+   "classes.monk.unarmored_movement/unarmored_movement",
+   "classes.ranger.roving/roving",
+   "classes.rogue.thief.second_story_work/climber",
+   "classes.sorcerer.draconic_sorcery.draconic_resilience/draconic_resilience",
+   "classes.sorcerer.draconic_sorcery.elemental_affinity/elemental_affinity",
+   "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience"
+  ]
+ },
+ "candidate_id": "15d-C22-sheet-grants-speed-resistance-ac",
+ "component_applicability": [],
+ "dry_run_base": false,
+ "facts": [
+  {
+   "component_key": "speed",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 30,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "30 feet",
+    "file": "character-origins.md",
+    "line": 101,
+    "quote": "**Speed:** 30 feet"
+   }
+  },
+  {
+   "component_key": "speed",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 30,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.dwarf",
+   "source": {
+    "clause": "30 feet",
+    "file": "character-origins.md",
+    "line": 166,
+    "quote": "**Speed:** 30 feet"
+   }
+  },
+  {
+   "component_key": "speed",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 30,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.elf",
+   "source": {
+    "clause": "30 feet",
+    "file": "character-origins.md",
+    "line": 184,
+    "quote": "**Speed:** 30 feet"
+   }
+  },
+  {
+   "component_key": "speed",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 30,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.gnome",
+   "source": {
+    "clause": "30 feet",
+    "file": "character-origins.md",
+    "line": 239,
+    "quote": "**Speed:** 30 feet"
+   }
+  },
+  {
+   "component_key": "speed",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 35,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.goliath",
+   "source": {
+    "clause": "35 feet",
+    "file": "character-origins.md",
+    "line": 257,
+    "quote": "**Speed:** 35 feet"
+   }
+  },
+  {
+   "component_key": "speed",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 30,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.halfling",
+   "source": {
+    "clause": "30 feet",
+    "file": "character-origins.md",
+    "line": 283,
+    "quote": "**Speed:** 30 feet"
+   }
+  },
+  {
+   "component_key": "speed",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 30,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.human",
+   "source": {
+    "clause": "30 feet",
+    "file": "character-origins.md",
+    "line": 299,
+    "quote": "**Speed:** 30 feet"
+   }
+  },
+  {
+   "component_key": "speed",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 30,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.orc",
+   "source": {
+    "clause": "30 feet",
+    "file": "character-origins.md",
+    "line": 313,
+    "quote": "**Speed:** 30 feet"
+   }
+  },
+  {
+   "component_key": "speed",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 30,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.tiefling",
+   "source": {
+    "clause": "30 feet",
+    "file": "character-origins.md",
+    "line": 329,
+    "quote": "**Speed:** 30 feet"
+   }
+  },
+  {
+   "component_key": "elven_lineage",
+   "fact": {
+    "chosen": {
+     "choice": {
+      "component_key": "elven_lineage",
+      "record_key": "character_origins.elf"
+     },
+     "option": "wood_elf"
+    },
+    "equal_to_speed": false,
+    "family": "speed_grant",
+    "feet": 35,
+    "mode": "walk"
+   },
+   "record_key": "character_origins.elf",
+   "source": {
+    "clause": "Your Speed increases to 35 feet.",
+    "file": "character-origins.md",
+    "line": 222,
+    "quote": "      <td>Your Speed increases to 35 feet. You also know the Druidcraft cantrip.</td>"
+   }
+  },
+  {
+   "component_key": "dwarven_resilience",
+   "fact": {
+    "authority": "standing",
+    "chosen": null,
+    "damage_type": "poison",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dwarf",
+   "source": {
+    "clause": "You have Resistance to Poison damage.",
+    "file": "character-origins.md",
+    "line": 172,
+    "quote": "_Dwarven Resilience._ You have Resistance to Poison damage. You also have Advantage on saving throws you make to avoid or end the Poisoned condition."
+   }
+  },
+  {
+   "component_key": "dwarven_resilience",
+   "fact": {
+    "condition": "poisoned",
+    "family": "condition_save_advantage",
+    "state": "advantage"
+   },
+   "record_key": "character_origins.dwarf",
+   "source": {
+    "clause": "You also have Advantage on saving throws you make to avoid or end the Poisoned condition.",
+    "file": "character-origins.md",
+    "line": 172,
+    "quote": "_Dwarven Resilience._ You have Resistance to Poison damage. You also have Advantage on saving throws you make to avoid or end the Poisoned condition."
+   }
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "black"
+    },
+    "damage_type": "acid",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "Black",
+     "file": "character-origins.md",
+     "line": 120,
+     "quote": "      <td>Black</td>"
+    },
+    {
+     "clause": "Acid",
+     "file": "character-origins.md",
+     "line": 121,
+     "quote": "      <td>Acid</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "blue"
+    },
+    "damage_type": "lightning",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "Blue",
+     "file": "character-origins.md",
+     "line": 126,
+     "quote": "      <td>Blue</td>"
+    },
+    {
+     "clause": "Lightning",
+     "file": "character-origins.md",
+     "line": 127,
+     "quote": "      <td>Lightning</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "brass"
+    },
+    "damage_type": "fire",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "Brass",
+     "file": "character-origins.md",
+     "line": 132,
+     "quote": "      <td>Brass</td>"
+    },
+    {
+     "clause": "Fire",
+     "file": "character-origins.md",
+     "line": 133,
+     "quote": "      <td>Fire</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "bronze"
+    },
+    "damage_type": "lightning",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "Bronze",
+     "file": "character-origins.md",
+     "line": 138,
+     "quote": "      <td>Bronze</td>"
+    },
+    {
+     "clause": "Lightning",
+     "file": "character-origins.md",
+     "line": 139,
+     "quote": "      <td>Lightning</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "copper"
+    },
+    "damage_type": "acid",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "Copper",
+     "file": "character-origins.md",
+     "line": 144,
+     "quote": "      <td>Copper</td>"
+    },
+    {
+     "clause": "Acid",
+     "file": "character-origins.md",
+     "line": 145,
+     "quote": "      <td>Acid</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "gold"
+    },
+    "damage_type": "fire",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "Gold",
+     "file": "character-origins.md",
+     "line": 122,
+     "quote": "      <td>Gold</td>"
+    },
+    {
+     "clause": "Fire",
+     "file": "character-origins.md",
+     "line": 123,
+     "quote": "      <td>Fire</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "green"
+    },
+    "damage_type": "poison",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "Green",
+     "file": "character-origins.md",
+     "line": 128,
+     "quote": "      <td>Green</td>"
+    },
+    {
+     "clause": "Poison",
+     "file": "character-origins.md",
+     "line": 129,
+     "quote": "      <td>Poison</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "red"
+    },
+    "damage_type": "fire",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "Red",
+     "file": "character-origins.md",
+     "line": 134,
+     "quote": "      <td>Red</td>"
+    },
+    {
+     "clause": "Fire",
+     "file": "character-origins.md",
+     "line": 135,
+     "quote": "      <td>Fire</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "silver"
+    },
+    "damage_type": "cold",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "Silver",
+     "file": "character-origins.md",
+     "line": 140,
+     "quote": "      <td>Silver</td>"
+    },
+    {
+     "clause": "Cold",
+     "file": "character-origins.md",
+     "line": 141,
+     "quote": "      <td>Cold</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "damage_resistance",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "draconic_ancestry",
+      "record_key": "character_origins.dragonborn"
+     },
+     "option": "white"
+    },
+    "damage_type": "cold",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.dragonborn",
+   "source": {
+    "clause": "You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "file": "character-origins.md",
+    "line": 156,
+    "quote": "_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait."
+   },
+   "table_sources": [
+    {
+     "clause": "White",
+     "file": "character-origins.md",
+     "line": 146,
+     "quote": "      <td>White</td>"
+    },
+    {
+     "clause": "Cold",
+     "file": "character-origins.md",
+     "line": 147,
+     "quote": "      <td>Cold</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "fiendish_legacy",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_legacy",
+      "record_key": "character_origins.tiefling"
+     },
+     "option": "abyssal"
+    },
+    "damage_type": "poison",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.tiefling",
+   "source": {
+    "clause": "You have Resistance to Poison damage.",
+    "file": "character-origins.md",
+    "line": 355,
+    "quote": "      <td>You have Resistance to Poison damage. You also know the Poison Spray cantrip.</td>"
+   }
+  },
+  {
+   "component_key": "fiendish_legacy",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_legacy",
+      "record_key": "character_origins.tiefling"
+     },
+     "option": "chthonic"
+    },
+    "damage_type": "necrotic",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.tiefling",
+   "source": {
+    "clause": "You have Resistance to Necrotic damage.",
+    "file": "character-origins.md",
+    "line": 361,
+    "quote": "      <td>You have Resistance to Necrotic damage. You also know the Chill Touch cantrip.</td>"
+   }
+  },
+  {
+   "component_key": "fiendish_legacy",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_legacy",
+      "record_key": "character_origins.tiefling"
+     },
+     "option": "infernal"
+    },
+    "damage_type": "fire",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "record_key": "character_origins.tiefling",
+   "source": {
+    "clause": "You have Resistance to Fire damage.",
+    "file": "character-origins.md",
+    "line": 367,
+    "quote": "      <td>You have Resistance to Fire damage. You also know the Fire Bolt cantrip.</td>"
+   }
+  },
+  {
+   "component_key": "shadowy_form",
+   "fact": {
+    "authority": "conditional",
+    "chosen": null,
+    "damage_type": null,
+    "except_types": [
+     "psychic",
+     "radiant"
+    ],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "all",
+    "selected_after": [],
+    "while_in": [
+     "dim_light",
+     "darkness"
+    ]
+   },
+   "record_key": "feats.boon_of_the_night_spirit",
+   "source": {
+    "clause": "While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant.",
+    "file": "feats.md",
+    "line": 173,
+    "quote": "_Shadowy Form._ While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant."
+   }
+  },
+  {
+   "component_key": "fast_movement",
+   "fact": {
+    "family": "speed_increase",
+    "feet": 10,
+    "feet_by_level": [],
+    "not_wearing": [
+     "heavy"
+    ],
+    "not_wielding_shield": false
+   },
+   "record_key": "classes.barbarian.fast_movement",
+   "source": {
+    "clause": "Your speed increases by 10 feet while you aren't wearing Heavy armor.",
+    "file": "classes.md",
+    "line": 296,
+    "quote": "Your speed increases by 10 feet while you aren't wearing Heavy armor."
+   }
+  },
+  {
+   "component_key": "roving",
+   "fact": {
+    "family": "speed_increase",
+    "feet": 10,
+    "feet_by_level": [],
+    "not_wearing": [
+     "heavy"
+    ],
+    "not_wielding_shield": false
+   },
+   "record_key": "classes.ranger.roving",
+   "source": {
+    "clause": "Your Speed increases by 10 feet while you aren't wearing Heavy armor.",
+    "file": "classes.md",
+    "line": 6380,
+    "quote": "Your Speed increases by 10 feet while you aren't wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed."
+   }
+  },
+  {
+   "component_key": "roving",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": true,
+    "family": "speed_grant",
+    "feet": null,
+    "mode": "climb"
+   },
+   "record_key": "classes.ranger.roving",
+   "source": {
+    "clause": "You also have a Climb Speed and a Swim Speed equal to your Speed.",
+    "file": "classes.md",
+    "line": 6380,
+    "quote": "Your Speed increases by 10 feet while you aren't wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed."
+   }
+  },
+  {
+   "component_key": "roving",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": true,
+    "family": "speed_grant",
+    "feet": null,
+    "mode": "swim"
+   },
+   "record_key": "classes.ranger.roving",
+   "source": {
+    "clause": "You also have a Climb Speed and a Swim Speed equal to your Speed.",
+    "file": "classes.md",
+    "line": 6380,
+    "quote": "Your Speed increases by 10 feet while you aren't wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed."
+   }
+  },
+  {
+   "component_key": "unarmored_movement",
+   "fact": {
+    "family": "speed_increase",
+    "feet": null,
+    "feet_by_level": [
+     {
+      "bonus": 10,
+      "level": 2
+     },
+     {
+      "bonus": 10,
+      "level": 3
+     },
+     {
+      "bonus": 10,
+      "level": 4
+     },
+     {
+      "bonus": 10,
+      "level": 5
+     },
+     {
+      "bonus": 15,
+      "level": 6
+     },
+     {
+      "bonus": 15,
+      "level": 7
+     },
+     {
+      "bonus": 15,
+      "level": 8
+     },
+     {
+      "bonus": 15,
+      "level": 9
+     },
+     {
+      "bonus": 20,
+      "level": 10
+     },
+     {
+      "bonus": 20,
+      "level": 11
+     },
+     {
+      "bonus": 20,
+      "level": 12
+     },
+     {
+      "bonus": 20,
+      "level": 13
+     },
+     {
+      "bonus": 25,
+      "level": 14
+     },
+     {
+      "bonus": 25,
+      "level": 15
+     },
+     {
+      "bonus": 25,
+      "level": 16
+     },
+     {
+      "bonus": 25,
+      "level": 17
+     },
+     {
+      "bonus": 30,
+      "level": 18
+     },
+     {
+      "bonus": 30,
+      "level": 19
+     },
+     {
+      "bonus": 30,
+      "level": 20
+     }
+    ],
+    "not_wearing": [
+     "light",
+     "medium",
+     "heavy"
+    ],
+    "not_wielding_shield": true
+   },
+   "record_key": "classes.monk.unarmored_movement",
+   "source": {
+    "clause": "Your speed increases by 10 feet while you aren't wearing armor or wielding a Shield. This bonus increases when you reach certain Monk levels, as shown on the Monk Features table.",
+    "file": "classes.md",
+    "line": 5093,
+    "quote": "Your speed increases by 10 feet while you aren't wearing armor or wielding a Shield. This bonus increases when you reach certain Monk levels, as shown on the Monk Features table."
+   },
+   "table_sources": [
+    {
+     "clause": "+10 ft.",
+     "file": "classes.md",
+     "line": 4906,
+     "quote": "      <td>+10 ft.</td>"
+    },
+    {
+     "clause": "+10 ft.",
+     "file": "classes.md",
+     "line": 4914,
+     "quote": "      <td>+10 ft.</td>"
+    },
+    {
+     "clause": "+10 ft.",
+     "file": "classes.md",
+     "line": 4922,
+     "quote": "      <td>+10 ft.</td>"
+    },
+    {
+     "clause": "+10 ft.",
+     "file": "classes.md",
+     "line": 4930,
+     "quote": "      <td>+10 ft.</td>"
+    },
+    {
+     "clause": "+15 ft.",
+     "file": "classes.md",
+     "line": 4938,
+     "quote": "      <td>+15 ft.</td>"
+    },
+    {
+     "clause": "+15 ft.",
+     "file": "classes.md",
+     "line": 4946,
+     "quote": "      <td>+15 ft.</td>"
+    },
+    {
+     "clause": "+15 ft.",
+     "file": "classes.md",
+     "line": 4954,
+     "quote": "      <td>+15 ft.</td>"
+    },
+    {
+     "clause": "+15 ft.",
+     "file": "classes.md",
+     "line": 4962,
+     "quote": "      <td>+15 ft.</td>"
+    },
+    {
+     "clause": "+20 ft.",
+     "file": "classes.md",
+     "line": 4970,
+     "quote": "      <td>+20 ft.</td>"
+    },
+    {
+     "clause": "+20 ft.",
+     "file": "classes.md",
+     "line": 4978,
+     "quote": "      <td>+20 ft.</td>"
+    },
+    {
+     "clause": "+20 ft.",
+     "file": "classes.md",
+     "line": 4986,
+     "quote": "      <td>+20 ft.</td>"
+    },
+    {
+     "clause": "+20 ft.",
+     "file": "classes.md",
+     "line": 4994,
+     "quote": "      <td>+20 ft.</td>"
+    },
+    {
+     "clause": "+25 ft.",
+     "file": "classes.md",
+     "line": 5002,
+     "quote": "      <td>+25 ft.</td>"
+    },
+    {
+     "clause": "+25 ft.",
+     "file": "classes.md",
+     "line": 5010,
+     "quote": "      <td>+25 ft.</td>"
+    },
+    {
+     "clause": "+25 ft.",
+     "file": "classes.md",
+     "line": 5018,
+     "quote": "      <td>+25 ft.</td>"
+    },
+    {
+     "clause": "+25 ft.",
+     "file": "classes.md",
+     "line": 5026,
+     "quote": "      <td>+25 ft.</td>"
+    },
+    {
+     "clause": "+30 ft.",
+     "file": "classes.md",
+     "line": 5034,
+     "quote": "      <td>+30 ft.</td>"
+    },
+    {
+     "clause": "+30 ft.",
+     "file": "classes.md",
+     "line": 5042,
+     "quote": "      <td>+30 ft.</td>"
+    },
+    {
+     "clause": "+30 ft.",
+     "file": "classes.md",
+     "line": 5050,
+     "quote": "      <td>+30 ft.</td>"
+    }
+   ]
+  },
+  {
+   "component_key": "climber",
+   "fact": {
+    "chosen": null,
+    "equal_to_speed": true,
+    "family": "speed_grant",
+    "feet": null,
+    "mode": "climb"
+   },
+   "record_key": "classes.rogue.thief.second_story_work",
+   "source": {
+    "clause": "You gain a Climb Speed equal to your Speed.",
+    "file": "classes.md",
+    "line": 7072,
+    "quote": "_Climber._ You gain a Climb Speed equal to your Speed."
+   }
+  },
+  {
+   "component_key": "unarmored_defense",
+   "fact": {
+    "adds_modifiers": [
+     "dexterity",
+     "wisdom"
+    ],
+    "base": 10,
+    "family": "unarmored_armor_class",
+    "shield_allowed": false
+   },
+   "record_key": "classes.monk.unarmored_defense",
+   "source": {
+    "clause": "While you aren't wearing armor or wielding a Shield, your base Armor Class equals 10 plus your Dexterity and Wisdom modifiers.",
+    "file": "classes.md",
+    "line": 5072,
+    "quote": "While you aren't wearing armor or wielding a Shield, your base Armor Class equals 10 plus your Dexterity and Wisdom modifiers."
+   }
+  },
+  {
+   "component_key": "draconic_resilience",
+   "fact": {
+    "adds_modifiers": [
+     "dexterity",
+     "charisma"
+    ],
+    "base": 10,
+    "family": "unarmored_armor_class",
+    "shield_allowed": true
+   },
+   "record_key": "classes.sorcerer.draconic_sorcery.draconic_resilience",
+   "source": {
+    "clause": "While you aren't wearing armor, your base Armor Class equals 10 plus your Dexterity and Charisma modifiers.",
+    "file": "classes.md",
+    "line": 8572,
+    "quote": "Parts of you are also covered by dragon-like scales. While you aren't wearing armor, your base Armor Class equals 10 plus your Dexterity and Charisma modifiers."
+   }
+  },
+  {
+   "component_key": "elemental_affinity",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "elemental_affinity",
+      "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity"
+     },
+     "option": "acid"
+    },
+    "damage_type": "acid",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type",
+     "file": "classes.md",
+     "line": 8611,
+     "quote": "You have Resistance to that damage type, and when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell."
+    }
+   ],
+   "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity",
+   "source": {
+    "clause": "Choose one of those types: Acid, Cold, Fire, Lightning, or Poison.",
+    "file": "classes.md",
+    "line": 8609,
+    "quote": "Your draconic magic has an affinity with a damage type associated with dragons. Choose one of those types: Acid, Cold, Fire, Lightning, or Poison."
+   }
+  },
+  {
+   "component_key": "elemental_affinity",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "elemental_affinity",
+      "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity"
+     },
+     "option": "cold"
+    },
+    "damage_type": "cold",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type",
+     "file": "classes.md",
+     "line": 8611,
+     "quote": "You have Resistance to that damage type, and when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell."
+    }
+   ],
+   "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity",
+   "source": {
+    "clause": "Choose one of those types: Acid, Cold, Fire, Lightning, or Poison.",
+    "file": "classes.md",
+    "line": 8609,
+    "quote": "Your draconic magic has an affinity with a damage type associated with dragons. Choose one of those types: Acid, Cold, Fire, Lightning, or Poison."
+   }
+  },
+  {
+   "component_key": "elemental_affinity",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "elemental_affinity",
+      "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity"
+     },
+     "option": "fire"
+    },
+    "damage_type": "fire",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type",
+     "file": "classes.md",
+     "line": 8611,
+     "quote": "You have Resistance to that damage type, and when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell."
+    }
+   ],
+   "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity",
+   "source": {
+    "clause": "Choose one of those types: Acid, Cold, Fire, Lightning, or Poison.",
+    "file": "classes.md",
+    "line": 8609,
+    "quote": "Your draconic magic has an affinity with a damage type associated with dragons. Choose one of those types: Acid, Cold, Fire, Lightning, or Poison."
+   }
+  },
+  {
+   "component_key": "elemental_affinity",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "elemental_affinity",
+      "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity"
+     },
+     "option": "lightning"
+    },
+    "damage_type": "lightning",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type",
+     "file": "classes.md",
+     "line": 8611,
+     "quote": "You have Resistance to that damage type, and when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell."
+    }
+   ],
+   "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity",
+   "source": {
+    "clause": "Choose one of those types: Acid, Cold, Fire, Lightning, or Poison.",
+    "file": "classes.md",
+    "line": 8609,
+    "quote": "Your draconic magic has an affinity with a damage type associated with dragons. Choose one of those types: Acid, Cold, Fire, Lightning, or Poison."
+   }
+  },
+  {
+   "component_key": "elemental_affinity",
+   "fact": {
+    "authority": "standing",
+    "chosen": {
+     "choice": {
+      "component_key": "elemental_affinity",
+      "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity"
+     },
+     "option": "poison"
+    },
+    "damage_type": "poison",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type",
+     "file": "classes.md",
+     "line": 8611,
+     "quote": "You have Resistance to that damage type, and when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell."
+    }
+   ],
+   "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity",
+   "source": {
+    "clause": "Choose one of those types: Acid, Cold, Fire, Lightning, or Poison.",
+    "file": "classes.md",
+    "line": 8609,
+    "quote": "Your draconic magic has an affinity with a damage type associated with dragons. Choose one of those types: Acid, Cold, Fire, Lightning, or Poison."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "acid"
+    },
+    "damage_type": "acid",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "bludgeoning"
+    },
+    "damage_type": "bludgeoning",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "cold"
+    },
+    "damage_type": "cold",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "fire"
+    },
+    "damage_type": "fire",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "lightning"
+    },
+    "damage_type": "lightning",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "necrotic"
+    },
+    "damage_type": "necrotic",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "piercing"
+    },
+    "damage_type": "piercing",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "poison"
+    },
+    "damage_type": "poison",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "psychic"
+    },
+    "damage_type": "psychic",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "radiant"
+    },
+    "damage_type": "radiant",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "slashing"
+    },
+    "damage_type": "slashing",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "fiendish_resilience",
+      "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+     },
+     "option": "thunder"
+    },
+    "damage_type": "thunder",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "short_rest",
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "more_sources": [
+    {
+     "clause": "You have Resistance to that damage type until you choose a different one with this feature.",
+     "file": "classes.md",
+     "line": 9725,
+     "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience",
+   "source": {
+    "clause": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest.",
+    "file": "classes.md",
+    "line": 9725,
+    "quote": "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature."
+   }
+  },
+  {
+   "component_key": "natures_ward",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "circle_of_the_land_spells",
+      "record_key": "classes.druid.circle_of_the_land.circle_of_the_land_spells"
+     },
+     "option": "arid"
+    },
+    "damage_type": "fire",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "record_key": "classes.druid.circle_of_the_land.natures_ward",
+   "source": {
+    "clause": "you have Resistance to a damage type associated with your current land choice in the Circle Spells feature",
+    "file": "classes.md",
+    "line": 4469,
+    "quote": "You are immune to the Poisoned condition, and you have Resistance to a damage type associated with your current land choice in the Circle Spells feature, as shown in the Nature's Ward table."
+   },
+   "table_sources": [
+    {
+     "clause": "Arid",
+     "file": "classes.md",
+     "line": 4484,
+     "quote": "      <td>Arid</td>"
+    },
+    {
+     "clause": "Fire",
+     "file": "classes.md",
+     "line": 4485,
+     "quote": "      <td>Fire</td>"
+    },
+    {
+     "clause": "Whenever you finish a Long Rest, choose one type of land",
+     "file": "classes.md",
+     "line": 4337,
+     "quote": "Whenever you finish a Long Rest, choose one type of land: arid, polar, temperate, or tropical. Consult the table below that corresponds to the chosen type; you have the spells listed for your Druid level and lower prepared."
+    }
+   ]
+  },
+  {
+   "component_key": "natures_ward",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "circle_of_the_land_spells",
+      "record_key": "classes.druid.circle_of_the_land.circle_of_the_land_spells"
+     },
+     "option": "temperate"
+    },
+    "damage_type": "lightning",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "record_key": "classes.druid.circle_of_the_land.natures_ward",
+   "source": {
+    "clause": "you have Resistance to a damage type associated with your current land choice in the Circle Spells feature",
+    "file": "classes.md",
+    "line": 4469,
+    "quote": "You are immune to the Poisoned condition, and you have Resistance to a damage type associated with your current land choice in the Circle Spells feature, as shown in the Nature's Ward table."
+   },
+   "table_sources": [
+    {
+     "clause": "Temperate",
+     "file": "classes.md",
+     "line": 4486,
+     "quote": "      <td>Temperate</td>"
+    },
+    {
+     "clause": "Lightning",
+     "file": "classes.md",
+     "line": 4487,
+     "quote": "      <td>Lightning</td>"
+    },
+    {
+     "clause": "Whenever you finish a Long Rest, choose one type of land",
+     "file": "classes.md",
+     "line": 4337,
+     "quote": "Whenever you finish a Long Rest, choose one type of land: arid, polar, temperate, or tropical. Consult the table below that corresponds to the chosen type; you have the spells listed for your Druid level and lower prepared."
+    }
+   ]
+  },
+  {
+   "component_key": "natures_ward",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "circle_of_the_land_spells",
+      "record_key": "classes.druid.circle_of_the_land.circle_of_the_land_spells"
+     },
+     "option": "polar"
+    },
+    "damage_type": "cold",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "record_key": "classes.druid.circle_of_the_land.natures_ward",
+   "source": {
+    "clause": "you have Resistance to a damage type associated with your current land choice in the Circle Spells feature",
+    "file": "classes.md",
+    "line": 4469,
+    "quote": "You are immune to the Poisoned condition, and you have Resistance to a damage type associated with your current land choice in the Circle Spells feature, as shown in the Nature's Ward table."
+   },
+   "table_sources": [
+    {
+     "clause": "Polar",
+     "file": "classes.md",
+     "line": 4490,
+     "quote": "      <td>Polar</td>"
+    },
+    {
+     "clause": "Cold",
+     "file": "classes.md",
+     "line": 4491,
+     "quote": "      <td>Cold</td>"
+    },
+    {
+     "clause": "Whenever you finish a Long Rest, choose one type of land",
+     "file": "classes.md",
+     "line": 4337,
+     "quote": "Whenever you finish a Long Rest, choose one type of land: arid, polar, temperate, or tropical. Consult the table below that corresponds to the chosen type; you have the spells listed for your Druid level and lower prepared."
+    }
+   ]
+  },
+  {
+   "component_key": "natures_ward",
+   "fact": {
+    "authority": "rest_selected",
+    "chosen": {
+     "choice": {
+      "component_key": "circle_of_the_land_spells",
+      "record_key": "classes.druid.circle_of_the_land.circle_of_the_land_spells"
+     },
+     "option": "tropical"
+    },
+    "damage_type": "poison",
+    "except_types": [],
+    "family": "damage_response_grant",
+    "response": "resistance",
+    "scope": "specific",
+    "selected_after": [
+     "long_rest"
+    ],
+    "while_in": []
+   },
+   "record_key": "classes.druid.circle_of_the_land.natures_ward",
+   "source": {
+    "clause": "you have Resistance to a damage type associated with your current land choice in the Circle Spells feature",
+    "file": "classes.md",
+    "line": 4469,
+    "quote": "You are immune to the Poisoned condition, and you have Resistance to a damage type associated with your current land choice in the Circle Spells feature, as shown in the Nature's Ward table."
+   },
+   "table_sources": [
+    {
+     "clause": "Tropical",
+     "file": "classes.md",
+     "line": 4492,
+     "quote": "      <td>Tropical</td>"
+    },
+    {
+     "clause": "Poison",
+     "file": "classes.md",
+     "line": 4493,
+     "quote": "      <td>Poison</td>"
+    },
+    {
+     "clause": "Whenever you finish a Long Rest, choose one type of land",
+     "file": "classes.md",
+     "line": 4337,
+     "quote": "Whenever you finish a Long Rest, choose one type of land: arid, polar, temperate, or tropical. Consult the table below that corresponds to the chosen type; you have the spells listed for your Druid level and lower prepared."
+    }
+   ]
+  }
+ ],
+ "facts_added_to_mixed": [
+  {
+   "component_key": "draconic_resilience",
+   "record_key": "classes.sorcerer.draconic_sorcery.draconic_resilience"
+  },
+  {
+   "component_key": "elemental_affinity",
+   "record_key": "classes.sorcerer.draconic_sorcery.elemental_affinity"
+  },
+  {
+   "component_key": "fiendish_resilience",
+   "record_key": "classes.warlock.fiend_patron.fiendish_resilience"
+  },
+  {
+   "component_key": "natures_ward",
+   "record_key": "classes.druid.circle_of_the_land.natures_ward"
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "speed",
+   "from": "prose_bound",
+   "record_key": "character_origins.dragonborn",
+   "to": "mixed"
+  },
+  {
+   "component_key": "speed",
+   "from": "prose_bound",
+   "record_key": "character_origins.dwarf",
+   "to": "mixed"
+  },
+  {
+   "component_key": "speed",
+   "from": "prose_bound",
+   "record_key": "character_origins.elf",
+   "to": "mixed"
+  },
+  {
+   "component_key": "speed",
+   "from": "prose_bound",
+   "record_key": "character_origins.gnome",
+   "to": "mixed"
+  },
+  {
+   "component_key": "speed",
+   "from": "prose_bound",
+   "record_key": "character_origins.goliath",
+   "to": "mixed"
+  },
+  {
+   "component_key": "speed",
+   "from": "prose_bound",
+   "record_key": "character_origins.halfling",
+   "to": "mixed"
+  },
+  {
+   "component_key": "speed",
+   "from": "prose_bound",
+   "record_key": "character_origins.human",
+   "to": "mixed"
+  },
+  {
+   "component_key": "speed",
+   "from": "prose_bound",
+   "record_key": "character_origins.orc",
+   "to": "mixed"
+  },
+  {
+   "component_key": "speed",
+   "from": "prose_bound",
+   "record_key": "character_origins.tiefling",
+   "to": "mixed"
+  },
+  {
+   "component_key": "elven_lineage",
+   "from": "prose_bound",
+   "record_key": "character_origins.elf",
+   "to": "mixed"
+  },
+  {
+   "component_key": "dwarven_resilience",
+   "from": "prose_bound",
+   "record_key": "character_origins.dwarf",
+   "to": "mixed"
+  },
+  {
+   "component_key": "damage_resistance",
+   "from": "prose_bound",
+   "record_key": "character_origins.dragonborn",
+   "to": "mixed"
+  },
+  {
+   "component_key": "fiendish_legacy",
+   "from": "prose_bound",
+   "record_key": "character_origins.tiefling",
+   "to": "mixed"
+  },
+  {
+   "component_key": "shadowy_form",
+   "from": "prose_bound",
+   "record_key": "feats.boon_of_the_night_spirit",
+   "to": "mixed"
+  },
+  {
+   "component_key": "fast_movement",
+   "from": "prose_bound",
+   "record_key": "classes.barbarian.fast_movement",
+   "to": "mixed"
+  },
+  {
+   "component_key": "unarmored_movement",
+   "from": "prose_bound",
+   "record_key": "classes.monk.unarmored_movement",
+   "to": "mixed"
+  },
+  {
+   "component_key": "unarmored_defense",
+   "from": "prose_bound",
+   "record_key": "classes.monk.unarmored_defense",
+   "to": "mixed"
+  },
+  {
+   "component_key": "roving",
+   "from": "prose_bound",
+   "record_key": "classes.ranger.roving",
+   "to": "mixed"
+  },
+  {
+   "component_key": "climber",
+   "from": "prose_bound",
+   "record_key": "classes.rogue.thief.second_story_work",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "why": "Flavor; no mechanical consequence"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1027,
+    1277
+   ],
+   "why": "The two glossary headings, 'Long Rest' and 'Short Rest'. Each record is already keyed by them"
+  },
+  {
+   "clause": "such as reading, talking, eating, or standing watch",
+   "file": "rules-glossary.md",
+   "lines": [
+    1029
+   ],
+   "why": "The examples of light activity. The typed bound is the level (light_activity); the examples illustrate it and add no field. :1279 names the same four, which is how its 'nothing more strenuous than' reads as light_activity (readings_to_check.activity_is_not_interruption)"
+  },
+  {
+   "clause": "_See also_ \"Short Rest.\"",
+   "file": "rules-glossary.md",
+   "lines": [
+    1050
+   ],
+   "why": "A cross-reference; the benefits it points at are typed as benefits_of: short_rest"
+  },
+  {
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "file": "character-origins.md",
+   "lines": [
+    233
+   ],
+   "why": "Left on character_origins.elf/trance beside the typed alternative. The first sentence says the Elf needs no sleep; the trance's own Long Rest is typed as rest_alternative, so the glossary's 6-hour sleep bound is not what an Elf finishing a Long Rest in trance must meet. Immunity to magical sleep is a condition rule of another kind, not a rest fact, and is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    258
+   ],
+   "why": "The heading 'Level 1: Unarmored Defense'. The record classes.barbarian.unarmored_defense is already keyed by it, and its level is the class progression's (classes.md :74, 'Rage, Unarmored Defense, Weapon Mastery' at level 1), unchanged"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    298
+   ],
+   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.feral_instinct, level 7}"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    313,
+    327
+   ],
+   "why": "The two feature headings, 'Level 11: Relentless Rage' and 'Level 15: Persistent Rage'. Feature gain at Barbarian 11 and 15 is already typed by the class's progression rows (Barbarian Features table, :154 and :186)"
+  },
+  {
+   "clause": "Your Rage can keep you fighting despite grievous wounds.",
+   "file": "classes.md",
+   "lines": [
+    315
+   ],
+   "why": "Introductory sentence; states no rule"
+  },
+  {
+   "clause": "When you receive healing, add the restored Hit Points to your current Hit Points.",
+   "file": "playing-the-game.md",
+   "lines": [
+    1205
+   ],
+   "why": "The rest of the Healing paragraph beside the typed cap: adding restored Hit Points to current Hit Points, 'so any Hit Points regained in excess of the maximum are lost', and the worked example (8 Hit Points of healing at 14 of 20 restores 6). C20 types only the cap 'Your Hit Points can't exceed your Hit Point maximum'; healing arithmetic is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    268
+   ],
+   "why": "The feature heading 'Level 2: Danger Sense'. Feature gain at Barbarian 2 is already typed by the class's progression row (Barbarian Features table, :82), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.danger_sense, level 2}"
+  },
+  {
+   "clause": "You gain an uncanny sense of when things aren't as they should be, giving you an edge when you dodge perils.",
+   "file": "classes.md",
+   "lines": [
+    270
+   ],
+   "why": "Introductory sentence; states no rule. The second sentence of :270 is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    190,
+    192,
+    194,
+    210,
+    216,
+    222
+   ],
+   "why": "Elven Lineage's other clauses stay prose on character_origins.elf/elven_lineage: the lineage choice itself (the sheet records it as the elven_lineage vocabulary), the level 3 and 5 spells, the spellcasting-ability choice, the Drow Darkvision range, the High Elf cantrip swap and the Wood Elf's Druidcraft. Only the Wood Elf's 'Your Speed increases to 35 feet.' (:222) is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    335,
+    337,
+    339,
+    355,
+    361,
+    367
+   ],
+   "why": "Fiendish Legacy's other clauses stay prose on character_origins.tiefling/fiendish_legacy: the legacy choice, the cantrips and the level 3 and 5 spells. Only each row's 'You have Resistance to X damage.' is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8611
+   ],
+   "why": "Elemental Affinity's rider, adding the Charisma modifier to one damage roll of a spell of the chosen type, stays prose; only the Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4469
+   ],
+   "why": "Nature's Ward's 'You are immune to the Poisoned condition' stays prose (see not_in_this_candidate); only the land-keyed Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8572
+   ],
+   "why": "Draconic Resilience's 'Parts of you are also covered by dragon-like scales.' is descriptive; the unarmored Armor Class sentence is typed and the Hit Point sentence (:8570) was already typed"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C21 fact",
+   "why": "carried from recorded C21 unchanged. C22 adds facts to 23 components of the character-origins-feats and classes batches, changing only their facts and, for the 19 prose_bound ones, their handling"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    9040
+   ],
+   "what": "Gift of the Depths (Eldritch Invocation, Swim Speed equal to your Speed)",
+   "why": "Its component belongs to the class-option-catalogues batch, anchored at proposal 6d11f46a95c5a03d519be29ccaea43895ede4930d678116c7b0615e9a24236c2 (schema 16). No proposal with that identity is on disk in this checkout (the two class-option-catalogues REGEN proposals under .claude/review-notes are bound to earlier releases: ba5e78d5..., dd7e7e3d...), so the batch cannot be excised and re-accepted natively here. The speed_grant shape is ready for it (mode swim, equal_to_speed). Open; a later successor with that proposal types it. It is a level 5+ Warlock option, so level 1 creation never meets it"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4469
+   ],
+   "what": "Nature's Ward Poisoned immunity",
+   "why": "A standing condition immunity granted to a character. The accepted condition_effect family has no standing-grant marker, so typing it there would repeat the Rage ambiguity (a fact on a held feature that a sheet reader cannot tell from a while-active one). AC2 asks for resistances; the immunity is a level 10 Druid case. Open"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    229
+   ],
+   "what": "Fey Ancestry (Elf, Advantage on saves to avoid or end Charmed)",
+   "why": "Same shape as Dwarven Resilience's Poisoned clause (condition_save_advantage). Not in the AC1 instruction; left open so a sibling is visible rather than silently typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    287
+   ],
+   "what": "Halfling Brave (Advantage on saves to avoid or end Frightened)",
+   "why": "Same shape as Dwarven Resilience's Poisoned clause. Left open, as Fey Ancestry"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    242
+   ],
+   "what": "Rage's Resistance (already typed as damage_response on classes.barbarian.rage/damage_resistance)",
+   "why": "While-active, not a sheet grant. Untouched: a sheet reader reads damage_response_grant only, so Rage is never credited as standing"
+  },
+  {
+   "what": "magic items granting Speed, Resistance or Armor Class",
+   "why": "magic-items.md was not inventoried. Proposed runtime-derived from held or attuned items (inventory owner), never recorded on a sheet; Codex/Owner to confirm (Q4 of the discovery note)"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    160,
+    275
+   ],
+   "what": "Draconic Flight, Large Form, Dragon Wings (classes.md:8615), Stone's Endurance, Monk Superior Defense, Superior Hunter's Defense",
+   "why": "Activated or temporary effects, owned by their runtime operations; never a recorded sheet number"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "docs/sources/community/dnd-5e-srd-markdown/feats.md": "3894f4a147df40adb8b090825b4c2e3e5ee2c67851aca42305b11f2477bcfbf7",
+  "review-15d-m1/candidate-c21/c21.json": "16c8add100c884e88fda0a8d2f31449fdacf7227c6f47b511704b4a7a9b689b8",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c21.json": "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832"
+ },
+ "readings_to_check": {
+  "condition_save_advantage_new_family": "Dwarven Resilience's 'Advantage on saving throws you make to avoid or end the Poisoned condition' is not an accepted advantage fact: RollSpec has no condition axis, and an advantage on saving throws with no ability would read as Advantage on every save. A separate family fails closed: no accepted reader of advantage facts sees it",
+  "draconic_resilience_shield_is_silent": "Draconic Resilience prints no Shield clause. Barbarian Unarmored Defense states a Shield is allowed and Monk Unarmored Defense states it is not; the general Shield rule adds its bonus to any base AC. Typed shield_allowed true. A reviewer may prefer a ruling",
+  "dragonborn_choice_lives_on_draconic_ancestry": "Damage Resistance (:156) says the type is 'determined by your Draconic Ancestry trait'. The ten grants sit on character_origins.dragonborn/damage_resistance and their chosen.choice names character_origins.dragonborn/draconic_ancestry, where the sheet records the draconic_ancestor choice. Option keys are the printed dragon names in lower case, which equal the sheet's DraconicAncestor values. The provenance claim is on the :156 span; the table rows (:119-148) are cited in table_sources",
+  "equal_to_speed_is_relational": "'a Climb Speed equal to your Speed' (Climber, Roving) is equal_to_speed true with no number: the value follows the current Speed, including conditional increases and decreases. Whether a sheet records it as a mode with no number or computes it on read is consumer work",
+  "fiendish_resilience_enumerates_twelve_types": "'Choose one damage type, other than Force' is typed as twelve rest_selected grants, one per damage type but Force, each keyed by its own type, rather than a new 'any but' choice shape. selected_after is [short_rest, long_rest] as printed",
+  "monk_column_is_the_monk_level": "feet_by_level rows are the Monk Features table's Unarmored Movement column (:4906-5050), read by Monk level as the sentence states ('when you reach certain Monk levels'). Level 1 prints a dash and has no row, as the feature is gained at Monk 2",
+  "natures_ward_names_circle_spells": "Nature's Ward says 'your current land choice in the Circle Spells feature'; the feature is printed as 'Level 3: Circle of the Land Spells' (:4335), recorded as classes.druid.circle_of_the_land.circle_of_the_land_spells. Its choice is made 'Whenever you finish a Long Rest' (:4337), so the grants are rest_selected with selected_after [long_rest]",
+  "night_spirit_illumination_is_material": "'While within Dim Light or Darkness' is while_in [dim_light, darkness]: conditional authority, judged at the time damage is taken. Bright Light, and unknown light, are not while_in; where light is unknown and material the runtime resolves it or refuses before applying damage (issue AC1)",
+  "no_initiative_spells_already_placed": "Animate Objects (spells.md:406), Giant Insect (:2750), Summon Dragon (:5275) and Find Steed (:2315), whose creatures print no Initiative, already carry created_creature_turn on their effect component (C11; Owner Decision 2026-12-05 D1 A, D2 a): after_creator for the first three, shares_creator_count with controlled_while_ridden and independent_after_incapacitated_creator for Find Steed. Each matches its printed sentence. No placement authority is added",
+  "standing_conditional_rest_selected": "damage_response_grant carries authority: standing (holds whenever the grant is held; a sheet may record it), conditional (holds only while while_in holds; never recorded on a sheet, judged at the moment of damage) or rest_selected (holds for the option last selected at one of selected_after; the selection is state, not a standing number). speed_grant is standing by definition; speed_increase is conditional on its own armor and Shield fields; condition_save_advantage is standing. Rage's accepted damage_response facts are untouched and remain while-active",
+  "wood_elf_speed_replaces_species_speed": "'Your Speed increases to 35 feet' sets the Walk Speed to 35, not +35 or +5. Typed as a standing speed_grant walk 35 keyed to the wood_elf option, beside the species' standing walk 30. Reading for the consumer: among standing walk grants held, the one keyed to a chosen option replaces the species value (equivalently the greater applies)"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: 'SRD 5.2.1 first, then player-favorable interpretation when no meaningful competing benefit.' Ingestion types only what the SRD states"
+ },
+ "schema_delta": {
+  "new_families": [
+   "condition_save_advantage",
+   "damage_response_grant",
+   "speed_grant",
+   "speed_increase"
+  ],
+  "new_value_objects": [
+   "ChosenOption"
+  ],
+  "new_vocabulary": {
+   "GrantAuthority": [
+    "standing",
+    "conditional",
+    "rest_selected"
+   ],
+   "Illumination": [
+    "dim_light",
+    "darkness"
+   ]
+  },
+  "reused_families": [
+   "unarmored_armor_class"
+  ],
+  "reused_vocabulary": [
+   "AdvantageState",
+   "ArmorCategory",
+   "ComponentReference",
+   "ConditionKind",
+   "DamageResponseKind",
+   "DamageScope",
+   "DamageType",
+   "LevelBonus",
+   "MovementMode",
+   "RestKind",
+   "AbilityScore"
+  ],
+  "to": "5d-representation-schema-34"
+ },
+ "status": "RAW CANDIDATE: not accepted, recorded or published"
+}
