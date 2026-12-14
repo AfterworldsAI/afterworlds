@@ -52,6 +52,7 @@ from afterworlds.ingestion.mechanical.representation import (
     ClassHitPointsFact,
     ClassPrimaryAbilityFact,
     ComponentDraft,
+    ConditionSaveAdvantageFact,
     CreatedCreatureTurnFact,
     CreatureExperiencePointsFact,
     CreatureInitiativeFact,
@@ -60,6 +61,7 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureSkillsFact,
     CreatureSpeedFact,
     CreatureTypeFact,
+    DamageResponseGrantFact,
     EffectDurationReplacementFact,
     EffectEndsEarlyFact,
     EffectEndsEarlyReplacementFact,
@@ -96,6 +98,8 @@ from afterworlds.ingestion.mechanical.representation import (
     RestMinimumDurationFact,
     RestResumptionFact,
     RestStartRequirementFact,
+    SpeedGrantFact,
+    SpeedIncreaseFact,
     SummonedCreatureTypeFact,
     UnarmoredArmorClassFact,
     UnknownFactFamilyError,
@@ -1339,6 +1343,18 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     # Schema 33 (C21): a Regeneration trait, on the creature printing it.
     CreatureRegenerationFact: (RecordKind.CREATURE, "a creature"),
 }
+#: Schema 34 (CRD Issue 15d C22): a character's sheet grants, each only on the
+#: species trait, class feature or feat granting it; any number per component
+#: (Dragonborn Damage Resistance states one per ancestry).
+_SHEET_GRANT_TYPES: tuple[type, ...] = (
+    SpeedGrantFact,
+    SpeedIncreaseFact,
+    DamageResponseGrantFact,
+    ConditionSaveAdvantageFact,
+)
+_SHEET_GRANT_KINDS: frozenset[RecordKind] = frozenset(
+    {RecordKind.SPECIES, RecordKind.CLASS_FEATURE, RecordKind.FEAT}
+)
 #: Families that qualify a duration, so sit beside an ``effect_lasts``.
 _DURATION_QUALIFIERS: tuple[type, ...] = (
     EffectEndsEarlyFact,
@@ -1436,6 +1452,15 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                         f"{where}: zero_hit_point_save_option counts the level of "
                         f"{cls_key}, which is no class of this release"
                     )
+            chosen = getattr(fact, "chosen", None)
+            if type(fact) in _SHEET_GRANT_TYPES and chosen is not None:
+                ref = chosen.choice
+                if (ref.record_key, ref.component_key) not in present:
+                    findings.append(
+                        f"{where}: {cast(Any, fact).FAMILY.value}.chosen names "
+                        f"{ref.record_key}/{ref.component_key}, which is no "
+                        "component of this release"
+                    )
             if isinstance(fact, CheckAbilityOptionFact):
                 ref = fact.while_active
                 if (ref.record_key, ref.component_key) not in present or kinds.get(
@@ -1469,7 +1494,8 @@ def feature_effect_placement_violations(
     qualifier beside its ``effect_lasts`` and an entry restriction beside its
     ``action_economy``; and (schema 31) each rest family only on a glossary
     rule (a rest alternative only on a species), at most once per component;
-    and (schema 33) a regeneration only on a creature, at most once.
+    and (schema 33) a regeneration only on a creature, at most once; and
+    (schema 34) a sheet grant only on a species, class feature or feat.
     Single-sourced: the corpus validator and
     the Rules Package override path (``rules_authority.application``) both ask
     it, so an override cannot leave a state the corpus would refuse. Only
@@ -1482,6 +1508,18 @@ def feature_effect_placement_violations(
     ]
     lasts = any(type(f) is EffectLastsFact for f in admitted)
     findings: list[str] = []
+    if record_kind not in _SHEET_GRANT_KINDS:
+        findings += [
+            f"{where}: {family} sits only on a species, class feature or feat"
+            for family in sorted(
+                {
+                    cast(Any, f).FAMILY.value
+                    for f in facts
+                    if type(f) in _SHEET_GRANT_TYPES
+                    and not fact_invariant_violations(f)
+                }
+            )
+        ]
     for cls, (kind, label) in _REST_PLACEMENT.items():
         family = cls.FAMILY.value  # type: ignore[attr-defined]
         stated = [f for f in admitted if type(f) is cls]

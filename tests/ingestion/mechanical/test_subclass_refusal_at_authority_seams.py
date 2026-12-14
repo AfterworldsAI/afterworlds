@@ -1188,6 +1188,9 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "CreatureSkillsFact.skills",
     "CreatureTypeFact.type_choice",
     "DamageNotationOptionFact.options",
+    "DamageResponseGrantFact.except_types",
+    "DamageResponseGrantFact.selected_after",
+    "DamageResponseGrantFact.while_in",
     "DamageTerm.addends",
     "DamageTypeSelection.vocabulary",
     "DeathSavingThrowFact.reset_on",
@@ -1226,6 +1229,8 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "SizedDamage.medium_or_smaller",
     "SkillProficiencyChoiceFact.from_skills",
     "SkillProficiencyGrantFact.skills",
+    "SpeedIncreaseFact.feet_by_level",
+    "SpeedIncreaseFact.not_wearing",
     "SpellAttackModifierFormulaFact.sum",
     "SpellSaveDcFormulaFact.plus",
     "SummonedCreatureTypeFact.forms",
@@ -1307,6 +1312,8 @@ _ACCEPTED_SOURCES = (
     ("classes.barbarian.persistent_rage", "persistent_rage"),
     # Schema 33's (C21): the Troll's Regeneration fills ``suppressed_by``.
     ("monsters.troll.troll", "traits"),
+    # Schema 34's (C22) tuple fields are reached through the first-family
+    # exemplars until a successor records them.
 )
 _ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c21.json"
 

@@ -143,6 +143,8 @@ __all__ = [
     "SCHEMA_32_VERSION",
     "SCHEMA_33_HASH",
     "SCHEMA_33_VERSION",
+    "SCHEMA_34_HASH",
+    "SCHEMA_34_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -222,6 +224,8 @@ SCHEMA_32_VERSION = "5d-representation-schema-32"
 SCHEMA_32_HASH = "0019fd65c81f33b98a9519113907d3b7cf6b5175b4d88e8750229101db40ec25"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_33_VERSION = "5d-representation-schema-33"
 SCHEMA_33_HASH = "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_34_VERSION = "5d-representation-schema-34"
+SCHEMA_34_HASH = "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1184,6 +1188,28 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "than asserting. A schema-32 declaration carrying the new family is "
             "refused by the introduction manifest, never flattened. The policy "
             "contract does not move with it."
+        ),
+    ),
+    (SCHEMA_33_VERSION, SCHEMA_33_HASH): SchemaLift(
+        lift_id="5d-lift-schema-33-to-34",
+        from_version=SCHEMA_33_VERSION,
+        from_hash=SCHEMA_33_HASH,
+        to_version=SCHEMA_34_VERSION,
+        to_hash=SCHEMA_34_HASH,
+        rationale=(
+            "Schema 34 admits four families for a character's sheet grants (CRD "
+            "Issue 15d C22): speed_grant, speed_increase, damage_response_grant "
+            "and condition_save_advantage, with two wholly new vocabularies "
+            "(GrantAuthority, Illumination) and one value object (ChosenOption). "
+            "It adds no field to any accepted family, no member to any accepted "
+            "vocabulary, no value shape on an accepted family and no component "
+            "key. Nothing accepted moves. No accepted component states a fact "
+            "of a new family, so every accepted payload -- and its fact key and "
+            "provenance coordinate -- is byte-identical under both contracts, "
+            "which verify_lift proves element by element rather than asserting. "
+            "A schema-33 declaration carrying a new family or member is refused "
+            "by the introduction manifest, never flattened. The policy contract "
+            "does not move with it."
         ),
     ),
 }

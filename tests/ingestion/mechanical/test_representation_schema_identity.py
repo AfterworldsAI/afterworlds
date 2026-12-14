@@ -660,7 +660,11 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: Restamped at schema 33 the same way: monster Regeneration, raw candidate
 #: C21 (CRD Issue 15d, preview only). Schema 32 (``SCHEMA_32_HASH``, bound into
 #: the recorded C20) stays its historical anchor.
-EXPECTED_SCHEMA_HASH = "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 34 the same way: character sheet grants, raw candidate
+#: C22 (CRD Issue 15d, preview only). Schema 33 (``SCHEMA_33_HASH``, bound into
+#: the recorded C21) stays its historical anchor.
+EXPECTED_SCHEMA_HASH = "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:
