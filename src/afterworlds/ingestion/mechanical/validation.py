@@ -43,7 +43,11 @@ from afterworlds.ingestion.mechanical.policy import (
 from afterworlds.ingestion.mechanical.representation import (
     PROVENANCE_REQUIRED_KINDS,
     RECORD_OWNED_REFERENCE,
+    ActionAllowanceFact,
+    ActionCost,
     ActionEconomyFact,
+    AdvantageDieAlterationLimitFact,
+    AllowanceScope,
     AmmunitionKind,
     AmmunitionSupplyFact,
     AttackDamageBonusFact,
@@ -62,6 +66,8 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureSpeedFact,
     CreatureTypeFact,
     DamageResponseGrantFact,
+    DamageTriggeredAttackFact,
+    DieRerollFact,
     EffectDurationReplacementFact,
     EffectEndsEarlyFact,
     EffectEndsEarlyReplacementFact,
@@ -70,9 +76,11 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectLastsFact,
     EffectMaximumDurationFact,
     EffectProhibitionFact,
+    ExpendableResource,
     FactFamily,
     FeatureUseRestorationFact,
     FeatureUsesFact,
+    GrantedActivity,
     HeroicInspirationGainFact,
     HeroicInspirationLimitFact,
     HitPointCeilingFact,
@@ -90,6 +98,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RelationshipDraft,
     RelationshipKind,
     RepresentationDraft,
+    ResourceExpenditureFact,
     RestActivityFact,
     RestAlternativeFact,
     RestDurationFact,
@@ -1342,6 +1351,9 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     HitPointCeilingFact: (RecordKind.GENERAL_RULE, "a general rule"),
     # Schema 33 (C21): a Regeneration trait, on the creature printing it.
     CreatureRegenerationFact: (RecordKind.CREATURE, "a creature"),
+    # Schema 35 (C23): the one-die limit binds every roll, so it sits on the
+    # general rule printing it.
+    AdvantageDieAlterationLimitFact: (RecordKind.GENERAL_RULE, "a general rule"),
 }
 #: Schema 34 (CRD Issue 15d C22): a character's sheet grants, each only on the
 #: species trait, class feature or feat granting it; any number per component
@@ -1351,6 +1363,8 @@ _SHEET_GRANT_TYPES: tuple[type, ...] = (
     SpeedIncreaseFact,
     DamageResponseGrantFact,
     ConditionSaveAdvantageFact,
+    # Schema 35 (C23): an attack a character's feature grants on being damaged.
+    DamageTriggeredAttackFact,
 )
 _SHEET_GRANT_KINDS: frozenset[RecordKind] = frozenset(
     {RecordKind.SPECIES, RecordKind.CLASS_FEATURE, RecordKind.FEAT}
@@ -1486,6 +1500,46 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
     return findings
 
 
+def _reaction_attack_and_reroll_cost_violations(
+    facts: Sequence[object], where: str
+) -> list[str]:
+    """Schema 35 (CRD Issue 15d C23), component-local: a
+    ``damage_triggered_attack`` sits beside the Reaction and the one attack it
+    is taken with (``action_economy`` reaction, ``action_allowance`` one
+    ``attack_roll`` per owning effect), as the Opportunity Attack's are; and
+    spending Heroic Inspiration sits beside the ``die_reroll`` it pays for.
+    Only structurally admitted facts are read."""
+    admitted = [f for f in facts if not fact_invariant_violations(f)]
+    findings: list[str] = []
+    if any(type(f) is DamageTriggeredAttackFact for f in admitted) and not (
+        any(
+            type(f) is ActionEconomyFact and f.cost is ActionCost.REACTION
+            for f in admitted
+        )
+        and any(
+            type(f) is ActionAllowanceFact
+            and f.activity is GrantedActivity.ATTACK_ROLL
+            and f.count == 1
+            and f.per is AllowanceScope.OWNING_EFFECT
+            for f in admitted
+        )
+    ):
+        findings.append(
+            f"{where}: damage_triggered_attack sits beside the Reaction and the "
+            "one attack roll it is taken with"
+        )
+    if any(
+        type(f) is ResourceExpenditureFact
+        and f.resource is ExpendableResource.HEROIC_INSPIRATION
+        for f in admitted
+    ) and not any(type(f) is DieRerollFact for f in admitted):
+        findings.append(
+            f"{where}: spending heroic_inspiration sits beside the die_reroll "
+            "it pays for"
+        )
+    return findings
+
+
 def feature_effect_placement_violations(
     facts: Sequence[object], record_kind: RecordKind | None, where: str
 ) -> list[str]:
@@ -1520,6 +1574,7 @@ def feature_effect_placement_violations(
                 }
             )
         ]
+    findings += _reaction_attack_and_reroll_cost_violations(facts, where)
     for cls, (kind, label) in _REST_PLACEMENT.items():
         family = cls.FAMILY.value  # type: ignore[attr-defined]
         stated = [f for f in admitted if type(f) is cls]

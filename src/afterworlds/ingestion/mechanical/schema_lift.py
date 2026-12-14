@@ -145,6 +145,8 @@ __all__ = [
     "SCHEMA_33_VERSION",
     "SCHEMA_34_HASH",
     "SCHEMA_34_VERSION",
+    "SCHEMA_35_HASH",
+    "SCHEMA_35_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -226,6 +228,8 @@ SCHEMA_33_VERSION = "5d-representation-schema-33"
 SCHEMA_33_HASH = "e0e41bb70441bcadbe8b634918638bff563a1623809997cd1a81f734bf8a8024"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_34_VERSION = "5d-representation-schema-34"
 SCHEMA_34_HASH = "296300d2ac47752448b9dbc38f0da10b26300a1c47f162faf208cae14857aa5d"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_35_VERSION = "5d-representation-schema-35"
+SCHEMA_35_HASH = "9d95955e87f0f208d591bd47a725fa09747159b07b635b9cfadddae0c23f6a04"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1210,6 +1214,30 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "A schema-33 declaration carrying a new family or member is refused "
             "by the introduction manifest, never flattened. The policy contract "
             "does not move with it."
+        ),
+    ),
+    (SCHEMA_34_VERSION, SCHEMA_34_HASH): SchemaLift(
+        lift_id="5d-lift-schema-34-to-35",
+        from_version=SCHEMA_34_VERSION,
+        from_hash=SCHEMA_34_HASH,
+        to_version=SCHEMA_35_VERSION,
+        to_hash=SCHEMA_35_HASH,
+        rationale=(
+            "Schema 35 admits three families (CRD Issue 15d C23): "
+            "damage_triggered_attack, die_reroll and "
+            "advantage_die_alteration_limit, and one member of the accepted "
+            "ExpendableResource vocabulary (heroic_inspiration) for the "
+            "accepted resource_expenditure family; schema 6's introduction "
+            "row for that vocabulary is frozen to the two members it "
+            "admitted, as CoverDegree's is. It adds no field to any accepted "
+            "family, no value shape on an accepted family and no component "
+            "key. No accepted component states a fact of a new family or the "
+            "new member, so every accepted payload -- and its fact key and "
+            "provenance coordinate -- is byte-identical under both contracts, "
+            "which verify_lift proves element by element rather than "
+            "asserting. A schema-34 declaration carrying a new family or "
+            "member is refused by the introduction manifest, never flattened. "
+            "The policy contract does not move with it."
         ),
     ),
 }

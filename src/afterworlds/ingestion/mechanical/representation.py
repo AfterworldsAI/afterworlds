@@ -1875,6 +1875,9 @@ class ExpendableResource(StrEnum):
     #: source's own collective term. Enumerating it would invent a list this
     #: record does not print.
     CASTING_RESOURCES = "casting_resources"
+    #: Schema 35 (CRD Issue 15d C23): *"you can expend it to reroll any
+    #: die"* (Heroic Inspiration, ``Playing the Game``).
+    HEROIC_INSPIRATION = "heroic_inspiration"
 
 
 class EligibilitySubject(StrEnum):
@@ -3616,6 +3619,14 @@ class FactFamily(StrEnum):
     DAMAGE_RESPONSE_GRANT = "damage_response_grant"
     #: Schema 34. Advantage on saves to avoid or end one condition.
     CONDITION_SAVE_ADVANTAGE = "condition_save_advantage"
+    #: Schema 35, CRD Issue 15d C23. An attack against a creature that
+    #: damaged the subject from within a distance.
+    DAMAGE_TRIGGERED_ATTACK = "damage_triggered_attack"
+    #: Schema 35. A reroll of a die just rolled.
+    DIE_REROLL = "die_reroll"
+    #: Schema 35. How many of an Advantage or Disadvantage roll's two d20s
+    #: a reroll or replacement reaches.
+    ADVANTAGE_DIE_ALTERATION_LIMIT = "advantage_die_alteration_limit"
 
 
 # ---------------------------------------------------------------------------
@@ -8219,6 +8230,81 @@ class ConditionSaveAdvantageFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class DamageTriggeredAttackFact:
+    """Schema 35 (CRD Issue 15d C23): when the subject takes damage from a
+    creature within ``from_creature_within_ft`` feet of it, the component's
+    effect is a ``range_class`` attack against **that creature**, made with any
+    one of ``made_with``. Berserker Retaliation: *"When you take damage from a
+    creature that is within 5 feet of you, you can take a Reaction to make one
+    melee attack against that creature, using a weapon or an Unarmed Strike."*
+
+    **Beside the accepted Opportunity Attack shape**, not instead of it: the
+    Reaction is ``action_economy`` and the one attack is ``action_allowance``
+    (``attack_roll``, ``owning_effect``), exactly as
+    ``glossary.opportunity_attacks`` types the same words. This family adds only
+    what those cannot state: the trigger, melee, and the means. The target is
+    the family's meaning, not a field. **What it deliberately does not state.**
+    No sight or awareness (none is printed; the Opportunity Attack's *"a
+    creature that you can see"* is that rule's own), no timing (the general
+    Reaction rule), and nothing of the Unarmed Strike's own options. **Why not**
+    :class:`ReactionProvocationFact`: it says whether an action provokes a named
+    reaction, not what triggers this one.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.DAMAGE_TRIGGERED_ATTACK
+
+    from_creature_within_ft: int
+    range_class: RangeClass
+    made_with: tuple[AttackMadeWith, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class DieRerollFact:
+    """Schema 35 (CRD Issue 15d C23): the subject may reroll a die it has just
+    rolled, and (``must_use_new_roll``) must then use the new roll. With
+    ``context``, the die is the d20 of a roll of that kind, rerollable only
+    when it shows ``on_face`` (when set); without, it is any die of any roll.
+    Halfling Luck: *"When you roll a 1 on the d20 of a D20 Test, you can reroll
+    the die, and you must use the new roll."* Heroic Inspiration: *"you can
+    expend it to reroll any die immediately after rolling it, and you must use
+    the new roll."*
+
+    **What a reroll costs** is beside it, not in it: Heroic Inspiration's is
+    ``resource_expenditure``; Luck's is nothing. **What it deliberately does
+    not state.** A reroll triggered by an outcome (*"If you fail a saving
+    throw, you can reroll it"*) rerolls the roll, not a die just rolled, and is
+    not this family. When a roll has Advantage or Disadvantage, which of its two
+    d20s may be rerolled is :class:`AdvantageDieAlterationLimitFact`.
+    ``on_face`` is stated only with ``context`` and is a d20 face.
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.DIE_REROLL
+
+    context: RollContext | None
+    on_face: int | None
+    must_use_new_roll: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class AdvantageDieAlterationLimitFact:
+    """Schema 35 (CRD Issue 15d C23): when a roll has Advantage or Disadvantage
+    and something lets the roller reroll or replace the d20, it reaches at most
+    ``at_most_dice`` of the two dice, and (``roller_chooses``) the roller
+    chooses which. *"When you have Advantage or Disadvantage and something in
+    the game lets you reroll or replace the d20, you can reroll or replace only
+    one die, not both. You choose which one."* (``Playing the Game``).
+
+    Binds every roll, so it sits only on a general rule. Which dice a given
+    reroll may reach is that reroll's own fact (:class:`DieRerollFact`).
+    """
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ADVANTAGE_DIE_ALTERATION_LIMIT
+
+    at_most_dice: int
+    roller_chooses: bool
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -9458,6 +9544,9 @@ MechanicalFact = (
     | SpeedIncreaseFact
     | DamageResponseGrantFact
     | ConditionSaveAdvantageFact
+    | DamageTriggeredAttackFact
+    | DieRerollFact
+    | AdvantageDieAlterationLimitFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -13929,6 +14018,10 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     # Schema 34 (CRD Issue 15d C22): a granted Speed and an increase, in feet.
     SpeedGrantFact: {"feet": 1},
     SpeedIncreaseFact: {"feet": 1},
+    # Schema 35 (CRD Issue 15d C23): a distance, a d20 face, a count of dice.
+    DamageTriggeredAttackFact: {"from_creature_within_ft": 1},
+    DieRerollFact: {"on_face": 1},
+    AdvantageDieAlterationLimitFact: {"at_most_dice": 1},
 }
 
 
@@ -14535,6 +14628,18 @@ def _rule_chosen_option(value: ChosenOption) -> list[str]:
     return []
 
 
+def _rule_damage_triggered_attack(fact: DamageTriggeredAttackFact) -> list[str]:
+    if not _in_order(fact.made_with, list(AttackMadeWith)):
+        return ["a triggered attack names each means once, in printed order"]
+    return []
+
+
+def _rule_die_reroll(fact: DieRerollFact) -> list[str]:
+    if fact.on_face is not None and (fact.context is None or fact.on_face > 20):
+        return ["a reroll names a face only of the d20 it names, from 1 to 20"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -14583,6 +14688,9 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.SPEED_GRANT: _rule_speed_grant,
     FactFamily.SPEED_INCREASE: _rule_speed_increase,
     FactFamily.DAMAGE_RESPONSE_GRANT: _rule_damage_response_grant,
+    # Schema 35 (CRD Issue 15d C23), likewise.
+    FactFamily.DAMAGE_TRIGGERED_ATTACK: _rule_damage_triggered_attack,
+    FactFamily.DIE_REROLL: _rule_die_reroll,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -14896,6 +15004,25 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_34_FACT_CLASSES}
+)
+
+#: The three families schema 35 admitted (CRD Issue 15d C23), on the same terms.
+_SCHEMA_35_FACT_CLASSES: tuple[type[Any], ...] = (
+    DamageTriggeredAttackFact,
+    DieRerollFact,
+    AdvantageDieAlterationLimitFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_35_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_35_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_35_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -15240,7 +15367,15 @@ assert (
 #: one value object (:class:`ChosenOption`). No field on any accepted family and
 #: no component key, so every accepted fact key and provenance coordinate has
 #: the same canonical form under 33 and 34.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-34"
+#:
+#: Version ``35`` admits three fact families (CRD Issue 15d C23):
+#: :class:`DamageTriggeredAttackFact`, :class:`DieRerollFact` and
+#: :class:`AdvantageDieAlterationLimitFact`, and one member of an accepted
+#: vocabulary, ``ExpendableResource.HEROIC_INSPIRATION``, for the accepted
+#: ``resource_expenditure``. No field on any accepted family and no
+#: component key, so every accepted fact key and provenance coordinate has
+#: the same canonical form under 34 and 35.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-35"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -15956,6 +16091,16 @@ def _introductions() -> tuple[_Introduction, ...]:
             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_34)
             for member in members
         )
+    # Schema 35 adds three families and one member of an accepted vocabulary.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_35)
+        for family in _SCHEMA_35_FAMILIES
+    )
+    for vocabulary, members in _SCHEMA_35_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_35)
+            for member in members
+        )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -16137,6 +16282,7 @@ def _collect_post_schema_3(
             (_SCHEMA_31_MEMBER_INDEX, SCHEMA_31),
             (_SCHEMA_32_MEMBER_INDEX, SCHEMA_32),
             (_SCHEMA_34_MEMBER_INDEX, SCHEMA_34),
+            (_SCHEMA_35_MEMBER_INDEX, SCHEMA_35),
         ):
             if (
                 type(value).__name__,
@@ -16385,7 +16531,14 @@ _SCHEMA_6_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
     "CoverDegree": (CoverDegree.THREE_QUARTERS.value, CoverDegree.TOTAL.value),
     "EligibilitySubject": tuple(m.value for m in EligibilitySubject),
     "EquipmentChange": tuple(m.value for m in EquipmentChange),
-    "ExpendableResource": tuple(m.value for m in ExpendableResource),
+    # **Frozen to the pair schema 6 admitted**, as ``CoverDegree`` is: schema
+    # 35 adds ``heroic_inspiration``, and a derived row would hand it to
+    # schema 6 retroactively. The live vocabulary is what the payload renders
+    # (:data:`_SCHEMA_6_VOCABULARY_ALL`).
+    "ExpendableResource": (
+        ExpendableResource.SPELL_SLOT.value,
+        ExpendableResource.CASTING_RESOURCES.value,
+    ),
     "GrantedActivity": tuple(m.value for m in GrantedActivity),
     "InterleavePoint": tuple(m.value for m in InterleavePoint),
     "MovementAllowanceBasis": tuple(m.value for m in MovementAllowanceBasis),
@@ -16403,11 +16556,19 @@ _SCHEMA_6_VOCABULARY_ALL: dict[str, tuple[str, ...]] = {
     "ApplicabilityKind": tuple(m.value for m in ApplicabilityKind),
     "CoverDegree": tuple(m.value for m in CoverDegree),
     "DcKind": tuple(m.value for m in DcKind),
+    "ExpendableResource": tuple(m.value for m in ExpendableResource),
     "RollActor": tuple(m.value for m in RollActor),
     **{
         name: members
         for name, members in _SCHEMA_6_VOCABULARY_MEMBERS.items()
-        if name not in ("ApplicabilityKind", "CoverDegree", "DcKind", "RollActor")
+        if name
+        not in (
+            "ApplicabilityKind",
+            "CoverDegree",
+            "DcKind",
+            "ExpendableResource",
+            "RollActor",
+        )
     },
 }
 
@@ -17041,6 +17202,25 @@ _SCHEMA_34_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
     for member in members
 )
 
+SCHEMA_35 = "5d-representation-schema-35"
+
+#: The three families schema 35 admitted, CRD Issue 15d C23.
+_SCHEMA_35_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_35_FACT_CLASSES
+)
+
+#: One member added to a vocabulary schema 6 already had. The rendering
+#: (:data:`_SCHEMA_6_VOCABULARY_ALL`) already names the live vocabulary.
+_SCHEMA_35_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    "ExpendableResource": (ExpendableResource.HEROIC_INSPIRATION.value,),
+}
+
+_SCHEMA_35_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_35_VOCABULARY_MEMBERS.items()
+    for member in members
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -17135,6 +17315,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_32_FAMILIES, SCHEMA_32),
     (_SCHEMA_33_FAMILIES, SCHEMA_33),
     (_SCHEMA_34_FAMILIES, SCHEMA_34),
+    (_SCHEMA_35_FAMILIES, SCHEMA_35),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -17803,6 +17984,42 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_32,
             SCHEMA_33,
             SCHEMA_34,
+        }
+    ),
+    SCHEMA_35: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
+            SCHEMA_31,
+            SCHEMA_32,
+            SCHEMA_33,
+            SCHEMA_34,
+            SCHEMA_35,
         }
     ),
 }

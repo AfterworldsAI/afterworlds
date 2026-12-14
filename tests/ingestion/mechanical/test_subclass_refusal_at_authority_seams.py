@@ -1192,6 +1192,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "DamageResponseGrantFact.selected_after",
     "DamageResponseGrantFact.while_in",
     "DamageTerm.addends",
+    "DamageTriggeredAttackFact.made_with",
     "DamageTypeSelection.vocabulary",
     "DeathSavingThrowFact.reset_on",
     "EffectEndsEarlyFact.when",
@@ -1316,6 +1317,8 @@ _ACCEPTED_SOURCES = (
     # ``while_in``; Fiendish Resilience fills ``selected_after``.
     ("feats.boon_of_the_night_spirit", "shadowy_form"),
     ("classes.warlock.fiend_patron.fiendish_resilience", "fiendish_resilience"),
+    # Schema 35's (C23) one tuple field, Retaliation's ``made_with``, is reached
+    # through the first-family exemplar until a successor records it.
 )
 _ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c22.json"
 
