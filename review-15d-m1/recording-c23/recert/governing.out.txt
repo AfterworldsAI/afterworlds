@@ -1,0 +1,9 @@
+governing-components.json d1c6d94be21fda7e22a89825357138dd752077f2dbceb7a14b17cc6992d3e4ff
+executable operations: 25
+governing sets moved from C22: ['begin_turn', 'close_door', 'contest', 'creature_attack', 'creature_move', 'creature_save_effect', 'creature_species', 'death_saving_throw', 'decline_reaction', 'difficulty_check', 'end_encounter', 'end_turn', 'fixed_dc_check', 'initiative', 'join_encounter', 'knockout_recovery', 'leave_encounter', 'rage', 'ready', 'rest', 'stabilize', 'stable_recovery', 'start_encounter', 'tool_check', 'weapon_attack']
+fingerprints moved from C22: ['begin_turn', 'close_door', 'contest', 'creature_attack', 'creature_move', 'creature_save_effect', 'creature_species', 'death_saving_throw', 'decline_reaction', 'difficulty_check', 'end_encounter', 'end_turn', 'fixed_dc_check', 'initiative', 'join_encounter', 'knockout_recovery', 'leave_encounter', 'rage', 'ready', 'rest', 'stabilize', 'stable_recovery', 'start_encounter', 'tool_check', 'weapon_attack']
+components changed from C22: ['character_origins.halfling/luck', 'classes.barbarian.path_of_the_berserker.retaliation/retaliation', 'classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths', 'glossary.unarmed_strike/damage_option', 'glossary.unarmed_strike/definition', 'glossary.unarmed_strike/effect_choice', 'play.d20_tests/heroic_inspiration', 'play.d20_tests/rerolls']
+record templates digest moved: ['character_origins.halfling', 'classes.barbarian.path_of_the_berserker.retaliation', 'classes.warlock.eldritch_invocation_options.gift_of_the_depths', 'glossary.unarmed_strike', 'play.d20_tests']
+pins differing from evidence: none
+packet's (its own head): []
+recertification passed

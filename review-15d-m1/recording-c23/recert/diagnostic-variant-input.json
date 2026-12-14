@@ -1,0 +1,50 @@
+{
+ "components": [
+  {
+   "added_facts": [
+    "{\"activity\": \"attack_roll\", \"cost\": null, \"count\": 1, \"family\": \"action_allowance\", \"per\": \"owning_effect\"}",
+    "{\"cost\": \"reaction\", \"family\": \"action_economy\"}",
+    "{\"family\": \"damage_triggered_attack\", \"from_creature_within_ft\": 5, \"made_with\": [\"weapon\", \"unarmed_strike\"], \"range_class\": \"melee\"}"
+   ],
+   "applies_when": "null",
+   "component_key": "retaliation",
+   "handling": "mixed",
+   "record_key": "classes.barbarian.path_of_the_berserker.retaliation"
+  },
+  {
+   "added_facts": [
+    "{\"adds_proficiency_bonus\": true, \"attack_ability\": \"strength\", \"damage_ability\": \"strength\", \"damage_base\": 1, \"damage_type\": \"bludgeoning\", \"family\": \"formula_attack\"}"
+   ],
+   "applies_when": "null",
+   "component_key": "damage_option",
+   "handling": "mixed",
+   "record_key": "glossary.unarmed_strike"
+  },
+  {
+   "added_facts": [
+    "{\"family\": \"attack_reach\", \"range_class\": \"melee\", \"reach_feet\": 5}"
+   ],
+   "applies_when": "null",
+   "component_key": "definition",
+   "handling": "mixed",
+   "record_key": "glossary.unarmed_strike"
+  },
+  {
+   "added_facts": [
+    "{\"family\": \"effect_option_choice\", \"options\": [\"damage_option\", \"grapple_option\", \"shove_option\"]}"
+   ],
+   "applies_when": "null",
+   "component_key": "effect_choice",
+   "handling": "mixed",
+   "record_key": "glossary.unarmed_strike"
+  }
+ ],
+ "selected_projection": "b5bfe933-af4c-502d-aa38-b0f195b356df",
+ "sources": [
+  {
+   "file": "tests/pipeline/rpg/test_retaliation.py",
+   "sha256": "a4335a98ac750d35be40c9cb70ea464823ccce59a61f5e9126ae236dd1482d2e",
+   "variant": "tests.pipeline.rpg.test_retaliation:typed_index"
+  }
+ ]
+}

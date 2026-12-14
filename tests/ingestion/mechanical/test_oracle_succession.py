@@ -67,6 +67,8 @@ C20_SHA256 = "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389" 
 C21_SHA256 = "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832"  # noqa: E501  # pragma: allowlist secret
 #: The recorded CRD Issue 15d C22 successor (2026-12-14 UTC).
 C22_SHA256 = "294a6e728631a32ef9ca57aceabde921120887604195b8c0e626b84ef6d89f26"  # noqa: E501  # pragma: allowlist secret
+#: The recorded CRD Issue 15d C23 successor (2026-12-14 UTC).
+C23_SHA256 = "feef6b382e2ba7dfcc47a30b917347517a8907361ab9e7b11fff0ff22e81224c"  # noqa: E501  # pragma: allowlist secret
 
 
 def _accepted(tmp_path: Path, name: str, reviewer: str) -> Path:
@@ -116,12 +118,12 @@ def test_superseding_the_only_claimant_resolves_nothing(
     assert _resolve_committed_inputs(PACKAGE_UUID, RELEASE_VERSION, tmp_path) is None
 
 
-def test_only_the_predecessor_g1_c5_and_c7_to_c21_are_superseded_by_digest() -> None:
+def test_only_the_predecessor_g1_c5_and_c7_to_c22_are_superseded_by_digest() -> None:
     """The original artifact, its CRD Issue 2b G1 successor, the CRD Issue 15c
     native C5, C7 and C8 successors, the CRD Issue 15b C9 successor, the #211
     C10 successor and the CRD Issue 15d M1 C11, C12, C13, C14, C15, C16, C17,
-    C18, C19, C20 and C21 successors, each kept byte for byte; the CRD Issue
-    15d C22 successor is the one claimant."""
+    C18, C19, C20, C21 and C22 successors, each kept byte for byte; the CRD
+    Issue 15d C23 successor is the one claimant."""
     directory = oracle.COMMITTED_ORACLE_DIR
     prior = directory / "srd-5-2-1-corpus-8781d4e0-a3b.json"
     g1 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-g1.json"
@@ -141,6 +143,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c21_are_superseded_by_digest() -> 
     c19 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c19.json"
     c20 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c20.json"
     c21 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c21.json"
+    c22 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c22.json"
     assert {
         _digest(prior),
         _digest(g1),
@@ -160,6 +163,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c21_are_superseded_by_digest() -> 
         _digest(c19),
         _digest(c20),
         _digest(c21),
+        _digest(c22),
     } == oracle.SUPERSEDED_ORACLE_SHA256
     assert _digest(g1) == (
         "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258"  # noqa: E501  # pragma: allowlist secret
@@ -190,7 +194,8 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c21_are_superseded_by_digest() -> 
     assert _digest(c19) == C19_SHA256
     assert _digest(c20) == C20_SHA256
     assert _digest(c21) == C21_SHA256
-    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c22.json") == C22_SHA256
+    assert _digest(c22) == C22_SHA256
+    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c23.json") == C23_SHA256
 
 
 #: The eleven proposals the Owner accepted with the exact native C5 packet
@@ -435,6 +440,21 @@ _C22_CANDIDATE = (
     Path(__file__).resolve().parents[3] / "review-15d-m1/candidate-c22/c22.json"
 )
 
+#: The five proposals Codex approved, under the Owner's standing delegation,
+#: with the native C23 packet (``review-15d-m1/recording-c23/
+#: codex-approval-2026-12-14.md``).
+_ACCEPTED_C23_PROPOSALS = {
+    "actions-pilot": "30f0358b885ab002db2061bff30d4aa3190d360751a8beddf7b7655e3861c988",  # noqa: E501  # pragma: allowlist secret
+    "class-option-catalogues": "f251bfdda8d19c5d03cccf481bd208575e0c8939544cc47eb119875d0475bcc3",  # noqa: E501  # pragma: allowlist secret
+    "checks-actions-rests": "5a0c4b652a3299e521adcae800eb978aff2689edd5325021b7f454ad0da5381f",  # noqa: E501  # pragma: allowlist secret
+    "character-origins-feats": "6f1c977886bc33ef3a3e079694ed9800cae7c730cb8209b7c7dfa8093ea2c211",  # noqa: E501  # pragma: allowlist secret
+    "classes": "8a4242b9242c5f0f2d46d83d0cb521159ccee3cb31ce392ca9ad4bd4bfb3b273",  # noqa: E501  # pragma: allowlist secret
+}
+#: The reviewed raw candidate C23, whose 11 facts the recording typed.
+_C23_CANDIDATE = (
+    Path(__file__).resolve().parents[3] / "review-15d-m1/candidate-c23/c23.json"
+)
+
 
 def _candidate_facts_recorded(
     inputs: oracle.AcceptedInputs, candidate: Path
@@ -457,8 +477,8 @@ def _candidate_facts_recorded(
     return recorded, {k: sorted(v) for k, v in by_component.items()}
 
 
-def test_the_committed_release_resolves_to_the_recorded_c22_successor() -> None:
-    """The C22 successor: C5's eleven accepted proposals, two replaced by C7's,
+def test_the_committed_release_resolves_to_the_recorded_c23_successor() -> None:
+    """The C23 successor: C5's eleven accepted proposals, two replaced by C7's,
     five (one of them C7's) by C8's, four of C8's by C9's, those four by
     C10's, those four and the 15c classes proposal by C11's, C11's
     ``monsters`` by C12's, Foundations, C8's ``character-origins-feats``
@@ -470,8 +490,11 @@ def test_the_committed_release_resolves_to_the_recorded_c22_successor() -> None:
     ``character-origins-feats`` and C18's ``classes`` by C19's, and the 15c
     ``combat-damage-breaking`` and C19's ``classes`` by C20's, and C16's
     ``monsters`` and C20's ``classes`` by C21's, and C19's
-    ``character-origins-feats`` and C21's ``classes`` by C22's, at the
-    approved oracle identity and schema 34 (C22 records the 33 -> 34 lift)."""
+    ``character-origins-feats`` and C21's ``classes`` by C22's, and
+    ``actions-pilot`` and ``class-option-catalogues`` as last recorded,
+    C19's ``checks-actions-rests`` and C22's ``character-origins-feats``
+    and ``classes`` by C23's, at the approved oracle identity and schema 35
+    (C23 records the 34 -> 35 lift)."""
     inputs = oracle.committed_inputs_for(
         "1299484e-c72d-509b-bd8d-d0169ee1f8d2", "5.2.1-corpus.8781d4e0-a3b"
     )
@@ -495,17 +518,29 @@ def test_the_committed_release_resolves_to_the_recorded_c22_successor() -> None:
         **_ACCEPTED_C20_PROPOSALS,
         **_ACCEPTED_C21_PROPOSALS,
         **_ACCEPTED_C22_PROPOSALS,
+        **_ACCEPTED_C23_PROPOSALS,
     }
     assert {k: identities[k] for k in expected} == expected
     assert oracle.oracle_identity(inputs.oracle) == (
-        "1488245319fca0bf34ac5330798d2146e7251902f3315706bb8745ee066ab572"  # noqa: E501  # pragma: allowlist secret
+        "a289372023ab9c6f2d0fd6d1e6b44dc98426cc62587c61e0693fe3f4453e20c7"  # noqa: E501  # pragma: allowlist secret
     )
-    assert inputs.oracle.schema_version == "5d-representation-schema-34"
+    assert inputs.oracle.schema_version == "5d-representation-schema-35"
     assert [lf.lift_id for lf in inputs.lifts][-3:] == [
-        "5d-lift-schema-31-to-32",
         "5d-lift-schema-32-to-33",
         "5d-lift-schema-33-to-34",
+        "5d-lift-schema-34-to-35",
     ]
+    # C23: no applicability; its seven handling moves land on ``mixed`` and
+    # Retaliation, already mixed, stays so.
+    c23 = json.loads(_C23_CANDIDATE.read_text("utf-8"))
+    assert c23["component_applicability"] == []
+    c23_keys = {(f["record_key"], f["component_key"]) for f in c23["facts"]}
+    assert len(c23_keys) == 8
+    assert {
+        (c.record_key, c.semantic_key): c.handling.value
+        for c in inputs.oracle.representation.components
+        if (c.record_key, c.semantic_key) in c23_keys
+    } == dict.fromkeys(c23_keys, "mixed")
     # C22: no applicability; its 19 handling moves land on ``mixed`` and the
     # four components that were already mixed stay so.
     c22 = json.loads(_C22_CANDIDATE.read_text("utf-8"))
@@ -538,9 +573,12 @@ def test_the_committed_release_resolves_to_the_recorded_c22_successor() -> None:
     } == dict.fromkeys(
         {(f["record_key"], f["component_key"]) for f in c21["facts"]}, "mixed"
     )
-    # C22, then C21, C20 and C19 (carried unchanged): exactly each reviewed
-    # candidate's facts on its components; each schema's new families hold
-    # nothing else. C22's 55: Speed, Resistance and Armor Class sheet grants.
+    # C23, then C22, C21, C20 and C19 (carried unchanged): exactly each
+    # reviewed candidate's facts on its components; each schema's new
+    # families hold nothing else. C23's eleven: Retaliation, Luck and
+    # Heroic Inspiration's rerolls with the one-die limit, the Unarmed
+    # Strike's reach, effect choice and attack, Gift of the Depths' Swim
+    # Speed. C22's 55: Speed, Resistance and Armor Class sheet grants.
     # C21's five: Danger Sense's Dexterity-save Advantage and
     # four creatures' Regeneration. C20's six: Relentless Rage's save option,
     # Persistent Rage's three replacements, Feral Instinct's Initiative
@@ -551,6 +589,7 @@ def test_the_committed_release_resolves_to_the_recorded_c22_successor() -> None:
     # rows in C19's ``unarmored_armor_class``), so those count too.
     later: list[dict[str, Any]] = []
     for candidate, count in (
+        (_C23_CANDIDATE, 11),
         (_C22_CANDIDATE, 55),
         (_C21_CANDIDATE, 5),
         (_C20_CANDIDATE, 6),

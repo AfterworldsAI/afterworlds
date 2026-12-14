@@ -1318,11 +1318,12 @@ _ACCEPTED_SOURCES = (
     # ``while_in``; Fiendish Resilience fills ``selected_after``.
     ("feats.boon_of_the_night_spirit", "shadowy_form"),
     ("classes.warlock.fiend_patron.fiendish_resilience", "fiendish_resilience"),
-    # Schema 35's (C23) two tuple fields, Retaliation's ``made_with`` and the
-    # Unarmed Strike's effect ``options``, are reached through the
-    # first-family exemplar until a successor records them.
+    # Schema 35's (C23): Retaliation fills ``made_with``; the Unarmed
+    # Strike's effect choice fills ``options``.
+    ("classes.barbarian.path_of_the_berserker.retaliation", "retaliation"),
+    ("glossary.unarmed_strike", "effect_choice"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c22.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c23.json"
 
 
 @cache

@@ -13,7 +13,29 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c22.json`** (SHA-256 `294a6e72…9f26`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c23.json`** (SHA-256 `feef6b38…224c`)
+— the CRD Issue 15d C23 successor for the same official-order release at
+representation schema 35 (`be0a9e57…5787`, registered lift
+`5d-lift-schema-34-to-35`), oracle identity `a2893720…20c7`, projection
+`4e35ede4-abc9-50bb-8e96-cb8a4942b8b1`. On 14 December 2026 Codex approved C23
+for recording (the native packet at `82b1cfa8`) under the Owner's standing
+delegation to approve recordings of verified SRD data; the Owner did not
+approve it personally. `review-15d-m1/recording-c23/record_successor.py`
+recorded it natively on the C22 successor (2026-12-14 UTC): the
+`actions-pilot`, `class-option-catalogues`, `checks-actions-rests`,
+`character-origins-feats` and `classes` batches were excised and their exact
+approved C23 proposals accepted in their place, adding 11 facts on 8
+components (Retaliation, Luck's and Heroic Inspiration's rerolls with the
+one-die limit, the Unarmed Strike's reach, effect choice and attack, and Gift
+of the Depths' Swim Speed). The two batches' last-recorded proposals not held
+in the repository were reproduced from tracked inputs
+(`review-15d-m1/recording-c23/recovery/`). Only the touched batches' reviewer,
+time and rule differ from the reviewed preview (`5b6490d5…626c`, a simulation,
+preserved); the other nineteen batches' rows equal C22's. Record:
+`review-15d-m1/recording-c23/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c22.json`** (SHA-256
+`294a6e72…9f26`). What follows describes it as it was accepted
 — the CRD Issue 15d C22 successor for the same official-order release at
 representation schema 34 (`296300d2…aa5d`, registered lift
 `5d-lift-schema-33-to-34`), oracle identity `14882453…b572`, projection

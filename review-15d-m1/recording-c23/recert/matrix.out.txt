@@ -1,0 +1,171 @@
+behaviour-matrix.json 971282e5c200f154834ee7fcfac75595fc2b0fa7f12c7664abef338b47e77495
+{
+ "added": {
+  "character_origins.halfling/luck": [
+   "{\"context\": \"d20_test\", \"family\": \"die_reroll\", \"must_use_new_roll\": true, \"on_face\": 1}"
+  ],
+  "classes.barbarian.path_of_the_berserker.retaliation/retaliation": [
+   "{\"activity\": \"attack_roll\", \"cost\": null, \"count\": 1, \"family\": \"action_allowance\", \"per\": \"owning_effect\"}",
+   "{\"cost\": \"reaction\", \"family\": \"action_economy\"}",
+   "{\"family\": \"damage_triggered_attack\", \"from_creature_within_ft\": 5, \"made_with\": [\"weapon\", \"unarmed_strike\"], \"range_class\": \"melee\"}"
+  ],
+  "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths": [
+   "{\"chosen\": null, \"equal_to_speed\": true, \"family\": \"speed_grant\", \"feet\": null, \"mode\": \"swim\"}"
+  ],
+  "glossary.unarmed_strike/damage_option": [
+   "{\"adds_proficiency_bonus\": true, \"attack_ability\": \"strength\", \"damage_ability\": \"strength\", \"damage_base\": 1, \"damage_type\": \"bludgeoning\", \"family\": \"formula_attack\"}"
+  ],
+  "glossary.unarmed_strike/definition": [
+   "{\"family\": \"attack_reach\", \"range_class\": \"melee\", \"reach_feet\": 5}"
+  ],
+  "glossary.unarmed_strike/effect_choice": [
+   "{\"family\": \"effect_option_choice\", \"options\": [\"damage_option\", \"grapple_option\", \"shove_option\"]}"
+  ],
+  "play.d20_tests/heroic_inspiration": [
+   "{\"context\": null, \"family\": \"die_reroll\", \"must_use_new_roll\": true, \"on_face\": null}",
+   "{\"expended\": true, \"family\": \"resource_expenditure\", \"resource\": \"heroic_inspiration\"}"
+  ],
+  "play.d20_tests/rerolls": [
+   "{\"at_most_dice\": 1, \"family\": \"advantage_die_alteration_limit\", \"roller_chooses\": true}"
+  ]
+ },
+ "added_equal_the_reviewed_candidate": true,
+ "applicability_changed": {},
+ "applicability_equal_the_reviewed_candidate": true,
+ "bindings": {
+  "c22": "b5bfe933-af4c-502d-aa38-b0f195b356df",
+  "c23": "4e35ede4-abc9-50bb-8e96-cb8a4942b8b1"
+ },
+ "candidate_new_family_facts": 7,
+ "diagnostic_variant_components": [
+  "classes.barbarian.path_of_the_berserker.retaliation/retaliation",
+  "glossary.unarmed_strike/damage_option",
+  "glossary.unarmed_strike/definition",
+  "glossary.unarmed_strike/effect_choice"
+ ],
+ "diagnostic_variant_equals_recorded": true,
+ "facts_on_the_records": {
+  "c22": 57,
+  "c23": 68
+ },
+ "handling_changed": {
+  "character_origins.halfling/luck": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.warlock.eldritch_invocation_options.gift_of_the_depths/gift_of_the_depths": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.unarmed_strike/damage_option": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.unarmed_strike/definition": [
+   "prose_bound",
+   "mixed"
+  ],
+  "glossary.unarmed_strike/effect_choice": [
+   "prose_bound",
+   "mixed"
+  ],
+  "play.d20_tests/heroic_inspiration": [
+   "prose_bound",
+   "mixed"
+  ],
+  "play.d20_tests/rerolls": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "handling_equal_the_reviewed_candidate": true,
+ "new_family_facts_in_the_release": {
+  "c22": 0,
+  "c23": 7
+ },
+ "operations_reading_a_changed_component": [
+  "begin_turn",
+  "close_door",
+  "contest",
+  "creature_attack",
+  "creature_move",
+  "creature_save_effect",
+  "creature_species",
+  "death_saving_throw",
+  "decline_reaction",
+  "difficulty_check",
+  "end_encounter",
+  "end_turn",
+  "fixed_dc_check",
+  "initiative",
+  "join_encounter",
+  "knockout_recovery",
+  "leave_encounter",
+  "rage",
+  "ready",
+  "rest",
+  "stabilize",
+  "stable_recovery",
+  "start_encounter",
+  "tool_check",
+  "weapon_attack"
+ ],
+ "readers": {
+  "pipeline/rpg/armor_class_legality.py": [
+   "play.d20_tests"
+  ],
+  "pipeline/rpg/attacks.py": [
+   "AttackReachFact",
+   "EffectOptionChoiceFact",
+   "FormulaAttackFact",
+   "play.d20_tests"
+  ],
+  "pipeline/rpg/capability.py": [
+   "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+   "play.d20_tests"
+  ],
+  "pipeline/rpg/checks.py": [
+   "play.d20_tests"
+  ],
+  "pipeline/rpg/contests.py": [
+   "play.d20_tests"
+  ],
+  "pipeline/rpg/creature_attacks.py": [
+   "play.d20_tests"
+  ],
+  "pipeline/rpg/damage.py": [
+   "classes.barbarian.path_of_the_berserker.retaliation"
+  ],
+  "pipeline/rpg/defense.py": [
+   "classes.barbarian.path_of_the_berserker.retaliation",
+   "play.d20_tests"
+  ],
+  "pipeline/rpg/invocations.py": [
+   "classes.warlock.eldritch_invocation_options.gift_of_the_depths"
+  ],
+  "pipeline/rpg/rerolls.py": [
+   "play.d20_tests"
+  ],
+  "pipeline/rpg/rest.py": [
+   "play.d20_tests"
+  ],
+  "pipeline/rpg/retaliation.py": [
+   "DamageTriggeredAttackFact",
+   "classes.barbarian.path_of_the_berserker.retaliation"
+  ]
+ },
+ "records": [
+  "character_origins.halfling",
+  "classes.barbarian.path_of_the_berserker.retaliation",
+  "classes.barbarian.rage",
+  "classes.ranger.roving",
+  "classes.warlock.eldritch_invocation_options.gift_of_the_depths",
+  "glossary.heroic_inspiration",
+  "glossary.opportunity_attacks",
+  "glossary.unarmed_strike",
+  "play.d20_tests",
+  "play.damage_and_healing"
+ ],
+ "removed": {}
+}
+behaviour matrix passed
