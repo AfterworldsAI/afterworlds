@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 
 import { api, ApiRequestError } from "./api/client";
 import type { RpgSetupConfiguration, RpgSetupView } from "./api/client";
-import { BASE_AC_LABELS, StrengthPicker } from "./RpgSheetPanel";
+import { BASE_AC_LABELS } from "./baseAcLabels";
+import type { BaseAc } from "./baseAcLabels";
+import { StrengthPicker } from "./RpgSheetPanel";
 
-type BaseAc = keyof typeof BASE_AC_LABELS;
 // The standing preferences picked on the candidate revision they were made
 // for: a new candidate starts again from the defaults. The base Armor Class
 // has no default: where it is offered, the player chooses it.
@@ -12,6 +13,7 @@ type Preferences = {
   revision: number;
   strength: string[];
   regain: boolean;
+  heroic: boolean;
   baseAc: BaseAc | null;
 };
 
@@ -180,6 +182,7 @@ export default function RpgSetupPanel({
           revision: candidateRevision,
           strength: [],
           regain: false,
+          heroic: false,
           baseAc: null,
         };
   const baseAcOptions = view.candidate?.base_armor_class_options ?? [];
@@ -339,6 +342,34 @@ export default function RpgSetupPanel({
                   </label>
                 </fieldset>
               )}
+              {view.candidate.heroic_inspiration_preference_offered && (
+                <fieldset className="rpg-heroic-inspiration">
+                  <legend>
+                    Heroic Inspiration: when a hidden D20 Test rolls a natural 1
+                    while you have it
+                  </legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-heroic-inspiration"
+                      checked={!prefs.heroic}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, heroic: false })}
+                    />
+                    Save it
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-heroic-inspiration"
+                      checked={prefs.heroic}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, heroic: true })}
+                    />
+                    Spend it to reroll the 1
+                  </label>
+                </fieldset>
+              )}
               {baseAcOptions.length > 0 && (
                 <fieldset className="rpg-setup-base-ac">
                   <legend>
@@ -375,6 +406,12 @@ export default function RpgSetupPanel({
                         ? {
                             persistent_rage_hidden_initiative:
                               "regain_expended_uses",
+                          }
+                        : {}),
+                      ...(prefs.heroic
+                        ? {
+                            heroic_inspiration_hidden_reroll:
+                              "reroll_natural_1",
                           }
                         : {}),
                       ...(prefs.baseAc !== null

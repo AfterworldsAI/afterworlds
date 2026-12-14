@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import { api, ApiRequestError } from "./api/client";
 import type { RpgSheetEvidence, RpgSheetView } from "./api/client";
+import { BASE_AC_LABELS } from "./baseAcLabels";
+import type { BaseAc } from "./baseAcLabels";
 import { browserRandomSource } from "./browserRandom";
 import { drawFace } from "./dice-core";
 import { localStorageState } from "./localStorage";
@@ -62,17 +64,7 @@ type LevelPick = {
 };
 // A hidden-check preference edit, bound to the sheet revision it started on.
 type StrengthDraft = { revision: number; skills: string[] };
-type BaseAc = NonNullable<RpgSheetView["base_armor_class"]>;
 type BaseAcDraft = { revision: number; choice: BaseAc };
-// Only One Base AC (playing-the-game.md): the calculations a sheet offers,
-// each named by the feature it comes from.
-export const BASE_AC_LABELS: Record<BaseAc, string> = {
-  default: "Default: 10 + Dexterity modifier",
-  unarmored_defense:
-    "Barbarian Unarmored Defense: 10 + Dexterity and Constitution modifiers, without armor",
-  monk_unarmored_defense: "Monk Unarmored Defense, without armor or a Shield",
-  draconic_resilience: "Draconic Resilience, without armor",
-};
 type GainReview = {
   revision: number;
   class_record_key: string;

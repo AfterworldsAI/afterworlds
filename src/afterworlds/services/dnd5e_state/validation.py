@@ -123,6 +123,23 @@ def persistent_rage_preference_offered(
     )
 
 
+def heroic_inspiration_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether *state* may set Heroic Inspiration's hidden-roll preference:
+    Resourceful gained, with its gain and the reroll typed (#231). A reroll
+    typed in a shape play cannot execute offers nothing here; play refuses it
+    before any die."""
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+    from afterworlds.pipeline.rpg.rerolls import hidden_preference_offered
+
+    species = state.species.record_key if state.species is not None else None
+    try:
+        return hidden_preference_offered(index, species)
+    except AdjudicationRefusal:
+        return False
+
+
 #: The alternative base AC calculations a sheet records by the player's own
 #: choice (CRD Issue 15d; ``playing-the-game.md`` "Only One Base AC"), each
 #: the component of the class feature that types it. ``default`` is the
@@ -607,6 +624,17 @@ def validate_character(
                 FailureCode.INCONSISTENT,
                 "persistent_rage_hidden_initiative",
                 "the character has not gained Persistent Rage",
+            )
+        )
+    if state.heroic_inspiration_hidden_reroll is not None and not (
+        heroic_inspiration_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "heroic_inspiration_hidden_reroll",
+                "the character has not gained Resourceful with Heroic "
+                "Inspiration's reroll typed",
             )
         )
     for i, w in enumerate(state.weapon_proficiencies or ()):

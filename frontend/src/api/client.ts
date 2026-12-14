@@ -25,7 +25,10 @@ export type RpgSetupView = components["schemas"]["RpgSetupViewDTO"];
 // their base Armor Class where the candidate's calculations differ.
 export type RpgAcceptPreferences = Pick<
   components["schemas"]["RpgAcceptCharacterRequest"],
-  "primal_strength" | "persistent_rage_hidden_initiative" | "base_armor_class"
+  | "primal_strength"
+  | "persistent_rage_hidden_initiative"
+  | "heroic_inspiration_hidden_reroll"
+  | "base_armor_class"
 >;
 export type RpgSetupConfiguration =
   components["schemas"]["RpgSetupConfigurationDTO"];

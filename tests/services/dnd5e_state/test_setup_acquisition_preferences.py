@@ -121,13 +121,16 @@ def test_the_gm_cannot_author_either_preference(
         update={
             "primal_strength_skills": (Skill.STEALTH,),
             "persistent_rage_hidden_initiative": "regain_expended_uses",
+            "heroic_inspiration_hidden_reroll": "reroll_natural_1",
         }
     )
     story, shown = _candidate(table, srd_content, authored)
-    assert shown.problems == [
+    assert shown.problems[:3] == [
         f"{field}: the Sojourner sets this preference on Accept; leave it out"
         for field in rpg_setup.PLAYER_PREFERENCES
     ]
+    # A Barbarian without Resourceful has no Heroic Inspiration preference.
+    assert any("heroic_inspiration_hidden_reroll" in p for p in shown.problems[3:])
     refused = _refused(table, story, {"expected_candidate_revision": shown.revision})
     assert refused.status_code == 422
     assert _stored(table, story) is None
@@ -139,6 +142,7 @@ def test_the_gm_cannot_author_either_preference(
     schema = next(ln for ln in block.splitlines() if ln.startswith("character_schema"))
     assert "primal_strength_skills" not in schema
     assert "persistent_rage_hidden_initiative" not in schema
+    assert "heroic_inspiration_hidden_reroll" not in schema
     assert "experience_points" in schema  # the rest of the sheet is still there
 
 
@@ -202,6 +206,11 @@ def test_a_barbarian_3_sets_primal_knowledge_or_leaves_it_unset(
             3,
             {"persistent_rage_hidden_initiative": "regain_expended_uses"},
             "This character has not gained Persistent Rage",
+        ),
+        (
+            15,
+            {"heroic_inspiration_hidden_reroll": "reroll_natural_1"},
+            "has not gained Resourceful with a Heroic Inspiration reroll",
         ),
         (3, {"primal_strength": ["athletics"]}, "Choose Strength for hidden checks"),
         (3, {"primal_strength": ["stealth", "stealth"]}, "each once"),

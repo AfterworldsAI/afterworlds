@@ -70,6 +70,7 @@ from afterworlds.services.dnd5e_state.validation import (
     BaseArmorClassChoice,
     base_armor_class_of,
     character_readiness,
+    heroic_inspiration_preference_offered,
     persistent_rage_preference_offered,
     primal_strength_options,
     validate_character,
@@ -80,7 +81,11 @@ SUPPORTED_SYSTEMS = frozenset({"d20"})
 _MAX_PROBLEMS = 40
 #: Standing preferences the Sojourner sets on Accept, as the character gains
 #: their features (#231): never taken from the GM's candidate.
-PLAYER_PREFERENCES = ("primal_strength_skills", "persistent_rage_hidden_initiative")
+PLAYER_PREFERENCES = (
+    "primal_strength_skills",
+    "persistent_rage_hidden_initiative",
+    "heroic_inspiration_hidden_reroll",
+)
 
 
 class SetupConflictError(Exception):
@@ -258,22 +263,24 @@ def preference_offers(
     proposal: dict[str, Any],
     *,
     now: str,
-) -> tuple[tuple[Skill, ...], bool]:
+) -> tuple[tuple[Skill, ...], bool, bool]:
     """The standing preferences *proposal*'s features are gained with (#231):
-    Primal Knowledge's skills that may use Strength in hidden checks, and
-    whether Persistent Rage's hidden-Initiative preference is offered. None
-    when the proposal or its binding cannot be read (its problems say why)."""
+    Primal Knowledge's skills that may use Strength in hidden checks, whether
+    Persistent Rage's hidden-Initiative preference is offered, and whether
+    Heroic Inspiration's hidden-roll preference is (Resourceful). None when
+    the proposal or its binding cannot be read (its problems say why)."""
     if package_uuid is None:
-        return (), False
+        return (), False, False
     try:
         binding = current_binding(session, package_uuid, now=now)
         state = Dnd5eCharacterState.model_validate(proposal)
     except (BindingRefusedError, ValidationError):
-        return (), False
+        return (), False, False
     index = authority_index(session, binding, now=now)
     return (
         primal_strength_options(index, state),
         persistent_rage_preference_offered(index, state),
+        heroic_inspiration_preference_offered(index, state),
     )
 
 
@@ -578,11 +585,14 @@ def accept_character(
     primal_strength: tuple[str, ...] = (),
     persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None,
     base_armor_class: BaseArmorClassChoice | None = None,
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None,
 ) -> None:
     """Record the displayed candidate as the story's character, with the
     Sojourner's standing preferences for the features it gains (#231):
     *primal_strength* (skill values of the offered Primal Knowledge skills)
-    and *persistent_rage_hidden_initiative* (absent: saved for later), and,
+    *persistent_rage_hidden_initiative* (absent: saved for later) and
+    *heroic_inspiration_hidden_reroll* (absent: saved; kept across Long
+    Rests), and,
     where the candidate's base AC calculations differ, the Sojourner's own
     *base_armor_class* (CRD Issue 15d AC2: required then, and it replaces any
     the GM's candidate recorded; refused where nothing is offered). A
@@ -638,7 +648,7 @@ def accept_character(
     if problems:
         raise SetupInvalidError("the character is not ready to accept", problems)
     assert setup.selected_package_uuid is not None  # noqa: S101 -- no problems
-    options, persistent = preference_offers(
+    options, persistent, heroic = preference_offers(
         session, setup.selected_package_uuid, candidate.proposal, now=now
     )
     if refused := strength_refusal(options, primal_strength):
@@ -647,6 +657,11 @@ def accept_character(
         raise SetupInvalidError(
             "This character has not gained Persistent Rage, so it has no "
             "hidden-Initiative preference to set."
+        )
+    if heroic_inspiration_hidden_reroll is not None and not heroic:
+        raise SetupInvalidError(
+            "This character has not gained Resourceful with a Heroic "
+            "Inspiration reroll, so it has no hidden-roll preference to set."
         )
     bases = base_armor_class_offers(
         session, setup.selected_package_uuid, candidate.proposal, now=now
@@ -667,6 +682,7 @@ def accept_character(
                 tuple(s for s in options if s.value in primal_strength) or None
             ),
             "persistent_rage_hidden_initiative": persistent_rage_hidden_initiative,
+            "heroic_inspiration_hidden_reroll": heroic_inspiration_hidden_reroll,
             **(
                 {"base_armor_class": base_armor_class_of(base_armor_class)}
                 if base_armor_class is not None

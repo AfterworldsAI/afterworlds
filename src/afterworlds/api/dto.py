@@ -680,6 +680,9 @@ class RpgCharacterCandidateDTO(BaseModel):
     #: hidden-Initiative preference is offered.
     primal_strength_options: list[str] = Field(default_factory=list)
     persistent_rage_preference_offered: bool = False
+    #: Whether Heroic Inspiration's hidden-roll preference is offered
+    #: (Resourceful gained, the reroll typed).
+    heroic_inspiration_preference_offered: bool = False
     #: Only One Base AC: where the candidate's base Armor Class calculations
     #: give different results, the ones the Sojourner chooses between on
     #: Accept (sent as ``base_armor_class``, then required); empty otherwise.
@@ -746,6 +749,8 @@ class RpgAcceptCharacterRequest(BaseModel):
         default_factory=list, max_length=10
     )
     persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None
+    #: Omitted: Heroic Inspiration is saved on hidden rolls.
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
     #: The Sojourner's base Armor Class, one of the candidate's
     #: ``base_armor_class_options``: required when it offers any.
     base_armor_class: BaseArmorClassChoice | None = None

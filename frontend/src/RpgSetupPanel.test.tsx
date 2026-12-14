@@ -108,6 +108,7 @@ describe("RpgSetupPanel (ADR-015c)", () => {
       unresolved: [],
       problems: ["missing_state at ability_scores: not recorded"],
       persistent_rage_preference_offered: false,
+      heroic_inspiration_preference_offered: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSetup.mockResolvedValue(
@@ -194,6 +195,7 @@ describe("RpgSetupPanel (ADR-015c)", () => {
           problems: [],
           notes: [note],
           persistent_rage_preference_offered: false,
+          heroic_inspiration_preference_offered: false,
           schema_version: 1,
         },
       }),
@@ -229,10 +231,47 @@ describe("RpgSetupPanel (ADR-015c)", () => {
         problems: [],
         primal_strength_options: ["perception", "stealth", "survival"],
         persistent_rage_preference_offered: true,
+        heroic_inspiration_preference_offered: false,
         schema_version: 1,
       },
     });
   }
+
+  it("sets the Heroic Inspiration hidden-roll preference when Resourceful is gained, saving it by default", async () => {
+    mocks.getRpgSetup.mockResolvedValue(
+      view({
+        phase: "character_creation",
+        selected_package_uuid: PKG,
+        candidate: {
+          revision: 3,
+          path: "gm_led",
+          sheet: [],
+          unresolved: [],
+          problems: [],
+          persistent_rage_preference_offered: false,
+          heroic_inspiration_preference_offered: true,
+          schema_version: 1,
+        },
+      }),
+    );
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    const save = await screen.findByRole("radio", { name: "Save it" });
+    const spend = screen.getByRole("radio", {
+      name: "Spend it to reroll the 1",
+    });
+    expect(save).toBeChecked();
+    fireEvent.click(spend);
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 3, {
+        primal_strength: [],
+        heroic_inspiration_hidden_reroll: "reroll_natural_1",
+      }),
+    );
+  });
 
   it("sets Primal Knowledge and Persistent Rage preferences as the features are gained, saving for later by default", async () => {
     mocks.getRpgSetup.mockResolvedValue(barbarian15(7));
