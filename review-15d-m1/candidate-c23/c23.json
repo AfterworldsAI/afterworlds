@@ -1,0 +1,539 @@
+{
+ "anchored_successor_sha256": "294a6e728631a32ef9ca57aceabde921120887604195b8c0e626b84ef6d89f26",
+ "baseline": {
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c22.json",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-34",
+  "successor": "C22"
+ },
+ "batches": {
+  "character-origins-feats": [
+   "character_origins.halfling/luck"
+  ],
+  "checks-actions-rests": [
+   "play.d20_tests/heroic_inspiration",
+   "play.d20_tests/rerolls"
+  ],
+  "classes": [
+   "classes.barbarian.path_of_the_berserker.retaliation/retaliation"
+  ]
+ },
+ "candidate_id": "15d-C23-retaliation-and-rerolls",
+ "component_applicability": [],
+ "dry_run_base": false,
+ "facts": [
+  {
+   "component_key": "retaliation",
+   "fact": {
+    "cost": "reaction",
+    "family": "action_economy"
+   },
+   "record_key": "classes.barbarian.path_of_the_berserker.retaliation",
+   "source": {
+    "clause": "you can take a Reaction to make one melee attack against that creature",
+    "file": "classes.md",
+    "line": 365,
+    "quote": "When you take damage from a creature that is within 5 feet of you, you can take a Reaction to make one melee attack against that creature, using a weapon or an Unarmed Strike."
+   }
+  },
+  {
+   "component_key": "retaliation",
+   "fact": {
+    "activity": "attack_roll",
+    "cost": null,
+    "count": 1,
+    "family": "action_allowance",
+    "per": "owning_effect"
+   },
+   "record_key": "classes.barbarian.path_of_the_berserker.retaliation",
+   "source": {
+    "clause": "you can take a Reaction to make one melee attack against that creature",
+    "file": "classes.md",
+    "line": 365,
+    "quote": "When you take damage from a creature that is within 5 feet of you, you can take a Reaction to make one melee attack against that creature, using a weapon or an Unarmed Strike."
+   }
+  },
+  {
+   "component_key": "retaliation",
+   "fact": {
+    "family": "damage_triggered_attack",
+    "from_creature_within_ft": 5,
+    "made_with": [
+     "weapon",
+     "unarmed_strike"
+    ],
+    "range_class": "melee"
+   },
+   "record_key": "classes.barbarian.path_of_the_berserker.retaliation",
+   "source": {
+    "clause": "When you take damage from a creature that is within 5 feet of you, you can take a Reaction to make one melee attack against that creature, using a weapon or an Unarmed Strike.",
+    "file": "classes.md",
+    "line": 365,
+    "quote": "When you take damage from a creature that is within 5 feet of you, you can take a Reaction to make one melee attack against that creature, using a weapon or an Unarmed Strike."
+   }
+  },
+  {
+   "component_key": "luck",
+   "fact": {
+    "context": "d20_test",
+    "family": "die_reroll",
+    "must_use_new_roll": true,
+    "on_face": 1
+   },
+   "record_key": "character_origins.halfling",
+   "source": {
+    "clause": "When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll.",
+    "file": "character-origins.md",
+    "line": 291,
+    "quote": "_Luck._ When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll."
+   }
+  },
+  {
+   "component_key": "heroic_inspiration",
+   "fact": {
+    "context": null,
+    "family": "die_reroll",
+    "must_use_new_roll": true,
+    "on_face": null
+   },
+   "record_key": "play.d20_tests",
+   "source": {
+    "clause": "If you have Heroic Inspiration, you can expend it to reroll any die immediately after rolling it, and you must use the new roll.",
+    "file": "playing-the-game.md",
+    "line": 419,
+    "quote": "> Sometimes the GM or a rule gives you Heroic Inspiration. If you have Heroic Inspiration, you can expend it to reroll any die immediately after rolling it, and you must use the new roll."
+   }
+  },
+  {
+   "component_key": "heroic_inspiration",
+   "fact": {
+    "expended": true,
+    "family": "resource_expenditure",
+    "resource": "heroic_inspiration"
+   },
+   "record_key": "play.d20_tests",
+   "source": {
+    "clause": "you can expend it",
+    "file": "playing-the-game.md",
+    "line": 419,
+    "quote": "> Sometimes the GM or a rule gives you Heroic Inspiration. If you have Heroic Inspiration, you can expend it to reroll any die immediately after rolling it, and you must use the new roll."
+   }
+  },
+  {
+   "component_key": "rerolls",
+   "fact": {
+    "at_most_dice": 1,
+    "family": "advantage_die_alteration_limit",
+    "roller_chooses": true
+   },
+   "record_key": "play.d20_tests",
+   "source": {
+    "clause": "When you have Advantage or Disadvantage and something in the game lets you reroll or replace the d20, you can reroll or replace only one die, not both. You choose which one.",
+    "file": "playing-the-game.md",
+    "line": 413,
+    "quote": "When you have Advantage or Disadvantage and something in the game lets you reroll or replace the d20, you can reroll or replace only one die, not both. You choose which one."
+   }
+  }
+ ],
+ "facts_added_to_mixed": [
+  {
+   "component_key": "retaliation",
+   "record_key": "classes.barbarian.path_of_the_berserker.retaliation"
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "luck",
+   "from": "prose_bound",
+   "record_key": "character_origins.halfling",
+   "to": "mixed"
+  },
+  {
+   "component_key": "heroic_inspiration",
+   "from": "prose_bound",
+   "record_key": "play.d20_tests",
+   "to": "mixed"
+  },
+  {
+   "component_key": "rerolls",
+   "from": "prose_bound",
+   "record_key": "play.d20_tests",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "why": "Flavor; no mechanical consequence"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1027,
+    1277
+   ],
+   "why": "The two glossary headings, 'Long Rest' and 'Short Rest'. Each record is already keyed by them"
+  },
+  {
+   "clause": "such as reading, talking, eating, or standing watch",
+   "file": "rules-glossary.md",
+   "lines": [
+    1029
+   ],
+   "why": "The examples of light activity. The typed bound is the level (light_activity); the examples illustrate it and add no field. :1279 names the same four, which is how its 'nothing more strenuous than' reads as light_activity (readings_to_check.activity_is_not_interruption)"
+  },
+  {
+   "clause": "_See also_ \"Short Rest.\"",
+   "file": "rules-glossary.md",
+   "lines": [
+    1050
+   ],
+   "why": "A cross-reference; the benefits it points at are typed as benefits_of: short_rest"
+  },
+  {
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "file": "character-origins.md",
+   "lines": [
+    233
+   ],
+   "why": "Left on character_origins.elf/trance beside the typed alternative. The first sentence says the Elf needs no sleep; the trance's own Long Rest is typed as rest_alternative, so the glossary's 6-hour sleep bound is not what an Elf finishing a Long Rest in trance must meet. Immunity to magical sleep is a condition rule of another kind, not a rest fact, and is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    258
+   ],
+   "why": "The heading 'Level 1: Unarmored Defense'. The record classes.barbarian.unarmored_defense is already keyed by it, and its level is the class progression's (classes.md :74, 'Rage, Unarmored Defense, Weapon Mastery' at level 1), unchanged"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    298
+   ],
+   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.feral_instinct, level 7}"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    313,
+    327
+   ],
+   "why": "The two feature headings, 'Level 11: Relentless Rage' and 'Level 15: Persistent Rage'. Feature gain at Barbarian 11 and 15 is already typed by the class's progression rows (Barbarian Features table, :154 and :186)"
+  },
+  {
+   "clause": "Your Rage can keep you fighting despite grievous wounds.",
+   "file": "classes.md",
+   "lines": [
+    315
+   ],
+   "why": "Introductory sentence; states no rule"
+  },
+  {
+   "clause": "When you receive healing, add the restored Hit Points to your current Hit Points.",
+   "file": "playing-the-game.md",
+   "lines": [
+    1205
+   ],
+   "why": "The rest of the Healing paragraph beside the typed cap: adding restored Hit Points to current Hit Points, 'so any Hit Points regained in excess of the maximum are lost', and the worked example (8 Hit Points of healing at 14 of 20 restores 6). C20 types only the cap 'Your Hit Points can't exceed your Hit Point maximum'; healing arithmetic is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    268
+   ],
+   "why": "The feature heading 'Level 2: Danger Sense'. Feature gain at Barbarian 2 is already typed by the class's progression row (Barbarian Features table, :82), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.danger_sense, level 2}"
+  },
+  {
+   "clause": "You gain an uncanny sense of when things aren't as they should be, giving you an edge when you dodge perils.",
+   "file": "classes.md",
+   "lines": [
+    270
+   ],
+   "why": "Introductory sentence; states no rule. The second sentence of :270 is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    190,
+    192,
+    194,
+    210,
+    216,
+    222
+   ],
+   "why": "Elven Lineage's other clauses stay prose on character_origins.elf/elven_lineage: the lineage choice itself (the sheet records it as the elven_lineage vocabulary), the level 3 and 5 spells, the spellcasting-ability choice, the Drow Darkvision range, the High Elf cantrip swap and the Wood Elf's Druidcraft. Only the Wood Elf's 'Your Speed increases to 35 feet.' (:222) is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    335,
+    337,
+    339,
+    355,
+    361,
+    367
+   ],
+   "why": "Fiendish Legacy's other clauses stay prose on character_origins.tiefling/fiendish_legacy: the legacy choice, the cantrips and the level 3 and 5 spells. Only each row's 'You have Resistance to X damage.' is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8611
+   ],
+   "why": "Elemental Affinity's rider, adding the Charisma modifier to one damage roll of a spell of the chosen type, stays prose; only the Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4469
+   ],
+   "why": "Nature's Ward's 'You are immune to the Poisoned condition' stays prose (see not_in_this_candidate); only the land-keyed Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8572
+   ],
+   "why": "Draconic Resilience's 'Parts of you are also covered by dragon-like scales.' is descriptive; the unarmored Armor Class sentence is typed and the Hit Point sentence (:8570) was already typed"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    419
+   ],
+   "why": "The sidebar line's first sentence, 'Sometimes the GM or a rule gives you Heroic Inspiration.', stays prose on play.d20_tests/heroic_inspiration: a GM award is latitude, and the rule-given gains are typed where they are printed (Human Resourceful, C19). Only the second sentence, the reroll, is typed"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    415
+   ],
+   "why": "The Heroic Inspiration example under Interactions with Rerolls stays supporting prose on play.d20_tests/rerolls. It illustrates :413 with Heroic Inspiration and states no rule of its own"
+  }
+ ],
+ "missing_authority": [
+  {
+   "anchored_proposal_identity": "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",
+   "batch": "actions-pilot",
+   "components": [
+    "damage_option",
+    "definition",
+    "effect_choice"
+   ],
+   "file": "rules-glossary.md",
+   "lines": [
+    1493,
+    1495,
+    1497
+   ],
+   "record_key": "glossary.unarmed_strike",
+   "why": "Asked for alongside Retaliation where possible. Every glossary.unarmed_strike span is accepted in batch actions-pilot, and recorded C22's schema anchor for that batch is the identity above. That accepted proposal is not on disk: the two on-disk actions-pilot proposals (.claude/review-notes/issue-5d-actions-pilot-REGEN-3fe24ff6-PROPOSAL.json, -574662e9-) have other identities, and the private release store holds no proposals. A native build excises a batch against its accepted proposal, so these components cannot be typed natively. No fact is stated for them; they stay prose_bound. Retaliation's made_with keeps unarmed_strike because Retaliation prints it"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C22 fact",
+   "why": "carried from recorded C22 unchanged. C23 adds facts to 4 components of the classes, character-origins-feats and checks-actions-rests batches, changing only their facts and, for the 3 prose_bound ones, their handling"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    867
+   ],
+   "what": "The glossary's Heroic Inspiration reroll ('If you (a player character) have Heroic Inspiration, you can expend it to reroll any die immediately after rolling it, and you must use the new roll.')",
+   "why": "Restates playing-the-game.md:419, which C23 types. Its component is in rules-glossary-completion, anchored at proposal 38dc2df713e64a8da6a7713f19b4ecb4ce58fbd47303de2c68d2b9195b2db34f (schema 16), which is not on disk, so the batch cannot be excised natively (as at C19). Its '(a player character)' agrees with the sidebar's 'you' on a character sheet"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4807
+   ],
+   "what": "Fighter Champion Heroic Warrior (gain Heroic Inspiration at the start of a turn during combat)",
+   "why": "A gain, not a reroll; heroic_inspiration_gain states only on_finishing a rest, and a start-of-turn gain is a different trigger. Not asked for; a level 10 subclass feature"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    876,
+    4761,
+    5165,
+    7696
+   ],
+   "what": "Countercharm, Indomitable, Disciplined Survivor and Seeking Spell",
+   "why": "Each rerolls a whole failed save or missed spell attack (with Advantage, a bonus, or a resource), triggered by the outcome, not by a face just rolled. die_reroll states a die just rolled; these are a different shape and not asked for"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    7668
+   ],
+   "what": "Empowered Spell (reroll up to Charisma-modifier damage dice of a spell)",
+   "why": "A counted reroll of several damage dice for a resource; not asked for"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    7050
+   ],
+   "what": "Stroke of Luck ('If you fail a D20 Test, you can turn the roll into a 20.')",
+   "why": "A replacement of a failed result, the kind :413 also limits; not asked for. advantage_die_alteration_limit covers its one-die limit when it is typed"
+  },
+  {
+   "file": "feats.md",
+   "lines": [
+    49
+   ],
+   "what": "Savage Attacker (roll the weapon's damage dice twice and use either roll)",
+   "why": "A second roll with a choice, not a reroll that must be used; not asked for"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [
+    2612
+   ],
+   "what": "Luck Blade's Luck property (reroll one failed D20 Test)",
+   "why": "Magic items are outside M1's sheet (Q4); a failed-test reroll like Indomitable"
+  },
+  {
+   "file": "spells.md",
+   "lines": [
+    4294,
+    4565,
+    5525,
+    6000
+   ],
+   "what": "Prismatic Spray's 'rerolling any 8', Reincarnate's 'Roll again.' table row, Teleport's mishap reroll on the GM's table and Wish's Roll Redo",
+   "why": "Spell effects outside M1 contributors; Wish's 'choose whether to use the reroll or the original roll' is the one printed reroll whose new roll is optional"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [
+    72,
+    2765
+   ],
+   "what": "Potion Miscibility's 'roll again for each subsequent potion' and the Deck of Many Things' reroll on the table",
+   "why": "Table rolls, not a die of a D20 Test or a reroll that must be used; out of scope"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    339
+   ],
+   "what": "Indomitable Might: 'you can use that score in place of the total'",
+   "why": "Not asked for; held as a check contributor at runtime (checks.py). Whether playing-the-game.md:413 reaches it is not decided here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    7020
+   ],
+   "what": "Reliable Talent: 'treat a d20 roll of 9 or lower as a 10'",
+   "why": "Not asked for; held as a check contributor at runtime (checks.py). Whether playing-the-game.md:413 reaches it is not decided here"
+  },
+  {
+   "file": "spells.md",
+   "lines": [
+    2839
+   ],
+   "what": "Glibness: 'you can replace the number you roll with a 15'",
+   "why": "A spell effect outside M1 contributors; not asked for. Whether playing-the-game.md:413 reaches it is not decided here"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    1098
+   ],
+   "what": "The Opportunity Attack's trigger and attack terms ('a creature that you can see leaves your reach ... one melee attack with a weapon or an Unarmed Strike against that creature')",
+   "why": "Accepted as action_economy reaction plus action_allowance attack_roll with the trigger in prose (glossary.opportunity_attacks). Its trigger is movement, not damage, so damage_triggered_attack does not fit it; unchanged"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76",
+  "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md": "3fa8904be1e84bfafda24bf673c5e30ad899bd4135809a4c4dfd1d738f0d5ead",
+  "review-15d-m1/candidate-c22/c22.json": "b88a11edab9bb76e6ce9bf90bd54e8c6da661c6b03eb8cf4e75e97ea1ad53c84",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c22.json": "294a6e728631a32ef9ca57aceabde921120887604195b8c0e626b84ef6d89f26"
+ },
+ "readings_to_check": {
+  "die_reroll_context_selects_the_die": "die_reroll's context states which die: set, the d20 of a roll of that kind (Luck: d20_test, 'the d20 of a D20 Test'); null, any die of any roll (Heroic Inspiration: 'reroll any die'). A separate die field would repeat this and was dropped. on_face is stated only with a context (a d20 face, 1 to 20)",
+  "heroic_inspiration_cost_reuses_resource_expenditure": "'you can expend it' is resource_expenditure {resource: heroic_inspiration, expended: true}, the accepted family for 'expending any resources' (Ready), with one new ExpendableResource member. It sits beside the die_reroll it pays for. Holding it is limited by the accepted heroic_inspiration_limit (at most 1); gaining it by heroic_inspiration_gain (Resourceful) or a GM award (prose)",
+  "heroic_inspiration_timing_is_the_family_meaning": "'immediately after rolling it': die_reroll states a reroll of a die just rolled, which Luck's 'When you roll a 1 ... you can reroll the die' also is. No timing field; a later reroll of an earlier die is not admitted by the family",
+  "luck_reaches_every_d20_test_including_initiative": "D20 Test is the umbrella for attack rolls, ability checks and saving throws (rules-glossary.md:573), so context d20_test reaches all three; Initiative is a Dexterity check (playing-the-game.md:891), so Luck applies to it. RollContext.D20_TEST is the accepted umbrella member, not three facts",
+  "must_use_new_roll_is_final": "Both rerolls print 'you must use the new roll': the reroll replaces the result and is not optional once taken. A Luck reroll that shows 1 again stands; 'the new roll' is the one used, and C23 states nothing more. Only Wish (not typed) prints an optional reroll",
+  "one_die_under_advantage_or_disadvantage": "advantage_die_alteration_limit {at_most_dice: 1, roller_chooses: true} is :413 for every reroll or replacement of the d20 when a roll has Advantage or Disadvantage: one of the two dice, the roller chooses which. It binds every roll, so it sits only on a general rule. Which dice are eligible is each reroll's own fact (Luck: a die showing on_face). Whether Luck may reroll the discarded die of an Advantage roll is not printed; it is settled for runtime by rulings.luck_on_either_die, and the fact is unchanged",
+  "retaliation_damage_absorbed_by_temporary_hit_points": "'If you have Temporary Hit Points and take damage, those points are lost first' (playing-the-game.md:1253): damage wholly absorbed by Temporary Hit Points is still damage taken, so it meets the trigger. C23 states no Hit Point threshold or minimum, and none is printed. Settled for runtime by rulings.retaliation_damage_source",
+  "retaliation_damage_from_a_creature_is_open": "Whether damage from a creature's spell, area, hazard it created or ongoing effect is 'damage from a creature' is not printed. C23 states the source is a creature within 5 feet and nothing about the means. Settled for runtime by rulings.retaliation_damage_source (effects of an attributable creature count); the fact is unchanged. The runtime must know the damaging creature and its distance, or refuse, as it already does for an unstated distance",
+  "retaliation_prints_no_sight_requirement": "Retaliation's trigger names distance and source only. The Opportunity Attack prints 'a creature that you can see' (rules-glossary.md:1121); Retaliation prints no such condition, so no sight or awareness field is stated. This is the textual ground of the Owner's ruling (rulings.retaliation_when_hidden), which is runtime behaviour and is not written into any fact",
+  "retaliation_reuses_the_opportunity_attack_shape": "'you can take a Reaction to make one melee attack' is typed exactly as the accepted Opportunity Attack's identical wording: action_economy {cost: reaction} and action_allowance {activity: attack_roll, count: 1, per: owning_effect}. damage_triggered_attack adds only what Retaliation prints beyond it: the trigger (damage from a creature within 5 feet), melee, and 'a weapon or an Unarmed Strike' as AttackMadeWith (the vocabulary Rage Damage's 'with either a weapon or an Unarmed Strike' minted at C19). 'against that creature' is the family's meaning: the target is the creature that dealt the damage",
+  "retaliation_timing_is_the_general_reaction_rule": "'In terms of timing, a Reaction takes place immediately after its trigger unless the Reaction's description says otherwise' (playing-the-game.md:697). Retaliation says nothing otherwise, so no triggered_resolution or timing fact is added; Ready's own triggered_resolution stays Ready's",
+  "retaliation_unarmed_strike_options_not_restated": "An Unarmed Strike used for Retaliation offers its own Damage, Grapple and Shove choice (rules-glossary.md:1493-1499, 'a melee attack that involves you using your body to damage, grapple, or shove'; 'Whenever you use your Unarmed Strike, choose one of the following options'). C23 neither restates nor narrows them, as the accepted Attack action and Opportunity Attack do not. Whether the runtime offers Grapple and Shove through Retaliation follows the Unarmed Strike rule it already applies to those two"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: 'SRD 5.2.1 first, then player-favorable interpretation when no meaningful competing benefit.' Ingestion types only what the SRD states",
+  "heroic_inspiration_cost": "Owner instruction, 14 Dec 2026: 'Heroic resource as proposed is fine.' Settles resource_expenditure with the new ExpendableResource member heroic_inspiration (readings_to_check.heroic_inspiration_cost_reuses_resource_expenditure)",
+  "luck_on_either_die": "Owner instruction, 14 Dec 2026: 'Luck can reroll a 1 on either die before determining kept result.' Runtime behaviour only, within the one-die limit; die_reroll is unchanged (readings_to_check.one_die_under_advantage_or_disadvantage)",
+  "retaliation_damage_source": "Owner instruction, 14 Dec 2026: 'Damage from an attributable creature includes effects and damage against Temp HP.' Runtime behaviour only; damage_triggered_attack is unchanged (readings_to_check.retaliation_damage_from_a_creature_is_open, retaliation_damage_absorbed_by_temporary_hit_points)",
+  "retaliation_when_hidden": "Owner Decision A, 14 Dec 2026, as relayed in the governing instruction: 'Owner A Dec 14: offer Retaliation even when hidden, DM judges exceptional continued concealment, protect secrets.' Runtime behaviour only. No fact states sight, awareness or concealment; the trigger prints none (readings_to_check.retaliation_prints_no_sight_requirement)"
+ },
+ "schema_delta": {
+  "new_families": [
+   "advantage_die_alteration_limit",
+   "damage_triggered_attack",
+   "die_reroll"
+  ],
+  "new_value_objects": [],
+  "new_vocabulary": {},
+  "new_vocabulary_members": {
+   "ExpendableResource": [
+    "heroic_inspiration"
+   ]
+  },
+  "reused_families": [
+   "action_allowance",
+   "action_economy",
+   "resource_expenditure"
+  ],
+  "reused_vocabulary": [
+   "ActionCost",
+   "AllowanceScope",
+   "AttackMadeWith",
+   "ExpendableResource",
+   "GrantedActivity",
+   "RangeClass",
+   "RollContext"
+  ],
+  "to": "5d-representation-schema-35"
+ },
+ "status": "RAW CANDIDATE: not accepted, recorded or published",
+ "supersedes_deferrals": [
+  {
+   "deferred_by": "C19 not_in_this_candidate ('What Heroic Inspiration does ... a reroll rule of another kind')",
+   "file": "playing-the-game.md",
+   "lines": [
+    413,
+    419
+   ],
+   "why": "C19 deferred these as untyped accepted prose, not as a prose ruling, and no later candidate carried the deferral. C23 types :413's limit and :419's reroll. :415 and :419's first sentence stay prose (left_prose_bound_added)"
+  }
+ ]
+}

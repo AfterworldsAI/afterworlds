@@ -1,0 +1,142 @@
+{
+ "all_checks_pass": true,
+ "candidate_sha256": "db0db97641aee1937f53bb05fc896aa06c75b1fa40ad41b24290e6a12d99ea29",
+ "checks": {
+  "V01 pins_match_the_files": true,
+  "V02 base_is_recorded_c22_at_schema_34": true,
+  "V03 every_c22_fact_is_in_the_base": true,
+  "V04 exactly_the_four_components": true,
+  "V05 each_component_holds_exactly_its_reread_facts": true,
+  "V06 every_source_quote_is_its_line_and_holds_its_clause": true,
+  "V07 sources_are_the_printed_lines": true,
+  "V08 batches_are_the_recorded_batches_of_the_bound_spans": true,
+  "V09 targets_are_unconditioned_and_optionless_in_the_base": true,
+  "V10 handling_moves_are_the_three_prose_bound_targets": true,
+  "V11 retaliation_keeps_its_progression_entry_and_stays_mixed": true,
+  "V12 record_kinds_for_placement": true,
+  "V13 no_c23_family_or_member_in_the_base": true,
+  "V14 retaliation_reuses_the_opportunity_attack_facts_exactly": true,
+  "V15 made_with_and_range_class_are_accepted_vocabulary": true,
+  "V16 d20_test_is_an_accepted_roll_context": true,
+  "V17 schema_delta_is_35_with_three_families_and_one_member": true,
+  "V18 cross_references_are_printed": true,
+  "V19 retaliation_prints_no_sight_requirement": true,
+  "V20 glossary_twin_untyped_in_rules_glossary_completion": true,
+  "V21 left_prose_is_c22s_plus_exactly_two": true,
+  "V22 no_inherited_left_prose_line_is_typed": true,
+  "V23 c19_deferral_is_superseded_by_name": true,
+  "V24 every_reroll_or_replacement_line_is_typed_or_named": true,
+  "V25 readings_name_every_open_question": true,
+  "V26 owner_ruling_a_is_quoted_as_relayed_and_in_no_fact": true,
+  "V27 owner_dec14_instructions_are_quoted_word_for_word": true,
+  "V28 unarmed_strike_missing_authority_is_named_and_nothing_typed": true,
+  "V29 accepted_proposals_of_the_three_batches_are_on_disk": true
+ },
+ "derive_sha256": "c894a55e851a26add02223f4a9df6bff0d2a01847b26d1ba9fb389817cfff420",
+ "every_mutation_refused": true,
+ "mutations_refused": {
+  "batches_swapped": [
+   "V08 batches_are_the_recorded_batches_of_the_bound_spans"
+  ],
+  "edited_quote": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause"
+  ],
+  "example_left_prose_dropped": [
+   "V21 left_prose_is_c22s_plus_exactly_two",
+   "V24 every_reroll_or_replacement_line_is_typed_or_named"
+  ],
+  "handling_move_dropped": [
+   "V10 handling_moves_are_the_three_prose_bound_targets"
+  ],
+  "inspiration_d20_only": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "inspiration_free": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V17 schema_delta_is_35_with_three_families_and_one_member"
+  ],
+  "inspiration_not_expended": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "limit_gm_chooses": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "limit_on_the_glossary": [
+   "V04 exactly_the_four_components",
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V07 sources_are_the_printed_lines"
+  ],
+  "limit_two_dice": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "luck_attacks_only": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "luck_new_roll_optional": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "luck_on_20": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "luck_ruling_edited": [
+   "V27 owner_dec14_instructions_are_quoted_word_for_word"
+  ],
+  "open_reading_dropped": [
+   "V25 readings_name_every_open_question"
+  ],
+  "owner_ruling_edited": [
+   "V26 owner_ruling_a_is_quoted_as_relayed_and_in_no_fact"
+  ],
+  "reliable_talent_replacement_unnamed": [
+   "V24 every_reroll_or_replacement_line_is_typed_or_named"
+  ],
+  "retaliation_allowance_dropped": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V14 retaliation_reuses_the_opportunity_attack_facts_exactly",
+   "V17 schema_delta_is_35_with_three_families_and_one_member"
+  ],
+  "retaliation_costs_a_bonus_action": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V14 retaliation_reuses_the_opportunity_attack_facts_exactly"
+  ],
+  "retaliation_ranged": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "retaliation_sight_field": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V19 retaliation_prints_no_sight_requirement"
+  ],
+  "retaliation_two_attacks": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V14 retaliation_reuses_the_opportunity_attack_facts_exactly"
+  ],
+  "retaliation_weapon_only": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V15 made_with_and_range_class_are_accepted_vocabulary"
+  ],
+  "retaliation_within_10_feet": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "stroke_of_luck_unnamed": [
+   "V24 every_reroll_or_replacement_line_is_typed_or_named"
+  ],
+  "superseded_deferral_unnamed": [
+   "V23 c19_deferral_is_superseded_by_name"
+  ],
+  "unarmed_strike_missing_authority_unnamed": [
+   "V28 unarmed_strike_missing_authority_is_named_and_nothing_typed"
+  ],
+  "unarmed_strike_typed_without_authority": [
+   "V04 exactly_the_four_components",
+   "V07 sources_are_the_printed_lines",
+   "V28 unarmed_strike_missing_authority_is_named_and_nothing_typed"
+  ],
+  "wrong_source_line": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause",
+   "V07 sources_are_the_printed_lines",
+   "V24 every_reroll_or_replacement_line_is_typed_or_named"
+  ]
+ },
+ "reviewed_sha256": "914a7647b4d6602fd88530ed319d06ee3fa275d6676b34626122a5a5748bcce3",
+ "validate_sha256": "f5f282a870a9f978b36355346c1a4db647392daeff377515def27402044ada77"
+}

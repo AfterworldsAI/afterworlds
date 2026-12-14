@@ -1,0 +1,186 @@
+{
+ "left_prose_bound_added": [
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    419
+   ],
+   "why": "The sidebar line's first sentence, 'Sometimes the GM or a rule gives you Heroic Inspiration.', stays prose on play.d20_tests/heroic_inspiration: a GM award is latitude, and the rule-given gains are typed where they are printed (Human Resourceful, C19). Only the second sentence, the reroll, is typed"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    415
+   ],
+   "why": "The Heroic Inspiration example under Interactions with Rerolls stays supporting prose on play.d20_tests/rerolls. It illustrates :413 with Heroic Inspiration and states no rule of its own"
+  }
+ ],
+ "supersedes_deferrals": [
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    413,
+    419
+   ],
+   "deferred_by": "C19 not_in_this_candidate ('What Heroic Inspiration does ... a reroll rule of another kind')",
+   "why": "C19 deferred these as untyped accepted prose, not as a prose ruling, and no later candidate carried the deferral. C23 types :413's limit and :419's reroll. :415 and :419's first sentence stay prose (left_prose_bound_added)"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C22 fact",
+   "why": "carried from recorded C22 unchanged. C23 adds facts to 4 components of the classes, character-origins-feats and checks-actions-rests batches, changing only their facts and, for the 3 prose_bound ones, their handling"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    867
+   ],
+   "what": "The glossary's Heroic Inspiration reroll ('If you (a player character) have Heroic Inspiration, you can expend it to reroll any die immediately after rolling it, and you must use the new roll.')",
+   "why": "Restates playing-the-game.md:419, which C23 types. Its component is in rules-glossary-completion, anchored at proposal 38dc2df713e64a8da6a7713f19b4ecb4ce58fbd47303de2c68d2b9195b2db34f (schema 16), which is not on disk, so the batch cannot be excised natively (as at C19). Its '(a player character)' agrees with the sidebar's 'you' on a character sheet"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4807
+   ],
+   "what": "Fighter Champion Heroic Warrior (gain Heroic Inspiration at the start of a turn during combat)",
+   "why": "A gain, not a reroll; heroic_inspiration_gain states only on_finishing a rest, and a start-of-turn gain is a different trigger. Not asked for; a level 10 subclass feature"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    876,
+    4761,
+    5165,
+    7696
+   ],
+   "what": "Countercharm, Indomitable, Disciplined Survivor and Seeking Spell",
+   "why": "Each rerolls a whole failed save or missed spell attack (with Advantage, a bonus, or a resource), triggered by the outcome, not by a face just rolled. die_reroll states a die just rolled; these are a different shape and not asked for"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    7668
+   ],
+   "what": "Empowered Spell (reroll up to Charisma-modifier damage dice of a spell)",
+   "why": "A counted reroll of several damage dice for a resource; not asked for"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    7050
+   ],
+   "what": "Stroke of Luck ('If you fail a D20 Test, you can turn the roll into a 20.')",
+   "why": "A replacement of a failed result, the kind :413 also limits; not asked for. advantage_die_alteration_limit covers its one-die limit when it is typed"
+  },
+  {
+   "file": "feats.md",
+   "lines": [
+    49
+   ],
+   "what": "Savage Attacker (roll the weapon's damage dice twice and use either roll)",
+   "why": "A second roll with a choice, not a reroll that must be used; not asked for"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [
+    2612
+   ],
+   "what": "Luck Blade's Luck property (reroll one failed D20 Test)",
+   "why": "Magic items are outside M1's sheet (Q4); a failed-test reroll like Indomitable"
+  },
+  {
+   "file": "spells.md",
+   "lines": [
+    4294,
+    4565,
+    5525,
+    6000
+   ],
+   "what": "Prismatic Spray's 'rerolling any 8', Reincarnate's 'Roll again.' table row, Teleport's mishap reroll on the GM's table and Wish's Roll Redo",
+   "why": "Spell effects outside M1 contributors; Wish's 'choose whether to use the reroll or the original roll' is the one printed reroll whose new roll is optional"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [
+    72,
+    2765
+   ],
+   "what": "Potion Miscibility's 'roll again for each subsequent potion' and the Deck of Many Things' reroll on the table",
+   "why": "Table rolls, not a die of a D20 Test or a reroll that must be used; out of scope"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    339
+   ],
+   "what": "Indomitable Might: 'you can use that score in place of the total'",
+   "why": "Not asked for; held as a check contributor at runtime (checks.py). Whether playing-the-game.md:413 reaches it is not decided here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    7020
+   ],
+   "what": "Reliable Talent: 'treat a d20 roll of 9 or lower as a 10'",
+   "why": "Not asked for; held as a check contributor at runtime (checks.py). Whether playing-the-game.md:413 reaches it is not decided here"
+  },
+  {
+   "file": "spells.md",
+   "lines": [
+    2839
+   ],
+   "what": "Glibness: 'you can replace the number you roll with a 15'",
+   "why": "A spell effect outside M1 contributors; not asked for. Whether playing-the-game.md:413 reaches it is not decided here"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    1098
+   ],
+   "what": "The Opportunity Attack's trigger and attack terms ('a creature that you can see leaves your reach ... one melee attack with a weapon or an Unarmed Strike against that creature')",
+   "why": "Accepted as action_economy reaction plus action_allowance attack_roll with the trigger in prose (glossary.opportunity_attacks). Its trigger is movement, not damage, so damage_triggered_attack does not fit it; unchanged"
+  }
+ ],
+ "readings_to_check": {
+  "retaliation_reuses_the_opportunity_attack_shape": "'you can take a Reaction to make one melee attack' is typed exactly as the accepted Opportunity Attack's identical wording: action_economy {cost: reaction} and action_allowance {activity: attack_roll, count: 1, per: owning_effect}. damage_triggered_attack adds only what Retaliation prints beyond it: the trigger (damage from a creature within 5 feet), melee, and 'a weapon or an Unarmed Strike' as AttackMadeWith (the vocabulary Rage Damage's 'with either a weapon or an Unarmed Strike' minted at C19). 'against that creature' is the family's meaning: the target is the creature that dealt the damage",
+  "retaliation_unarmed_strike_options_not_restated": "An Unarmed Strike used for Retaliation offers its own Damage, Grapple and Shove choice (rules-glossary.md:1493-1499, 'a melee attack that involves you using your body to damage, grapple, or shove'; 'Whenever you use your Unarmed Strike, choose one of the following options'). C23 neither restates nor narrows them, as the accepted Attack action and Opportunity Attack do not. Whether the runtime offers Grapple and Shove through Retaliation follows the Unarmed Strike rule it already applies to those two",
+  "retaliation_prints_no_sight_requirement": "Retaliation's trigger names distance and source only. The Opportunity Attack prints 'a creature that you can see' (rules-glossary.md:1121); Retaliation prints no such condition, so no sight or awareness field is stated. This is the textual ground of the Owner's ruling (rulings.retaliation_when_hidden), which is runtime behaviour and is not written into any fact",
+  "retaliation_timing_is_the_general_reaction_rule": "'In terms of timing, a Reaction takes place immediately after its trigger unless the Reaction's description says otherwise' (playing-the-game.md:697). Retaliation says nothing otherwise, so no triggered_resolution or timing fact is added; Ready's own triggered_resolution stays Ready's",
+  "retaliation_damage_absorbed_by_temporary_hit_points": "'If you have Temporary Hit Points and take damage, those points are lost first' (playing-the-game.md:1253): damage wholly absorbed by Temporary Hit Points is still damage taken, so it meets the trigger. C23 states no Hit Point threshold or minimum, and none is printed. Settled for runtime by rulings.retaliation_damage_source",
+  "retaliation_damage_from_a_creature_is_open": "Whether damage from a creature's spell, area, hazard it created or ongoing effect is 'damage from a creature' is not printed. C23 states the source is a creature within 5 feet and nothing about the means. Settled for runtime by rulings.retaliation_damage_source (effects of an attributable creature count); the fact is unchanged. The runtime must know the damaging creature and its distance, or refuse, as it already does for an unstated distance",
+  "die_reroll_context_selects_the_die": "die_reroll's context states which die: set, the d20 of a roll of that kind (Luck: d20_test, 'the d20 of a D20 Test'); null, any die of any roll (Heroic Inspiration: 'reroll any die'). A separate die field would repeat this and was dropped. on_face is stated only with a context (a d20 face, 1 to 20)",
+  "luck_reaches_every_d20_test_including_initiative": "D20 Test is the umbrella for attack rolls, ability checks and saving throws (rules-glossary.md:573), so context d20_test reaches all three; Initiative is a Dexterity check (playing-the-game.md:891), so Luck applies to it. RollContext.D20_TEST is the accepted umbrella member, not three facts",
+  "must_use_new_roll_is_final": "Both rerolls print 'you must use the new roll': the reroll replaces the result and is not optional once taken. A Luck reroll that shows 1 again stands; 'the new roll' is the one used, and C23 states nothing more. Only Wish (not typed) prints an optional reroll",
+  "heroic_inspiration_cost_reuses_resource_expenditure": "'you can expend it' is resource_expenditure {resource: heroic_inspiration, expended: true}, the accepted family for 'expending any resources' (Ready), with one new ExpendableResource member. It sits beside the die_reroll it pays for. Holding it is limited by the accepted heroic_inspiration_limit (at most 1); gaining it by heroic_inspiration_gain (Resourceful) or a GM award (prose)",
+  "heroic_inspiration_timing_is_the_family_meaning": "'immediately after rolling it': die_reroll states a reroll of a die just rolled, which Luck's 'When you roll a 1 ... you can reroll the die' also is. No timing field; a later reroll of an earlier die is not admitted by the family",
+  "one_die_under_advantage_or_disadvantage": "advantage_die_alteration_limit {at_most_dice: 1, roller_chooses: true} is :413 for every reroll or replacement of the d20 when a roll has Advantage or Disadvantage: one of the two dice, the roller chooses which. It binds every roll, so it sits only on a general rule. Which dice are eligible is each reroll's own fact (Luck: a die showing on_face). Whether Luck may reroll the discarded die of an Advantage roll is not printed; it is settled for runtime by rulings.luck_on_either_die, and the fact is unchanged"
+ },
+ "missing_authority": [
+  {
+   "record_key": "glossary.unarmed_strike",
+   "components": [
+    "damage_option",
+    "definition",
+    "effect_choice"
+   ],
+   "file": "rules-glossary.md",
+   "lines": [
+    1493,
+    1495,
+    1497
+   ],
+   "batch": "actions-pilot",
+   "anchored_proposal_identity": "51d72a0e059958dd33b2912e14c628aad6c2a9c02f1af8f070b7d3dcd33cf014",
+   "why": "Asked for alongside Retaliation where possible. Every glossary.unarmed_strike span is accepted in batch actions-pilot, and recorded C22's schema anchor for that batch is the identity above. That accepted proposal is not on disk: the two on-disk actions-pilot proposals (.claude/review-notes/issue-5d-actions-pilot-REGEN-3fe24ff6-PROPOSAL.json, -574662e9-) have other identities, and the private release store holds no proposals. A native build excises a batch against its accepted proposal, so these components cannot be typed natively. No fact is stated for them; they stay prose_bound. Retaliation's made_with keeps unarmed_strike because Retaliation prints it"
+  }
+ ],
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: 'SRD 5.2.1 first, then player-favorable interpretation when no meaningful competing benefit.' Ingestion types only what the SRD states",
+  "retaliation_when_hidden": "Owner Decision A, 14 Dec 2026, as relayed in the governing instruction: 'Owner A Dec 14: offer Retaliation even when hidden, DM judges exceptional continued concealment, protect secrets.' Runtime behaviour only. No fact states sight, awareness or concealment; the trigger prints none (readings_to_check.retaliation_prints_no_sight_requirement)",
+  "retaliation_damage_source": "Owner instruction, 14 Dec 2026: 'Damage from an attributable creature includes effects and damage against Temp HP.' Runtime behaviour only; damage_triggered_attack is unchanged (readings_to_check.retaliation_damage_from_a_creature_is_open, retaliation_damage_absorbed_by_temporary_hit_points)",
+  "luck_on_either_die": "Owner instruction, 14 Dec 2026: 'Luck can reroll a 1 on either die before determining kept result.' Runtime behaviour only, within the one-die limit; die_reroll is unchanged (readings_to_check.one_die_under_advantage_or_disadvantage)",
+  "heroic_inspiration_cost": "Owner instruction, 14 Dec 2026: 'Heroic resource as proposed is fine.' Settles resource_expenditure with the new ExpendableResource member heroic_inspiration (readings_to_check.heroic_inspiration_cost_reuses_resource_expenditure)"
+ }
+}
