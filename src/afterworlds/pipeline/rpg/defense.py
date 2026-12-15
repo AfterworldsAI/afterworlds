@@ -1,30 +1,34 @@
-"""Armor Class and damage responses of an attack's target — CRD Issue 15c.
+"""Armor Class and damage responses of an attack's target — CRD Issues 15c/15d.
 
 Every number comes from the target's own exact binding and recorded state:
 
 * a character's AC: the worn armor's typed ``armor_class_formula`` (or the
-  typed ``base_armor_class`` with no armor), the validated Dexterity modifier
-  within the formula's cap, and a held Shield's typed ``shield_bonus`` when the
-  character has validated Shield training (``shield_training_requirement``:
-  an untrained Shield gives no AC benefit); with no armor worn, a Barbarian's
-  typed ``unarmored_armor_class`` (CRD Issue 15d C19) when the sheet's
-  ``base_armor_class`` records it, the ordinary base when it records the
-  default, and a refusal before any die when it records neither and the two
-  differ (Only One Base AC: the bearer's choice, never made for them);
+  typed ``base_armor_class`` with no armor), the Dexterity modifier within the
+  formula's cap, and a held Shield's typed ``shield_bonus`` given Shield
+  training. With no armor, a typed alternative base among ``ALTERNATIVE_BASES``
+  (Barbarian or Monk Unarmored Defense, Draconic Resilience; the Monk's only
+  without a Shield) applies when the sheet's ``base_armor_class`` records it,
+  the ordinary base when it records the default, and refuses before any die
+  when it records neither and the two differ (Only One Base AC: the bearer's
+  choice, never made for them). An untyped Monk Unarmored Defense is inert in
+  armor or behind a Shield;
 * a creature's AC: its template's typed ``creature_defense``;
 * damage responses: a creature template's typed, unconditional
-  ``damage_response`` facts.
+  ``damage_response`` facts; a character's typed ``damage_response_grant``
+  facts (standing, chosen option or in-light conditional; C22) and Rage's.
 
 Anything that could change these and is not executed here refuses rather than
 being ignored:
-- a recorded alternative base AC other than a typed Barbarian Unarmored
-  Defense (Draconic Resilience, Mage Armor), and an untyped one (Monk's
-  Unarmored Defense, the Barbarian's before C19);
-- an active effect or an equipped or attuned magic item;
-- AC-contributing features and feats;
-- a parameterized or conditional creature defense;
-- a character's recorded damage response whose grant entitlement is not
-  validated here.
+- a recorded base AC that is not a typed alternative held (Mage Armor is an
+  active effect), or an untyped one;
+- an active effect other than an executed Rage, or an equipped or attuned
+  magic item;
+- other AC contributors (:data:`ARMOR_CLASS_CONTRIBUTORS`);
+- a parameterized or conditional creature defense, or a qualified response;
+- untyped damage contributors (:data:`DAMAGE_CONTRIBUTORS`, working
+  :data:`DAMAGE_ITEMS`, Stone's Endurance); a qualified, rest-selected,
+  unrecorded-option or unstated-light grant; and a recorded character
+  response or condition immunity no typed source validates.
 """
 
 from __future__ import annotations
