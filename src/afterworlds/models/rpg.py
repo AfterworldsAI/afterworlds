@@ -1729,8 +1729,17 @@ class RollEventPayload(BaseModel):
         if self.instruction_snapshot.dc is None and self.outcome != "undetermined":
             raise ValueError("a roll with no target resolves undetermined")
         linkage = self.instruction_snapshot.contest
-        if self.contest_resolution is not None and (
-            linkage is None or linkage.contest_id != self.contest_resolution.contest_id
+        reroll = self.instruction_snapshot.reroll
+        resolution = self.contest_resolution
+        # A reroll of the second participant's die completes the contest too
+        # (Group 3 post-roll amendment); the ledger check (_carriers) places it.
+        if resolution is not None and not (
+            (linkage is not None and linkage.contest_id == resolution.contest_id)
+            or (
+                linkage is None
+                and reroll is not None
+                and reroll.rerolls_step_id == resolution.participants[1].step_id
+            )
         ):
             raise ValueError("only a roll of that contest completes it")
         return self

@@ -332,6 +332,8 @@ def _decision_payload(**changes: Any) -> dict[str, Any]:
         "kind": "mechanical_decision",
         "decision_snapshot": json.loads(snapshot.model_dump_json()),
         "accepted_decision_option_id": "knock_out",
+        # A decision that completes no contest stores its absence explicitly.
+        "contest_resolution": None,
     }
     return values | changes
 
@@ -350,6 +352,52 @@ def _adjustment_payload(**changes: Any) -> dict[str, Any]:
 @pytest.mark.parametrize("payload", [_decision_payload, _adjustment_payload])
 def test_a_non_roll_event_reconstructs_its_whole_stored_payload(payload: Any) -> None:
     data = payload()
+    event = ActionResolutionEvent.model_validate_json(
+        json.dumps(_event(kind=data["kind"], payload=data))
+    )
+    assert json.loads(event.payload.model_dump_json()) == data | {"schema_version": 1}
+
+
+def test_a_decision_stored_before_contest_resolution_replays_as_none() -> None:
+    data = _decision_payload()
+    del data["contest_resolution"]  # stored before decisions could complete one
+    event = ActionResolutionEvent.model_validate_json(
+        json.dumps(_event(kind=data["kind"], payload=data))
+    )
+    assert json.loads(event.payload.model_dump_json()) == data | {
+        "schema_version": 1,
+        "contest_resolution": None,
+    }
+
+
+def test_a_decision_that_completes_a_contest_reconstructs_its_resolution() -> None:
+    # The post-roll question that kept the second participant's die.
+    question = MechanicalDecisionSnapshot(
+        decision_id=uuid4(),
+        decision_revision=1,
+        prompt="Grapple: Your d20 shows 1. A reroll must be used.",
+        options=(
+            MechanicalDecisionOptionSnapshot(
+                option_id="luck:0",
+                player_visible_label="Reroll the d20 showing 1 (Luck)",
+                source_rule_ref="character_origins.halfling/luck",
+                provisional_effects_json="[]",
+            ),
+            MechanicalDecisionOptionSnapshot(
+                option_id="keep",
+                player_visible_label="Keep the roll",
+                provisional_effects_json="[]",
+            ),
+        ),
+        source_rule_refs=("character_origins.halfling/luck",),
+        sequence_id=SEQUENCE,
+        step_id=STEP,
+    )
+    data = _decision_payload(
+        decision_snapshot=json.loads(question.model_dump_json()),
+        accepted_decision_option_id="keep",
+        contest_resolution=_resolution(uuid4()),
+    )
     event = ActionResolutionEvent.model_validate_json(
         json.dumps(_event(kind=data["kind"], payload=data))
     )

@@ -1956,11 +1956,7 @@ def _check_contests(
             pairs.setdefault(
                 payload.instruction_snapshot.contest.contest_id, []
             ).append(event)
-    carried: dict[UUID, list[ContestResolution]] = {}
-    for event in events:
-        resolution = getattr(event.payload, "contest_resolution", None)
-        if resolution is not None:
-            carried.setdefault(resolution.contest_id, []).append(resolution)
+    carried = _carriers(events)
     for contest_id, pair in pairs.items():
         if len(pair) != 2:
             raise ActionSequenceIntegrityError(f"contest {contest_id} is incomplete")
@@ -1983,22 +1979,79 @@ def _check_contests(
             ),
             link.certificate,
         )
-        # One resolution, on the step that completed the contest: the second
-        # participant's die, its reroll, or the decision keeping it.
-        if first.contest_resolution is not None or carried.get(contest_id) != [
-            recomputed
-        ]:
+        # One resolution, on the step that completed the contest (checked by
+        # _carriers): the second participant's die, its reroll, or the
+        # decision keeping it.
+        if carried.get(contest_id) != recomputed:
             raise ActionSequenceIntegrityError(
                 f"contest {contest_id}'s resolution is not reproduced by its events"
             )
-    stored = {contest_id: copies[0] for contest_id, copies in carried.items() if copies}
     for record in records:
         copy = record.contest_resolution
-        if copy is not None and stored.get(copy.contest_id) != copy:
+        if copy is not None and carried.get(copy.contest_id) != copy:
             raise ActionSequenceIntegrityError(
                 f"contest {copy.contest_id}'s record disagrees with its "
                 "completing event"
             )
+
+
+_POST_ROLL_REFS = frozenset({rerolls.LUCK_REF, rerolls.HEROIC_REF, rerolls.ONE_DIE_REF})
+
+
+def _carriers(
+    events: tuple[ActionResolutionEvent, ...],
+) -> dict[UUID, ContestResolution]:
+    """Each contest's one carried resolution, checked to ride on the step
+    that completed it (ADR-015b Group 17; Group 3 post-roll amendment): the
+    second participant's die, or the last of the rerolls and post-roll
+    questions that follow that die at once, a question only when it kept the
+    die. It names that die as its second participant. An orphan, moved,
+    duplicated or mislinked copy is an integrity failure, never patched."""
+    completing: dict[UUID, tuple[int, UUID]] = {}
+    for at, event in enumerate(events):
+        payload = event.payload
+        if not isinstance(payload, RollEventPayload):
+            continue
+        link = payload.instruction_snapshot.contest
+        if link is None or link.counterpart_instruction is not None:
+            continue  # not a contest's second participant
+        end = at
+        for later in range(at + 1, len(events)):
+            after = events[later].payload
+            again = isinstance(after, RollEventPayload) and (
+                after.instruction_snapshot.reroll is not None
+                and after.instruction_snapshot.reroll.rerolls_step_id == event.step_id
+            )
+            refs = (
+                set(after.decision_snapshot.source_rule_refs)
+                if isinstance(after, MechanicalDecisionEventPayload)
+                else set()
+            )
+            if not (again or (refs and refs <= _POST_ROLL_REFS)):
+                break
+            end = later
+        last = events[end].payload
+        if (
+            isinstance(last, MechanicalDecisionEventPayload)
+            and last.accepted_decision_option_id != rerolls.KEEP
+        ):
+            continue  # a reroll chosen and not yet drawn completes nothing
+        completing[link.contest_id] = (end, event.step_id)
+    carried: dict[UUID, ContestResolution] = {}
+    for at, event in enumerate(events):
+        resolution = getattr(event.payload, "contest_resolution", None)
+        if resolution is None:
+            continue
+        if completing.get(resolution.contest_id) != (
+            at,
+            resolution.participants[1].step_id,
+        ):
+            raise ActionSequenceIntegrityError(
+                f"contest {resolution.contest_id}'s resolution is not carried by "
+                "the step that completed it"
+            )
+        carried[resolution.contest_id] = resolution
+    return carried
 
 
 def _with_spent(
@@ -2178,6 +2231,7 @@ def audit_rows(events: tuple[ActionResolutionEvent, ...], turn_id: UUID) -> list
         ResolvedStepKind.AI_ROLL: (RollVisibility.SHOWN.value, "ai"),
         ResolvedStepKind.HIDDEN_ROLL: (RollVisibility.HIDDEN.value, "hidden"),
     }
+    _carriers(events)
     rows: list[Any] = []
     for event in events:
         payload = event.payload
@@ -2186,12 +2240,8 @@ def audit_rows(events: tuple[ActionResolutionEvent, ...], turn_id: UUID) -> list
             and payload.contest_resolution is not None
         ):
             # Keeping a die after a post-roll question completed the contest
-            # (ADR-015b Group 3 amendment): the question follows that die's
-            # own event at once, so its row carries the resolution.
-            if not rows:
-                raise ActionSequenceIntegrityError(
-                    "a contest was kept before any of its dice"
-                )
+            # (ADR-015b Group 3 amendment): _carriers proved the question
+            # follows that die (or its reroll) at once, so its row carries it.
             rows[-1].contest_resolution_json = (
                 payload.contest_resolution.model_dump_json()
             )

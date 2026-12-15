@@ -606,55 +606,179 @@ def test_an_aggregate_report_of_a_rerollable_pool_is_refused() -> None:
     assert _validate_roll(single.roll, aggregate).result.chosen == 12
 
 
-def test_a_kept_die_completing_a_contest_lends_its_row_the_resolution() -> None:
+def _contest_ledger(answer: str) -> tuple[Any, ...]:
+    """The events of a real contest (the wizard's die, then the ape's) whose
+    second participant holds Luck, rolls a 1 and answers its question."""
+    from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+    from tests.pipeline.rpg.test_contests import (
+        APE,
+        _contest,
+        _creature,
+        _ref,
+        _wizard,
+    )
+
+    wizard, ape = _wizard(), _creature(APE)
+    # Stand-in holder: in play the second participant holding Luck is another
+    # character; the dice path is the same.
+    second = ("creature", str(ape.subject_id))
+
+    def run(**kw: Any) -> SequenceDice:
+        dice = SequenceDice(
+            backend=Scripted(10, 1, 15),
+            sequence_id=SEQUENCE,
+            actor=("character", str(wizard.subject_id)),
+            player_rolls=False,
+            holders={second: rerolls.Holder(subject=second, luck=LUCK)},
+            **kw,
+        )
+        with dice.operation(0, False):
+            D20RulesSystemAdapter().resolve_roll(
+                _contest(ape, wizard),
+                wizard,
+                None,
+                dice,
+                False,
+                {(_ref(ape)["kind"], str(ape.subject_id)): ape},
+            )
+        return dice
+
+    with pytest.raises(PlayerInputRequired) as caught:
+        run()
+    snapshot, op, index = caught.value.decision
+    return _ledger(run(accept=AcceptedDecision(snapshot, answer, op, index)))
+
+
+def _ledger(done: SequenceDice) -> tuple[Any, ...]:
+    """The events a run's new steps append, in order."""
     from datetime import UTC, datetime
 
     from afterworlds.models.rpg import (
         ActionResolutionEvent,
         MechanicalDecisionEventPayload,
-        SubjectRef,
     )
-    from afterworlds.pipeline.rpg.contests import compare
-    from afterworlds.pipeline.rpg.sequence import _roll_payload, audit_rows
+    from afterworlds.pipeline.rpg.sequence import _roll_payload
 
-    first = _dice(Scripted(1), _holder(luck=LUCK))
-    pause = _paused(first, "1d20")
-    [die] = first.new_steps
-    assert die.roll is not None
-    me = SubjectRef(kind="character", subject_id=UUID(HERO[1]))
-    resolution = compare(
-        uuid4(), (me, die.roll.snapshot.step_id, 1), (me, uuid4(), 5), {}
-    )
-    kept = MechanicalDecisionEventPayload(
-        decision_snapshot=pause.decision[0],
-        accepted_decision_option_id="keep",
-        contest_resolution=resolution,
-    )
-
-    def event(payload: Any, step: UUID, order: int) -> ActionResolutionEvent:
-        return ActionResolutionEvent(
-            event_id=uuid4(),
-            sequence_id=SEQUENCE,
-            step_id=step,
-            story_id=uuid4(),
-            session_id=uuid4(),
-            character_id=me.subject_id,
-            event_order=order,
-            kind=payload.kind,
-            mechanical_provenance="{}",
-            provisional_effects_json="[]",
-            created_at=datetime(2026, 12, 14, tzinfo=UTC),
-            payload=payload,
+    events = []
+    for order, step in enumerate(done.new_steps, start=1):
+        if step.roll is not None:
+            payload: Any = _roll_payload(step.roll, gm_cheating=False)
+            step_id = step.roll.snapshot.step_id
+        else:
+            assert step.decision is not None
+            payload = MechanicalDecisionEventPayload(
+                decision_snapshot=step.decision.snapshot,
+                accepted_decision_option_id=step.decision.option_id,
+                contest_resolution=step.decision.contest_resolution,
+            )
+            step_id = step.decision.snapshot.step_id
+        events.append(
+            ActionResolutionEvent(
+                event_id=uuid4(),
+                sequence_id=SEQUENCE,
+                step_id=step_id,
+                story_id=uuid4(),
+                session_id=uuid4(),
+                character_id=UUID(HERO[1]),
+                event_order=order,
+                kind=payload.kind,
+                mechanical_provenance="{}",
+                provisional_effects_json="[]",
+                created_at=datetime(2026, 12, 14, tzinfo=UTC),
+                payload=payload,
+            )
         )
+    return tuple(events)
 
-    roll = event(
-        _roll_payload(die.roll, gm_cheating=False), die.roll.snapshot.step_id, 1
+
+def _carrying(event: Any, resolution: Any) -> Any:
+    """*event* with its payload carrying *resolution* (None: carrying none)."""
+    payload = event.payload.model_copy(update={"contest_resolution": resolution})
+    return event.model_copy(update={"payload": payload})
+
+
+def test_a_kept_die_completing_a_contest_lends_its_row_the_resolution() -> None:
+    from afterworlds.pipeline.rpg.sequence import _check_contests, audit_rows
+
+    mine, theirs, kept = _contest_ledger(rerolls.KEEP)
+    resolution = kept.payload.contest_resolution
+    assert resolution is not None  # the keep, not the die, carries it
+    assert theirs.payload.contest_resolution is None
+    assert resolution.participants[1].step_id == theirs.step_id
+    _check_contests((mine, theirs, kept), ())
+    first, second = audit_rows((mine, theirs, kept), uuid4())
+    assert first.contest_resolution_json is None
+    assert second.contest_resolution_json == resolution.model_dump_json()
+
+
+def test_a_contest_resolution_off_its_completing_step_fails_closed() -> None:
+    from afterworlds.pipeline.rpg.contests import compare
+    from afterworlds.pipeline.rpg.sequence import _check_contests, audit_rows
+
+    mine, theirs, kept = _contest_ledger(rerolls.KEEP)
+    resolution = kept.payload.contest_resolution
+    orphan = resolution.model_copy(update={"contest_id": uuid4()})
+    a, b = resolution.participants
+    mislinked = compare(
+        resolution.contest_id,
+        (a.subject, a.step_id, a.total),
+        (b.subject, uuid4(), b.total),
+        resolution.certificate,
     )
-    decided = event(kept, pause.decision[0].step_id, 2)
-    [row] = audit_rows((roll, decided), uuid4())
-    assert row.contest_resolution_json == resolution.model_dump_json()
+    misvalued = compare(
+        resolution.contest_id,
+        (a.subject, a.step_id, a.total + 7),
+        (b.subject, b.step_id, b.total),
+        resolution.certificate,
+    )
+    # An unrelated die and its kept question after the contest settled.
+    plain = _dice(Scripted(1), _holder(luck=LUCK))
+    replay = _dice(
+        Scripted(), _holder(luck=LUCK), **_answer(plain, _paused(plain, "1d20"), "keep")
+    )
+    _roll(replay, "1d20")
+    later, later_kept = _ledger(plain) + _ledger(replay)
+    bad = {
+        "orphan": (mine, theirs, _carrying(kept, orphan)),
+        "moved to the first die": (_carrying(mine, resolution), theirs, kept),
+        "moved off the keep": (
+            mine,
+            _carrying(theirs, resolution),
+            _carrying(kept, None),
+        ),
+        "duplicated": (mine, _carrying(theirs, resolution), kept),
+        "not a keep": (
+            mine,
+            theirs,
+            kept.model_copy(
+                update={
+                    "payload": kept.payload.model_copy(
+                        update={"accepted_decision_option_id": "luck:0"}
+                    )
+                }
+            ),
+        ),
+        "mislinked": (mine, theirs, _carrying(kept, mislinked)),
+        "after an unrelated die": (
+            mine,
+            theirs,
+            _carrying(kept, None),
+            later,
+            _carrying(later_kept, resolution),
+        ),
+    }
+    for name, events in bad.items():
+        with pytest.raises(ActionSequenceIntegrityError):
+            _check_contests(events, ())
+            pytest.fail(f"replay accepted: {name}")
+        with pytest.raises(ActionSequenceIntegrityError):
+            audit_rows(events, uuid4())
+            pytest.fail(f"audit accepted: {name}")
+    # A copy in the right place whose value its events do not reproduce.
     with pytest.raises(ActionSequenceIntegrityError):
-        audit_rows((decided,), uuid4())
+        _check_contests((mine, theirs, _carrying(kept, misvalued)), ())
+    with pytest.raises(ActionSequenceIntegrityError):
+        audit_rows((kept,), uuid4())
 
 
 def test_a_characters_die_before_binding_fails_closed() -> None:
