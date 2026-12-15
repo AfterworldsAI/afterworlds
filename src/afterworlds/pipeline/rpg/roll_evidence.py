@@ -226,9 +226,10 @@ def _judge_ledger_row(session: Session, story_id: UUID, row: Any) -> _Judgment:
         return _unverified(event)
     payload = event.payload
     assert isinstance(payload, RollEventPayload)  # noqa: S101 - _ledger_event
-    if not _delivered(session, story_id, event):
+    delivered = _delivered_events(session, story_id, event)
+    if event.event_id not in {e.event_id for e in delivered}:
         return _unverified(EvidenceBasis.PROVISIONAL_RECORD)
-    if not _row_matches_event(row, event):
+    if not _row_matches_event(row, event, delivered):
         # Which side is right is unknown, so no fact of either is emitted.
         return (
             RollEvidenceState.CONFIRMED_INCONSISTENCY,
@@ -303,10 +304,17 @@ def _ledger_event(
     return found[0]
 
 
-def _delivered(session: Session, story_id: UUID, event: ActionResolutionEvent) -> bool:
-    """A completed sequence's events, or those a delivery checkpoint reached
-    (ADR-015b 15b-50). Anything else is provisional."""
-    from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
+def _delivered_events(
+    session: Session, story_id: UUID, event: ActionResolutionEvent
+) -> tuple[ActionResolutionEvent, ...]:
+    """*event*'s sequence's delivered events in this story, in order: all of a
+    completed sequence's, or those a delivery checkpoint reached (ADR-015b
+    15b-50). Anything else is provisional."""
+    from afterworlds.persistence.orm.rpg import (
+        ActionResolutionEventORM,
+        ActionResolutionSequenceORM,
+    )
+    from afterworlds.pipeline.rpg.sequence import _event_from
 
     seq = session.execute(
         sa.select(ActionResolutionSequenceORM).where(
@@ -315,20 +323,52 @@ def _delivered(session: Session, story_id: UUID, event: ActionResolutionEvent) -
         )
     ).scalar_one_or_none()
     if seq is None:
-        return False
-    if seq.status == ActionResolutionStatus.COMPLETED.value:
-        return True
+        return ()
+    completed = seq.status == ActionResolutionStatus.COMPLETED.value
     through = seq.delivered_through
-    return through is not None and event.event_order <= through
+    if not completed and through is None:
+        return ()
+    query = sa.select(ActionResolutionEventORM).where(
+        ActionResolutionEventORM.story_id == str(story_id),
+        ActionResolutionEventORM.sequence_id == str(event.sequence_id),
+    )
+    if not completed:
+        query = query.where(ActionResolutionEventORM.event_order <= through)
+    try:
+        return tuple(
+            _event_from(e)
+            for e in session.execute(
+                query.order_by(ActionResolutionEventORM.event_order)
+            ).scalars()
+        )
+    except (ValueError, TypeError, ValidationError) as exc:
+        raise _Corrupt from exc
 
 
-def _row_matches_event(row: Any, event: ActionResolutionEvent) -> bool:
+def _row_matches_event(
+    row: Any,
+    event: ActionResolutionEvent,
+    delivered: tuple[ActionResolutionEvent, ...],
+) -> bool:
+    """The row against production's projection of its delivered sequence, not
+    of the event alone: a contest's resolution can ride on a later keep
+    decision or reroll (ADR-015b Group 3 amendment), checked by ``_carriers``
+    against its neighbours."""
+    from afterworlds.pipeline.rpg.models import ActionSequenceIntegrityError
     from afterworlds.pipeline.rpg.sequence import audit_rows
 
     try:
-        (expected,) = audit_rows((event,), UUID(row.turn_id))
-    except (ValueError, TypeError, KeyError) as exc:
+        projected = audit_rows(delivered, UUID(row.turn_id))
+    except (ValueError, TypeError, KeyError, ActionSequenceIntegrityError) as exc:
+        # A mislinked or orphaned resolution is a corrupt ledger, never
+        # silently patched and never an inconsistency of this row.
         raise _Corrupt from exc
+    # _ledger_event proved this (step, instruction) pair unique.
+    (expected,) = (
+        p
+        for p in projected
+        if (p.step_id, p.instruction_id) == (str(event.step_id), row.instruction_id)
+    )
     return all(getattr(row, c) == getattr(expected, c) for c in _PROJECTED)
 
 
