@@ -51,6 +51,7 @@ from tests.pipeline.rpg.test_adjudication_service import (
     _make_session,
 )
 from tests.pipeline.rpg.test_creature_attacks import _bite
+from tests.pipeline.rpg.test_falls_c24 import as_c23
 from tests.pipeline.rpg.test_rage import _with_facts, selected_index
 from tests.pipeline.rpg.test_weapon_attacks import (
     CLUB,
@@ -386,13 +387,24 @@ def test_a_weapon_attack_reads_a_night_spirit_targets_light(
     assert provenance["damage"]["taken"] == taken, provenance["damage"]
 
 
+def _c23_orc(character: TurnCharacter) -> TurnCharacter:
+    """*character* read with Relentless Endurance as superseded C23 recorded
+    it (untyped): the historical refusals. Typed (C24) the acting Orc is
+    asked instead (``test_relentless_endurance_c24``)."""
+    return dataclasses.replace(
+        character, index=as_c23(("character_origins.orc", "relentless_endurance"))
+    )
+
+
 def test_a_second_hit_on_an_orc_in_one_turn_needs_a_later_turn() -> None:
     """Each hit alone cannot drop the Fighter 10 (its preflight passes), but
     preflight reads the Turn's starting Hit Points, so the Claw after the
-    Bite refuses before any die; a Human takes both."""
+    Bite refuses before any die; a Human takes both. Untyped (C23)."""
     champion = "classes.fighter.champion"
     hp = HitPoints(current=40, maximum=40, temporary=0)  # Bite at most 19, Claw 11
-    orc = _sheet("classes.fighter", 10, sub=champion, species="orc", hit_points=hp)
+    orc = _c23_orc(
+        _sheet("classes.fighter", 10, sub=champion, species="orc", hit_points=hp)
+    )
     with pytest.raises(AdjudicationRefusal, match="relentless_endurance") as caught:
         _bear_turn(orc)
     assert "an earlier operation of this turn" in caught.value.detail
@@ -402,12 +414,12 @@ def test_a_second_hit_on_an_orc_in_one_turn_needs_a_later_turn() -> None:
 
 def test_only_damage_to_an_orc_above_zero_counts_toward_the_turn_guard() -> None:
     """``relentless_targets`` names the Orc a bite reaches, not an Orc already
-    at 0 Hit Points (no drop to answer), nor a Human."""
+    at 0 Hit Points (no drop to answer), nor a Human. Untyped (C23)."""
     bear = _creature("animals.brown_bear", hp=34)
     subjects = {("creature", str(bear.subject_id)): bear}
     adapter = D20RulesSystemAdapter()
-    for species, current, named in (("orc", 5, True), ("orc", 0, False)):
-        target = _orc(current) if species == "orc" else _sheet("classes.wizard", 3)
+    for current, named in ((5, True), (0, False)):
+        target = _c23_orc(_orc(current))
         found = adapter.relentless_targets(_bite(bear, target), target, subjects)
         assert found == ({("character", str(target.subject_id))} if named else set())
     human = _sheet("classes.wizard", 3, species="human")

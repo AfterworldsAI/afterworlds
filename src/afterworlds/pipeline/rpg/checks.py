@@ -53,6 +53,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RollActor,
     RollContext,
     Skill,
+    SpellDescriptorFact,
     ToolActivity,
     ToolActivityFact,
     ToolEntryFact,
@@ -200,13 +201,95 @@ def _feral_instinct(
     return f"{FERAL_INSTINCT}/feral_instinct", authority
 
 
-#: Level 1 roles whose bonus to some Intelligence checks is prose-bound in the
-#: accepted successor (``classes.md`` Divine Order's Thaumaturge, Primal
-#: Order's Magician: + Wisdom modifier, minimum +1). Each entry: the feature,
-#: the role granting the bonus, the alternative role that excludes it, and
-#: the skills it applies to. Until the bonus is typed and executed, a check it
-#: can apply to is refused (CRD Issue 15d priority finding), not rolled
-#: without it.
+#: Remarkable Athlete (``classes.md``:4797, Champion 3): Advantage on
+#: Initiative rolls and Strength (Athletics) checks, executed where its C24
+#: facts are typed (:func:`_remarkable_athlete`). Its Critical Hit move is
+#: prose; every Champion 3+ attack refuses on Improved Critical before a
+#: Critical Hit can be scored (:data:`.attacks.ATTACK_CONTRIBUTORS`).
+REMARKABLE_ATHLETE = "classes.fighter.champion.remarkable_athlete"
+#: The two rolls its typed Advantage must name, exactly.
+_ATHLETE_ROLLS = frozenset(
+    {
+        (RollContext.INITIATIVE, None, None),
+        (RollContext.ABILITY_CHECK, AbilityScore.STRENGTH, Skill.ATHLETICS),
+    }
+)
+
+
+def _remarkable_athlete(
+    state: Dnd5eCharacterState,
+    index: AuthorityIndex,
+    initiative: bool,
+    ability: AbilityScore,
+    skill: Skill | None,
+) -> tuple[str, dict[str, str]] | None:
+    """Remarkable Athlete's typed Advantage when it applies to this roll, with
+    its authority; ``None`` when not held, untyped (then it stays a refused
+    contributor) or not applicable. Typed in any other shape, it refuses. On
+    a roll it applies to, a recorded subclass over it that is not its class's
+    under the effective authority (a legacy sheet) refuses until repaired."""
+    athletics = ability is AbilityScore.STRENGTH and skill is Skill.ATHLETICS
+    for cl in state.classes or () if initiative or athletics else ():
+        sub = cl.subclass_record_key
+        if (
+            sub
+            and REMARKABLE_ATHLETE.startswith(sub + ".")
+            and not index.is_member(cl.class_record_key, sub)
+        ):
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"{sub} is not a subclass of {cl.class_record_key} under this "
+                "Rules Package; repair the sheet before using its features",
+            )
+    if REMARKABLE_ATHLETE not in _features(
+        state, index, frozenset({REMARKABLE_ATHLETE})
+    ):
+        return None
+    component = index.component(REMARKABLE_ATHLETE, "remarkable_athlete")
+    typed = [
+        ef
+        for ef in (component.facts if component else ())
+        if isinstance(ef.fact, AdvantageFact)
+    ]
+    if not typed:
+        return None
+    rolls = {
+        (ef.fact.roll.context, ef.fact.roll.ability, ef.fact.roll.skill)
+        for ef in typed
+        if isinstance(ef.fact, AdvantageFact)
+    }
+    if (
+        len(typed) != len(_ATHLETE_ROLLS)
+        or rolls != _ATHLETE_ROLLS
+        or (component is not None and component.applies_when is not None)
+        or any(
+            ef.qualifier is not None
+            or not isinstance(ef.fact, AdvantageFact)
+            or ef.fact.roll.actor is not RollActor.SUBJECT
+            or ef.fact.state is not AdvantageState.ADVANTAGE
+            for ef in typed
+        )
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{REMARKABLE_ATHLETE}/remarkable_athlete is typed in a shape this "
+            "check does not execute",
+        )
+    if not (initiative or athletics):
+        return None
+    authority = {
+        f"feature:{REMARKABLE_ATHLETE}": certify_template(index, REMARKABLE_ATHLETE)
+    }
+    return f"{REMARKABLE_ATHLETE}/remarkable_athlete", authority
+
+
+#: Level 1 roles whose bonus to some Intelligence checks is prose-bound in
+#: recorded C23 (``classes.md`` Divine Order's Thaumaturge, Primal Order's
+#: Magician: + Wisdom modifier, minimum +1). Each entry: the feature, the role
+#: granting the bonus, the alternative role that excludes it, and the skills
+#: it applies to. Untyped, a check it can apply to is refused (CRD Issue 15d
+#: priority finding), not rolled without it; typed (C24), it is added when
+#: the character's record proves the role (:func:`_order_bonus`).
 ORDER_CHECK_BONUSES: tuple[tuple[str, str, str, frozenset[Skill]], ...] = (
     (
         "classes.cleric.divine_order",
@@ -244,7 +327,7 @@ class PreparedCheck:
     certificate: Certificate
     breakdown: dict[str, int] = field(default_factory=dict)
     #: Digests of subject-specific records the result rests on, beyond the
-    #: operation's fingerprint (see ``_refuse_order_bonus``; ``source:`` keys
+    #: operation's fingerprint (see ``_order_bonus``; ``source:`` keys
     #: are the sources of the proficiency grants the check uses).
     authorities: dict[str, str] = field(default_factory=dict)
     #: The same check made with the other ability a feature lets the player
@@ -254,6 +337,9 @@ class PreparedCheck:
     #: preference gave it (``Dnd5eCharacterState.primal_strength_skills``),
     #: the only one prepared (no ``option``).
     preferred: AbilityScore | None = None
+    #: Typed flat bonuses beyond ability and proficiency (Thaumaturge,
+    #: Magician), each also in ``breakdown``.
+    bonus: int = 0
 
     @property
     def expression(self) -> str:
@@ -266,7 +352,7 @@ class PreparedCheck:
 
     @property
     def modifier(self) -> int:
-        return self.ability_modifier + self.proficiency
+        return self.ability_modifier + self.proficiency + self.bonus
 
 
 @dataclass(frozen=True)
@@ -730,32 +816,181 @@ def _refuse_contributors(
             )
 
 
-def _refuse_order_bonus(
-    state: Dnd5eCharacterState, index: AuthorityIndex, skill: Skill | None
-) -> dict[str, str]:
-    """Refuse a check an unexecuted Thaumaturge or Magician bonus can change.
+def _value(v: object) -> object:
+    return getattr(v, "value", v)
 
-    The role is one choice of two; state records it only through the other
-    role's weapon and armor grants, so the bonus is ruled out only when those
-    grants validly prove the alternative role. The roll then rests on the
-    feature's accepted authority: an override of it refuses, and the digest of
-    each feature relied on is returned for the certificate.
+
+def _order_fact(index: AuthorityIndex, feature: str, role: str) -> object:
+    """The role's one typed ``ability_check_bonus`` (schema 36, read by family
+    value, as :mod:`.rerolls` reads C23's), or ``None`` when untyped."""
+    component = index.component(feature, role)
+    found = [
+        ef
+        for ef in (component.facts if component else ())
+        if _value(getattr(ef.fact, "FAMILY", None)) == "ability_check_bonus"
+    ]
+    if not found:
+        return None
+    if (
+        len(found) != 1
+        or found[0].qualifier is not None
+        or (component is not None and component.applies_when is not None)
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{feature}/{role} is typed in a shape this check does not execute",
+        )
+    return found[0].fact
+
+
+def _role_recorded(
+    state: Dnd5eCharacterState,
+    index: AuthorityIndex,
+    feature: str,
+    role: str,
+    relied: dict[str, str],
+) -> bool:
+    """Whether the record proves the bonus role: the extra cantrip it grants
+    (*"You know one extra cantrip"*), recorded as known from that role.
+
+    Every entry citing the role is validated, as :func:`.grants.chosen_option`
+    validates the alternative's grants: it must be known as a cantrip, name a
+    spell whose typed descriptor is level 0, and that spell must be on the
+    feature's class's spell list (the bound ``SPELL_LIST_MEMBER`` edges). One
+    that fails refuses, even beside a valid one, so no unproven entry decides
+    the role; so does a second citing entry (*"one extra cantrip"*). A binding
+    with no list for the class refuses as missing authority. Each spell, and
+    the class whose list it is on, is certified (an override of it refuses).
+    """
+    # The class whose typed progression grants the feature to this character.
+    owners = {
+        cl.class_record_key
+        for cl in state.classes or ()
+        for e in index.progression(cl.class_record_key)
+        if e.entitlement_key == feature and e.level <= cl.level
+    }
+    owner = next(iter(owners)) if len(owners) == 1 else None
+    spell_list = index.spell_lists.get(owner) if owner is not None else None
+    cited: list[str] = []
+    for a in state.spell_access or ():
+        if (a.source.record_key, a.source.component_key) != (feature, role):
+            continue
+        spell = a.spell_record_key
+        if a.mode != "cantrip_known":
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"{spell} cites {feature}/{role} as {a.mode}; the role grants "
+                "a cantrip known",
+            )
+        record = index.record(spell)
+        levels = {
+            f.fact.level
+            for c in (record.components if record is not None else ())
+            for f in c.facts
+            if isinstance(f.fact, SpellDescriptorFact)
+        }
+        if len(levels) != 1:
+            raise _refuse(
+                RefusalKind.MISSING_AUTHORITY,
+                f"{spell} states no single typed spell level; it cannot prove "
+                f"{feature}/{role}'s cantrip",
+            )
+        if levels != {0}:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"{spell} is not a cantrip; {feature}/{role} grants a cantrip",
+            )
+        if (
+            owner is None
+            or spell_list is None
+            or index.kind(owner) is not RecordKind.CLASS
+        ):
+            raise _refuse(
+                RefusalKind.MISSING_AUTHORITY,
+                f"this binding states no spell list for {feature}/{role}'s class; "
+                f"it cannot prove {spell} is on it",
+            )
+        if spell not in spell_list:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"{spell} is not on the {owner} spell list; {feature}/{role} grants "
+                "a cantrip from that list",
+            )
+        relied[f"spell:{spell}"] = certify_template(index, spell)
+        relied[f"spell_list:{owner}"] = certify_template(index, owner)
+        cited.append(spell)
+    if len(cited) > 1:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"{len(cited)} cantrips cite {feature}/{role} ({', '.join(cited)}); the "
+            "role grants one extra cantrip",
+        )
+    return bool(cited)
+
+
+def _order_bonus(
+    state: Dnd5eCharacterState,
+    index: AuthorityIndex,
+    ability: AbilityScore,
+    skill: Skill | None,
+) -> tuple[dict[str, int], dict[str, str]]:
+    """The Thaumaturge or Magician bonus this check takes, by role, with the
+    digests of the features it rests on; or a refusal.
+
+    The role is one choice of two. Validated weapon and armor grants prove
+    the alternative (no bonus); the bonus role's recorded extra cantrip
+    proves it (the typed bonus applies). Untyped, a check the bonus can
+    change refuses unless the alternative is proven; typed, a record proving
+    neither or both refuses, and the role is asked for, not assumed. An
+    override of the feature refuses.
     """
     held = _features(state, index, frozenset())
     relied: dict[str, str] = {}
+    bonuses: dict[str, int] = {}
     for feature, role, alternative, skills in ORDER_CHECK_BONUSES:
         if skill not in skills or feature not in held:
             continue
         relied[f"feature:{feature}"] = certify_template(index, feature)
-        if chosen_option(index, state, feature, alternative):
+        excluded = chosen_option(index, state, feature, alternative)
+        fact = _order_fact(index, feature, role)
+        if fact is None:
+            if excluded:
+                continue
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{feature}/{role} can add the Wisdom modifier to this "
+                f"{skill.value} check and is not executable here (the character "
+                f"records no {alternative} choice that would exclude it)",
+            )
+        recorded = _role_recorded(state, index, feature, role, relied)
+        if excluded and recorded:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"the character records both {feature}/{role} and "
+                f"{feature}/{alternative}; the order is one role",
+            )
+        if excluded:
             continue
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"{feature}/{role} can add the Wisdom modifier to this "
-            f"{skill.value} check and is not executable here (the character "
-            f"records no {alternative} choice that would exclude it)",
-        )
-    return relied
+        if not recorded:
+            raise _refuse(
+                RefusalKind.MISSING_STATE,
+                f"the character records neither {feature}/{role} (its extra "
+                f"cantrip) nor {feature}/{alternative} (its training); record "
+                f"the role, which decides this {skill.value} check's bonus",
+            )
+        minimum = getattr(fact, "minimum", None)
+        named = {_value(s) for s in getattr(fact, "skills", ())}
+        if named != {s.value for s in skills} or not isinstance(minimum, int):
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{feature}/{role} is typed in a shape this check does not execute",
+            )
+        if _value(getattr(fact, "ability", None)) != ability.value:
+            continue  # "Intelligence (...) checks" only
+        modifier = AbilityScore(str(_value(getattr(fact, "modifier", None))))
+        score, _ = ability_score(index, state, modifier)
+        bonuses[role] = max(minimum, (score - 10) // 2)
+    return bonuses, relied
 
 
 def _advantage(
@@ -1005,6 +1240,8 @@ def _prepared(
     extra = INITIATIVE_CONTRIBUTORS if initiative else frozenset()
     if feral is not None:
         extra -= {FERAL_INSTINCT}
+    athlete = _remarkable_athlete(state, index, initiative, ability, skill)
+    executed = frozenset({REMARKABLE_ATHLETE}) if athlete else frozenset()
     raging = rage.for_check(character, index, ability, spec.contexts)
     _refuse_contributors(
         character,
@@ -1013,16 +1250,17 @@ def _prepared(
         ability,
         extra,
         raging,
-        _beyond(spec, initiative, character),
+        _beyond(spec, initiative, character) | executed,
     )
-    authorities = _refuse_order_bonus(state, index, skill)
+    bonuses, authorities = _order_bonus(state, index, ability, skill)
     advantage, disadvantage = _advantage(
         character, index, ability, skill, spec.contexts
     )
-    if feral is not None:
-        # Surprise's Disadvantage, if any, cancels it as usual.
-        advantage = (*advantage, feral[0])
-        authorities = {**authorities, **feral[1]}
+    for typed in (feral, athlete):
+        if typed is not None:
+            # Surprise's Disadvantage, if any, cancels it as usual.
+            advantage = (*advantage, typed[0])
+            authorities = {**authorities, **typed[1]}
     if raging is not None:
         advantage = (*advantage, *raging.advantage)
         authorities = {**authorities, **raging.authorities}
@@ -1075,6 +1313,7 @@ def _prepared(
     if proficiency:
         key = "expertise" if expertise else "proficiency_bonus"
         breakdown[key] = proficiency
+    breakdown |= bonuses
     return PreparedCheck(
         operation=operation,
         identity=spec.identity,
@@ -1089,6 +1328,7 @@ def _prepared(
         certificate=certificate,
         breakdown=breakdown,
         authorities=authorities,
+        bonus=sum(bonuses.values()),
     )
 
 

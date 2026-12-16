@@ -58,8 +58,11 @@ def fighter(
 ) -> Dnd5eCharacterState:
     """A complete Fighter (Constitution 13, so +1) with this evidence and
     the proficiencies and training its sources state."""
+    level = level or len(gains or ())
+    # A Fighter gains its subclass at level 3 (classes.md).
+    champion = "classes.fighter.champion" if level >= 3 else None
     base = legal_character(
-        real_index(), FIGHTER, level or len(gains or ()), hit_die=DieSize.D10
+        real_index(), FIGHTER, level, hit_die=DieSize.D10, subclass=champion
     )
     hit_points = HitPoints(
         current=maximum if current is None else current, maximum=maximum, temporary=0

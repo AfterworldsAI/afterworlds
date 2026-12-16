@@ -50,7 +50,11 @@ BASE_AC = {"base_armor_class": "default"}
 
 
 def _barbarian(level: int) -> Dnd5eCharacterState:
-    return legal_character(real_index(), BARBARIAN, level, hit_die=DieSize.D12)
+    # A Barbarian gains its subclass at level 3 (classes.md).
+    berserker = "classes.barbarian.path_of_the_berserker" if level >= 3 else None
+    return legal_character(
+        real_index(), BARBARIAN, level, hit_die=DieSize.D12, subclass=berserker
+    )
 
 
 def _candidate(
@@ -122,15 +126,18 @@ def test_the_gm_cannot_author_either_preference(
             "primal_strength_skills": (Skill.STEALTH,),
             "persistent_rage_hidden_initiative": "regain_expended_uses",
             "heroic_inspiration_hidden_reroll": "reroll_natural_1",
+            "relentless_endurance_hidden_drop": "use",
+            "heroic_warrior_hidden_turn": "decline",
         }
     )
     story, shown = _candidate(table, srd_content, authored)
-    assert shown.problems[:3] == [
+    named = len(rpg_setup.PLAYER_PREFERENCES)
+    assert shown.problems[:named] == [
         f"{field}: the Sojourner sets this preference on Accept; leave it out"
         for field in rpg_setup.PLAYER_PREFERENCES
     ]
     # A Barbarian without Resourceful has no Heroic Inspiration preference.
-    assert any("heroic_inspiration_hidden_reroll" in p for p in shown.problems[3:])
+    assert any("heroic_inspiration_hidden_reroll" in p for p in shown.problems[named:])
     refused = _refused(table, story, {"expected_candidate_revision": shown.revision})
     assert refused.status_code == 422
     assert _stored(table, story) is None

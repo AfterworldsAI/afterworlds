@@ -342,6 +342,10 @@ class EffectiveAuthority:
     #: surviving component reads as context. A view that reads the owner reads
     #: the passage there; one that does not reads it once, at its first reader.
     context_owners: tuple[tuple[str, str, str], ...] = ()
+    #: (class key, spell keys) for every surviving class with surviving
+    #: ``SPELL_LIST_MEMBER`` edges: eligibility to know or prepare, never
+    #: catalogue reach, so kept apart from :attr:`members` (CRD Issue 15d).
+    spell_lists: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -920,7 +924,33 @@ def apply_override_set(
                 }
             )
         ),
+        spell_lists=_spell_lists(candidate, records, disabled_records),
     )
+
+
+def _spell_lists(
+    candidate: ProjectionCandidate,
+    records: Mapping[str, EffectiveRecord],
+    disabled_records: set[str],
+) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Each class's surviving spell list, from the projection's explicit
+    ``SPELL_LIST_MEMBER`` edges only (source the class, target the spell). An
+    edge whose class or spell an override disabled is left out, as
+    :func:`_members` leaves a disabled member out."""
+    lists: dict[str, set[str]] = {}
+    for rel in candidate.representation.relationships:
+        if rel.kind is not RelationshipKind.SPELL_LIST_MEMBER:
+            continue
+        cls, spell = rel.source_record_key, rel.target_record_key
+        for key in (cls, spell):
+            if key not in records:
+                raise PersistedStateReconstructionError(
+                    f"{spell} is on {cls}'s spell list, but the projection holds "
+                    f"no record {key}"
+                )
+        if cls not in disabled_records and spell not in disabled_records:
+            lists.setdefault(cls, set()).add(spell)
+    return tuple((cls, tuple(sorted(found))) for cls, found in sorted(lists.items()))
 
 
 def _members(

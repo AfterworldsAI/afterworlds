@@ -62,6 +62,7 @@ from tests.ingestion.mechanical.test_oracle_succession import (
     _ACCEPTED_C21_PROPOSALS,
     _ACCEPTED_C22_PROPOSALS,
     _ACCEPTED_C23_PROPOSALS,
+    _ACCEPTED_C24_PROPOSALS,
 )
 
 #: The retired original release, refused rather than resolved.
@@ -132,6 +133,10 @@ C22_RECEIPT = (
 #: The recorded CRD Issue 15d C23 approval receipt, likewise Codex's.
 C23_RECEIPT = (
     NOTES.parents[1] / "review-15d-m1" / "recording-c23" / "codex-approval.json"
+)
+#: The recorded CRD Issue 15d C24 approval receipt, likewise Codex's.
+C24_RECEIPT = (
+    NOTES.parents[1] / "review-15d-m1" / "recording-c24" / "codex-approval.json"
 )
 CONDITIONS_PILOT_PROPOSAL = proposal_path("conditions-pilot")
 ACTIONS_PILOT_PROPOSAL = proposal_path("actions-pilot")
@@ -341,6 +346,10 @@ def test_no_refused_candidate_is_selectable() -> None:
         # Codex approved (2026-12-14, under the Owner's standing delegation)
         # with the native C23 packet at ``82b1cfa8``.
         *_ACCEPTED_C23_PROPOSALS.values(),
+        # The same-release CRD Issue 15d C24 successor: the three proposals
+        # Codex approved (2026-12-16, under the Owner's standing delegation)
+        # with the native C24 packet at ``d16b6780``.
+        *_ACCEPTED_C24_PROPOSALS.values(),
     }
     assert proposal_identity(load_proposal(G1_PROPOSAL)) == G1_PROPOSAL_IDENTITY
     # The identity is the one the Owner's recorded receipt accepted.
@@ -456,3 +465,12 @@ def test_no_refused_candidate_is_selectable() -> None:
         batch: entry["proposal_identity"]
         for batch, entry in c23_receipt["proposals"].items()
     } == _ACCEPTED_C23_PROPOSALS
+    # And the C24 identities the ones the recorded C24 receipt approved, with
+    # Codex, not the Owner, as the approver.
+    c24_receipt = json.loads(C24_RECEIPT.read_text("utf-8"))
+    assert c24_receipt["approved_commit"].startswith("d16b6780")
+    assert c24_receipt["approver_is_owner"] is False
+    assert {
+        batch: entry["proposal_identity"]
+        for batch, entry in c24_receipt["proposals"].items()
+    } == _ACCEPTED_C24_PROPOSALS

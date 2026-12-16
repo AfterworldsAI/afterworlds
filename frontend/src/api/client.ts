@@ -28,6 +28,8 @@ export type RpgAcceptPreferences = Pick<
   | "primal_strength"
   | "persistent_rage_hidden_initiative"
   | "heroic_inspiration_hidden_reroll"
+  | "relentless_endurance_hidden_drop"
+  | "heroic_warrior_hidden_turn"
   | "base_armor_class"
 >;
 export type RpgSetupConfiguration =
@@ -371,6 +373,12 @@ export const api = {
       specialization?: RpgSpecialization;
       // With Primal Knowledge: the skills whose hidden checks use Strength.
       primal_strength?: string[];
+      // With heroic_inspiration_preference_offered: spend Heroic Inspiration
+      // on a hidden D20 Test's natural 1 (absent: save it).
+      heroic_inspiration_hidden_reroll?: "reroll_natural_1";
+      // With heroic_warrior_preference_offered: decline Heroic Warrior's
+      // Heroic Inspiration as a hidden turn begins (absent: gain it).
+      heroic_warrior_hidden_turn?: "decline";
     },
   ) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/advance`, {

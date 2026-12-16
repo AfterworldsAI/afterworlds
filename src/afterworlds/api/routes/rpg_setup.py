@@ -112,6 +112,8 @@ async def accept_character(
             persistent_rage_hidden_initiative=body.persistent_rage_hidden_initiative,
             base_armor_class=body.base_armor_class,
             heroic_inspiration_hidden_reroll=body.heroic_inspiration_hidden_reroll,
+            relentless_endurance_hidden_drop=body.relentless_endurance_hidden_drop,
+            heroic_warrior_hidden_turn=body.heroic_warrior_hidden_turn,
         ),
     )
 

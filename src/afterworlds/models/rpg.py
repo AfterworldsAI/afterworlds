@@ -662,7 +662,10 @@ class RollProposal(BaseModel):
     rest_activity: RestActivity | None = None
     #: CRD Issue 15d: for ``begin_turn``, the story's save-affecting aura
     #: holders whose aura covers the subject's death save (an empty list:
-    #: none). An operation with a selection names them in it.
+    #: none). An operation with a selection names them in it. #231 M1 (WS-D):
+    #: also the combatants whose start-of-turn aura reaches the subject, or
+    #: whose Aura of Authority covers a roller as its ally (range and ally
+    #: evidence, :func:`.prose_holds.check_covering`).
     auras_in_range: tuple[SubjectRef, ...] | None = None
     #: #231 M1: for ``begin_turn`` of a steed its spell made, whether anyone
     #: rides it now (:class:`SteedRiding`); not needed while its creator is

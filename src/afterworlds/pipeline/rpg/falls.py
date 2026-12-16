@@ -15,6 +15,8 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from afterworlds.ingestion.mechanical.representation import (
+    ActionCost,
+    ActionEconomyFact,
     ApplicabilityKind,
     ConditionKind,
     DamageOutcome,
@@ -26,7 +28,12 @@ from afterworlds.models.rpg import (
     SheetEffect,
     WriterAdjudicationView,
 )
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.capability import (
+    AdjudicationRefusal,
+    RefusalKind,
+    certify_template,
+)
+from afterworlds.pipeline.rpg.conditions import cannot_act
 from afterworlds.pipeline.rpg.damage import take_damage, with_relentless_rage
 from afterworlds.pipeline.rpg.defense import (
     _held_features,
@@ -34,13 +41,21 @@ from afterworlds.pipeline.rpg.defense import (
     condition_immune,
     template_digests,
 )
-from afterworlds.pipeline.rpg.dice import request
+from afterworlds.pipeline.rpg.dice import (
+    DecisionOption,
+    DecisionRequest,
+    decide,
+    request,
+)
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.movement import FallRoll, fall_request
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from afterworlds.pipeline.rpg.steps import SequenceDice
+    from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 
 #: Damage outcomes after which nothing lands Prone.
 _DEAD = frozenset({"died", "died_massive_damage", "died_by_attack", "already_dead"})
@@ -72,14 +87,109 @@ def fall_operation(
 
 #: What changes a fall's damage beyond the mover's damage responses (CRD
 #: Issue 15d AC1, #231 M1): the Monk's Slow Fall Reaction (``classes.md``:5117)
-#: and a worn Ring of Feather Falling (``magic-items.md``:3568). Neither is
-#: typed, so a fall onto a holder refuses before any effect.
-FALL_FEATURES = frozenset({"classes.monk.slow_fall"})
-FALL_ITEMS = frozenset({"magic_items.ring_of_feather_falling"})
+#: and a worn Ring of Feather Falling (``magic-items.md``:3568). Typed by
+#: schema 36 (candidate C24: ``fall_damage_reduction`` beside ``action_economy
+#: {reaction}``, and ``slowed_descent``), read by family value as
+#: :mod:`.champion` reads its facts; untyped (recorded C23), a fall onto a
+#: holder refuses before any effect.
+SLOW_FALL = "classes.monk.slow_fall"
+RING = "magic_items.ring_of_feather_falling"
+FALL_FEATURES = frozenset({SLOW_FALL})
+FALL_ITEMS = frozenset({RING})
+#: Slow Fall's options: use the Reaction, or take the fall's full damage.
+USE_SLOW_FALL, FULL_DAMAGE = "slow_fall", "full_damage"
+
+
+def _value(v: object) -> object:
+    return getattr(v, "value", v)
+
+
+def _typed(index: AuthorityIndex, record: str, family: str) -> object | None:
+    """The one fact of *family* on *record*'s own component, its record
+    certified (an override refuses); ``None`` when untyped. A shape this
+    runtime does not execute refuses."""
+    component = index.component(record, record.rsplit(".", 1)[1])
+    found = [
+        ef
+        for ef in (component.facts if component else ())
+        if _value(getattr(ef.fact, "FAMILY", None)) == family
+    ]
+    if not found:
+        return None
+    assert component is not None  # noqa: S101 — facts found on it
+    reaction = [
+        ef
+        for ef in component.facts
+        if isinstance(ef.fact, ActionEconomyFact)
+        and ef.fact.cost is ActionCost.REACTION
+    ]
+    if (
+        len(found) != 1
+        or found[0].qualifier is not None
+        or component.applies_when is not None
+        # Slow Fall is taken with a Reaction; the Ring with none.
+        or len(reaction) != (record == SLOW_FALL)
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{record} is typed in a shape this fall does not execute",
+        )
+    certify_template(index, record)
+    return found[0].fact
+
+
+def _descent(mover: TurnCharacter, index: AuthorityIndex) -> int | None:
+    """The feet per round of a typed Ring of Feather Falling *mover* wears
+    attuned (:func:`.defense.active_items`; it requires attunement, :3566),
+    or ``None``."""
+    if not active_items(mover, FALL_ITEMS):
+        return None
+    fact = _typed(index, RING, "slowed_descent")
+    if fact is None:
+        return None
+    feet = getattr(fact, "feet_per_round")  # noqa: B009
+    if not isinstance(feet, int) or feet < 1:
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{RING}'s typed descent is not one this fall executes",
+        )
+    return feet
+
+
+def _slow_fall(
+    mover: TurnCharacter, index: AuthorityIndex
+) -> tuple[int, dict[str, str]] | None:
+    """Slow Fall's reduction for *mover* (the typed multiple of its one
+    recorded class level) and the authorities it rests on, or ``None``
+    when it has not gained the feature or it is untyped."""
+    if SLOW_FALL not in _held_features(mover, index):
+        return None
+    fact = _typed(index, SLOW_FALL, "fall_damage_reduction")
+    if fact is None:
+        return None
+    multiple = getattr(fact, "reduced_by")  # noqa: B009
+    levels = [
+        cl.level
+        for cl in mover.stored.state.classes or ()
+        if cl.class_record_key == multiple.class_record_key
+    ]
+    if len(levels) != 1 or multiple.times < 1:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE,
+            f"the mover records no single {multiple.class_record_key} level for "
+            f"{SLOW_FALL}'s reduction",
+        )
+    return multiple.times * levels[0], {
+        f"feature:{SLOW_FALL}": certify_template(index, SLOW_FALL),
+        f"source:{multiple.class_record_key}": certify_template(
+            index, multiple.class_record_key
+        ),
+    }
 
 
 def refuse_fall_contributors(mover: TurnCharacter) -> None:
-    """Refuse a fall whose damage a held feature or worn item could change."""
+    """Refuse a fall whose damage a held feature or worn item could change
+    and this runtime cannot execute: untyped, or typed in another shape."""
     index = mover.index
     if index is None:
         raise AdjudicationRefusal(
@@ -87,27 +197,120 @@ def refuse_fall_contributors(mover: TurnCharacter) -> None:
         )
     held = sorted(_held_features(mover, index) & FALL_FEATURES)
     worn = active_items(mover, FALL_ITEMS)  # the Ring requires attunement (:3566)
-    if held or worn:
+    untyped = [k for k in held if _slow_fall(mover, index) is None] + [
+        k for k in worn if _descent(mover, index) is None
+    ]
+    if untyped:
         raise AdjudicationRefusal(
             RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"the mover's {(held + worn)[0]} can change a fall's damage and is not "
+            f"the mover's {untyped[0]} can change a fall's damage and is not "
             "executable here",
         )
+
+
+def _slow_fall_answer(
+    fall: FallRoll,
+    mover: TurnCharacter,
+    reduction: int,
+    authorities: dict[str, str],
+    dice: SequenceDice | None,
+    needs_prone: Callable[[int], None],
+) -> tuple[int, dict[str, object]]:
+    """The fall's damage as Slow Fall's question leaves it, and its record.
+    Offered (``classes.md``:5117 "you can take a Reaction") when the full
+    damage would be taken and the mover can react; everything either answer
+    needs is settled first, so nothing refuses after the choice.
+
+    Its Reaction is tracked only in an encounter, where this route can
+    neither read it nor record it spent: there, or where the Turn did not
+    establish the encounter (``fall.encounter``), the fall refuses. The
+    reduction applies before Resistance (``playing-the-game.md``:1189)."""
+    record: dict[str, object] = {
+        "feature": f"{SLOW_FALL}/slow_fall",
+        "reduction": reduction,
+        "authorities": authorities,
+    }
+    full = take_damage(
+        mover, fall.total, DamageType.BLUDGEONING, critical=False, relentless=True
+    )
+    state = mover.stored.state
+    down = (state.death_state is not None and state.death_state.dead) or (
+        state.hit_points is None or state.hit_points.current <= 0
+    )
+    if full.taken <= 0:
+        return fall.total, record | {"result": "not_offered", "reason": "no_damage"}
+    if down or cannot_act(mover, ActionCost.REACTION) is not None:
+        return fall.total, record | {"result": "not_offered", "reason": "cannot_react"}
+    if fall.encounter is not False:
+        where = (
+            "in a tracked encounter, where this fall cannot read the mover's "
+            "Reaction or record it spent"
+            if fall.encounter
+            else "where the Turn did not establish whether an encounter tracks "
+            "the mover's Reaction"
+        )
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{SLOW_FALL}/slow_fall is taken with a Reaction; the mover falls {where}",
+        )
+    if dice is None or getattr(type(dice), "decide", None) is None:
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{SLOW_FALL}/slow_fall is the player's choice and this route has no "
+            "decision source to offer it",
+        )
+    reduced = max(0, fall.total - reduction)
+    needs_prone(fall.total)
+    needs_prone(reduced)
+    chosen = decide(
+        dice,
+        DecisionRequest(
+            decider=("character", str(mover.subject_id)),
+            prompt=(
+                f"You fall. Use your Reaction to reduce the damage you take from "
+                f"the fall by {reduction} (Slow Fall)?"
+            ),
+            options=(
+                DecisionOption(USE_SLOW_FALL, f"Use Slow Fall (-{reduction})", ()),
+                DecisionOption(FULL_DAMAGE, "No, take the full damage", ()),
+            ),
+            source_refs=(f"{SLOW_FALL}/slow_fall",),
+        ),
+    )
+    if chosen == USE_SLOW_FALL:
+        # Outside an encounter no Reaction is tracked (coordination.reaction_spent).
+        return reduced, record | {"result": "used", "reaction": "not_tracked"}
+    if chosen == FULL_DAMAGE:
+        return fall.total, record | {"result": "declined"}
+    raise AdjudicationRefusal(
+        RefusalKind.INVALID_SELECTION, f"{chosen!r} is not a Slow Fall option"
+    )
 
 
 def relentless_asked(fall: FallRoll, mover: TurnCharacter) -> bool:
     """Whether *fall* would offer *mover* Relentless Rage's save: it is
     raging with the feature and the fall's damage drops it to 0 without
-    killing it (:func:`.damage.with_relentless_rage`)."""
+    killing it (:func:`.damage.with_relentless_rage`). A worn Ring leaves no
+    damage; Slow Fall's answer is not known yet, so either amount counts."""
     from afterworlds.pipeline.rpg import rage
 
-    return (
-        fall.total > 0
-        and rage.relentless_holder(mover)
-        and take_damage(
-            mover, fall.total, DamageType.BLUDGEONING, critical=False, relentless=True
+    index = mover.index
+    if fall.total <= 0 or not rage.relentless_holder(mover):
+        return False
+    assert index is not None  # noqa: S101 — a holder's authority is resolved
+    if fall.expression and _descent(mover, index) is not None:
+        return False
+    amounts = {fall.total}
+    slow = _slow_fall(mover, index) if fall.expression else None
+    if slow is not None:  # either answer may be the one that drops it to 0
+        amounts.add(max(0, fall.total - slow[0]))
+    return any(
+        take_damage(
+            mover, amount, DamageType.BLUDGEONING, critical=False, relentless=True
         ).outcome
         == "unconscious_and_dying"
+        for amount in amounts
+        if amount > 0
     )
 
 
@@ -123,8 +326,23 @@ def fall_record(
     *dice*: a sequence's decision source, which offers Relentless Rage's
     save at a drop to 0 (:func:`.damage.with_relentless_rage`); without
     one, that drop refuses (the save is never silently skipped)."""
+    descent: int | None = None
+    slow: tuple[int, dict[str, str]] | None = None
     if fall.expression:  # a fall too short to roll has no damage to change
         refuse_fall_contributors(mover)
+        assert mover.index is not None  # noqa: S101 — checked just above
+        descent = _descent(mover, mover.index)
+        if descent is not None and fall.depth_ft > descent:
+            # The move puts the mover at the bottom now; a descent of more
+            # than one round's feet would land in a later round.
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"the mover's {RING} slows its descent to {descent} ft per round: "
+                f"a {fall.depth_ft}-ft fall lands in a later round, which this "
+                "route does not track",
+            )
+        if descent is None:
+            slow = _slow_fall(mover, mover.index)
     effects: list[SheetEffect] = []
     damage: dict[str, object] | None = None
     outcome = "none"
@@ -144,29 +362,59 @@ def fall_record(
             immune = condition_immune(mover, ConditionKind.PRONE)
         except AdjudicationRefusal as exc:
             immune = exc  # refuses only where Prone turns out to be needed
-    if fall.total > 0:
-        result = take_damage(
+
+    def needs_prone(amount: int) -> None:
+        """Refuse where *amount* would need the Prone that cannot be settled."""
+        if not isinstance(immune, AdjudicationRefusal) or amount <= 0:
+            return
+        found = take_damage(
             mover,
-            fall.total,
+            amount,
             DamageType.BLUDGEONING,
             critical=False,
             relentless=dice is not None,
         )
-        # Whether Prone is needed rests on the damage taken and on death
-        # alone, which neither Relentless answer changes: settled here,
-        # before the question.
-        if (
-            isinstance(immune, AdjudicationRefusal)
-            and result.taken > 0
-            and result.outcome not in _DEAD
-        ):
+        if found.taken > 0 and found.outcome not in _DEAD:
             raise immune
-        if dice is not None:
-            result = with_relentless_rage(mover, result, dice)
-        effects.extend(result.effects)
-        damage = result.provenance()
-        outcome = result.outcome
-        taken = result.taken
+
+    if descent is not None:
+        # "take no damage from falling": nothing is taken, so not Prone.
+        assert mover.index is not None  # noqa: S101 — read with the descent
+        damage = {
+            "taken": 0,
+            "outcome": "none",
+            "prevented_by": f"{RING}/ring_of_feather_falling",
+            "feet_per_round": descent,
+            "authority": certify_template(mover.index, RING),
+        }
+    elif fall.total > 0:
+        amount, asked = fall.total, None
+        if slow is not None:
+            amount, asked = _slow_fall_answer(
+                fall, mover, slow[0], slow[1], dice, needs_prone
+            )
+        if amount > 0:
+            result = take_damage(
+                mover,
+                amount,
+                DamageType.BLUDGEONING,
+                critical=False,
+                relentless=dice is not None,
+            )
+            # Whether Prone is needed rests on the damage taken and on death
+            # alone, which neither Relentless answer changes: settled here,
+            # before the question.
+            needs_prone(amount)
+            if dice is not None:
+                result = with_relentless_rage(mover, result, dice)
+            effects.extend(result.effects)
+            damage = result.provenance()
+            outcome = result.outcome
+            taken = result.taken
+        else:  # Slow Fall took it all
+            damage = {"taken": 0, "outcome": "none"}
+        if asked is not None:
+            damage["slow_fall"] = asked
     prone = "not_applicable"
     if fall.prone:
         if taken == 0:
@@ -235,16 +483,20 @@ def fall_stored(fall: FallRoll) -> dict[str, object]:
         "depth_ft": fall.depth_ft,
         "expression": fall.expression,
         "prone": fall.prone,
+        # Kept only when established, so the resumed fall reads it as asked.
+        **({} if fall.encounter is None else {"encounter": fall.encounter}),
     }
 
 
 def fall_from(stored: dict[str, object]) -> FallRoll:
+    encounter = stored.get("encounter")
     return FallRoll(
         depth_ft=int(stored["depth_ft"]),  # type: ignore[call-overload]
         expression=str(stored["expression"]),
         raw_rolls=(),
         total=0,
         prone=bool(stored["prone"]),
+        encounter=None if encounter is None else bool(encounter),
     )
 
 
@@ -301,13 +553,26 @@ def _summary(
     depth_ft: int, damage: dict[str, object] | None, outcome: str, prone: str
 ) -> str:
     parts = [f"Fell {depth_ft} ft"]
-    if damage is not None:
+    if damage is not None and damage.get("prevented_by"):
+        parts.append(
+            "descended slowly with the Ring of Feather Falling and took no damage"
+        )
+    elif damage is not None:
+        slow = damage.get("slow_fall")
+        if isinstance(slow, dict) and slow.get("result") == "used":
+            parts.append(f"used Slow Fall to reduce the damage by {slow['reduction']}")
         parts.append(f"took {damage['taken']} bludgeoning damage")
         relentless = damage.get("relentless_rage")
         if isinstance(relentless, dict) and relentless.get("result") == "succeeded":
             parts.append(
                 "would have dropped to 0 Hit Points, but Relentless Rage kept them "
                 f"standing at {relentless['hit_points']} Hit Points"
+            )
+        endured = damage.get("relentless_endurance")
+        if isinstance(endured, dict) and endured.get("result") == "used":
+            parts.append(
+                "was reduced to 0 Hit Points, but Relentless Endurance dropped them "
+                f"to {endured['hit_points']} Hit Point instead"
             )
         follows = {
             "unconscious_and_dying": "dropped to 0 Hit Points, Unconscious",

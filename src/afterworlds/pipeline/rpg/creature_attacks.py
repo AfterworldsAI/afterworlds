@@ -63,6 +63,7 @@ from afterworlds.pipeline.rpg import (
     creature_effects,
     creature_types,
     familiars,
+    prose_holds,
     roster,
 )
 from afterworlds.pipeline.rpg.attacks import (
@@ -709,6 +710,9 @@ def prepare(
     _conditions(attacker, RollActor.SUBJECT, target, within_5_feet, mods)
     _conditions(target, RollActor.AGAINST_SUBJECT, attacker, within_5_feet, mods)
     _standing_traits(attacker, target, sel, mods, actor, subjects, melee)
+    # Prose holds (#231 M1, WS-D); another holder's is the Turn's question.
+    prose_holds.refuse_authority(attacker)
+    prose_holds.refuse_contact(target, melee)
 
     ac = armor_class(target)
     ac_breakdown = dict(ac.breakdown)
@@ -765,11 +769,21 @@ def prepare(
     conditional = (
         fact.hit_effect.conditional_damage if fact.hit_effect is not None else None
     )
-    most = most_damage(
-        [*terms, *([conditional.term] if conditional is not None else [])]
-    )
+    dealt = [*terms, *([conditional.term] if conditional is not None else [])]
+    most = most_damage(dealt)
     gone = reaction_gone(coordination, target)
-    from afterworlds.pipeline.rpg import retaliation
+    from afterworlds.pipeline.rpg import fiend, retaliation
+
+    # A bystander's Dark One's Blessing (#231 M1, C24), before any die.
+    fiend.refuse_before(
+        target,
+        most,
+        attacker,
+        actor,
+        subjects,
+        types=[t.damage_type for t in dealt],
+        light=sel.target_light,
+    )
 
     # Typed, the Sojourner's Retaliation is offered after the damage (#231
     # Owner choice A; the Turn's check requires the offer), like Relentless.
@@ -794,6 +808,9 @@ def prepare(
     rider_save = _check_rider(
         fact.hit_effect, attacker, target, fact.entry, fact.hit_damage, excluded
     )
+    if rider_save is not None:
+        prose_holds.refuse_magic_resistance(target)
+        prose_holds.refuse_authority(target)
     _require_rage_kept(fact.hit_effect, target, where)
     if conditional is not None:
         damage_type = conditional.term.damage_type

@@ -23,6 +23,7 @@ import pytest
 from afterworlds.ingestion.mechanical.representation import (
     ConditionKind,
     DamageType,
+    DieSize,
     fact_from_payload,
 )
 from afterworlds.models.dnd5e_state import (
@@ -32,6 +33,7 @@ from afterworlds.models.dnd5e_state import (
     ConditionInstance,
     Dnd5eCharacterState,
     GrantSource,
+    HitPointDicePool,
     OriginSelection,
     RestAnchors,
     SlotLevel,
@@ -817,16 +819,25 @@ def test_the_regain_is_bound_to_the_feature_that_types_it() -> None:
 
 
 def test_hit_point_dice_and_options_are_the_players() -> None:
-    resting = _start(_barb())
+    # The rage Barbarian records three d6: not a Barbarian's d12 (AC2).
+    legal = _with_state(
+        _barb(),
+        hit_point_dice=(HitPointDicePool(die=DieSize.D12, total=3, expended=0),),
+    )
+    resting = _start(legal)
     assert "ask the player" in _refused(
         RefusalKind.INVALID_SELECTION,
         resting,
         _step("finish", "rest-1.1", HOUR, **CALM),
     )
+    spend = _step("finish", "rest-1.1", HOUR, hit_point_dice="spend", **CALM)
     assert "Hit Point Dice" in _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY,
-        resting,
-        _step("finish", "rest-1.1", HOUR, hit_point_dice="spend", **CALM),
+        RefusalKind.UNSUPPORTED_CAPABILITY, resting, spend
+    )
+    # From a pool its class levels do not give, no die is spent: the sheet's
+    # repair is named first (declining still finishes, as the other cases show).
+    assert "repair the sheet before spending any" in _refused(
+        RefusalKind.MISSING_STATE, _start(_barb()), spend
     )
     # A Barbarian's Short Rest offers no optional change.
     assert "no optional change" in _refused(

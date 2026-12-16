@@ -49,6 +49,7 @@ from afterworlds.models.rpg import (
 )
 from afterworlds.pipeline.rpg import (
     attacks,
+    champion,
     checks,
     contests,
     created_turns,
@@ -60,7 +61,10 @@ from afterworlds.pipeline.rpg import (
     familiars,
     lifecycle,
     mastery,
+    orc,
+    prose_holds,
     rage,
+    rerolls,
     rest,
     rest_marks,
 )
@@ -70,7 +74,6 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
     certify,
 )
-from afterworlds.pipeline.rpg.defense import _held_features
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
     TurnCreature,
@@ -95,27 +98,13 @@ _ATTESTATIONS = (Operation.STABLE_RECOVERY.value, Operation.KNOCKOUT_RECOVERY.va
 #: Operations whose validity turns on a subject's zero-HP lifecycle state.
 _LIFECYCLE = (Operation.STABILIZE.value, *_ATTESTATIONS)
 
-#: Survivor's Heroic Rally (``classes.md``:4819, Champion 18): *"At the start
-#: of each of your turns, you regain Hit Points equal to 5 plus your
-#: Constitution modifier if you are Bloodied and have at least 1 Hit Point."*
-HEROIC_RALLY = "classes.fighter.champion.survivor"
-
 
 def _refuse_turn_start_features(subject: object) -> None:
     """Refuse, before any die, a turn start that an untyped character feature
     would change (CRD Issue 15d AC1, #231 M1): Heroic Rally's healing, when
-    its holder is Bloodied with at least 1 Hit Point."""
-    if not isinstance(subject, TurnCharacter) or subject.index is None:
-        return
-    hp = subject.stored.state.hit_points
-    if hp is None or hp.current < 1 or not damage.bloodied(subject):
-        return
-    if HEROIC_RALLY in _held_features(subject, subject.index):
-        raise AdjudicationRefusal(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"{HEROIC_RALLY}/heroic_rally heals the Bloodied character as its "
-            "turn begins and is not executable here",
-        )
+    its holder is Bloodied with at least 1 Hit Point. Typed (C24), it is
+    executed by :func:`.champion.begin` instead."""
+    champion.refuse_untyped_rally(subject)
 
 
 def _edge_subject(
@@ -655,6 +644,11 @@ class D20RulesSystemAdapter:
             )
             if proposal.operation == Operation.BEGIN_TURN.value:
                 _refuse_turn_start_features(subject)
+                hidden = proposal.visibility is RollVisibility.HIDDEN
+                champion.preflight(subject, coordination, hidden)
+                prose_holds.refuse_turn_start(
+                    subject, (character, *(subjects or {}).values())
+                )
                 settled = damage.settles_at_turn_start(subject)
                 if (lifecycle.dying(subject) or unconscious) and not settled:
                     lifecycle.prepare(subject)
@@ -720,7 +714,14 @@ class D20RulesSystemAdapter:
         *coordination* is the turn document as the operation will read it."""
         hidden = proposal.visibility is RollVisibility.HIDDEN
         if proposal.operation in _EDGES:
-            return _expired(proposal, character, subjects, coordination)
+            expired = _expired(proposal, character, subjects, coordination)
+            if proposal.operation != Operation.BEGIN_TURN.value:
+                return expired
+            # Heroic Rally's regain is certain; Heroic Warrior's is a decision,
+            # certain only on a hidden edge, where the standing preference
+            # decides.
+            subject = _edge_subject(proposal, character, subjects)
+            return (*expired, *champion.certain(subject, coordination, hidden))
         if proposal.operation == Operation.REST.value:
             return rest.resolve(rest.prepare(proposal, character, subjects))[0]
         # Initiative is certain whatever its dice: a rest step later in the
@@ -861,7 +862,8 @@ class D20RulesSystemAdapter:
         #211 M2b3c1). Its hit points, death state and conditions stay as the
         Turn read them, so a move priced on that reading still holds.
         Effects the edge ends only lift a hold, and a recharge doesn't touch
-        movement."""
+        movement; nor do Heroic Rally's Hit Points or Heroic Warrior's
+        Heroic Inspiration (C24)."""
         if proposal.operation != Operation.BEGIN_TURN.value:
             return set()
         try:
@@ -893,29 +895,69 @@ class D20RulesSystemAdapter:
         character: TurnCharacter,
         subjects: dict[tuple[str, str], TurnSubject],
     ) -> set[tuple[str, str]]:
-        """The Orcs above 0 Hit Points *proposal*'s damage can reach: whether Relentless
-        Endurance can answer turns on Hit Points an earlier operation of the
-        Turn may already have lowered (#231 M1)."""
+        """The Orcs above 0 Hit Points *proposal*'s damage can reach whose
+        preflight judged the drop on Hit Points an earlier operation of the
+        Turn may already have lowered (#231 M1): untyped, or typed with a use
+        left on a route that cannot ask (:func:`.orc.judged_on_hit_points`).
+        A creature's damage to the acting character offers it, whatever the
+        Hit Points."""
         sel = proposal.weapon_attack or proposal.creature_attack
         effect = proposal.creature_save_effect
         refs = [sel.target] if sel is not None else []
         refs += list(effect.targets) if effect is not None else []
+        me = attacks.subject_key(character)
         found: set[tuple[str, str]] = set()
         for ref in refs:
             key = (ref.kind, str(ref.subject_id))
+            subject = character if key == me else subjects.get(key)
+            offered = key == me and proposal.weapon_attack is None
+            if subject is not None and orc.judged_on_hit_points(subject, offered):
+                found.add(key)
+        return found
+
+    def prose_held_targets(
+        self,
+        proposal: RollProposal,
+        character: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> set[tuple[str, str]]:
+        """Subjects whose held prose trait *proposal*'s preflight judged on
+        the Turn's state (#231 M1, WS-D): a damage target whose hold turns
+        on its Hit Points (:func:`.prose_holds.state_held`), and a
+        ``begin_turn`` subject with Berserk or Barbed Hide."""
+        refs = list(self.prose_touched(proposal))
+        if proposal.creature_attack is not None:
+            refs.remove(self._key(proposal.creature_attack.attacker))
+        turn = proposal.operation == Operation.BEGIN_TURN.value
+        if turn and proposal.subject is not None:
+            refs.append(self._key(proposal.subject))
+        found: set[tuple[str, str]] = set()
+        for key in refs:
             subject = (
                 character
                 if key == attacks.subject_key(character)
                 else subjects.get(key)
             )
-            hp = subject.stored.state.hit_points if subject is not None else None
-            if (
-                subject is not None
-                and damage.relentless_endurance(subject)
-                and (hp is None or hp.current > 0)
-            ):
+            if subject is not None and prose_holds.state_held(subject, turn):
                 found.add(key)
         return found
+
+    @staticmethod
+    def _key(ref: SubjectRef) -> tuple[str, str]:
+        return ref.kind, str(ref.subject_id)
+
+    def prose_touched(self, proposal: RollProposal) -> set[tuple[str, str]]:
+        """Subjects *proposal* can damage or grapple: an attack's target and
+        attacker, a save effect's targets, a contest's parties."""
+        weapon, creature = proposal.weapon_attack, proposal.creature_attack
+        effect, contest = proposal.creature_save_effect, proposal.contest
+        refs = [weapon.target] if weapon is not None else []
+        if creature is not None:
+            refs += [creature.target, creature.attacker]
+        refs += list(effect.targets) if effect is not None else []
+        if contest is not None:
+            refs += [contest.initiator.subject, contest.resister.subject]
+        return {self._key(r) for r in refs if r is not None}
 
     def savers(
         self,
@@ -953,7 +995,9 @@ class D20RulesSystemAdapter:
     ) -> bool:
         """Whether *proposal* could stop for the Sojourner's own decision
         after its dice, whatever the dice handling: a creature's damage to
-        the acting character, raging with Relentless Rage (CRD Issue 15d)."""
+        the acting character, raging with Relentless Rage (CRD Issue 15d), or
+        an Orc with Relentless Endurance's use left on a shown drop (#231 M1;
+        a hidden drop follows the standing preference)."""
         if proposal.creature_save_effect is not None:
             refs = list(proposal.creature_save_effect.targets)
         elif proposal.creature_attack is not None:
@@ -961,8 +1005,9 @@ class D20RulesSystemAdapter:
         else:
             return False
         me = ("character", str(character.subject_id))
+        hidden = proposal.visibility is RollVisibility.HIDDEN
         return me in {(r.kind, str(r.subject_id)) for r in refs} and (
-            rage.relentless_holder(character)
+            rage.relentless_holder(character) or orc.asks(character, hidden)
         )
 
     def sunlight_rollers(
@@ -1505,6 +1550,8 @@ class D20RulesSystemAdapter:
             # The Turn's earlier operations may have left it Bloodied since
             # the preflight: fail closed rather than skip the healing.
             _refuse_turn_start_features(subject)
+            champion.preflight(subject, coordination, source == "hidden")
+            prose_holds.refuse_turn_start(subject, (character, *subjects.values()))
             # Why a steed's turn is its own, kept with the edge (#231 M1).
             steed = created_turns.own_turn(
                 proposal.subject,
@@ -1522,8 +1569,31 @@ class D20RulesSystemAdapter:
             subject = with_effects(subject, list(regenerated))
             recharged, recharges = creature_effects.recharge(subject, dice_service)
             expired = (*expired, *regenerated, *recharged)
-        if kind == "begin" and lifecycle.dying(subject):
-            saved = lifecycle.roll(lifecycle.prepare(subject), dice_service)
+        dying = kind == "begin" and lifecycle.dying(subject)
+        # The death save is checked before the player is asked anything.
+        death = lifecycle.prepare(subject) if dying else None
+        # Heroic Rally, then Heroic Warrior's offer (CRD Issue 15d C24).
+        started: tuple[SheetEffect, ...] = ()
+        champion_record: dict[str, object] = {}
+        if kind == "begin":
+            started, champion_record = champion.begin(
+                subject, coordination, dice_service, source == "hidden"
+            )
+        if death is not None:
+            if started:
+                # The player orders simultaneous turn-start effects: Heroic
+                # Inspiration gained first can reroll this death save.
+                now = with_effects(subject, list(started))
+                if subject is character:
+                    assert isinstance(now, TurnCharacter)  # noqa: S101
+                    rerolls.bind(dice_service, now, subjects)
+                else:
+                    rerolls.bind(
+                        dice_service,
+                        character,
+                        {**subjects, attacks.subject_key(subject): now},
+                    )
+            saved = lifecycle.roll(death, dice_service)
             outcomes: dict[str, _Outcome] = {
                 "regained_hit_points": "critical_success",
                 "stable": "success",
@@ -1542,6 +1612,7 @@ class D20RulesSystemAdapter:
                 **({"recharge": recharges} if recharges else {}),
                 **({"regeneration": regeneration} if regeneration else {}),
                 **({"steed": steed} if steed else {}),
+                **champion_record,
             }
             if before:
                 provenance = json.dumps(
@@ -1556,7 +1627,7 @@ class D20RulesSystemAdapter:
                 total=saved.chosen,
                 dc=saved.prepared.rule.success_minimum,
                 outcome=outcome,
-                sheet_effects=(*expired, *saved.effects),
+                sheet_effects=(*expired, *started, *saved.effects),
                 source=source,
                 gm_cheating_at_roll=gm_cheating,
                 turn_edge=edge,
@@ -1573,12 +1644,13 @@ class D20RulesSystemAdapter:
                     "recharge": recharges,
                     **({"regeneration": regeneration} if regeneration else {}),
                     **({"steed": steed} if steed else {}),
+                    **champion_record,
                 },
                 sort_keys=True,
             ),
             total=0,
             outcome="undetermined",
-            sheet_effects=expired,
+            sheet_effects=(*expired, *started),
             source=source,
             gm_cheating_at_roll=gm_cheating,
             turn_edge=edge,

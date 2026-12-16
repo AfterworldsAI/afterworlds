@@ -329,8 +329,10 @@ class SpatialTurnService:
         except EdgeRefused:
             return mover, None, False
         if spent is None:
-            return mover, None, True
-        profile = replace(mover.profile, spent_ft=spent)
+            # Read, and no encounter: a fall knows it (CRD Issue 15d).
+            profile = replace(mover.profile, encounter=False)
+            return replace(mover, profile=profile), None, True
+        profile = replace(mover.profile, spent_ft=spent, encounter=True)
         return replace(mover, profile=profile), spent, True
 
     def _bodies(

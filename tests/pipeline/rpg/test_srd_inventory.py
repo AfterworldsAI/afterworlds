@@ -156,10 +156,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:feef6b382e2ba7dfcc47a30b917347517a8907361ab9e7b11fff0ff22e81224c"
+        "sha256:b7216657b32f8363c74e52c9a2c9879c0ce6089f299295f923d8f18abb32acdb"
     )
-    assert header["projection_uuid"] == "4e35ede4-abc9-50bb-8e96-cb8a4942b8b1"
-    assert header["representation_schema"] == "5d-representation-schema-35"
+    assert header["projection_uuid"] == "6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57"
+    assert header["representation_schema"] == "5d-representation-schema-36"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)
@@ -277,11 +277,12 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         r["id"] for r in inventory["rows"] if r["disposition"] == "guarded_refusal"
     }
     # The two order bonuses (M1), then the Rage batch guarded at C19 and moved
-    # onto the recorded C20, C21, then C23: executed where play reaches it,
-    # refused precisely elsewhere, so none closes (review-15d-m1/recording-c19/
-    # inventory/, review-15d-m1/recording-c20/inventory/dispositions.py,
-    # review-15d-m1/recording-c21/inventory/c21_dispositions.py and
-    # review-15d-m1/m1-contributors/inventory/m1_dispositions.py).
+    # onto the recorded C20, C21, C23, then C24: executed where play reaches
+    # it, refused precisely elsewhere, so none closes (review-15d-m1/
+    # recording-c19/inventory/, review-15d-m1/recording-c20/inventory/
+    # dispositions.py, review-15d-m1/recording-c21/inventory/c21_dispositions.py,
+    # review-15d-m1/m1-contributors/inventory/m1_dispositions.py and
+    # review-15d-m1/m1-combat-contributors/inventory/c24_dispositions.py).
     assert guarded == {
         "classes.cleric.divine_order/thaumaturge",
         "classes.druid.primal_order/magician",
@@ -375,6 +376,8 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "classes.rogue.uncanny_dodge/uncanny_dodge",
         "classes.sorcerer.draconic_sorcery.elemental_affinity/elemental_affinity",
         "classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing",
+        # Guarded on C24 (review-15d-m1/m1-combat-contributors/inventory/).
+        "classes.fighter.champion.heroic_warrior/heroic_warrior",
         "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience",
         "feats.alert/initiative_proficiency",
         "feats.archery/archery",

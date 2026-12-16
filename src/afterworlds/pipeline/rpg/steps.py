@@ -305,6 +305,11 @@ class SequenceDice:
     #: Each contest's one combined resolution, accepted or new.
     _resolutions: dict[UUID, ContestResolution] = field(default_factory=dict)
 
+    @property
+    def operation_hidden(self) -> bool:
+        """Whether the operation resolving now is hidden from the player."""
+        return self._hidden
+
     @contextmanager
     def operation(self, index: int, hidden: bool) -> Iterator[None]:
         """Resolve operation *index* (its dice, decisions and identities)."""

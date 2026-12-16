@@ -201,6 +201,16 @@ def _view(
                 removable=True,
             )
             for f in review.trait_findings
+        ]
+        + [
+            RpgGrantFindingDTO(
+                key=f.key,
+                label=f.label,
+                problem=f.problem,
+                evidence=f.evidence,
+                removable=True,
+            )
+            for f in review.subclass_findings
         ],
         grant_overlaps=list(review.overlaps),
         grant_exchanges=[_exchange(e) for e in review.exchanges],
@@ -353,6 +363,10 @@ def run_sheet_advance(
                     replacement=body.exchange.replacement if body.exchange else None,
                     chain=tuple(body.exchange.chain) if body.exchange else (),
                     primal_strength=tuple(body.primal_strength),
+                    heroic_inspiration_hidden_reroll=(
+                        body.heroic_inspiration_hidden_reroll
+                    ),
+                    heroic_warrior_hidden_turn=body.heroic_warrior_hidden_turn,
                 ),
             )
             review = rpg_sheet.review(session, story_id, now=now())

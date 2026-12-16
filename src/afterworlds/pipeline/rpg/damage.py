@@ -71,7 +71,7 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import ConditionVisibility
 from afterworlds.models.rpg import SheetEffect
-from afterworlds.pipeline.rpg import familiars, lifecycle, rest_marks
+from afterworlds.pipeline.rpg import familiars, lifecycle, orc, prose_holds, rest_marks
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Operation,
@@ -119,11 +119,11 @@ __all__ = [
 ]
 
 _RULES = "play.damage_and_healing"
-#: "When you are reduced to 0 Hit Points but not killed outright, you can
-#: drop to 1 Hit Point instead" (character-origins.md:323): untyped, and its
-#: Long Rest use is not recorded, so damage that can drop an Orc to 0 refuses
-#: (:func:`preflight` by the damage's maximum, :func:`take_damage` by the drop).
-RELENTLESS_ENDURANCE = "character_origins.orc/relentless_endurance"
+#: Orc Relentless Endurance (character-origins.md:323, :mod:`.orc`): typed
+#: (C24), offered after Relentless Rage (:func:`with_relentless_rage`);
+#: untyped, damage that can drop an Orc to 0 refuses (:func:`preflight` by the
+#: damage's maximum, :func:`take_damage` by the drop).
+RELENTLESS_ENDURANCE = orc.RELENTLESS_ENDURANCE
 #: Retaliation answers damage "from a creature that is within 5 feet"
 #: (classes.md:365); it states no sight requirement, so a hidden roll is no
 #: reason to rule it out, only a source stated beyond 5 feet.
@@ -137,11 +137,6 @@ def reaction_gone(coordination: TurnCoordination | None, target: TurnSubject) ->
         subject_id=target.subject_id,
     )
     return coordination is not None and reaction_spent(coordination, ref)
-
-
-def relentless_endurance(target: TurnSubject) -> bool:
-    species = target.stored.state.species if isinstance(target, TurnCharacter) else None
-    return species is not None and species.record_key == "character_origins.orc"
 
 
 def most_damage(terms: Sequence[DamageTerm], *, critical: bool = True) -> int | None:
@@ -245,6 +240,9 @@ class DamageTaken:
     #: Undead Fortitude at this drop to 0 Hit Points, if the target holds it
     #: (:func:`with_undead_fortitude`).
     fortitude: dict[str, object] | None = None
+    #: Relentless Endurance at this drop to 0 Hit Points, if the target is an
+    #: Orc with it typed (:func:`with_relentless_rage`).
+    endurance: dict[str, object] | None = None
 
     def provenance(self) -> dict[str, object]:
         out: dict[str, object] = {
@@ -257,6 +255,8 @@ class DamageTaken:
             out["relentless_rage"] = self.relentless
         if self.fortitude is not None:
             out["undead_fortitude"] = self.fortitude
+        if self.endurance is not None:
+            out["relentless_endurance"] = self.endurance
         return out
 
 
@@ -393,18 +393,7 @@ def preflight(
                 f"the target's magic item {item} can change the damage of a "
                 "Ranged weapon's attack and is not executable here",
             )
-        hp = target.stored.state.hit_points
-        assert hp is not None
-        if (
-            relentless_endurance(target)
-            and hp.current > 0
-            and (most is None or most - (hp.temporary or 0) >= hp.current)
-        ):
-            raise _refuse(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"the target's species trait {RELENTLESS_ENDURANCE} can answer "
-                "this damage's drop to 0 Hit Points and is not executable here",
-            )
+        orc.before_damage(target, most, relentless)
     unexecuted = [e for e in other_effects(target) if e.instance_id not in done]
     if unexecuted:
         raise _refuse(
@@ -412,7 +401,14 @@ def preflight(
             f"the target's active effect {unexecuted[0].source.record_key} can "
             "change the damage it takes and is not executable here",
         )
-    _modified(index, 1, damage_responses(target, damage_type, light))
+    responses = damage_responses(target, damage_type, light)
+    _modified(index, 1, responses)
+    # Prose traits this damage can reach (#231 M1, WS-D): by type, and by
+    # what the hit can total after this type's response.
+    prose_holds.refuse_damage(target, damage_type)
+    if DamageResponseKind.IMMUNITY not in responses:
+        vulnerable = DamageResponseKind.VULNERABILITY in responses
+        prose_holds.refuse_drop(target, most, 2 if vulnerable else 1)
     for eff in effective(target, index):
         for fact in facts_of(index, f"glossary.{eff.condition.value}"):
             if isinstance(fact, DamageResponseFact):
@@ -496,12 +492,46 @@ def _ends_rage[**P](
     return ending
 
 
+#: Outcomes in which the damage killed the subject.
+_DIED = frozenset({"died", "died_by_attack", "died_massive_damage"})
+
+
+def _held_traits[**P](
+    resolve: Callable[Concatenate[TurnSubject, P], DamageTaken],
+) -> Callable[Concatenate[TurnSubject, P], DamageTaken]:
+    """Fail closed where the preflight's bound could not see the outcome (a
+    Turn's earlier hit, a bound below the dice): a death that fires a Death
+    Burst, a Hydra's damage it cannot keep under 25 a turn, a Gift of the
+    Protectors holder's drop to 0 (#231 M1, :mod:`.prose_holds`)."""
+
+    def holding(
+        target: TurnSubject, /, *args: P.args, **kwargs: P.kwargs
+    ) -> DamageTaken:
+        hp = target.stored.state.hit_points
+        done = resolve(target, *args, **kwargs)
+        if done.taken <= 0 or hp is None:
+            return done
+        if done.outcome in _DIED and prose_holds.dies_trigger(target) is not None:
+            prose_holds.refuse_drop(target, None)
+        template = template_of(target) if isinstance(target, TurnCreature) else ""
+        limit = prose_holds.MULTIPLE_HEADS.get(template)
+        if limit is not None and (done.taken >= limit or hp.current < hp.maximum):
+            prose_holds.refuse_drop(target, None)
+        if done.outcome == "unconscious_and_dying":
+            prose_holds.refuse_drop(target, None)
+        return done
+
+    return holding
+
+
 def with_relentless_rage(
     target: TurnSubject, taken: DamageTaken, dice: DiceService
 ) -> DamageTaken:
     """*taken* after Relentless Rage's choice and save, where *taken* drops
     *target* (as it stood before the damage) to 0 Hit Points without killing
     it outright and it was raging with the feature (:func:`.rage.relentless_rage`);
+    then, still at 0, an Orc's Relentless Endurance (:func:`.orc.relentless_endurance`,
+    #231 M1): on Rage's failure or decline it can still drop to 1 Hit Point.
     *taken* unchanged otherwise. Called once per hit, after
     ``take_damage(..., relentless=True)``, by routes that checked
     ``preflight(..., relentless=True)``."""
@@ -512,11 +542,19 @@ def with_relentless_rage(
     ):
         return taken
     found = rage.relentless_rage(target, taken.effects, dice)
-    if found is None:
+    if found is not None:
+        effects, record = found
+        if record["result"] == "succeeded":
+            return replace(
+                taken, effects=effects, outcome="relentless_rage", relentless=record
+            )
+        taken = replace(taken, effects=effects, relentless=record)
+    endured = orc.relentless_endurance(target, taken.effects, dice)
+    if endured is None:
         return taken
-    effects, record = found
-    outcome = "relentless_rage" if record["result"] == "succeeded" else taken.outcome
-    return replace(taken, effects=effects, outcome=outcome, relentless=record)
+    effects, record = endured
+    outcome = "relentless_endurance" if record["result"] == "used" else taken.outcome
+    return replace(taken, effects=effects, outcome=outcome, endurance=record)
 
 
 #: Templates whose source replaces death at 0 Hit Points with a rule no
@@ -639,6 +677,7 @@ def with_undead_fortitude(
 
 @_stops_rest
 @_ends_rage
+@_held_traits
 def take_damage(
     target: TurnSubject,
     amount: int,
@@ -661,7 +700,6 @@ def take_damage(
     consequence are judged once per hit (``play.damage_and_healing``).
     *dies_at_zero*: the attack's own clause, *"The target dies if it is
     reduced to 0 Hit Points by this attack"*, replaces falling Unconscious."""
-    del relentless  # read by the _ends_rage wrapper
     familiars.no_zero_hp_path(target, "damage")
     index = target.index
     if index is None:
@@ -680,6 +718,8 @@ def take_damage(
     taken = 0
     suppressing = False
     for part, part_type in ((amount, damage_type), *more):
+        # As the Turn left it: an earlier hit may have put it below its maximum.
+        prose_holds.refuse_damage(target, part_type)
         part_responses = damage_responses(target, part_type, light)
         found += part_responses
         part_taken = _modified(index, max(0, part), part_responses)
@@ -802,7 +842,7 @@ def take_damage(
             tuple(effects),
         )
 
-    if relentless_endurance(target):
+    if orc.unanswered(target, relentless):
         # Its preflight allowed only damage that could not drop it this far.
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,

@@ -61,6 +61,12 @@ type LevelPick = {
   // Primal Knowledge's standing hidden-check preference: the skills whose
   // hidden checks while raging use Strength (the rest keep their ability).
   primal_strength?: string[];
+  // Heroic Warrior's Heroic Inspiration: a hidden D20 Test's natural 1 spends
+  // it to reroll (absent: saved). Asked only by the level that gains it.
+  heroic_reroll?: boolean;
+  // Heroic Warrior's hidden turn: decline its Heroic Inspiration (absent:
+  // gained). Asked only by the level that gains it.
+  decline_warrior?: boolean;
 };
 // A hidden-check preference edit, bound to the sheet revision it started on.
 type StrengthDraft = { revision: number; skills: string[] };
@@ -311,6 +317,12 @@ function pickFields(p: LevelPick) {
         : {}),
     ...(p.primal_strength?.length
       ? { primal_strength: p.primal_strength }
+      : {}),
+    ...(p.heroic_reroll
+      ? { heroic_inspiration_hidden_reroll: "reroll_natural_1" as const }
+      : {}),
+    ...(p.decline_warrior
+      ? { heroic_warrior_hidden_turn: "decline" as const }
       : {}),
   };
 }
@@ -1084,6 +1096,66 @@ export default function RpgSheetPanel({
                     disabled={locked}
                   />
                 )}
+                {offer.heroic_inspiration_preference_offered && (
+                  <fieldset className="rpg-heroic-inspiration">
+                    <legend>
+                      Heroic Warrior: when a hidden D20 Test rolls a natural 1
+                      while you have Heroic Inspiration
+                    </legend>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`level-heroic-${offer.class_record_key}`}
+                        checked={!levelPick.heroic_reroll}
+                        onChange={() =>
+                          setPick({ ...levelPick, heroic_reroll: false })
+                        }
+                      />
+                      Save it
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`level-heroic-${offer.class_record_key}`}
+                        checked={!!levelPick.heroic_reroll}
+                        onChange={() =>
+                          setPick({ ...levelPick, heroic_reroll: true })
+                        }
+                      />
+                      Spend it to reroll the 1
+                    </label>
+                  </fieldset>
+                )}
+                {offer.heroic_warrior_preference_offered && (
+                  <fieldset className="rpg-heroic-warrior">
+                    <legend>
+                      Heroic Warrior: when a hidden turn begins without Heroic
+                      Inspiration
+                    </legend>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`level-warrior-${offer.class_record_key}`}
+                        checked={!levelPick.decline_warrior}
+                        onChange={() =>
+                          setPick({ ...levelPick, decline_warrior: false })
+                        }
+                      />
+                      Gain Heroic Inspiration
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`level-warrior-${offer.class_record_key}`}
+                        checked={!!levelPick.decline_warrior}
+                        onChange={() =>
+                          setPick({ ...levelPick, decline_warrior: true })
+                        }
+                      />
+                      Start the turn without it
+                    </label>
+                  </fieldset>
+                )}
                 <button
                   type="button"
                   disabled={chosen.length !== wanted || !picksMade}
@@ -1298,7 +1370,7 @@ export default function RpgSheetPanel({
                       )
                     }
                   />
-                  Remove this grant from the sheet
+                  Remove this from the sheet
                 </label>
               ) : (
                 <p>It stays on the sheet.</p>
@@ -1345,7 +1417,7 @@ export default function RpgSheetPanel({
               !(grantEdits || grantRepair)
             }
           >
-            Review proficiency changes
+            Review sheet changes
           </button>
         </form>
       )}
@@ -1415,7 +1487,7 @@ export default function RpgSheetPanel({
           </p>
           {(review.proposal.grants ?? []).length > 0 && (
             <>
-              <p>These proficiencies and training are put right:</p>
+              <p>These are put right on the sheet:</p>
               <ul>
                 {(review.proposal.grants ?? []).map((g) => (
                   <li key={g}>{g}</li>

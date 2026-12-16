@@ -95,7 +95,7 @@ from afterworlds.models.rpg import (
     RollProposal,
     SheetEffect,
 )
-from afterworlds.pipeline.rpg import rage
+from afterworlds.pipeline.rpg import orc, rage, sheet_legality
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -376,8 +376,11 @@ def _regained(
         if counter.expended == 0:
             continue
         # Relentless Rage's DC and Persistent Rage's regain (C20): their own
-        # typed rests, read where Rage's uses are (a credited Short Rest too).
-        reset = rage.rest_reset(index, counter, kind)
+        # typed rests, read where Rage's uses are (a credited Short Rest too);
+        # Relentless Endurance's use (C24) on its typed rest.
+        reset = rage.rest_reset(index, counter, kind) or orc.rest_reset(
+            index, counter, kind
+        )
         if reset is not None:
             after, by = reset
             authorities |= by
@@ -783,6 +786,11 @@ def _benefits(
                 "this Short Rest (hit_point_dice: spend or decline)",
             )
         if proposal.hit_point_dice == "spend":
+            # CRD Issue 15d AC2: no die is spent from a pool the class levels
+            # do not give; the sheet's repair is named first.
+            hold = sheet_legality.hit_point_dice_hold(index, state)
+            if hold is not None:
+                raise _refuse(RefusalKind.MISSING_STATE, hold)
             raise _untyped("the player spends Hit Point Dice")
     else:
         if proposal.hit_point_dice is not None:

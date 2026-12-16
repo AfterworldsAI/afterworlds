@@ -49,7 +49,7 @@ from afterworlds.ingestion.mechanical.representation import (
     RollSpec,
 )
 from afterworlds.models.enums import RollPurpose
-from afterworlds.pipeline.rpg import rage, rerolls
+from afterworlds.pipeline.rpg import prose_holds, rage, rerolls
 from afterworlds.pipeline.rpg.capability import (
     SAVE_PROCEDURE,
     AdjudicationRefusal,
@@ -131,6 +131,18 @@ SAVE_CONTRIBUTORS: dict[str, _Relevance] = {
 }
 #: Contributors held only while their holder's Rage stands.
 _WHILE_RAGING = frozenset({"classes.barbarian.path_of_the_berserker.mindless_rage"})
+#: Contributors their own text switches off while the saver is Incapacitated
+#: (#231 M1): the Paladin's auras ("inactive", classes.md:5623) and Evasion
+#: (:5135, :7016). A dying saver is Unconscious, so Incapacitated.
+_OFF_WHILE_INCAPACITATED = frozenset(
+    {
+        "classes.paladin.aura_of_protection",
+        "classes.paladin.aura_of_courage",
+        "classes.paladin.oath_of_devotion.aura_of_devotion",
+        "classes.monk.evasion",
+        "classes.rogue.evasion",
+    }
+)
 SAVE_CONTRIBUTING_TRAITS: dict[tuple[str, str], _Relevance] = {
     ("character_origins.dwarf", "dwarven_resilience"): _avoiding(
         ConditionKind.POISONED
@@ -463,11 +475,17 @@ def refuse_contributors(
                 # holder's own Advantage/Disadvantage under an evaluable
                 # circumstance; anything else refuses.
                 _creature_trait(subject, fact, ability, f"{template}/{fact.entry}")
+        # Its own Aura of Authority on every save route (#231 M1, WS-D).
+        prose_holds.refuse_authority(subject)
         return
     character = subject.stored.state
     held = _held_keys(subject, index, extra) - executed_features
     if rage.active(subject) is None:
         held -= _WHILE_RAGING
+    from afterworlds.pipeline.rpg.bystanders import settled_incapacitated
+
+    if settled_incapacitated(subject):
+        held -= _OFF_WHILE_INCAPACITATED
     found = sorted(
         k
         for k in held & SAVE_CONTRIBUTORS.keys()

@@ -126,8 +126,17 @@ __all__ = [
 #: Selecting C23 (still ``-14``, unpublished): every operation governs the
 #: reroll rules and ``weapon_attack`` the Unarmed Strike and the Reaction, so
 #: every fingerprint is re-pinned.
-MANIFEST_VERSION = "15b-manifest-14"
-ADAPTER_VERSION = "15b-d20-18"
+#: CRD Issue 15d (#231) M1, C24: ``-14`` and ``-18`` are on ``main``.
+#: ``begin_turn`` executes Heroic Rally, whose regain turns on the
+#: Bloodied predicate and stops at the Hit Point ceiling, and
+#: ``weapon_attack`` Dark One's Blessing, whose Temporary Hit Points
+#: don't stack: those rules join their governing sets, so both
+#: fingerprints move and the manifest version moves. Runtime behaviour
+#: changed too (Champion turn starts and Initiative, the Order check
+#: bonus, Relentless Endurance, Slow Fall, the Ring of Feather Falling,
+#: narrowed and new contributor holds), so the adapter version moves.
+MANIFEST_VERSION = "15b-manifest-15"
+ADAPTER_VERSION = "15b-d20-19"
 
 
 class RefusalKind(StrEnum):
@@ -470,8 +479,16 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C23 successor (schema 35), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C22
+#: Issue 15d C24 successor (schema 36), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C23
+#: (projection ``4e35ede4-…``): C24 adds 12 facts on 9 components
+#: (Remarkable Athlete, Heroic Warrior, Heroic Rally, Thaumaturge,
+#: Magician, Slow Fall, Dark One's Blessing, Relentless Endurance and the
+#: Ring of Feather Falling), all on per-subject records (certified by
+#: :func:`certify_template`) in no shared governing set, so no governing
+#: set moved with the data (``review-15d-m1/recording-c24/recert/``); the two
+#: fingerprints that moved, moved with the code (see MANIFEST_VERSION).
+#: C23 was itself recertified from C22
 #: (projection ``b5bfe933-…``): C23 adds 11 facts on 8 components. Heroic
 #: Inspiration's reroll and cost and the one-die limit under Advantage or
 #: Disadvantage are on ``play.d20_tests``, which every operation now governs
@@ -573,7 +590,7 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("4e35ede4-abc9-50bb-8e96-cb8a4942b8b1"),
+    UUID("6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -622,7 +639,10 @@ MANIFEST: dict[Operation, Capability] = {
             "an admitted source-fixed check identity; adjusted ability score; "
             "skill proficiency/expertise; proficiency-bonus band by level; "
             "Advantage/Disadvantage and automatic outcomes from recorded "
-            "conditions"
+            "conditions; C24: Remarkable Athlete's Advantage on Strength "
+            "(Athletics), and the Thaumaturge's or Magician's Wisdom bonus "
+            "(minimum +1) on its Intelligence skills, the role read from the "
+            "recorded extra cantrip"
         ),
         effects=(
             "success or failure against the typed DC; no state mutation but a "
@@ -673,7 +693,8 @@ MANIFEST: dict[Operation, Capability] = {
         CapabilityStatus.EXECUTABLE,
         inputs=(
             "the typed Initiative roll (a Dexterity check); Advantage/"
-            "Disadvantage from typed condition facts, including Initiative's own"
+            "Disadvantage from typed condition facts, including Initiative's "
+            "own; a Champion's Remarkable Athlete Advantage (C24)"
         ),
         effects="an Initiative total with outcome `undetermined`; no order",
         fingerprint="201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",  # noqa: E501  # pragma: allowlist secret
@@ -698,10 +719,15 @@ MANIFEST: dict[Operation, Capability] = {
             "per attack, hit or miss, by CAS on the holding (none left removes "
             "it); a Retaliation spends the Reaction, its Unarmed Strike's Damage "
             "option rolling Strength plus Proficiency Bonus and dealing 1 plus "
-            "Strength Bludgeoning. Not yet: sight that needs a sense's range; an "
-            "Unarmed Strike outside Retaliation, its Grapple and Shove"
+            "Strength Bludgeoning; the Fiend Warlock's own reduction of an "
+            "enemy to 0 gives Dark One's Blessing's Temporary Hit Points (C24; "
+            "never stacked, the player choosing on a shown roll over another "
+            "source's). Not yet: sight that needs a sense's range; an "
+            "Unarmed Strike outside Retaliation, its Grapple and Shove; the "
+            "Blessing for another's reduction within 10 feet (refused before "
+            "any die)"
         ),
-        fingerprint="98494226f77fbb4e4f8b3e282e8e302f950e1b41289bc356551a066cc264cfd8",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="cbd21f923100997ff28878b727c662a4010ecfee7aaed84704ab59f3a3c413ec",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DEATH_SAVING_THROW: Capability(
         Operation.DEATH_SAVING_THROW,
@@ -770,11 +796,15 @@ MANIFEST: dict[Operation, Capability] = {
             "the subject's turn instance begins (an appended edge); a creature's "
             "typed Regeneration regains Hit Points (at 0 ending its fall's "
             "Unconscious, leaving it Prone) or, where it defers death, the "
-            "creature dies; a dying subject makes its death save; a steed's "
+            "creature dies; a Champion's Heroic Rally regains Hit Points while "
+            "Bloodied with at least 1, and Heroic Warrior offers Heroic "
+            "Inspiration in combat when it has none (C24; declinable; a hidden "
+            "edge with that offer pending is refused); a dying subject makes "
+            "its death save; a steed's "
             "turn records why it is its own (creator Incapacitated, or "
             "unridden) in its provenance"
         ),
-        fingerprint="5e43e5965e50e1a091045625403f46bc7358b95d93ea425c40f21250a4cd9ac5",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_TURN: Capability(
         Operation.END_TURN,
@@ -806,7 +836,9 @@ MANIFEST: dict[Operation, Capability] = {
             "trigger's reach against the mover, spending the creature's "
             "Reaction instead of an action; a damaged character's Berserker "
             "Retaliation offered after it (C23, a weapon_attack; untyped, that "
-            "damage is held). Not executed (refused): speed "
+            "damage is held); an Orc dropped to 0 offered Relentless "
+            "Endurance (C24: 1 Hit Point instead, once per Long Rest; a hidden "
+            "drop saves it). Not executed (refused): speed "
             "changes, forced movement, legendary actions, a type or species not "
             "established (creature_types.py)"
         ),
@@ -827,7 +859,9 @@ MANIFEST: dict[Operation, Capability] = {
             "that must have a condition (from the source, or at all) and the "
             "GameMaster's enemies; a damaged character's Berserker Retaliation "
             "offered after it (C23, a weapon_attack; untyped, that damage is "
-            "held). Not executed (refused): creature-type, "
+            "held); an Orc's Relentless Endurance as for a creature attack "
+            "(C24); a typed creature Evasion. Not executed (refused): "
+            "creature-type, "
             "sight, environment or trigger predicates, formula DCs, failure "
             "effects beyond a condition"
         ),
@@ -1103,7 +1137,8 @@ MANIFEST: dict[Operation, Capability] = {
             "typed length or the species' typed alternative (plus the typed "
             "hours per interruption) within the typed activity bounds, or a "
             "Long Rest interruption after a fresh typed hour: a standing Rage "
-            "ends; typed feature-use regains come back; a "
+            "ends; typed feature-use regains come back (Rage's; C24: "
+            "Relentless Endurance's on a Long Rest); a "
             "Long Rest restores all lost Hit Points and gives the species' typed "
             "Heroic Inspiration (a duplicate already held is lost, the story "
             "having one player character). No die rolled. Refused "
@@ -1151,7 +1186,7 @@ EXCLUSIONS: tuple[str, ...] = (
     "rerolls and replacements beyond Halfling Luck and Heroic Inspiration "
     "(Indomitable, Disciplined Survivor, Countercharm, Empowered and Seeking "
     "Spell, Stroke of Luck, Reliable Talent, Indomitable Might, Glibness, "
-    "Luck Blade, Stone of Good Luck, Wish) and Heroic Warrior's gain",
+    "Luck Blade, Stone of Good Luck, Wish)",
     # Issue #211 M2b executes a GameMaster creature's Opportunity Attack on
     # the Sojourner's ordinary move; the rest of ADR-015b Group 18 follows.
     # M2b3c1 moves GameMaster creatures but refuses a move that provokes.
@@ -1160,7 +1195,8 @@ EXCLUSIONS: tuple[str, ...] = (
     "Reactions other than Opportunity Attacks and the Sojourner's Ready on "
     "a GameMaster creature's move (a GameMaster creature's Ready, readied "
     "spells, movement and other responses, spell Reactions and feature "
-    "Reactions other than Berserker Retaliation), and "
+    "Reactions other than Berserker Retaliation and Slow Fall outside a "
+    "tracked encounter), and "
     "acting after an interrupted move in the same Turn",
     "a GameMaster creature's move that would draw an Opportunity Attack, and "
     "a creature move in a Turn that pauses for the Sojourner",
@@ -1218,12 +1254,19 @@ def _governing(
             *_ECONOMY_PROCEDURE,
             *_AMMUNITION_SUPPLIES,
             *_BLOODIED_PROCEDURE,
+            # Dark One's Blessing (#231 M1, C24): kept or taken, never
+            # stacked (the feature is per-subject).
+            (_DAMAGE, "no_stacking_temporary"),
         ),
         # A steed's own turn reads Find Steed's placement (#231 M1, D2 a);
         # not in _TURN_PROCEDURE, which end_turn shares and which reads none.
         Operation.BEGIN_TURN: (
             *_TURN_PROCEDURE,
             *_RECOVERY_AT_ZERO,
+            # Heroic Rally (#231 M1, C24): regains while Bloodied, up to
+            # the Hit Point maximum (the feature is per-subject).
+            *_BLOODIED_PROCEDURE,
+            (_DAMAGE, "receiving_healing"),
             ("spells.find_steed", "effect"),
         ),
         Operation.END_TURN: _TURN_PROCEDURE,

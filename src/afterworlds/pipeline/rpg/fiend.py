@@ -1,0 +1,466 @@
+"""The Fiend Patron's Dark One's Blessing (CRD Issue 15d, #231 M1, candidate C24).
+
+``classes.md``:9682 (Warlock 3, Fiend Patron): *"When you reduce an enemy to 0
+Hit Points, you gain Temporary Hit Points equal to your Charisma modifier plus
+your Warlock level (minimum of 1 Temporary Hit Point). You also gain this
+benefit if someone else reduces an enemy within 10 feet of you to 0 Hit
+Points."*
+
+* Typed (C24) as ``kill_temporary_hit_points {modifier, plus_level, minimum,
+  also_others_within_ft}``; read by family value, as :mod:`.orc` and
+  :mod:`.champion` read schema 36. A bad shape or an override refuses.
+* **Eligibility**: a character whose Warlock class records the Fiend Patron at
+  or above the feature's typed gain level (multiclass: the Warlock level).
+* **The holder's own reduction** (a weapon attack, its Graze, an Opportunity
+  Attack, a Retaliation, Cleave or Light's extra attack: every route is the
+  one ``weapon_attack``): judged on the damage's final outcome, after every
+  survival effect (Undead Fortitude, Relentless Rage or Endurance, a
+  knockout's 1 Hit Point): "instead" means it never reached 0. Damage taken
+  already at 0 is no reduction. No distance applies. Who is an enemy is the
+  GameMaster's (``target_is_enemy``); it is required before any die only when
+  the hit could drop the target (:func:`refuse_before`), and a reduction
+  without it fails closed (:func:`after_reduction`).
+* **Temporary Hit Points** don't stack (``play.damage_and_healing/
+  no_stacking_temporary``): the holder keeps the ones it has or takes the
+  new ones. No choice is asked where none is real: none held, or held from
+  this feature (the larger is kept). Held from another or an unrecorded
+  source, the player decides on a shown operation; a hidden one never asks
+  and keeps what is held (the standing preference an Owner change would add
+  lands in :func:`_hidden_choice`). The gain records its source.
+* **Someone else's reduction within 10 feet**: no field states which holders
+  stand within 10 feet of a creature dropped by another, or whether it is
+  their enemy. Until one exists, damage another reducer deals that could drop
+  a creature other than an eligible holder refuses before any die, naming the
+  holder (:func:`refuse_before`); a holder of the typed feature without the
+  clause is no question. An earlier operation of the Turn lowering that Hit
+  Point reading is refused by the service (:func:`judged_on_hit_points`).
+* Untyped (recorded C23): the holder's own attack that could drop its target
+  refuses before any die; one that cannot rolls.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+
+from afterworlds.ingestion.mechanical.representation import (
+    AbilityScore,
+    DamageResponseKind,
+    DamageType,
+)
+from afterworlds.models.rpg import RollProposal, SheetEffect
+from afterworlds.pipeline.rpg.capability import (
+    AdjudicationRefusal,
+    RefusalKind,
+    certify_template,
+)
+from afterworlds.pipeline.rpg.defense import damage_responses
+from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, decide
+from afterworlds.pipeline.rpg.grants import ability_score, gained_by
+from afterworlds.services.dnd5e_state.authority import AuthorityIndex
+from afterworlds.services.dnd5e_state.turn import (
+    TurnCharacter,
+    TurnCreature,
+    TurnSubject,
+)
+
+__all__ = [
+    "DARK_ONES_BLESSING",
+    "KEEP",
+    "TAKE",
+    "Terms",
+    "after_reduction",
+    "amount",
+    "holds",
+    "judged_on_hit_points",
+    "reduced",
+    "refuse_before",
+    "terms",
+]
+
+#: The feature, its component and the class whose level it adds.
+DARK_ONES_BLESSING = "classes.warlock.fiend_patron.dark_ones_blessing"
+_COMPONENT = "dark_ones_blessing"
+_WHERE = f"{DARK_ONES_BLESSING}/{_COMPONENT}"
+_FIEND = "classes.warlock.fiend_patron"
+_FAMILY = "kill_temporary_hit_points"
+#: The holder's answers when it already holds Temporary Hit Points, by the
+#: general rule (prose-bound in C23, no structured use: its fixed part, keep
+#: one or the other, never both, is executed here).
+TAKE, KEEP = "dark_ones_blessing", "keep_temporary_hit_points"
+_NO_STACKING = "play.damage_and_healing/no_stacking_temporary"
+#: Final damage outcomes that left the subject at 0 Hit Points (``damage``):
+#: dead, dying, or a Troll's deferred death. A knockout, Undead Fortitude and
+#: Relentless Rage or Endurance leave it above 0 "instead".
+_AT_ZERO = frozenset(
+    {
+        "died",
+        "died_massive_damage",
+        "died_by_attack",
+        "unconscious_and_dying",
+        "unconscious_regenerating",
+    }
+)
+
+
+def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
+    return AdjudicationRefusal(kind, detail)
+
+
+def _value(v: object) -> object:
+    return getattr(v, "value", v)
+
+
+def _key(subject: TurnSubject) -> tuple[str, str]:
+    kind = "creature" if isinstance(subject, TurnCreature) else "character"
+    return kind, str(subject.subject_id)
+
+
+def holds(subject: object) -> bool:
+    """Whether *subject* is a character that has gained the feature: its
+    Warlock records the Fiend Patron at the feature's typed gain level. A
+    Fiend Patron recorded on a class it is not a subclass of under the
+    effective authority (a legacy sheet) refuses until repaired."""
+    if not isinstance(subject, TurnCharacter) or subject.index is None:
+        return False
+    for cl in subject.stored.state.classes or ():
+        if cl.subclass_record_key != _FIEND:
+            continue
+        if not subject.index.is_member(cl.class_record_key, _FIEND):
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"{_FIEND} is not a subclass of {cl.class_record_key} under this "
+                "Rules Package; repair the sheet before using its features",
+            )
+        if gained_by(subject.index, DARK_ONES_BLESSING, cl.level):
+            return True
+    return False
+
+
+@dataclass(frozen=True)
+class Terms:
+    ability: AbilityScore
+    class_record_key: str
+    times: int
+    minimum: int
+    #: The bystander clause's distance; ``None``: the clause is not typed.
+    within_ft: int | None
+    authority: str
+
+
+def terms(index: AuthorityIndex) -> Terms | None:
+    """The feature's typed terms, or ``None`` when untyped. Any other shape
+    refuses; so does an override of the feature."""
+    component = index.component(DARK_ONES_BLESSING, _COMPONENT)
+    found = [
+        ef
+        for ef in (component.facts if component is not None else ())
+        if _value(getattr(ef.fact, "FAMILY", None)) == _FAMILY
+    ]
+    if not found:
+        return None
+    assert component is not None  # noqa: S101 - facts found on it
+    fact = found[0].fact
+    level = getattr(fact, "plus_level", None)
+    within = getattr(fact, "also_others_within_ft", None)
+    minimum = getattr(fact, "minimum", None)
+    if (
+        len(found) != 1
+        or found[0].qualifier is not None
+        or component.applies_when
+        or level is None
+        or getattr(level, "class_record_key", None) != "classes.warlock"
+        or not isinstance(getattr(level, "times", None), int)
+        or level.times < 1
+        or not isinstance(minimum, int)
+        or minimum < 0
+        or not (within is None or (isinstance(within, int) and within > 0))
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{_WHERE} is typed in a shape not executed here",
+        )
+    try:
+        ability = AbilityScore(str(_value(getattr(fact, "modifier", None))))
+    except ValueError:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{_WHERE} is typed in a shape not executed here",
+        ) from None
+    return Terms(
+        ability,
+        level.class_record_key,
+        level.times,
+        minimum,
+        within,
+        certify_template(index, DARK_ONES_BLESSING),
+    )
+
+
+def amount(holder: TurnCharacter, found: Terms) -> int:
+    """The Temporary Hit Points: the ability modifier plus the class level
+    times ``times``, at least ``minimum``."""
+    assert holder.index is not None  # noqa: S101 - holds() read it
+    state = holder.stored.state
+    score, _ = ability_score(holder.index, state, found.ability)
+    level = sum(
+        cl.level
+        for cl in state.classes or ()
+        if cl.class_record_key == found.class_record_key
+    )
+    return max(found.minimum, (score - 10) // 2 + found.times * level)
+
+
+def reduced(before: TurnSubject, outcome: str) -> bool:
+    """Whether damage whose final outcome is *outcome* reduced *before* (the
+    subject as it stood before that damage) to 0 Hit Points."""
+    hp = before.stored.state.hit_points
+    return hp is not None and hp.current > 0 and outcome in _AT_ZERO
+
+
+def _could_drop(
+    victim: TurnSubject,
+    most: int | None,
+    types: Iterable[DamageType | None] = (),
+    light: str | None = None,
+) -> bool:
+    """Whether damage of *types* totalling at most *most* (``None``:
+    unbounded) could reduce *victim*, as read, to 0 Hit Points: doubled where
+    the victim is vulnerable to one of them (or a type is chosen at use);
+    Temporary Hit Points absorb first; damage already at 0 is no reduction."""
+    hp = victim.stored.state.hit_points
+    if hp is None or hp.current <= 0:
+        return False
+    if most is None:
+        return True
+    doubled = any(
+        t is None
+        or DamageResponseKind.VULNERABILITY in damage_responses(victim, t, light)
+        for t in types
+    )
+    return most * (2 if doubled else 1) >= hp.current + (hp.temporary or 0)
+
+
+def _relevant(holder: TurnCharacter, own: bool) -> bool:
+    """Whether a reduction could change *holder*: the holder's own (``own``),
+    or someone else's where the typed feature keeps the bystander clause.
+    Untyped, either clause is held."""
+    assert holder.index is not None  # noqa: S101 - holds() read it
+    found = terms(holder.index)
+    return found is None or own or found.within_ft is not None
+
+
+def _holders(
+    actor: TurnCharacter, subjects: Mapping[tuple[str, str], TurnSubject]
+) -> list[TurnCharacter]:
+    """The eligible holders read for the Turn: the acting character and any
+    other character the Turn reads (the service adds the story's)."""
+    seen: dict[tuple[str, str], TurnCharacter] = {}
+    for subject in (actor, *subjects.values()):
+        if isinstance(subject, TurnCharacter) and holds(subject):
+            seen.setdefault(_key(subject), subject)
+    return list(seen.values())
+
+
+def refuse_before(
+    victim: TurnSubject,
+    most: int | None,
+    reducer: TurnSubject,
+    actor: TurnCharacter,
+    subjects: Mapping[tuple[str, str], TurnSubject],
+    *,
+    types: Iterable[DamageType | None],
+    light: str | None = None,
+    enemy: bool | None = None,
+) -> None:
+    """Before any die of damage of *types* *reducer* deals *victim*
+    (totalling at most *most* before the victim's responses): everything the
+    feature's grant reads, and the refusals where it cannot be executed.
+    *enemy*: the GameMaster's ``target_is_enemy``, for the reducer's own
+    weapon attack. Nothing is asked when the damage cannot drop *victim*."""
+    concerned = [
+        h
+        for h in _holders(actor, subjects)
+        if _key(h) != _key(victim) and _relevant(h, _key(h) == _key(reducer))
+    ]
+    if not concerned or not _could_drop(victim, most, types, light):
+        return
+    for holder in concerned:
+        own = _key(holder) == _key(reducer)
+        assert holder.index is not None  # noqa: S101 - holds() read it
+        if terms(holder.index) is None:
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{_WHERE} gives character {holder.subject_id} Temporary Hit "
+                "Points when this damage can drop an enemy to 0 Hit Points and "
+                "is not executable under this binding",
+            )
+        if not own:
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{_WHERE}: no fact states whether character {holder.subject_id} "
+                "is within 10 feet of a creature this damage can drop to 0 Hit "
+                "Points, or whether it is that character's enemy, so its "
+                "Temporary Hit Points are not executable here",
+            )
+        if enemy is None:
+            raise _refuse(
+                RefusalKind.MISSING_STATE,
+                f"this attack can drop its target to 0 Hit Points, which gives "
+                f"the attacker Temporary Hit Points ({_WHERE}) if it is an enemy: "
+                "name whether it is (target_is_enemy)",
+            )
+        if holder.stored.state.hit_points is None:
+            raise _refuse(
+                RefusalKind.MISSING_STATE, "the attacker records no hit points"
+            )
+        amount(holder, terms(holder.index))  # type: ignore[arg-type]
+
+
+def judged_on_hit_points(
+    proposal: RollProposal,
+    actor: TurnCharacter,
+    subjects: Mapping[tuple[str, str], TurnSubject],
+) -> set[tuple[str, str]]:
+    """The victims of *proposal*'s damage whose feature question its
+    preflight judged on the Turn's Hit Points: an eligible holder other than
+    the victim could gain from their drop, and no stated fact settles it (the
+    holder's own attack names ``target_is_enemy``). An earlier operation of
+    the Turn lowering that reading needs a later turn (the service)."""
+    weapon, creature = proposal.weapon_attack, proposal.creature_attack
+    effect = proposal.creature_save_effect
+    if weapon is not None:
+        reducer, refs = _key(actor), [weapon.target]
+    elif creature is not None:
+        reducer = (creature.attacker.kind, str(creature.attacker.subject_id))
+        refs = [creature.target]
+    elif effect is not None:
+        reducer = (effect.source.kind, str(effect.source.subject_id))
+        refs = list(effect.targets)
+    else:
+        return set()
+    holders = _holders(actor, subjects)
+    found: set[tuple[str, str]] = set()
+    for ref in refs:
+        key = (ref.kind, str(ref.subject_id))
+        for holder in holders:
+            own = _key(holder) == reducer
+            if _key(holder) == key or not _relevant(holder, own):
+                continue
+            if own and weapon is not None and weapon.target_is_enemy is not None:
+                continue
+            found.add(key)
+    return found
+
+
+def _hidden(dice: object) -> bool:
+    """Whether the operation resolving on *dice* is hidden from the player
+    (``SequenceDice.operation_hidden``); a direct call is shown."""
+    return getattr(dice, "operation_hidden", False) is True
+
+
+def _hidden_choice() -> str:
+    """A hidden operation's answer when the holder already holds Temporary
+    Hit Points from another source: keep them, as nothing may be asked. The
+    single place an Owner standing preference would land."""
+    return KEEP
+
+
+def _gain_effect(holder: TurnCharacter, gained: int) -> SheetEffect:
+    return SheetEffect(
+        target="temporary_hp",
+        operation="set",
+        value_json=json.dumps(
+            {
+                "amount": gained,
+                "source": {
+                    "record_key": DARK_ONES_BLESSING,
+                    "component_key": _COMPONENT,
+                },
+            }
+        ),
+        subject_kind="character",
+        subject_id=holder.subject_id,
+    )
+
+
+def after_reduction(
+    holder: TurnCharacter,
+    before: TurnSubject,
+    outcome: str,
+    enemy: bool | None,
+    dice: object,
+    *,
+    hidden: bool = False,
+) -> tuple[tuple[SheetEffect, ...], dict[str, object]] | None:
+    """The holder's gain after its own damage to *before* (the target as it
+    stood) ended in *outcome*: ``None`` when it does not hold the feature or
+    the damage did not reduce the target to 0; otherwise the effects and the
+    record. *enemy*: the GameMaster's ``target_is_enemy``. *hidden*: the
+    operation is hidden (so is a hidden *dice* operation)."""
+    if not holds(holder) or not reduced(before, outcome):
+        return None
+    assert holder.index is not None  # noqa: S101 - holds() read it
+    found = terms(holder.index)
+    if found is None or enemy is None:
+        # The preflight judged the drop out on Hit Points the Turn lowered.
+        raise _refuse(
+            (
+                RefusalKind.UNSUPPORTED_CAPABILITY
+                if found is None
+                else RefusalKind.MISSING_STATE
+            ),
+            f"{_WHERE}: this attack dropped its target to 0 Hit Points, which "
+            "the check before its dice did not settle",
+        )
+    record: dict[str, object] = {
+        "feature": _WHERE,
+        "authority": found.authority,
+    }
+    if not enemy:
+        return (), {**record, "result": "not_an_enemy"}
+    hp = holder.stored.state.hit_points
+    if hp is None:
+        raise _refuse(RefusalKind.MISSING_STATE, "the attacker records no hit points")
+    gained = amount(holder, found)
+    held = hp.temporary or 0
+    record |= {"amount": gained, "held_before": held}
+    gain = _gain_effect(holder, gained)
+    source = hp.temporary_source
+    ours = source is not None and source.record_key == DARK_ONES_BLESSING
+    if held == 0 or (ours and gained > held):
+        return (gain,), {**record, "result": "gained", "held_after": gained}
+    if ours:
+        # Its own: fewer of the same kind is no real choice.
+        return (), {**record, "result": "kept_larger", "held_after": held}
+    if hidden or _hidden(dice):
+        chosen: str | None = _hidden_choice()
+        record["chosen_by"] = "hidden_default"
+    else:
+        chosen = decide(
+            dice,
+            DecisionRequest(
+                decider=("character", str(holder.subject_id)),
+                prompt=(
+                    f"Dark One's Blessing gives you {gained} Temporary Hit Points. "
+                    f"Temporary Hit Points don't stack: take them, or keep the "
+                    f"{held} you have?"
+                ),
+                options=(
+                    DecisionOption(
+                        TAKE, f"Take {gained} Temporary Hit Points", (gain,)
+                    ),
+                    DecisionOption(KEEP, f"Keep your {held} Temporary Hit Points", ()),
+                ),
+                source_refs=(_WHERE, _NO_STACKING),
+            ),
+        )
+    if chosen == TAKE:
+        return (gain,), {**record, "result": "replaced", "held_after": gained}
+    if chosen in (KEEP, None):
+        result = "kept" if chosen == KEEP else "not_asked"
+        return (), {**record, "result": result, "held_after": held}
+    raise _refuse(
+        RefusalKind.INVALID_SELECTION, f"{chosen!r} is not a Dark One's Blessing option"
+    )

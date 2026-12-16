@@ -146,6 +146,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           fixed_allowed: true,
           rolled_by: "server",
           primal_knowledge_fallback: false,
+          heroic_inspiration_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -225,6 +227,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             "equipment.weapons.handaxe",
           ],
           primal_knowledge_fallback: false,
+          heroic_inspiration_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -321,6 +325,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             },
           ],
           primal_knowledge_fallback: false,
+          heroic_inspiration_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -419,6 +425,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           rolled_by: "server",
           subclass_options: ["classes.barbarian.path_of_the_berserker"],
           primal_knowledge_fallback: true,
+          heroic_inspiration_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           primal_knowledge_specialize: [
             domain("survival", "Tracking"),
             domain("survival", "Weather signs"),
@@ -486,6 +494,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           rolled_by: "server",
           subclass_options: ["classes.barbarian.path_of_the_berserker"],
           primal_knowledge_fallback: true,
+          heroic_inspiration_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           primal_knowledge_specialize: [
             { skill: "survival", domain: "Tracking", schema_version: 1 },
           ],
@@ -606,6 +616,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             ),
           ],
           primal_knowledge_fallback: false,
+          heroic_inspiration_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -713,6 +725,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           fixed_allowed: true,
           rolled_by: "player",
           primal_knowledge_fallback: false,
+          heroic_inspiration_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -1075,6 +1089,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             rolled_by: "server",
             refusal: "Level 3 in this class brings a subclass.",
             primal_knowledge_fallback: false,
+            heroic_inspiration_preference_offered: false,
+            heroic_warrior_preference_offered: false,
             schema_version: 1,
           },
         ],
@@ -1251,7 +1267,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       );
     const onSheetChanged = renderPanel();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Review proficiency changes" }),
+      await screen.findByRole("button", { name: "Review sheet changes" }),
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Confirm repair" }),
@@ -1261,7 +1277,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     );
     expect(onSheetChanged).toHaveBeenCalledTimes(1);
     expect(
-      screen.queryByRole("button", { name: "Review proficiency changes" }),
+      screen.queryByRole("button", { name: "Review sheet changes" }),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "Review repair" })).toBeNull();
     expect(mocks.repairRpgSheet).toHaveBeenCalledTimes(2);
@@ -1314,7 +1330,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
         .disabled,
     ).toBe(true);
     fireEvent.click(
-      screen.getByRole("button", { name: "Review proficiency changes" }),
+      screen.getByRole("button", { name: "Review sheet changes" }),
     );
     expect(await screen.findByText(overlap)).toBeTruthy();
     expect(
@@ -1344,7 +1360,7 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
     fireEvent.click(await screen.findByLabelText("Tracking (Survival)"));
     expect(screen.queryByRole("textbox")).toBeNull();
     fireEvent.click(
-      screen.getByRole("button", { name: "Review proficiency changes" }),
+      screen.getByRole("button", { name: "Review sheet changes" }),
     );
     await waitFor(() =>
       expect(mocks.repairRpgSheet).toHaveBeenCalledWith(STORY, {
@@ -1496,6 +1512,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             { key: "survival-key", label: "Survival", schema_version: 1 },
           ],
           primal_knowledge_fallback: false,
+          heroic_inspiration_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           primal_strength_options: OPTIONS,
           schema_version: 1,
         },

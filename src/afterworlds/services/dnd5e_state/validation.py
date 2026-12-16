@@ -20,6 +20,7 @@ whether a choice was legal, and what any of it computes to, is CRD Issue 15c.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 from typing import Literal
 
 from afterworlds.ingestion.mechanical.representation import (
@@ -127,15 +128,53 @@ def heroic_inspiration_preference_offered(
     index: AuthorityIndex, state: Dnd5eCharacterState
 ) -> bool:
     """Whether *state* may set Heroic Inspiration's hidden-roll preference:
-    Resourceful gained, with its gain and the reroll typed (#231). A reroll
-    typed in a shape play cannot execute offers nothing here; play refuses it
-    before any die."""
+    Resourceful or Heroic Warrior gained, with its gain and the reroll typed
+    (#231). A reroll typed in a shape play cannot execute offers nothing
+    here; play refuses it before any die."""
     from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
-    from afterworlds.pipeline.rpg.rerolls import hidden_preference_offered
+    from afterworlds.pipeline.rpg.rerolls import (
+        hidden_preference_offered,
+        warrior_preference_offered,
+    )
 
     species = state.species.record_key if state.species is not None else None
+    # Each source on its own: one refusing does not hide the other.
+    with suppress(AdjudicationRefusal):
+        if hidden_preference_offered(index, species):
+            return True
     try:
-        return hidden_preference_offered(index, species)
+        return warrior_preference_offered(index, state)
+    except AdjudicationRefusal:
+        return False
+
+
+def relentless_endurance_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether *state* may set Relentless Endurance's hidden-drop
+    preference: an Orc, with the trait typed in a shape play executes
+    (#231 Owner guidance: set at acquisition)."""
+    from afterworlds.pipeline.rpg import orc
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+
+    if state.species is None or state.species.record_key != "character_origins.orc":
+        return False
+    try:
+        return orc.terms(index) is not None
+    except AdjudicationRefusal:
+        return False
+
+
+def heroic_warrior_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether *state* may set Heroic Warrior's hidden-turn preference: the
+    feature gained with its turn-start gain typed (#231)."""
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+    from afterworlds.pipeline.rpg.rerolls import warrior_gained
+
+    try:
+        return warrior_gained(index, state)
     except AdjudicationRefusal:
         return False
 
@@ -633,8 +672,29 @@ def validate_character(
             _fail(
                 FailureCode.INCONSISTENT,
                 "heroic_inspiration_hidden_reroll",
-                "the character has not gained Resourceful with Heroic "
-                "Inspiration's reroll typed",
+                "the character has not gained Resourceful or Heroic Warrior "
+                "with Heroic Inspiration's reroll typed",
+            )
+        )
+    if state.relentless_endurance_hidden_drop is not None and not (
+        relentless_endurance_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "relentless_endurance_hidden_drop",
+                "the character is not an Orc with Relentless Endurance typed",
+            )
+        )
+    if state.heroic_warrior_hidden_turn is not None and not (
+        heroic_warrior_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "heroic_warrior_hidden_turn",
+                "the character has not gained Heroic Warrior with its turn-start "
+                "gain typed",
             )
         )
     for i, w in enumerate(state.weapon_proficiencies or ()):

@@ -49,10 +49,13 @@ from afterworlds.models.dnd5e_state import (
     ConditionInstance,
     CreatureState,
     DeathState,
+    Encounter,
     FeatSelection,
     GrantSource,
     HitPoints,
+    InitiativeEntry,
     OriginSelection,
+    RecordChoice,
     TurnCoordination,
     VocabularyChoice,
     ZeroHitPointTreatment,
@@ -63,11 +66,14 @@ from afterworlds.pipeline.rpg import (
     adapter,
     attacks,
     bystanders,
+    champion,
     checks,
+    creature_effects,
     damage,
     defense,
     falls,
     lifecycle,
+    mastery,
     rerolls,
     saves,
 )
@@ -78,6 +84,7 @@ from afterworlds.pipeline.rpg.capability import (
     certify,
 )
 from afterworlds.pipeline.rpg.defense import facts_of
+from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import RollRequest
 from afterworlds.pipeline.rpg.movement import FallRoll
 from afterworlds.pipeline.rpg.steps import SequenceDice
@@ -100,7 +107,6 @@ from tests.pipeline.rpg.test_rage import (
 from tests.pipeline.rpg.test_rerolls import Scripted
 from tests.pipeline.rpg.test_save_contributor_discovery import _turn
 from tests.pipeline.rpg.test_weapon_attacks import (
-    CLUB,
     MONSTER,
     _attacker,
     _dice,
@@ -289,6 +295,14 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
             selected=(VocabularyChoice(vocabulary=vocabulary, value=value),),
         )
         update["choices"] = (*(state.choices or ()), recorded)
+    for record in spec.get("pick", ()):  # a recorded option, e.g. an invocation
+        picked = ChoiceRecord(
+            choice_id=f"ac1-{record}",
+            source=GrantSource(record_key=spec["cls"]),
+            schema_id="ac1-probe",
+            selected=(RecordChoice(record_key=record),),
+        )
+        update["choices"] = (*update.get("choices", state.choices or ()), picked)
     if "heroic_inspiration" in spec:
         update["heroic_inspiration"] = spec["heroic_inspiration"]
     if "hidden_reroll" in spec:
@@ -386,6 +400,20 @@ def _edge(subject: TurnSubject, **kw: Any) -> RollProposal:
 _PLAIN = {"damaged", "unconscious_and_dying", "died", "died_massive_damage"}
 
 
+class _Answering:
+    """A decision source answering every question with *answer*, rolling
+    through *dice* (``dice.decide`` is looked up on the type)."""
+
+    def __init__(self, dice: Any, answer: str) -> None:
+        self._dice, self.answer = dice, answer
+
+    def roll(self, expression: str) -> Any:
+        return self._dice.roll(expression)
+
+    def decide(self, _request: Any) -> str:
+        return self.answer
+
+
 def _save(case: dict[str, Any]) -> dict[str, Any]:
     prepared = saves.prepare(
         _subject(case["subject"]),
@@ -454,7 +482,10 @@ def _creature_attack(case: dict[str, Any]) -> dict[str, Any]:
             )
         }
     )
-    record = _resolve(proposal, target, {_key(attacker): attacker}, _dice((19,), (3,)))
+    dice = _dice((19,), (3,))
+    if "answer" in case:  # the bitten character's own player answers
+        dice = _Answering(dice, case["answer"])
+    record = _resolve(proposal, target, {_key(attacker): attacker}, dice)
     provenance = json.loads(record.modifiers_json)
     parts = provenance.get("damage") or []
     return {
@@ -467,16 +498,21 @@ def _creature_attack(case: dict[str, Any]) -> dict[str, Any]:
 
 
 def _weapon_attack(case: dict[str, Any]) -> dict[str, Any]:
+    """*weapon*: the wielded weapon's record (a Club by default); *ability*:
+    the attack's stated ability (a Finesse weapon needs one);
+    *target_is_enemy*: the GameMaster's statement."""
     target = _creature(case["target"])
+    key = case.get("weapon", "equipment.weapons.club")
     attacker = (
-        _character({**case["attacker_subject"], "items": ["equipment.weapons.club"]})
+        _character({**case["attacker_subject"], "items": [key]})
         if "attacker_subject" in case
-        else _attacker(CLUB)
+        else _attacker(_wielded(key))
     )
-    weapon = next(
-        (i for i in attacker.items if i.record_key == "equipment.weapons.club"), CLUB
+    weapon = next(i for i in attacker.items if i.record_key == key)
+    facts = {k: case[k] for k in ("ability", "target_is_enemy") if k in case}
+    record = _run(
+        attacker, target, _proposal(target, weapon, **facts), _dice((19,), (4,))
     )
-    record = _run(attacker, target, _proposal(target, weapon), _dice((19,), (4,)))
     provenance = json.loads(record.modifiers_json)
     outcome = (provenance.get("damage") or {}).get("outcome")
     return {
@@ -515,12 +551,27 @@ def _creature_save(case: dict[str, Any]) -> dict[str, Any]:
 
 
 def _begin_turn(case: dict[str, Any]) -> dict[str, Any]:
+    """*in_combat*: the subject is in a tracked encounter's order;
+    *answer*: the player's answer to a turn-start question."""
     subject = _subject(case["subject"])
     others = [_creature(o) for o in case.get("others", ())]
     actor = subject if isinstance(subject, TurnCharacter) else _attacker()
     subjects = {_key(s): s for s in (subject, *others)}
+    coordination = None
+    if case.get("in_combat"):
+        entry = InitiativeEntry(subject=mastery.reference(subject), total=20)
+        coordination = TurnCoordination(
+            encounter=Encounter(encounter_id=uuid4(), order=(entry,))
+        )
+    dice = _edge_dice([10, 10], 6)
     record = D20RulesSystemAdapter().resolve_roll(
-        _edge(subject), actor, None, _edge_dice([10, 10], 6), False, subjects
+        _edge(subject),
+        actor,
+        None,
+        _Answering(dice, case["answer"]) if "answer" in case else dice,
+        False,
+        subjects,
+        coordination,
     )
     return {
         "modifiers": json.loads(record.modifiers_json),
@@ -558,6 +609,39 @@ def _aura_route(case: dict[str, Any]) -> dict[str, Any]:
     return {"rolled": dice.roll.called, "changed": False}
 
 
+def _roster_begin_turn(case: dict[str, Any]) -> dict[str, Any]:
+    """A lone ``begin_turn`` of *subject* (the acting character) through the
+    service, with *others* only on the encounter's roster: the Turn names
+    none of them (#231 M1, WS-D). *in_range*: the indices of *others* the
+    GameMaster states in ``auras_in_range`` (absent: unstated). A refusal
+    must name no roster combatant (no leak); rolled or not, a run is silent."""
+    sheet = _character(case["subject"])
+    others = [_creature(o) for o in case.get("others", ())]
+    stated = case.get("in_range")
+    facts = (
+        {}
+        if stated is None
+        else {"auras_in_range": tuple(_ref(others[i]) for i in stated)}
+    )
+    order = tuple(
+        InitiativeEntry(subject=mastery.reference(s), total=20 - n)
+        for n, s in enumerate((sheet, *others))
+    )
+    document = TurnCoordination(encounter=Encounter(encounter_id=uuid4(), order=order))
+    try:
+        _turn(
+            sheet, _edge(sheet, **facts), [], document=document, subjects=tuple(others)
+        )
+    except AdjudicationRefusal as refusal:
+        for other in others:
+            assert str(other.subject_id) not in refusal.detail, refusal.detail
+            assert (
+                template_of(other).split(".")[1] not in refusal.detail
+            ), refusal.detail
+        raise
+    return {"changed": False}
+
+
 def _prepared_check(prepared: checks.PreparedCheck) -> dict[str, Any]:
     return {
         "advantage": prepared.advantage_sources,
@@ -586,11 +670,21 @@ def _initiative(case: dict[str, Any]) -> dict[str, Any]:
 
 
 def _fall(case: dict[str, Any]) -> dict[str, Any]:
-    """A rolled 20-foot fall (2d6 for 7) landing on the character."""
+    """A rolled 20-foot fall (2d6 for 7) landing on the character.
+    *encounter*: whether it falls in a tracked encounter (``None``: no
+    reader); *answer*: the player's answer to a fall question."""
     fall = FallRoll(
-        depth_ft=20, expression="2d6", raw_rolls=(3, 4), total=7, prone=True
+        depth_ft=20,
+        expression="2d6",
+        raw_rolls=(3, 4),
+        total=7,
+        prone=True,
+        encounter=case.get("encounter"),
     )
-    record, _ = falls.fall_record(fall, _character(case["subject"]), gm_cheating=False)
+    dice = _Answering(None, case["answer"]) if "answer" in case else None
+    record, _ = falls.fall_record(
+        fall, _character(case["subject"]), gm_cheating=False, dice=dice  # type: ignore[arg-type]
+    )
     facts = json.loads(record.modifiers_json)
     return {"facts": facts, "changed": facts["damage"]["taken"] != fall.total}
 
@@ -638,6 +732,7 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "creature_save": _creature_save,
     "begin_turn": _begin_turn,
     "aura_route": _aura_route,
+    "roster_begin_turn": _roster_begin_turn,
     "aura_check": _aura_check,
     "check": _check,
     "initiative": _initiative,
@@ -820,10 +915,38 @@ def test_emptying_the_reroll_holders_is_reported(
 
 
 def test_bypassing_the_fall_guard_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Guard and executor both bypassed (typed, the executor reads them; its
+    ``None`` alone re-arms the untyped guard): the fall rolls plain."""
     monkeypatch.setattr(falls, "refuse_fall_contributors", lambda _mover: None)
+    monkeypatch.setattr(falls, "_slow_fall", lambda *_: None)
+    monkeypatch.setattr(falls, "_descent", lambda *_: None)
     assert _omitted(compare("slow_fall"), "slow_fall[0] applicable fall")
     assert _omitted(
         compare("ring_of_feather_falling"), "ring_of_feather_falling[0] applicable"
+    )
+
+
+def test_bypassing_the_inactive_aura_switch_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A dying Paladin 6's own death save is silent because the aura is off
+    while its holder is Incapacitated (classes.md:5623), not because the
+    aura went unread: with the switch bypassed, the refusal naming it
+    returns."""
+    monkeypatch.setattr(bystanders, "settled_incapacitated", lambda _s: False)
+    [problem] = compare("aura_of_protection")
+    assert problem.startswith(
+        "aura_of_protection[2] inapplicable death_save: expected silent, observed "
+        "refused_naming"
+    )
+
+
+def test_bypassing_creature_evasion_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(creature_effects, "_evasion", lambda *_: None)
+    assert _omitted(
+        compare("creature_evasion"), "creature_evasion[0] applicable breath_on_creature"
     )
 
 
@@ -831,7 +954,16 @@ def test_bypassing_the_turn_start_guard_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(adapter, "_refuse_turn_start_features", lambda _s: None)
+    monkeypatch.setattr(champion, "_rally", lambda *_a, **_k: None)
     assert _omitted(compare("heroic_rally"), "heroic_rally[0] applicable begin_turn")
+
+
+def test_dropping_the_order_bonuses_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(checks, "ORDER_CHECK_BONUSES", ())
+    assert _omitted(compare("thaumaturge"), "thaumaturge[0] applicable check")
+    assert _omitted(compare("magician"), "magician[0] applicable check")
 
 
 @pytest.mark.parametrize(

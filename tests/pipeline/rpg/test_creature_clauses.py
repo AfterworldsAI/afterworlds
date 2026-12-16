@@ -490,11 +490,30 @@ def test_an_optional_use_of_another_entry_is_simply_not_made() -> None:
         check_multiattack(erinyes, ["Withering Sword"] * 3 + ["Entangling Rope"])
 
 
-def test_after_the_mouthers_bite_the_targets_zero_hp_state_needs_a_later_turn() -> None:
+@pytest.mark.parametrize(
+    ("aura_hold", "refused"),
+    [
+        # The wizard's turn begins beside the mouther, read for the Turn: its
+        # Gibbering can force a save as that turn begins, and its range is
+        # unstated (#231 M1 WS-D start-turn aura hold), which asks first,
+        # before any die, naming no combatant.
+        (True, "another combatant's trait"),
+        # Independent of that hold (bypassed): the first aid still reaches,
+        # and is refused by, the zero-HP check.
+        (False, "zero-HP state"),
+    ],
+)
+def test_after_the_mouthers_bite_the_targets_zero_hp_state_needs_a_later_turn(
+    monkeypatch: pytest.MonkeyPatch, aura_hold: bool, refused: str
+) -> None:
     """The Bite can kill the character it reduces to 0; a later operation of
     the same turn that turns on that character's zero-HP state (first aid)
     refuses before any die. (A dead subject's turn start makes no death
     save, so the edge itself needs no refusal.)"""
+    from afterworlds.pipeline.rpg import prose_holds
+
+    if not aura_hold:
+        monkeypatch.setattr(prose_holds, "check_covering", lambda *_a, **_k: set())
     from afterworlds.models.dnd5e_state import (
         ActiveTurn,
         SubjectReference,
@@ -556,5 +575,5 @@ def test_after_the_mouthers_bite_the_targets_zero_hp_state_needs_a_later_turn() 
             story_id=_STORY_ID,
             originating_turn_id=_TURN_ID,
         )
-    assert "zero-HP state" in caught.value.detail
+    assert refused in caught.value.detail
     dice.roll.assert_not_called()

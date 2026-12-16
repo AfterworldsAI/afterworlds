@@ -545,12 +545,22 @@ def test_a_holder_whose_aura_cannot_change_a_death_save_is_no_question() -> None
         assert dice.roll.called and result is not None
 
 
-def test_a_dying_paladins_own_aura_refuses_at_its_death_save() -> None:
+def test_a_dying_paladins_own_aura_is_inactive_at_its_death_save(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A holder's own aura is the death-save seam's, not an external one.
-    The aura is inactive while its holder is Incapacitated (SRD 5.2.1), but
-    no fact types that for Aura of Protection (its text is prose), so the
-    hold refuses rather than omits, before any die."""
+    "The aura is inactive while you have the Incapacitated condition"
+    (classes.md:5623): a dying Paladin is Incapacitated by an untimed
+    Unconscious, so its death save rolls with no aura question. Removal
+    control: with that switch bypassed, the hold naming the aura refuses
+    before any die, so the roll is the switch's, not an omission."""
     down = _dying(_paladin())
+    result, dice = _turn(
+        down, _edge(down), [down], document=TurnCoordination(), subjects=(down,)
+    )
+    assert dice.roll.called and result is not None
+
+    monkeypatch.setattr(bystanders, "settled_incapacitated", lambda _s: False)
     refusal, dice = _refused_turn(
         down, _edge(down), [down], document=TurnCoordination(), subjects=(down,)
     )

@@ -69,18 +69,19 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_32_VERSION,
     SCHEMA_33_VERSION,
     SCHEMA_34_VERSION,
-    SCHEMA_35_HASH,
     SCHEMA_35_VERSION,
+    SCHEMA_36_HASH,
+    SCHEMA_36_VERSION,
     lift_accepted_inputs,
 )
 
 #: The contract this build declares. Two lines a mint edits, in place of the
 #: same pair restamped across four modules. Still a pin, not a lookup: it names
-#: schema 35 explicitly, so a build that changes ``REPRESENTATION_SCHEMA_VERSION``
+#: schema 36 explicitly, so a build that changes ``REPRESENTATION_SCHEMA_VERSION``
 #: without touching this line is caught by the canary in
 #: ``test_schema_6_succession``.
-CURRENT_SCHEMA_VERSION = SCHEMA_35_VERSION
-CURRENT_SCHEMA_HASH = SCHEMA_35_HASH
+CURRENT_SCHEMA_VERSION = SCHEMA_36_VERSION
+CURRENT_SCHEMA_HASH = SCHEMA_36_HASH
 
 
 def lifted(inputs: AcceptedInputs) -> AcceptedInputs:
@@ -98,7 +99,7 @@ def lifted(inputs: AcceptedInputs) -> AcceptedInputs:
 #: The next version string no succession has minted. The payload-refusal probes
 #: move here when a mint makes the previous probe real, rather than being
 #: retired — which is the point of those tests.
-UNMINTED_SCHEMA_VERSION = "5d-representation-schema-36"
+UNMINTED_SCHEMA_VERSION = "5d-representation-schema-37"
 
 #: Every registered crossing, oldest first, as ``(from_version, lift_id)``.
 #: Written out rather than derived from version order: deriving
@@ -141,6 +142,7 @@ REGISTERED_CROSSINGS: tuple[tuple[str, str], ...] = (
     (SCHEMA_32_VERSION, "5d-lift-schema-32-to-33"),
     (SCHEMA_33_VERSION, "5d-lift-schema-33-to-34"),
     (SCHEMA_34_VERSION, "5d-lift-schema-34-to-35"),
+    (SCHEMA_35_VERSION, "5d-lift-schema-35-to-36"),
 )
 
 

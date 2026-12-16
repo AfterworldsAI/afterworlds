@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from afterworlds.models.dnd5e_state import GrantSource, SpellAccess
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import certify_template
@@ -93,6 +94,36 @@ def test_an_invalid_role_grant_fails_the_turn_before_any_die(
     assert seen.writes == 0
 
 
+def test_an_off_list_thaumaturge_cantrip_fails_the_turn_before_any_die(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fire Bolt (Sorcerer, Wizard) cited as the Thaumaturge's extra cantrip
+    "from the Cleric spell list": refused on the bound list before any die,
+    nothing written."""
+    cls, _, _, _ = WHO["protector"]
+    access = SpellAccess(
+        pool_id="thaumaturge-cantrip",
+        spell_record_key="spells.fire_bolt",
+        mode="cantrip_known",
+        source=GrantSource(
+            record_key="classes.cleric.divine_order", component_key="thaumaturge"
+        ),
+    )
+    state = _state(cls)
+    state = state.model_copy(
+        update={"spell_access": (*(state.spell_access or ()), access)}
+    )
+    result, seen, adjudication = _turn(session_factory, monkeypatch, "protector", state)
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "not on the classes.cleric spell list" in (
+        result.pipeline_error_summary or ""
+    )
+    assert adjudication.dice is not None
+    adjudication.dice.roll.assert_not_called()
+    assert result.rpg_adjudication_result is None
+    assert seen.writes == 0
+
+
 @pytest.mark.parametrize("role", ["protector", "warden"])
 def test_a_legal_role_rolls_the_order_skill_on_a_delivered_turn(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch, role: str
@@ -109,7 +140,7 @@ def test_a_legal_role_rolls_the_order_skill_on_a_delivered_turn(
     provenance = json.loads(record.modifiers_json)
     assert provenance["skill"] == skill
     assert not any("wisdom" in k for k in provenance["breakdown"])
-    assert provenance["certificate"]["adapter_version"] == "15b-d20-18"
+    assert provenance["certificate"]["adapter_version"] == "15b-d20-19"
     assert provenance["authorities"] == {
         f"feature:{feature}": certify_template(real_index(), feature)
     }

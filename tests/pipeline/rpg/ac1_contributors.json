@@ -47,7 +47,8 @@
     "\\bfall(s|ing)?\\b",
     "\\bstarts? (your|its) turn",
     "\\bStrength checks?\\b",
-    "\\btakes? damage\\b|\\bdamage (you|it) takes?\\b"
+    "\\btakes? damage\\b|\\bdamage (you|it) takes?\\b",
+    "\\(\\w[\\w' ]*\\) checks?\\b"
    ]
   }
  ],
@@ -69,7 +70,8 @@
   "initiative_side_effect": "a resource (or Hit Points) regained on rolling Initiative: changes no number of the roll or the order. Executed where typed (Persistent Rage, rage.initiative_regain); otherwise an unoffered optional regain of a resource no operation spends (feature execution, #231 M2/M3)",
   "optional_activation": "an option its holder chooses for its own action (Reckless Attack, Brutal Strike, Sacred Weapon, Steady Aim): the operation's selection cannot express it, so it never applies and the result is the one without it (feature execution, #231 M2)",
   "unreachable_activation": "an effect of an activated feature no operation offers (Holy Nimbus), so it is never in effect",
-  "unrecorded_invocation": "an Eldritch Invocation's clause (Investment of the Chain Master): no state records invocations (as gift_of_the_protectors), so no character holds it"
+  "check_dc_definition": "defines a check DC other creatures roll against (Druidic's hidden message); a DC, not a contributor to the holder's or anyone's check",
+  "familiar_damage_held": "an Eldritch Invocation's familiar clause (Investment of the Chain Master's Resistance, a Reaction when the familiar takes damage): invocations are recorded as choices, but every damage to a familiar already refuses before any die (familiars.no_zero_hp_path), so the Reaction is never needed"
  },
  "rows": {
   "danger_sense": {
@@ -295,14 +297,15 @@
      "ability": "wisdom"
     },
     {
-     "role": "applicable",
+     "role": "inapplicable",
      "kind": "death_save",
-     "expect": "refused_naming",
+     "expect": "silent",
      "subject": {
       "cls": "classes.paladin",
       "level": 6,
       "species": "human"
-     }
+     },
+     "note": "a dying Paladin is Incapacitated by an untimed Unconscious; \"The aura is inactive while you have the Incapacitated condition\" (classes.md:5623)"
     },
     {
      "role": "applicable",
@@ -612,8 +615,7 @@
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "refused_other",
-     "masked_by": "classes.rogue.sneak_attack",
+     "expect": "refused_naming",
      "attacker_subject": {
       "cls": "classes.rogue",
       "level": 20,
@@ -622,10 +624,26 @@
      "target": {
       "creature": "animals.wolf",
       "hp": 11
-     }
+     },
+     "note": "a Club: Sneak Attack cannot apply, so Stroke of Luck is named"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.rogue",
+      "level": 19,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     },
+     "note": "Stroke of Luck is gained at 20"
     }
    ],
-   "guard": "Every save, death save, check and attack of a Rogue 20 refuses before any die (saves.SAVE_CONTRIBUTORS, checks.CHECK_CONTRIBUTING_FEATURES, attacks.ATTACK_CONTRIBUTORS; Sneak Attack and Reliable Talent are named first where held). Initiative, which cannot fail, rolls. Its use count is not recorded (#231 M1 guarded refusal)."
+   "guard": "Every save, death save, check and attack of a Rogue 20 refuses before any die (saves.SAVE_CONTRIBUTORS, checks.CHECK_CONTRIBUTING_FEATURES, attacks.ATTACK_CONTRIBUTORS; Sneak Attack and Reliable Talent are named first where they apply). Initiative, which cannot fail, rolls. Its use count is not recorded (#231 M1 guarded refusal)."
   },
   "dark_ones_own_luck": {
    "source": "classes.md:9719",
@@ -1270,13 +1288,14 @@
     {
      "role": "applicable",
      "kind": "begin_turn",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.fighter",
       "level": 18,
       "sub": "classes.fighter.champion",
       "hp": 3
-     }
+     },
+     "shows": "classes.fighter.champion.survivor/heroic_rally"
     },
     {
      "role": "inapplicable",
@@ -1302,7 +1321,7 @@
      "note": "not Bloodied (7 of 7)"
     }
    ],
-   "guard": "A Bloodied Champion 18 with at least 1 Hit Point refuses its turn start before any die (adapter._refuse_turn_start_features, in the preflight and again at resolution). Corrected probe: the C21 cases set 20 Hit Points of a 7 maximum, so the subject was never Bloodied (#231 M1 guarded refusal)."
+   "guard": "Executed (C24 turn_start_hit_point_regain): a Bloodied Champion 18 with at least 1 Hit Point regains 5 + Constitution modifier as its turn begins; Champion 17 and an unbloodied 18 are silent."
   },
   "superior_defense": {
    "source": "classes.md:5173",
@@ -1672,10 +1691,68 @@
      "damage_type": "slashing",
      "amount": 5,
      "note": "a route that does not know its most refuses (accepted over-refusal)"
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "orc",
+      "hp": 2
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "answer": "relentless_endurance",
+     "shows": [
+      "\"result\": \"used\"",
+      "\"hit_points\": 1",
+      "\"uses_after\": 1"
+     ],
+     "note": "a wolf's bite on the acting Orc: asked after the dice, used: 1 Hit Point"
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "orc",
+      "hp": 2
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "answer": "drop_to_0",
+     "shows": [
+      "\"result\": \"declined\"",
+      "\"outcome\": \"unconscious_and_dying\""
+     ],
+     "note": "declined: the drop stands, nothing spent"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "hp": 2
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "answer": "relentless_endurance",
+     "note": "not an Orc: the same bite drops it"
     }
    ],
-   "finding": "Guarded where it could apply: damage to an Orc above 0 Hit Points refuses before any die when its most (less Temporary Hit Points) could drop the Orc to 0, or when the route does not know its most (a weapon attack, a creature effect without typed dice); damage that can never drop it to 0 rolls. A drop to 0 still refuses at the seam (damage.take_damage). Accepted M1 refusal, flagged for the Owner: until Relentless Endurance is typed and its once-per-Long-Rest use recorded, lethal damage to an Orc cannot run.",
-   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: defense.refuse_damage_contributors (execution needs a typed fact and a use counter)"
+   "finding": "Executed on C24 where the route asks the damaged character's own player (cases 4-5: a creature's attack on the acting Orc; used or declined). The bare damage seam (cases 0-3) carries no such offer, so damage that can drop the Orc, or whose most is unknown (case 3, an accepted over-refusal), still refuses before any die; routes that cannot offer it (another character's damage) keep that refusal.",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: orc.before_damage on routes without an offer",
+   "evidence": [
+    "tests/pipeline/rpg/test_relentless_endurance_c24.py",
+    "tests/pipeline/orchestrator/test_relentless_endurance_c24_turn.py"
+   ]
   },
   "natures_ward": {
    "source": "classes.md:4469",
@@ -1930,12 +2007,13 @@
      "target": {
       "creature": "animals.wolf",
       "hp": 2
-     }
+     },
+     "note": "typed (C24): the probe states no target_is_enemy, so a hit that can drop the wolf refuses MISSING_STATE naming the feature before any die"
     },
     {
      "role": "inapplicable",
      "kind": "weapon_attack",
-     "expect": "refused_naming",
+     "expect": "silent",
      "attacker_subject": {
       "cls": "classes.warlock",
       "level": 3,
@@ -1944,18 +2022,128 @@
      "target": {
       "creature": "animals.wolf",
       "hp": 30
-     }
+     },
+     "note": "a Club (most 6) cannot drop 30 Hit Points: no reduction"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.warlock",
+      "level": 2
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 2
+     },
+     "note": "no Fiend Patron: the same lethal hit plays"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 2
+     },
+     "target_is_enemy": true,
+     "shows": [
+      "temporary_hp",
+      "\"result\": \"gained\""
+     ],
+     "note": "an enemy reduced to 0: Charisma modifier + Warlock level, minimum 1"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 2
+     },
+     "target_is_enemy": false,
+     "shows": "\"result\": \"not_an_enemy\"",
+     "note": "not an enemy: recorded, nothing gained"
     }
    ],
-   "finding": "Guarded holder-wide: every weapon attack by a Fiend Warlock 3+ refuses before any die (attacks.ATTACK_CONTRIBUTORS), including one that cannot drop its target (inapplicable case 1, an accepted M1 over-refusal). The bystander clause (someone else drops an enemy within 10 feet of the Warlock) has no route here: only the Sojourner's weapon attacks drop a creature for the party.",
-   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: attacks.ATTACK_CONTRIBUTORS (execution: kill benefits)"
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: fiend.refuse_before (bystander clause: distance and enemy facts)",
+   "guard": "Typed (C24 kill_temporary_hit_points): the holder's own attack that can drop its target needs the GameMaster's target_is_enemy before any die, then grants Charisma modifier + Warlock level Temporary Hit Points (no stacking: the player chooses where held from another source). A hit that cannot drop rolls; a non-Fiend rolls. The bystander clause (another reducer within 10 feet) refuses naming the holder: no distance or enemy fact exists (fiend.refuse_before; test_fiend_c24.py).",
+   "evidence": [
+    "tests/pipeline/rpg/test_fiend_c24.py",
+    "tests/pipeline/orchestrator/test_fiend_turn.py"
+   ],
+   "finding": "Open legal case: Dark One's Blessing from someone else's reduction within 10 feet refuses (no distance or enemy fact for a bystander holder)."
   },
   "gift_of_the_protectors": {
    "source": "classes.md:9050",
    "quote": "the creature magically drops to 1 Hit Point instead",
    "path": "zero-HP (bystander)",
-   "not_probed": "An Eldritch Invocation (Pact of the Tome) is not recorded on the sheet the save and damage paths read, so no subject can hold it yet; a recorded invocation must be added to this comparison when it exists.",
-   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers"
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers",
+   "names": [
+    "gift_of_the_protectors"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "species": "human",
+      "pick": [
+       "classes.warlock.eldritch_invocation_options.gift_of_the_protectors"
+      ]
+     },
+     "damage_type": "cold",
+     "amount": 5,
+     "most": 100
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "species": "human",
+      "pick": [
+       "classes.warlock.eldritch_invocation_options.gift_of_the_protectors"
+      ]
+     },
+     "damage_type": "cold",
+     "amount": 5,
+     "most": 1,
+     "note": "at most 1 cannot drop it to 0"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "species": "human"
+     },
+     "damage_type": "cold",
+     "amount": 5,
+     "most": 100,
+     "note": "no invocation recorded"
+    }
+   ],
+   "guard": "Damage that can drop the holder to 0 refuses before any die naming the invocation (prose_holds; raw recorded picks are read, so an invalid sheet cannot fail it open).",
+   "finding": "Residual: other creatures whose names are on the page are not recorded, so only the holder itself is guarded."
   },
   "magic_items": {
    "source": "magic-items.md",
@@ -2452,13 +2640,14 @@
     {
      "role": "applicable",
      "kind": "creature_damage",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "creature": "monsters.hydra.hydra",
       "hp": 148
      },
      "damage_type": "slashing",
-     "amount": 30
+     "amount": 30,
+     "most": 30
     },
     {
      "role": "inapplicable",
@@ -2469,11 +2658,28 @@
       "hp": 148
      },
      "damage_type": "slashing",
-     "amount": 10
+     "amount": 10,
+     "most": 10,
+     "note": "at its maximum and at most 10: no 25 this turn is possible"
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "refused_naming",
+     "subject": {
+      "creature": "monsters.hydra.hydra",
+      "hp": 100,
+      "max_hp": 148
+     },
+     "damage_type": "slashing",
+     "amount": 10,
+     "most": 10,
+     "note": "below its maximum the turn's earlier damage is unrecorded, so 25 this turn cannot be ruled out (conservative hold)"
     }
    ],
-   "finding": "A Hydra taking 25+ damage loses no head (its head count, its Bite count and its death when all heads die are untracked): damage neither applies nor refuses Multiple Heads.",
-   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage"
+   "finding": "Guarded, not executed: no head count, Bite count or head regrowth is tracked. The hold is conservative where the turn's earlier damage is unrecorded (a Hydra below its maximum refuses any damage, case 2).",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage",
+   "guard": "Damage whose most can reach 25, any damage to a Hydra below its maximum, or damage with no known most refuses before any die naming Multiple Heads; a second damaging operation on it in one Turn needs a later turn (prose_holds)."
   },
   "death_burst": {
    "source": "monsters-A-Z.md:10982",
@@ -2491,7 +2697,7 @@
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "silent",
+     "expect": "refused_naming",
      "target": {
       "creature": "monsters.mephits.dust_mephit",
       "hp": 2
@@ -2500,15 +2706,37 @@
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "silent",
+     "expect": "refused_naming",
      "target": {
       "creature": "monsters.balor.balor",
       "hp": 2
      }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {
+      "creature": "monsters.mephits.dust_mephit",
+      "hp": 17
+     },
+     "note": "a Club's most (8) cannot kill it"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "target": {
+      "creature": "monsters.mephits.dust_mephit",
+      "hp": 2,
+      "treatment": "character"
+     },
+     "note": "under character treatment it falls Unconscious at 0 and does not die, yet is held (accepted conservative over-hold)"
     }
    ],
-   "finding": "A Mephit's Death Burst and the Balor's Death Throes are typed (clause_trigger + creature_save_effect) but killing the creature resolves no burst: the bystanders' saves and damage at its death are silently skipped.",
-   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature zero-HP triggers"
+   "finding": "Guarded, not executed: the burst's saves and damage on bystanders have no route. Over-hold: a holder under character zero-HP treatment, which falls Unconscious rather than dying, is still held (case 3).",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature zero-HP triggers",
+   "guard": "Damage that can kill a typed source_dies holder (most, doubled if Vulnerable, at least its Hit Points plus Temporary Hit Points, or no known most) refuses before any die; a second damaging operation in one Turn needs a later turn; a knockout resolves."
   },
   "absorption": {
    "source": "monsters-A-Z.md:6285",
@@ -2521,7 +2749,7 @@
     {
      "role": "applicable",
      "kind": "creature_damage",
-     "expect": "executed",
+     "expect": "refused_naming",
      "subject": {
       "creature": "monsters.flesh_golem.flesh_golem",
       "hp": 50,
@@ -2533,7 +2761,7 @@
     {
      "role": "applicable",
      "kind": "creature_damage",
-     "expect": "executed",
+     "expect": "refused_naming",
      "subject": {
       "creature": "monsters.iron_golem.iron_golem",
       "hp": 50,
@@ -2553,10 +2781,22 @@
      },
      "damage_type": "slashing",
      "amount": 6
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "executed",
+     "subject": {
+      "creature": "monsters.flesh_golem.flesh_golem",
+      "hp": 127
+     },
+     "damage_type": "lightning",
+     "amount": 6,
+     "shows": "absorbed",
+     "note": "at its maximum the regain adds nothing: the typed Immunity is the whole answer"
     }
    ],
-   "finding": "Partly executed: the selected C21 types each Absorption as an Immunity, so the golem takes no damage (outcome \"absorbed\"), but it does not regain the Hit Points the source gives it (a damaged Flesh Golem hit by 6 Lightning stays at 50, not 56).",
-   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage responses; trait typing"
+   "guard": "Below its maximum the absorbed type refuses before any die naming the trait (the Hit Point regain is untyped); at its maximum the typed Immunity is complete and executes (prose_holds, damage)."
   },
   "magic_resistance": {
    "source": "monsters-A-Z.md:924",
@@ -2592,18 +2832,30 @@
    ],
    "cases": [
     {
-     "role": "applicable",
+     "role": "inapplicable",
      "kind": "creature_save",
      "expect": "silent",
      "subject": {
       "creature": "monsters.rakshasa.rakshasa",
       "hp": 50
      },
-     "ability": "dexterity"
+     "ability": "dexterity",
+     "note": "a direct save (the seam, e.g. Topple's) states no magical source"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "breath_on_creature",
+     "expect": "refused_naming",
+     "target": {
+      "creature": "monsters.rakshasa.rakshasa",
+      "hp": 110
+     },
+     "note": "a dragon's breath is not a spell or a labelled magical effect, but magic-ness is not recorded, so it is held (over-hold)"
     }
    ],
-   "finding": "The Rakshasa's Greater Magic Resistance is prose in C21, so its saves neither apply nor refuse it (Magic Resistance, typed, refuses). Silent is right against a nonmagical effect; against a magical one it is an omission.",
-   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: creature trait typing"
+   "finding": "Over-hold: every forced save is held, including nonmagical ones such as a breath weapon (case 1), until effects record whether they are magical.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: creature trait typing",
+   "guard": "A save another creature's effect forces refuses before any die naming Greater Magic Resistance, because whether the effect is magical is not recorded."
   },
   "legendary_resistance": {
    "source": "monsters-A-Z.md:75",
@@ -2637,16 +2889,29 @@
     {
      "role": "applicable",
      "kind": "creature_save",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "creature": "monsters.hobgoblins.hobgoblin_captain",
       "hp": 50
      },
      "ability": "dexterity"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_save",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.hobgoblins.hobgoblin_captain",
+      "hp": 50,
+      "down": true
+     },
+     "ability": "constitution",
+     "note": "at 0 Hit Points and Unconscious: the aura is off"
     }
    ],
-   "finding": "A Hobgoblin Captain saves without Aura of Authority's Advantage (prose in C21), and its allies' saves never discover it: bystander discovery covers only character-held auras (bystanders.AURAS).",
-   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: creature saves / bystander discovery"
+   "finding": "Residual omission: the holder's own rolls refuse naming it. Another roller's attack roll or save, character or creature, beside an active roster or Turn captain asks auras_in_range (unnamed) and refuses when the captain is named. Outside an encounter, only the Turn's subjects are seen.",
+   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: creature saves / bystander discovery",
+   "guard": "The holder's own saves and attack rolls, and another creature's attack or save when an active captain is read for the Turn, refuse before any die."
   },
   "creature_evasion": {
    "source": "monsters-A-Z.md:543",
@@ -2662,11 +2927,12 @@
     {
      "role": "applicable",
      "kind": "breath_on_creature",
-     "expect": "silent",
+     "expect": "executed",
      "target": {
       "creature": "monsters.assassin.assassin",
       "hp": 97
-     }
+     },
+     "shows": "monsters.assassin.assassin/Evasion"
     },
     {
      "role": "inapplicable",
@@ -2678,8 +2944,7 @@
      }
     }
    ],
-   "finding": "An Assassin that succeeds on a Dexterity save against a half-damage effect (a Black Dragon Wyrmling's Acid Breath) takes half damage, though its Evasion is typed (creature_save_damage_override) to take none: the save effect's damage neither applies nor refuses it.",
-   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature_effects save damage"
+   "note": "Executed: typed creature_save_damage_override; a success takes no damage, a failure half; not while Incapacitated (creature_effects._evasion)."
   },
   "bloodied_frenzy": {
    "source": "monsters-A-Z.md:1489",
@@ -2725,17 +2990,51 @@
    "note": "Typed creature_roll_modifier turning on sunlight; executed or refused through the sunlight-exposure determination (adapter.sunlight_rollers) with its own tests."
   },
   "start_turn_bystander_auras": {
-   "source": "monsters-A-Z.md:77",
-   "quote": null,
-   "path": "turn start (bystander)",
+   "source": "monsters-A-Z.md:6748",
+   "quote": "any creature that starts its turn in a 5-foot Emanation originating from the ghast",
+   "path": "turn start (bystander, service roster discovery)",
    "names": [
-    "Stench",
-    "ghast"
+    "another combatant's trait",
+    "a covering combatant's trait"
    ],
    "cases": [
     {
      "role": "applicable",
-     "kind": "begin_turn",
+     "kind": "roster_begin_turn",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3
+     },
+     "others": [
+      {
+       "creature": "monsters.ghast.ghast",
+       "hp": 36
+      }
+     ],
+     "shows": "auras_in_range",
+     "note": "a lone begin_turn; the Ghast is only on the roster and its range is unstated: the GameMaster is asked (missing_state), naming no combatant"
+    },
+    {
+     "role": "applicable",
+     "kind": "roster_begin_turn",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3
+     },
+     "others": [
+      {
+       "creature": "monsters.ghast.ghast",
+       "hp": 36
+      }
+     ],
+     "in_range": [0],
+     "note": "stated within the Stench's 5-foot Emanation: not executable, naming no combatant"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "roster_begin_turn",
      "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
@@ -2746,11 +3045,47 @@
        "creature": "monsters.ghast.ghast",
        "hp": 36
       }
-     ]
+     ],
+     "in_range": [],
+     "note": "stated out of range (an empty list)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "roster_begin_turn",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3
+     },
+     "others": [
+      {
+       "creature": "monsters.gibbering_mouther.gibbering_mouther",
+       "hp": 67,
+       "down": true
+      }
+     ],
+     "note": "the mouther is at 0 and Incapacitated: Gibbering is off, so nothing is asked"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "roster_begin_turn",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3
+     },
+     "others": [
+      {
+       "creature": "animals.wolf",
+       "hp": 11
+      }
+     ],
+     "note": "an ordinary roster: nothing is asked"
     }
    ],
-   "finding": "A character starting its turn beside a Ghast (Stench), Hezrou, Pit Fiend (Fear Aura), Gibbering Mouther, Sea Hag or Aboleth (Mucus Cloud) is never asked for the start-of-turn save: begin_turn has no discovery of another creature's start-turn aura, though these entries are typed.",
-   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: begin_turn bystander discovery; #211 spatial facts"
+   "finding": "Holders are found on the encounter roster as well as among the Turn's subjects; the GameMaster's auras_in_range is the range evidence. Outside an encounter only the Turn's subjects are seen. Sea Hag Vile Appearance is held for any subject. The Aboleth's Mucus Cloud is an end-of-turn trigger.",
+   "owner": "#231 M1 WS-D (service-owned discovery); outside-encounter discovery: #211 spatial facts",
+   "guard": "A begin_turn with an active roster or Turn holder (Ghast, Hezrou, Gibbering Mouther, Pit Fiend, Sea Hag) of another subject asks auras_in_range before any die when unstated, refuses when the holder is named, and runs when stated out of range; the refusal names no combatant."
   },
   "creature_start_turn_triggers": {
    "source": "monsters-A-Z.md:1163",
@@ -2764,16 +3099,28 @@
     {
      "role": "applicable",
      "kind": "begin_turn",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "creature": "monsters.clay_golem.clay_golem",
       "hp": 20,
       "max_hp": 123
      }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.clay_golem.clay_golem",
+      "hp": 123
+     },
+     "note": "not Bloodied"
     }
    ],
-   "finding": "A Bloodied Clay or Flesh Golem starts its turn with no Berserk d6, and a grappling or grappled Barbed Devil deals no Barbed Hide damage: begin_turn reads neither (prose in C21).",
-   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: begin_turn"
+   "guard": "A Bloodied Clay or Flesh Golem's turn start (Berserk) and a Barbed Devil grappling or grappled (Barbed Hide) refuse before any die; the grapple case is in test_prose_holds.py (the probe cannot set a grapple).",
+   "evidence": [
+    "tests/pipeline/rpg/test_prose_holds.py"
+   ]
   },
   "damage_side_effects": {
    "source": "monsters-A-Z.md:15129",
@@ -2795,10 +3142,49 @@
      },
      "damage_type": "slashing",
      "amount": 10
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "refused_naming",
+     "subject": {
+      "creature": "monsters.water_elemental.water_elemental",
+      "hp": 114
+     },
+     "damage_type": "cold",
+     "amount": 5,
+     "most": 5
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "refused_naming",
+     "subject": {
+      "creature": "monsters.flesh_golem.flesh_golem",
+      "hp": 127
+     },
+     "damage_type": "fire",
+     "amount": 5,
+     "most": 5
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.water_elemental.water_elemental",
+      "hp": 114
+     },
+     "damage_type": "slashing",
+     "amount": 5,
+     "most": 5
     }
    ],
-   "finding": "Damage-triggered consequences in prose (Shield Guardian's Bound transfer to the amulet's wearer, Water Elemental's Freeze, Flesh Golem's Aversion to Fire, the oozes' Corrosive Form on the attacker, the Nightmare's Confer Fire Resistance on a rider) are not applied or refused by creature damage. Only the Shield Guardian is probed; the others share the shape (limit).",
-   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage"
+   "finding": "Shield Guardian's Bound (no amulet-wearer state) and the Nightmare's Confer Fire Resistance (no rider state at damage time) are neither applied nor refused (case 0). Freeze and Aversion to Fire refuse before any die; Corrosive Form refuses contact attacks (test_prose_holds.py).",
+   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage",
+   "evidence": [
+    "tests/pipeline/rpg/test_prose_holds.py"
+   ]
   },
   "engulf_save": {
    "source": "monsters-A-Z.md:6665",
@@ -3293,18 +3679,19 @@
     {
      "role": "applicable",
      "kind": "initiative",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.fighter",
       "level": 3,
       "sub": "classes.fighter.champion",
       "species": "human"
-     }
+     },
+     "shows": "classes.fighter.champion.remarkable_athlete/remarkable_athlete"
     },
     {
      "role": "applicable",
      "kind": "check",
-     "expect": "refused_naming",
+     "expect": "refused_other",
      "subject": {
       "cls": "classes.fighter",
       "level": 3,
@@ -3312,7 +3699,9 @@
       "species": "human"
      },
      "ability": "strength",
-     "skill": "athletics"
+     "skill": "athletics",
+     "masked_by": "classes.fighter.tactical_mind",
+     "note": "the Athletics Advantage is typed but Tactical Mind (M2) refuses every Fighter 2+ check first"
     },
     {
      "role": "inapplicable",
@@ -3340,7 +3729,7 @@
      "note": "not Athletics: Tactical Mind, not Remarkable Athlete, refuses it"
     }
    ],
-   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open). A check other than Athletics is beyond it."
+   "guard": "Executed (C24 advantage): Advantage on Initiative; Athletics is masked by Tactical Mind's hold (test_champion_c24.py proves it beneath that hold). The critical-hit move stays prose and is masked by Improved Critical."
   },
   "slow_fall": {
    "source": "classes.md:5117",
@@ -3358,7 +3747,8 @@
       "cls": "classes.monk",
       "level": 4,
       "species": "human"
-     }
+     },
+     "note": "no coordination reader and no decision source: refused by name"
     },
     {
      "role": "inapplicable",
@@ -3369,9 +3759,58 @@
       "level": 3,
       "species": "human"
      }
+    },
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 4,
+      "species": "human"
+     },
+     "encounter": false,
+     "answer": "slow_fall",
+     "shows": [
+      "\"result\": \"used\"",
+      "\"taken\": 0"
+     ],
+     "note": "outside an encounter, used: 7 less 20 is no damage"
+    },
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 4,
+      "species": "human"
+     },
+     "encounter": true,
+     "answer": "slow_fall",
+     "note": "in a tracked encounter the fall cannot read or spend the Reaction"
+    },
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 4,
+      "species": "human"
+     },
+     "encounter": false,
+     "answer": "full_damage",
+     "shows": [
+      "\"result\": \"declined\"",
+      "\"taken\": 7"
+     ],
+     "note": "declined: the full 7"
     }
    ],
-   "guard": "A fall onto a Monk 4+ refuses before any effect (falls.refuse_fall_contributors). The fall's die is the mapper's, rolled with the move; the Turn fails with nothing written (#231 M1 guarded refusal)."
+   "guard": "Executed outside an encounter (C24 fall_damage_reduction + Reaction): asked, and if used reduces the fall's damage by 5 x Monk level before Resistance. Refuses by name in a tracked encounter or with no reader or decision source.",
+   "finding": "Open legal case: Slow Fall in a tracked encounter refuses (the fall path cannot read the mover's Reaction or record it spent; fall.md).",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: service._with_fall Reaction read and spend"
   },
   "ring_of_feather_falling": {
    "source": "magic-items.md:3568",
@@ -3384,7 +3823,7 @@
     {
      "role": "applicable",
      "kind": "fall",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -3392,7 +3831,8 @@
       "attuned": [
        "magic_items.ring_of_feather_falling"
       ]
-     }
+     },
+     "shows": "magic_items.ring_of_feather_falling/ring_of_feather_falling"
     },
     {
      "role": "inapplicable",
@@ -3419,7 +3859,7 @@
      "note": "worn but not attuned"
     }
    ],
-   "guard": "A fall onto a wearer attuned to it refuses before any effect (falls.FALL_ITEMS, falls.active_items); unattuned it gives nothing and the fall rolls. magic-items.md is not scanned, so this row is blanket like magic_items (#231 M1 guarded refusal)."
+   "guard": "Executed (C24 slowed_descent): a fall of up to 60 feet onto an attuned wearer takes no damage and no Prone; a deeper fall refuses (it lands in a later round); unattuned or not worn it rolls."
   },
   "radiant_strikes": {
    "source": "classes.md:5639",
@@ -3517,7 +3957,9 @@
      "target": {
       "creature": "animals.wolf",
       "hp": 11
-     }
+     },
+     "weapon": "equipment.weapons.dagger",
+     "ability": "dexterity"
     },
     {
      "role": "inapplicable",
@@ -3531,10 +3973,28 @@
      "target": {
       "creature": "animals.wolf",
       "hp": 11
-     }
+     },
+     "weapon": "equipment.weapons.dagger",
+     "ability": "dexterity",
+     "note": "the same dagger attack: only the class differs"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.rogue",
+      "level": 1,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     },
+     "note": "a Club is neither a Finesse nor a Ranged weapon (classes.md:6966)"
     }
    ],
-   "guard": "Every Rogue weapon attack refuses before any die (attacks.ATTACK_CONTRIBUTORS): the Sneak Attack priority finding's precise refusal, which also names it before Stroke of Luck (#231 M1 guarded refusal)."
+   "guard": "A Rogue's attack with a Finesse or a Ranged weapon refuses before any die (attacks.ATTACK_CONTRIBUTORS); any other weapon rolls (classes.md:6966). Its execution is #231 M2 (#231 M1 guarded refusal)."
   },
   "reliable_talent": {
    "source": "classes.md:7020",
@@ -3783,10 +4243,49 @@
      "target": {
       "creature": "animals.wolf",
       "hp": 11
-     }
+     },
+     "note": "no ancestry recorded"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath",
+      "choose": [
+       "giant_ancestry",
+       "fire_giant"
+      ]
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     },
+     "note": "Fire's Burn adds 1d10 Fire to a hit (character-origins.md:265)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath",
+      "choose": [
+       "giant_ancestry",
+       "cloud_giant"
+      ]
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     },
+     "note": "Cloud's Jaunt changes no attack (character-origins.md:263)"
     }
    ],
-   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open). Every Goliath attack refuses, whatever the ancestry."
+   "guard": "Refused before any die naming the contributor when the recorded ancestry is Fire, Frost or Hill (which change the Goliath's hit) or none is recorded; Cloud, Stone and Storm change no attack it makes, and it rolls (#231 M1 guarded refusal, row open)."
   },
   "large_form": {
    "source": "character-origins.md:275",
@@ -3880,7 +4379,7 @@
    ],
    "cases": [
     {
-     "role": "applicable",
+     "role": "inapplicable",
      "kind": "begin_turn",
      "expect": "silent",
      "subject": {
@@ -3888,11 +4387,73 @@
       "level": 10,
       "sub": "classes.fighter.champion",
       "species": "human"
-     }
+     },
+     "note": "outside a tracked encounter: not \"during combat\""
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "in_combat": true,
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 10,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     },
+     "answer": "heroic_warrior",
+     "shows": "\"result\": \"gained\""
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "in_combat": true,
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 9,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     },
+     "note": "gained at Fighter 10"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "in_combat": true,
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 10,
+      "sub": "classes.fighter.champion",
+      "species": "human",
+      "heroic_inspiration": true
+     },
+     "note": "already holds Heroic Inspiration: \"whenever you start your turn without it\""
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "executed",
+     "in_combat": true,
+     "answer": "decline",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 10,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     },
+     "shows": "\"result\": \"declined\"",
+     "note": "optional: the player may decline (classes.md:4807 \"can\")"
     }
    ],
-   "finding": "A Champion 10's turn begins without the Heroic Inspiration it may give itself: gaining it is not executed. Spending a held Heroic Inspiration on a reroll executes (heroic_inspiration), so the omission is the gain alone.",
-   "owner": "#231 M1 (priority family), family: Roll alterations, bystanders and turn triggers; seam: begin_turn (with heroic_inspiration)"
+   "guard": "Executed (C24 heroic_inspiration_turn_gain): in a tracked encounter a Champion 10+ without Heroic Inspiration is asked as its turn begins and gains it or declines; outside combat, below 10 or already inspired it is not asked. A hidden begin_turn never asks: it follows heroic_warrior_hidden_turn, set when the feature is gained (absent: gained; decline: not), recorded as the standing preference and named nowhere in the player's output.",
+   "evidence": [
+    "tests/pipeline/rpg/test_champion_c24.py",
+    "tests/pipeline/orchestrator/test_champion_turn.py",
+    "tests/pipeline/rpg/test_hidden_acquisition_preferences.py",
+    "tests/pipeline/orchestrator/test_hidden_heroic_warrior_turn.py"
+   ]
   },
   "retaliation": {
    "source": "classes.md:365",
@@ -3975,7 +4536,7 @@
     "tests/pipeline/rpg/test_retaliation.py",
     "tests/pipeline/orchestrator/test_retaliation_turn.py"
    ],
-   "guard": "On a route that does not offer Retaliation (damage.preflight without the offer, the cases here, on the selected C23), a creature damage roll against the holder, shown or hidden, from within 5 feet or at an unstated distance, refuses before any die while its Reaction is unspent and no condition keeps it from taking Reactions; a hidden Turn's refusal carries its kind only (#231 AC6). Retaliation states no sight requirement, so a hidden roll does not rule it out. A creature the selection states is not within 5 feet cannot trigger it. A fall is no creature's roll and keeps its own guards. Where the binding types it (C23's damage_triggered_attack, action_economy and action_allowance; #231 Owner choice A), the creature's attack or save effect must state the distance and be followed by the GameMaster's offer (retaliation.check_turn, before any die), and the player chooses after qualifying damage (temporary Hit Points absorbing it count) to strike back or let it go. The offers name every melee weapon in hand and the Unarmed Strike's typed Damage option, with one judgment, visibility and scene, and no preselected mastery; the evidence files execute that on the selected, recorded C23, and a binding that does not type it (C22) refuses the offer before any die. The Unarmed Strike's Grapple and Shove, a creature's Opportunity Attack on the moving holder and a committed move's own effect stay held (#231 M1 guarded refusal, row open)."
+   "guard": "On a route that does not offer Retaliation (damage.preflight without the offer, the cases here), a creature damage roll against the holder, shown or hidden, from within 5 feet or at an unstated distance, refuses before any die while its Reaction is unspent and no condition keeps it from taking Reactions; a hidden Turn's refusal carries its kind only (#231 AC6). Retaliation states no sight requirement, so a hidden roll does not rule it out. A creature the selection states is not within 5 feet cannot trigger it. A fall is no creature's roll and keeps its own guards. Where the binding types it (C23's damage_triggered_attack, action_economy and action_allowance; #231 Owner choice A), the creature's attack or save effect must state the distance and be followed by the GameMaster's offer (retaliation.check_turn, before any die), and the player chooses after qualifying damage (temporary Hit Points absorbing it count) to strike back or let it go. The offers name every melee weapon in hand and the Unarmed Strike's typed Damage option, with one judgment, visibility and scene, and no preselected mastery; the evidence files execute that on the selected, recorded C23, and a binding that does not type it (C22) refuses the offer before any die. The Unarmed Strike's Grapple and Shove, a creature's Opportunity Attack on the moving holder and a committed move's own effect stay held (#231 M1 guarded refusal, row open)."
   },
   "storms_thunder": {
    "source": "character-origins.md:273",
@@ -4020,6 +4581,132 @@
     }
    ],
    "guard": "A creature's damage roll against the holder refuses before any die (damage.preflight); a fall is no creature's roll and keeps its own guards (#231 M1 guarded refusal, row open). A Goliath recording Storm Giant; unrecorded, every damage already refuses (stones_endurance)."
+  },
+  "thaumaturge": {
+   "source": "classes.md:2176",
+   "quote": "a bonus to your Intelligence (Arcana or Religion) checks",
+   "path": "check",
+   "names": [
+    "thaumaturge"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.cleric",
+      "level": 1
+     },
+     "ability": "intelligence",
+     "skill": "religion"
+    },
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.cleric",
+      "level": 1
+     },
+     "ability": "intelligence",
+     "skill": "arcana"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.cleric",
+      "level": 1
+     },
+     "ability": "intelligence",
+     "skill": "history",
+     "note": "an Intelligence skill the Order bonus does not name"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 1
+     },
+     "ability": "intelligence",
+     "skill": "religion",
+     "note": "no Divine or Primal Order"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_order_check_bonus.py",
+    "tests/pipeline/rpg/test_champion_c24.py"
+   ],
+   "guard": "An Intelligence check with a skill the Order bonus names refuses before any die naming it: typed (C24), the role (its extra cantrip, or the alternative's training) must be recorded, and the probe records neither; untyped (C23), it is not executable. Another skill, or a character without the Order, rolls.",
+   "finding": "Not yet witnessed executing here: no probe records the role's extra cantrip (spell_access), so the applicable cases refuse MISSING_STATE; the bonus itself is witnessed in test_champion_c24.py and test_champion_turn.py.",
+   "owner": "#231 M1 (priority finding), family: Missing or premature check contributors; seam: checks._order_bonus (setup records the role)"
+  },
+  "magician": {
+   "source": "classes.md:3450",
+   "quote": "a bonus to your Intelligence (Arcana or Nature) checks",
+   "path": "check",
+   "names": [
+    "magician"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.druid",
+      "level": 1
+     },
+     "ability": "intelligence",
+     "skill": "nature"
+    },
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.druid",
+      "level": 1
+     },
+     "ability": "intelligence",
+     "skill": "arcana"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.druid",
+      "level": 1
+     },
+     "ability": "intelligence",
+     "skill": "history",
+     "note": "an Intelligence skill the Order bonus does not name"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 1
+     },
+     "ability": "intelligence",
+     "skill": "nature",
+     "note": "no Divine or Primal Order"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_order_check_bonus.py",
+    "tests/pipeline/rpg/test_champion_c24.py"
+   ],
+   "guard": "An Intelligence check with a skill the Order bonus names refuses before any die naming it: typed (C24), the role (its extra cantrip, or the alternative's training) must be recorded, and the probe records neither; untyped (C23), it is not executable. Another skill, or a character without the Order, rolls.",
+   "finding": "Not yet witnessed executing here: no probe records the role's extra cantrip (spell_access), so the applicable cases refuse MISSING_STATE; the bonus itself is witnessed in test_champion_c24.py and test_champion_turn.py.",
+   "owner": "#231 M1 (priority finding), family: Missing or premature check contributors; seam: checks._order_bonus (setup records the role)"
   }
  },
  "hits": {
@@ -4122,7 +4809,7 @@
   "feats.md:173": "night_spirit",
   "monsters-A-Z.md:73": "-after_death_narrative",
   "monsters-A-Z.md:75": "legendary_resistance",
-  "monsters-A-Z.md:77": "start_turn_bystander_auras",
+  "monsters-A-Z.md:77": "-end_turn",
   "monsters-A-Z.md:543": "creature_evasion",
   "monsters-A-Z.md:838": "-end_turn",
   "monsters-A-Z.md:918": "death_burst",
@@ -4325,6 +5012,12 @@
   "character-origins.md:277": "powerful_build",
   "classes.md:365": "retaliation",
   "character-origins.md:273": "storms_thunder",
-  "classes.md:9068": "-unrecorded_invocation"
+  "classes.md:9068": "-familiar_damage_held",
+  "classes.md:858": "jack_of_all_trades",
+  "classes.md:2176": "thaumaturge",
+  "classes.md:3444": "-check_dc_definition",
+  "classes.md:3450": "magician",
+  "classes.md:7064": "-other_family",
+  "classes.md:7090": "-spellcasting"
  }
 }

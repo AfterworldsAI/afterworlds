@@ -14,6 +14,8 @@ type Preferences = {
   strength: string[];
   regain: boolean;
   heroic: boolean;
+  endure: boolean;
+  declineWarrior: boolean;
   baseAc: BaseAc | null;
 };
 
@@ -183,6 +185,8 @@ export default function RpgSetupPanel({
           strength: [],
           regain: false,
           heroic: false,
+          endure: false,
+          declineWarrior: false,
           baseAc: null,
         };
   const baseAcOptions = view.candidate?.base_armor_class_options ?? [];
@@ -370,6 +374,66 @@ export default function RpgSetupPanel({
                   </label>
                 </fieldset>
               )}
+              {view.candidate.relentless_endurance_preference_offered && (
+                <fieldset className="rpg-relentless-endurance">
+                  <legend>
+                    Relentless Endurance: when a hidden roll drops you to 0 Hit
+                    Points
+                  </legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-relentless-endurance"
+                      checked={!prefs.endure}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, endure: false })}
+                    />
+                    Save it for later
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-relentless-endurance"
+                      checked={prefs.endure}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, endure: true })}
+                    />
+                    Use it: drop to 1 Hit Point instead
+                  </label>
+                </fieldset>
+              )}
+              {view.candidate.heroic_warrior_preference_offered && (
+                <fieldset className="rpg-heroic-warrior">
+                  <legend>
+                    Heroic Warrior: when a hidden turn begins without Heroic
+                    Inspiration
+                  </legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-heroic-warrior"
+                      checked={!prefs.declineWarrior}
+                      disabled={locked}
+                      onChange={() =>
+                        setPicked({ ...prefs, declineWarrior: false })
+                      }
+                    />
+                    Gain Heroic Inspiration
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-heroic-warrior"
+                      checked={prefs.declineWarrior}
+                      disabled={locked}
+                      onChange={() =>
+                        setPicked({ ...prefs, declineWarrior: true })
+                      }
+                    />
+                    Start the turn without it
+                  </label>
+                </fieldset>
+              )}
               {baseAcOptions.length > 0 && (
                 <fieldset className="rpg-setup-base-ac">
                   <legend>
@@ -413,6 +477,12 @@ export default function RpgSetupPanel({
                             heroic_inspiration_hidden_reroll:
                               "reroll_natural_1",
                           }
+                        : {}),
+                      ...(prefs.endure
+                        ? { relentless_endurance_hidden_drop: "use" as const }
+                        : {}),
+                      ...(prefs.declineWarrior
+                        ? { heroic_warrior_hidden_turn: "decline" as const }
                         : {}),
                       ...(prefs.baseAc !== null
                         ? { base_armor_class: prefs.baseAc }

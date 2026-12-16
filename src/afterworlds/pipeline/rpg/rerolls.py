@@ -55,6 +55,7 @@ from afterworlds.pipeline.rpg.dice import (
 )
 
 if TYPE_CHECKING:  # imported by the dice path: keep it free of service imports
+    from afterworlds.models.dnd5e_state import Dnd5eCharacterState
     from afterworlds.services.dnd5e_state.authority import AuthorityIndex
     from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnSubject
 
@@ -80,6 +81,8 @@ __all__ = [
     "compose",
     "decision",
     "hidden_preference_offered",
+    "warrior_gained",
+    "warrior_preference_offered",
     "holder_of",
     "holders",
     "luck_executable",
@@ -338,6 +341,46 @@ def hidden_preference_offered(index: AuthorityIndex, species: str | None) -> boo
         for ef in (component.facts if component else ())
     )
     return gains and _source(index, _D20_TESTS_RECORD, HEROIC, HEROIC) is not None
+
+
+_WARRIOR = ("classes.fighter.champion.heroic_warrior", "heroic_warrior")
+
+
+def warrior_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether the same preference is offered for Heroic Warrior (Champion,
+    Fighter 10): gained with its turn-start gain typed
+    (:func:`warrior_gained`) and Heroic Inspiration's reroll typed (#231)."""
+    return warrior_gained(index, state) and (
+        _source(index, _D20_TESTS_RECORD, HEROIC, HEROIC) is not None
+    )
+
+
+def warrior_gained(index: AuthorityIndex, state: Dnd5eCharacterState) -> bool:
+    """Whether *state* has gained Heroic Warrior at the class level its own
+    progression types, with its turn-start gain typed: the condition for its
+    standing hidden-turn preference (#231)."""
+    record, key = _WARRIOR
+    gained = any(
+        c.subclass_record_key is not None
+        and record.startswith(c.subclass_record_key + ".")
+        # The subclass must be its class's under the effective authority, so
+        # a foreign class recording the Champion claims nothing (#231 AC2).
+        and index.is_member(c.class_record_key, c.subclass_record_key)
+        and any(
+            e.entitlement_key == record and e.level <= c.level
+            for e in index.progression(record)
+        )
+        for c in state.classes or ()
+    )
+    if not gained:
+        return False
+    component = index.component(record, key)
+    return any(
+        _family(ef.fact) == "heroic_inspiration_turn_gain"
+        for ef in (component.facts if component else ())
+    )
 
 
 def holder_of(character: TurnCharacter) -> Holder | None:

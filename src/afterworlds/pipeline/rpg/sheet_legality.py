@@ -32,6 +32,7 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     ClassHitPointsFact,
     ClassHitPointsWhen,
+    CreatureTypeFact,
     DieSize,
     HitPointDieFact,
     HitPointIncreasePer,
@@ -40,7 +41,12 @@ from afterworlds.ingestion.mechanical.representation import (
     MulticlassHitPointsFact,
     ProgressionEntryFact,
 )
-from afterworlds.models.dnd5e_state import AbilityAdjustment, Dnd5eCharacterState
+from afterworlds.models.dnd5e_state import (
+    AbilityAdjustment,
+    Dnd5eCharacterState,
+    HitPointDicePool,
+)
+from afterworlds.models.dnd5e_vocabulary import CreatureType
 from afterworlds.pipeline.rpg import grants
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -49,6 +55,10 @@ from afterworlds.services.dnd5e_state.errors import FailureCode, StateFailure
 __all__ = [
     "HitPointIncrease",
     "HitPointRules",
+    "derived_failures",
+    "derived_repaired",
+    "derived_revision_failures",
+    "hit_point_dice_hold",
     "hit_point_failures",
     "hit_point_rules",
     "revision_failures",
@@ -535,9 +545,9 @@ def _stated(
                 )
                 return None
             # A subclass feature is held from the character level at which
-            # its class reaches the feature's level, and not before.
-            # shortcut: whether the sheet may hold this subclass is not judged
-            # here; revisit when subclass gain level is validated (AC2).
+            # its class reaches the feature's level, and not before. Whether
+            # the sheet may hold the subclass at all is judged apart
+            # (``advancement.eligibility_failures``).
             levels = [n for n, k in enumerate(history, 1) if k == c.class_record_key]
             if len(levels) < increase.gained_at_class_level:
                 continue
@@ -588,6 +598,194 @@ def stated_maximum(
         except StopIteration as done:
             stated = done.value
             return (None if stated is None else stated[0]), tuple(failures)
+
+
+def _stated_dice(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> dict[DieSize, int] | None:
+    """The Hit Point Dice *state*'s classes give, by die: one per class level,
+    of the class's stated die (``character-creation.md``:627 and :775);
+    multiclass dice add together, a die type pooled or not (:901). ``None``
+    when not judged: no Hit Point rule bound (C12 and earlier), no class
+    recorded, or a class whose die is unstated (:func:`hit_point_failures`
+    names that). The count rule is prose; the die is the typed fact."""
+    rules = hit_point_rules(index)
+    if rules is None or not state.classes:
+        return None
+    stated: dict[DieSize, int] = {}
+    for c in state.classes:
+        die = rules.dice.get(c.class_record_key)
+        if die is None:
+            return None
+        stated[die] = stated.get(die, 0) + c.level
+    return stated
+
+
+def _species_type(index: AuthorityIndex, state: Dnd5eCharacterState) -> str | None:
+    """The one creature type *state*'s species states, or ``None`` when it
+    states none or a choice (not judged)."""
+    if state.species is None:
+        return None
+    record = index.record(state.species.record_key)
+    typed = [
+        f.fact
+        for c in (record.components if record is not None else ())
+        for f in c.facts
+        if isinstance(f.fact, CreatureTypeFact)
+    ]
+    if len(typed) != 1 or typed[0].type is None or typed[0].type_choice:
+        return None
+    return typed[0].type.value
+
+
+def _pools(pools: Iterable[HitPointDicePool]) -> str:
+    return ", ".join(f"{p.total} {p.die.value}" for p in pools) or "none"
+
+
+def derived_failures(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[StateFailure, ...]:
+    """CRD Issue 15d AC2: the fields *state*'s build determines with no
+    choice, other than the Hit Point maximum: its Hit Point Dice (each die's
+    total, however pooled) and its creature type (the species'). An
+    unrecorded family is readiness's; an unjudged one is skipped."""
+    out: list[StateFailure] = []
+    stated = _stated_dice(index, state)
+    if stated is not None and state.hit_point_dice is not None:
+        recorded: dict[DieSize, int] = {}
+        for pool in state.hit_point_dice:
+            recorded[pool.die] = recorded.get(pool.die, 0) + pool.total
+        for die in sorted(stated.keys() | recorded.keys(), key=lambda d: d.value):
+            if recorded.get(die, 0) != stated.get(die, 0):
+                out.append(
+                    _fail(
+                        FailureCode.INCONSISTENT,
+                        f"hit_point_dice[{die.value}]",
+                        f"{recorded.get(die, 0)} {die.value} recorded; the class "
+                        f"levels give {stated.get(die, 0)}, one per level",
+                    )
+                )
+    species = _species_type(index, state)
+    if (
+        species is not None
+        and state.creature_type is not None
+        and state.creature_type.value != species
+    ):
+        assert state.species is not None
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "creature_type",
+                f"{state.creature_type.value} is not the {species} "
+                f"{state.species.record_key} states",
+            )
+        )
+    return tuple(out)
+
+
+def _dice(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> dict[DieSize, tuple[int, int, int]] | None:
+    """Per die: (recorded total, stated total, recorded spent)."""
+    stated = _stated_dice(index, state)
+    if stated is None or state.hit_point_dice is None:
+        return None
+    out = {die: (0, n, 0) for die, n in stated.items()}
+    for p in state.hit_point_dice:
+        total, of, spent = out.get(p.die, (0, 0, 0))
+        out[p.die] = (total + p.total, of, spent + p.expended)
+    return out
+
+
+def derived_revision_failures(
+    index: AuthorityIndex, stored: Dnd5eCharacterState, proposed: Dnd5eCharacterState
+) -> tuple[StateFailure, ...]:
+    """What replacing *stored* with *proposed* newly makes wrong. A sheet
+    stored before this check is never refused for what it already was, so it
+    still gains a level; but a die already recorded wrong may not get worse:
+    its count may not move further from what the class levels give, and none
+    of it may be spent, until the repair puts it right."""
+    before = {f.path for f in derived_failures(index, stored)}
+    out = [f for f in derived_failures(index, proposed) if f.path not in before]
+    old, new = _dice(index, stored), _dice(index, proposed)
+    for die, (total, of, spent) in (new or {}).items():
+        path = f"hit_point_dice[{die.value}]"
+        if old is None or path not in before or total == of:
+            continue
+        was_total, was_of, was_spent = old.get(die, (0, 0, 0))
+        if abs(total - of) > abs(was_total - was_of):
+            out.append(
+                _fail(
+                    FailureCode.INCONSISTENT,
+                    path,
+                    f"{total} {die.value} recorded where the class levels give "
+                    f"{of}: further from them than the {was_total} of {was_of} "
+                    "stored; repair the sheet first",
+                )
+            )
+        elif spent > was_spent:
+            out.append(
+                _fail(
+                    FailureCode.INCONSISTENT,
+                    path,
+                    f"no {die.value} may be spent while the recorded pool is not "
+                    "the one the class levels give; repair the sheet first",
+                )
+            )
+    return tuple(out)
+
+
+def hit_point_dice_hold(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> str | None:
+    """Why no Hit Point Die may be spent from *state* now, or ``None``: a
+    recorded pool that is not the one its class levels give, so a die spent
+    from it could be one the character does not have."""
+    wrong = [
+        f.detail
+        for f in derived_failures(index, state)
+        if f.path.startswith("hit_point_dice[")
+    ]
+    if not wrong:
+        return None
+    return (
+        "this character's recorded Hit Point Dice are not the ones its class "
+        f"levels give ({'; '.join(wrong)}); repair the sheet before spending any"
+    )
+
+
+def derived_repaired(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[Dnd5eCharacterState, tuple[str, ...]]:
+    """*state* with :func:`derived_failures` put right, and what changed.
+    Hit Point Dice are rebuilt one pool per die; each keeps the dice already
+    spent of that die, at most its new total (a die with none recorded starts
+    unspent, as a level gain's new pool does)."""
+    changes: list[str] = []
+    failing = {f.path for f in derived_failures(index, state)}
+    stated = _stated_dice(index, state)
+    if stated is not None and any(p.startswith("hit_point_dice[") for p in failing):
+        spent: dict[DieSize, int] = {}
+        for pool in state.hit_point_dice or ():
+            spent[pool.die] = spent.get(pool.die, 0) + pool.expended
+        pools = tuple(
+            HitPointDicePool(die=die, total=n, expended=min(spent.get(die, 0), n))
+            for die, n in stated.items()
+        )
+        changes.append(
+            f"Hit Point Dice {_pools(state.hit_point_dice or ())} corrected to "
+            f"{_pools(pools)}, one per class level"
+        )
+        state = state.model_copy(update={"hit_point_dice": pools})
+    species = _species_type(index, state)
+    if "creature_type" in failing and species is not None:
+        assert state.creature_type is not None
+        changes.append(
+            f"creature type {state.creature_type.value} corrected to {species}, "
+            "as the species states"
+        )
+        state = state.model_copy(update={"creature_type": CreatureType(species)})
+    return state, tuple(changes)
 
 
 def _asked(rules: HitPointRules, history: tuple[str, ...]) -> list[str]:

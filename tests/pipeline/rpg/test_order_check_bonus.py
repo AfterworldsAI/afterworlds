@@ -7,11 +7,17 @@ without it. Until it is typed and executed, a check it can apply to is
 refused before any die unless validated grants prove the alternative role
 (Protector, Warden) under the order's accepted authority; every check it
 cannot apply to rolls as before.
+
+C24 types the bonus (executed: ``test_champion_c24``). The untyped refusals
+here are the historical C23 behaviour, read with both bonus roles as
+superseded C23 recorded them (``_c23``); the alternative-role cases hold on
+either release.
 """
 
 from __future__ import annotations
 
 import json
+from functools import cache
 
 import pytest
 
@@ -54,6 +60,7 @@ from tests.pipeline.rpg.test_bounded_checks import (
     _resolve,
     _with_component,
 )
+from tests.pipeline.rpg.test_falls_c24 import as_c23
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import (
     PACKAGE,
@@ -70,6 +77,16 @@ WHO = {"protector": CLERIC, "warden": DRUID}
 #: one it does not.
 TRAINING = {"protector": ArmorCategory.HEAVY, "warden": ArmorCategory.MEDIUM}
 UNGRANTED = {"protector": ArmorCategory.MEDIUM, "warden": ArmorCategory.HEAVY}
+
+
+@cache
+def _c23() -> AuthorityIndex:
+    """The selected release with Thaumaturge and Magician untyped, as
+    superseded C23 recorded them."""
+    return as_c23(
+        ("classes.cleric.divine_order", "thaumaturge"),
+        ("classes.druid.primal_order", "magician"),
+    )
 
 
 def _check(skill: str) -> object:
@@ -156,7 +173,7 @@ def test_a_check_the_bonus_can_change_is_refused_before_any_die(
     cls, feature, _alternative, own = who
     refusal = _refused(
         RefusalKind.UNSUPPORTED_CAPABILITY,
-        srd_character(_state(cls)),
+        srd_character(_state(cls), index=_c23()),
         _check(own if skill == "own" else skill),  # type: ignore[arg-type]
     )
     assert feature in refusal.detail
@@ -273,7 +290,7 @@ def test_a_grant_citing_the_bonus_role_itself_proves_nothing() -> None:
     grant = _armor(feature, "thaumaturge", ArmorCategory.HEAVY)
     _refused(
         RefusalKind.UNSUPPORTED_CAPABILITY,
-        srd_character(_state(cls, grant)),
+        srd_character(_state(cls, grant), index=_c23()),
         _check(own),  # type: ignore[arg-type]
     )
 

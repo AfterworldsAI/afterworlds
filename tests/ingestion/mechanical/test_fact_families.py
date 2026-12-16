@@ -239,6 +239,9 @@ from tests.ingestion.mechanical.conftest import (
 from tests.ingestion.mechanical.test_character_advancement_facts import (
     ROWS as CHARACTER_ADVANCEMENT_ROWS,
 )
+from tests.ingestion.mechanical.test_combat_contributor_facts import (
+    ALL as C24_PAYLOADS,
+)
 from tests.ingestion.mechanical.test_creature_experience_points_facts import (
     RED as CREATURE_EXPERIENCE_POINTS_RED,
 )
@@ -856,6 +859,7 @@ for _payload in (
     *C21_PAYLOADS,
     *C22_PAYLOADS,
     *C23_PAYLOADS,
+    *C24_PAYLOADS,
 ):
     _fact = fact_from_payload(_payload)
     EXEMPLARS.setdefault(_fact.FAMILY, _fact)  # type: ignore[union-attr]

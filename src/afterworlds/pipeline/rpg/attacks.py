@@ -104,7 +104,7 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import ConditionVisibility, RollPurpose, RollVisibility
 from afterworlds.models.rpg import RollProposal, SheetEffect, WeaponAttackSelection
-from afterworlds.pipeline.rpg import bystanders, rage, rerolls
+from afterworlds.pipeline.rpg import bystanders, fiend, prose_holds, rage, rerolls
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -126,6 +126,7 @@ from afterworlds.pipeline.rpg.damage import (
 )
 from afterworlds.pipeline.rpg.damage import possible_conditions as damage_conditions
 from afterworlds.pipeline.rpg.defense import (
+    _chosen,
     armor_class,
     condition_immune,
     facts_of,
@@ -207,16 +208,21 @@ ATTACK_CONTRIBUTORS: frozenset[str] = frozenset(
         "character_origins.goliath",
         # CRD Issue 15d AC1 (#231 M1): Luck rerolls a natural 1 on any D20
         # Test (character-origins.md:291); Stroke of Luck turns a failed one
-        # into a 20 (classes.md:7050); Dark One's Blessing gives Temporary Hit
-        # Points when the holder drops an enemy to 0 (:9682).
+        # into a 20 (classes.md:7050). Dark One's Blessing (:9682) is no
+        # longer held holder-wide: :mod:`.fiend` refuses only a drop it cannot
+        # settle and executes its typed gain (C24).
         "character_origins.halfling",
         "classes.rogue.stroke_of_luck",
-        "classes.warlock.fiend_patron.dark_ones_blessing",
         # Peerless Skill adds a Bardic Inspiration die to a failed attack roll
         # (classes.md:1710).
         "classes.bard.college_of_lore.peerless_skill",
     }
 )
+
+SNEAK_ATTACK = "classes.rogue.sneak_attack"
+GOLIATH = "character_origins.goliath"
+#: Giant Ancestry benefits that change no attack the Goliath makes.
+_GOLIATH_ATTACKLESS = frozenset({"cloud_giant", "stone_giant", "storm_giant"})
 
 #: Procedure components the attack implements, beyond the check procedure.
 ATTACK_PROCEDURE: tuple[tuple[str, str], ...] = (
@@ -413,6 +419,9 @@ class PreparedAttack:
     #: The attacker's standing Rage: Rage Damage and the enemy fact for its
     #: extension (CRD Issue 15d C19).
     raging: rage.AttackRage | None = None
+    #: The proposal is hidden from the player: nothing may be asked after
+    #: its dice (Dark One's Blessing's keep-or-take, :mod:`.fiend`).
+    hidden: bool = False
 
     @property
     def expression(self) -> str:
@@ -438,6 +447,10 @@ class RolledAttack:
     #: The attacker's Rage extended by this attack roll, hit or miss.
     rage_effects: tuple[SheetEffect, ...] = ()
     rage_result: dict[str, object] | None = None
+    #: Dark One's Blessing when this attack (or its Graze) dropped its
+    #: target to 0 Hit Points (:mod:`.fiend`).
+    blessing_effects: tuple[SheetEffect, ...] = ()
+    blessing_result: dict[str, object] | None = None
 
     @property
     def total(self) -> int:
@@ -452,7 +465,13 @@ class RolledAttack:
     @property
     def effects(self) -> tuple[SheetEffect, ...]:
         own = self.damage.effects if self.damage else ()
-        return (*self.prepared.spent, *own, *self.mastery_effects, *self.rage_effects)
+        return (
+            *self.prepared.spent,
+            *own,
+            *self.mastery_effects,
+            *self.rage_effects,
+            *self.blessing_effects,
+        )
 
     def provenance_json(self) -> str:
         p = self.prepared
@@ -482,12 +501,61 @@ class RolledAttack:
                 "mastery": self.mastery_result,
                 # Only a raging attacker's record carries it.
                 **({"rage": self.rage_result} if self.rage_result else {}),
+                **(
+                    {"dark_ones_blessing": self.blessing_result}
+                    if self.blessing_result
+                    else {}
+                ),
                 "ammunition": p.ammunition,
                 "certificate": p.certificate.as_json(),
                 "templates": p.templates,
             },
             sort_keys=True,
         )
+
+
+def _most(
+    proposal: RollProposal,
+    actor: TurnCharacter,
+    target: TurnSubject,
+    unarmed: _Unarmed | None,
+    dice: DiceExpression | None,
+    flat: int | None,
+    modifier: int,
+    ability: AbilityScore,
+    *,
+    always: bool = False,
+) -> int | None:
+    """An upper bound on the hit's damage, for a target whose held trait
+    turns on it (:func:`.prose_holds.drop_sensitive`), or *always* (Dark
+    One's Blessing, :mod:`.fiend`); ``None`` otherwise.
+    Dice doubled for a Critical Hit, the larger ability modifier, Rage's
+    bonus. A higher total still refuses at resolution (``take_damage``)."""
+    if not always and not prose_holds.drop_sensitive(target):
+        return None
+    assert actor.index is not None
+    sel = proposal.weapon_attack
+    assert sel is not None
+    if unarmed is not None:
+        score, _ = ability_score(
+            actor.index, actor.stored.state, unarmed.formula.damage_ability
+        )
+        modifier = max(modifier, (score - 10) // 2)
+    raged = rage.for_attack(
+        actor,
+        ability,
+        sel,
+        proposal.visibility is RollVisibility.HIDDEN,
+        AttackMadeWith.WEAPON if unarmed is None else AttackMadeWith.UNARMED_STRIKE,
+    )
+    faces = 0 if dice is None else 2 * dice.count * int(dice.die.value[1:])
+    return (
+        faces
+        + (dice.modifier if dice else 0)
+        + (flat or 0)
+        + max(0, modifier)
+        + (raged.damage_bonus if raged else 0)
+    )
 
 
 def _held(index: AuthorityIndex, state: Dnd5eCharacterState) -> set[str]:
@@ -1222,7 +1290,13 @@ def prepare(
         # Luck, typed, is the dice path's post-roll reroll (CRD Issue 15d,
         # #231 M1); no other Halfling trait changes an attack.
         contributors = contributors - {"character_origins.halfling"}
-    found = sorted(_held(index, state) & contributors)
+    held = _held(index, state)
+    ancestry = _chosen(state, "giant_ancestry")
+    if GOLIATH in held and ancestry and ancestry <= _GOLIATH_ATTACKLESS:
+        # Cloud's Jaunt, Stone's Endurance and Storm's Thunder change no
+        # attack the Goliath makes (character-origins.md:263-273).
+        held.discard(GOLIATH)
+    found = sorted(held & contributors - {SNEAK_ATTACK})
     if found:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -1273,6 +1347,22 @@ def prepare(
     ranged = range_class is RangeClass.RANGED or sel.thrown
     if sel.thrown and WeaponProperty.THROWN not in props:
         raise _refuse(RefusalKind.INVALID_SELECTION, f"{record} can't be thrown")
+    # "The attack must use a Finesse or a Ranged weapon" (classes.md:6966): a
+    # thrown melee weapon is no Ranged weapon, an Unarmed Strike no weapon.
+    if (
+        SNEAK_ATTACK in held & contributors
+        and weapon is not None
+        and (WeaponProperty.FINESSE in props or weapon.range_class is RangeClass.RANGED)
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{SNEAK_ATTACK} can change this attack and is not executable here",
+        )
+    # A melee or thrown weapon, or a body, touches it; fired ammunition is
+    # expended (destroyed) either way.
+    prose_holds.refuse_contact(
+        target, unarmed is not None or WeaponProperty.AMMUNITION not in props
+    )
 
     # The ability.
     rules = facts_of(index, "play.d20_tests", "attack_ability_modifier")
@@ -1479,6 +1569,21 @@ def prepare(
         attack="ranged" if ranged else "melee",
         light=sel.target_light,
         within_5_feet=within_5_feet,
+        most=_most(proposal, actor, target, unarmed, dice, flat, modifier, ability),
+    )
+    # Dark One's Blessing, the attacker's or a bystander's (#231 M1, C24):
+    # before any die, only where this hit (or its Graze) could drop the target.
+    fiend.refuse_before(
+        target,
+        _most(
+            proposal, actor, target, unarmed, dice, flat, modifier, ability, always=True
+        ),
+        actor,
+        actor,
+        subjects,
+        types=(damage_type,),
+        light=sel.target_light,
+        enemy=sel.target_is_enemy,
     )
     knockout = knockout_rule(target) if sel.knock_out or not ranged else None
     if sel.knock_out and (
@@ -1516,6 +1621,9 @@ def prepare(
     else:
         assert weapon is not None  # noqa: S101 — set with the item
         mastery_used = _mastery(sel, actor, target, weapon, modifier, level)
+        if mastery_used is not None and mastery_used.save is not None:
+            # Topple's save is the target's: an Aura of Authority can change it.
+            prose_holds.refuse_authority(target)
     if mastery_used is not None or sel.cleave or sel.extra == "nick":
         relied |= _mastery_features(index, state, record)
     if sel.extra is not None:
@@ -1574,6 +1682,7 @@ def prepare(
         ability_options=ability_options,
         knockout_available=knockout_available,
         raging=raged,
+        hidden=proposal.visibility is RollVisibility.HIDDEN,
     )
 
 
@@ -1792,6 +1901,12 @@ def roll(
         rage_effects, rage_result = _rage_outcome(
             prepared, actor, coordination, intent, result
         )
+        grazed = (result or {}).get("damage")
+        blessed = (
+            _blessing(prepared, actor, str(grazed["outcome"]), dice)
+            if isinstance(grazed, dict)
+            else None
+        )
         return RolledAttack(
             prepared,
             attack.raw_rolls,
@@ -1802,6 +1917,8 @@ def roll(
             mastery_result=result,
             rage_effects=rage_effects,
             rage_result=rage_result,
+            blessing_effects=blessed[0] if blessed else (),
+            blessing_result=blessed[1] if blessed else None,
         )
     rage_bonus = prepared.raging.damage_bonus if prepared.raging else 0
     d = prepared.damage_dice
@@ -1855,6 +1972,8 @@ def roll(
     rage_effects, rage_result = _rage_outcome(
         prepared, actor, coordination, intent, result
     )
+    # On the final outcome: a knockout or a survival effect is no drop to 0.
+    blessed = _blessing(prepared, actor, taken.outcome, dice)
     return RolledAttack(
         prepared,
         attack.raw_rolls,
@@ -1867,6 +1986,23 @@ def roll(
         result,
         rage_effects,
         rage_result,
+        blessed[0] if blessed else (),
+        blessed[1] if blessed else None,
+    )
+
+
+def _blessing(
+    prepared: PreparedAttack, actor: TurnCharacter, outcome: str, dice: DiceService
+) -> tuple[tuple[SheetEffect, ...], dict[str, object]] | None:
+    """The attacker's Dark One's Blessing after this attack's damage ended in
+    *outcome* (:func:`.fiend.after_reduction`)."""
+    return fiend.after_reduction(
+        actor,
+        prepared.target,
+        outcome,
+        prepared.selection.target_is_enemy,
+        dice,
+        hidden=prepared.hidden,
     )
 
 

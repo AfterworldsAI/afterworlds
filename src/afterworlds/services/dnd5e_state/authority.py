@@ -121,6 +121,9 @@ class AuthorityIndex:
     #: suppressed any part of): a suppression leaves no ``supplied_by`` marker,
     #: so per-subject certification reads this (CRD Issue 15c).
     overridden: frozenset[str] = frozenset()
+    #: Class key -> spells on its spell list (``SPELL_LIST_MEMBER``), apart
+    #: from catalogue :attr:`members`.
+    spell_lists: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
     @classmethod
     def from_authority(cls, authority: EffectiveAuthority) -> AuthorityIndex:
@@ -131,6 +134,7 @@ class AuthorityIndex:
             overridden=frozenset(
                 o.target.record_key for o in authority.applied_overrides if o.applied
             ),
+            spell_lists={k: frozenset(v) for k, v in authority.spell_lists},
         )
 
     def record(self, key: str) -> EffectiveRecord | None:

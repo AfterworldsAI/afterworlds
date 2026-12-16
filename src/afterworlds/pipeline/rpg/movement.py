@@ -335,6 +335,10 @@ class MoverProfile:
     #: (ADR-015b 15b-48): it counts against whichever speed a step uses
     #: (glossary.speed › switching). Dash's extra movement is unchanged.
     spent_ft: int = 0
+    #: CRD Issue 15d: whether the move is made in a tracked encounter, as the
+    #: Turn read its coordination; ``None`` when none was read. A fall carries
+    #: it (:attr:`FallRoll.encounter`).
+    encounter: bool | None = None
     #: Issue #211 M2c3: committed movement whose entry lets the mover pass
     #: through the spaces of smaller creatures (Trampling Charge: "Medium or
     #: smaller"), as the largest footprint, in squares, it may pass through
@@ -1571,6 +1575,10 @@ class FallRoll:
     raw_rolls: tuple[int, ...]
     total: int
     prone: bool
+    #: CRD Issue 15d: whether the mover falls in a tracked encounter, where
+    #: its Reaction is tracked; ``None`` when the Turn did not establish it.
+    #: A Reaction-taken protection (Slow Fall) executes only on ``False``.
+    encounter: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -1809,6 +1817,7 @@ def resolve(
             SetHidden(base_revision=revision, thing_id=pit.pit_id, hidden=False)
         )
         landed, fall = _fall(pit.depth_ft, rules, dice, roller)
+        fall = replace(fall, encounter=profile.encounter)
         consequences.extend(landed)
         citations.extend([CITATIONS["fall_damage"], CITATIONS["prone_on_landing"]])
     if w.stopped_by is not None and w.pit_id is None and stop is None:
