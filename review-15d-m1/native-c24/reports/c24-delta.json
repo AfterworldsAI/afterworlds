@@ -1,0 +1,372 @@
+{
+ "accepted_siblings_unchanged": [
+  "character_origins.orc/adrenaline_rush",
+  "character_origins.orc/speed",
+  "classes.barbarian.feral_instinct/feral_instinct",
+  "classes.barbarian.relentless_rage/relentless_rage",
+  "classes.cleric.divine_order/protector",
+  "classes.druid.primal_order/warden",
+  "classes.fighter.champion.improved_critical/improved_critical",
+  "classes.fighter.champion.survivor/defy_death",
+  "classes.fighter.champion.survivor/survivor"
+ ],
+ "claimed_spans": {
+  "character_origins.orc/relentless_endurance:uses_until_rest": [
+   "844bd6de-44ce-5dbf-8dd3-d38d022578ab"
+  ],
+  "character_origins.orc/relentless_endurance:zero_hit_point_alternative": [
+   "844bd6de-44ce-5dbf-8dd3-d38d022578ab"
+  ],
+  "classes.cleric.divine_order/thaumaturge:ability_check_bonus": [
+   "f2bb1879-921e-51c2-b36d-63f2b5c43c6a"
+  ],
+  "classes.druid.primal_order/magician:ability_check_bonus": [
+   "118f1b6f-6d5a-5dd1-81f2-5c001bd9970a"
+  ],
+  "classes.fighter.champion.heroic_warrior/heroic_warrior:heroic_inspiration_turn_gain": [
+   "48f24d01-29ff-542c-a779-7b05f585f8ac"
+  ],
+  "classes.fighter.champion.remarkable_athlete/remarkable_athlete:advantage": [
+   "a681323c-ed4d-5647-b1eb-b782ba514b26"
+  ],
+  "classes.fighter.champion.survivor/heroic_rally:turn_start_hit_point_regain": [
+   "99651619-75e7-5f22-a097-5d0fec837bab"
+  ],
+  "classes.monk.slow_fall/slow_fall:action_economy": [
+   "03ddfc80-1fe7-5f2c-bcb9-ffb48fa6de15"
+  ],
+  "classes.monk.slow_fall/slow_fall:fall_damage_reduction": [
+   "03ddfc80-1fe7-5f2c-bcb9-ffb48fa6de15"
+  ],
+  "classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing:kill_temporary_hit_points": [
+   "40705d1b-a40f-5dea-a0bb-53c8875400a2"
+  ],
+  "magic_items.ring_of_feather_falling/ring_of_feather_falling:slowed_descent": [
+   "1f99be4b-8e7f-546c-812d-c0c18c892d4a"
+  ]
+ },
+ "claims_added": 12,
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "character_origins.orc/relentless_endurance",
+  "classes.cleric.divine_order/thaumaturge",
+  "classes.druid.primal_order/magician",
+  "classes.fighter.champion.heroic_warrior/heroic_warrior",
+  "classes.fighter.champion.remarkable_athlete/remarkable_athlete",
+  "classes.fighter.champion.survivor/heroic_rally",
+  "classes.monk.slow_fall/slow_fall",
+  "classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing",
+  "magic_items.ring_of_feather_falling/ring_of_feather_falling"
+ ],
+ "every_other_fact_unchanged": true,
+ "expected_rules_added": 11,
+ "facts_added_equal_the_printed_clauses": {
+  "character_origins.orc/relentless_endurance": [
+   {
+    "family": "zero_hit_point_alternative",
+    "hit_points": 1
+   },
+   {
+    "family": "uses_until_rest",
+    "regained_on_finishing": [
+     "long_rest"
+    ],
+    "uses": 1
+   }
+  ],
+  "classes.cleric.divine_order/thaumaturge": [
+   {
+    "ability": "intelligence",
+    "family": "ability_check_bonus",
+    "minimum": 1,
+    "modifier": "wisdom",
+    "skills": [
+     "arcana",
+     "religion"
+    ]
+   }
+  ],
+  "classes.druid.primal_order/magician": [
+   {
+    "ability": "intelligence",
+    "family": "ability_check_bonus",
+    "minimum": 1,
+    "modifier": "wisdom",
+    "skills": [
+     "arcana",
+     "nature"
+    ]
+   }
+  ],
+  "classes.fighter.champion.heroic_warrior/heroic_warrior": [
+   {
+    "during_combat": true,
+    "family": "heroic_inspiration_turn_gain"
+   }
+  ],
+  "classes.fighter.champion.remarkable_athlete/remarkable_athlete": [
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": null,
+     "actor": "subject",
+     "context": "initiative"
+    },
+    "state": "advantage"
+   },
+   {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "ability_check",
+     "skill": "athletics"
+    },
+    "state": "advantage"
+   }
+  ],
+  "classes.fighter.champion.survivor/heroic_rally": [
+   {
+    "adds_modifier": "constitution",
+    "base": 5,
+    "family": "turn_start_hit_point_regain",
+    "minimum_hit_points": 1,
+    "while_bloodied": true
+   }
+  ],
+  "classes.monk.slow_fall/slow_fall": [
+   {
+    "cost": "reaction",
+    "family": "action_economy"
+   },
+   {
+    "family": "fall_damage_reduction",
+    "reduced_by": {
+     "class_record_key": "classes.monk",
+     "times": 5
+    }
+   }
+  ],
+  "classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing": [
+   {
+    "also_others_within_ft": 10,
+    "family": "kill_temporary_hit_points",
+    "minimum": 1,
+    "modifier": "charisma",
+    "plus_level": {
+     "class_record_key": "classes.warlock",
+     "times": 1
+    }
+   }
+  ],
+  "magic_items.ring_of_feather_falling/ring_of_feather_falling": [
+   {
+    "family": "slowed_descent",
+    "feet_per_round": 60
+   }
+  ]
+ },
+ "facts_added_to_mixed": [
+  "classes.fighter.champion.heroic_warrior/heroic_warrior",
+  "classes.fighter.champion.remarkable_athlete/remarkable_athlete",
+  "classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing"
+ ],
+ "handling_changes": {
+  "character_origins.orc/relentless_endurance": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.cleric.divine_order/thaumaturge": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.druid.primal_order/magician": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.fighter.champion.survivor/heroic_rally": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.monk.slow_fall/slow_fall": [
+   "prose_bound",
+   "mixed"
+  ],
+  "magic_items.ring_of_feather_falling/ring_of_feather_falling": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "label": "independent delta check; standard library only; review material",
+ "level_multiples_name_their_own_class": true,
+ "lift_added": "5d-lift-schema-35-to-36",
+ "new_family_facts_after": {
+  "ability_check_bonus": 2,
+  "fall_damage_reduction": 1,
+  "heroic_inspiration_turn_gain": 1,
+  "kill_temporary_hit_points": 1,
+  "slowed_descent": 1,
+  "turn_start_hit_point_regain": 1,
+  "uses_until_rest": 1,
+  "zero_hit_point_alternative": 1
+ },
+ "obligations_changed": [
+  "character_origins.orc",
+  "classes.cleric.divine_order",
+  "classes.druid.primal_order",
+  "classes.fighter.champion.heroic_warrior",
+  "classes.fighter.champion.remarkable_athlete",
+  "classes.fighter.champion.survivor",
+  "classes.monk.slow_fall",
+  "classes.warlock.fiend_patron.dark_ones_blessing",
+  "magic_items.ring_of_feather_falling"
+ ],
+ "other_batches_identical_in_order": 21,
+ "preview_sha256": "ad7fa0f4b679d41ba53a2c37179a3ad948cfb76413b1ed84286a0f7028e06ba9",
+ "provenance_before_after": [
+  52495,
+  52507
+ ],
+ "provenance_removed": 0,
+ "recorded_c23_sha256": "feef6b382e2ba7dfcc47a30b917347517a8907361ab9e7b11fff0ff22e81224c",
+ "remarkable_athlete_initiative_equals_feral_instinct": true,
+ "result": "all checks passed",
+ "review_units_changed": [
+  "character-origins-feats/orc",
+  "classes/champion",
+  "classes/cleric",
+  "classes/druid",
+  "classes/fiend_patron",
+  "classes/monk",
+  "magic-items/magic_items_a_z.ring_of_feather_falling"
+ ],
+ "schema": [
+  {
+   "hash": "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787",
+   "version": "5d-representation-schema-35"
+  },
+  {
+   "hash": "4b00310536cf2a3d965e241577764e63f8b59e00457d4e2ba9375d49b4c57952",
+   "version": "5d-representation-schema-36"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "character-origins-feats",
+  "classes",
+  "magic-items"
+ ],
+ "sources_sha256": {
+  "character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
+  "classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "magic-items.md": "3b5ca6f44a15f9cfda7be876c94de7c63cfcbe633c3680db8c076843d6c5283e"
+ },
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "batches.magic-items": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 172
+  },
+  "records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1028
+  },
+  "records.magic-items": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1339
+  },
+  "review_unit_records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 33
+  },
+  "review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 36
+  },
+  "review_unit_records.magic-items": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 271
+  },
+  "schema_anchors.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
+  "schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
+  "schema_anchors.magic-items": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ }
+}

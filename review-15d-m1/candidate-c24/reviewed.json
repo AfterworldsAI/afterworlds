@@ -1,0 +1,40 @@
+{
+ "left_prose_bound_added": [
+  {"file": "classes.md", "lines": [4797], "why": "'Thanks to your athleticism,' is flavour; the rest of the line is typed as two advantage facts on classes.fighter.champion.remarkable_athlete/remarkable_athlete"},
+  {"file": "classes.md", "lines": [4799], "why": "Remarkable Athlete's move after a Critical Hit ('you can move up to half your Speed without provoking Opportunity Attacks') stays prose. No runtime reads it in C24: every Champion attack is already refused by name for Improved Critical (Champion 3), which masks it. Typing it needs a post-critical movement offer, not M1"},
+  {"file": "classes.md", "lines": [4807], "why": "Heroic Warrior's first sentence, 'The thrill of battle drives you toward victory.', is flavour; the second is typed"},
+  {"file": "classes.md", "lines": [2176, 3450], "why": "Thaumaturge's and Magician's first sentence ('You know one extra cantrip from the ... spell list.') stays prose: cantrip knowledge is spellcasting (#231 M3). Only the check bonus is typed"},
+  {"file": "character-origins.md", "lines": [323], "why": "'not killed outright' is not restated: it defers to the Instant Death rules, which keep their own accepted facts (as Relentless Rage's zero_hit_point_save_option does)"},
+  {"file": "magic-items.md", "lines": [3568], "why": "'When you fall while wearing this ring,' is not restated: falling is the trigger the family names, and wearing (with the item's 'Requires Attunement') is the runtime's, which reads worn and attuned items already"}
+ ],
+ "supersedes_deferrals": [
+  {"file": "classes.md", "lines": [4807], "deferred_by": "C19 and C23 not_in_this_candidate (Heroic Warrior: a start-of-turn gain is a different trigger from heroic_inspiration_gain's rest)", "why": "M1 needs it: a Champion 10's turn starts without the Heroic Inspiration it may give itself (AC1 heroic_warrior, silent). C24 types it with its own family, heroic_inspiration_turn_gain, leaving heroic_inspiration_gain unchanged"},
+  {"file": "character-origins.md", "lines": [323], "deferred_by": "C20 not_in_this_candidate (Orc Relentless Endurance: zero_hit_point_save_option is a save tied to an active effect and is not claimed to fit)", "why": "M1 needs it: lethal damage to an Orc is refused (relentless_endurance). C24 types it with its own families, zero_hit_point_alternative and uses_until_rest, leaving zero_hit_point_save_option unchanged"}
+ ],
+ "not_in_this_candidate": [
+  {"what": "every C17 to C23 fact", "why": "carried from recorded C23 unchanged. C24 adds facts to 9 components of the classes, character-origins-feats and magic-items batches, changing only their facts and, for the 6 prose_bound ones, their handling"},
+  {"file": "classes.md", "lines": [7050, 7052], "what": "Rogue Stroke of Luck", "why": "A post-outcome result replacement with a rest-recovered use, across check, save, attack and death-save resolution. The runtime keeps its exact refusal (Initiative rolls); not typed until a runtime needs it"},
+  {"file": "classes.md", "lines": [7094], "what": "Thief's Reflexes", "why": "Two turns of one subject in the first round; the encounter order keys turns by subject. The exact refusal stays; not typed until a runtime needs it"},
+  {"file": "character-origins.md", "lines": [261, 271, 273], "what": "Goliath Giant Ancestry uses, Stone's Endurance and Storm's Thunder", "why": "Reactions on the holder's own damage with Proficiency Bonus uses; the exact refusals stay"},
+  {"file": "classes.md", "lines": [6966, 6968], "what": "Rogue Sneak Attack", "why": "Execution is #231 M2; the runtime narrows its refusal to Finesse or Ranged weapon attacks without new authority"}
+ ],
+ "readings_to_check": {
+  "remarkable_athlete_reuses_feral_instinct": "'you have Advantage on Initiative rolls' is typed exactly as Feral Instinct's accepted C20 fact (derive asserts equality). 'and Strength (Athletics) checks' is a second advantage fact on the same RollSpec vocabulary, with ability strength and skill athletics",
+  "heroic_warrior_when_lacking_is_the_family": "'whenever you start your turn without it' is the trigger's own condition and the family's meaning; during_combat is stated because the source states it. Giving it to another character is the limit's (heroic_inspiration_limit), which this trigger never reaches",
+  "heroic_rally_one_hit_point": "'at least 1 Hit Point' is minimum_hit_points 1; 'Bloodied' is while_bloodied (the glossary's own Bloodied definition governs)",
+  "order_bonus_minimum": "'(minimum of +1)' and '(minimum bonus of +1)' both give minimum 1; the skills are the parenthesised pair, both Intelligence skills",
+  "slow_fall_reduction_order": "fall_damage_reduction states the amount (five times the Monk level) only; when it applies against Resistance is the general damage-order rule, read at runtime",
+  "dark_ones_blessing_enemy": "'an enemy' and keeping or replacing Temporary Hit Points already held are not typed: the first is the scene's, the second the general Temporary Hit Points rule",
+  "slowed_descent_no_damage": "'you descend 60 feet per round and take no damage from falling' is one fact, slowed_descent {feet_per_round 60}: no fall damage is the family's meaning, not a separate reduction (why not fall_damage_reduction, which subtracts an amount). 'While wearing this ring' and its attunement stay the runtime's, which reads worn and attuned items already",
+  "kill_temporary_hit_points_name": "The family name abbreviates its trigger, reducing an enemy to 0 Hit Points; it does not require death",
+  "relentless_endurance_once": "'Once you use this trait, you can't do so again until you finish a Long Rest' is uses_until_rest {uses 1, long_rest}"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: follow the SRD; prefer the player-favorable reading where there is no real tradeoff. Ingestion types only what the SRD states"
+ },
+ "determinations": {},
+ "recovered_authority": [
+  {"batch": "magic-items", "what": "the accepted C16 render, magic-items-C16-PROPOSAL.json (schema 28)", "where": "outside this tree: the C16 packet's write-once preview, D:/AI/Claude/15d-creature-xp-preview/afterworlds/review-15d-m1/native-c16/preview/", "rendered_sha256": "3ceccf5cbda9a145b38bd4faf97c35bfa40ee0dba77958949eac1c7e9531a4a0", "identity": "9ac01e7d58034bc9a5a36e6a27074e0c728ddf9ac98439a7f3bed8b089f19dde", "bound_by": "review-15d-m1/native-c16/reports/c16-preview.json and recording-c16/codex-approval.json name the same SHA and identity; recorded C23's schema anchor for magic-items names the same identity"}
+ ],
+ "recovered_authority_how": "classes and character-origins-feats are re-typed from the C23 packet's accepted proposals. magic-items was last changed by C16: its render is pinned by SHA and identity, both equal to the recorded anchor, and the builder refuses any other file"
+}

@@ -1,0 +1,188 @@
+{
+ "all_checks_pass": true,
+ "candidate_sha256": "d9ae6ce36ae9487e82a94f1b0fc019f3b969af94a482afedbb1bf808e869310f",
+ "checks": {
+  "V01 pins_match_the_files": true,
+  "V02 base_is_recorded_c23_at_schema_35": true,
+  "V03 every_c23_fact_is_in_the_base": true,
+  "V04 exactly_the_nine_components": true,
+  "V05 each_component_holds_exactly_its_reread_facts_in_order": true,
+  "V06 every_source_quote_is_its_line_and_holds_its_clause": true,
+  "V07 sources_are_the_printed_lines": true,
+  "V08 two_sentence_facts_cite_both_sentences": true,
+  "V09 batches_are_the_recorded_batches_of_the_bound_spans": true,
+  "V10 targets_are_unconditioned_and_optionless_in_the_base": true,
+  "V11 handling_moves_are_the_six_prose_bound_targets": true,
+  "V12 mixed_targets_keep_only_their_progression_entry": true,
+  "V13 record_kinds_for_placement": true,
+  "V14 no_c24_family_in_the_base": true,
+  "V15 remarkable_athlete_initiative_is_feral_instincts_accepted_fact": true,
+  "V16 each_level_multiple_names_its_own_class": true,
+  "V17 schema_delta_is_36_with_eight_families_and_no_vocabulary": true,
+  "V18 reused_families_are_accepted_in_the_base": true,
+  "V19 left_prose_is_c23s_plus_exactly_six": true,
+  "V20 no_inherited_left_prose_line_is_typed": true,
+  "V21 c19_c23_and_c20_deferrals_exist_and_are_superseded_by_name": true,
+  "V22 untyped_m1_neighbours_are_named": true,
+  "V23 readings_name_every_open_question": true,
+  "V24 no_owner_decision_claimed": true,
+  "V25 accepted_proposals_of_all_three_batches_are_on_disk_and_anchored": true,
+  "V26 recovered_authority_is_exactly_the_c16_magic_items_render": true
+ },
+ "derive_sha256": "b9c1858c9ffeb42ff4ff72630efc27373b87d155876da0878322e0c0095b74e9",
+ "every_mutation_refused": true,
+ "mutations_refused": {
+  "athlete_athletics_on_dexterity": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "athlete_initiative_disadvantage": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V15 remarkable_athlete_initiative_is_feral_instincts_accepted_fact"
+  ],
+  "athlete_initiative_dropped": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V15 remarkable_athlete_initiative_is_feral_instincts_accepted_fact"
+  ],
+  "batches_swapped": [
+   "V09 batches_are_the_recorded_batches_of_the_bound_spans"
+  ],
+  "blessing_monk_level": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V16 each_level_multiple_names_its_own_class"
+  ],
+  "blessing_own_kills_only": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "blessing_second_sentence_uncited": [
+   "V08 two_sentence_facts_cite_both_sentences"
+  ],
+  "blessing_wisdom": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "blessing_within_5": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "dry_run_base": [
+   "V02 base_is_recorded_c23_at_schema_35"
+  ],
+  "edited_quote": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause"
+  ],
+  "endurance_2_hit_points": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "endurance_short_rest": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "endurance_twice": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "endurance_unlimited": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V17 schema_delta_is_36_with_eight_families_and_no_vocabulary"
+  ],
+  "facts_added_to_mixed_dropped": [
+   "V12 mixed_targets_keep_only_their_progression_entry"
+  ],
+  "goliath_unnamed": [
+   "V22 untyped_m1_neighbours_are_named"
+  ],
+  "handling_move_dropped": [
+   "V11 handling_moves_are_the_six_prose_bound_targets"
+  ],
+  "kill_name_reading_dropped": [
+   "V23 readings_name_every_open_question"
+  ],
+  "left_prose_dropped": [
+   "V19 left_prose_is_c23s_plus_exactly_six"
+  ],
+  "magician_history": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "magician_minimum_0": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "open_reading_dropped": [
+   "V23 readings_name_every_open_question"
+  ],
+  "owner_ruling_claimed": [
+   "V24 no_owner_decision_claimed"
+  ],
+  "rally_any_hit_points": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "rally_base_10": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "rally_from_0": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "rally_strength": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "ring_30_feet": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "ring_as_fall_damage_reduction": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V17 schema_delta_is_36_with_eight_families_and_no_vocabulary"
+  ],
+  "ring_dropped": [
+   "V04 exactly_the_nine_components",
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V07 sources_are_the_printed_lines",
+   "V17 schema_delta_is_36_with_eight_families_and_no_vocabulary"
+  ],
+  "ring_render_not_the_c16_one": [
+   "V26 recovered_authority_is_exactly_the_c16_magic_items_render"
+  ],
+  "slow_fall_bonus_action": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "slow_fall_fighter_level": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V16 each_level_multiple_names_its_own_class"
+  ],
+  "slow_fall_four_times": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "slow_fall_free": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V17 schema_delta_is_36_with_eight_families_and_no_vocabulary"
+  ],
+  "sneak_attack_unnamed": [
+   "V22 untyped_m1_neighbours_are_named"
+  ],
+  "stroke_of_luck_unnamed": [
+   "V22 untyped_m1_neighbours_are_named"
+  ],
+  "superseded_deferral_unnamed": [
+   "V21 c19_c23_and_c20_deferrals_exist_and_are_superseded_by_name"
+  ],
+  "thaumaturge_skills_reordered": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "thaumaturge_wisdom_checks": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "thiefs_reflexes_unnamed": [
+   "V22 untyped_m1_neighbours_are_named"
+  ],
+  "unasked_component_typed": [
+   "V04 exactly_the_nine_components",
+   "V07 sources_are_the_printed_lines"
+  ],
+  "vocabulary_member_added": [
+   "V17 schema_delta_is_36_with_eight_families_and_no_vocabulary"
+  ],
+  "warrior_any_time": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "wrong_source_line": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause",
+   "V07 sources_are_the_printed_lines"
+  ]
+ },
+ "reviewed_sha256": "0e510b16f5921c2b314ddb053d04ae22b430b4359ecf33622ccf7f70ba78eebe",
+ "validate_sha256": "c18c3388572212170a34f704bdbff3309d6efe43cb701456d2be54ba3c61fcc7"
+}
