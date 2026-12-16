@@ -83,12 +83,12 @@ afterworlds = [
     # Superseded intermediate releases. Resolution refuses them by release
     # version before reading the directory, so an installed application never
     # needs them; they stay in the source tree only for test and replay evidence.
-    # The last nineteen are the release's predecessor artifact, its CRD Issue
+    # The last twenty are the release's predecessor artifact, its CRD Issue
     # 2b G1 successor, its CRD Issue 15c native C5 successor, its CRD Issue 15c
     # C7 and C8 successors, its CRD Issue 15b C9 successor, its #211 C10
     # successor and its CRD Issue 15d M1 C11, C12, C13, C14, C15, C16, C17,
-    # C18, C19, C20, C21 and C22 successors, each superseded by digest
-    # (oracle.SUPERSEDED_ORACLE_SHA256); the CRD Issue 15d C23 successor ships.
+    # C18, C19, C20, C21, C22 and C23 successors, each superseded by digest
+    # (oracle.SUPERSEDED_ORACLE_SHA256); the CRD Issue 15d C24 successor ships.
     "ingestion/mechanical/oracles/srd-5-2-1-corpus-3fe24ff6-4e3.json",
     "ingestion/mechanical/oracles/srd-5-2-1-corpus-574662e9-0ef.json",
     "ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b.json",
@@ -110,6 +110,7 @@ afterworlds = [
     "ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c20.json",
     "ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c21.json",
     "ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c22.json",
+    "ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c23.json",
 ]
 
 # ---------------------------------------------------------------------------

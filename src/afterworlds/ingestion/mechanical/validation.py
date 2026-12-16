@@ -43,6 +43,7 @@ from afterworlds.ingestion.mechanical.policy import (
 from afterworlds.ingestion.mechanical.representation import (
     PROVENANCE_REQUIRED_KINDS,
     RECORD_OWNED_REFERENCE,
+    AbilityCheckBonusFact,
     ActionAllowanceFact,
     ActionCost,
     ActionEconomyFact,
@@ -80,15 +81,18 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectProhibitionFact,
     ExpendableResource,
     FactFamily,
+    FallDamageReductionFact,
     FeatureUseRestorationFact,
     FeatureUsesFact,
     FormulaAttackFact,
     GrantedActivity,
     HeroicInspirationGainFact,
     HeroicInspirationLimitFact,
+    HeroicInspirationTurnGainFact,
     HitPointCeilingFact,
     HitPointDieFact,
     HitPointMaximumIncreaseFact,
+    KillTemporaryHitPointsFact,
     LevelHitPointGainFact,
     MulticlassHitPointsFact,
     MulticlassPrerequisiteFact,
@@ -110,13 +114,17 @@ from afterworlds.ingestion.mechanical.representation import (
     RestMinimumDurationFact,
     RestResumptionFact,
     RestStartRequirementFact,
+    SlowedDescentFact,
     SpeedGrantFact,
     SpeedIncreaseFact,
     SummonedCreatureTypeFact,
+    TurnStartHitPointRegainFact,
     UnarmoredArmorClassFact,
     UnknownFactFamilyError,
+    UsesUntilRestFact,
     WeaponProperty,
     WeaponPropertyFact,
+    ZeroHitPointAlternativeFact,
     ZeroHitPointSaveOptionFact,
     applicability_violations,
     component_damage_composition_violations,
@@ -1324,6 +1332,12 @@ _FEATURE_EFFECT_TYPES: tuple[type, ...] = (
     FeatureUseRestorationFact,
     EffectDurationReplacementFact,
     EffectEndsEarlyReplacementFact,
+    # Schema 36 (C24): a class feature's own effects, at most once each.
+    HeroicInspirationTurnGainFact,
+    TurnStartHitPointRegainFact,
+    AbilityCheckBonusFact,
+    FallDamageReductionFact,
+    KillTemporaryHitPointsFact,
 )
 #: Schema 32 (CRD Issue 15d C20): each names another class feature's component
 #: by its typed reference, holding the named family where one is required.
@@ -1360,6 +1374,9 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     # Schema 35 (C23): the Unarmed Strike's own attack, on the glossary rule
     # printing it.
     AttackReachFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
+    # Schema 36 (C24): the Ring of Feather Falling's slowed fall, on the magic
+    # item printing it.
+    SlowedDescentFact: (RecordKind.MAGIC_ITEM, "a magic item"),
     EffectOptionChoiceFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
     FormulaAttackFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
 }
@@ -1373,6 +1390,9 @@ _SHEET_GRANT_TYPES: tuple[type, ...] = (
     ConditionSaveAdvantageFact,
     # Schema 35 (C23): an attack a character's feature grants on being damaged.
     DamageTriggeredAttackFact,
+    # Schema 36 (C24): a trait's zero-HP alternative and its rest-bound uses.
+    ZeroHitPointAlternativeFact,
+    UsesUntilRestFact,
 )
 _SHEET_GRANT_KINDS: frozenset[RecordKind] = frozenset(
     {RecordKind.SPECIES, RecordKind.CLASS_FEATURE, RecordKind.FEAT}
@@ -1467,12 +1487,25 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                             else ""
                         )
                     )
-            if isinstance(fact, ZeroHitPointSaveOptionFact):
-                cls_key = fact.hit_points_on_success.class_record_key
+            multiple = (
+                fact.hit_points_on_success
+                if isinstance(fact, ZeroHitPointSaveOptionFact)
+                else (
+                    fact.reduced_by
+                    if isinstance(fact, FallDamageReductionFact)
+                    else (
+                        fact.plus_level
+                        if isinstance(fact, KillTemporaryHitPointsFact)
+                        else None
+                    )
+                )
+            )
+            if multiple is not None:
+                cls_key = multiple.class_record_key
                 if kinds.get(cls_key) is not RecordKind.CLASS:
                     findings.append(
-                        f"{where}: zero_hit_point_save_option counts the level of "
-                        f"{cls_key}, which is no class of this release"
+                        f"{where}: {cast(Any, fact).FAMILY.value} counts the level "
+                        f"of {cls_key}, which is no class of this release"
                     )
             chosen = getattr(fact, "chosen", None)
             if type(fact) in _SHEET_GRANT_TYPES and chosen is not None:

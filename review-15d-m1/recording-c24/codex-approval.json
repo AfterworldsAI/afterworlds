@@ -1,0 +1,80 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "I, Codex, approve C24 preview d16b678092533e96854abcf52efe4a6cfbcca07e SHA256 ad7fa0f4b679d41ba53a2c37179a3ad948cfb76413b1ed84286a0f7028e06ba9 under schema 36 using Owner standing delegation, not personal Owner approval. Record and select this C24 in our worktree now with scoped receipt and verified native reproduction following C23 process.",
+  "approval_sentence_source": "Codex's approval and recording instruction, relayed exactly to the recording session on 2026-12-16 (recorded verbatim); not the Owner's words",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-16",
+  "receipt": "review-15d-m1/recording-c24/codex-approval-2026-12-16.md",
+  "receipt_sha256": "30dc59d9e5fba37bfcc54d8fb3780bd6522f088bc873872799c27a9375d9492d",
+  "approved_commit": "d16b678092533e96854abcf52efe4a6cfbcca07e",
+  "approved_branch": "crd-15d/m1-combat-contributors",
+  "recording_branch": "crd-15d/m1-combat-contributors",
+  "approved_packet": "review-15d-m1/native-c24/",
+  "approved_packet_report_sha256": "9477d973b6de5e4e04c7ff40a4047fdab0194bd501f03802373ef359c6135ca3",
+  "approved_delta_report_sha256": "b6685d3be914f5968b0a3a10800dd435a45498ba1db9a874d3eae8a1075e29b8",
+  "approved_builder_sha256": "1d1a089a73b7410994d9eb79e525a7ad85d1f41148bfe01ad26c30af8d995dc1",
+  "approved_delta_check_sha256": "0d3be4c863fd26854a3d4f81df60fa07a2adc03af63b6f1f1dec65fa5dc774d0",
+  "schema_patch_sha256": "5493d06200cc9386c7a37dac7506acb85675744e4a29d184bcec5f09e2167e98",
+  "c24_sha256": "d9ae6ce36ae9487e82a94f1b0fc019f3b969af94a482afedbb1bf808e869310f",
+  "reviewed_preview_sha256": "ad7fa0f4b679d41ba53a2c37179a3ad948cfb76413b1ed84286a0f7028e06ba9",
+  "summary": "types 12 facts on 9 components: Champion Remarkable Athlete's Initiative and Athletics Advantage, Heroic Warrior's turn-start Heroic Inspiration and Survivor's Heroic Rally, the Thaumaturge and Magician check bonus, Slow Fall's Reaction and reduction, Dark One's Blessing, Orc Relentless Endurance and its use, and the Ring of Feather Falling's slowed descent",
+  "proposals": {
+    "magic-items": {
+      "proposal_identity": "73da17054257643daba3ecc76579a001ccc41d165f3a5802da0bfbe921deaee8",
+      "rendered_sha256": "2fb0d9cc42b8f70ddcc97a64df83c991e05cf8ebf018c4079043419968832580"
+    },
+    "character-origins-feats": {
+      "proposal_identity": "ad3f739ba6a5d36b7ebab1dd245d0e6195b41b7f724730435b5dbbd35ae128b0",
+      "rendered_sha256": "f4319619f2cf0b3f45f59ad27c9c4b5ff8ef40d0c5cf3c9d0c8dbcc812780d8a"
+    },
+    "classes": {
+      "proposal_identity": "226387df83c85316030a0716522f6fc00ac349d19122eb62d9e8c513d83857ec",
+      "rendered_sha256": "e2bb7b778e6fa280be59c47469d4207c0674f1a93bde7ff602eb0fd77fa5b435"
+    }
+  },
+  "replaced_proposals": {
+    "magic-items": {
+      "proposal_identity": "9ac01e7d58034bc9a5a36e6a27074e0c728ddf9ac98439a7f3bed8b089f19dde",
+      "rendered_sha256": "3ceccf5cbda9a145b38bd4faf97c35bfa40ee0dba77958949eac1c7e9531a4a0"
+    },
+    "character-origins-feats": {
+      "proposal_identity": "6f1c977886bc33ef3a3e079694ed9800cae7c730cb8209b7c7dfa8093ea2c211",
+      "rendered_sha256": "39043135d9bf2a94b1cb344d4bdaa39a0a489970f37bd639ae31bc630b8404d1"
+    },
+    "classes": {
+      "proposal_identity": "8a4242b9242c5f0f2d46d83d0cb521159ccee3cb31ce392ca9ad4bd4bfb3b273",
+      "rendered_sha256": "110359f77c56dc2529c934e79bc1ec6b2552c5f8ee8dfd08aba4c1be7b72bd96"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-36",
+    "4b00310536cf2a3d965e241577764e63f8b59e00457d4e2ba9375d49b4c57952"
+  ],
+  "lift": "5d-lift-schema-35-to-36",
+  "oracle_identity": "2752ad8155c9e087826e71159c284065aa4a1e6da35220aacde08d7adc28f367",
+  "projection": "6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57",
+  "projection_payload_hash": "008be18477df1f0e63c1874a7a15fa41f1b68326872953b4337f974da7b5bd97",
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c23.json",
+  "prior_oracle_sha256": "feef6b382e2ba7dfcc47a30b917347517a8907361ab9e7b11fff0ff22e81224c",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c24.json",
+  "permits": [
+    "landing schema 36 in src: exactly schema36.patch, the four ingestion files",
+    "recording the C24 successor on the unchanged recorded C23 successor under schema 36",
+    "selecting the recorded C24 successor",
+    "verifying native reproduction and publication in a private store copy"
+  ],
+  "does_not_permit": [
+    "git writes (commit, stage)",
+    "pushing",
+    "publishing to an external shared store",
+    "deployment or activation",
+    "merging to main",
+    "rewriting the approved packet or older releases",
+    "editing the shared checkout's concurrent combat changes",
+    "capability fingerprints, recertification, runtime and inventory",
+    "closing #231"
+  ],
+  "boundary": "Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the three touched batches. Not publication, deployment or activation. capability.py, its manifest, fingerprints and certification tests, the runtime and the inventory belong to a separate engineer."
+}
