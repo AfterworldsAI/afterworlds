@@ -233,7 +233,7 @@ def certain(
     """The turn start's effects whatever any decision gives: Heroic Rally's,
     and on a hidden edge Heroic Warrior's standing choice to gain."""
     rally = _rally(subject)
-    effects = () if rally is None else (rally[0],)
+    effects: tuple[SheetEffect, ...] = () if rally is None else (rally[0],)
     if hidden and _warrior(subject, coordination) is not None:
         assert isinstance(subject, TurnCharacter)  # noqa: S101 - _warrior checked
         if _standing_gain(subject):
