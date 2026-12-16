@@ -176,6 +176,15 @@ function PendingRollForm({
         </ul>
       )}
       <p>Visible modifiers total: {signed(roll.visible_modifier_total)}</p>
+      {(roll.post_roll_options ?? []).length > 0 && (
+        <p role="note">
+          After you roll you can choose to reroll a die with{" "}
+          {(roll.post_roll_options ?? [])
+            .map((o) => o.player_visible_label)
+            .join(" or ")}
+          .
+        </p>
+      )}
 
       <div className="digital-roll">
         {!candidate && (

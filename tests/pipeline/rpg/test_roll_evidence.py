@@ -647,6 +647,147 @@ def test_unperceived_contest_reads_exactly_like_a_sequence_less_roll(
     assert contest.basis is EvidenceBasis.UNPROVABLE_SHAPE
 
 
+def _persist_ledger(
+    s: Session,
+    story: _Story,
+    answer: str,
+    *,
+    tamper: dict[str, Any] | None = None,
+    drop_order: int | None = None,
+) -> None:
+    """A real post-roll contest ledger (``test_rerolls._contest_ledger``)
+    delivered as production delivers it: every event and the audit rows
+    ``audit_rows`` projects from the whole sequence. *tamper* edits the row
+    carrying the resolution; *drop_order* removes that event from the ledger."""
+    from tests.pipeline.rpg.test_rerolls import _contest_ledger
+
+    events = tuple(
+        e.model_copy(
+            update={
+                "story_id": story.story_id,
+                "session_id": story.session_id,
+                "character_id": story.character_id,
+            }
+        )
+        for e in _contest_ledger(answer)
+    )
+    sequence_id = events[0].sequence_id
+    s.add(
+        ActionResolutionSequenceORM(
+            sequence_id=str(sequence_id),
+            story_id=str(story.story_id),
+            session_id=str(story.session_id),
+            node_id=str(uuid4()),
+            character_id=str(story.character_id),
+            originating_turn_id=str(story.turn_id),
+            status="completed",
+            current_interaction_kind="none",
+            plan_json="{}",
+            reads_json="{}",
+            records_json="[]",
+            unattached_json="[]",
+            resolved_steps_json="[]",
+            projected_state_json="{}",
+            provisional_effects_json="[]",
+            revision=1,
+            created_at=_NOW.isoformat(),
+            updated_at=_NOW.isoformat(),
+        )
+    )
+    for e in events:
+        if e.event_order == drop_order:
+            continue
+        s.add(
+            ActionResolutionEventORM(
+                event_id=str(e.event_id),
+                sequence_id=str(sequence_id),
+                step_id=str(e.step_id),
+                story_id=str(story.story_id),
+                session_id=str(story.session_id),
+                character_id=str(story.character_id),
+                event_order=e.event_order,
+                kind=e.kind.value,
+                mechanical_provenance="{}",
+                provisional_effects_json="[]",
+                created_at=e.created_at.isoformat(),
+                payload_json=e.payload.model_dump_json(),
+            )
+        )
+    for row in audit_rows(events, story.turn_id):
+        if row.contest_resolution_json is not None:
+            for column, value in (tamper or {}).items():
+                setattr(row, column, value)
+        s.add(row)
+    s.flush()
+
+
+def _completed_die_order(answer: str) -> int:
+    """The order of the die the carried resolution names as completing it."""
+    from tests.pipeline.rpg.test_rerolls import _contest_ledger
+
+    events = _contest_ledger(answer)
+    (resolution,) = (
+        r for e in events if (r := getattr(e.payload, "contest_resolution", None))
+    )
+    (order,) = (
+        e.event_order
+        for e in events
+        if e.kind is not ResolvedStepKind.MECHANICAL_DECISION
+        and e.step_id == resolution.participants[1].step_id
+        and e.payload.instruction_snapshot.reroll is None
+    )
+    return order
+
+
+@pytest.mark.parametrize("answer", ["keep", "luck:0"])
+def test_real_kept_or_rerolled_contest_is_unprovable_not_a_mismatch(
+    session: Session, answer: str
+) -> None:
+    # The resolution rides on the keep decision or the finishing reroll, so
+    # the row only matches a projection of its whole delivered sequence.
+    story = _Story()
+    _persist_ledger(session, story, answer)
+
+    evidence = _read(session, story)
+
+    assert evidence
+    assert {(e.state, e.basis, e.facts) for e in evidence} == {
+        (RollEvidenceState.UNVERIFIED, EvidenceBasis.UNPROVABLE_SHAPE, None)
+    }
+
+
+@pytest.mark.parametrize("answer", ["keep", "luck:0"])
+def test_real_contest_row_disagreeing_with_its_resolution_is_a_mismatch(
+    session: Session, answer: str
+) -> None:
+    story = _Story()
+    _persist_ledger(session, story, answer, tamper={"contest_resolution_json": None})
+
+    states = {(e.state, e.basis, e.facts) for e in _read(session, story)}
+
+    assert (
+        RollEvidenceState.CONFIRMED_INCONSISTENCY,
+        EvidenceBasis.LEDGER_MISMATCH,
+        None,
+    ) in states
+
+
+@pytest.mark.parametrize("answer", ["keep", "luck:0"])
+def test_real_contest_with_its_resolution_carrier_lost_is_corrupt(
+    session: Session, answer: str
+) -> None:
+    # Drop the die the resolution names: its carrier is orphaned, which the
+    # ledger's own integrity check refuses; the reader says corrupt, not
+    # mismatch, and never raises.
+    story = _Story()
+    _persist_ledger(session, story, answer, drop_order=_completed_die_order(answer))
+
+    bases = {e.basis for e in _read(session, story)}
+
+    assert EvidenceBasis.CORRUPT_RECORD in bases
+    assert EvidenceBasis.LEDGER_MISMATCH not in bases
+
+
 # --- story scope ------------------------------------------------------------
 
 

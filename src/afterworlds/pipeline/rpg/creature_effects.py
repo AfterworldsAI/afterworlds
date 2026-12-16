@@ -64,7 +64,9 @@ from afterworlds.pipeline.rpg.conditions import established
 from afterworlds.pipeline.rpg.damage import (
     DamageTaken,
     fixed_part,
+    most_damage,
     preflight,
+    reaction_gone,
     take_damage,
     with_relentless_rage,
     with_undead_fortitude,
@@ -548,6 +550,7 @@ def prepare(
     proposal: RollProposal,
     actor: TurnCharacter,
     subjects: dict[tuple[str, str], TurnSubject],
+    coordination: TurnCoordination | None = None,
 ) -> PreparedSaveEffect:
     """Validate a ``creature_save_effect`` and prepare every target's save,
     or refuse (typed)."""
@@ -580,6 +583,13 @@ def prepare(
     keys = [(r.kind, str(r.subject_id)) for r in sel.targets]
     if len(set(keys)) != len(keys):
         raise _refuse(RefusalKind.INVALID_SELECTION, "a target is named twice")
+    near = sel.targets_within_5_feet
+    if near is not None and not {(r.kind, str(r.subject_id)) for r in near} <= set(
+        keys
+    ):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION, "targets_within_5_feet names only targets"
+        )
     _enemy_cohort(sel, fact, source, keys, actor, subjects)
     t = fact.targets
     if t.count is not None and len(keys) > t.count:
@@ -634,9 +644,27 @@ def prepare(
         # Relentless Rage's save is the acting character's choice, asked even
         # after hidden damage (#231 Owner ruling A), naming nothing hidden.
         relentless = target is actor
+        most = most_damage(fact.failure_damage, critical=False)
+        from afterworlds.pipeline.rpg import retaliation
+
+        within = (
+            None
+            if near is None
+            else (ref.kind, str(ref.subject_id))
+            in {(r.kind, str(r.subject_id)) for r in near}
+        )
         for term in fact.failure_damage:
             assert term.damage_type is not None
-            preflight(target, term.damage_type, relentless=relentless)
+            preflight(
+                target,
+                term.damage_type,
+                relentless=relentless,
+                most=most,
+                reaction_spent=reaction_gone(coordination, target),
+                within_5_feet=within,
+                # Typed, offered after the damage (#231 Owner choice A).
+                retaliation=relentless and retaliation.typed(target.index),
+            )
         # The target's immunity to each condition a failure imposes, read
         # before any die (it can refuse for an unvalidated recorded one).
         # "a creature that has the Prone condition" (Trample): read from the

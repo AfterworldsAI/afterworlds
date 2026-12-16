@@ -33,11 +33,12 @@ operations.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Concatenate
 
 from afterworlds.ingestion.mechanical.representation import (
+    ActionCost,
     ConditionKind,
     CreatureRegenerationFact,
     DamageAtZeroHitPointsFact,
@@ -63,7 +64,11 @@ from afterworlds.ingestion.mechanical.representation import (
     ZeroHitPointSaveFact,
     ZeroHitPointTrigger,
 )
-from afterworlds.models.dnd5e_state import DeathState
+from afterworlds.models.dnd5e_state import (
+    DeathState,
+    SubjectReference,
+    TurnCoordination,
+)
 from afterworlds.models.enums import ConditionVisibility
 from afterworlds.models.rpg import SheetEffect
 from afterworlds.pipeline.rpg import familiars, lifecycle, rest_marks
@@ -73,13 +78,23 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
     certify,
 )
-from afterworlds.pipeline.rpg.conditions import effective
-from afterworlds.pipeline.rpg.defense import damage_responses, facts_of
+from afterworlds.pipeline.rpg.conditions import cannot_act, effective
+from afterworlds.pipeline.rpg.defense import (
+    CREATURE_DAMAGE_REACTIONS,
+    MISSILE_ITEMS,
+    REACTION_ITEMS,
+    _held_features,
+    active_items,
+    damage_responses,
+    facts_of,
+    storms_thunder,
+)
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
+from afterworlds.services.dnd5e_state.coordination import reaction_spent
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
     TurnCreature,
@@ -104,6 +119,50 @@ __all__ = [
 ]
 
 _RULES = "play.damage_and_healing"
+#: "When you are reduced to 0 Hit Points but not killed outright, you can
+#: drop to 1 Hit Point instead" (character-origins.md:323): untyped, and its
+#: Long Rest use is not recorded, so damage that can drop an Orc to 0 refuses
+#: (:func:`preflight` by the damage's maximum, :func:`take_damage` by the drop).
+RELENTLESS_ENDURANCE = "character_origins.orc/relentless_endurance"
+#: Retaliation answers damage "from a creature that is within 5 feet"
+#: (classes.md:365); it states no sight requirement, so a hidden roll is no
+#: reason to rule it out, only a source stated beyond 5 feet.
+RETALIATION = "classes.barbarian.path_of_the_berserker.retaliation"
+
+
+def reaction_gone(coordination: TurnCoordination | None, target: TurnSubject) -> bool:
+    """Whether *target*'s Reaction is spent in *coordination*'s encounter."""
+    ref = SubjectReference(
+        kind="character" if isinstance(target, TurnCharacter) else "creature",
+        subject_id=target.subject_id,
+    )
+    return coordination is not None and reaction_spent(coordination, ref)
+
+
+def relentless_endurance(target: TurnSubject) -> bool:
+    species = target.stored.state.species if isinstance(target, TurnCharacter) else None
+    return species is not None and species.record_key == "character_origins.orc"
+
+
+def most_damage(terms: Sequence[DamageTerm], *, critical: bool = True) -> int | None:
+    """The most *terms* can total, a Critical Hit's doubled dice included when
+    *critical*; ``None`` when a term has a runtime addend or no amount."""
+    total = 0
+    for term in terms:
+        dice = term.dice
+        if dice is None:
+            amount = term.constant if term.constant is not None else term.average
+            if term.addends or amount is None:
+                return None
+            total += amount
+            continue
+        if term.addends:
+            return None
+        faces = int(dice.die.value[1:]) * dice.count * (2 if critical else 1)
+        total += faces + dice.modifier + (term.constant or 0)
+    return total
+
+
 #: Procedure components this module implements (certified with the operation).
 DAMAGE_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("glossary.resistance", "halving"),
@@ -239,13 +298,33 @@ def fixed_part(term: DamageTerm) -> int | None:
 
 
 def preflight(
-    target: TurnSubject, damage_type: DamageType, *, relentless: bool = False
+    target: TurnSubject,
+    damage_type: DamageType,
+    *,
+    relentless: bool = False,
+    light: str | None = None,
+    attack: str | None = None,
+    most: int | None = None,
+    reaction_spent: bool = False,
+    within_5_feet: bool | None = None,
+    retaliation: bool = False,
 ) -> None:
     """Every refusal :func:`take_damage` could raise for *target* and
     *damage_type*, raised now, before any die is rolled: the recorded state the
     lifecycle needs, the zero-HP treatment and the damage responses.
     *relentless*: the route offers Relentless Rage's save at a drop to 0
-    (:func:`with_relentless_rage`, shown, with a decision source)."""
+    (:func:`with_relentless_rage`, shown, with a decision source). *light*:
+    the target's light, where the route carries it (``damage_responses``).
+    *attack*: ``"melee"`` or ``"ranged"`` for an attack's damage, ``None``
+    otherwise. *most*: the most the whole damage can total, where the route
+    knows it. *reaction_spent*: the target's Reaction is spent, so no
+    Reaction of its can answer (#231 M1), as when a condition keeps it from
+    taking Reactions. *within_5_feet*: whether the source is within 5 feet of
+    the target, as the selection states (``None``: not stated); ``False``
+    rules out Retaliation (:data:`RETALIATION`). A hidden roll rules out no
+    Reaction: an eligible one is held here, before any die. *retaliation*:
+    the route offers Retaliation to the damaged character's player after the
+    damage (:mod:`.retaliation`, typed under the binding), so it is not held."""
     familiars.no_zero_hp_path(target, "damage")
     index = target.index
     if index is None:
@@ -289,6 +368,43 @@ def preflight(
     done = rage.executed(target)  # its Resistance is a damage response
     if isinstance(target, TurnCharacter):
         rage.before_damage(target, relentless)
+        # Every preflight caller's damage is a creature's roll (falls are not).
+        reacting = sorted(_held_features(target, index) & CREATURE_DAMAGE_REACTIONS)
+        if within_5_feet is False or retaliation:
+            reacting = [r for r in reacting if r != RETALIATION]
+        if storms_thunder(target.stored.state):
+            reacting.append("character_origins.goliath/giant_ancestry")
+        if attack == "ranged":
+            reacting += active_items(target, REACTION_ITEMS)
+        if (
+            reacting
+            and not reaction_spent
+            and cannot_act(target, ActionCost.REACTION) is None
+        ):
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"the target's {reacting[0]} can answer a creature's damage roll "
+                "with a Reaction and is not executable here",
+            )
+        missiles = MISSILE_ITEMS - REACTION_ITEMS if attack == "ranged" else ()
+        for item in active_items(target, missiles):
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"the target's magic item {item} can change the damage of a "
+                "Ranged weapon's attack and is not executable here",
+            )
+        hp = target.stored.state.hit_points
+        assert hp is not None
+        if (
+            relentless_endurance(target)
+            and hp.current > 0
+            and (most is None or most - (hp.temporary or 0) >= hp.current)
+        ):
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"the target's species trait {RELENTLESS_ENDURANCE} can answer "
+                "this damage's drop to 0 Hit Points and is not executable here",
+            )
     unexecuted = [e for e in other_effects(target) if e.instance_id not in done]
     if unexecuted:
         raise _refuse(
@@ -296,7 +412,7 @@ def preflight(
             f"the target's active effect {unexecuted[0].source.record_key} can "
             "change the damage it takes and is not executable here",
         )
-    _modified(index, 1, damage_responses(target, damage_type))
+    _modified(index, 1, damage_responses(target, damage_type, light))
     for eff in effective(target, index):
         for fact in facts_of(index, f"glossary.{eff.condition.value}"):
             if isinstance(fact, DamageResponseFact):
@@ -533,6 +649,7 @@ def take_damage(
     more: tuple[tuple[int, DamageType], ...] = (),
     dies_at_zero: bool = False,
     relentless: bool = False,
+    light: str | None = None,
 ) -> DamageTaken:
     """The effects on *target* of *amount* damage of *damage_type* (and of
     each further ``(amount, type)`` in *more*: one hit's other damage terms),
@@ -563,7 +680,7 @@ def take_damage(
     taken = 0
     suppressing = False
     for part, part_type in ((amount, damage_type), *more):
-        part_responses = damage_responses(target, part_type)
+        part_responses = damage_responses(target, part_type, light)
         found += part_responses
         part_taken = _modified(index, max(0, part), part_responses)
         taken += part_taken
@@ -685,6 +802,13 @@ def take_damage(
             tuple(effects),
         )
 
+    if relentless_endurance(target):
+        # Its preflight allowed only damage that could not drop it this far.
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the target's species trait {RELENTLESS_ENDURANCE} can answer this "
+            "drop to 0 Hit Points and is not executable here",
+        )
     # Reaching 0 Hit Points: overflow before the bound.
     overflow = floor - new_current
     effects.append(effect("current_hp", "set", floor))

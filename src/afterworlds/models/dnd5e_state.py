@@ -981,6 +981,11 @@ class Dnd5eCharacterState(_SharedState):
     #: ``regain_expended_uses`` the regain is taken, and absent (every earlier
     #: sheet) it is saved for later.
     persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None
+    #: Heroic Inspiration's standing hidden-roll preference (CRD Issue 15d,
+    #: #231), set when Resourceful is gained and kept across Long Rests. A
+    #: hidden roll never asks; with ``reroll_natural_1`` a natural 1 on the
+    #: d20 of a hidden D20 Test is rerolled, and absent it is saved.
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
     saving_throw_proficiencies: tuple[SavingThrowGrant, ...] | None = None
     weapon_proficiencies: tuple[WeaponProficiencyGrant, ...] | None = None
     armor_training: tuple[ArmorTrainingGrant, ...] | None = None

@@ -19,7 +19,8 @@ events; in the second they are the GameMaster's own
 ``end_encounter`` proposals on delivered Turns. This rig wires no
 action-resolution sequence,
 so the GameMaster's proposed ability stands; the player's choice through a
-sequence is proved in that module.
+sequence is proved in that module. The rest tests wire one (``_sequenced``)
+once the Human holds Heroic Inspiration, whose reroll only a sequence asks.
 """
 
 from __future__ import annotations
@@ -40,6 +41,8 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg import advancement, rage, sheet_legality
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
+from afterworlds.pipeline.rpg.sequence import ActionResolutionService
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
 from afterworlds.services.dnd5e_state import coordination, validation
 from afterworlds.services.dnd5e_state import store as state_store
@@ -81,9 +84,8 @@ class _Pass:
         with self._factory() as s:
             return coordination.read(s, story_id)
 
-    def adjudicate(self, ctx: Any, state: Any, sheet: Any, dice: Any, **kw: Any) -> Any:
-        self.dice = self.script or MagicMock(wraps=dice)
-        service = RpgAdjudicationPassService(
+    def _service(self, sheet: Any) -> RpgAdjudicationPassService:
+        return RpgAdjudicationPassService(
             adapter=D20RulesSystemAdapter(),
             subject_loader=lambda _story, ref: self.creatures.get(
                 str(ref.subject_id), sheet
@@ -92,8 +94,18 @@ class _Pass:
             bounded_loader=lambda _story, _ref: [],
             aura_loader=lambda _story: [],
         )
+
+    def adjudicate(self, ctx: Any, state: Any, sheet: Any, dice: Any, **kw: Any) -> Any:
+        self.dice = self.script or MagicMock(wraps=dice)
         kw["provider"] = _FakeProvider(self.rolls)
-        return service.adjudicate(ctx, state, sheet, self.dice, **kw)
+        return self._service(sheet).adjudicate(ctx, state, sheet, self.dice, **kw)
+
+    # The action-resolution sequence's own calls (``_sequenced``).
+    def prepare_turn(self, story_id: Any, sheet: Any, *args: Any, **kw: Any) -> Any:
+        return self._service(sheet).prepare_turn(story_id, sheet, *args, **kw)
+
+    def resolve_turn(self, prepared: Any, *args: Any, **kw: Any) -> Any:
+        return self._service(prepared.sheet).resolve_turn(prepared, *args, **kw)
 
 
 def _integrated() -> Any:
@@ -584,6 +596,19 @@ def _rest_story(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> _Spann
     return _Spanning(session_factory, monkeypatch)
 
 
+def _sequenced(story: _Spanning) -> None:
+    """Wire the action-resolution sequence, as production always does: a
+    Human with Heroic Inspiration may reroll a die, which only a sequence can
+    ask (``rerolls.preflight``)."""
+    story.rig.orch._rpg_sequence_service = ActionResolutionService(  # noqa: SLF001
+        story.adjudication,  # type: ignore[arg-type]
+        D20RulesSystemAdapter(),
+        SystemRandomDiceService(),
+        story.factory,
+        story.rig.orch._rpg_session_sheet_resolver,  # noqa: SLF001
+    )
+
+
 def _store(story: _Spanning, **update: Any) -> None:
     """Change the stored sheet directly, as a prior session left it."""
     with story.factory() as s:
@@ -717,6 +742,7 @@ def test_a_rest_episode_spans_delivered_turns_and_gives_rages_back(
         # duplicate, lost in the one-character group; nothing is asked.
         assert story.stored().species.record_key == "character_origins.human"
         _store(story, heroic_inspiration=True)
+        _sequenced(story)  # its holder's Turns need one from here
         (record,) = story.turn(done).proposals
         provenance = json.loads(record.modifiers_json)
         assert provenance["rage_ended"] == new_rage
@@ -742,6 +768,7 @@ def test_a_long_rest_stopped_at_70_then_10_minutes_credits_once_and_inspires(
     8 + 2 hours rested, and the uninspired Human gains Heroic Inspiration in
     the finishing record."""
     story = _rest_story(session_factory, monkeypatch)
+    _sequenced(story)
     spell = {"rest_interruption": "casting_spell_other_than_cantrip"}
     try:
         [rages] = [

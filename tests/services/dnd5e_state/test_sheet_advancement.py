@@ -1010,8 +1010,9 @@ def test_a_fighter_enters_monk_through_the_sheet_offer(
     """The legal entry, offered on the sheet and confirmed: Monk level 1 with
     the Hit Points for a level after the first (Monk's fixed 5, Constitution
     +1), a separate d8 pool, no proficiency or other grant, and nothing else
-    moved. Its Unarmored Defense is then refused in play by the Armor Class
-    guard, as for any Monk."""
+    moved. In play the sheet's recorded ordinary base stands (10 + Dexterity);
+    Unarmored Defense (10 + Dexterity + Wisdom) applies only once recorded,
+    and with no record the two differing bases refuse (Only One Base AC)."""
     old = scored(with_xp(fighter((LEVEL_1,), 11), 300), wisdom=13)
     story, sheet = in_story(table, srd_content, old)
     found = review(table, story)
@@ -1057,11 +1058,43 @@ def test_a_fighter_enters_monk_through_the_sheet_offer(
         MONK,
         1,
     )
-    # In play, Monk's Unarmored Defense is an unexecuted Armor Class source.
-    defense.armor_class(srd_character(old))
+    # In play (unarmored, no Shield; Dexterity 14, Wisdom 13): the recorded
+    # ordinary base stands, unchanged by the entry.
+    assert state.base_armor_class == old.base_armor_class
+    unarmored = "classes.monk.unarmored_defense"
+    before = defense.armor_class(srd_character(old))
+    after = defense.armor_class(srd_character(state))
+    assert (after.value, after.source, after.breakdown) == (
+        before.value,
+        before.source,
+        before.breakdown,
+    )
+    assert (after.value, after.source) == (12, "play.d20_tests/base_ac")
+    assert validation.base_armor_class_options(index, state) == (
+        "default",
+        "monk_unarmored_defense",
+    )
+    # Recorded, Unarmored Defense gives 10 + Dexterity 2 + Wisdom 1.
+    chosen = state.model_copy(
+        update={
+            "base_armor_class": validation.base_armor_class_of("monk_unarmored_defense")
+        }
+    )
+    ac = defense.armor_class(srd_character(chosen))
+    assert (ac.value, ac.source) == (13, unarmored)
+    assert ac.breakdown == {
+        "unarmored_defense_base": 10,
+        "dexterity_modifier": 2,
+        "wisdom_modifier": 1,
+    }
+    # Unrecorded, the differing bases are never chosen for the bearer.
     with pytest.raises(AdjudicationRefusal) as caught:
-        defense.armor_class(srd_character(state))
-    assert "unarmored_defense" in caught.value.detail
+        defense.armor_class(
+            srd_character(state.model_copy(update={"base_armor_class": None}))
+        )
+    assert caught.value.kind is RefusalKind.MISSING_STATE
+    assert unarmored in caught.value.detail
+    assert "base_armor_class" in caught.value.detail
 
 
 def test_monks_entry_record_states_only_the_two_reviewed_facts() -> None:

@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
 
@@ -51,27 +51,31 @@ from afterworlds.models.rpg import (
     PlayerModifierView,
     PlayerRollInstructionView,
     PlayerRollTermView,
+    RerollLink,
     ResolvedAdjudicationRecord,
     RollAdjustmentOption,
     RollInstructionSnapshot,
     RollModifierComponent,
     RollProposal,
     SequenceProgressView,
+    SheetEffect,
     SubjectRef,
     WriterAdjudicationView,
 )
-from afterworlds.pipeline.rpg import ids
+from afterworlds.pipeline.rpg import ids, rerolls
 from afterworlds.pipeline.rpg.dice import (
     DecisionRequest,
     DiceService,
     RollRequest,
     modifier_total,
+    parse_expression,
     term_of,
 )
 from afterworlds.pipeline.rpg.models import (
     ActionSequenceIntegrityError,
     PlayerInputRequired,
 )
+from afterworlds.pipeline.rpg.rerolls import Holder
 
 __all__ = [
     "AcceptedDecision",
@@ -129,10 +133,14 @@ def build_snapshot(
             RollAdjustmentOption(
                 option_id=option_id,
                 ability_id=ability_id,
-                timing=RollAdjustmentTiming.PRE_ROLL,
+                timing=timing,
                 player_visible_label=label,
             )
-            for option_id, ability_id, label in request.options
+            for timing, offered in (
+                (RollAdjustmentTiming.PRE_ROLL, request.options),
+                (RollAdjustmentTiming.POST_ROLL_BEFORE_OUTCOME, request.post_roll),
+            )
+            for option_id, ability_id, label in offered
         ),
         sequence_id=sequence_id,
         step_id=ids.derived(sequence_id, f"step:{base}"),
@@ -232,6 +240,9 @@ class AcceptedDecision:
     option_id: str
     operation: int
     index: int
+    #: A contest's resolution, when keeping a die after a post-roll question
+    #: completed it (ADR-015b Group 3 post-roll amendment).
+    contest_resolution: ContestResolution | None = None
 
 
 @dataclass(frozen=True)
@@ -268,10 +279,25 @@ class SequenceDice:
     accept: AcceptedRoll | AcceptedDecision | None = None
     revisions: dict[str, int] = field(default_factory=dict)
     new_steps: list[NewStep] = field(default_factory=list)
+    #: Who may reroll a die once it shows (CRD Issue 15d; ADR-015b Group 3
+    #: post-roll amendment), bound per operation from the state it resolves
+    #: against (:func:`.rerolls.bind`). ``None`` until bound: a character's
+    #: die then fails closed rather than skip a reroll it may be owed.
+    holders: dict[tuple[str, str], Holder] | None = None
+    #: Heroic Inspiration expended, by operation: the operation's record
+    #: carries these effects (its own sheet effects, applied at delivery).
+    spent_effects: dict[int, list[SheetEffect]] = field(default_factory=dict)
+    #: Each reroll taken, by operation: the record's provenance carries them.
+    rerolled: dict[int, list[dict[str, object]]] = field(default_factory=dict)
     _operation: int = -1
     _hidden: bool = False
     _die: int = 0
     _decision: int = 0
+    #: The next of the operation's accepted rolls, in the order drawn (a
+    #: reroll is drawn between its die and the next one).
+    _cursor: int = 0
+    #: Holders who expended Heroic Inspiration in this run.
+    _spent: set[tuple[str, str]] = field(default_factory=set)
     #: This run's dice of the current operation: ``die -> (snapshot, dice)``.
     _served: dict[int, tuple[RollInstructionSnapshot, DiceResult]] = field(
         default_factory=dict
@@ -283,7 +309,7 @@ class SequenceDice:
     def operation(self, index: int, hidden: bool) -> Iterator[None]:
         """Resolve operation *index* (its dice, decisions and identities)."""
         self._operation, self._hidden = index, hidden
-        self._die = self._decision = 0
+        self._die = self._decision = self._cursor = 0
         self._served = {}
         with ids.scoped(ids.derived(self.sequence_id, f"operation:{index}")):
             yield
@@ -297,6 +323,8 @@ class SequenceDice:
     def roll_described(self, expression: str, request: RollRequest) -> DiceResult:
         op, die = self._operation, self._die
         self._die += 1
+        hidden = self._hidden or request.hidden
+        request = self._announced(expression, request, hidden)
         snapshot = build_snapshot(
             expression,
             request,
@@ -311,43 +339,227 @@ class SequenceDice:
                 "a contest participant's instruction is not the one frozen when "
                 "the contest was created"
             )
+        result, last = self._draw(expression, request, snapshot)
+        result, last = self._post_roll(request, snapshot, result, last, hidden)
+        if last is not None:
+            # The die's final step was taken in this run: a contest it
+            # completes is resolved on the result as it now stands, and the
+            # resolution rides on that step (ADR-015b Group 17; Group 3
+            # post-roll amendment).
+            resolution = self._resolution(die, snapshot, result)
+            if resolution is not None:
+                self._resolutions[resolution.contest_id] = resolution
+                self._attach(last, resolution)
+        return self._serve(die, snapshot, result)
+
+    def announced(self, expression: str, request: RollRequest) -> RollRequest:
+        """*request* as a shown die of this run is described, its post-roll
+        options included: for a die accepted before the run draws it (a
+        move's fall)."""
+        return self._announced(expression, request, self._hidden or request.hidden)
+
+    def _announced(
+        self, expression: str, request: RollRequest, hidden: bool
+    ) -> RollRequest:
+        """*request* and any frozen counterpart with the post-roll options
+        their rollers hold now (:func:`.rerolls.announce`)."""
+        rollers = [request.roller]
+        if request.counterpart is not None:
+            rollers.append(request.counterpart[1].roller)
+        if self.holders is None and any(k == "character" for k, _ in rollers):
+            raise ActionSequenceIntegrityError(
+                "a character's die was described before its operation bound "
+                "who may reroll (rerolls.bind)"
+            )
+        holders = self.holders or {}
+        request = rerolls.announce(
+            request,
+            holders.get(request.roller),
+            parse_expression(expression)[1],
+            heroic_left=request.roller not in self._spent,
+            hidden=hidden,
+        )
+        if request.counterpart is None:
+            return request
+        expr, other = request.counterpart
+        announced = rerolls.announce(
+            other,
+            holders.get(other.roller),
+            parse_expression(expr)[1],
+            heroic_left=other.roller not in self._spent,
+            hidden=self._hidden or other.hidden,
+        )
+        return replace(request, counterpart=(expr, announced))
+
+    def _draw(
+        self, expression: str, request: RollRequest, snapshot: RollInstructionSnapshot
+    ) -> tuple[DiceResult, int | None]:
+        """The die *snapshot* describes: already accepted, the Sojourner's
+        submission, a pause for it, or the backend's. Returns its dice and,
+        when taken in this run (drawn or submitted), its index in
+        ``new_steps``."""
+        op = self._operation
         done = self.rolls.get(op, [])
-        if die < len(done):
-            if done[die].snapshot != snapshot:
+        position = self._cursor
+        self._cursor += 1
+        if position < len(done):
+            if done[position].snapshot != snapshot:
                 raise ActionSequenceIntegrityError(
                     "an accepted roll's instruction is not reproduced by the "
                     "current state"
                 )
-            accepted = done[die].contest_resolution
+            accepted = done[position].contest_resolution
             if accepted is not None:
                 self._resolutions[accepted.contest_id] = accepted
-            return self._serve(die, snapshot, done[die].result)
+            return done[position].result, None
         accept = self.accept
         if (
             isinstance(accept, AcceptedRoll)
             and accept.snapshot.operation_index == op
-            and accept.snapshot.die_index == die
+            and accept.snapshot.die_index == snapshot.die_index
         ):
             if accept.snapshot != snapshot:
                 raise ActionSequenceIntegrityError(
                     "the pending instruction is not reproduced by the current state"
                 )
             self._record(NewStep(roll=accept))
-            return self._serve(die, snapshot, accept.result)
+            return accept.result, len(self.new_steps) - 1
         if self.player_owned(request):
             raise PlayerInputRequired(roll=snapshot)
         result = self.backend.roll(expression)
         hidden = self._hidden or request.hidden
         kind = ResolvedStepKind.HIDDEN_ROLL if hidden else ResolvedStepKind.AI_ROLL
-        resolution = self._resolution(die, snapshot, result)
-        if resolution is not None:
-            self._resolutions[resolution.contest_id] = resolution
-        self._record(
-            NewStep(
-                roll=AcceptedRoll(snapshot, result, kind, contest_resolution=resolution)
+        self._record(NewStep(roll=AcceptedRoll(snapshot, result, kind)))
+        return result, len(self.new_steps) - 1
+
+    def _post_roll(
+        self,
+        request: RollRequest,
+        snapshot: RollInstructionSnapshot,
+        result: DiceResult,
+        last: int | None,
+        hidden: bool,
+    ) -> tuple[DiceResult, int | None]:
+        """Rerolls the roller takes now that the die shows, before anything
+        uses it (CRD Issue 15d; ADR-015b Group 3 post-roll amendment): a shown
+        roll asks, on the holder's turn or off it; a hidden one takes Luck and
+        spends Heroic Inspiration only under the standing preference. Each
+        reroll is a described die of the same operation; the pool keeps the
+        new die in place of the old and selects its kept die again. Once a die
+        is rerolled, only that die may be rerolled again, by another ability.
+        Returns the dice as they now stand and the index of the run's step
+        that settled them, if any."""
+        holder = (self.holders or {}).get(request.roller)
+        offered = frozenset(o[0] for o in request.post_roll)
+        if holder is None or not offered:
+            return result, last
+        op, die = snapshot.operation_index, snapshot.die_index
+        term = snapshot.terms[0]
+        values = tuple(result.raw_rolls)
+        if not values:
+            if term.count != 1:
+                raise ActionSequenceIntegrityError(
+                    "a pool a reroll may follow was accepted without its faces"
+                )
+            values = (result.chosen,)
+        used: set[str] = set()
+        chosen = result.chosen
+        attempt = 0
+        only: int | None = None
+        while True:
+            found = rerolls.choices(
+                holder, snapshot.purpose, term, values, offered - used, only
             )
+            if not found:
+                break
+            if hidden:
+                pick = rerolls.automatic(found, holder, snapshot.purpose, term.sides)
+            else:
+                before = len(self.new_steps)
+                option = self.decide(
+                    rerolls.decision(
+                        holder, snapshot.display_label, term, values, found
+                    )
+                )
+                last = before if len(self.new_steps) > before else None
+                pick = next((c for c in found if c.option_id == option), None)
+                if pick is None and option != rerolls.KEEP:
+                    raise ActionSequenceIntegrityError(
+                        f"{option!r} is not a reroll this die offered"
+                    )
+            if pick is None:
+                break
+            attempt += 1
+            expression, described = rerolls.reroll_request(request, pick, term.sides)
+            again = build_snapshot(
+                expression,
+                described,
+                sequence_id=self.sequence_id,
+                operation=op,
+                die=rerolls.REROLL_STRIDE * attempt + die,
+                revision=1,
+            ).model_copy(
+                update={
+                    "reroll": RerollLink(
+                        rerolls_step_id=snapshot.step_id,
+                        position=pick.position,
+                        ability_id=pick.ability,
+                    )
+                }
+            )
+            new, last = self._draw(expression, described, again)
+            face = new.raw_rolls[0] if new.raw_rolls else new.chosen
+            # The die it replaced, kept on the record: a run that never pauses
+            # has no ledger to hold it (a hidden reroll, an unasked one).
+            self.rerolled.setdefault(op, []).append(
+                {
+                    "die": die,
+                    "position": pick.position,
+                    "ability": pick.ability,
+                    "replaced": values[pick.position],
+                    "face": face,
+                }
+            )
+            values, chosen = rerolls.compose(term, values, pick.position, face)
+            used.add(pick.ability)
+            only = pick.position
+            if pick.ability == rerolls.HEROIC:
+                self._spent.add(holder.subject)
+                self.spent_effects.setdefault(op, []).append(rerolls.spend(holder))
+        if attempt == 0:
+            return result, last
+        return (
+            DiceResult(expression=result.expression, raw_rolls=values, chosen=chosen),
+            last,
         )
-        return self._serve(die, snapshot, result)
+
+    def unclaimed(self, paused: bool = False) -> None:
+        """Fail a run whose Heroic Inspiration expenditure or reroll no record
+        took (:func:`.rerolls.claim`): a reroll is never free or unrecorded by
+        omission. When the run *paused*, the paused operation has no record
+        yet; both are taken again when it completes."""
+        open_op = self._operation if paused else None
+        if any(
+            v
+            for taken in (self.spent_effects, self.rerolled)
+            for op, v in taken.items()
+            if op != open_op
+        ):
+            raise ActionSequenceIntegrityError(
+                "a reroll or Heroic Inspiration expenditure was taken by an "
+                "operation whose record does not carry it"
+            )
+
+    def _attach(self, index: int, resolution: ContestResolution) -> None:
+        """Carry a contest's resolution on the run's step that completed it."""
+        step = self.new_steps[index]
+        if step.roll is not None:
+            roll = replace(step.roll, contest_resolution=resolution)
+            self.new_steps[index] = NewStep(roll=roll)
+        else:
+            assert step.decision is not None  # noqa: S101 - one or the other
+            decision = replace(step.decision, contest_resolution=resolution)
+            self.new_steps[index] = NewStep(decision=decision)
 
     def contest_resolution(self, contest_id: UUID) -> ContestResolution | None:
         """The contest's combined resolution as its completing event holds it
@@ -388,13 +600,31 @@ class SequenceDice:
             before.contest.certificate,
         )
 
-    def answered(self, op: int) -> bool:
+    def answered(self, op: int, ref: str | None = None) -> bool:
         """Whether operation *op* has a decision the Sojourner already
         answered, or answers now: a delivered operation's question is asked
-        again only to replay that answer (ADR-015b 15b-50)."""
+        again only to replay that answer (ADR-015b 15b-50). With *ref*, only
+        a decision resting on that rule counts (an operation's earlier
+        questions, a reroll's say, are not that one)."""
         accept = self.accept
-        return bool(self.decisions.get(op)) or (
-            isinstance(accept, AcceptedDecision) and accept.operation == op
+        found = [*self.decisions.get(op, ())]
+        if isinstance(accept, AcceptedDecision) and accept.operation == op:
+            found.append(accept)
+        return any(ref is None or ref in d.snapshot.source_rule_refs for d in found)
+
+    def after_earlier_questions(self, op: int, ref: str) -> None:
+        """Number the operation's question resting on *ref* after every other
+        decision *op* took (a reroll's, say), whether this run replayed,
+        accepted or never reached them: it is asked once the operation's own
+        resolution is over, in a scope opened again for it."""
+        taken = [
+            *self.decisions.get(op, ()),
+            *(s.decision for s in self.new_steps if s.decision is not None),
+        ]
+        self._decision = sum(
+            1
+            for d in taken
+            if d.operation == op and ref not in d.snapshot.source_rule_refs
         )
 
     def decide(self, described: DecisionRequest) -> str:
@@ -409,6 +639,9 @@ class SequenceDice:
                 raise ActionSequenceIntegrityError(
                     "an accepted decision is not reproduced by the current state"
                 )
+            accepted = done[index].contest_resolution
+            if accepted is not None:
+                self._resolutions[accepted.contest_id] = accepted
             return done[index].option_id
         accept = self.accept
         if isinstance(accept, AcceptedDecision) and (
@@ -650,15 +883,35 @@ def roll_view(
         ),
         visible_modifiers=visible,
         visible_modifier_total=sum(m.value for m in visible),
-        adjustment_options=tuple(
-            PlayerAdjustmentOptionView(
-                option_id=o.option_id,
-                player_visible_label=o.player_visible_label,
-                resource_preview=o.resource_preview,
-            )
-            for o in snapshot.adjustment_options
+        adjustment_options=_options(snapshot, RollAdjustmentTiming.PRE_ROLL),
+        post_roll_options=_options(
+            snapshot, RollAdjustmentTiming.POST_ROLL_BEFORE_OUTCOME
         ),
+        raw_values_required=raw_values_required(snapshot),
     )
+
+
+def _options(
+    snapshot: RollInstructionSnapshot, timing: RollAdjustmentTiming
+) -> tuple[PlayerAdjustmentOptionView, ...]:
+    return tuple(
+        PlayerAdjustmentOptionView(
+            option_id=o.option_id,
+            player_visible_label=o.player_visible_label,
+            resource_preview=o.resource_preview,
+        )
+        for o in snapshot.adjustment_options
+        if o.timing is timing
+    )
+
+
+def raw_values_required(snapshot: RollInstructionSnapshot) -> bool:
+    """Whether each die's face must be reported: a post-roll option chooses
+    among a pool's faces, which an aggregate total does not show."""
+    return any(
+        o.timing is RollAdjustmentTiming.POST_ROLL_BEFORE_OUTCOME
+        for o in snapshot.adjustment_options
+    ) and any(t.count > 1 for t in snapshot.terms)
 
 
 def _total(snapshot: RollInstructionSnapshot, result: DiceResult) -> int:

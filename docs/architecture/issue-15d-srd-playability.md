@@ -1633,6 +1633,150 @@ prepending its entry to the version line, with the contract text unchanged.
   Regeneration on the Troll Limb, Oni and Shield Guardian.
 * Activation, milestone 1 completion and Owner acceptance.
 
+## C23 current status (14 December 2026)
+
+This section supersedes, where they differ, the C21 status above and earlier
+statements of what play refuses, including the `unprinted` Initiative row
+under "Review correction (6 December 2026)". For each contributor's guard
+and probe, see `issue-15d-ac1-contributor-comparison.md` (its M1, C22 and
+C23 sections). It describes the code, tests and prompt as read
+on 14 December 2026. It closes no milestone or inventory row and activates
+nothing.
+
+**Binding.** C23 (`srd-5-2-1-corpus-8781d4e0-a3b-c23.json`,
+`feef6b38…224c`, schema 35, projection `4e35ede4-…`) is recorded and
+selected, and `capability.CERTIFIED_RELEASE` names it. C22 is kept byte for
+byte as its predecessor. Codex approved C23 under the Owner's standing
+delegation; the Owner did not approve it personally
+(`review-15d-m1/recording-c23/`). C23 types 11 facts on 8 components:
+Retaliation, Halfling Luck, Heroic Inspiration, the one-die reroll limit, the
+Unarmed Strike and Gift of the Depths' Swim Speed. The executable operations
+are re-pinned under the unpublished `15b-manifest-14`. `ADAPTER_VERSION` is
+`15b-d20-18`, superseding the 13 December `15b-d20-17` record above. `-18`
+covers every play change in this unpublished PR, including those made after
+it was set; it does not move again before publication. The adjudication
+prompt is v45.
+
+**Inventory.** `inventory.json` binds C23 (schema 35, `15b-d20-18`,
+`15b-manifest-14`), written by the M1 contributor migration
+(`review-15d-m1/m1-contributors/inventory/`) and committed at `31bb5c8b`
+with its pins in `test_srd_inventory.py`. All 863 linked cases passed on
+`2063d49e`, and the stale C21 control was rejected with 201 errors
+(`.claude-pr/inv22-scratch/codex-c23.log`). The inventory holds 5803 rows:
+85 `guarded_refusal` (31 → 85, 54 credited) and 5718 `open`. No row is
+`playable` and none closes. C22 was recorded and selected in its turn; only
+its inventory write was not run, so the migration goes from C21 straight to
+C23.
+
+**Owner decisions.**
+* Retaliation, choice A (14 December 2026): it is offered to the Sojourner
+  after qualifying damage and never taken for them.
+* The GameMaster determines when the source exceptionally stays hidden as the
+  character strikes back (`source_remains_hidden`, Disadvantage).
+* Ambushes and plot information are preserved: the question is anonymous.
+  It may indicate proximity (the damage came from within 5 feet), but it
+  hides the source's identity and plot facts (no creature, entry, damage or
+  number), and an untriggered offer leaves only a hidden record.
+* Find Steed, D2 a (5 December 2026): an unridden steed whose creator is
+  capable shares its creator's count, and the printed Ties rule orders the
+  tie. The ridden (controlled mount) and Incapacitated (immediately after
+  its creator, acting independently) branches are the source's, kept beside
+  D2 a; reading the Incapacitated branch as governing when both hold is an
+  engineering reading.
+
+**Engineering readings, not Owner decisions.** These need no Owner approval.
+* *Codex's:* Luck rerolls a 1 on either d20 under
+  Advantage or Disadvantage; after a reroll only that same die may be
+  rerolled again; damage absorbed by Temporary Hit Points still triggers
+  Retaliation; a hidden roll takes Luck (free, never worse).
+* *Heroic Inspiration on a hidden roll* is saved unless the holder's standing
+  preference, set when Resourceful is gained, rerolls a natural 1. This
+  applies the Owner's standing hidden-roll preference guidance
+  (`rerolls.py`).
+* *`unseen_by_source`* (Advantage when the source can't see the character)
+  and Blinded's Disadvantage on the Retaliation attack apply the typed
+  combat rules.
+
+**What plays now.**
+* *Halfling Luck and Heroic Inspiration* execute as post-roll rerolls in the
+  shared dice path (`rerolls.py`) where C23 types them. A shown roll asks; a
+  hidden roll never asks. A Halfling's D20 Tests, Initiative included, no
+  longer refuse for Luck.
+* *Brave* refuses by name, before any die, only a save to avoid the
+  Frightened condition. The Halfling's other saves roll.
+* *Retaliation* (`retaliation.py`). When a creature's attack or save effect
+  can damage the character from within 5 feet while their Reaction is
+  unspent, the GameMaster offers it as `weapon_attack` proposals: one per
+  melee weapon in hand and one Unarmed Strike Damage option. Code checks the
+  offer before any die, and the player chooses after qualifying damage. A
+  hidden roll no longer holds a Berserker 10+. Still held before any die: an
+  Unarmed Strike's Grapple or Shove, a creature's Opportunity Attack on the
+  moving character, a committed move's own effect (`follows_move`), and any
+  creature damage that does not carry the offer.
+* *Orc Relentless Endurance* is not refused on all damage. Damage to an Orc
+  above 0 Hit Points refuses before any die only when:
+  * its most, less Temporary Hit Points, could drop the Orc to 0;
+  * the route does not know its most (a character's weapon attack, a damage
+    term with runtime addends);
+  * an earlier operation of the same Turn can already damage it
+    (`adapter.relentless_targets`), which over-refuses some Multiattacks.
+
+  Damage that can never drop it rolls. An actual drop to 0 still refuses at
+  the seam.
+* *Initiative, all 336 profiles* (`test_printed_initiative.py`):
+  * 332 print a modifier.
+    `test_every_printed_profile_rolls_its_printed_modifier_through_the_adapter`
+    enters each, at encounter start and on joining, through the production
+    `resolve_roll` with scripted dice. It asserts one d20, a total of the
+    face plus exactly the printed modifier, and no refusal. The 8 sunlight
+    profiles enter with the GameMaster's shade determination. The Avatar of
+    Death enters as a continuing creature, because its Hit Points are its
+    summoner's and it cannot be a newcomer.
+  * 4 print none (Animated Object, Otherworldly Steed, Giant Insect, Draconic
+    Spirit) and are never rolled. A narrated newcomer refuses on Hit Points
+    its stat block does not print as a number. A stored instance with no
+    recorded origin refuses on the missing entry.
+* *Created creatures* (`created_turns.py`): placement, not creation. A stored
+  creature is placed on its creator's count, with no die of its own, only
+  when all of these hold:
+  * its recorded origin is the spell whose stat block it is;
+  * that spell types one placement on the recorded component;
+  * its creator is recorded and it is not dismissed;
+  * any sustaining effect its origin records is still on its creator.
+
+  Animated objects, giant insects and draconic spirits act immediately after
+  their creator. Other placements (an item's, a trait's, Simulacrum's, a
+  split ooze's) refuse. Casting these spells, or creating a creature with its
+  origin, is not executed in play: placement applies only to a creature
+  already stored with that origin.
+* *Find Steed's steed.*
+  * Its creator is Incapacitated: it acts immediately after its creator.
+  * Otherwise the GameMaster states `riding`. Unridden, it shares its
+    creator's count and the tie order settles the tie (D2 a). Ridden, it refuses,
+    because controlled-mount movement is not executed. Unstated, duplicate
+    or misplaced riding also refuses.
+  * The same check runs at each `begin_turn`, so a steed mounted, or whose
+    creator recovered, since it entered gets no turn silently.
+  * Not executed: reordering a steed already in the order when its creator
+    gains or loses the Incapacitated condition. When an earlier operation of
+    the same Turn could Incapacitate the creator, the placement refuses.
+* *Gift of the Depths.* C23 types its Swim Speed. `test_gift_of_the_depths`
+  runs on C23, with C22 as a pinned historical control.
+
+**Still held, unchanged by C23 (examples, not a complete list).** Other
+rerolls and replacements (Indomitable, Stroke of Luck); feature Reactions
+other than Retaliation (Cutting Words for a Lore Bard 3, Storm's Thunder, the
+missile Gloves); Dark One's Blessing on every Fiend Warlock 3+ weapon attack;
+all damage to a Goliath with Stone Giant or no recorded ancestry; and the
+other M1 guards (Sneak Attack, Thief's Reflexes, Remarkable Athlete, Heroic
+Rally, Slow Fall, the Ring of Feather Falling and more). Heroic Warrior stays
+silent: a Champion 10's turn begins without the Heroic Inspiration it may
+give itself, though a held one now rerolls. The comparison document lists
+each.
+
+**Not claimed.** Row closures, CI or full gates, publication, activation,
+milestone 1 completion and Owner acceptance.
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal

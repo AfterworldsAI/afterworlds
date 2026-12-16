@@ -9,12 +9,12 @@ recorded where the calculations differ they refuse before any die
 (``tests/pipeline/orchestrator/test_base_armor_class_turn.py``), and nothing
 asks at the attack, so no hidden attack is revealed.
 
-The choice is offered only where the effective authority types Barbarian
-Unarmored Defense as ``defense.armor_class`` executes it, as the recorded,
-selected release does. The superseded C18 (its pinned file) did not. In-memory
-variants of the authority the database-bound sheet loads, with the component
-as C18 recorded it or with the fact disabled, offer nothing and refuse a
-request.
+The choice is offered only where the effective authority types the gained
+alternative as one fact, as the recorded, selected release does. The
+superseded C18 (its pinned file) did not; an in-memory variant of the
+authority the database-bound sheet loads, with the component as C18 recorded
+it, offers nothing and refuses a request. Whether a Shield ends it is play's,
+turn by turn: such a fact is still offered.
 """
 
 from __future__ import annotations
@@ -77,9 +77,14 @@ def _untyped(index: AuthorityIndex) -> AuthorityIndex:
 
 
 def monk() -> Dnd5eCharacterState:
-    """A Monk 1: its own Unarmored Defense is not the Barbarian's, and is not
-    offered here."""
+    """A Monk 1: its own Unarmored Defense is not the Barbarian's, and is
+    offered by its own name."""
     return legal_character(real_index(), "classes.monk", 1)
+
+
+def fighter() -> Dnd5eCharacterState:
+    """A Fighter 1: no alternative base at all."""
+    return legal_character(real_index(), "classes.fighter", 1)
 
 
 def _legacy() -> Dnd5eCharacterState:
@@ -104,20 +109,23 @@ def _request(choice: str, revision: int) -> RpgBaseArmorClassRequest:
 def test_the_choices_follow_the_effective_typed_fact() -> None:
     selected = selected_index()
     assert validation.base_armor_class_options(selected, _legacy()) == tuple(BOTH)
-    # Not offered: the superseded C18 (and C19 with its component) types
-    # none; the fact disabled (a Shield ends it, which no attack executes); a
-    # Monk.
-    for untyped in (c18_index(), _untyped(selected), _disabled(selected)):
+    # Not offered: the superseded C18 (and C19 with its component) types none.
+    for untyped in (c18_index(), _untyped(selected)):
         assert validation.base_armor_class_options(untyped, _legacy()) == ()
-    assert validation.base_armor_class_options(selected, monk()) == ()
+    # Offered: a fact a Shield ends (inert behind one, in play); the Monk's.
+    assert validation.base_armor_class_options(_disabled(selected), _legacy()) == (
+        tuple(BOTH)
+    )
+    assert validation.base_armor_class_options(selected, monk()) == (
+        "default",
+        "monk_unarmored_defense",
+    )
+    assert validation.base_armor_class_options(selected, fighter()) == ()
 
 
 @pytest.mark.parametrize(
     "variant",
-    [
-        pytest.param(_untyped, id="c18-component-untyped"),
-        pytest.param(_disabled, id="c19-fact-disabled"),
-    ],
+    [pytest.param(_untyped, id="c18-component-untyped")],
 )
 def test_without_an_executable_fact_nothing_is_offered_or_written(
     table: Table,
@@ -211,8 +219,8 @@ def test_no_change_lands_mid_roll_and_the_refusal_names_no_roll(
 @pytest.mark.parametrize(
     ("state", "choice"),
     [
-        pytest.param(monk, "unarmored_defense", id="monk-unarmored-defense"),
-        pytest.param(monk, "default", id="nothing-to-choose"),
+        pytest.param(monk, "unarmored_defense", id="the-barbarians-for-a-monk"),
+        pytest.param(fighter, "default", id="nothing-to-choose"),
         pytest.param(_legacy, "mage_armor", id="not-an-option"),
     ],
 )

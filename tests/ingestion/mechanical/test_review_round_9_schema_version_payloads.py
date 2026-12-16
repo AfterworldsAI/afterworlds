@@ -99,6 +99,8 @@ from afterworlds.ingestion.mechanical.projection import (
     SCHEMA_31_VERSION,
     SCHEMA_32_VERSION,
     SCHEMA_33_VERSION,
+    SCHEMA_34_VERSION,
+    SCHEMA_35_VERSION,
     LegacySchemaPayloadError,
     ProjectionCandidate,
     ReleaseBinding,
@@ -518,6 +520,8 @@ def test_each_merged_version_extends_the_one_before_it() -> None:
         SCHEMA_31_VERSION,
         SCHEMA_32_VERSION,
         SCHEMA_33_VERSION,
+        SCHEMA_34_VERSION,
+        SCHEMA_35_VERSION,
     ]
     assert sorted(_MERGED_COMPONENT_FIELDS) == sorted(succession)
     for earlier, later in pairwise(succession):

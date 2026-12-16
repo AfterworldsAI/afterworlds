@@ -86,7 +86,9 @@ from afterworlds.pipeline.rpg.damage import (
     DamageTaken,
     bloodied,
     fixed_part,
+    most_damage,
     preflight,
+    reaction_gone,
     take_damage,
     undead_fortitude,
     with_relentless_rage,
@@ -605,8 +607,11 @@ def prepare(
     proposal: RollProposal,
     actor: TurnCharacter,
     subjects: dict[tuple[str, str], TurnSubject],
+    coordination: TurnCoordination | None = None,
 ) -> PreparedCreatureAttack:
-    """Validate a ``creature_attack`` and derive every input, or refuse."""
+    """Validate a ``creature_attack`` and derive every input, or refuse.
+    *coordination*: the Turn's, read for whether the target's Reaction is
+    spent (none given: it is not)."""
     sel = proposal.creature_attack
     if sel is None:
         raise _refuse(
@@ -757,17 +762,43 @@ def prepare(
     # after hidden damage (#231 Owner ruling A): the question names only the
     # drop and the character's own save, never the hidden attack.
     relentless = target is actor
+    conditional = (
+        fact.hit_effect.conditional_damage if fact.hit_effect is not None else None
+    )
+    most = most_damage(
+        [*terms, *([conditional.term] if conditional is not None else [])]
+    )
+    gone = reaction_gone(coordination, target)
+    from afterworlds.pipeline.rpg import retaliation
+
+    # Typed, the Sojourner's Retaliation is offered after the damage (#231
+    # Owner choice A; the Turn's check requires the offer), like Relentless.
+    offered = relentless and retaliation.typed(target.index)
+
+    def check(damage_type: DamageType) -> None:
+        preflight(
+            target,
+            damage_type,
+            relentless=relentless,
+            light=sel.target_light,
+            attack="melee" if melee else "ranged",
+            most=most,
+            reaction_spent=gone,
+            within_5_feet=within_5_feet,
+            retaliation=offered,
+        )
+
     for term in terms:
         assert term.damage_type is not None
-        preflight(target, term.damage_type, relentless=relentless)
+        check(term.damage_type)
     rider_save = _check_rider(
         fact.hit_effect, attacker, target, fact.entry, fact.hit_damage, excluded
     )
     _require_rage_kept(fact.hit_effect, target, where)
-    if fact.hit_effect is not None and fact.hit_effect.conditional_damage:
-        damage_type = fact.hit_effect.conditional_damage.term.damage_type
+    if conditional is not None:
+        damage_type = conditional.term.damage_type
         assert damage_type is not None
-        preflight(target, damage_type, relentless=relentless)
+        check(damage_type)
     assert fact.attack_bonus is not None
     return PreparedCreatureAttack(
         selection=sel,
@@ -1168,6 +1199,7 @@ def roll(
         more=tuple(rest),
         dies_at_zero=prepared.clauses.dies_at_zero,
         relentless=True,
+        light=prepared.selection.target_light,
     )
     # At a drop to 0, Relentless Rage's save first: the hit effect sees what
     # it left (the preflight refused a route that cannot offer it).

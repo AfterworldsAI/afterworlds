@@ -53,6 +53,22 @@ _SUNLIGHT_CALL_SCHEMA: dict[str, Any] = {
     "required": ["subjects", "exposure", "basis"],
     "additionalProperties": False,
 }
+#: Whether anyone rides a steed its spell made (#231 M1, ``SteedRiding``).
+_RIDING_SCHEMA: dict[str, Any] = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {"steed": _SUBJECT_SCHEMA, "ridden": {"type": "boolean"}},
+        "required": ["steed", "ridden"],
+        "additionalProperties": False,
+    },
+}
+_RIDING_TEXT = (
+    " riding: for each steed a spell made (template"
+    " spells.find_steed.otherworldly_steed) whose creator is not"
+    " Incapacitated, {steed, ridden}: whether anyone rides it, as the story"
+    " has established; never guessed."
+)
 _LIGHT = ["bright", "dim", "darkness", "magical_darkness", "heavily_obscured"]
 #: The GameMaster's judgment whether the character knows of a defeat or a
 #: helper's part (``models.rpg.CharacterKnowledge``).
@@ -110,7 +126,18 @@ _CREATURE_ATTACK_SCHEMA: dict[str, Any] = {
 _WEAPON_ATTACK_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "weapon_item_id": {"type": "string", "format": "uuid"},
+        "weapon_item_id": {
+            "oneOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]
+        },
+        "unarmed_strike": {
+            "oneOf": [
+                {
+                    "type": "string",
+                    "enum": ["damage_option", "grapple_option", "shove_option"],
+                },
+                {"type": "null"},
+            ]
+        },
         "target": _SUBJECT_SCHEMA,
         "range": {
             "type": "string",
@@ -389,6 +416,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                         "auras_in_range": _SUBJECT_LIST,
                                         "enemies_in_area": _SUBJECT_LIST,
                                         "follows_move": {"type": "boolean"},
+                                        "targets_within_5_feet": _SUBJECT_LIST,
                                     },
                                     "required": ["source", "entry", "targets"],
                                     "additionalProperties": False,
@@ -406,6 +434,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " (a Trampling Charge), with targets the"
                                 " creatures whose spaces the move entered, in"
                                 " the order it entered them."
+                                " targets_within_5_feet: the targets within 5"
+                                " feet of the creature when its effect reaches"
+                                " them ([] for none), stated whenever the"
+                                " Sojourner's character is a target."
                             ),
                         },
                         "creature_move": {
@@ -604,6 +636,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "type": "array",
                                             "items": _SUNLIGHT_CALL_SCHEMA,
                                         },
+                                        "riding": _RIDING_SCHEMA,
                                     },
                                     "required": ["combatants"],
                                     "additionalProperties": False,
@@ -645,7 +678,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " whose finding the scene's encounter lists"
                                 " and whose circumstances these share) and"
                                 " basis, the conditions you relied on."
-                                " Null otherwise."
+                                f"{_RIDING_TEXT} Null otherwise."
                             ),
                         },
                         "attestation": {
@@ -835,6 +868,14 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " list if none). Null otherwise."
                             )
                         },
+                        "riding": {
+                            "oneOf": [_RIDING_SCHEMA, {"type": "null"}],
+                            "description": (
+                                "For begin_turn of a steed a spell made, unless"
+                                " its creator is Incapacitated: the steed's"
+                                f" riding now.{_RIDING_TEXT} Null otherwise."
+                            ),
+                        },
                         "reaction_to": {
                             "oneOf": [{"type": "string"}, {"type": "null"}],
                             "description": (
@@ -861,7 +902,52 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " against the mover, or the readied door;"
                                 " they choose whether to take it, and this"
                                 " pair ends the Turn."
+                                " On weapon_attack: 'retaliation:' and the"
+                                " subject_id of your creature whose"
+                                " creature_attack or creature_save_effect just"
+                                " before it (after its follow-up) can damage"
+                                " the Sojourner's Berserker from within 5 feet,"
+                                " offering their Retaliation against that"
+                                " creature: consecutive weapon_attack offers,"
+                                " one per melee weapon in their hands and one"
+                                " Unarmed Strike (weapon_item_id null,"
+                                " unarmed_strike damage_option), each with the"
+                                " same retaliation judgment and scene facts;"
+                                " they choose after the damage."
                                 " Null otherwise."
+                            ),
+                        },
+                        "retaliation": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "source_remains_hidden": {"type": "boolean"},
+                                        "unseen_by_source": {"type": "boolean"},
+                                        "basis": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 400,
+                                        },
+                                    },
+                                    "required": [
+                                        "source_remains_hidden",
+                                        "unseen_by_source",
+                                        "basis",
+                                    ],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "Required on each Retaliation offer, null"
+                                " otherwise: your judgment, from the SRD and the"
+                                " circumstances, whether the damaging creature"
+                                " exceptionally remains hidden from the"
+                                " Berserker as they strike back (an attack"
+                                " normally gives away its location; a hidden"
+                                " roll is privacy, not a reason), and basis,"
+                                " your private reason."
                             ),
                         },
                         "tool_activity": _selection(

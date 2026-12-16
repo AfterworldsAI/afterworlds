@@ -517,6 +517,10 @@ _PUBLIC = {
         "visible_modifiers",
         "visible_modifier_total",
         "adjustment_options",
+        # Announced post-roll options (no ability_id) and the per-die report
+        # their pool needs (ADR-015b Group 3 post-roll amendment).
+        "post_roll_options",
+        "raw_values_required",
     },
     "PlayerRollTermView": {
         "schema_version",

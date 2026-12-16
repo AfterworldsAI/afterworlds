@@ -117,7 +117,8 @@ class WeaponAttackSelection(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    weapon_item_id: UUID
+    #: The weapon, or null for an Unarmed Strike (``unarmed_strike``).
+    weapon_item_id: UUID | None
     target: SubjectRef
     range: RangeBand
     cover: CoverDegree
@@ -169,6 +170,17 @@ class WeaponAttackSelection(BaseModel):
     #: for a rule that turns on it (an attack roll against an enemy extends
     #: Rage, CRD Issue 15d). Code derives no allegiance; null: not stated.
     target_is_enemy: bool | None = None
+    #: CRD Issue 15d (#231): an Unarmed Strike instead of a weapon, with the
+    #: effect option the attacker chose (``glossary.unarmed_strike``).
+    unarmed_strike: (
+        Literal["damage_option", "grapple_option", "shove_option"] | None
+    ) = None
+
+    @model_validator(mode="after")
+    def _weapon_or_unarmed(self) -> Self:
+        if (self.weapon_item_id is None) == (self.unarmed_strike is None):
+            raise ValueError("an attack names a weapon or an Unarmed Strike, not both")
+        return self
 
 
 class CreatureAttackSelection(BaseModel):
@@ -226,6 +238,10 @@ class CreatureSaveEffectSelection(BaseModel):
     #: it spends no action or use of its own, and on the map its targets are
     #: exactly the creatures the move entered, in the order it entered them.
     follows_move: bool = False
+    #: CRD Issue 15d (#231): the targets the GameMaster identifies within 5
+    #: feet of the source when its effect reaches them (an empty list: none),
+    #: for a rule that turns on it (Retaliation). Null: not stated.
+    targets_within_5_feet: tuple[SubjectRef, ...] | None = None
 
 
 class LifecycleAttestation(BaseModel):
@@ -372,6 +388,22 @@ class SunlightCall(BaseModel):
         return self
 
 
+class SteedRiding(BaseModel):
+    """The GameMaster's contextual fact whether anyone rides a creature its
+    spell made a steed (*Find Steed*: "functions as a controlled mount while
+    you ride it"), from what the story has established, as it enters a fight
+    or as its turn begins (#231 M1, Owner Decision 2026-12-05 D2 a). Unridden,
+    with its creator capable, it takes its own turn on its creator's count,
+    the tie ordered as any other; ridden, it is refused, since controlled
+    mount movement is not executed. An Incapacitated creator governs either
+    way. Kept with the operation's provenance, never on a player surface."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    steed: SubjectRef
+    ridden: StrictBool
+
+
 class EncounterSelection(BaseModel):
     """What the GameMaster names when combat starts (issue #211 M2, ADR-015b
     15b-48): every combatant; those surprised by the start (``glossary.
@@ -386,7 +418,8 @@ class EncounterSelection(BaseModel):
     ``newcomers`` are the combatants with no mechanical instance yet, and
     ``tokens`` those the story already placed on the map. ``sunlight`` says
     whether each combatant whose stat block turns on it is in sunlight
-    (:class:`SunlightCall`). ``unseen`` is
+    (:class:`SunlightCall`). ``riding`` says whether anyone rides each
+    arriving steed (:class:`SteedRiding`). ``unseen`` is
     code-owned: the combatants whose token the map hides from the party, set
     from the map before anything is read; whatever a model put there is
     overwritten."""
@@ -399,6 +432,7 @@ class EncounterSelection(BaseModel):
     newcomers: tuple[NewCombatant, ...] = ()
     tokens: tuple[TokenBinding, ...] = ()
     sunlight: tuple[SunlightCall, ...] = ()
+    riding: tuple[SteedRiding, ...] = ()
     unseen: tuple[SubjectRef, ...] = ()
 
 
@@ -492,6 +526,23 @@ class ReadySelection(BaseModel):
         return self
 
 
+class RetaliationJudgment(BaseModel):
+    """The GameMaster's judgment on the Sojourner's offered Retaliation (CRD
+    Issue 15d, #231 Owner choice A): whether its source exceptionally remains
+    hidden from their character as they strike back, judged from the SRD and
+    the circumstances (an attack normally gives away its location); whether
+    the source can't see their character (``unseen_by_source``); and
+    ``basis``, the private reason. A hidden roll is not a reason. One
+    judgment per trigger, whatever is offered. Backend only: recorded with
+    the Reaction for audit, never shown."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    source_remains_hidden: StrictBool
+    unseen_by_source: StrictBool
+    basis: str = Field(min_length=1, max_length=400)
+
+
 class RollProposal(BaseModel):
     """A single roll proposed by the adjudication pass model.
 
@@ -552,8 +603,14 @@ class RollProposal(BaseModel):
     #: offered on the creature move just before it, which they choose. On a
     #: ``weapon_attack`` or ``close_door`` (issue #211 M2c): ``ready:`` and
     #: the mover's token id, the response of the Sojourner's Ready offered
-    #: on the creature move just before it.
+    #: on the creature move just before it. On a ``weapon_attack`` (CRD
+    #: Issue 15d, #231): ``retaliation:`` and the damaging creature's subject
+    #: id, the Sojourner's Retaliation offered right after that creature's
+    #: attack or effect on their character, which they choose.
     reaction_to: str | None = Field(default=None, min_length=1)
+    #: CRD Issue 15d (#231 Owner choice A): on an offered Retaliation, the
+    #: GameMaster's judgment (required there, null everywhere else).
+    retaliation: RetaliationJudgment | None = None
     #: The selections of a ``creature_move`` (issue #211 M2b3c1).
     creature_move: CreatureMoveSelection | None = None
     #: The selections of a ``ready`` (issue #211 M2c).
@@ -607,8 +664,12 @@ class RollProposal(BaseModel):
     #: holders whose aura covers the subject's death save (an empty list:
     #: none). An operation with a selection names them in it.
     auras_in_range: tuple[SubjectRef, ...] | None = None
+    #: #231 M1: for ``begin_turn`` of a steed its spell made, whether anyone
+    #: rides it now (:class:`SteedRiding`); not needed while its creator is
+    #: Incapacitated.
+    riding: tuple[SteedRiding, ...] = ()
 
-    @field_validator("sunlight", mode="before")
+    @field_validator("sunlight", "riding", mode="before")
     @classmethod
     def _no_calls(cls, value: object) -> object:
         return () if value is None else value
@@ -1212,6 +1273,19 @@ class ContestLinkage(BaseModel):
     counterpart_instruction: RollInstructionSnapshot | None = None
 
 
+class RerollLink(BaseModel):
+    """Backend-only: the earlier die of its operation this one rerolls
+    (ADR-015b Group 3 post-roll amendment, CRD Issue 15d). The pool keeps
+    every die as rolled; the die at ``position`` of the pool first rolled at
+    ``rerolls_step_id`` is replaced by this one, in event order."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    rerolls_step_id: UUID
+    position: int = Field(ge=0)
+    ability_id: str
+
+
 class RollInstructionSnapshot(BaseModel):
     """The authoritative structured roll instruction (15b-3).
 
@@ -1243,6 +1317,8 @@ class RollInstructionSnapshot(BaseModel):
     natural_outcomes: tuple[NaturalOutcome, ...] = ()
     critical_on_success: bool = False
     contest: ContestLinkage | None = None
+    #: A post-roll reroll's die: what it replaces (``None`` otherwise).
+    reroll: RerollLink | None = None
 
     @model_validator(mode="after")
     def _distinct_ids(self) -> Self:
@@ -1321,6 +1397,13 @@ class PlayerRollInstructionView(BaseModel):
     visible_modifiers: tuple[PlayerModifierView, ...]
     visible_modifier_total: int
     adjustment_options: tuple[PlayerAdjustmentOptionView, ...]
+    #: What the roller may do once the dice show (Heroic Inspiration, Luck):
+    #: announced only; the choice itself is the decision that follows the
+    #: roll (ADR-015b Group 3 amendment). Never an adjustment to apply now.
+    post_roll_options: tuple[PlayerAdjustmentOptionView, ...] = ()
+    #: Each die's face must be reported (no aggregate total): a post-roll
+    #: option of a pool of more than one die chooses among its faces.
+    raw_values_required: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -1646,8 +1729,17 @@ class RollEventPayload(BaseModel):
         if self.instruction_snapshot.dc is None and self.outcome != "undetermined":
             raise ValueError("a roll with no target resolves undetermined")
         linkage = self.instruction_snapshot.contest
-        if self.contest_resolution is not None and (
-            linkage is None or linkage.contest_id != self.contest_resolution.contest_id
+        reroll = self.instruction_snapshot.reroll
+        resolution = self.contest_resolution
+        # A reroll of the second participant's die completes the contest too
+        # (Group 3 post-roll amendment); the ledger check (_carriers) places it.
+        if resolution is not None and not (
+            (linkage is not None and linkage.contest_id == resolution.contest_id)
+            or (
+                linkage is None
+                and reroll is not None
+                and reroll.rerolls_step_id == resolution.participants[1].step_id
+            )
         ):
             raise ValueError("only a roll of that contest completes it")
         return self
@@ -1671,6 +1763,9 @@ class MechanicalDecisionEventPayload(BaseModel):
     )
     decision_snapshot: MechanicalDecisionSnapshot
     accepted_decision_option_id: str
+    #: Set only when keeping a contest participant's die after a post-roll
+    #: question completed the contest (ADR-015b Group 3 amendment).
+    contest_resolution: ContestResolution | None = None
 
 
 EventPayload = Annotated[

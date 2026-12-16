@@ -1,0 +1,91 @@
+{
+ "left_prose_bound_added": [
+  {
+   "file": "character-origins.md",
+   "lines": [190, 192, 194, 210, 216, 222],
+   "why": "Elven Lineage's other clauses stay prose on character_origins.elf/elven_lineage: the lineage choice itself (the sheet records it as the elven_lineage vocabulary), the level 3 and 5 spells, the spellcasting-ability choice, the Drow Darkvision range, the High Elf cantrip swap and the Wood Elf's Druidcraft. Only the Wood Elf's 'Your Speed increases to 35 feet.' (:222) is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [335, 337, 339, 355, 361, 367],
+   "why": "Fiendish Legacy's other clauses stay prose on character_origins.tiefling/fiendish_legacy: the legacy choice, the cantrips and the level 3 and 5 spells. Only each row's 'You have Resistance to X damage.' is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [8611],
+   "why": "Elemental Affinity's rider, adding the Charisma modifier to one damage roll of a spell of the chosen type, stays prose; only the Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [4469],
+   "why": "Nature's Ward's 'You are immune to the Poisoned condition' stays prose (see not_in_this_candidate); only the land-keyed Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [8572],
+   "why": "Draconic Resilience's 'Parts of you are also covered by dragon-like scales.' is descriptive; the unarmored Armor Class sentence is typed and the Hit Point sentence (:8570) was already typed"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C21 fact",
+   "why": "carried from recorded C21 unchanged. C22 adds facts to 23 components of the character-origins-feats and classes batches, changing only their facts and, for the 19 prose_bound ones, their handling"
+  },
+  {
+   "file": "classes.md",
+   "lines": [9040],
+   "what": "Gift of the Depths (Eldritch Invocation, Swim Speed equal to your Speed)",
+   "why": "Its component belongs to the class-option-catalogues batch, anchored at proposal 6d11f46a95c5a03d519be29ccaea43895ede4930d678116c7b0615e9a24236c2 (schema 16). No proposal with that identity is on disk in this checkout (the two class-option-catalogues REGEN proposals under .claude/review-notes are bound to earlier releases: ba5e78d5..., dd7e7e3d...), so the batch cannot be excised and re-accepted natively here. The speed_grant shape is ready for it (mode swim, equal_to_speed). Open; a later successor with that proposal types it. It is a level 5+ Warlock option, so level 1 creation never meets it"
+  },
+  {
+   "file": "classes.md",
+   "lines": [4469],
+   "what": "Nature's Ward Poisoned immunity",
+   "why": "A standing condition immunity granted to a character. The accepted condition_effect family has no standing-grant marker, so typing it there would repeat the Rage ambiguity (a fact on a held feature that a sheet reader cannot tell from a while-active one). AC2 asks for resistances; the immunity is a level 10 Druid case. Open"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [229],
+   "what": "Fey Ancestry (Elf, Advantage on saves to avoid or end Charmed)",
+   "why": "Same shape as Dwarven Resilience's Poisoned clause (condition_save_advantage). Not in the AC1 instruction; left open so a sibling is visible rather than silently typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [287],
+   "what": "Halfling Brave (Advantage on saves to avoid or end Frightened)",
+   "why": "Same shape as Dwarven Resilience's Poisoned clause. Left open, as Fey Ancestry"
+  },
+  {
+   "file": "classes.md",
+   "lines": [242],
+   "what": "Rage's Resistance (already typed as damage_response on classes.barbarian.rage/damage_resistance)",
+   "why": "While-active, not a sheet grant. Untouched: a sheet reader reads damage_response_grant only, so Rage is never credited as standing"
+  },
+  {
+   "what": "magic items granting Speed, Resistance or Armor Class",
+   "why": "magic-items.md was not inventoried. Proposed runtime-derived from held or attuned items (inventory owner), never recorded on a sheet; Codex/Owner to confirm (Q4 of the discovery note)"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [160, 275],
+   "what": "Draconic Flight, Large Form, Dragon Wings (classes.md:8615), Stone's Endurance, Monk Superior Defense, Superior Hunter's Defense",
+   "why": "Activated or temporary effects, owned by their runtime operations; never a recorded sheet number"
+  }
+ ],
+ "readings_to_check": {
+  "standing_conditional_rest_selected": "damage_response_grant carries authority: standing (holds whenever the grant is held; a sheet may record it), conditional (holds only while while_in holds; never recorded on a sheet, judged at the moment of damage) or rest_selected (holds for the option last selected at one of selected_after; the selection is state, not a standing number). speed_grant is standing by definition; speed_increase is conditional on its own armor and Shield fields; condition_save_advantage is standing. Rage's accepted damage_response facts are untouched and remain while-active",
+  "dragonborn_choice_lives_on_draconic_ancestry": "Damage Resistance (:156) says the type is 'determined by your Draconic Ancestry trait'. The ten grants sit on character_origins.dragonborn/damage_resistance and their chosen.choice names character_origins.dragonborn/draconic_ancestry, where the sheet records the draconic_ancestor choice. Option keys are the printed dragon names in lower case, which equal the sheet's DraconicAncestor values. The provenance claim is on the :156 span; the table rows (:119-148) are cited in table_sources",
+  "wood_elf_speed_replaces_species_speed": "'Your Speed increases to 35 feet' sets the Walk Speed to 35, not +35 or +5. Typed as a standing speed_grant walk 35 keyed to the wood_elf option, beside the species' standing walk 30. Reading for the consumer: among standing walk grants held, the one keyed to a chosen option replaces the species value (equivalently the greater applies)",
+  "equal_to_speed_is_relational": "'a Climb Speed equal to your Speed' (Climber, Roving) is equal_to_speed true with no number: the value follows the current Speed, including conditional increases and decreases. Whether a sheet records it as a mode with no number or computes it on read is consumer work",
+  "draconic_resilience_shield_is_silent": "Draconic Resilience prints no Shield clause. Barbarian Unarmored Defense states a Shield is allowed and Monk Unarmored Defense states it is not; the general Shield rule adds its bonus to any base AC. Typed shield_allowed true. A reviewer may prefer a ruling",
+  "monk_column_is_the_monk_level": "feet_by_level rows are the Monk Features table's Unarmored Movement column (:4906-5050), read by Monk level as the sentence states ('when you reach certain Monk levels'). Level 1 prints a dash and has no row, as the feature is gained at Monk 2",
+  "night_spirit_illumination_is_material": "'While within Dim Light or Darkness' is while_in [dim_light, darkness]: conditional authority, judged at the time damage is taken. Bright Light, and unknown light, are not while_in; where light is unknown and material the runtime resolves it or refuses before applying damage (issue AC1)",
+  "fiendish_resilience_enumerates_twelve_types": "'Choose one damage type, other than Force' is typed as twelve rest_selected grants, one per damage type but Force, each keyed by its own type, rather than a new 'any but' choice shape. selected_after is [short_rest, long_rest] as printed",
+  "natures_ward_names_circle_spells": "Nature's Ward says 'your current land choice in the Circle Spells feature'; the feature is printed as 'Level 3: Circle of the Land Spells' (:4335), recorded as classes.druid.circle_of_the_land.circle_of_the_land_spells. Its choice is made 'Whenever you finish a Long Rest' (:4337), so the grants are rest_selected with selected_after [long_rest]",
+  "no_initiative_spells_already_placed": "Animate Objects (spells.md:406), Giant Insect (:2750), Summon Dragon (:5275) and Find Steed (:2315), whose creatures print no Initiative, already carry created_creature_turn on their effect component (C11; Owner Decision 2026-12-05 D1 A, D2 a): after_creator for the first three, shares_creator_count with controlled_while_ridden and independent_after_incapacitated_creator for Find Steed. Each matches its printed sentence. No placement authority is added",
+  "condition_save_advantage_new_family": "Dwarven Resilience's 'Advantage on saving throws you make to avoid or end the Poisoned condition' is not an accepted advantage fact: RollSpec has no condition axis, and an advantage on saving throws with no ability would read as Advantage on every save. A separate family fails closed: no accepted reader of advantage facts sees it"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: 'SRD 5.2.1 first, then player-favorable interpretation when no meaningful competing benefit.' Ingestion types only what the SRD states"
+ }
+}

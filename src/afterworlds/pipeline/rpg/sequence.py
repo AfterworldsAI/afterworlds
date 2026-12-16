@@ -56,6 +56,7 @@ from afterworlds.models.rpg import (
     ActionResolutionAdvanceResult,
     ActionResolutionEvent,
     AdjustmentEventPayload,
+    ContestResolution,
     DerivedRollTermResult,
     DiceResult,
     MechanicalDecisionEventPayload,
@@ -74,7 +75,7 @@ from afterworlds.models.rpg import (
     WriterAdjudicationView,
 )
 from afterworlds.pipeline.rpg import dice as dice_engine
-from afterworlds.pipeline.rpg import reactions
+from afterworlds.pipeline.rpg import reactions, rerolls
 from afterworlds.pipeline.rpg.capability import ADAPTER_VERSION, AdjudicationRefusal
 from afterworlds.pipeline.rpg.models import (
     ActionAdjustmentIneligibleError,
@@ -107,6 +108,7 @@ from afterworlds.pipeline.rpg.steps import (
     announcement,
     decision_view,
     player_expression,
+    raw_values_required,
     roll_view,
 )
 from afterworlds.services.dnd5e_state.errors import StaleRevisionError
@@ -1119,6 +1121,7 @@ class ActionResolutionService:
                         event.payload.accepted_decision_option_id,
                         op,
                         index,
+                        contest_resolution=event.payload.contest_resolution,
                     )
                 )
         dice = SequenceDice(
@@ -1153,14 +1156,16 @@ class ActionResolutionService:
                 # die, choice and save are served from the ledger.
                 from afterworlds.pipeline.rpg.falls import fall_from, fall_operation
 
-                with dice.operation(len(plan.proposals), False):
+                fall_op = len(plan.proposals)
+                rerolls.bind(dice, prepared.sheet, prepared.subjects)
+                with dice.operation(fall_op, False):
                     record, _ = fall_operation(
                         fall_from(plan.fall),
                         prepared.sheet,
                         dice,
                         gm_cheating=plan.gm_cheating,
                     )
-                records.append(record)
+                records.append(_with_spent(record, dice, fall_op))
         except PlayerInputRequired as exc:
             pause = exc
         except (AdjudicationPassError, AdjudicationRefusal) as exc:
@@ -1171,6 +1176,7 @@ class ActionResolutionService:
             raise ActionSequenceIntegrityError(
                 "the submission was not reached by the sequence's resolution"
             )
+        dice.unclaimed(paused=pause is not None)
         return _Run(prepared, records, dice.new_steps, pause)
 
     def _advance(
@@ -1382,6 +1388,7 @@ class ActionResolutionService:
                     MechanicalDecisionEventPayload(
                         decision_snapshot=decision.snapshot,
                         accepted_decision_option_id=decision.option_id,
+                        contest_resolution=decision.contest_resolution,
                     ),
                     provenance,
                     effects,
@@ -1543,6 +1550,12 @@ def _validate_roll(
     the dice it yields (#127 Validation 3–8). Raises a typed error and
     changes nothing on any mismatch."""
     if isinstance(submission, PhysicalAggregateRollSubmission):
+        if raw_values_required(snapshot):
+            # A post-roll reroll chooses among the pool's faces (ADR-015b
+            # Group 3 post-roll amendment): report each die.
+            raise PendingRollInvalidAggregateError(
+                "this roll can be rerolled after rolling; report each die's face"
+            )
         low, high = dice_engine.aggregate_range(snapshot)
         if not low <= submission.reported_aggregate <= high:
             raise PendingRollInvalidAggregateError(
@@ -1943,6 +1956,7 @@ def _check_contests(
             pairs.setdefault(
                 payload.instruction_snapshot.contest.contest_id, []
             ).append(event)
+    carried = _carriers(events)
     for contest_id, pair in pairs.items():
         if len(pair) != 2:
             raise ActionSequenceIntegrityError(f"contest {contest_id} is incomplete")
@@ -1953,28 +1967,142 @@ def _check_contests(
         assert link is not None
         recomputed = compare(
             contest_id,
-            (first.instruction_snapshot.roller, pair[0].step_id, first.total),
-            (second.instruction_snapshot.roller, pair[1].step_id, second.total),
+            (
+                first.instruction_snapshot.roller,
+                pair[0].step_id,
+                _final(pair[0], events),
+            ),
+            (
+                second.instruction_snapshot.roller,
+                pair[1].step_id,
+                _final(pair[1], events),
+            ),
             link.certificate,
         )
-        if first.contest_resolution is not None or (
-            second.contest_resolution != recomputed
-        ):
+        # One resolution, on the step that completed the contest (checked by
+        # _carriers): the second participant's die, its reroll, or the
+        # decision keeping it.
+        if carried.get(contest_id) != recomputed:
             raise ActionSequenceIntegrityError(
                 f"contest {contest_id}'s resolution is not reproduced by its events"
             )
-    stored = {
-        e.payload.contest_resolution.contest_id: e.payload.contest_resolution
-        for e in events
-        if isinstance(e.payload, RollEventPayload) and e.payload.contest_resolution
-    }
     for record in records:
         copy = record.contest_resolution
-        if copy is not None and stored.get(copy.contest_id) != copy:
+        if copy is not None and carried.get(copy.contest_id) != copy:
             raise ActionSequenceIntegrityError(
                 f"contest {copy.contest_id}'s record disagrees with its "
                 "completing event"
             )
+
+
+_POST_ROLL_REFS = frozenset({rerolls.LUCK_REF, rerolls.HEROIC_REF, rerolls.ONE_DIE_REF})
+
+
+def _carriers(
+    events: tuple[ActionResolutionEvent, ...],
+) -> dict[UUID, ContestResolution]:
+    """Each contest's one carried resolution, checked to ride on the step
+    that completed it (ADR-015b Group 17; Group 3 post-roll amendment): the
+    second participant's die, or the last of the rerolls and post-roll
+    questions that follow that die at once, a question only when it kept the
+    die. It names that die as its second participant. An orphan, moved,
+    duplicated or mislinked copy is an integrity failure, never patched."""
+    completing: dict[UUID, tuple[int, UUID]] = {}
+    for at, event in enumerate(events):
+        payload = event.payload
+        if not isinstance(payload, RollEventPayload):
+            continue
+        link = payload.instruction_snapshot.contest
+        if link is None or link.counterpart_instruction is not None:
+            continue  # not a contest's second participant
+        end = at
+        for later in range(at + 1, len(events)):
+            after = events[later].payload
+            again = isinstance(after, RollEventPayload) and (
+                after.instruction_snapshot.reroll is not None
+                and after.instruction_snapshot.reroll.rerolls_step_id == event.step_id
+            )
+            refs = (
+                set(after.decision_snapshot.source_rule_refs)
+                if isinstance(after, MechanicalDecisionEventPayload)
+                else set()
+            )
+            if not (again or (refs and refs <= _POST_ROLL_REFS)):
+                break
+            end = later
+        last = events[end].payload
+        if (
+            isinstance(last, MechanicalDecisionEventPayload)
+            and last.accepted_decision_option_id != rerolls.KEEP
+        ):
+            continue  # a reroll chosen and not yet drawn completes nothing
+        completing[link.contest_id] = (end, event.step_id)
+    carried: dict[UUID, ContestResolution] = {}
+    for at, event in enumerate(events):
+        resolution = getattr(event.payload, "contest_resolution", None)
+        if resolution is None:
+            continue
+        if completing.get(resolution.contest_id) != (
+            at,
+            resolution.participants[1].step_id,
+        ):
+            raise ActionSequenceIntegrityError(
+                f"contest {resolution.contest_id}'s resolution is not carried by "
+                "the step that completed it"
+            )
+        carried[resolution.contest_id] = resolution
+    return carried
+
+
+def _with_spent(
+    record: ResolvedAdjudicationRecord, dice: object, operation: int
+) -> ResolvedAdjudicationRecord:
+    """*record* carrying its operation's rerolls and expenditure."""
+    claimed: ResolvedAdjudicationRecord = rerolls.claim(record, dice, operation)
+    return claimed
+
+
+def _final(
+    event: ActionResolutionEvent, events: tuple[ActionResolutionEvent, ...]
+) -> int:
+    """A roll's total as it stands after its post-roll rerolls: the pool
+    with each reroll's die in place, in event order, and the roll's own
+    modifiers (ADR-015b Group 3 post-roll amendment). Without a reroll, the
+    event's own total."""
+    from afterworlds.pipeline.rpg.rerolls import compose
+
+    payload = event.payload
+    assert isinstance(payload, RollEventPayload)
+    again = [
+        e.payload
+        for e in events
+        if isinstance(e.payload, RollEventPayload)
+        and e.payload.instruction_snapshot.reroll is not None
+        and e.payload.instruction_snapshot.reroll.rerolls_step_id == event.step_id
+    ]
+    if not again:
+        return payload.total
+    snapshot = payload.instruction_snapshot
+    term = snapshot.terms[0]
+    visible = dice_engine.modifier_total(snapshot, visible=True)
+    hidden = dice_engine.modifier_total(snapshot, visible=False)
+    if payload.raw_input_json is not None:
+        values = tuple(
+            v for d in json.loads(payload.derived_selections_json) for v in d["values"]
+        )
+    elif term.count == 1:
+        values = (payload.total - visible - hidden,)
+    else:
+        raise ActionSequenceIntegrityError(
+            "a rerolled pool was accepted without its faces"
+        )
+    kept = payload.total - visible - hidden
+    for reroll in again:
+        link = reroll.instruction_snapshot.reroll
+        assert link is not None
+        # The reroll's die carries no modifier: its total is its face.
+        values, kept = compose(term, values, link.position, reroll.total)
+    return kept + visible + hidden
 
 
 def _step(event: ActionResolutionEvent, index: int) -> ResolvedSequenceStep:
@@ -2094,7 +2222,8 @@ def audit_rows(events: tuple[ActionResolutionEvent, ...], turn_id: UUID) -> list
     """The final ``rpg_roll_audit`` rows: one per roll event, every column
     from that event's envelope, payload or embedded snapshot alone (ADR-015b
     Final Audit Projection). Adjustment and decision events never produce
-    one."""
+    one; a decision that completed a contest lends its resolution to the row
+    of the die it kept."""
     from afterworlds.persistence.orm.rpg import RpgRollAuditORM
 
     visibility = {
@@ -2102,9 +2231,21 @@ def audit_rows(events: tuple[ActionResolutionEvent, ...], turn_id: UUID) -> list
         ResolvedStepKind.AI_ROLL: (RollVisibility.SHOWN.value, "ai"),
         ResolvedStepKind.HIDDEN_ROLL: (RollVisibility.HIDDEN.value, "hidden"),
     }
-    rows = []
+    _carriers(events)
+    rows: list[Any] = []
     for event in events:
         payload = event.payload
+        if (
+            isinstance(payload, MechanicalDecisionEventPayload)
+            and payload.contest_resolution is not None
+        ):
+            # Keeping a die after a post-roll question completed the contest
+            # (ADR-015b Group 3 amendment): _carriers proved the question
+            # follows that die (or its reroll) at once, so its row carries it.
+            rows[-1].contest_resolution_json = (
+                payload.contest_resolution.model_dump_json()
+            )
+            continue
         if not isinstance(payload, RollEventPayload):
             continue
         snapshot = payload.instruction_snapshot

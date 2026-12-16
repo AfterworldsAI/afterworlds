@@ -84,6 +84,7 @@ def test_a_complete_character_of_every_class_round_trips_every_family(
         "skill_specializations",
         "primal_strength_skills",
         "persistent_rage_hidden_initiative",
+        "heroic_inspiration_hidden_reroll",
     }
     binding = _binding(table)
     with table.factory() as s, s.begin():

@@ -48,6 +48,8 @@ from afterworlds.ingestion.mechanical.representation import (
     AmmunitionSupplyFact,
     ArmorTrainingPenaltyFact,
     AttackAbilityOptionFact,
+    AttackMadeWith,
+    AttackReachFact,
     AttackRollAbilityFact,
     AutomaticOutcomeFact,
     ConditionEffectKind,
@@ -65,7 +67,9 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageType,
     DiceExpression,
     EffectExtensionMeans,
+    EffectOptionChoiceFact,
     EntrySubject,
+    FormulaAttackFact,
     FormulaTerm,
     LightExtraAttackFact,
     MasteryDamage,
@@ -100,7 +104,7 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import ConditionVisibility, RollPurpose, RollVisibility
 from afterworlds.models.rpg import RollProposal, SheetEffect, WeaponAttackSelection
-from afterworlds.pipeline.rpg import bystanders, rage
+from afterworlds.pipeline.rpg import bystanders, rage, rerolls
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -138,7 +142,7 @@ from afterworlds.pipeline.rpg.dice import (
     decide,
     request,
 )
-from afterworlds.pipeline.rpg.grants import ability_score, weapon_mastery
+from afterworlds.pipeline.rpg.grants import ability_score, gained_by, weapon_mastery
 from afterworlds.pipeline.rpg.hands import check_weapon_grip
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import (
@@ -201,6 +205,16 @@ ATTACK_CONTRIBUTORS: frozenset[str] = frozenset(
         "feats.boon_of_combat_prowess",
         "feats.boon_of_irresistible_offense",
         "character_origins.goliath",
+        # CRD Issue 15d AC1 (#231 M1): Luck rerolls a natural 1 on any D20
+        # Test (character-origins.md:291); Stroke of Luck turns a failed one
+        # into a 20 (classes.md:7050); Dark One's Blessing gives Temporary Hit
+        # Points when the holder drops an enemy to 0 (:9682).
+        "character_origins.halfling",
+        "classes.rogue.stroke_of_luck",
+        "classes.warlock.fiend_patron.dark_ones_blessing",
+        # Peerless Skill adds a Bardic Inspiration die to a failed attack roll
+        # (classes.md:1710).
+        "classes.bard.college_of_lore.peerless_skill",
     }
 )
 
@@ -268,6 +282,89 @@ def _weapon(index: AuthorityIndex, item: ItemInstance) -> _Weapon:
         },
         damage=damages[0],
     )
+
+
+UNARMED_STRIKE = "glossary.unarmed_strike"
+
+
+@dataclass(frozen=True)
+class _Unarmed:
+    reach: AttackReachFact
+    formula: FormulaAttackFact
+
+
+def _unarmed(proposal: RollProposal, index: AuthorityIndex) -> _Unarmed:
+    """An Unarmed Strike's typed attack (``glossary.unarmed_strike``, C23):
+    its reach and the chosen option's formula, or a refusal. Only the Damage
+    option executes: Grapple's save DC and escape and all of Shove are prose,
+    so each is held. CRD Issue 15d (#231) runs it only as a Retaliation."""
+    from afterworlds.pipeline.rpg import retaliation
+
+    sel = proposal.weapon_attack
+    assert sel is not None and sel.unarmed_strike is not None  # noqa: S101
+    if not retaliation.is_offer(proposal):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "an Unarmed Strike runs here only as a Retaliation; the Attack "
+            "action's and an Opportunity Attack's are not executed yet",
+        )
+    reach = [
+        f
+        for f in facts_of(index, UNARMED_STRIKE, "definition")
+        if isinstance(f, AttackReachFact)
+    ]
+    choice = [
+        f
+        for f in facts_of(index, UNARMED_STRIKE, "effect_choice")
+        if isinstance(f, EffectOptionChoiceFact)
+    ]
+    if len(reach) != 1 or len(choice) != 1:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            f"{UNARMED_STRIKE}'s reach and effect options are not typed",
+        )
+    if sel.unarmed_strike not in choice[0].options:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            f"{sel.unarmed_strike} is not one of {UNARMED_STRIKE}'s options",
+        )
+    if sel.unarmed_strike != "damage_option":
+        # shortcut: Grapple's DC, save and escape and all of Shove are prose
+        # in C23; held until they are typed and executed.
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{UNARMED_STRIKE}/{sel.unarmed_strike}: its save DC and effect are "
+            "stated only in prose and are not executed here",
+        )
+    formula = [
+        f
+        for f in facts_of(index, UNARMED_STRIKE, "damage_option")
+        if isinstance(f, FormulaAttackFact)
+    ]
+    if len(formula) != 1:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY, f"{UNARMED_STRIKE}'s Damage is not typed"
+        )
+    if reach[0].range_class is not RangeClass.MELEE or reach[0].reach_feet != 5:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{UNARMED_STRIKE}'s typed reach is not the one this runtime executes",
+        )
+    if (
+        sel.two_handed
+        or sel.thrown
+        or sel.mastery
+        or sel.push_ft is not None
+        or sel.cleave
+        or sel.extra is not None
+        or sel.ammunition_item_id is not None
+    ):
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "an Unarmed Strike has no grip, throw, mastery, Cleave, Light extra "
+            "attack or ammunition",
+        )
+    return _Unarmed(reach[0], formula[0])
 
 
 @dataclass(frozen=True)
@@ -403,7 +500,11 @@ def _held(index: AuthorityIndex, state: Dnd5eCharacterState) -> set[str]:
         }
         if cl.subclass_record_key:
             prefix = cl.subclass_record_key + "."
-            held |= {k for k in index.records if k.startswith(prefix)}
+            held |= {
+                k
+                for k in index.records
+                if k.startswith(prefix) and gained_by(index, k, cl.level)
+            }
     for choice in state.choices or ():
         held |= {s.record_key for s in choice.selected if isinstance(s, RecordChoice)}
     if state.species is not None:
@@ -600,9 +701,11 @@ def _conditions(
     other: TurnSubject,
     within_5_feet: bool | None,
     out: _Modifiers,
+    sight_judged: bool = False,
 ) -> None:
     """Apply *subject*'s conditions to an attack made by (``SUBJECT``) or
-    against (``AGAINST_SUBJECT``) it; *other* is the attack's other subject."""
+    against (``AGAINST_SUBJECT``) it; *other* is the attack's other subject.
+    *sight_judged*: an offered Retaliation, whose target is within 5 feet."""
     index = subject.index
     assert index is not None
     attacking = actor is RollActor.SUBJECT
@@ -612,7 +715,14 @@ def _conditions(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 "Exhaustion's D20 Test reduction is not executable here",
             )
-        if eff.condition in _SIGHT_CONDITIONS:
+        if eff.condition in _SIGHT_CONDITIONS and not (
+            # A Berserker 10 can't also reach Ranger 18 (Feral Senses'
+            # Blindsight, classes.md:6408), so no sense's range is in play for
+            # a Blinded one: Blinded's typed rules apply (#231 Owner choice A).
+            sight_judged
+            and attacking
+            and eff.condition is ConditionKind.BLINDED
+        ):
             raise _refuse(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"{eff.condition.value}: sight that depends on a sense's "
@@ -967,7 +1077,11 @@ def _mastery_outcome(
     if name is WeaponMastery.GRAZE:
         modifier = prepared.breakdown[f"{prepared.ability.value}_modifier"]
         grazed = take_damage(
-            target, max(0, modifier), prepared.damage_type, critical=False
+            target,
+            max(0, modifier),
+            prepared.damage_type,
+            critical=False,
+            light=prepared.selection.target_light,
         )
         grazed = with_undead_fortitude(
             target,
@@ -1101,16 +1215,24 @@ def prepare(
             f"active effect {unexecuted[0].source.record_key} can change "
             "this attack and is not executable here",
         )
-    found = sorted(_held(index, state) & ATTACK_CONTRIBUTORS)
+    contributors = ATTACK_CONTRIBUTORS
+    if rerolls.luck_executable(
+        state.species.record_key if state.species else None, index
+    ):
+        # Luck, typed, is the dice path's post-roll reroll (CRD Issue 15d,
+        # #231 M1); no other Halfling trait changes an attack.
+        contributors = contributors - {"character_origins.halfling"}
+    found = sorted(_held(index, state) & contributors)
     if found:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"{found[0]} can change this attack and is not executable here",
         )
 
-    # The weapon.
+    # The weapon, or an Unarmed Strike (CRD Issue 15d, #231).
+    unarmed = None if sel.unarmed_strike is None else _unarmed(proposal, index)
     item = next((i for i in actor.items if i.item_id == sel.weapon_item_id), None)
-    if item is None:
+    if item is None and unarmed is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the attacker holds no such weapon")
     for other in actor.items:
         if (other.equipped or other.attuned_subject_id) and index.kind(
@@ -1120,35 +1242,48 @@ def prepare(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"magic item {other.record_key} is not executable here",
             )
-    weapon = _weapon(index, item)
-    props = weapon.properties
-    if sel.two_handed and WeaponProperty.VERSATILE not in props:
-        raise _refuse(
-            RefusalKind.INVALID_SELECTION, f"{weapon.record} is not Versatile"
-        )
-    # The approved hand/grip facts establish that the weapon is in hand, and
-    # how; equipped alone does not (Owner decision 2026-10-12).
-    check_weapon_grip(actor, sel.hands, item, set(props), two_handed=sel.two_handed)
+    weapon: _Weapon | None = None
+    props: dict[WeaponProperty, WeaponPropertyFact] = {}
     ammunition: tuple[SheetEffect, dict[str, object]] | None = None
-    if WeaponProperty.AMMUNITION in props:
-        ammunition = _ammunition(
-            actor, item, props[WeaponProperty.AMMUNITION], sel.ammunition_item_id
+    if unarmed is not None:
+        # Its own typed reach and formula; no weapon property, grip or
+        # ammunition applies (_unarmed refused every such selection).
+        record, range_class = UNARMED_STRIKE, unarmed.reach.range_class
+    else:
+        assert item is not None  # noqa: S101 — refused above
+        weapon = _weapon(index, item)
+        record, range_class, props = (
+            weapon.record,
+            weapon.range_class,
+            weapon.properties,
         )
-    elif sel.ammunition_item_id is not None:
-        raise _refuse(
-            RefusalKind.INVALID_SELECTION, f"{weapon.record} fires no ammunition"
-        )
+    if sel.two_handed and WeaponProperty.VERSATILE not in props:
+        raise _refuse(RefusalKind.INVALID_SELECTION, f"{record} is not Versatile")
+    if item is not None and unarmed is None:
+        # The approved hand/grip facts establish that the weapon is in hand,
+        # and how; equipped alone does not (Owner decision 2026-10-12).
+        check_weapon_grip(actor, sel.hands, item, set(props), two_handed=sel.two_handed)
+        if WeaponProperty.AMMUNITION in props:
+            ammunition = _ammunition(
+                actor, item, props[WeaponProperty.AMMUNITION], sel.ammunition_item_id
+            )
+    if ammunition is None and sel.ammunition_item_id is not None:
+        raise _refuse(RefusalKind.INVALID_SELECTION, f"{record} fires no ammunition")
 
-    ranged = weapon.range_class is RangeClass.RANGED or sel.thrown
+    ranged = range_class is RangeClass.RANGED or sel.thrown
     if sel.thrown and WeaponProperty.THROWN not in props:
-        raise _refuse(RefusalKind.INVALID_SELECTION, f"{weapon.record} can't be thrown")
+        raise _refuse(RefusalKind.INVALID_SELECTION, f"{record} can't be thrown")
 
     # The ability.
     rules = facts_of(index, "play.d20_tests", "attack_ability_modifier")
     by_class = {
         f.range_class: f.ability for f in rules if isinstance(f, AttackRollAbilityFact)
     }
-    ability = by_class.get(weapon.range_class)
+    ability = (
+        by_class.get(range_class)
+        if unarmed is None
+        else unarmed.formula.attack_ability  # its formula states it (§5)
+    )
     if ability is None:
         raise _refuse(RefusalKind.MISSING_AUTHORITY, "no typed attack ability")
     options = [
@@ -1179,19 +1314,22 @@ def prepare(
         ability = chosen
         ability_options = tuple(options[0].abilities)
     elif sel.ability is not None and AbilityScore(sel.ability) is not ability:
-        raise _refuse(
-            RefusalKind.INVALID_SELECTION, f"{weapon.record} uses {ability.value}"
-        )
+        raise _refuse(RefusalKind.INVALID_SELECTION, f"{record} uses {ability.value}")
 
     score, _ = ability_score(index, state, ability)
     modifier = (score - 10) // 2
     level = sum(c.level for c in state.classes or ())
     breakdown = {f"{ability.value}_modifier": modifier}
     relied: dict[str, str] = {}
-    proficient = weapon_proficiency(
+    if unarmed is not None:
+        # Its formula adds the Proficiency Bonus itself, with no weapon
+        # proficiency (glossary.unarmed_strike/damage_option).
+        relied[f"rule:{UNARMED_STRIKE}"] = certify_template(index, UNARMED_STRIKE)
+        if unarmed.formula.adds_proficiency_bonus:
+            breakdown["proficiency_bonus"] = proficiency_bonus(index, level)
+    elif weapon is not None and weapon_proficiency(
         index, state, weapon.record, weapon.category, frozenset(props)
-    )
-    if proficient:
+    ):
         application = [
             f
             for f in facts_of(index, "play.proficiency", "weapon_proficiency")
@@ -1227,13 +1365,24 @@ def prepare(
             )
         within_5_feet = True
     mods = _Modifiers()
-    _conditions(actor, RollActor.SUBJECT, target, within_5_feet, mods)
+    from afterworlds.pipeline.rpg import retaliation
+
+    judged = retaliation.is_offer(proposal)
+    _conditions(actor, RollActor.SUBJECT, target, within_5_feet, mods, judged)
     _conditions(target, RollActor.AGAINST_SUBJECT, actor, within_5_feet, mods)
     creature_traits(target, actor, not ranged, mods, attacking=False)
     advantage, disadvantage = mods.advantage, mods.disadvantage
     a3, d3, spent = attack_effects(actor, target)
     advantage += a3
     disadvantage += d3
+    # The GameMaster judged the Retaliation's source exceptionally unseen.
+    unseen = retaliation.unseen_target(proposal, index)
+    if unseen is not None:
+        disadvantage.append(unseen)
+    # ...and that the source can't see the character (unseen attacker).
+    unseen = retaliation.unseen_attacker(proposal, index)
+    if unseen is not None:
+        advantage.append(unseen)
     if WeaponProperty.HEAVY in props:
         for req in facts_of(index, "equipment.weapons.heavy", "heavy"):
             if (
@@ -1306,22 +1455,31 @@ def prepare(
         ac_breakdown["cover"] = bonuses[0].bonus
 
     # Damage.
-    dice = weapon.damage.dice
+    flat: int | None
+    if unarmed is not None:
+        dice, flat = None, unarmed.formula.damage_base
+        damage_type: DamageType | None = unarmed.formula.damage_type
+    else:
+        assert weapon is not None  # noqa: S101 — set with the item
+        dice, flat = weapon.damage.dice, weapon.damage.flat_amount
+        damage_type = weapon.damage.damage_type
     if sel.two_handed:
         versatile = props[WeaponProperty.VERSATILE].versatile_damage
         if versatile is None:
             raise _refuse(
                 RefusalKind.MISSING_AUTHORITY,
-                f"{weapon.record} states no Versatile die",
+                f"{record} states no Versatile die",
             )
         dice = versatile
-    if (
-        dice is None and weapon.damage.flat_amount is None
-    ) or weapon.damage.damage_type is None:
-        raise _refuse(
-            RefusalKind.MISSING_AUTHORITY, f"{weapon.record} states no damage dice"
-        )
-    preflight(target, weapon.damage.damage_type)
+    if (dice is None and flat is None) or damage_type is None:
+        raise _refuse(RefusalKind.MISSING_AUTHORITY, f"{record} states no damage dice")
+    preflight(
+        target,
+        damage_type,
+        attack="ranged" if ranged else "melee",
+        light=sel.target_light,
+        within_5_feet=within_5_feet,
+    )
     knockout = knockout_rule(target) if sel.knock_out or not ranged else None
     if sel.knock_out and (
         ranged or knockout is None or knockout.attack is not RangeClass.MELEE
@@ -1349,9 +1507,17 @@ def prepare(
         dice is not None or rule.fixed_amount_adds_modifier
     )
     damage_modifier = modifier if adds else 0
-    mastery_used = _mastery(sel, actor, target, weapon, modifier, level)
+    mastery_used = None
+    if unarmed is not None:
+        # "1 plus your Strength modifier": the formula states the modifier
+        # itself, so the fixed-amount rule above does not apply (§5).
+        damage_score, _ = ability_score(index, state, unarmed.formula.damage_ability)
+        damage_modifier = (damage_score - 10) // 2
+    else:
+        assert weapon is not None  # noqa: S101 — set with the item
+        mastery_used = _mastery(sel, actor, target, weapon, modifier, level)
     if mastery_used is not None or sel.cleave or sel.extra == "nick":
-        relied |= _mastery_features(index, state, weapon.record)
+        relied |= _mastery_features(index, state, record)
     if sel.extra is not None:
         if sel.cleave or sel.mastery:
             raise _refuse(
@@ -1368,24 +1534,29 @@ def prepare(
         if light[0].ability_modifier_damage is ModifierDamage.ONLY_IF_NEGATIVE:
             damage_modifier = min(0, damage_modifier)
     if sel.cleave:
+        assert weapon is not None  # noqa: S101 — _unarmed refuses Cleave
         cleave = _cleave_rule(sel, actor, weapon, ranged)
         if cleave.ability_modifier_damage is ModifierDamage.ONLY_IF_NEGATIVE:
             damage_modifier = min(0, damage_modifier)
     # From the final ability: a Finesse switch re-prepares the attack.
     raged = rage.for_attack(
-        actor, ability, sel, proposal.visibility is RollVisibility.HIDDEN
+        actor,
+        ability,
+        sel,
+        proposal.visibility is RollVisibility.HIDDEN,
+        AttackMadeWith.WEAPON if unarmed is None else AttackMadeWith.UNARMED_STRIKE,
     )
     if raged is not None:
         relied |= raged.authorities
     return PreparedAttack(
         selection=sel,
-        weapon=weapon.record,
+        weapon=record,
         target=target,
         ability=ability,
         attack_modifier=sum(breakdown.values()),
         damage_dice=dice,
-        flat_damage=weapon.damage.flat_amount if dice is None else None,
-        damage_type=weapon.damage.damage_type,
+        flat_damage=flat if dice is None else None,
+        damage_type=damage_type,
         damage_modifier=damage_modifier,
         minimum_damage=rule.minimum_damage,
         critical_multiplier=critical.damage_dice_multiplier,
@@ -1519,10 +1690,13 @@ def _damage_or_knockout(
     action-resolution sequence) asks the Sojourner, with each option's
     effects computed here. A direct call without one keeps the selection."""
     target, kind = prepared.target, prepared.damage_type
+    light = prepared.selection.target_light
     if not prepared.knockout_available:
-        return take_damage(target, amount, kind, critical=critical)
-    plain = take_damage(target, amount, kind, critical=critical)
-    knocked = take_damage(target, amount, kind, critical=critical, knock_out=True)
+        return take_damage(target, amount, kind, critical=critical, light=light)
+    plain = take_damage(target, amount, kind, critical=critical, light=light)
+    knocked = take_damage(
+        target, amount, kind, critical=critical, knock_out=True, light=light
+    )
     if knocked.outcome != "knocked_out":
         return plain  # the hit would not reduce the target to 0 Hit Points
     name = _title(prepared.weapon)

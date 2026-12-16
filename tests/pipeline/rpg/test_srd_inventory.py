@@ -156,10 +156,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832"
+        "sha256:feef6b382e2ba7dfcc47a30b917347517a8907361ab9e7b11fff0ff22e81224c"
     )
-    assert header["projection_uuid"] == "cb7617d4-474c-57bb-8582-445d6d544202"
-    assert header["representation_schema"] == "5d-representation-schema-33"
+    assert header["projection_uuid"] == "4e35ede4-abc9-50bb-8e96-cb8a4942b8b1"
+    assert header["representation_schema"] == "5d-representation-schema-35"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)
@@ -277,10 +277,11 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         r["id"] for r in inventory["rows"] if r["disposition"] == "guarded_refusal"
     }
     # The two order bonuses (M1), then the Rage batch guarded at C19 and moved
-    # onto the recorded C20, then C21: executed where play reaches it, refused
-    # precisely elsewhere, so none closes (review-15d-m1/recording-c19/inventory/,
-    # review-15d-m1/recording-c20/inventory/dispositions.py and
-    # review-15d-m1/recording-c21/inventory/c21_dispositions.py).
+    # onto the recorded C20, C21, then C23: executed where play reaches it,
+    # refused precisely elsewhere, so none closes (review-15d-m1/recording-c19/
+    # inventory/, review-15d-m1/recording-c20/inventory/dispositions.py,
+    # review-15d-m1/recording-c21/inventory/c21_dispositions.py and
+    # review-15d-m1/m1-contributors/inventory/m1_dispositions.py).
     assert guarded == {
         "classes.cleric.divine_order/thaumaturge",
         "classes.druid.primal_order/magician",
@@ -325,6 +326,63 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "monsters.oni.oni/traits",
         "classes.warlock.fiend_patron.dark_ones_own_luck/dark_ones_own_luck",
         "classes.ranger.hunter.defensive_tactics/defensive_tactics",
+        # Guarded on C23 (review-15d-m1/m1-contributors/inventory/): the M1
+        # priority findings, the AC1 contributors refused or executed by name,
+        # and every creature profile's Initiative. Partial rows stay open.
+        "character_origins.dwarf/dwarven_resilience",
+        "character_origins.goliath/giant_ancestry",
+        "character_origins.halfling/luck",
+        "character_origins.orc/relentless_endurance",
+        "classes.fighter.champion.remarkable_athlete/remarkable_athlete",
+        "classes.fighter.champion.survivor/heroic_rally",
+        "classes.monk.slow_fall/slow_fall",
+        "classes.monk.unarmored_defense/unarmored_defense",
+        "classes.rogue.sneak_attack/sneak_attack",
+        "classes.rogue.stroke_of_luck/stroke_of_luck",
+        "classes.rogue.thief.thiefs_reflexes/thiefs_reflexes",
+        "feats.boon_of_the_night_spirit/shadowy_form",
+        "glossary.falling/fall_damage",
+        "magic_items.ring_of_feather_falling/ring_of_feather_falling",
+        "character_origins.dragonborn/damage_resistance",
+        "character_origins.elf/fey_ancestry",
+        "character_origins.gnome/gnomish_cunning",
+        "character_origins.goliath/large_form",
+        "character_origins.goliath/powerful_build",
+        "character_origins.halfling/brave",
+        "classes.barbarian.indomitable_might/indomitable_might",
+        "classes.barbarian.path_of_the_berserker.mindless_rage/mindless_rage",
+        "classes.barbarian.path_of_the_berserker.retaliation/retaliation",
+        "classes.bard.college_of_lore.cutting_words/cutting_words",
+        "classes.bard.college_of_lore.peerless_skill/peerless_skill",
+        "classes.bard.countercharm/countercharm",
+        "classes.bard.jack_of_all_trades/jack_of_all_trades",
+        "classes.cleric.blessed_strikes/divine_strike",
+        "classes.druid.circle_of_the_land.natures_ward/natures_ward",
+        "classes.druid.elemental_fury/primal_strike",
+        "classes.fighter.champion.improved_critical/improved_critical",
+        "classes.fighter.indomitable/indomitable",
+        "classes.fighter.studied_attacks/studied_attacks",
+        "classes.fighter.tactical_mind/tactical_mind",
+        "classes.monk.deflect_attacks/deflect_attacks",
+        "classes.monk.disciplined_survivor/disciplined_survivor",
+        "classes.monk.evasion/evasion",
+        "classes.paladin.aura_of_courage/aura_of_courage",
+        "classes.paladin.radiant_strikes/radiant_strikes",
+        "classes.ranger.hunter.superior_hunters_defense/superior_hunters_defense",
+        "classes.rogue.elusive/elusive",
+        "classes.rogue.evasion/evasion",
+        "classes.rogue.reliable_talent/reliable_talent",
+        "classes.rogue.uncanny_dodge/uncanny_dodge",
+        "classes.sorcerer.draconic_sorcery.elemental_affinity/elemental_affinity",
+        "classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing",
+        "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience",
+        "feats.alert/initiative_proficiency",
+        "feats.archery/archery",
+        "feats.boon_of_combat_prowess/peerless_aim",
+        "feats.boon_of_fate/improve_fate",
+        "feats.boon_of_irresistible_offense/overwhelming_strike",
+        "feats.grappler/attack_advantage",
+        "monsters.parts_of_a_stat_block/initiative",
     }
     # Nothing in 15d is closed yet.
     assert not [r for r in inventory["rows"] if r["disposition"] in inv.CLOSED]

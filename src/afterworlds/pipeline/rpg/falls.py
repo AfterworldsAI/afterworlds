@@ -28,7 +28,12 @@ from afterworlds.models.rpg import (
 )
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.damage import take_damage, with_relentless_rage
-from afterworlds.pipeline.rpg.defense import condition_immune, template_digests
+from afterworlds.pipeline.rpg.defense import (
+    _held_features,
+    active_items,
+    condition_immune,
+    template_digests,
+)
 from afterworlds.pipeline.rpg.dice import request
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.movement import FallRoll, fall_request
@@ -65,6 +70,31 @@ def fall_operation(
     return fall_record(rolled, mover, gm_cheating=gm_cheating, dice=dice)
 
 
+#: What changes a fall's damage beyond the mover's damage responses (CRD
+#: Issue 15d AC1, #231 M1): the Monk's Slow Fall Reaction (``classes.md``:5117)
+#: and a worn Ring of Feather Falling (``magic-items.md``:3568). Neither is
+#: typed, so a fall onto a holder refuses before any effect.
+FALL_FEATURES = frozenset({"classes.monk.slow_fall"})
+FALL_ITEMS = frozenset({"magic_items.ring_of_feather_falling"})
+
+
+def refuse_fall_contributors(mover: TurnCharacter) -> None:
+    """Refuse a fall whose damage a held feature or worn item could change."""
+    index = mover.index
+    if index is None:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_AUTHORITY, "the mover's authority is not resolved"
+        )
+    held = sorted(_held_features(mover, index) & FALL_FEATURES)
+    worn = active_items(mover, FALL_ITEMS)  # the Ring requires attunement (:3566)
+    if held or worn:
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the mover's {(held + worn)[0]} can change a fall's damage and is not "
+            "executable here",
+        )
+
+
 def relentless_asked(fall: FallRoll, mover: TurnCharacter) -> bool:
     """Whether *fall* would offer *mover* Relentless Rage's save: it is
     raging with the feature and the fall's damage drops it to 0 without
@@ -93,6 +123,8 @@ def fall_record(
     *dice*: a sequence's decision source, which offers Relentless Rage's
     save at a drop to 0 (:func:`.damage.with_relentless_rage`); without
     one, that drop refuses (the save is never silently skipped)."""
+    if fall.expression:  # a fall too short to roll has no damage to change
+        refuse_fall_contributors(mover)
     effects: list[SheetEffect] = []
     damage: dict[str, object] | None = None
     outcome = "none"

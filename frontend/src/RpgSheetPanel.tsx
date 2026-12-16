@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import { api, ApiRequestError } from "./api/client";
 import type { RpgSheetEvidence, RpgSheetView } from "./api/client";
+import { BASE_AC_LABELS } from "./baseAcLabels";
+import type { BaseAc } from "./baseAcLabels";
 import { browserRandomSource } from "./browserRandom";
 import { drawFace } from "./dice-core";
 import { localStorageState } from "./localStorage";
@@ -62,14 +64,7 @@ type LevelPick = {
 };
 // A hidden-check preference edit, bound to the sheet revision it started on.
 type StrengthDraft = { revision: number; skills: string[] };
-type BaseAc = NonNullable<RpgSheetView["base_armor_class"]>;
 type BaseAcDraft = { revision: number; choice: BaseAc };
-// Only One Base AC (playing-the-game.md): the calculations a sheet offers.
-const BASE_AC_LABELS: Record<BaseAc, string> = {
-  default: "Default: 10 + Dexterity modifier",
-  unarmored_defense:
-    "Unarmored Defense: 10 + Dexterity and Constitution modifiers, without armor",
-};
 type GainReview = {
   revision: number;
   class_record_key: string;
@@ -1136,7 +1131,7 @@ export default function RpgSheetPanel({
       {((view.grant_problems ?? []).length > 0 ||
         (view.grant_overlaps ?? []).length > 0) && (
         <>
-          <h4>Proficiencies and training</h4>
+          <h4>Recorded grants to check</h4>
           <ul>
             {(view.grant_problems ?? []).map((problem) => (
               <li key={`${problem.path}:${problem.detail}`}>

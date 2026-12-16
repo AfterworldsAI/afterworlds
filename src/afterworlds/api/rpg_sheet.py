@@ -42,7 +42,7 @@ from afterworlds.api.dto import (
 from afterworlds.api.errors import ApiErrorCode, ApiErrorResponse
 from afterworlds.api.rpg_setup import now, require_rpg_story
 from afterworlds.models.dnd5e_state import HitPointGain, SkillSpecialization
-from afterworlds.pipeline.rpg import advancement
+from afterworlds.pipeline.rpg import advancement, trait_legality
 from afterworlds.pipeline.rpg import proficiency_legality as pl
 from afterworlds.pipeline.rpg.dice import DiceService, SystemRandomDiceService
 from afterworlds.services import rpg_sheet
@@ -190,6 +190,17 @@ def _view(
                 removable=f.removable,
             )
             for f in review.findings
+        ]
+        + [
+            RpgGrantFindingDTO(
+                key=trait_legality.key(f.grant),
+                label=f"{trait_legality.describe(f.grant)} from "
+                f"{pl.where(f.grant.source)}",
+                problem=f.problem,
+                evidence=f.evidence,
+                removable=True,
+            )
+            for f in review.trait_findings
         ],
         grant_overlaps=list(review.overlaps),
         grant_exchanges=[_exchange(e) for e in review.exchanges],

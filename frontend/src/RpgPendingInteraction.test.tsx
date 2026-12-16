@@ -69,6 +69,8 @@ function pendingRoll(revision = 1): PendingInteraction {
           player_visible_label: "Use Dexterity",
         },
       ],
+      post_roll_options: [],
+      raw_values_required: false,
     },
   };
 }

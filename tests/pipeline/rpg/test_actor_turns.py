@@ -163,15 +163,25 @@ def test_a_death_save_is_never_named_alone() -> None:
     assert caught.value.kind is RefusalKind.INVALID_SELECTION
 
 
-def test_a_death_save_contributor_refuses_before_rolling() -> None:
+def test_a_death_save_contributor_refuses_before_rolling_until_it_executes() -> None:
+    """With Luck's typed facts removed from the selected release (a
+    missing-fact mutation), the death save refuses it by name before rolling;
+    on the selected C23 the dice path executes Luck, so the death save is
+    supported (its reroll on a delivered Turn: test_reroll_turn)."""
+    from tests.pipeline.rpg.test_rage import _with_facts
+
     halfling = _attacker(
         species=OriginSelection(record_key="character_origins.halfling"),
         hit_points=HitPoints(current=0, maximum=9, temporary=0),
         death_state=DeathState(successes=0, failures=0, stable=False, dead=False),
     )
+    untyped = dataclasses.replace(
+        halfling, index=_with_facts({("character_origins.halfling", "luck"): ()})
+    )
     with pytest.raises(AdjudicationRefusal) as caught:
-        D20RulesSystemAdapter().require_supported(_edge(halfling), halfling, {})
-    assert "luck" in caught.value.detail
+        D20RulesSystemAdapter().require_supported(_edge(untyped), untyped, {})
+    assert "character_origins.halfling/luck" in caught.value.detail
+    D20RulesSystemAdapter().require_supported(_edge(halfling), halfling, {})
 
 
 # ---------------------------------------------------------------------------

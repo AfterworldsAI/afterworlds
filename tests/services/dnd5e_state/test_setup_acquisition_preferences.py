@@ -44,6 +44,9 @@ from tests.services.dnd5e_state.test_sheet_revision import NO_RULE, seeded
 Seeder = Callable[..., None]
 BARBARIAN = "classes.barbarian"
 PRIMAL_SKILLS = ["acrobatics", "intimidation", "perception", "stealth", "survival"]
+# A barbarian's base AC calculations differ, so Accept carries the player's
+# choice (CRD Issue 15d AC2); these tests are about the preferences beside it.
+BASE_AC = {"base_armor_class": "default"}
 
 
 def _barbarian(level: int) -> Dnd5eCharacterState:
@@ -118,13 +121,16 @@ def test_the_gm_cannot_author_either_preference(
         update={
             "primal_strength_skills": (Skill.STEALTH,),
             "persistent_rage_hidden_initiative": "regain_expended_uses",
+            "heroic_inspiration_hidden_reroll": "reroll_natural_1",
         }
     )
     story, shown = _candidate(table, srd_content, authored)
-    assert shown.problems == [
+    assert shown.problems[:3] == [
         f"{field}: the Sojourner sets this preference on Accept; leave it out"
         for field in rpg_setup.PLAYER_PREFERENCES
     ]
+    # A Barbarian without Resourceful has no Heroic Inspiration preference.
+    assert any("heroic_inspiration_hidden_reroll" in p for p in shown.problems[3:])
     refused = _refused(table, story, {"expected_candidate_revision": shown.revision})
     assert refused.status_code == 422
     assert _stored(table, story) is None
@@ -136,6 +142,7 @@ def test_the_gm_cannot_author_either_preference(
     schema = next(ln for ln in block.splitlines() if ln.startswith("character_schema"))
     assert "primal_strength_skills" not in schema
     assert "persistent_rage_hidden_initiative" not in schema
+    assert "heroic_inspiration_hidden_reroll" not in schema
     assert "experience_points" in schema  # the rest of the sheet is still there
 
 
@@ -161,6 +168,7 @@ def test_a_barbarian_15_sets_persistent_rage_on_accept(
         {
             "expected_candidate_revision": shown.revision,
             "primal_strength": ["survival", "stealth"],
+            **BASE_AC,
             **sent,
         },
     )
@@ -179,7 +187,11 @@ def test_a_barbarian_3_sets_primal_knowledge_or_leaves_it_unset(
     _accept(
         table,
         story,
-        {"expected_candidate_revision": shown.revision, "primal_strength": []},
+        {
+            "expected_candidate_revision": shown.revision,
+            "primal_strength": [],
+            **BASE_AC,
+        },
     )
     state = _stored(table, story)
     assert state is not None
@@ -194,6 +206,11 @@ def test_a_barbarian_3_sets_primal_knowledge_or_leaves_it_unset(
             3,
             {"persistent_rage_hidden_initiative": "regain_expended_uses"},
             "This character has not gained Persistent Rage",
+        ),
+        (
+            15,
+            {"heroic_inspiration_hidden_reroll": "reroll_natural_1"},
+            "has not gained Resourceful with a Heroic Inspiration reroll",
         ),
         (3, {"primal_strength": ["athletics"]}, "Choose Strength for hidden checks"),
         (3, {"primal_strength": ["stealth", "stealth"]}, "each once"),
@@ -247,7 +264,7 @@ def test_a_stale_revision_or_a_retry_after_accepting_changes_nothing(
     )
     assert stale.status_code == 409
     assert _stored(table, story) is None
-    _accept(table, story, {"expected_candidate_revision": shown.revision})
+    _accept(table, story, {"expected_candidate_revision": shown.revision, **BASE_AC})
     # The retry (a lost response, or a changed mind) is the accepted no-op:
     # Accept is not a way to edit the preference afterwards.
     _accept(
@@ -275,7 +292,7 @@ def test_the_view_offers_nothing_once_accepted(
     table: Table, srd_content: Seeder
 ) -> None:
     story, shown = _candidate(table, srd_content, _barbarian(15))
-    _accept(table, story, {"expected_candidate_revision": shown.revision})
+    _accept(table, story, {"expected_candidate_revision": shown.revision, **BASE_AC})
     with table.factory() as s:
         candidate = setup_seam.build_setup_view(s, story).candidate
     assert candidate is not None

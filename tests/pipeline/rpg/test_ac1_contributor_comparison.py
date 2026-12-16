@@ -28,6 +28,7 @@ probe cannot tell from "not applicable" without the row's review.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from collections.abc import Callable
@@ -44,6 +45,7 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageType,
 )
 from afterworlds.models.dnd5e_state import (
+    ChoiceRecord,
     ConditionInstance,
     CreatureState,
     DeathState,
@@ -52,20 +54,40 @@ from afterworlds.models.dnd5e_state import (
     HitPoints,
     OriginSelection,
     TurnCoordination,
+    VocabularyChoice,
     ZeroHitPointTreatment,
 )
-from afterworlds.models.enums import RollVisibility
+from afterworlds.models.enums import RollPurpose, RollVisibility
 from afterworlds.models.rpg import RollProposal
-from afterworlds.pipeline.rpg import bystanders, damage, lifecycle, saves
+from afterworlds.pipeline.rpg import (
+    adapter,
+    attacks,
+    bystanders,
+    checks,
+    damage,
+    defense,
+    falls,
+    lifecycle,
+    rerolls,
+    saves,
+)
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+from afterworlds.pipeline.rpg.capability import (
+    AdjudicationRefusal,
+    Operation,
+    certify,
+)
 from afterworlds.pipeline.rpg.defense import facts_of
+from afterworlds.pipeline.rpg.dice import RollRequest
+from afterworlds.pipeline.rpg.movement import FallRoll
+from afterworlds.pipeline.rpg.steps import SequenceDice
 from afterworlds.services.dnd5e_state.store import StoredCreature
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
     TurnCreature,
     TurnSubject,
 )
+from tests.pipeline.rpg.test_bounded_checks import _op
 from tests.pipeline.rpg.test_creature_attacks import _bite, _ref, _resolve
 from tests.pipeline.rpg.test_creature_effects import _breath, _wyrmling
 from tests.pipeline.rpg.test_creature_effects import _dice as _edge_dice
@@ -75,6 +97,7 @@ from tests.pipeline.rpg.test_rage import (
     _with_state,
     selected_index,
 )
+from tests.pipeline.rpg.test_rerolls import Scripted
 from tests.pipeline.rpg.test_save_contributor_discovery import _turn
 from tests.pipeline.rpg.test_weapon_attacks import (
     CLUB,
@@ -248,10 +271,36 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
         update["hit_points"] = state.hit_points.model_copy(
             update={"current": spec["hp"]}
         )
+    if "conditions" in spec:
+        update["conditions"] = tuple(
+            ConditionInstance(
+                instance_id=f"ac1-{c}",
+                condition=ConditionKind(c),
+                visibility="visible",  # type: ignore[arg-type]
+            )
+            for c in spec["conditions"]
+        )
+    if "choose" in spec:  # [vocabulary, value]: a recorded choice
+        vocabulary, value = spec["choose"]
+        recorded = ChoiceRecord(
+            choice_id=f"ac1-{vocabulary}",
+            source=GrantSource(record_key=update["species"].record_key),
+            schema_id="ac1-probe",
+            selected=(VocabularyChoice(vocabulary=vocabulary, value=value),),
+        )
+        update["choices"] = (*(state.choices or ()), recorded)
     if "heroic_inspiration" in spec:
         update["heroic_inspiration"] = spec["heroic_inspiration"]
+    if "hidden_reroll" in spec:
+        update["heroic_inspiration_hidden_reroll"] = spec["hidden_reroll"]
     items = tuple(_wielded(k) for k in spec.get("items", ()))
     character = srd_character(state.model_copy(update=update), items=items, index=index)
+    if "attuned" in spec:  # equipped items attuned to this character
+        attuned = tuple(
+            dataclasses.replace(_wielded(k), attuned_subject_id=character.subject_id)
+            for k in spec["attuned"]
+        )
+        character = dataclasses.replace(character, items=(*items, *attuned))
     if spec.get("raging"):
         character = _with_state(character, active_effects=(_rage_effect(character),))
     return character
@@ -367,10 +416,23 @@ def _death_save(case: dict[str, Any]) -> dict[str, Any]:
 
 
 def _damage(case: dict[str, Any]) -> dict[str, Any]:
+    """*most*: the route knows the damage's maximum; *attack*: ``melee`` or
+    ``ranged``; *light*: the target's; *reaction_spent*: the target's;
+    *within_5_feet*: the source's distance as the selection states it."""
     target = _subject(case["subject"])
     kind = DamageType(case["damage_type"])
-    damage.preflight(target, kind)
-    taken = damage.take_damage(target, case["amount"], kind, critical=False)
+    damage.preflight(
+        target,
+        kind,
+        most=case.get("most"),
+        attack=case.get("attack"),
+        light=case.get("light"),
+        reaction_spent=case.get("reaction_spent", False),
+        within_5_feet=case.get("within_5_feet"),
+    )
+    taken = damage.take_damage(
+        target, case["amount"], kind, critical=False, light=case.get("light")
+    )
     return {
         "outcome": taken.outcome,
         "taken": taken.taken,
@@ -496,6 +558,68 @@ def _aura_route(case: dict[str, Any]) -> dict[str, Any]:
     return {"rolled": dice.roll.called, "changed": False}
 
 
+def _prepared_check(prepared: checks.PreparedCheck) -> dict[str, Any]:
+    return {
+        "advantage": prepared.advantage_sources,
+        "disadvantage": prepared.disadvantage_sources,
+        "breakdown": prepared.breakdown,
+    }
+
+
+def _check(case: dict[str, Any]) -> dict[str, Any]:
+    """The character's own ability check (``checks.prepare``)."""
+    proposal = _op(
+        "difficulty_check",
+        ability=case["ability"],
+        skill=case.get("skill"),
+        difficulty="easy",
+    )
+    return _prepared_check(checks.prepare(proposal, _character(case["subject"])))
+
+
+def _initiative(case: dict[str, Any]) -> dict[str, Any]:
+    """The character's Initiative roll as an encounter starts."""
+    character = _character(case["subject"])
+    assert character.index is not None
+    certificate = certify(Operation.INITIATIVE, character.index)
+    return _prepared_check(checks.initiative_check(character, certificate))
+
+
+def _fall(case: dict[str, Any]) -> dict[str, Any]:
+    """A rolled 20-foot fall (2d6 for 7) landing on the character."""
+    fall = FallRoll(
+        depth_ft=20, expression="2d6", raw_rolls=(3, 4), total=7, prone=True
+    )
+    record, _ = falls.fall_record(fall, _character(case["subject"]), gm_cheating=False)
+    facts = json.loads(record.modifiers_json)
+    return {"facts": facts, "changed": facts["damage"]["taken"] != fall.total}
+
+
+def _reroll(case: dict[str, Any]) -> dict[str, Any]:
+    """The character's hidden die (*purpose*, *expression*, ``1d20`` by
+    default) in the shared dice path, its holders bound from the subject
+    (``rerolls.bind``): the backend shows a 1, then a 20. Hidden, a reroll
+    is taken without asking, so the faces kept are what the code did."""
+    character = _character(case["subject"])
+    me = _key(character)
+    dice = SequenceDice(
+        backend=Scripted(1, 20),  # type: ignore[arg-type]
+        sequence_id=uuid4(),
+        actor=me,
+        player_rolls=False,
+    )
+    rerolls.bind(dice, character, {})
+    request = RollRequest(purpose=RollPurpose(case["purpose"]), roller=me, label="ac1")
+    with dice.operation(0, True):
+        result = dice.roll_described(case.get("expression", "1d20"), request)
+    return {
+        "raw": result.raw_rolls,
+        "rerolls": dice.rerolled.get(0, []),
+        "spent": [e.target for e in dice.spent_effects.get(0, [])],
+        "changed": result.raw_rolls != (1,),
+    }
+
+
 def _aura_check(case: dict[str, Any]) -> dict[str, Any]:
     holder = _character(case["holder"])
     in_range = (_ref(holder),) if case["in_range"] else ()
@@ -515,6 +639,10 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "begin_turn": _begin_turn,
     "aura_route": _aura_route,
     "aura_check": _aura_check,
+    "check": _check,
+    "initiative": _initiative,
+    "fall": _fall,
+    "reroll": _reroll,
 }
 
 
@@ -585,13 +713,20 @@ def test_dropping_a_feature_from_the_runtime_list_is_reported_as_an_omission(
 def test_dropping_a_species_trait_from_the_runtime_list_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """With the typed Advantage unread, the trait's hold still refuses the
+    Dwarf's save (reported); with the hold also dropped, the save rolls plain:
+    reported as an omission."""
+    monkeypatch.setattr(saves, "_condition_saves", lambda *_: (frozenset(), [], [], {}))
+    [problem] = compare("dwarven_resilience")[:1]
+    assert problem.startswith(
+        "dwarven_resilience[0] applicable save: expected executed, observed "
+        "refused_naming"
+    )
     monkeypatch.delitem(
         saves.SAVE_CONTRIBUTING_TRAITS,
         ("character_origins.dwarf", "dwarven_resilience"),
     )
-    [problem] = compare("dwarven_resilience")
-    assert "dwarven_resilience[0] applicable save" in problem
-    assert "(an omitted contributor)" in problem
+    assert _omitted(compare("dwarven_resilience"), "dwarven_resilience[0] applicable")
 
 
 def _omitted(problems: list[str], where: str) -> bool:
@@ -636,6 +771,67 @@ def test_bypassing_zero_hp_save_discovery_is_reported(
     monkeypatch.setattr(bystanders, "zero_hp_savers", lambda *_: [])
     assert _omitted(compare("aura_of_protection"), "aura_of_protection[3] applicable")
     assert _omitted(compare("undead_fortitude"), "undead_fortitude[4] applicable")
+
+
+def test_bypassing_a_typed_damage_grant_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the C22 typed grants unread on damage, Poison damage to a Dwarf is
+    taken in full on the seam and through a creature's bite, and a Night
+    Spirit in Darkness takes Fire in full: all reported."""
+    monkeypatch.setattr(defense, "grant_responses", lambda *_: ())
+    problems = compare("dwarven_resilience")
+    assert _omitted(problems, "dwarven_resilience[2] applicable damage")
+    assert _omitted(problems, "dwarven_resilience[3] applicable creature_attack")
+    assert _omitted(compare("night_spirit"), "night_spirit[4] applicable damage")
+
+
+def test_dropping_an_attack_contributor_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        attacks,
+        "ATTACK_CONTRIBUTORS",
+        attacks.ATTACK_CONTRIBUTORS - {"classes.rogue.sneak_attack"},
+    )
+    assert _omitted(compare("sneak_attack"), "sneak_attack[0] applicable weapon_attack")
+
+
+def test_dropping_an_initiative_contributor_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        checks,
+        "INITIATIVE_CONTRIBUTORS",
+        checks.INITIATIVE_CONTRIBUTORS - {"classes.rogue.thief.thiefs_reflexes"},
+    )
+    assert _omitted(compare("thiefs_reflexes"), "thiefs_reflexes[0] applicable")
+
+
+def test_emptying_the_reroll_holders_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no holder bound to the dice, the natural 1 stands: the omitted
+    Luck and Heroic Inspiration are reported, never read as correct."""
+    monkeypatch.setattr(rerolls, "holders", lambda *_: {})
+    for where in ("[0]", "[1]", "[2]"):
+        assert _omitted(compare("halfling_luck"), f"halfling_luck{where} applicable")
+    assert _omitted(compare("heroic_inspiration"), "heroic_inspiration[0] applicable")
+
+
+def test_bypassing_the_fall_guard_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(falls, "refuse_fall_contributors", lambda _mover: None)
+    assert _omitted(compare("slow_fall"), "slow_fall[0] applicable fall")
+    assert _omitted(
+        compare("ring_of_feather_falling"), "ring_of_feather_falling[0] applicable"
+    )
+
+
+def test_bypassing_the_turn_start_guard_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(adapter, "_refuse_turn_start_features", lambda _s: None)
+    assert _omitted(compare("heroic_rally"), "heroic_rally[0] applicable begin_turn")
 
 
 @pytest.mark.parametrize(

@@ -45,6 +45,7 @@ from afterworlds.pipeline.branching.models import BranchingVisibleState
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
 from afterworlds.pipeline.provider.credentials import ValidationStatus
 from afterworlds.pipeline.writing.models import WritingVisibleState
+from afterworlds.services.dnd5e_state.validation import BaseArmorClassChoice
 
 
 class StoryPlayStatus(StrEnum):
@@ -679,6 +680,13 @@ class RpgCharacterCandidateDTO(BaseModel):
     #: hidden-Initiative preference is offered.
     primal_strength_options: list[str] = Field(default_factory=list)
     persistent_rage_preference_offered: bool = False
+    #: Whether Heroic Inspiration's hidden-roll preference is offered
+    #: (Resourceful gained, the reroll typed).
+    heroic_inspiration_preference_offered: bool = False
+    #: Only One Base AC: where the candidate's base Armor Class calculations
+    #: give different results, the ones the Sojourner chooses between on
+    #: Accept (sent as ``base_armor_class``, then required); empty otherwise.
+    base_armor_class_options: list[BaseArmorClassChoice] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -741,6 +749,11 @@ class RpgAcceptCharacterRequest(BaseModel):
         default_factory=list, max_length=10
     )
     persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None
+    #: Omitted: Heroic Inspiration is saved on hidden rolls.
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
+    #: The Sojourner's base Armor Class, one of the candidate's
+    #: ``base_armor_class_options``: required when it offers any.
+    base_armor_class: BaseArmorClassChoice | None = None
     schema_version: Literal[1] = 1
 
 
@@ -1070,13 +1083,13 @@ class RpgSheetViewDTO(BaseModel):
     #: Only One Base AC (``playing-the-game.md``): the base Armor Class
     #: calculations the player may choose between (``default``: 10 + Dexterity
     #: modifier; ``unarmored_defense``: the Barbarian's), empty with no
-    #: alternative, and the one recorded (null: not chosen yet; incoming
-    #: attacks then refuse before any die where the two differ). Changed
+    #: alternative, ``default`` alone as the repair of a recorded choice the
+    #: character does not have (``grant_problems`` names why), and the one
+    #: recorded (null: not chosen yet, or a source other than these two;
+    #: incoming attacks then refuse before any die where they differ). Changed
     #: between rolls with a ``base-armor-class`` request; an attack never asks.
-    base_armor_class_options: list[Literal["default", "unarmored_defense"]] = Field(
-        default_factory=list
-    )
-    base_armor_class: Literal["default", "unarmored_defense"] | None = None
+    base_armor_class_options: list[BaseArmorClassChoice] = Field(default_factory=list)
+    base_armor_class: BaseArmorClassChoice | None = None
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a
@@ -1194,7 +1207,7 @@ class RpgBaseArmorClassRequest(BaseModel):
     model_config = {"extra": "forbid"}
 
     expected_sheet_revision: StrictInt
-    base_armor_class: Literal["default", "unarmored_defense"]
+    base_armor_class: BaseArmorClassChoice
     schema_version: Literal[1] = 1
 
 

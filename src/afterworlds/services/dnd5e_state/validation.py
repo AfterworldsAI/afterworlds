@@ -52,7 +52,9 @@ from afterworlds.services.dnd5e_state.authority import (
 from afterworlds.services.dnd5e_state.errors import FailureCode, StateFailure
 
 __all__ = [
+    "ALTERNATIVE_BASES",
     "BASE_ARMOR_CLASS_CHOICES",
+    "typed_base",
     "UNARMORED_DEFENSE",
     "base_armor_class_choice",
     "base_armor_class_of",
@@ -121,60 +123,97 @@ def persistent_rage_preference_offered(
     )
 
 
-#: Barbarian Unarmored Defense: the alternative base AC a sheet records by the
-#: player's own choice (CRD Issue 15d; ``playing-the-game.md`` "Only One Base
-#: AC"). ``default`` is the ordinary 10 + Dexterity.
+def heroic_inspiration_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether *state* may set Heroic Inspiration's hidden-roll preference:
+    Resourceful gained, with its gain and the reroll typed (#231). A reroll
+    typed in a shape play cannot execute offers nothing here; play refuses it
+    before any die."""
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+    from afterworlds.pipeline.rpg.rerolls import hidden_preference_offered
+
+    species = state.species.record_key if state.species is not None else None
+    try:
+        return hidden_preference_offered(index, species)
+    except AdjudicationRefusal:
+        return False
+
+
+#: The alternative base AC calculations a sheet records by the player's own
+#: choice (CRD Issue 15d; ``playing-the-game.md`` "Only One Base AC"), each
+#: the component of the class feature that types it. ``default`` is the
+#: ordinary 10 + Dexterity; ``unarmored_defense`` keeps its earlier meaning,
+#: the Barbarian's.
 UNARMORED_DEFENSE = ("classes.barbarian.unarmored_defense", "unarmored_defense")
-BaseArmorClassChoice = Literal["default", "unarmored_defense"]
+BaseArmorClassChoice = Literal[
+    "default", "unarmored_defense", "monk_unarmored_defense", "draconic_resilience"
+]
+ALTERNATIVE_BASES: dict[BaseArmorClassChoice, tuple[str, str]] = {
+    "unarmored_defense": UNARMORED_DEFENSE,
+    "monk_unarmored_defense": ("classes.monk.unarmored_defense", "unarmored_defense"),
+    "draconic_resilience": (
+        "classes.sorcerer.draconic_sorcery.draconic_resilience",
+        "draconic_resilience",
+    ),
+}
 BASE_ARMOR_CLASS_CHOICES: tuple[BaseArmorClassChoice, ...] = (
     "default",
-    "unarmored_defense",
+    *ALTERNATIVE_BASES,
 )
 
 
-def base_armor_class_options(
-    index: AuthorityIndex, state: Dnd5eCharacterState
-) -> tuple[BaseArmorClassChoice, ...]:
-    """The base AC calculations the player may record: the ordinary one and
-    Barbarian Unarmored Defense, once a class level of *state* has gained it
-    and the bound authority types it as one executable fact (the test
-    ``defense.armor_class`` applies: one ``UnarmoredArmorClassFact``, a
-    Shield allowed); empty otherwise. Untyped (C18 and earlier), nothing is
-    offered: an attack would refuse whatever was recorded."""
-    record, component = UNARMORED_DEFENSE
-    if not any(
-        e.entitlement_key == record and e.level <= c.level
-        for c in state.classes or ()
-        for e in index.progression(c.class_record_key)
-    ):
-        return ()
+def typed_base(
+    index: AuthorityIndex, record: str, component: str
+) -> UnarmoredArmorClassFact | None:
+    """The one ``UnarmoredArmorClassFact`` *component* of *record* types, or
+    ``None`` when it types none or several."""
     found = index.component(record, component)
     facts = [
         f.fact
         for f in (found.facts if found else ())
         if isinstance(f.fact, UnarmoredArmorClassFact)
     ]
-    if len(facts) != 1 or not facts[0].shield_allowed:
-        return ()
-    return BASE_ARMOR_CLASS_CHOICES
+    return facts[0] if len(facts) == 1 else None
+
+
+def base_armor_class_options(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[BaseArmorClassChoice, ...]:
+    """The base AC calculations the player may record: the ordinary one and
+    each alternative a class level or subclass of *state* has gained whose
+    component the bound authority types as one ``UnarmoredArmorClassFact``;
+    empty when there is none. Whether it applies (armor, a Shield) is play's,
+    turn by turn. Untyped (C21 and earlier for the Monk and Draconic
+    Resilience), nothing is offered for it: an attack would refuse it."""
+    # Imported here: the pipeline's grants read this module.
+    from afterworlds.pipeline.rpg.armor_class_legality import gained
+
+    offered = tuple(
+        choice
+        for choice, (record, component) in ALTERNATIVE_BASES.items()
+        if gained(index, state, record)
+        and typed_base(index, record, component) is not None
+    )
+    return ("default", *offered) if offered else ()
 
 
 def base_armor_class_choice(
     state: Dnd5eCharacterState,
 ) -> BaseArmorClassChoice | None:
     """The recorded choice among :data:`BASE_ARMOR_CLASS_CHOICES`, or
-    ``None``: none recorded, or another source."""
+    ``None``: none recorded, or another source (a legacy entry that names no
+    component reads as its record's alternative)."""
     recorded = state.base_armor_class
     if recorded is None:
         return None
     if recorded.source is None:
         return "default"
-    record, component = UNARMORED_DEFENSE
-    if recorded.source.record_key == record and recorded.source.component_key in (
-        None,
-        component,
-    ):
-        return "unarmored_defense"
+    for choice, (record, component) in ALTERNATIVE_BASES.items():
+        if recorded.source.record_key == record and (
+            recorded.source.component_key in (None, component)
+        ):
+            return choice
     return None
 
 
@@ -182,7 +221,7 @@ def base_armor_class_of(choice: str) -> BaseArmorClass:
     """The sheet's ``base_armor_class`` for *choice*."""
     if choice == "default":
         return BaseArmorClass()
-    record, component = UNARMORED_DEFENSE
+    record, component = ALTERNATIVE_BASES[choice]  # type: ignore[index]
     return BaseArmorClass(
         source=GrantSource(record_key=record, component_key=component)
     )
@@ -585,6 +624,17 @@ def validate_character(
                 FailureCode.INCONSISTENT,
                 "persistent_rage_hidden_initiative",
                 "the character has not gained Persistent Rage",
+            )
+        )
+    if state.heroic_inspiration_hidden_reroll is not None and not (
+        heroic_inspiration_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "heroic_inspiration_hidden_reroll",
+                "the character has not gained Resourceful with Heroic "
+                "Inspiration's reroll typed",
             )
         )
     for i, w in enumerate(state.weapon_proficiencies or ()):

@@ -25,7 +25,7 @@ vi.mock("./api/client", async () => {
 const STORY = "11111111-1111-1111-1111-111111111111";
 const DEFAULT = "Default: 10 + Dexterity modifier";
 const UNARMORED =
-  "Unarmored Defense: 10 + Dexterity and Constitution modifiers, without armor";
+  "Barbarian Unarmored Defense: 10 + Dexterity and Constitution modifiers, without armor";
 const SAVE = { name: "Save base Armor Class" };
 
 // A Barbarian's sheet stored before the choice existed: none recorded.

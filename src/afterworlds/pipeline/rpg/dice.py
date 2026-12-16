@@ -139,6 +139,10 @@ class RollRequest:
     #: The contest counterpart's ``(expression, request)``, frozen with this
     #: first participant's instruction (ADR-015b Group 17).
     counterpart: tuple[str, RollRequest] | None = None
+    #: Post-roll options ``(option_id, ability_id, label)`` the roller may
+    #: take once the die shows (ADR-015b Group 3 amendment, CRD Issue 15d):
+    #: set by the dice path (:func:`.rerolls.announce`), never by a caller.
+    post_roll: tuple[tuple[str, str, str], ...] = ()
 
 
 @dataclass(frozen=True)

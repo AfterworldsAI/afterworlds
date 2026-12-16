@@ -1,30 +1,34 @@
-"""Armor Class and damage responses of an attack's target — CRD Issue 15c.
+"""Armor Class and damage responses of an attack's target — CRD Issues 15c/15d.
 
 Every number comes from the target's own exact binding and recorded state:
 
 * a character's AC: the worn armor's typed ``armor_class_formula`` (or the
-  typed ``base_armor_class`` with no armor), the validated Dexterity modifier
-  within the formula's cap, and a held Shield's typed ``shield_bonus`` when the
-  character has validated Shield training (``shield_training_requirement``:
-  an untrained Shield gives no AC benefit); with no armor worn, a Barbarian's
-  typed ``unarmored_armor_class`` (CRD Issue 15d C19) when the sheet's
-  ``base_armor_class`` records it, the ordinary base when it records the
-  default, and a refusal before any die when it records neither and the two
-  differ (Only One Base AC: the bearer's choice, never made for them);
+  typed ``base_armor_class`` with no armor), the Dexterity modifier within the
+  formula's cap, and a held Shield's typed ``shield_bonus`` given Shield
+  training. With no armor, a typed alternative base among ``ALTERNATIVE_BASES``
+  (Barbarian or Monk Unarmored Defense, Draconic Resilience; the Monk's only
+  without a Shield) applies when the sheet's ``base_armor_class`` records it,
+  the ordinary base when it records the default, and refuses before any die
+  when it records neither and the two differ (Only One Base AC: the bearer's
+  choice, never made for them). An untyped Monk Unarmored Defense is inert in
+  armor or behind a Shield;
 * a creature's AC: its template's typed ``creature_defense``;
 * damage responses: a creature template's typed, unconditional
-  ``damage_response`` facts.
+  ``damage_response`` facts; a character's typed ``damage_response_grant``
+  facts (standing, chosen option or in-light conditional; C22) and Rage's.
 
 Anything that could change these and is not executed here refuses rather than
 being ignored:
-- a recorded alternative base AC other than a typed Barbarian Unarmored
-  Defense (Draconic Resilience, Mage Armor), and an untyped one (Monk's
-  Unarmored Defense, the Barbarian's before C19);
-- an active effect or an equipped or attuned magic item;
-- AC-contributing features and feats;
-- a parameterized or conditional creature defense;
-- a character's recorded damage response whose grant entitlement is not
-  validated here.
+- a recorded base AC that is not a typed alternative held (Mage Armor is an
+  active effect), or an untyped one;
+- an active effect other than an executed Rage, or an equipped or attuned
+  magic item;
+- other AC contributors (:data:`ARMOR_CLASS_CONTRIBUTORS`);
+- a parameterized or conditional creature defense, or a qualified response;
+- untyped damage contributors (:data:`DAMAGE_CONTRIBUTORS`, working
+  :data:`DAMAGE_ITEMS`, Stone's Endurance); a qualified, rest-selected,
+  unrecorded-option or unstated-light grant; and a recorded character
+  response or condition immunity no typed source validates.
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ from afterworlds.ingestion.mechanical.representation import (
     AdvantageState,
     ArmorClassFormulaFact,
     BaseArmorClassFact,
+    ChosenOption,
     ConditionEffectFact,
     ConditionEffectKind,
     ConditionKind,
@@ -48,21 +53,30 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureDefenseParameterizedFact,
     CreatureRollModifierFact,
     DamageResponseFact,
+    DamageResponseGrantFact,
     DamageResponseKind,
     DamageScope,
     DamageType,
+    GrantAuthority,
+    Illumination,
     RecordKind,
     RollActor,
     RollContext,
     ShieldBonusFact,
     UnarmoredArmorClassFact,
 )
-from afterworlds.models.dnd5e_state import Dnd5eCharacterState
-from afterworlds.models.dnd5e_vocabulary import ArmorCategory
+from afterworlds.models.dnd5e_state import (
+    VOCABULARIES,
+    DamageResponseGrant,
+    Dnd5eCharacterState,
+    VocabularyChoice,
+)
+from afterworlds.models.dnd5e_vocabulary import ORIGIN_CHOICE_SOURCES, ArmorCategory
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     RefusalKind,
     certify_template,
+    require_grant_baseline,
 )
 from afterworlds.pipeline.rpg.grants import ability_score, gained_by
 from afterworlds.pipeline.rpg.mastery import other_effects
@@ -73,6 +87,7 @@ from afterworlds.services.dnd5e_state.turn import (
     TurnCreature,
     TurnSubject,
 )
+from afterworlds.services.dnd5e_state.validation import ALTERNATIVE_BASES, typed_base
 
 __all__ = [
     "ARMOR_CLASS_CONTRIBUTORS",
@@ -100,24 +115,101 @@ ARMOR_CLASS_CONTRIBUTORS: frozenset[str] = frozenset(
         "classes.rogue.elusive",
         "classes.monk.deflect_attacks",
         "classes.ranger.hunter.defensive_tactics",
+        # Cutting Words (classes.md:1700): a Reaction against a creature's
+        # attack or damage roll (CRD Issue 15d AC1, #231 M1).
+        "classes.bard.college_of_lore.cutting_words",
+    }
+)
+#: Reactions to a creature's damage roll, refused where a creature rolls
+#: damage against their holder (:func:`.damage.preflight`), not on a fall:
+#: Cutting Words, and Retaliation (classes.md:365, Berserker 10).
+CREATURE_DAMAGE_REACTIONS = frozenset(
+    {
+        "classes.bard.college_of_lore.cutting_words",
+        "classes.barbarian.path_of_the_berserker.retaliation",
     }
 )
 
+
+def storms_thunder(state: Dnd5eCharacterState) -> bool:
+    """A Goliath whose recorded Giant Ancestry is Storm Giant: "When you take
+    damage from a creature within 60 feet of you, you can take a Reaction"
+    (character-origins.md:273). Unrecorded, every damage already refuses."""
+    species = state.species.record_key if state.species is not None else None
+    return species == "character_origins.goliath" and "storm_giant" in _chosen(
+        state, "giant_ancestry"
+    )
+
+
 _BASE_AC = ("play.d20_tests", "base_ac")
 BARBARIAN_UNARMORED = "classes.barbarian.unarmored_defense"
+MONK_UNARMORED = "classes.monk.unarmored_defense"
+
+_ALL_DAMAGE = frozenset(DamageType)
+_BPS = frozenset({DamageType.BLUDGEONING, DamageType.PIERCING, DamageType.SLASHING})
+
+#: Class features and feats that change the damage their holder takes and
+#: that no binding types, from the AC1 source scan (``classes.md``;
+#: ``tests/pipeline/rpg/ac1_contributors.json``), each with the damage types
+#: it can reach: where one can apply, the damage refuses before any die (#231
+#: M1); a subclass feature is held from its gain level. C22 types the others
+#: as ``damage_response_grant`` (:func:`grant_responses`).
+DAMAGE_CONTRIBUTORS: dict[str, frozenset[DamageType]] = {
+    "classes.ranger.hunter.superior_hunters_defense": _ALL_DAMAGE,  # :6764
+}
+
+#: Magic items whose wearer or holder takes less damage (``magic-items.md``
+#: "Resistance"/"reduce the damage" lines): equipped, and attuned to their
+#: holder where the item requires it, they refuse damage of the types they can
+#: reach, before any die (#231 M1). An unequipped or unattuned item is inert.
+DAMAGE_ITEMS: dict[str, frozenset[DamageType]] = {
+    "magic_items.armor_of_invulnerability": _BPS,  # :802
+    "magic_items.armor_of_resistance": _ALL_DAMAGE,  # :810, the GM's type
+    "magic_items.armor_of_vulnerability": _BPS,  # :859
+    "magic_items.belt_of_dwarvenkind": frozenset({DamageType.POISON}),  # :1126
+    "magic_items.boots_of_the_winterlands": frozenset({DamageType.COLD}),  # :1217
+    "magic_items.brooch_of_shielding": frozenset({DamageType.FORCE}),  # :1251
+    "magic_items.cloak_of_arachnida": frozenset({DamageType.POISON}),  # :1412
+    "magic_items.dragon_scale_mail": _ALL_DAMAGE,  # :1805, by its dragon
+    "magic_items.frost_brand": frozenset({DamageType.FIRE}),  # :2211
+    "magic_items.gloves_of_missile_snaring": _ALL_DAMAGE,  # :2264
+    "magic_items.helm_of_brilliance": frozenset({DamageType.FIRE}),  # :2402
+    "magic_items.ring_of_elemental_command": frozenset(
+        {DamageType.LIGHTNING, DamageType.ACID, DamageType.FIRE}
+    ),  # :3521-3525
+    "magic_items.ring_of_resistance": _ALL_DAMAGE,  # :3614, by its gemstone
+    "magic_items.shield_of_missile_attraction": _ALL_DAMAGE,  # :4048
+    "magic_items.staff_of_fire": frozenset({DamageType.FIRE}),  # :4224
+    "magic_items.staff_of_frost": frozenset({DamageType.COLD}),  # :4259
+}
+#: Every item above prints "(Requires Attunement...)" but Ring of Resistance
+#: ("_Ring, Rare_", :3612): worn, it works unattuned.
+_UNATTUNED_ITEMS = frozenset({"magic_items.ring_of_resistance"})
+#: Items reaching only damage from an attack with a Ranged (or Thrown) weapon
+#: (:2264, :4048), so neither a melee attack, a save effect nor a fall; the
+#: Gloves by a Reaction (:func:`.damage.preflight`, *attack*).
+MISSILE_ITEMS = frozenset(
+    {
+        "magic_items.gloves_of_missile_snaring",
+        "magic_items.shield_of_missile_attraction",
+    }
+)
+REACTION_ITEMS = frozenset({"magic_items.gloves_of_missile_snaring"})
 
 
-def _unarmored_defense(index: AuthorityIndex) -> UnarmoredArmorClassFact | None:
-    """Barbarian Unarmored Defense's one typed fact (C19), or ``None`` when it
-    is not typed or a Shield ends it (not executed here), so it refuses."""
-    found = [
-        f
-        for f in facts_of(index, BARBARIAN_UNARMORED, "unarmored_defense")
-        if isinstance(f, UnarmoredArmorClassFact)
-    ]
-    if len(found) != 1 or not found[0].shield_allowed:
-        return None
-    return found[0]
+def active_items(character: TurnCharacter, keys: Collection[str]) -> list[str]:
+    """The record keys of *character*'s items among *keys* that work now:
+    equipped, and attuned to it unless the item works unattuned."""
+    return sorted(
+        i.record_key
+        for i in character.items
+        if i.record_key in keys
+        and i.equipped
+        and (
+            i.record_key in _UNATTUNED_ITEMS
+            or i.attuned_subject_id == character.subject_id
+        )
+    )
 
 
 def facts_of(
@@ -307,8 +399,22 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
                 f"the target's magic item {item.record_key} is not executable here",
             )
     held = _held_features(character, index) & ARMOR_CLASS_CONTRIBUTORS
-    unarmored = _unarmored_defense(index) if BARBARIAN_UNARMORED in held else None
-    found = sorted(held - ({BARBARIAN_UNARMORED} if unarmored else set()))
+    armored = bool(_worn_armor(character, index))
+    shielded = any(
+        i.equipped and i.record_key == "equipment.armor.shield" for i in character.items
+    )
+    # The alternative bases held that the binding types, by record: (component,
+    # fact). Typed, each is executed below; untyped, it refuses like any other.
+    typed: dict[str, tuple[str, UnarmoredArmorClassFact]] = {}
+    for record, component in ALTERNATIVE_BASES.values():
+        fact = typed_base(index, record, component) if record in held else None
+        if fact is not None:
+            typed[record] = (component, fact)
+    if MONK_UNARMORED not in typed and (armored or shielded):
+        # "While you aren't wearing armor or wielding a Shield" (classes.md:5072):
+        # inert, so it cannot block the armored or shielded Monk (#231 M1).
+        held.discard(MONK_UNARMORED)
+    found = sorted(held - set(typed))
     if found:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -316,15 +422,21 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
             "executable here",
         )
     if chosen is not None and not (
-        unarmored is not None
-        and chosen.record_key == BARBARIAN_UNARMORED
-        and chosen.component_key in (None, "unarmored_defense")
+        chosen.record_key in typed
+        and chosen.component_key in (None, typed[chosen.record_key][0])
     ):
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"the target's recorded base AC ({chosen.record_key}) is not "
             "executable here",
         )
+    # Each typed base applies only without armor, and behind a Shield only
+    # where its fact allows one (Monk: "aren't ... wielding a Shield").
+    active = {
+        record: entry
+        for record, entry in typed.items()
+        if not armored and (entry[1].shield_allowed or not shielded)
+    }
 
     def modifier(ability: AbilityScore) -> int:
         return (ability_score(index, state, ability)[0] - 10) // 2
@@ -336,11 +448,9 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
             RefusalKind.INVALID_SELECTION, "the target wears more than one armor"
         )
     authorities: dict[str, str] = {}
-    if unarmored is not None:
-        # Read even when armor makes it inert: that it is inert rests on it.
-        authorities[f"source:{BARBARIAN_UNARMORED}"] = certify_template(
-            index, BARBARIAN_UNARMORED
-        )
+    for record in sorted(typed):
+        # Read even when armor or a Shield makes it inert: that rests on it.
+        authorities[f"source:{record}"] = certify_template(index, record)
     if worn:
         record, formula = worn[0]
         # The worn armor's own record: only it, so an override of armor this
@@ -361,21 +471,25 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
             {"base": bases[0].base},
             "/".join(_BASE_AC),
         )
-        if unarmored is not None:
-            adds = {m: modifier(m) for m in unarmored.adds_modifiers}
-            differs = unarmored.base + sum(adds.values()) != bases[0].base + add
-            if recorded is None and differs:
+        for record, (_, fact) in sorted(active.items()):
+            value = fact.base + sum(modifier(m) for m in fact.adds_modifiers)
+            if recorded is None and value != bases[0].base + add:
                 # Only One Base AC: the bearer chooses; never picked for them.
                 raise _refuse(
                     RefusalKind.MISSING_STATE,
-                    f"the target's {BARBARIAN_UNARMORED} and the ordinary base "
-                    "give different Armor Classes, and the sheet records no "
-                    "choice between them (base_armor_class)",
+                    f"the target's {record} and the ordinary base give "
+                    "different Armor Classes, and the sheet records no choice "
+                    "between them (base_armor_class)",
                 )
-        if unarmored is not None and chosen is not None:
-            breakdown = {"unarmored_defense_base": unarmored.base}
-            breakdown |= {f"{m.value}_modifier": v for m, v in adds.items() if v}
-            source, add = BARBARIAN_UNARMORED, 0
+        if chosen is not None and chosen.record_key in active:
+            component, fact = active[chosen.record_key]
+            breakdown = {f"{component}_base": fact.base}
+            breakdown |= {
+                f"{m.value}_modifier": v
+                for m in fact.adds_modifiers
+                if (v := modifier(m))
+            }
+            source, add = chosen.record_key, 0
     if add:
         breakdown["dexterity_modifier"] = add
     shields = [
@@ -454,11 +568,190 @@ def armor_class(target: TurnSubject) -> ArmorClass:
     return _character_ac(target, index)
 
 
-def damage_responses(
-    target: TurnSubject, damage_type: DamageType
+def _chosen(state: Dnd5eCharacterState, vocabulary: str) -> set[str]:
+    return {
+        s.value
+        for c in state.choices or ()
+        for s in c.selected
+        if isinstance(s, VocabularyChoice) and s.vocabulary == vocabulary
+    }
+
+
+def _species_damage(state: Dnd5eCharacterState) -> tuple[str, frozenset[DamageType]]:
+    """The untyped species trait that changes the damage its holder takes,
+    with the types it reaches (empty: none): Goliath Stone's Endurance, for
+    a recorded Stone Giant ancestry or none recorded. The Orc's Relentless
+    Endurance is judged at a drop to 0 (:func:`.damage.preflight`)."""
+    species = state.species.record_key if state.species is not None else None
+    if species == "character_origins.goliath":  # :271, Stone's Endurance
+        chosen = _chosen(state, "giant_ancestry")
+        stone = not chosen or "stone_giant" in chosen
+        return f"{species}/giant_ancestry", _ALL_DAMAGE if stone else frozenset()
+    return "", frozenset()
+
+
+def refuse_damage_contributors(
+    character: TurnCharacter, damage_type: DamageType
+) -> None:
+    """Refuse, before any die, damage of *damage_type* to *character* that an
+    untyped species trait, feature or a working magic item could change (#231
+    M1, AC1). Missile items are the attack's (:func:`.damage.preflight`)."""
+    index = character.index
+    assert index is not None
+    state = character.stored.state
+
+    def unsupported(what: str) -> AdjudicationRefusal:
+        return _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the target's {what} can change the {damage_type.value} damage it "
+            "takes and is not executable here",
+        )
+
+    trait, types = _species_damage(state)
+    if damage_type in types:
+        raise unsupported(f"species trait {trait}")
+    held = _held_features(character, index)
+    for key, reaches in sorted(DAMAGE_CONTRIBUTORS.items()):
+        if key in held and damage_type in reaches:
+            raise unsupported(f"feature or feat {key}")
+    reaching = {k for k, v in DAMAGE_ITEMS.items() if damage_type in v}
+    for item in active_items(character, reaching - MISSILE_ITEMS):
+        raise unsupported(f"magic item {item}")
+
+
+#: The route's light where a grant's printed degree holds (``LightLevel``):
+#: Magical Darkness is Darkness. Heavily obscured states no light.
+_LIT = {
+    "dim": Illumination.DIM_LIGHT,
+    "darkness": Illumination.DARKNESS,
+    "magical_darkness": Illumination.DARKNESS,
+}
+#: The sheet vocabulary that records each origin choice component.
+_VOCABULARY = {
+    source: name
+    for name, enum in VOCABULARIES.items()
+    for vocabulary, source in ORIGIN_CHOICE_SOURCES.items()
+    if vocabulary is enum
+}
+
+
+def _option(state: Dnd5eCharacterState, chosen: ChosenOption) -> bool | None:
+    """Whether the sheet chose *chosen*'s option; ``None`` when it records no
+    such choice (a class-side option no sheet records yet)."""
+    vocabulary = _VOCABULARY.get(
+        (chosen.choice.record_key, chosen.choice.component_key)
+    )
+    values = _chosen(state, vocabulary) if vocabulary is not None else set()
+    return chosen.option in values if values else None
+
+
+def _covers(fact: DamageResponseGrantFact, damage_type: DamageType) -> bool:
+    if fact.scope is DamageScope.ALL:
+        return damage_type not in fact.except_types
+    return fact.damage_type is damage_type
+
+
+def grant_responses(
+    character: TurnCharacter, damage_type: DamageType, light: str | None
 ) -> tuple[DamageResponseKind, ...]:
-    """The target's responses to *damage_type*, each unconditional; a
-    conditional or unvalidated response refuses."""
+    """*character*'s responses to *damage_type* from the C22 typed grants of
+    its species and the features and feats it holds (``damage_response_grant``,
+    #231 M1): a standing grant applies, for its recorded option only; a
+    conditional one only within its printed light (*light*: the route's); a
+    rest-selected one refuses, since no sheet records the selection, as does
+    an option the sheet does not record or a light the route does not state."""
+    index = character.index
+    assert index is not None
+    state = character.stored.state
+    records = [state.species.record_key] if state.species is not None else []
+    held = sorted(_held_features(character, index))
+    # A held grant an override removed leaves nothing below to certify.
+    require_grant_baseline(index, records + held, ("damage_response_grant",))
+    found: list[DamageResponseKind] = []
+    for key in records + held:
+        record = index.record(key)
+        for component in record.components if record is not None else ():
+            for ef in component.facts:
+                fact = ef.fact
+                if not isinstance(fact, DamageResponseGrantFact):
+                    continue
+                # Read whatever it covers, chooses or needs: the result rests
+                # on it even where it does not apply, so an override refuses.
+                certify_template(index, key)
+                if not _covers(fact, damage_type):
+                    continue
+                where = f"{key}/{component.semantic_key}"
+
+                def refused(why: str, where: str = where) -> AdjudicationRefusal:
+                    return _refuse(
+                        RefusalKind.UNSUPPORTED_CAPABILITY,
+                        f"the target's {where} can change the {damage_type.value} "
+                        f"damage it takes, and {why}",
+                    )
+
+                if ef.qualifier is not None or component.applies_when is not None:
+                    raise refused("its qualified grant is not executable here")
+                if fact.authority is GrantAuthority.REST_SELECTED:
+                    raise refused("the sheet records no type selected at a rest")
+                if fact.chosen is not None:
+                    chose = _option(state, fact.chosen)
+                    if chose is None:
+                        choice = fact.chosen.choice
+                        raise refused(
+                            "the sheet records no choice of "
+                            f"{choice.record_key}/{choice.component_key}"
+                        )
+                    if not chose:
+                        continue
+                if fact.authority is GrantAuthority.CONDITIONAL:
+                    if light == "bright":
+                        continue
+                    lit = _LIT.get(light or "")
+                    if lit is None:
+                        raise refused(
+                            "it holds only within "
+                            + " or ".join(i.value for i in fact.while_in)
+                            + ", and the target's light here is not stated"
+                        )
+                    if lit not in fact.while_in:
+                        continue
+                found.append(fact.response)
+    return tuple(found)
+
+
+def _explained(character: TurnCharacter, recorded: DamageResponseGrant) -> bool:
+    """Whether a typed standing grant *character* holds from the recorded
+    entry's own source states it (AC2 validates the entry against it)."""
+    index = character.index
+    assert index is not None
+    state = character.stored.state
+    source = recorded.source
+    held = _held_features(character, index)
+    if state.species is not None:
+        held.add(state.species.record_key)
+    if source.record_key not in held:
+        return False
+    record = index.record(source.record_key)
+    return any(
+        isinstance(f := ef.fact, DamageResponseGrantFact)
+        and f.authority is GrantAuthority.STANDING
+        and f.response is recorded.response
+        and _covers(f, recorded.damage_type)
+        and (f.chosen is None or _option(state, f.chosen) is True)
+        for c in (record.components if record is not None else ())
+        if source.component_key in (None, c.semantic_key)
+        for ef in c.facts
+    )
+
+
+def damage_responses(
+    target: TurnSubject, damage_type: DamageType, light: str | None = None
+) -> tuple[DamageResponseKind, ...]:
+    """The target's responses to *damage_type*: a creature's unconditional
+    typed ones; a character's typed grants (:func:`grant_responses`, *light*)
+    and Rage's. A conditional creature defense, a recorded response no typed
+    standing grant explains, or an untyped contributor
+    (:func:`refuse_damage_contributors`) refuses."""
     index = target.index
     assert index is not None
     if isinstance(target, TurnCreature):
@@ -488,16 +781,22 @@ def damage_responses(
                 found.append(f.response)
         return tuple(found)
     state = target.stored.state
-    if any(r.damage_type is damage_type for r in state.damage_responses or ()):
+    from afterworlds.pipeline.rpg import rage
+
+    assert isinstance(target, TurnCharacter)  # noqa: S101 — creatures returned
+    if any(
+        r.damage_type is damage_type and not _explained(target, r)
+        for r in state.damage_responses or ()
+    ):
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"the target's recorded {damage_type.value} damage response is not "
             "validated against its source here",
         )
-    from afterworlds.pipeline.rpg import rage
-
-    assert isinstance(target, TurnCharacter)  # noqa: S101 — creatures returned
-    return rage.resistances(target, damage_type)
+    refuse_damage_contributors(target, damage_type)
+    return grant_responses(target, damage_type, light) + rage.resistances(
+        target, damage_type
+    )
 
 
 def condition_immune(target: TurnSubject, condition: ConditionKind) -> bool:

@@ -108,6 +108,7 @@ describe("RpgSetupPanel (ADR-015c)", () => {
       unresolved: [],
       problems: ["missing_state at ability_scores: not recorded"],
       persistent_rage_preference_offered: false,
+      heroic_inspiration_preference_offered: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSetup.mockResolvedValue(
@@ -194,6 +195,7 @@ describe("RpgSetupPanel (ADR-015c)", () => {
           problems: [],
           notes: [note],
           persistent_rage_preference_offered: false,
+          heroic_inspiration_preference_offered: false,
           schema_version: 1,
         },
       }),
@@ -229,10 +231,47 @@ describe("RpgSetupPanel (ADR-015c)", () => {
         problems: [],
         primal_strength_options: ["perception", "stealth", "survival"],
         persistent_rage_preference_offered: true,
+        heroic_inspiration_preference_offered: false,
         schema_version: 1,
       },
     });
   }
+
+  it("sets the Heroic Inspiration hidden-roll preference when Resourceful is gained, saving it by default", async () => {
+    mocks.getRpgSetup.mockResolvedValue(
+      view({
+        phase: "character_creation",
+        selected_package_uuid: PKG,
+        candidate: {
+          revision: 3,
+          path: "gm_led",
+          sheet: [],
+          unresolved: [],
+          problems: [],
+          persistent_rage_preference_offered: false,
+          heroic_inspiration_preference_offered: true,
+          schema_version: 1,
+        },
+      }),
+    );
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    const save = await screen.findByRole("radio", { name: "Save it" });
+    const spend = screen.getByRole("radio", {
+      name: "Spend it to reroll the 1",
+    });
+    expect(save).toBeChecked();
+    fireEvent.click(spend);
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 3, {
+        primal_strength: [],
+        heroic_inspiration_hidden_reroll: "reroll_natural_1",
+      }),
+    );
+  });
 
   it("sets Primal Knowledge and Persistent Rage preferences as the features are gained, saving for later by default", async () => {
     mocks.getRpgSetup.mockResolvedValue(barbarian15(7));
@@ -296,6 +335,67 @@ describe("RpgSetupPanel (ADR-015c)", () => {
     await waitFor(() =>
       expect(mocks.acceptCharacter).toHaveBeenLastCalledWith(STORY, 8, {
         primal_strength: [],
+      }),
+    );
+  });
+
+  it("asks the player for the base Armor Class where the candidate's calculations differ", async () => {
+    const offered = barbarian15(9);
+    mocks.getRpgSetup.mockResolvedValue({
+      ...offered,
+      candidate: {
+        ...offered.candidate!,
+        base_armor_class_options: ["default", "unarmored_defense"],
+      },
+    });
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    const unarmored = await screen.findByRole("radio", {
+      name: /^Barbarian Unarmored Defense/,
+    });
+    // No default: Accept waits for the player's choice.
+    expect(unarmored).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Default/ })).not.toBeChecked();
+    const accept = screen.getByRole("button", { name: "Accept character" });
+    expect(accept).toBeDisabled();
+    fireEvent.click(unarmored);
+    expect(accept).toBeEnabled();
+    fireEvent.click(accept);
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 9, {
+        primal_strength: [],
+        base_armor_class: "unarmored_defense",
+      }),
+    );
+  });
+
+  it("names each alternative base by its feature and sends the one chosen", async () => {
+    const offered = barbarian15(9);
+    mocks.getRpgSetup.mockResolvedValue({
+      ...offered,
+      candidate: {
+        ...offered.candidate!,
+        base_armor_class_options: ["default", "monk_unarmored_defense"],
+      },
+    });
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    const monk = await screen.findByRole("radio", {
+      name: /^Monk Unarmored Defense/,
+    });
+    expect(
+      screen.queryByRole("radio", { name: /^Barbarian Unarmored Defense/ }),
+    ).toBeNull();
+    fireEvent.click(monk);
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 9, {
+        primal_strength: [],
+        base_armor_class: "monk_unarmored_defense",
       }),
     );
   });

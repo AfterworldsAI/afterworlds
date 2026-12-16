@@ -2625,6 +2625,16 @@ export interface components {
             visible_modifier_total: number;
             /** Adjustment Options */
             adjustment_options: components["schemas"]["PlayerAdjustmentOptionView"][];
+            /**
+             * Post Roll Options
+             * @default []
+             */
+            post_roll_options: components["schemas"]["PlayerAdjustmentOptionView"][];
+            /**
+             * Raw Values Required
+             * @default false
+             */
+            raw_values_required: boolean;
         };
         /**
          * PlayerRollTermResult
@@ -2942,6 +2952,10 @@ export interface components {
             primal_strength?: string[];
             /** Persistent Rage Hidden Initiative */
             persistent_rage_hidden_initiative?: "regain_expended_uses" | null;
+            /** Heroic Inspiration Hidden Reroll */
+            heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
+            /** Base Armor Class */
+            base_armor_class?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience") | null;
             /**
              * Schema Version
              * @default 1
@@ -2962,7 +2976,7 @@ export interface components {
              * Base Armor Class
              * @enum {string}
              */
-            base_armor_class: "default" | "unarmored_defense";
+            base_armor_class: "default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience";
             /**
              * Schema Version
              * @default 1
@@ -2998,6 +3012,13 @@ export interface components {
              * @default false
              */
             persistent_rage_preference_offered: boolean;
+            /**
+             * Heroic Inspiration Preference Offered
+             * @default false
+             */
+            heroic_inspiration_preference_offered: boolean;
+            /** Base Armor Class Options */
+            base_armor_class_options?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience")[];
             /**
              * Schema Version
              * @default 1
@@ -3712,9 +3733,9 @@ export interface components {
             /** Primal Strength */
             primal_strength?: string[];
             /** Base Armor Class Options */
-            base_armor_class_options?: ("default" | "unarmored_defense")[];
+            base_armor_class_options?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience")[];
             /** Base Armor Class */
-            base_armor_class?: ("default" | "unarmored_defense") | null;
+            base_armor_class?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience") | null;
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;

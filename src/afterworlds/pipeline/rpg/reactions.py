@@ -889,6 +889,8 @@ def material(record: ResolvedAdjudicationRecord, mover: SubjectReference) -> boo
     no subject means."""
     if record.reaction is None or not record.reaction.taken:
         return False
+    if record.reaction.trigger_id.startswith("retaliation:"):
+        return False  # the Sojourner's Retaliation stops no move (CRD 15d)
     if record.reaction.bars_route:
         return True  # a readied door shut across the route (issue #211 M2c)
     return any(

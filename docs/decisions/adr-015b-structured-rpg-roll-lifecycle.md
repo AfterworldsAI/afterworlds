@@ -198,6 +198,13 @@
 > delivery transaction for Group 18 sequences only: each delivered Turn that reaches a pause commits
 > the effects and audit rows accepted so far.
 
+> **Status note (2026-12-14, post-roll rerolls amendment for CRD Issue 15d / #231 M1 — proposed):**
+> the Group 3 amendment below activates the post-roll-before-outcome timing for Heroic Inspiration and
+> the Halfling's Luck. It covers where the choice sits (the shared dice path, on- and off-turn), the
+> one-die Advantage/Disadvantage rule and same-die succession, hidden-roll defaults with a standing
+> preference set at acquisition, ledger and contest composition, and its ordering with Group 18. It is
+> inert under any binding that does not type the rerolls. Groups 1 to 18 are otherwise unchanged.
+
 ---
 
 ## Central Invariant
@@ -347,7 +354,7 @@ operations against a pending roll, not a separate interaction phase; backend-sup
 unless the bounded-d20 coverage inventory proves a supported mechanic needs typed parameters, in which
 case 15b-10 requires an ADR-015b amendment before that shape ships. Only pre-roll adjustments are
 implemented in v1; the post-roll-before-outcome timing category is preserved but inert until the curated
-package requires it. Adjustment costs/effects stay provisional until final narrative delivery. Accepted
+package requires it (now active for rerolls: see the Group 3 amendment below). Adjustment costs/effects stay provisional until final narrative delivery. Accepted
 adjustments increment `instruction_revision`; stale submissions are rejected and rehydrated. Full revision
 history is deferred.
 
@@ -356,6 +363,94 @@ interaction phase) keeps `RpgInteractionPhase` a three-value enum instead of gro
 "pending-adjustment" state that would need its own gate/resume handling. Deferring typed adjustment
 parameters unless proven necessary avoids building a generalized parameter framework the curated v1
 package may never need — the coverage inventory is the gate, not a guess.
+
+#### Group 3 amendment — post-roll rerolls (CRD Issue 15d, #231 M1; proposed 2026-12-14)
+
+**Decision.** `POST_ROLL_BEFORE_OUTCOME` is active for rules that let a roller change a die once it
+shows. The first are Heroic Inspiration (`playing-the-game.md`:419, any die the holder rolls, expended)
+and the Halfling's Luck (`character-origins.md`:291, a 1 on the d20 of a D20 Test, free). Both obey the
+Advantage/Disadvantage limit (`playing-the-game.md`:413: one die, the roller's choice). Each executes only
+where its fact is typed under the binding: Luck on `character_origins.halfling/luck`, Heroic Inspiration on
+`play.d20_tests/heroic_inspiration` (`die_reroll` with its `resource_expenditure`), and the limit on
+`play.d20_tests/rerolls`. Untyped, nothing is offered and the earlier contributor refusals stand. A typed
+reroll without the limit, in a shape this path does not execute, or changed by an override refuses
+before any die.
+
+*Certification alongside S1 (Group 17).* The Owner-accepted contest supplement S1 overrides
+`play.d20_tests`, the record two of these components live in. This path accepts that override
+narrowly. It must be the certified release with exactly S1's override set (`override_set_uuid`
+`ffcb9a48…`, content-derived), touching only `play.d20_tests`, and its contest component must carry
+S1's accepted identity (`802ea038…`). Even then, a governing reroll component, or any of its facts,
+that an override supplied or changed still refuses. Any other override of a governing record
+refuses: a changed S1, a further override, or one on `character_origins.halfling`. The pins are
+re-checked whenever the certified release moves; they held across C23's recording.
+
+1. **Where.** In the shared dice path (`SequenceDice`), right after the holder's die is drawn or
+   accepted and before any caller reads it, on the holder's turn or off it. Operations bind the holders
+   from the state they resolve against. Sequence dice that were never bound refuse a character's die,
+   and other dice refuse a holder (preflight, before any die). The holder's turn therefore needs an
+   action-resolution sequence.
+2. **Announcement.** The instruction lists the roller's options as `RollAdjustmentOption`s with this
+   timing. The player view shows them as `post_roll_options`, apart from the pre-roll
+   `adjustment_options`; the pre-roll route keeps refusing them.
+3. **The choice.** A shown roll asks through the ordinary pending decision flow (Group 16, 15b-35),
+   off-turn included. The options are one per ability and distinct face, plus "keep". The prompt carries
+   the roll's player-visible label and faces only, never a target, total, outcome or hidden modifier.
+   - Luck may reroll a 1 on either die of Advantage/Disadvantage, before the kept die is selected
+     again.
+   - A die Luck can reroll is not also offered to Heroic Inspiration.
+   - Each ability rerolls a die at most once. After a reroll, only that same die may be rerolled
+     again, and only by another eligible ability, so both dice never change.
+   - *Attribution:* Luck on either die and this same-die chaining are Codex's readings of SRD 5.2.1
+     (`character-origins.md`:291; `playing-the-game.md`:413, whose example rerolls either die, and
+     :419). They are not Owner rulings and await Owner review with this amendment.
+4. **Hidden rolls** never ask or reveal (ADR-015 Decision 5). Luck, free and never worse for the roller,
+   is taken. Heroic Inspiration is saved unless the holder's standing preference
+   (`Dnd5eCharacterState.heroic_inspiration_hidden_reroll = "reroll_natural_1"`) says otherwise; it then
+   rerolls a natural 1 on a hidden D20 Test's d20. The preference is set at acquisition (Accept, when
+   Resourceful's gain and the reroll are typed). It is kept across Long Rests and never asked again.
+   Absent, the resource is saved. This applies the Owner's standing guidance for hidden limited
+   resources (12 December 2026, Persistent Rage's hidden Initiative: a hidden roll never asks, a
+   preference set at gain decides, absent saves it). It is not a separate Owner ruling on Heroic
+   Inspiration.
+5. **The new die** is a described roll of the same operation at die index `1000 × attempt + die`. It
+   has the same roller, purpose and visibility: one die of the same size, with no modifier, target or
+   natural outcome of its own. It carries backend-only `RerollLink` (the original step, pool position
+   and ability). Dice ownership follows the original: the Sojourner rolls it in player-rolled mode,
+   otherwise the backend does.
+6. **Faces.** A post-roll option on a pool of more than one die sets `raw_values_required`. An
+   aggregate physical report of it is refused before acceptance, and physical dice report each face.
+7. **Authority of the result.**
+   - Every die stays on the ledger as rolled, and the original roll event keeps the outcome it showed.
+   - The operation record's backend provenance also lists each reroll (`rerolls`: ability, pool
+     position, the face it replaced and the new face). A run that never pauses (a hidden reroll, or
+     a turn with no question) writes no ledger, so this is where its original die is kept. A run
+     that leaves a reroll unrecorded fails.
+   - The operation's record carries the final result, composed with each reroll in place under the
+     term's keep rule.
+   - `rpg_roll_audit` keeps one row per roll event.
+   - No single row is the rerolled roll's outcome. Roll evidence (`roll_evidence.py`, read by the
+     out-of-character outcome check) treats a roll that a later event rerolls, and each reroll die,
+     as `unverified`/`unprovable_shape`, the code contests already use. A superseded natural 1 is
+     never proved or answered as the result.
+8. **Expenditure.** Choosing Heroic Inspiration adds `heroic_inspiration set false` to the operation's
+   record effects, previewed on the option and provisional until delivery. Later dice of the run are
+   not offered it. A run whose expenditure no record took fails.
+9. **Contests (Group 17).** A participant's total is its composed result. The single resolution rides
+   on the step that completed the contest: the second die, its last reroll, or the decision that kept
+   it (`MechanicalDecisionEventPayload.contest_resolution`).
+10. **Ordering with Group 18.** A creature-move Turn may pause only after its last move (15b-50). Its
+    preflight therefore refuses a shown die of a reroll holder before the last move, as it does a
+    player-rolled one. A question that reopens an operation after its own resolution ("keep going?",
+    15b-45) is numbered after the questions the operation already asked.
+11. **Replay, retry and rollback** are the sequence's own. The original die is recorded before the
+    question, so a retry cannot reroll it. The decision and the new die replay in order. A die
+    accepted before its sequence draws it (a move's fall) is described with the same post-roll
+    options, so the holder is asked once it shows and the replay reproduces it.
+
+**Rationale.** Treating the choice as a result-triggered decision and the new die as a described roll
+reuses every accepted lifecycle guarantee (Groups 6, 8, 10, 15, 16, 17). It needs only one backend-only
+link, one decision-payload field and two view fields.
 
 ### Group 4 — Submission channels and validation
 

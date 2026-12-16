@@ -110,6 +110,8 @@ async def accept_character(
             now=now(),
             primal_strength=tuple(body.primal_strength),
             persistent_rage_hidden_initiative=body.persistent_rage_hidden_initiative,
+            base_armor_class=body.base_armor_class,
+            heroic_inspiration_hidden_reroll=body.heroic_inspiration_hidden_reroll,
         ),
     )
 

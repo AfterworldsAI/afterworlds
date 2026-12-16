@@ -1,5 +1,5 @@
 {
- "about": "AC1 contributor comparison for #231 milestone 1 (CRD Issue 15d), batch: saves, creature damage, turn start, zero HP. Maintained by hand; see docs/architecture/issue-15d-ac1-contributor-comparison.md.",
+ "about": "AC1 contributor comparison for #231 milestone 1 (CRD Issue 15d): saves, creature damage, turn start, zero HP, and (m1-contributors batch) checks, Initiative, the character's own attacks, attacks and damage against a character, and falls. Maintained by hand; see docs/architecture/issue-15d-ac1-contributor-comparison.md.",
  "source_root": "docs/sources/community/dnd-5e-srd-markdown",
  "scans": [
   {
@@ -31,6 +31,24 @@
     "(start|end) of (each of )?(its|their|the \\w+'s) (next )?turns?|ends any turn|starts its turn",
     "Resistance|Immunity to \\w+ damage|takes? (no|half) damage|\\d+ damage or more|damage (it|the \\w+) takes|regains?"
    ]
+  },
+  {
+   "id": "character_rolls",
+   "files": [
+    "classes.md",
+    "feats.md",
+    "character-origins.md"
+   ],
+   "section": null,
+   "patterns": [
+    "ability checks?\\b|\\bchecks? (you|it) make",
+    "attack rolls?\\b|\\bhit you with an attack|\\bAttack action\\b",
+    "\\bInitiative\\b",
+    "\\bfall(s|ing)?\\b",
+    "\\bstarts? (your|its) turn",
+    "\\bStrength checks?\\b",
+    "\\btakes? damage\\b|\\bdamage (you|it) takes?\\b"
+   ]
   }
  ],
  "reasons": {
@@ -40,15 +58,18 @@
   "forces_target_save": "the holder's own feature forcing another creature's save; belongs to that feature's causing operation (none exists in this batch), not to the saver",
   "spellcasting": "a spell or Metamagic feature: no general cast operation exists, so it cannot reach these paths (#231 milestone 3)",
   "concentration": "a Concentration save: no Concentration-maintenance save operation exists in this batch",
-  "attack_path": "changes attack rolls or attack options: the attack contributor comparison, not this batch",
   "other_family": "changes movement, reactions, cover or another family outside save, damage, turn-start and zero-HP",
   "rage_upkeep": "an action that extends Rage; not a modifier of the save it forces",
   "wild_shape": "retained statistics in Wild Shape: no Wild Shape operation exists (unreachable here)",
-  "fall_path": "a fall-damage reduction: the fall path, not this batch (carried over in the doc)",
   "end_turn": "an end-of-turn trigger: the end_turn edge, a sibling of this batch's turn-start path (open, listed in the doc)",
   "healing_path": "limits regaining Hit Points: the healing path, not this batch",
   "after_death_narrative": "a consequence after the creature is destroyed, outside the encounter (reforming elsewhere, days later); the encounter's death result itself is unchanged",
-  "item_or_object": "a carried object's own statistics, not a modifier of the creature's rolls or damage"
+  "item_or_object": "a carried object's own statistics, not a modifier of the creature's rolls or damage",
+  "attack_count": "how many attacks the Attack action makes: each attack is its own proposed weapon_attack, so the count changes no roll and no result",
+  "initiative_side_effect": "a resource (or Hit Points) regained on rolling Initiative: changes no number of the roll or the order. Executed where typed (Persistent Rage, rage.initiative_regain); otherwise an unoffered optional regain of a resource no operation spends (feature execution, #231 M2/M3)",
+  "optional_activation": "an option its holder chooses for its own action (Reckless Attack, Brutal Strike, Sacred Weapon, Steady Aim): the operation's selection cannot express it, so it never applies and the result is the one without it (feature execution, #231 M2)",
+  "unreachable_activation": "an effect of an activated feature no operation offers (Holy Nimbus), so it is never in effect",
+  "unrecorded_invocation": "an Eldritch Invocation's clause (Investment of the Chain Master): no state records invocations (as gift_of_the_protectors), so no character holds it"
  },
  "rows": {
   "danger_sense": {
@@ -129,7 +150,7 @@
   "indomitable_might": {
    "source": "classes.md:339",
    "quote": "Strength saving throw is less than your Strength score",
-   "path": "save",
+   "path": "save, check",
    "names": [
     "indomitable_might"
    ],
@@ -137,7 +158,7 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.barbarian",
       "level": 18
@@ -153,10 +174,32 @@
       "level": 18
      },
      "ability": "wisdom"
+    },
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 18,
+      "species": "human"
+     },
+     "ability": "strength",
+     "skill": "athletics"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 18,
+      "species": "human"
+     },
+     "note": "a Dexterity check; refused before this batch"
     }
    ],
-   "finding": "A Barbarian 18's Strength save rolls a plain d20 total; the source lets the total be replaced by the Strength score when lower. No save contributor list names Indomitable Might, so the save neither applies nor refuses it.",
-   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: save contributors"
+   "guard": "A Barbarian 18's Strength save or check refuses before any die; other saves and checks, Initiative included, roll (#231 guarded refusal)."
   },
   "monk_evasion": {
    "source": "classes.md:5133",
@@ -495,7 +538,7 @@
   "stroke_of_luck": {
    "source": "classes.md:7050",
    "quote": "If you fail a D20 Test, you can turn the roll into a 20",
-   "path": "save",
+   "path": "save, death save, Initiative, attack",
    "names": [
     "stroke_of_luck"
    ],
@@ -503,7 +546,7 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.rogue",
       "level": 20
@@ -519,10 +562,70 @@
       "level": 19
      },
      "ability": "wisdom"
+    },
+    {
+     "role": "applicable",
+     "kind": "death_save",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 20,
+      "species": "human"
+     }
+    },
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 20,
+      "species": "human"
+     },
+     "ability": "strength",
+     "note": "no skill or tool, so Reliable Talent cannot reach it"
+    },
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_other",
+     "masked_by": "classes.rogue.reliable_talent",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 20,
+      "species": "human"
+     },
+     "ability": "dexterity",
+     "skill": "acrobatics"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 20,
+      "species": "human"
+     },
+     "note": "an Initiative roll has no DC and cannot fail; refused before this batch"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_other",
+     "masked_by": "classes.rogue.sneak_attack",
+     "attacker_subject": {
+      "cls": "classes.rogue",
+      "level": 20,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
     }
    ],
-   "finding": "A Rogue 20's failed save is never offered Stroke of Luck (a failed D20 Test may become a 20): no save list names it, so the save neither offers nor refuses it (#231 priority family: Stroke of Luck's post-roll effect).",
-   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save contributors"
+   "guard": "Every save, death save, check and attack of a Rogue 20 refuses before any die (saves.SAVE_CONTRIBUTORS, checks.CHECK_CONTRIBUTING_FEATURES, attacks.ATTACK_CONTRIBUTORS; Sneak Attack and Reliable Talent are named first where held). Initiative, which cannot fail, rolls. Its use count is not recorded (#231 M1 guarded refusal)."
   },
   "dark_ones_own_luck": {
    "source": "classes.md:9719",
@@ -613,7 +716,7 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -622,6 +725,10 @@
      "ability": "constitution",
      "imposes": [
       "poisoned"
+     ],
+     "shows": [
+      "2d20kh1",
+      "character_origins.dwarf/dwarven_resilience"
      ]
     },
     {
@@ -638,26 +745,31 @@
     {
      "role": "applicable",
      "kind": "damage",
-     "expect": "silent",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "dwarf"
      },
      "damage_type": "poison",
-     "amount": 6
+     "amount": 6,
+     "shows": [
+      "\"taken\": 3",
+      "resistance"
+     ]
     },
     {
      "role": "applicable",
      "kind": "creature_attack",
-     "expect": "silent",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "dwarf"
      },
      "attacker": "animals.swarm_of_insects",
-     "entry": "Bites"
+     "entry": "Bites",
+     "shows": "resistance"
     },
     {
      "role": "inapplicable",
@@ -672,8 +784,7 @@
      "amount": 6
     }
    ],
-   "finding": "Poison damage to a Dwarf is taken in full: the character damage path reads only recorded responses and Rage, so the species Resistance is neither applied nor refused (#231 priority finding 1, still open on the route).",
-   "owner": "#231 M1 (priority finding), family: Character defenses and derived state; seam: damage.preflight / defense.damage_responses"
+   "guard": "Runs on the C22 typed facts (#231 M1): a save to avoid Poisoned rolls with Advantage (saves._condition_saves), and Poison damage takes Resistance (defense.grant_responses) on the seam and through a creature's bite. A save to end Poisoned has no route here."
   },
   "fey_ancestry": {
    "source": "character-origins.md:229",
@@ -765,92 +876,144 @@
     {
      "role": "inapplicable",
      "kind": "save",
-     "expect": "refused_other",
+     "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "halfling"
      },
-     "ability": "wisdom",
-     "masked_by": "character_origins.halfling/luck"
+     "ability": "wisdom"
     }
    ]
   },
   "halfling_luck": {
    "source": "character-origins.md:291",
    "quote": "When you roll a 1 on the d20 of a D20 Test, you can reroll the die",
-   "path": "save, death save",
+   "path": "the shared dice path: save, death save, check, Initiative, attack",
    "names": [
-    "character_origins.halfling/luck"
+    "character_origins.halfling/luck",
+    "character_origins.halfling can"
    ],
    "cases": [
     {
      "role": "applicable",
-     "kind": "save",
-     "expect": "refused_naming",
+     "kind": "reroll",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "halfling"
      },
-     "ability": "dexterity"
+     "purpose": "saving_throw",
+     "shows": [
+      "\"ability\": \"luck\"",
+      "\"replaced\": 1",
+      "\"raw\": [20]"
+     ]
     },
     {
      "role": "applicable",
-     "kind": "death_save",
-     "expect": "refused_naming",
+     "kind": "reroll",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "halfling"
-     }
+     },
+     "purpose": "attack",
+     "shows": [
+      "\"ability\": \"luck\"",
+      "\"replaced\": 1",
+      "\"raw\": [20]"
+     ]
+    },
+    {
+     "role": "applicable",
+     "kind": "reroll",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "halfling"
+     },
+     "purpose": "ability_check",
+     "shows": [
+      "\"ability\": \"luck\"",
+      "\"replaced\": 1",
+      "\"raw\": [20]"
+     ]
     },
     {
      "role": "inapplicable",
-     "kind": "save",
+     "kind": "reroll",
      "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "gnome"
      },
-     "ability": "dexterity"
+     "purpose": "saving_throw"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "reroll",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "halfling"
+     },
+     "purpose": "damage",
+     "expression": "1d6"
     }
+   ],
+   "evidence": [
+    "tests/pipeline/orchestrator/test_reroll_turn.py"
    ]
   },
   "heroic_inspiration": {
    "source": "rules-glossary.md",
    "quote": null,
-   "path": "save",
+   "path": "the shared dice path: any die the holder rolls",
    "names": [
     "heroic_inspiration"
    ],
    "cases": [
     {
      "role": "applicable",
-     "kind": "save",
-     "expect": "silent",
+     "kind": "reroll",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
-      "heroic_inspiration": true
+      "species": "human",
+      "heroic_inspiration": true,
+      "hidden_reroll": "reroll_natural_1"
      },
-     "ability": "dexterity"
+     "purpose": "saving_throw",
+     "shows": [
+      "\"ability\": \"heroic_inspiration\"",
+      "\"spent\": [\"heroic_inspiration\"]",
+      "\"raw\": [20]"
+     ]
     },
     {
      "role": "inapplicable",
-     "kind": "save",
+     "kind": "reroll",
      "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
+      "species": "human",
       "heroic_inspiration": false
      },
-     "ability": "dexterity"
+     "purpose": "saving_throw"
     }
    ],
-   "finding": "A character holding Heroic Inspiration saves without being offered its reroll: the stored flag is read by no save path (#231 priority finding: a sourced reroll versus a result replacement).",
-   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save/roll decision path"
+   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save/roll decision path",
+   "evidence": [
+    "tests/pipeline/orchestrator/test_reroll_turn.py"
+   ]
   },
   "bardic_inspiration": {
    "source": "classes.md:818",
@@ -960,13 +1123,13 @@
    "quote": "Immunity to the Charmed and Frightened conditions while your Rage is active",
    "path": "save",
    "names": [
-    "classes.barbarian.mindless_rage"
+    "mindless_rage"
    ],
    "cases": [
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.barbarian",
       "level": 6,
@@ -993,8 +1156,7 @@
      ]
     }
    ],
-   "finding": "A raging Berserker 6 makes an ordinary Wisdom save against an effect that would frighten it, though Mindless Rage gives it Immunity to Frightened while raging: neither the save nor the condition immunity reads the feature, so a failure can frighten it.",
-   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: saves / defense.condition_immune"
+   "guard": "A raging Berserker 6's save against Charmed or Frightened refuses before any die (saves.SAVE_CONTRIBUTORS, held only while raging); not raging, it rolls (#231 guarded refusal)."
   },
   "relentless_rage": {
    "source": "classes.md:315",
@@ -1108,12 +1270,12 @@
     {
      "role": "applicable",
      "kind": "begin_turn",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.fighter",
       "level": 18,
       "sub": "classes.fighter.champion",
-      "hp": 20
+      "hp": 3
      }
     },
     {
@@ -1124,12 +1286,23 @@
       "cls": "classes.fighter",
       "level": 17,
       "sub": "classes.fighter.champion",
-      "hp": 20
+      "hp": 3
      }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 18,
+      "sub": "classes.fighter.champion",
+      "hp": 7
+     },
+     "note": "not Bloodied (7 of 7)"
     }
    ],
-   "finding": "A Bloodied Champion 18's turn begins without Heroic Rally's healing: begin_turn reads no character start-of-turn feature (#231 priority finding: Champion start-turn benefit).",
-   "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: adapter._resolve_edge"
+   "guard": "A Bloodied Champion 18 with at least 1 Hit Point refuses its turn start before any die (adapter._refuse_turn_start_features, in the preflight and again at resolution). Corrected probe: the C21 cases set 20 Hit Points of a 7 maximum, so the subject was never Bloodied (#231 M1 guarded refusal)."
   },
   "superior_defense": {
    "source": "classes.md:5173",
@@ -1163,7 +1336,7 @@
     {
      "role": "applicable",
      "kind": "creature_attack",
-     "expect": "silent",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -1171,7 +1344,8 @@
      },
      "attacker": "animals.wolf",
      "entry": "Bite",
-     "target_light": "dim"
+     "target_light": "dim",
+     "shows": "resistance"
     },
     {
      "role": "inapplicable",
@@ -1185,10 +1359,78 @@
      "attacker": "animals.wolf",
      "entry": "Bite",
      "target_light": "bright"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "feat": "feats.boon_of_the_night_spirit"
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "note": "no light carried (a save effect or a fall): refused, never guessed"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "feat": "feats.boon_of_the_night_spirit"
+     },
+     "damage_type": "psychic",
+     "amount": 6
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "feat": "feats.boon_of_the_night_spirit"
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "light": "darkness",
+     "shows": [
+      "\"taken\": 3",
+      "resistance"
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "feat": "feats.boon_of_the_night_spirit"
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "light": "bright"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "feat": "feats.boon_of_the_night_spirit"
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "light": "heavily_obscured",
+     "note": "obscurement states no light: refused, never guessed"
     }
    ],
-   "finding": "Shadowy Form's Resistance is never applied in Dim Light or Darkness, though the route carries the target's light (#231 priority finding 2).",
-   "owner": "#231 M1 (priority finding), family: Conditional resistance; seam: damage.preflight"
+   "guard": "Runs on the C22 conditional grant (#231 M1): within Dim Light or Darkness (Magical Darkness is Darkness) damage other than Psychic or Radiant takes Resistance; in Bright Light it does not. Where the route carries no light (a save effect or a fall) or only obscurement (Heavily Obscured states no light), the damage refuses before any die, never guessed."
   },
   "dragonborn_resistance": {
    "source": "character-origins.md:156",
@@ -1201,7 +1443,7 @@
     {
      "role": "applicable",
      "kind": "damage",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -1209,10 +1451,57 @@
      },
      "damage_type": "fire",
      "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "dragonborn"
+     },
+     "damage_type": "slashing",
+     "amount": 6
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "dragonborn",
+      "choose": [
+       "draconic_ancestor",
+       "red"
+      ]
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "shows": [
+      "\"taken\": 3",
+      "resistance"
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "dragonborn",
+      "choose": [
+       "draconic_ancestor",
+       "red"
+      ]
+     },
+     "damage_type": "cold",
+     "amount": 6
     }
    ],
-   "finding": "A Dragonborn takes full damage of every type; neither the ancestry's Resistance nor its missing ancestry choice is read.",
-   "owner": "#231 M2 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+   "guard": "Runs on the C22 typed grant (#231 M1, defense.grant_responses): the Resistance applies for the recorded Draconic Ancestry only; with none recorded, damage of a type it could reach refuses before any die. Other types roll."
   },
   "tiefling_resistance": {
    "source": "character-origins.md:367",
@@ -1225,7 +1514,7 @@
     {
      "role": "applicable",
      "kind": "damage",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -1233,10 +1522,57 @@
      },
      "damage_type": "fire",
      "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "tiefling"
+     },
+     "damage_type": "slashing",
+     "amount": 6
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "tiefling",
+      "choose": [
+       "fiendish_legacy",
+       "infernal"
+      ]
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "shows": [
+      "\"taken\": 3",
+      "resistance"
+     ]
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "tiefling",
+      "choose": [
+       "fiendish_legacy",
+       "abyssal"
+      ]
+     },
+     "damage_type": "fire",
+     "amount": 6
     }
    ],
-   "finding": "A Tiefling takes full damage of its legacy's type (Poison, Necrotic or Fire); the legacy Resistance is not read.",
-   "owner": "#231 M2 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+   "guard": "Runs on the C22 typed grant (#231 M1, defense.grant_responses): the Resistance applies for the recorded Fiendish Legacy only; with none recorded, damage of a type it could reach refuses before any die. Other types roll."
   },
   "stones_endurance": {
    "source": "character-origins.md:271",
@@ -1249,7 +1585,7 @@
     {
      "role": "applicable",
      "kind": "creature_attack",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -1257,10 +1593,21 @@
      },
      "attacker": "animals.wolf",
      "entry": "Bite"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
     }
    ],
-   "finding": "A Goliath hit by a creature is never offered Stone's Endurance (use versus decline, #231 priority finding).",
-   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: creature damage decision path"
+   "guard": "A Goliath whose recorded Giant Ancestry is Stone Giant, or who records none, refuses any damage before any die; another recorded ancestry is not read here (character-origins.md:271; #231 M1 guarded refusal). Its attacks refuse separately (goliath_attack)."
   },
   "relentless_endurance": {
    "source": "character-origins.md:323",
@@ -1273,7 +1620,7 @@
     {
      "role": "applicable",
      "kind": "damage",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -1281,7 +1628,8 @@
       "hp": 2
      },
      "damage_type": "slashing",
-     "amount": 5
+     "amount": 5,
+     "most": 5
     },
     {
      "role": "inapplicable",
@@ -1294,11 +1642,40 @@
       "hp": 20
      },
      "damage_type": "slashing",
+     "amount": 5,
+     "most": 5,
+     "note": "at most 5 damage cannot drop 20 Hit Points to 0"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "hp": 2
+     },
+     "damage_type": "slashing",
      "amount": 5
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "orc",
+      "hp": 20
+     },
+     "damage_type": "slashing",
+     "amount": 5,
+     "note": "a route that does not know its most refuses (accepted over-refusal)"
     }
    ],
-   "finding": "An Orc dropped to 0 Hit Points falls Unconscious and dying without Relentless Endurance being offered (use versus decline, #231 priority finding).",
-   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: zero-HP decision path"
+   "finding": "Guarded where it could apply: damage to an Orc above 0 Hit Points refuses before any die when its most (less Temporary Hit Points) could drop the Orc to 0, or when the route does not know its most (a weapon attack, a creature effect without typed dice); damage that can never drop it to 0 rolls. A drop to 0 still refuses at the seam (damage.take_damage). Accepted M1 refusal, flagged for the Owner: until Relentless Endurance is typed and its once-per-Long-Rest use recorded, lethal damage to an Orc cannot run.",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: defense.refuse_damage_contributors (execution needs a typed fact and a use counter)"
   },
   "natures_ward": {
    "source": "classes.md:4469",
@@ -1311,7 +1688,7 @@
     {
      "role": "applicable",
      "kind": "damage",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.druid",
       "level": 10,
@@ -1319,10 +1696,21 @@
      },
      "damage_type": "fire",
      "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.druid",
+      "level": 9,
+      "sub": "classes.druid.circle_of_the_land"
+     },
+     "damage_type": "fire",
+     "amount": 6
     }
    ],
-   "finding": "A Circle of the Land Druid 10 takes full damage of its land's type; neither the Resistance nor the land choice it needs is read.",
-   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+   "guard": "Typed by C22 as selected at a rest, which no sheet records yet: damage of a type it could reach refuses before any die (defense.grant_responses, #231 M1 guarded refusal, row open). Other types roll."
   },
   "elemental_affinity": {
    "source": "classes.md:8611",
@@ -1335,7 +1723,7 @@
     {
      "role": "applicable",
      "kind": "damage",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.sorcerer",
       "level": 6,
@@ -1343,10 +1731,21 @@
      },
      "damage_type": "fire",
      "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.sorcerer",
+      "level": 5,
+      "sub": "classes.sorcerer.draconic_sorcery"
+     },
+     "damage_type": "fire",
+     "amount": 6
     }
    ],
-   "finding": "A Draconic Sorcerer 6 takes full damage of its affinity type.",
-   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+   "guard": "Typed by C22 as a standing grant chosen by its own component, a class-side option no sheet records yet: damage of a type it could reach refuses before any die (defense.grant_responses, #231 M1 guarded refusal, row open). Other types roll."
   },
   "fiendish_resilience": {
    "source": "classes.md:9725",
@@ -1359,7 +1758,7 @@
     {
      "role": "applicable",
      "kind": "damage",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.warlock",
       "level": 10,
@@ -1367,10 +1766,21 @@
      },
      "damage_type": "fire",
      "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 10,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "damage_type": "force",
+     "amount": 6
     }
    ],
-   "finding": "A Fiend Warlock 10 takes full damage of its chosen type; the choice is not recorded or asked for.",
-   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+   "guard": "Typed by C22 as selected at a rest, which no sheet records yet: damage of a type it could reach refuses before any die (defense.grant_responses, #231 M1 guarded refusal, row open). Other types roll."
   },
   "superior_hunters_defense": {
    "source": "classes.md:6764",
@@ -1396,7 +1806,7 @@
     {
      "role": "applicable",
      "kind": "damage",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.ranger",
       "level": 15,
@@ -1417,10 +1827,22 @@
      },
      "attacker": "animals.wolf",
      "entry": "Bite"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.ranger",
+      "level": 14,
+      "sub": "classes.ranger.hunter",
+      "species": "human"
+     },
+     "damage_type": "fire",
+     "amount": 6
     }
    ],
-   "finding": "Masked on creature attacks by the earlier Defensive Tactics refusal; on damage that is not an attack (the shared damage seam every save effect uses) the reaction is never offered.",
-   "owner": "#231 M1 (priority finding), family: Character defenses and derived state; seam: damage decision path"
+   "guard": "Any damage to a Hunter 15+ refuses before any die (defense.DAMAGE_CONTRIBUTORS); on creature attacks Defensive Tactics (Hunter 7) refuses first (#231 M1 guarded refusal)."
   },
   "deflect_attacks": {
    "source": "classes.md:5105",
@@ -1444,17 +1866,16 @@
     {
      "role": "inapplicable",
      "kind": "creature_attack",
-     "expect": "refused_other",
+     "expect": "silent",
      "subject": {
       "cls": "classes.monk",
       "level": 2
      },
      "attacker": "animals.wolf",
-     "entry": "Bite",
-     "masked_by": "classes.monk.unarmored_defense"
+     "entry": "Bite"
     }
    ],
-   "note": "The inapplicable Monk 2 is refused by Unarmored Defense (a separate #231 priority finding), so this pair cannot show over-refusal by Deflect Attacks itself."
+   "note": "The Monk 2's Unarmored Defense now runs on the C22 typed base (AC2), so the inapplicable pair shows Deflect Attacks itself is not over-refused."
   },
   "uncanny_dodge": {
    "source": "classes.md:7012",
@@ -1500,7 +1921,7 @@
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "silent",
+     "expect": "refused_naming",
      "attacker_subject": {
       "cls": "classes.warlock",
       "level": 3,
@@ -1514,7 +1935,7 @@
     {
      "role": "inapplicable",
      "kind": "weapon_attack",
-     "expect": "silent",
+     "expect": "refused_naming",
      "attacker_subject": {
       "cls": "classes.warlock",
       "level": 3,
@@ -1526,8 +1947,8 @@
      }
     }
    ],
-   "finding": "A Fiend Warlock 3 who drops an enemy to 0 Hit Points gains no Temporary Hit Points: zero-HP outcomes read no kill benefit of the attacker or of a bystander within 10 feet (#231 priority finding: source-eligible kill benefits).",
-   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: zero-HP kill benefits"
+   "finding": "Guarded holder-wide: every weapon attack by a Fiend Warlock 3+ refuses before any die (attacks.ATTACK_CONTRIBUTORS), including one that cannot drop its target (inapplicable case 1, an accepted M1 over-refusal). The bystander clause (someone else drops an enemy within 10 feet of the Warlock) has no route here: only the Sojourner's weapon attacks drop a creature for the party.",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: attacks.ATTACK_CONTRIBUTORS (execution: kill benefits)"
   },
   "gift_of_the_protectors": {
    "source": "classes.md:9050",
@@ -1539,7 +1960,7 @@
   "magic_items": {
    "source": "magic-items.md",
    "quote": null,
-   "path": "save, death save, damage",
+   "path": "save, death save, damage, fall",
    "names": [
     "magic_items."
    ],
@@ -1572,7 +1993,7 @@
     {
      "role": "applicable",
      "kind": "damage",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -1586,6 +2007,34 @@
     {
      "role": "applicable",
      "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "attuned": [
+       "magic_items.armor_of_resistance"
+      ]
+     },
+     "damage_type": "fire",
+     "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "items": [
+       "magic_items.ring_of_feather_falling"
+      ]
+     },
+     "damage_type": "fire",
+     "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
      "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
@@ -1595,11 +2044,101 @@
       ]
      },
      "damage_type": "fire",
-     "amount": 6
+     "amount": 6,
+     "note": "equipped but not attuned: it gives nothing"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "attuned": [
+       "magic_items.gloves_of_missile_snaring"
+      ]
+     },
+     "damage_type": "piercing",
+     "amount": 6,
+     "attack": "ranged"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "attuned": [
+       "magic_items.gloves_of_missile_snaring"
+      ]
+     },
+     "damage_type": "piercing",
+     "amount": 6,
+     "attack": "ranged",
+     "reaction_spent": true,
+     "note": "its Reaction is spent"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "attuned": [
+       "magic_items.gloves_of_missile_snaring"
+      ]
+     },
+     "damage_type": "piercing",
+     "amount": 6,
+     "attack": "melee"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "fall",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "attuned": [
+       "magic_items.gloves_of_missile_snaring"
+      ]
+     },
+     "note": "a fall is no ranged attack"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "attuned": [
+       "magic_items.shield_of_missile_attraction"
+      ]
+     },
+     "damage_type": "piercing",
+     "amount": 6,
+     "attack": "ranged"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "attuned": [
+       "magic_items.shield_of_missile_attraction"
+      ]
+     },
+     "damage_type": "piercing",
+     "amount": 6,
+     "attack": "melee"
     }
    ],
-   "finding": "Saves and death saves refuse any equipped or attuned magic item, but character damage has no such guard: a wearer of a Ring or Armor of Resistance takes full damage of its type.",
-   "owner": "#231 M4 (proposed), family: Character defenses and derived state; seam: damage.preflight"
+   "guard": "Saves and death saves refuse any equipped or attuned magic item; damage refuses the active items (equipped, and attuned where the item requires it) whose text gives Resistance or reduces damage (defense.DAMAGE_ITEMS, read from magic-items.md), for the types they reach: the missile items only on a ranged attack, the Gloves only while the Reaction is unspent; a fall refuses a worn, attuned Ring of Feather Falling (ring_of_feather_falling). Spells and other items are not scanned (Limits)."
   },
   "undead_fortitude": {
    "source": "monsters-A-Z.md:19481",
@@ -2267,6 +2806,1220 @@
    "path": "save (target)",
    "not_probed": "The Gelatinous Cube's Engulf, which this trait modifies, is a movement-triggered effect with no operation in this batch; its save is unreachable here.",
    "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers"
+  },
+  "feral_instinct": {
+   "source": "classes.md:300",
+   "quote": "you have Advantage on Initiative rolls",
+   "path": "Initiative",
+   "names": [
+    "feral_instinct"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "initiative",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 7,
+      "species": "human"
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 6,
+      "species": "human"
+     }
+    }
+   ],
+   "guard": "Executed on its C20 fact (checks._feral_instinct)."
+  },
+  "primal_knowledge": {
+   "source": "classes.md:284",
+   "quote": "you can channel primal power",
+   "path": "check",
+   "names": [
+    "primal_knowledge"
+   ],
+   "cases": [],
+   "evidence": [
+    "tests/pipeline/rpg/test_rage.py"
+   ],
+   "guard": "Executed while raging on its C17 facts (the player's Strength option, asked through the decision path); its own tests. Witness: test_the_player_makes_an_option_check_with_strength."
+  },
+  "jack_of_all_trades": {
+   "source": "classes.md:856",
+   "quote": "any ability check you make that uses a skill proficiency you lack",
+   "path": "check",
+   "names": [
+    "jack_of_all_trades"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 2,
+      "species": "human"
+     },
+     "ability": "strength",
+     "skill": "athletics"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 1
+     },
+     "ability": "strength",
+     "skill": "athletics",
+     "note": "the builder's own species, whose skill grant a changed species would orphan"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 2,
+      "species": "human"
+     },
+     "note": "no skill; refused before this batch"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 2,
+      "species": "human"
+     },
+     "ability": "strength",
+     "note": "a raw ability check uses no skill"
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open). Initiative and raw ability checks, which use no skill, roll."
+  },
+  "cutting_words": {
+   "source": "classes.md:1700",
+   "quote": "makes a damage roll or succeeds on an ability check or attack roll",
+   "path": "attack, damage",
+   "names": [
+    "cutting_words"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 3,
+      "sub": "classes.bard.college_of_lore",
+      "species": "human"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 3,
+      "sub": "classes.bard.college_of_lore",
+      "species": "human"
+     },
+     "damage_type": "fire",
+     "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 2,
+      "species": "human"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "fall",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 3,
+      "sub": "classes.bard.college_of_lore",
+      "species": "human"
+     },
+     "note": "a fall is no creature's damage roll"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 3,
+      "sub": "classes.bard.college_of_lore",
+      "species": "human"
+     },
+     "damage_type": "slashing",
+     "amount": 6,
+     "reaction_spent": true,
+     "note": "its Reaction is spent"
+    }
+   ],
+   "guard": "A creature's attack on, or damage roll against, a Lore Bard 3 refuses before any die (defense.ARMOR_CLASS_CONTRIBUTORS, damage.preflight); a fall rolls. Its use on a creature's ability check (a contest) and on an ally's behalf has no route here (#231 M1 guarded refusal)."
+  },
+  "peerless_skill": {
+   "source": "classes.md:1710",
+   "quote": "When you make an ability check or attack roll and fail",
+   "path": "check, attack",
+   "names": [
+    "peerless_skill"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 14,
+      "sub": "classes.bard.college_of_lore",
+      "species": "human"
+     },
+     "ability": "dexterity",
+     "skill": "acrobatics",
+     "note": "Jack of All Trades is held too; Peerless Skill sorts first"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.bard",
+      "level": 14,
+      "sub": "classes.bard.college_of_lore",
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.bard",
+      "level": 13,
+      "sub": "classes.bard.college_of_lore",
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.bard",
+      "level": 14,
+      "sub": "classes.bard.college_of_lore",
+      "species": "human"
+     },
+     "note": "an Initiative roll cannot fail; refused before this batch"
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open). Initiative rolls."
+  },
+  "blessed_strikes": {
+   "source": "classes.md:2208",
+   "quote": "you can cause the target to take an extra 1d8",
+   "path": "attack",
+   "names": [
+    "blessed_strikes"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.cleric",
+      "level": 7,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.cleric",
+      "level": 6,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "elemental_fury": {
+   "source": "classes.md:3537",
+   "quote": "you can cause the target to take an extra 1d8",
+   "path": "attack",
+   "names": [
+    "elemental_fury"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.druid",
+      "level": 7,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.druid",
+      "level": 6,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "tactical_mind": {
+   "source": "classes.md:4741",
+   "quote": "When you fail an ability check, you can expend a use of your Second Wind",
+   "path": "check",
+   "names": [
+    "tactical_mind"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 2,
+      "species": "human"
+     },
+     "ability": "strength",
+     "skill": "athletics"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 1
+     },
+     "ability": "strength",
+     "skill": "athletics",
+     "note": "the builder's own species, whose skill grant a changed species would orphan"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 2,
+      "species": "human"
+     },
+     "note": "an Initiative roll cannot fail; refused before this batch"
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open). Initiative rolls."
+  },
+  "studied_attacks": {
+   "source": "classes.md:4775",
+   "quote": "you have Advantage on your next attack roll against that creature",
+   "path": "attack",
+   "names": [
+    "studied_attacks"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.fighter",
+      "level": 13,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.fighter",
+      "level": 12,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "improved_critical": {
+   "source": "classes.md:4793",
+   "quote": "can score a Critical Hit on a roll of 19 or 20",
+   "path": "attack",
+   "names": [
+    "improved_critical"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.fighter",
+      "level": 3,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.fighter",
+      "level": 2,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "superior_critical": {
+   "source": "classes.md:4811",
+   "quote": "can now score a Critical Hit on a roll of 18",
+   "path": "attack",
+   "names": [
+    "superior_critical"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_other",
+     "attacker_subject": {
+      "cls": "classes.fighter",
+      "level": 15,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     },
+     "masked_by": "classes.fighter.champion.improved_critical"
+    }
+   ],
+   "guard": "Masked by Improved Critical (Champion 3), which every Champion attack names first."
+  },
+  "remarkable_athlete": {
+   "source": "classes.md:4797",
+   "quote": "you have Advantage on Initiative rolls and Strength (Athletics) checks",
+   "path": "Initiative, check",
+   "names": [
+    "remarkable_athlete"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "initiative",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 3,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     }
+    },
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 3,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     },
+     "ability": "strength",
+     "skill": "athletics"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 2,
+      "species": "human"
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "refused_other",
+     "masked_by": "classes.fighter.tactical_mind",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 3,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     },
+     "ability": "dexterity",
+     "skill": "acrobatics",
+     "note": "not Athletics: Tactical Mind, not Remarkable Athlete, refuses it"
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open). A check other than Athletics is beyond it."
+  },
+  "slow_fall": {
+   "source": "classes.md:5117",
+   "quote": "reduce any damage you take from the fall",
+   "path": "fall",
+   "names": [
+    "slow_fall"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 4,
+      "species": "human"
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "fall",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.monk",
+      "level": 3,
+      "species": "human"
+     }
+    }
+   ],
+   "guard": "A fall onto a Monk 4+ refuses before any effect (falls.refuse_fall_contributors). The fall's die is the mapper's, rolled with the move; the Turn fails with nothing written (#231 M1 guarded refusal)."
+  },
+  "ring_of_feather_falling": {
+   "source": "magic-items.md:3568",
+   "quote": "take no damage from falling",
+   "path": "fall",
+   "names": [
+    "ring_of_feather_falling"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "attuned": [
+       "magic_items.ring_of_feather_falling"
+      ]
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "fall",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human"
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "fall",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "items": [
+       "magic_items.ring_of_feather_falling"
+      ]
+     },
+     "note": "worn but not attuned"
+    }
+   ],
+   "guard": "A fall onto a wearer attuned to it refuses before any effect (falls.FALL_ITEMS, falls.active_items); unattuned it gives nothing and the fall rolls. magic-items.md is not scanned, so this row is blanket like magic_items (#231 M1 guarded refusal)."
+  },
+  "radiant_strikes": {
+   "source": "classes.md:5639",
+   "quote": "the target takes an extra 1d8 Radiant damage",
+   "path": "attack",
+   "names": [
+    "radiant_strikes"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.paladin",
+      "level": 11,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.paladin",
+      "level": 10,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "defensive_tactics": {
+   "source": "classes.md:6756",
+   "quote": "that creature has Disadvantage on all other attack rolls against you",
+   "path": "attack (target)",
+   "names": [
+    "defensive_tactics"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.ranger",
+      "level": 7,
+      "sub": "classes.ranger.hunter",
+      "species": "human"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.ranger",
+      "level": 6,
+      "sub": "classes.ranger.hunter",
+      "species": "human"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "sneak_attack": {
+   "source": "classes.md:6966",
+   "quote": "you can deal an extra 1d6 damage",
+   "path": "attack",
+   "names": [
+    "sneak_attack"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.rogue",
+      "level": 1,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.fighter",
+      "level": 1,
+      "species": "human"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Every Rogue weapon attack refuses before any die (attacks.ATTACK_CONTRIBUTORS): the Sneak Attack priority finding's precise refusal, which also names it before Stroke of Luck (#231 M1 guarded refusal)."
+  },
+  "reliable_talent": {
+   "source": "classes.md:7020",
+   "quote": "an ability check that uses one of your skill or tool proficiencies",
+   "path": "check, Initiative",
+   "names": [
+    "reliable_talent"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 7,
+      "species": "human"
+     },
+     "ability": "dexterity",
+     "skill": "acrobatics"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 7,
+      "species": "human"
+     },
+     "note": "Initiative uses no skill or tool proficiency; refused before this batch"
+    }
+   ],
+   "guard": "A skill or tool check of a Rogue 7+ refuses; Initiative, which uses neither, now rolls (over-refusal removed in this batch, checks._prepared)."
+  },
+  "elusive": {
+   "source": "classes.md:7042",
+   "quote": "No attack roll can have Advantage against you",
+   "path": "attack (target)",
+   "names": [
+    "elusive"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 18,
+      "species": "human"
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open). Uncanny Dodge (Rogue 5) pairs the inapplicable case."
+  },
+  "thiefs_reflexes": {
+   "source": "classes.md:7094",
+   "quote": "You can take two turns during the first round of any combat",
+   "path": "Initiative",
+   "names": [
+    "thiefs_reflexes"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "initiative",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 17,
+      "sub": "classes.rogue.thief",
+      "species": "human"
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.rogue",
+      "level": 16,
+      "sub": "classes.rogue.thief",
+      "species": "human"
+     }
+    }
+   ],
+   "guard": "A Thief 17's Initiative refuses before any die (checks.INITIATIVE_CONTRIBUTORS): its second first-round turn is not in the encounter order. Before this batch Reliable Talent masked it (#231 M1 guarded refusal)."
+  },
+  "alert": {
+   "source": "feats.md:27",
+   "quote": "you can add your Proficiency Bonus to the roll",
+   "path": "Initiative",
+   "names": [
+    "feats.alert"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "initiative",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "feat": "feats.alert"
+     }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human"
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "grappler": {
+   "source": "feats.md:79",
+   "quote": "Advantage on attack rolls against a creature Grappled by you",
+   "path": "attack",
+   "names": [
+    "feats.grappler"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "feat": "feats.grappler"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "archery": {
+   "source": "feats.md:89",
+   "quote": "+2 bonus to attack rolls you make with Ranged weapons",
+   "path": "attack",
+   "names": [
+    "feats.archery"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "feat": "feats.archery"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     },
+     "note": "holder-wide: also a melee club attack"
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "irresistible_offense": {
+   "source": "feats.md:151",
+   "quote": "When you roll a 20 on the d20 for an attack roll",
+   "path": "attack",
+   "names": [
+    "boon_of_irresistible_offense"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "feat": "feats.boon_of_irresistible_offense"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "combat_prowess": {
+   "source": "feats.md:119",
+   "quote": "When you miss with an attack roll, you can hit instead",
+   "path": "attack",
+   "names": [
+    "boon_of_combat_prowess"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "feat": "feats.boon_of_combat_prowess"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+  },
+  "goliath_attack": {
+   "source": "character-origins.md:265",
+   "quote": "you can also deal 1d10 Fire damage to that target",
+   "path": "attack",
+   "names": [
+    "character_origins.goliath"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     }
+    }
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open). Every Goliath attack refuses, whatever the ancestry."
+  },
+  "large_form": {
+   "source": "character-origins.md:275",
+   "quote": "you have Advantage on Strength checks",
+   "path": "check",
+   "names": [
+    "character_origins.goliath/large_form"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 5,
+      "species": "goliath"
+     },
+     "ability": "strength"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath"
+     },
+     "ability": "strength",
+     "note": "below character level 5"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 5,
+      "species": "goliath"
+     },
+     "note": "a Dexterity check; refused before this batch"
+    }
+   ],
+   "guard": "A Goliath 5+'s Strength check refuses before any die: whether Large Form is in effect is not recorded outside an active effect. Other checks, Initiative included, roll (#231 M1 guarded refusal; before this batch every Goliath check refused)."
+  },
+  "powerful_build": {
+   "source": "character-origins.md:277",
+   "quote": "You have Advantage on any ability check you make to end the Grappled condition",
+   "path": "check",
+   "names": [
+    "character_origins.goliath/powerful_build"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath",
+      "conditions": [
+       "grappled"
+      ]
+     },
+     "ability": "strength",
+     "note": "a Grappled Goliath's check may be the one that ends it"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath"
+     },
+     "ability": "strength",
+     "note": "not Grappled, no check of it can end the condition"
+    }
+   ],
+   "guard": "A Grappled Goliath's checks refuse before any die (any of them may be the escape, which the check does not name); a Goliath not Grappled rolls. Before this batch every Goliath check refused (over-refusal removed, checks._beyond; #231 M1 guarded refusal)."
+  },
+  "heroic_warrior": {
+   "source": "classes.md:4807",
+   "quote": "you can give yourself Heroic Inspiration whenever you start your turn without it",
+   "path": "turn start",
+   "names": [
+    "heroic_warrior"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 10,
+      "sub": "classes.fighter.champion",
+      "species": "human"
+     }
+    }
+   ],
+   "finding": "A Champion 10's turn begins without the Heroic Inspiration it may give itself: gaining it is not executed. Spending a held Heroic Inspiration on a reroll executes (heroic_inspiration), so the omission is the gain alone.",
+   "owner": "#231 M1 (priority family), family: Roll alterations, bystanders and turn triggers; seam: begin_turn (with heroic_inspiration)"
+  },
+  "retaliation": {
+   "source": "classes.md:365",
+   "quote": "When you take damage from a creature that is within 5 feet of you",
+   "path": "creature damage",
+   "names": [
+    "retaliation"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 10,
+      "sub": "classes.barbarian.path_of_the_berserker"
+     },
+     "damage_type": "slashing",
+     "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 9,
+      "sub": "classes.barbarian.path_of_the_berserker"
+     },
+     "damage_type": "slashing",
+     "amount": 6
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 10,
+      "sub": "classes.barbarian.path_of_the_berserker"
+     },
+     "damage_type": "slashing",
+     "amount": 6,
+     "reaction_spent": true,
+     "note": "its Reaction is spent"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 10,
+      "sub": "classes.barbarian.path_of_the_berserker",
+      "conditions": [
+       "incapacitated"
+      ]
+     },
+     "damage_type": "slashing",
+     "amount": 6,
+     "note": "Incapacitated: it can't take Reactions"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "damage",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 10,
+      "sub": "classes.barbarian.path_of_the_berserker"
+     },
+     "damage_type": "piercing",
+     "amount": 6,
+     "within_5_feet": false,
+     "note": "the creature is not within 5 feet"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_retaliation.py",
+    "tests/pipeline/orchestrator/test_retaliation_turn.py"
+   ],
+   "guard": "On a route that does not offer Retaliation (damage.preflight without the offer, the cases here, on the selected C23), a creature damage roll against the holder, shown or hidden, from within 5 feet or at an unstated distance, refuses before any die while its Reaction is unspent and no condition keeps it from taking Reactions; a hidden Turn's refusal carries its kind only (#231 AC6). Retaliation states no sight requirement, so a hidden roll does not rule it out. A creature the selection states is not within 5 feet cannot trigger it. A fall is no creature's roll and keeps its own guards. Where the binding types it (C23's damage_triggered_attack, action_economy and action_allowance; #231 Owner choice A), the creature's attack or save effect must state the distance and be followed by the GameMaster's offer (retaliation.check_turn, before any die), and the player chooses after qualifying damage (temporary Hit Points absorbing it count) to strike back or let it go. The offers name every melee weapon in hand and the Unarmed Strike's typed Damage option, with one judgment, visibility and scene, and no preselected mastery; the evidence files execute that on the selected, recorded C23, and a binding that does not type it (C22) refuses the offer before any die. The Unarmed Strike's Grapple and Shove, a creature's Opportunity Attack on the moving holder and a committed move's own effect stay held (#231 M1 guarded refusal, row open)."
+  },
+  "storms_thunder": {
+   "source": "character-origins.md:273",
+   "quote": "When you take damage from a creature within 60 feet of you",
+   "path": "creature damage",
+   "names": [
+    "giant_ancestry"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath",
+      "choose": [
+       "giant_ancestry",
+       "storm_giant"
+      ]
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath",
+      "choose": [
+       "giant_ancestry",
+       "fire_giant"
+      ]
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "note": "Fire's Burn is the holder's own attack (goliath_attack)"
+    }
+   ],
+   "guard": "A creature's damage roll against the holder refuses before any die (damage.preflight); a fall is no creature's roll and keeps its own guards (#231 M1 guarded refusal, row open). A Goliath recording Storm Giant; unrecorded, every damage already refuses (stones_endurance)."
   }
  },
  "hits": {
@@ -2275,7 +4028,7 @@
   "character-origins.md:172": "dwarven_resilience",
   "character-origins.md:229": "fey_ancestry",
   "character-origins.md:245": "gnomish_cunning",
-  "character-origins.md:267": "-other_family",
+  "character-origins.md:267": "goliath_attack",
   "character-origins.md:271": "stones_endurance",
   "character-origins.md:287": "brave",
   "character-origins.md:291": "halfling_luck",
@@ -2288,11 +4041,11 @@
   "classes.md:246": "rage_strength_save",
   "classes.md:253": "-rage_upkeep",
   "classes.md:270": "danger_sense",
-  "classes.md:274": "-attack_path",
+  "classes.md:274": "-optional_activation",
   "classes.md:311": "-other_family",
   "classes.md:315": "relentless_rage",
   "classes.md:323": "staggering_blow",
-  "classes.md:325": "-attack_path",
+  "classes.md:325": "-optional_activation",
   "classes.md:339": "indomitable_might",
   "classes.md:361": "mindless_rage",
   "classes.md:369": "-forces_target_save",
@@ -2315,7 +4068,7 @@
   "classes.md:4836": "-proficiency_table",
   "classes.md:5082": "-save_dc_definition",
   "classes.md:5105": "deflect_attacks",
-  "classes.md:5117": "-fall_path",
+  "classes.md:5117": "slow_fall",
   "classes.md:5125": "-forces_target_save",
   "classes.md:5133": "monk_evasion",
   "classes.md:5163": "-proficiency_grant",
@@ -2364,7 +4117,7 @@
   "classes.md:9748": "-proficiency_table",
   "classes.md:11470": "-spellcasting",
   "classes.md:11474": "-spellcasting",
-  "feats.md:119": "-attack_path",
+  "feats.md:119": "combat_prowess",
   "feats.md:139": "boon_of_fate",
   "feats.md:173": "night_spirit",
   "monsters-A-Z.md:73": "-after_death_narrative",
@@ -2506,6 +4259,72 @@
   "monsters-A-Z.md:18713": "legendary_resistance",
   "monsters-A-Z.md:18806": "legendary_resistance",
   "monsters-A-Z.md:19481": "undead_fortitude",
-  "monsters-A-Z.md:19555": "undead_fortitude"
+  "monsters-A-Z.md:19555": "undead_fortitude",
+  "classes.md:252": "-rage_upkeep",
+  "classes.md:284": "primal_knowledge",
+  "classes.md:292": "-attack_count",
+  "classes.md:300": "feral_instinct",
+  "classes.md:308": "-optional_activation",
+  "classes.md:329": "-initiative_side_effect",
+  "classes.md:856": "jack_of_all_trades",
+  "classes.md:884": "-initiative_side_effect",
+  "classes.md:1029": "-spellcasting",
+  "classes.md:1700": "cutting_words",
+  "classes.md:1710": "peerless_skill",
+  "classes.md:2208": "blessed_strikes",
+  "classes.md:3509": "-wild_shape",
+  "classes.md:3537": "elemental_fury",
+  "classes.md:3559": "-initiative_side_effect",
+  "classes.md:4741": "tactical_mind",
+  "classes.md:4753": "-attack_count",
+  "classes.md:4771": "-attack_count",
+  "classes.md:4775": "studied_attacks",
+  "classes.md:4783": "-attack_count",
+  "classes.md:4793": "improved_critical",
+  "classes.md:4797": "remarkable_athlete",
+  "classes.md:4807": "heroic_warrior",
+  "classes.md:4811": "superior_critical",
+  "classes.md:4919": "slow_fall",
+  "classes.md:5097": "-initiative_side_effect",
+  "classes.md:5103": "deflect_attacks",
+  "classes.md:5121": "-attack_count",
+  "classes.md:5139": "-other_family",
+  "classes.md:5169": "-initiative_side_effect",
+  "classes.md:5613": "-attack_count",
+  "classes.md:5639": "radiant_strikes",
+  "classes.md:5970": "-optional_activation",
+  "classes.md:5990": "-unreachable_activation",
+  "classes.md:6376": "-attack_count",
+  "classes.md:6404": "-spellcasting",
+  "classes.md:6756": "defensive_tactics",
+  "classes.md:6966": "sneak_attack",
+  "classes.md:6968": "sneak_attack",
+  "classes.md:6990": "-optional_activation",
+  "classes.md:7020": "reliable_talent",
+  "classes.md:7042": "elusive",
+  "classes.md:7094": "thiefs_reflexes",
+  "classes.md:7556": "-spellcasting",
+  "classes.md:7696": "-spellcasting",
+  "classes.md:7873": "-spellcasting",
+  "classes.md:9062": "-other_family",
+  "classes.md:9128": "-other_family",
+  "classes.md:9142": "-spellcasting",
+  "classes.md:9150": "-attack_count",
+  "classes.md:10377": "-spellcasting",
+  "feats.md:27": "alert",
+  "feats.md:29": "alert",
+  "feats.md:77": "grappler",
+  "feats.md:79": "grappler",
+  "feats.md:89": "archery",
+  "feats.md:129": "-other_family",
+  "feats.md:151": "irresistible_offense",
+  "character-origins.md:251": "-item_or_object",
+  "character-origins.md:265": "goliath_attack",
+  "character-origins.md:269": "goliath_attack",
+  "character-origins.md:275": "large_form",
+  "character-origins.md:277": "powerful_build",
+  "classes.md:365": "retaliation",
+  "character-origins.md:273": "storms_thunder",
+  "classes.md:9068": "-unrecorded_invocation"
  }
 }

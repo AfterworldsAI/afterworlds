@@ -1,0 +1,373 @@
+"""#231 M1 contributor guards on delivered Turns (CRD Issue 15d).
+
+One ordinary Turn per production path the m1-contributors batch guards,
+through the orchestrator and the real adjudication pass on the selected
+release: a character holding an unexecuted contributor fails the Turn closed
+before any die, with nothing written. Shown, the player is told which
+contributor; hidden (#231 AC6), only the refusal's kind, the cause staying
+backend-only. The comparison (``test_ac1_contributor_comparison.py``) holds
+the per-contributor seam cases; this file proves the paths are wired.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from unittest.mock import MagicMock
+from uuid import UUID
+
+import pytest
+
+from afterworlds.models.dnd5e_state import SubjectReference
+from afterworlds.models.enums import RollVisibility
+from afterworlds.models.rpg import DiceResult
+from afterworlds.pipeline.orchestrator import PipelineDisposition
+from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
+from afterworlds.pipeline.rpg.models import AdjudicationPassError
+from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+from afterworlds.services.dnd5e_state import coordination
+from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
+from tests.pipeline.orchestrator import test_spatial_turn as spatial
+from tests.pipeline.orchestrator.test_rage_turn import (
+    _edge,
+    _FakeProvider,
+    _json,
+    _start_encounter,
+)
+from tests.pipeline.orchestrator.test_relentless_fall_turn import (
+    _hp,
+    _Prepares,
+    _stored,
+    _turned,
+    rolled,  # noqa: F401 (the backend-dice fixture)
+)
+from tests.pipeline.rpg.test_ac1_contributor_comparison import _character
+from tests.pipeline.rpg.test_creature_attacks import _bite
+from tests.pipeline.rpg.test_weapon_attacks import CLUB, _creature, hands_for
+
+
+class _Pass:
+    """The real adjudication pass; the character holds *items*, and every
+    die drawn is recorded."""
+
+    def __init__(self, factory: Any, goblin: TurnCreature, items: tuple[Any, ...]):
+        self._factory, self.goblin, self.items = factory, goblin, items
+        self.rolls: list[dict[str, Any]] = []
+        self.dice: MagicMock | None = None
+        self.raised: list[AdjudicationPassError] = []
+
+    def is_adjudicable(self, sheet: Any) -> bool:
+        return D20RulesSystemAdapter().is_adjudicable(sheet)
+
+    def _held(self, sheet: TurnCharacter) -> TurnCharacter:
+        return TurnCharacter(sheet.stored, sheet.readiness, self.items, sheet.index)
+
+    def _subject(self, _story: UUID, ref: Any) -> Any:
+        return self.goblin if ref.kind == "creature" else self._held(self.sheet)
+
+    def adjudicate(self, ctx: Any, state: Any, sheet: Any, dice: Any, **kw: Any) -> Any:
+        self.sheet = sheet
+        self.dice = MagicMock(wraps=dice)
+        service = RpgAdjudicationPassService(
+            adapter=D20RulesSystemAdapter(),
+            subject_loader=self._subject,
+            coordination_loader=lambda story: _read(self._factory, story),
+            bounded_loader=lambda _story, _ref: [],
+            aura_loader=lambda _story: [],
+        )
+        kw["provider"] = _FakeProvider(self.rolls)
+        try:
+            return service.adjudicate(ctx, state, self._held(sheet), self.dice, **kw)
+        except AdjudicationPassError as exc:
+            self.raised.append(exc)
+            raise
+
+
+def _read(factory: Any, story: UUID) -> Any:
+    with factory() as s:
+        return coordination.read(s, story)
+
+
+def _story(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    spec: dict[str, Any],
+    foe: TurnCreature | None = None,
+) -> tuple[spatial._Rig, _Pass, TurnCreature]:
+    holder = _character(spec)
+    goblin = foe or _creature("monsters.goblins.goblin_warrior", hp=40)
+    monkeypatch.setattr(spatial, "srd_character", lambda: holder)
+    adjudication = _Pass(session_factory, goblin, (CLUB,))
+    rig = spatial._make_rig(session_factory, adjudication=adjudication)
+    adjudication.sheet = rig.sheet
+    return rig, adjudication, goblin
+
+
+def _me(rig: spatial._Rig) -> SubjectReference:
+    return SubjectReference(kind="character", subject_id=rig.sheet.sheet_id)
+
+
+def _foe(goblin: TurnCreature) -> SubjectReference:
+    return SubjectReference(kind="creature", subject_id=goblin.subject_id)
+
+
+def _club_attack(goblin: TurnCreature) -> dict[str, Any]:
+    return {
+        "check_label": "Club attack",
+        "subsystem_tag": "attack",
+        "visibility": "shown",
+        "operation": "weapon_attack",
+        "weapon_attack": {
+            "weapon_item_id": str(CLUB.item_id),
+            "target": {"kind": "creature", "subject_id": str(goblin.subject_id)},
+            "range": "within_reach",
+            "cover": "none",
+            "attacker_light": "bright",
+            "target_light": "bright",
+            "hands": hands_for(CLUB).model_dump(mode="json"),
+        },
+    }
+
+
+def _turns(rig: spatial._Rig, goblin: TurnCreature, path: str) -> list[dict[str, Any]]:
+    me, foe = _me(rig), _foe(goblin)
+    if path == "begin_turn":
+        return [_edge("begin_turn", me)]
+    if path == "initiative":
+        return [_start_encounter(me, foe)]
+    if path == "attack":
+        return [_edge("begin_turn", me), _club_attack(goblin)]
+    slash = _json(_bite(goblin, rig.sheet, entry="Scimitar"))
+    return [_edge("begin_turn", foe), slash, _edge("end_turn", foe)]
+
+
+#: path, the holder, the contributor the refusal names.
+CASES = [
+    pytest.param(
+        "damage",
+        {"cls": "classes.warlock", "level": 10, "sub": "classes.warlock.fiend_patron"},
+        "fiendish_resilience",
+        id="damage-fiendish-resilience",
+    ),
+    # C23 types Retaliation (offered on delivered Turns: test_retaliation_turn);
+    # outside an encounter no Reaction can be taken, so the hit still fails
+    # closed before any die, naming it.
+    pytest.param(
+        "damage",
+        {
+            "cls": "classes.barbarian",
+            "level": 10,
+            "sub": "classes.barbarian.path_of_the_berserker",
+        },
+        "Retaliation",
+        id="damage-retaliation-outside-an-encounter",
+    ),
+    pytest.param(
+        "attack",
+        {"cls": "classes.rogue", "level": 1},
+        "sneak_attack",
+        id="attack-sneak-attack",
+    ),
+    pytest.param(
+        "initiative",
+        {"cls": "classes.rogue", "level": 17, "sub": "classes.rogue.thief"},
+        "thiefs_reflexes",
+        id="initiative-thiefs-reflexes",
+    ),
+    pytest.param(
+        "begin_turn",
+        {"cls": "classes.fighter", "level": 18, "sub": "classes.fighter.champion"},
+        "heroic_rally",
+        id="begin-turn-heroic-rally",
+    ),
+]
+
+
+@pytest.mark.parametrize(("path", "spec", "names"), CASES)
+def test_a_held_contributor_fails_the_turn_closed_before_any_die(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    spec: dict[str, Any],
+    names: str,
+) -> None:
+    if path == "begin_turn":
+        spec = {**spec, "hp": 3}  # Bloodied, above 0
+    rig, adjudication, goblin = _story(session_factory, monkeypatch, spec)
+    try:
+        before = _stored(rig).stored.revision
+        told: dict[RollVisibility, str] = {}
+        for visibility in (RollVisibility.SHOWN, RollVisibility.HIDDEN):
+            adjudication.rolls = [
+                p | {"visibility": visibility.value} for p in _turns(rig, goblin, path)
+            ]
+            adjudication.raised.clear()
+            result = rig.turn("I act.")
+            assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+            told[visibility] = str(result.pipeline_error_summary)
+            [exc] = adjudication.raised
+            assert names in str(exc.__cause__ or exc)
+            assert adjudication.dice is not None
+            assert adjudication.dice.roll.call_args_list == []
+            assert _stored(rig).stored.revision == before
+            assert spatial._audit_rows(rig) == []
+            assert _read(rig.session_factory, rig.story_id).document.encounter is None
+        assert names in told[RollVisibility.SHOWN]
+        kind = told[RollVisibility.SHOWN].split("]", 1)[0] + "]"
+        assert kind.startswith("adjudication pass failed: [")
+        assert told[RollVisibility.HIDDEN].startswith(kind)
+        assert names not in told[RollVisibility.HIDDEN]
+    finally:
+        rig.orch.close()
+
+
+def test_an_unrelated_holder_plays_the_same_turns(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Negative control: a Wizard 3 holding none of them takes the goblin's
+    Scimitar and rolls Initiative on the same delivered Turns."""
+    rig, adjudication, goblin = _story(
+        session_factory, monkeypatch, {"cls": "classes.wizard", "level": 3}
+    )
+    try:
+        for path in ("damage", "initiative"):
+            adjudication.rolls = _turns(rig, goblin, path)
+            result = rig.turn("I act.")
+            assert (
+                result.disposition is PipelineDisposition.DELIVERED
+            ), result.pipeline_error_summary
+            assert adjudication.dice is not None
+            assert adjudication.dice.roll.call_args_list != []
+        assert _read(rig.session_factory, rig.story_id).document.encounter is not None
+    finally:
+        rig.orch.close()
+
+
+def _refused_before_any_die(
+    rig: spatial._Rig, adjudication: _Pass, proposals: list[dict[str, Any]], names: str
+) -> None:
+    before = _stored(rig).stored.revision
+    adjudication.rolls, adjudication.raised = proposals, []
+    result = rig.turn("I hold my ground.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    [exc] = adjudication.raised
+    assert names in str(exc.__cause__ or exc)
+    assert adjudication.dice is not None
+    assert adjudication.dice.roll.call_args_list == []
+    assert _stored(rig).stored.revision == before
+    assert spatial._audit_rows(rig) == []
+
+
+def test_a_bites_poison_part_against_a_dwarf_plays(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dwarven Resilience runs on its C22 typed grant (#231 M1): the Venomous
+    Snake's Bite (1d4 + 2 Piercing plus 1d6 Poison) hits on a 15, not a
+    Critical Hit; on a 3 and a 6 the Dwarf takes 5 Piercing and 3 of the 6
+    Poison (8 of 11, audited with its Resistance), and the sheet records it."""
+    faces = {"d20": 15, "d4": 3, "d6": 6}
+
+    def roll(self: object, expression: str) -> DiceResult:
+        [face] = [v for die, v in faces.items() if die in expression]
+        return DiceResult(expression=expression, raw_rolls=(face,), chosen=face)
+
+    monkeypatch.setattr(SystemRandomDiceService, "roll", roll)
+    snake = _creature("animals.venomous_snake", hp=20)
+    spec = {"cls": "classes.wizard", "level": 3, "species": "dwarf"}
+    rig, adjudication, _ = _story(session_factory, monkeypatch, spec, snake)
+    try:
+        before = _stored(rig).stored.state.hit_points
+        assert before is not None
+        foe = _foe(snake)
+        bite = _json(_bite(snake, rig.sheet))
+        adjudication.rolls = [_edge("begin_turn", foe), bite, _edge("end_turn", foe)]
+        result = rig.turn("I hold my ground.")
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        [audited] = [
+            json.loads(r.modifiers_json)
+            for r in spatial._audit_rows(rig)
+            if json.loads(r.modifiers_json).get("damage")
+        ]
+        [hit] = audited["damage"]
+        assert (hit["rolled"], hit["taken"], hit["responses"]) == (
+            11,
+            8,
+            ["resistance"],
+        ), hit
+        after = _stored(rig).stored.state.hit_points
+        assert after is not None and after.current == max(0, before.current - 8)
+    finally:
+        rig.orch.close()
+
+
+def test_a_breath_on_an_unrecorded_dragonborn_refuses_before_any_die(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A save effect's damage is read before its save die: Acid Breath on a
+    Dragonborn whose ancestry is not recorded (it could resist Acid)."""
+    from tests.pipeline.rpg.test_creature_effects import _breath, _wyrmling
+
+    dragon = _wyrmling()
+    spec = {"cls": "classes.wizard", "level": 3, "species": "dragonborn"}
+    rig, adjudication, _ = _story(session_factory, monkeypatch, spec, dragon)
+    try:
+        foe = _foe(dragon)
+        breath = _json(_breath(dragon, rig.sheet))
+        _refused_before_any_die(
+            rig,
+            adjudication,
+            [_edge("begin_turn", foe), breath, _edge("end_turn", foe)],
+            "damage_resistance",
+        )
+    finally:
+        rig.orch.close()
+
+
+# Heroic Rally's second guard, at resolution (``adapter._resolve_edge``), is
+# not reachable through a delivered Turn: one actor turn begins per Turn and a
+# creature cannot attack outside its own, so nothing can leave the Champion
+# Bloodied between the preflight and its begin. The AC1 ``heroic_rally``
+# probes drive ``resolve_roll``, which reaches that guard with no preflight.
+
+
+def test_a_fighter_2_enters_an_encounter_on_a_delivered_turn(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The over-refusal removed: Tactical Mind (a failed check) cannot reach
+    an Initiative roll, so a Fighter 2 rolls it and the encounter starts."""
+    rig, adjudication, goblin = _story(
+        session_factory, monkeypatch, {"cls": "classes.fighter", "level": 2}
+    )
+    try:
+        adjudication.rolls = _turns(rig, goblin, "initiative")
+        result = rig.turn("I draw.")
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        assert _read(rig.session_factory, rig.story_id).document.encounter is not None
+    finally:
+        rig.orch.close()
+
+
+def test_a_fall_onto_a_slow_fall_monk_fails_the_turn_closed(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    rolled: list[str],  # noqa: F811 (the imported fixture)
+) -> None:
+    """The move's own die is drawn (the mapper rolls it with the move); the
+    fall then refuses before any effect: no sequence, map revision, sheet
+    change or audit row."""
+    monk = _character({"cls": "classes.monk", "level": 4})
+    for rig, sequences in _turned(session_factory, monkeypatch, _Prepares(), monk):
+        before, hp = rig.revisions(), _hp(_stored(rig))
+        result = rig.turn("I walk over to the mill door.")
+        assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+        assert "slow_fall" in (result.pipeline_error_summary or "")
+        assert sequences.current(rig.story_id) is None
+        assert rig.revisions() == before
+        assert _hp(_stored(rig)) == hp
+        assert spatial._audit_rows(rig) == []
+        assert rolled == ["1d6"]

@@ -46,7 +46,12 @@ from afterworlds.persistence.crud.session_state import (
 from afterworlds.persistence.orm.node import NodeORM
 from afterworlds.persistence.orm.rules_package import RulesPackageORM
 from afterworlds.persistence.orm.story import ArcORM, ChapterORM
-from afterworlds.pipeline.rpg import proficiency_legality, sheet_legality
+from afterworlds.pipeline.rpg import (
+    armor_class_legality,
+    proficiency_legality,
+    sheet_legality,
+    trait_legality,
+)
 from afterworlds.pipeline.rpg.advancement import strength_refusal
 from afterworlds.pipeline.rpg.setup_writer import (
     CharacterProposalResult,
@@ -62,7 +67,10 @@ from afterworlds.services.dnd5e_state.errors import (
     StateServiceError,
 )
 from afterworlds.services.dnd5e_state.validation import (
+    BaseArmorClassChoice,
+    base_armor_class_of,
     character_readiness,
+    heroic_inspiration_preference_offered,
     persistent_rage_preference_offered,
     primal_strength_options,
     validate_character,
@@ -73,7 +81,11 @@ SUPPORTED_SYSTEMS = frozenset({"d20"})
 _MAX_PROBLEMS = 40
 #: Standing preferences the Sojourner sets on Accept, as the character gains
 #: their features (#231): never taken from the GM's candidate.
-PLAYER_PREFERENCES = ("primal_strength_skills", "persistent_rage_hidden_initiative")
+PLAYER_PREFERENCES = (
+    "primal_strength_skills",
+    "persistent_rage_hidden_initiative",
+    "heroic_inspiration_hidden_reroll",
+)
 
 
 class SetupConflictError(Exception):
@@ -236,6 +248,10 @@ def _judge(
     # sources state, each with its source; nothing invented, nothing omitted,
     # every choice made (a binding that types none is not judged).
     failures += proficiency_legality.grant_failures(index, state)
+    # The recorded base AC: the ordinary one or a gained, typed alternative.
+    failures += armor_class_legality.failures(index, state)
+    # Recorded Speeds and damage responses: standing grants of held sources.
+    failures += trait_legality.failures(index, state)
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     notes = list(proficiency_legality.overlap_notes(index, state))
     return binding.model_dump(mode="json"), problems, notes
@@ -247,23 +263,47 @@ def preference_offers(
     proposal: dict[str, Any],
     *,
     now: str,
-) -> tuple[tuple[Skill, ...], bool]:
+) -> tuple[tuple[Skill, ...], bool, bool]:
     """The standing preferences *proposal*'s features are gained with (#231):
-    Primal Knowledge's skills that may use Strength in hidden checks, and
-    whether Persistent Rage's hidden-Initiative preference is offered. None
-    when the proposal or its binding cannot be read (its problems say why)."""
+    Primal Knowledge's skills that may use Strength in hidden checks, whether
+    Persistent Rage's hidden-Initiative preference is offered, and whether
+    Heroic Inspiration's hidden-roll preference is (Resourceful). None when
+    the proposal or its binding cannot be read (its problems say why)."""
     if package_uuid is None:
-        return (), False
+        return (), False, False
     try:
         binding = current_binding(session, package_uuid, now=now)
         state = Dnd5eCharacterState.model_validate(proposal)
     except (BindingRefusedError, ValidationError):
-        return (), False
+        return (), False, False
     index = authority_index(session, binding, now=now)
     return (
         primal_strength_options(index, state),
         persistent_rage_preference_offered(index, state),
+        heroic_inspiration_preference_offered(index, state),
     )
+
+
+def base_armor_class_offers(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    *,
+    now: str,
+) -> tuple[BaseArmorClassChoice, ...]:
+    """The base AC calculations the Sojourner chooses between on Accept
+    (Only One Base AC: the player's choice), when they give different
+    results (:func:`armor_class_legality.setup_choices`); empty otherwise, and
+    when the proposal or its binding cannot be read."""
+    if package_uuid is None:
+        return ()
+    try:
+        binding = current_binding(session, package_uuid, now=now)
+        state = Dnd5eCharacterState.model_validate(proposal)
+    except (BindingRefusedError, ValidationError):
+        return ()
+    index = authority_index(session, binding, now=now)
+    return armor_class_legality.setup_choices(index, state)
 
 
 # ---------------------------------------------------------------------------
@@ -544,11 +584,18 @@ def accept_character(
     now: str,
     primal_strength: tuple[str, ...] = (),
     persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None,
+    base_armor_class: BaseArmorClassChoice | None = None,
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None,
 ) -> None:
     """Record the displayed candidate as the story's character, with the
     Sojourner's standing preferences for the features it gains (#231):
     *primal_strength* (skill values of the offered Primal Knowledge skills)
-    and *persistent_rage_hidden_initiative* (absent: saved for later). A
+    *persistent_rage_hidden_initiative* (absent: saved for later) and
+    *heroic_inspiration_hidden_reroll* (absent: saved; kept across Long
+    Rests), and,
+    where the candidate's base AC calculations differ, the Sojourner's own
+    *base_armor_class* (CRD Issue 15d AC2: required then, and it replaces any
+    the GM's candidate recorded; refused where nothing is offered). A
     repeat after acceptance changes nothing; the preferences are set once,
     here."""
     from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
@@ -601,7 +648,7 @@ def accept_character(
     if problems:
         raise SetupInvalidError("the character is not ready to accept", problems)
     assert setup.selected_package_uuid is not None  # noqa: S101 -- no problems
-    options, persistent = preference_offers(
+    options, persistent, heroic = preference_offers(
         session, setup.selected_package_uuid, candidate.proposal, now=now
     )
     if refused := strength_refusal(options, primal_strength):
@@ -611,12 +658,36 @@ def accept_character(
             "This character has not gained Persistent Rage, so it has no "
             "hidden-Initiative preference to set."
         )
+    if heroic_inspiration_hidden_reroll is not None and not heroic:
+        raise SetupInvalidError(
+            "This character has not gained Resourceful with a Heroic "
+            "Inspiration reroll, so it has no hidden-roll preference to set."
+        )
+    bases = base_armor_class_offers(
+        session, setup.selected_package_uuid, candidate.proposal, now=now
+    )
+    if bases and base_armor_class is None:
+        raise SetupInvalidError(
+            "Choose this character's base Armor Class: its calculations give "
+            "different results, and the choice is yours."
+        )
+    if base_armor_class is not None and base_armor_class not in bases:
+        raise SetupInvalidError(
+            f"{base_armor_class!r} is not a base Armor Class choice offered for "
+            "this character."
+        )
     accepted = Dnd5eCharacterState.model_validate(candidate.proposal).model_copy(
         update={
             "primal_strength_skills": (
                 tuple(s for s in options if s.value in primal_strength) or None
             ),
             "persistent_rage_hidden_initiative": persistent_rage_hidden_initiative,
+            "heroic_inspiration_hidden_reroll": heroic_inspiration_hidden_reroll,
+            **(
+                {"base_armor_class": base_armor_class_of(base_armor_class)}
+                if base_armor_class is not None
+                else {}
+            ),
         }
     )
     try:
@@ -712,6 +783,7 @@ __all__ = [
     "anchor_node_id",
     "apply_envelope",
     "available_packages",
+    "base_armor_class_offers",
     "complete_setup",
     "configuration_changed",
     "configuration_snapshot",

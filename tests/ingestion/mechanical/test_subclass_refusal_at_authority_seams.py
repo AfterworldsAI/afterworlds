@@ -1188,12 +1188,17 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "CreatureSkillsFact.skills",
     "CreatureTypeFact.type_choice",
     "DamageNotationOptionFact.options",
+    "DamageResponseGrantFact.except_types",
+    "DamageResponseGrantFact.selected_after",
+    "DamageResponseGrantFact.while_in",
     "DamageTerm.addends",
+    "DamageTriggeredAttackFact.made_with",
     "DamageTypeSelection.vocabulary",
     "DeathSavingThrowFact.reset_on",
     "EffectEndsEarlyFact.when",
     "EffectEndsEarlyReplacementFact.when",
     "EffectExtensionFact.by_one_of",
+    "EffectOptionChoiceFact.options",
     "EffectProhibitionFact.cannot",
     "ExpertiseChoiceFact.from_skills",
     "FeatureUsesFact.regain",
@@ -1226,6 +1231,8 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "SizedDamage.medium_or_smaller",
     "SkillProficiencyChoiceFact.from_skills",
     "SkillProficiencyGrantFact.skills",
+    "SpeedIncreaseFact.feet_by_level",
+    "SpeedIncreaseFact.not_wearing",
     "SpellAttackModifierFormulaFact.sum",
     "SpellSaveDcFormulaFact.plus",
     "SummonedCreatureTypeFact.forms",
@@ -1307,8 +1314,16 @@ _ACCEPTED_SOURCES = (
     ("classes.barbarian.persistent_rage", "persistent_rage"),
     # Schema 33's (C21): the Troll's Regeneration fills ``suppressed_by``.
     ("monsters.troll.troll", "traits"),
+    # Schema 34's (C22): Boon of the Night Spirit fills ``except_types`` and
+    # ``while_in``; Fiendish Resilience fills ``selected_after``.
+    ("feats.boon_of_the_night_spirit", "shadowy_form"),
+    ("classes.warlock.fiend_patron.fiendish_resilience", "fiendish_resilience"),
+    # Schema 35's (C23): Retaliation fills ``made_with``; the Unarmed
+    # Strike's effect choice fills ``options``.
+    ("classes.barbarian.path_of_the_berserker.retaliation", "retaliation"),
+    ("glossary.unarmed_strike", "effect_choice"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c21.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c23.json"
 
 
 @cache
