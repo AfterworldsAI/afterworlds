@@ -16,6 +16,9 @@ dependencies = [
     # system/refcount registries, verified on 1.5.9 only. Changing this pin
     # requires a deliberate compatibility review of that code.
     "chromadb==1.5.9",
+    # chromadb 1.5.9 declares tokenizers>=0.13.2 with no ceiling, but its ONNX
+    # embedding calls Tokenizer.enable_truncation, which tokenizers 1.0.0 lacks.
+    "tokenizers<1.0",
     "anthropic>=0.40",
     "keyring>=24.0",
     "openai>=1.0",
