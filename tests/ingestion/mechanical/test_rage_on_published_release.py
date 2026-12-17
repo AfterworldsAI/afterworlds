@@ -530,6 +530,9 @@ def test_a_house_rule_on_rage_is_refused_before_any_use_on_the_delivered_turn(
     binding = _state(client, sheet).binding
     with client.app.state.session_factory() as s:
         index = authority_index(s, binding, now=NOW)
+    # The production reader (replay) carries class spell lists (CRD Issue 15d).
+    assert "spells.guidance" in index.spell_lists["classes.cleric"]
+    assert "spells.fire_bolt" not in index.spell_lists["classes.cleric"]
     component = index.component(RAGE, "rage")
     assert component is not None
     restricted = any(f.fact_key == _restriction_key() for f in component.facts)

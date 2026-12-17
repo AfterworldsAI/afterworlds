@@ -23,6 +23,7 @@ from chromadb.api.rust import RustBindingsAPI
 from chromadb.api.shared_system_client import SharedSystemClient
 from chromadb.config import Settings
 from fastapi.responses import ORJSONResponse
+from packaging.version import Version
 
 from afterworlds.pipeline.retrieval.client import (
     build_chroma_client,
@@ -37,16 +38,20 @@ from tests.conftest import take_orjson_calls
 # None is on a supported runtime path: chromadb's HTTP client and server
 # (Afterworlds builds only embedded clients, pipeline/retrieval/client.py),
 # FastAPI's opt-in ORJSONResponse (never used in src/), and mypy's cache
-# (dev tooling only, never imported at runtime). A new or changed consumer
-# fails here and needs review before the ignore can stand.
+# before 2.5 (dev tooling only, never imported at runtime; 2.5 imports
+# meteorjson instead). A new or changed consumer fails here and needs review
+# before the ignore can stand.
 REVIEWED_CONSUMERS = {
     "chromadb/api/async_fastapi.py",
     "chromadb/api/base_http_client.py",
     "chromadb/api/fastapi.py",
     "chromadb/server/fastapi/__init__.py",
     "fastapi/responses.py",
-    "mypy/util.py",
-}
+} | (
+    {"mypy/util.py"}
+    if Version(importlib.metadata.version("mypy")) < Version("2.5")
+    else set()
+)
 # The guard replaces module attributes, so only attribute access is visible to it.
 _IMPORTS_ORJSON = re.compile(
     rb"^\s*(?:import\s+orjson\b|from\s+orjson\b)|import_module\(\s*[\"']orjson",

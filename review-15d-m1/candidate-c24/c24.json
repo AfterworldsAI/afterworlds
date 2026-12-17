@@ -1,0 +1,668 @@
+{
+ "anchored_successor_sha256": "feef6b382e2ba7dfcc47a30b917347517a8907361ab9e7b11fff0ff22e81224c",
+ "baseline": {
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c23.json",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-35",
+  "successor": "C23"
+ },
+ "batches": {
+  "character-origins-feats": [
+   "character_origins.orc/relentless_endurance"
+  ],
+  "classes": [
+   "classes.cleric.divine_order/thaumaturge",
+   "classes.druid.primal_order/magician",
+   "classes.fighter.champion.heroic_warrior/heroic_warrior",
+   "classes.fighter.champion.remarkable_athlete/remarkable_athlete",
+   "classes.fighter.champion.survivor/heroic_rally",
+   "classes.monk.slow_fall/slow_fall",
+   "classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing"
+  ],
+  "magic-items": [
+   "magic_items.ring_of_feather_falling/ring_of_feather_falling"
+  ]
+ },
+ "candidate_id": "15d-C24-m1-champion-orders-falls-kills-endurance",
+ "component_applicability": [],
+ "determinations": {},
+ "dry_run_base": false,
+ "facts": [
+  {
+   "component_key": "remarkable_athlete",
+   "fact": {
+    "family": "advantage",
+    "roll": {
+     "ability": null,
+     "actor": "subject",
+     "context": "initiative"
+    },
+    "state": "advantage"
+   },
+   "record_key": "classes.fighter.champion.remarkable_athlete",
+   "source": {
+    "clause": "you have Advantage on Initiative rolls and Strength (Athletics) checks",
+    "file": "classes.md",
+    "line": 4797,
+    "quote": "Thanks to your athleticism, you have Advantage on Initiative rolls and Strength (Athletics) checks."
+   }
+  },
+  {
+   "component_key": "remarkable_athlete",
+   "fact": {
+    "family": "advantage",
+    "roll": {
+     "ability": "strength",
+     "actor": "subject",
+     "context": "ability_check",
+     "skill": "athletics"
+    },
+    "state": "advantage"
+   },
+   "record_key": "classes.fighter.champion.remarkable_athlete",
+   "source": {
+    "clause": "you have Advantage on Initiative rolls and Strength (Athletics) checks",
+    "file": "classes.md",
+    "line": 4797,
+    "quote": "Thanks to your athleticism, you have Advantage on Initiative rolls and Strength (Athletics) checks."
+   }
+  },
+  {
+   "component_key": "heroic_warrior",
+   "fact": {
+    "during_combat": true,
+    "family": "heroic_inspiration_turn_gain"
+   },
+   "record_key": "classes.fighter.champion.heroic_warrior",
+   "source": {
+    "clause": "During combat, you can give yourself Heroic Inspiration whenever you start your turn without it.",
+    "file": "classes.md",
+    "line": 4807,
+    "quote": "The thrill of battle drives you toward victory. During combat, you can give yourself Heroic Inspiration whenever you start your turn without it."
+   }
+  },
+  {
+   "component_key": "heroic_rally",
+   "fact": {
+    "adds_modifier": "constitution",
+    "base": 5,
+    "family": "turn_start_hit_point_regain",
+    "minimum_hit_points": 1,
+    "while_bloodied": true
+   },
+   "record_key": "classes.fighter.champion.survivor",
+   "source": {
+    "clause": "At the start of each of your turns, you regain Hit Points equal to 5 plus your Constitution modifier if you are Bloodied and have at least 1 Hit Point.",
+    "file": "classes.md",
+    "line": 4819,
+    "quote": "_Heroic Rally._ At the start of each of your turns, you regain Hit Points equal to 5 plus your Constitution modifier if you are Bloodied and have at least 1 Hit Point."
+   }
+  },
+  {
+   "component_key": "thaumaturge",
+   "fact": {
+    "ability": "intelligence",
+    "family": "ability_check_bonus",
+    "minimum": 1,
+    "modifier": "wisdom",
+    "skills": [
+     "arcana",
+     "religion"
+    ]
+   },
+   "more_sources": [
+    {
+     "clause": "The bonus equals your Wisdom modifier (minimum of +1).",
+     "file": "classes.md",
+     "line": 2176,
+     "quote": "_Thaumaturge._ You know one extra cantrip from the Cleric spell list. In addition, your mystical connection to the divine gives you a bonus to your Intelligence (Arcana or Religion) checks. The bonus equals your Wisdom modifier (minimum of +1)."
+    }
+   ],
+   "record_key": "classes.cleric.divine_order",
+   "source": {
+    "clause": "In addition, your mystical connection to the divine gives you a bonus to your Intelligence (Arcana or Religion) checks.",
+    "file": "classes.md",
+    "line": 2176,
+    "quote": "_Thaumaturge._ You know one extra cantrip from the Cleric spell list. In addition, your mystical connection to the divine gives you a bonus to your Intelligence (Arcana or Religion) checks. The bonus equals your Wisdom modifier (minimum of +1)."
+   }
+  },
+  {
+   "component_key": "magician",
+   "fact": {
+    "ability": "intelligence",
+    "family": "ability_check_bonus",
+    "minimum": 1,
+    "modifier": "wisdom",
+    "skills": [
+     "arcana",
+     "nature"
+    ]
+   },
+   "more_sources": [
+    {
+     "clause": "The bonus equals your Wisdom modifier (minimum bonus of +1).",
+     "file": "classes.md",
+     "line": 3450,
+     "quote": "_Magician._ You know one extra cantrip from the Druid spell list. In addition, your mystical connection to nature gives you a bonus to your Intelligence (Arcana or Nature) checks. The bonus equals your Wisdom modifier (minimum bonus of +1)."
+    }
+   ],
+   "record_key": "classes.druid.primal_order",
+   "source": {
+    "clause": "In addition, your mystical connection to nature gives you a bonus to your Intelligence (Arcana or Nature) checks.",
+    "file": "classes.md",
+    "line": 3450,
+    "quote": "_Magician._ You know one extra cantrip from the Druid spell list. In addition, your mystical connection to nature gives you a bonus to your Intelligence (Arcana or Nature) checks. The bonus equals your Wisdom modifier (minimum bonus of +1)."
+   }
+  },
+  {
+   "component_key": "slow_fall",
+   "fact": {
+    "cost": "reaction",
+    "family": "action_economy"
+   },
+   "record_key": "classes.monk.slow_fall",
+   "source": {
+    "clause": "You can take a Reaction when you fall",
+    "file": "classes.md",
+    "line": 5117,
+    "quote": "You can take a Reaction when you fall to reduce any damage you take from the fall by an amount equal to five times your Monk level."
+   }
+  },
+  {
+   "component_key": "slow_fall",
+   "fact": {
+    "family": "fall_damage_reduction",
+    "reduced_by": {
+     "class_record_key": "classes.monk",
+     "times": 5
+    }
+   },
+   "record_key": "classes.monk.slow_fall",
+   "source": {
+    "clause": "to reduce any damage you take from the fall by an amount equal to five times your Monk level",
+    "file": "classes.md",
+    "line": 5117,
+    "quote": "You can take a Reaction when you fall to reduce any damage you take from the fall by an amount equal to five times your Monk level."
+   }
+  },
+  {
+   "component_key": "dark_ones_blessing",
+   "fact": {
+    "also_others_within_ft": 10,
+    "family": "kill_temporary_hit_points",
+    "minimum": 1,
+    "modifier": "charisma",
+    "plus_level": {
+     "class_record_key": "classes.warlock",
+     "times": 1
+    }
+   },
+   "more_sources": [
+    {
+     "clause": "You also gain this benefit if someone else reduces an enemy within 10 feet of you to 0 Hit Points.",
+     "file": "classes.md",
+     "line": 9682,
+     "quote": "When you reduce an enemy to 0 Hit Points, you gain Temporary Hit Points equal to your Charisma modifier plus your Warlock level (minimum of 1 Temporary Hit Point). You also gain this benefit if someone else reduces an enemy within 10 feet of you to 0 Hit Points."
+    }
+   ],
+   "record_key": "classes.warlock.fiend_patron.dark_ones_blessing",
+   "source": {
+    "clause": "When you reduce an enemy to 0 Hit Points, you gain Temporary Hit Points equal to your Charisma modifier plus your Warlock level (minimum of 1 Temporary Hit Point).",
+    "file": "classes.md",
+    "line": 9682,
+    "quote": "When you reduce an enemy to 0 Hit Points, you gain Temporary Hit Points equal to your Charisma modifier plus your Warlock level (minimum of 1 Temporary Hit Point). You also gain this benefit if someone else reduces an enemy within 10 feet of you to 0 Hit Points."
+   }
+  },
+  {
+   "component_key": "relentless_endurance",
+   "fact": {
+    "family": "zero_hit_point_alternative",
+    "hit_points": 1
+   },
+   "record_key": "character_origins.orc",
+   "source": {
+    "clause": "When you are reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit Point instead.",
+    "file": "character-origins.md",
+    "line": 323,
+    "quote": "_Relentless Endurance._ When you are reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit Point instead. Once you use this trait, you can't do so again until you finish a Long Rest."
+   }
+  },
+  {
+   "component_key": "relentless_endurance",
+   "fact": {
+    "family": "uses_until_rest",
+    "regained_on_finishing": [
+     "long_rest"
+    ],
+    "uses": 1
+   },
+   "record_key": "character_origins.orc",
+   "source": {
+    "clause": "Once you use this trait, you can't do so again until you finish a Long Rest.",
+    "file": "character-origins.md",
+    "line": 323,
+    "quote": "_Relentless Endurance._ When you are reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit Point instead. Once you use this trait, you can't do so again until you finish a Long Rest."
+   }
+  },
+  {
+   "component_key": "ring_of_feather_falling",
+   "fact": {
+    "family": "slowed_descent",
+    "feet_per_round": 60
+   },
+   "record_key": "magic_items.ring_of_feather_falling",
+   "source": {
+    "clause": "you descend 60 feet per round and take no damage from falling",
+    "file": "magic-items.md",
+    "line": 3568,
+    "quote": "When you fall while wearing this ring, you descend 60 feet per round and take no damage from falling."
+   }
+  }
+ ],
+ "facts_added_to_mixed": [
+  {
+   "component_key": "remarkable_athlete",
+   "record_key": "classes.fighter.champion.remarkable_athlete"
+  },
+  {
+   "component_key": "heroic_warrior",
+   "record_key": "classes.fighter.champion.heroic_warrior"
+  },
+  {
+   "component_key": "dark_ones_blessing",
+   "record_key": "classes.warlock.fiend_patron.dark_ones_blessing"
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "heroic_rally",
+   "from": "prose_bound",
+   "record_key": "classes.fighter.champion.survivor",
+   "to": "mixed"
+  },
+  {
+   "component_key": "thaumaturge",
+   "from": "prose_bound",
+   "record_key": "classes.cleric.divine_order",
+   "to": "mixed"
+  },
+  {
+   "component_key": "magician",
+   "from": "prose_bound",
+   "record_key": "classes.druid.primal_order",
+   "to": "mixed"
+  },
+  {
+   "component_key": "slow_fall",
+   "from": "prose_bound",
+   "record_key": "classes.monk.slow_fall",
+   "to": "mixed"
+  },
+  {
+   "component_key": "relentless_endurance",
+   "from": "prose_bound",
+   "record_key": "character_origins.orc",
+   "to": "mixed"
+  },
+  {
+   "component_key": "ring_of_feather_falling",
+   "from": "prose_bound",
+   "record_key": "magic_items.ring_of_feather_falling",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "why": "Flavor; no mechanical consequence"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1027,
+    1277
+   ],
+   "why": "The two glossary headings, 'Long Rest' and 'Short Rest'. Each record is already keyed by them"
+  },
+  {
+   "clause": "such as reading, talking, eating, or standing watch",
+   "file": "rules-glossary.md",
+   "lines": [
+    1029
+   ],
+   "why": "The examples of light activity. The typed bound is the level (light_activity); the examples illustrate it and add no field. :1279 names the same four, which is how its 'nothing more strenuous than' reads as light_activity (readings_to_check.activity_is_not_interruption)"
+  },
+  {
+   "clause": "_See also_ \"Short Rest.\"",
+   "file": "rules-glossary.md",
+   "lines": [
+    1050
+   ],
+   "why": "A cross-reference; the benefits it points at are typed as benefits_of: short_rest"
+  },
+  {
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "file": "character-origins.md",
+   "lines": [
+    233
+   ],
+   "why": "Left on character_origins.elf/trance beside the typed alternative. The first sentence says the Elf needs no sleep; the trance's own Long Rest is typed as rest_alternative, so the glossary's 6-hour sleep bound is not what an Elf finishing a Long Rest in trance must meet. Immunity to magical sleep is a condition rule of another kind, not a rest fact, and is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    258
+   ],
+   "why": "The heading 'Level 1: Unarmored Defense'. The record classes.barbarian.unarmored_defense is already keyed by it, and its level is the class progression's (classes.md :74, 'Rage, Unarmored Defense, Weapon Mastery' at level 1), unchanged"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    298
+   ],
+   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.feral_instinct, level 7}"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    313,
+    327
+   ],
+   "why": "The two feature headings, 'Level 11: Relentless Rage' and 'Level 15: Persistent Rage'. Feature gain at Barbarian 11 and 15 is already typed by the class's progression rows (Barbarian Features table, :154 and :186)"
+  },
+  {
+   "clause": "Your Rage can keep you fighting despite grievous wounds.",
+   "file": "classes.md",
+   "lines": [
+    315
+   ],
+   "why": "Introductory sentence; states no rule"
+  },
+  {
+   "clause": "When you receive healing, add the restored Hit Points to your current Hit Points.",
+   "file": "playing-the-game.md",
+   "lines": [
+    1205
+   ],
+   "why": "The rest of the Healing paragraph beside the typed cap: adding restored Hit Points to current Hit Points, 'so any Hit Points regained in excess of the maximum are lost', and the worked example (8 Hit Points of healing at 14 of 20 restores 6). C20 types only the cap 'Your Hit Points can't exceed your Hit Point maximum'; healing arithmetic is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    268
+   ],
+   "why": "The feature heading 'Level 2: Danger Sense'. Feature gain at Barbarian 2 is already typed by the class's progression row (Barbarian Features table, :82), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.danger_sense, level 2}"
+  },
+  {
+   "clause": "You gain an uncanny sense of when things aren't as they should be, giving you an edge when you dodge perils.",
+   "file": "classes.md",
+   "lines": [
+    270
+   ],
+   "why": "Introductory sentence; states no rule. The second sentence of :270 is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    190,
+    192,
+    194,
+    210,
+    216,
+    222
+   ],
+   "why": "Elven Lineage's other clauses stay prose on character_origins.elf/elven_lineage: the lineage choice itself (the sheet records it as the elven_lineage vocabulary), the level 3 and 5 spells, the spellcasting-ability choice, the Drow Darkvision range, the High Elf cantrip swap and the Wood Elf's Druidcraft. Only the Wood Elf's 'Your Speed increases to 35 feet.' (:222) is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    335,
+    337,
+    339,
+    355,
+    361,
+    367
+   ],
+   "why": "Fiendish Legacy's other clauses stay prose on character_origins.tiefling/fiendish_legacy: the legacy choice, the cantrips and the level 3 and 5 spells. Only each row's 'You have Resistance to X damage.' is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8611
+   ],
+   "why": "Elemental Affinity's rider, adding the Charisma modifier to one damage roll of a spell of the chosen type, stays prose; only the Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4469
+   ],
+   "why": "Nature's Ward's 'You are immune to the Poisoned condition' stays prose (see not_in_this_candidate); only the land-keyed Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8572
+   ],
+   "why": "Draconic Resilience's 'Parts of you are also covered by dragon-like scales.' is descriptive; the unarmored Armor Class sentence is typed and the Hit Point sentence (:8570) was already typed"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    419
+   ],
+   "why": "The sidebar line's first sentence, 'Sometimes the GM or a rule gives you Heroic Inspiration.', stays prose on play.d20_tests/heroic_inspiration: a GM award is latitude, and the rule-given gains are typed where they are printed (Human Resourceful, C19). Only the second sentence, the reroll, is typed"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    415
+   ],
+   "why": "The Heroic Inspiration example under Interactions with Rerolls stays supporting prose on play.d20_tests/rerolls. It illustrates :413 with Heroic Inspiration and states no rule of its own"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1493
+   ],
+   "why": "The Unarmed Strike definition's first sentence ('Instead of using a weapon to make a melee attack, you can use a punch, kick, headbutt, or similar forceful blow.') stays prose on glossary.unarmed_strike/definition: it names the blows and states no rule beyond the second sentence, which is typed (attack_reach)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    9038,
+    9040,
+    9042
+   ],
+   "why": "Gift of the Depths' prerequisite (Level 5+ Warlock), 'You can breathe underwater' and the free Water Breathing cast once per Long Rest stay prose on its one component; only the Swim Speed is typed (speed_grant). Not asked for, and no accepted family states breathing or a free spell cast"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4797
+   ],
+   "why": "'Thanks to your athleticism,' is flavour; the rest of the line is typed as two advantage facts on classes.fighter.champion.remarkable_athlete/remarkable_athlete"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4799
+   ],
+   "why": "Remarkable Athlete's move after a Critical Hit ('you can move up to half your Speed without provoking Opportunity Attacks') stays prose. No runtime reads it in C24: every Champion attack is already refused by name for Improved Critical (Champion 3), which masks it. Typing it needs a post-critical movement offer, not M1"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4807
+   ],
+   "why": "Heroic Warrior's first sentence, 'The thrill of battle drives you toward victory.', is flavour; the second is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    2176,
+    3450
+   ],
+   "why": "Thaumaturge's and Magician's first sentence ('You know one extra cantrip from the ... spell list.') stays prose: cantrip knowledge is spellcasting (#231 M3). Only the check bonus is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    323
+   ],
+   "why": "'not killed outright' is not restated: it defers to the Instant Death rules, which keep their own accepted facts (as Relentless Rage's zero_hit_point_save_option does)"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [
+    3568
+   ],
+   "why": "'When you fall while wearing this ring,' is not restated: falling is the trigger the family names, and wearing (with the item's 'Requires Attunement') is the runtime's, which reads worn and attuned items already"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C23 fact",
+   "why": "carried from recorded C23 unchanged. C24 adds facts to 9 components of the classes, character-origins-feats and magic-items batches, changing only their facts and, for the 6 prose_bound ones, their handling"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    7050,
+    7052
+   ],
+   "what": "Rogue Stroke of Luck",
+   "why": "A post-outcome result replacement with a rest-recovered use, across check, save, attack and death-save resolution. The runtime keeps its exact refusal (Initiative rolls); not typed until a runtime needs it"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    7094
+   ],
+   "what": "Thief's Reflexes",
+   "why": "Two turns of one subject in the first round; the encounter order keys turns by subject. The exact refusal stays; not typed until a runtime needs it"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    261,
+    271,
+    273
+   ],
+   "what": "Goliath Giant Ancestry uses, Stone's Endurance and Storm's Thunder",
+   "why": "Reactions on the holder's own damage with Proficiency Bonus uses; the exact refusals stay"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    6966,
+    6968
+   ],
+   "what": "Rogue Sneak Attack",
+   "why": "Execution is #231 M2; the runtime narrows its refusal to Finesse or Ranged weapon attacks without new authority"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/character-origins.md": "76c92948e8e86011f3bab326d81faac5eaff9515016039cb33c3bf89e34163af",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "docs/sources/community/dnd-5e-srd-markdown/magic-items.md": "3b5ca6f44a15f9cfda7be876c94de7c63cfcbe633c3680db8c076843d6c5283e",
+  "review-15d-m1/candidate-c23/c23.json": "885336f1190d057c8ff5dc5a5b00ff3d3e3ea59f29481794e5570a9aa71e0fd3",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c23.json": "feef6b382e2ba7dfcc47a30b917347517a8907361ab9e7b11fff0ff22e81224c"
+ },
+ "readings_to_check": {
+  "dark_ones_blessing_enemy": "'an enemy' and keeping or replacing Temporary Hit Points already held are not typed: the first is the scene's, the second the general Temporary Hit Points rule",
+  "heroic_rally_one_hit_point": "'at least 1 Hit Point' is minimum_hit_points 1; 'Bloodied' is while_bloodied (the glossary's own Bloodied definition governs)",
+  "heroic_warrior_when_lacking_is_the_family": "'whenever you start your turn without it' is the trigger's own condition and the family's meaning; during_combat is stated because the source states it. Giving it to another character is the limit's (heroic_inspiration_limit), which this trigger never reaches",
+  "kill_temporary_hit_points_name": "The family name abbreviates its trigger, reducing an enemy to 0 Hit Points; it does not require death",
+  "order_bonus_minimum": "'(minimum of +1)' and '(minimum bonus of +1)' both give minimum 1; the skills are the parenthesised pair, both Intelligence skills",
+  "relentless_endurance_once": "'Once you use this trait, you can't do so again until you finish a Long Rest' is uses_until_rest {uses 1, long_rest}",
+  "remarkable_athlete_reuses_feral_instinct": "'you have Advantage on Initiative rolls' is typed exactly as Feral Instinct's accepted C20 fact (derive asserts equality). 'and Strength (Athletics) checks' is a second advantage fact on the same RollSpec vocabulary, with ability strength and skill athletics",
+  "slow_fall_reduction_order": "fall_damage_reduction states the amount (five times the Monk level) only; when it applies against Resistance is the general damage-order rule, read at runtime",
+  "slowed_descent_no_damage": "'you descend 60 feet per round and take no damage from falling' is one fact, slowed_descent {feet_per_round 60}: no fall damage is the family's meaning, not a separate reduction (why not fall_damage_reduction, which subtracts an amount). 'While wearing this ring' and its attunement stay the runtime's, which reads worn and attuned items already"
+ },
+ "recovered_authority": [
+  {
+   "batch": "magic-items",
+   "bound_by": "review-15d-m1/native-c16/reports/c16-preview.json and recording-c16/codex-approval.json name the same SHA and identity; recorded C23's schema anchor for magic-items names the same identity",
+   "identity": "9ac01e7d58034bc9a5a36e6a27074e0c728ddf9ac98439a7f3bed8b089f19dde",
+   "rendered_sha256": "3ceccf5cbda9a145b38bd4faf97c35bfa40ee0dba77958949eac1c7e9531a4a0",
+   "what": "the accepted C16 render, magic-items-C16-PROPOSAL.json (schema 28)",
+   "where": "outside this tree: the C16 packet's write-once preview, D:/AI/Claude/15d-creature-xp-preview/afterworlds/review-15d-m1/native-c16/preview/"
+  }
+ ],
+ "recovered_authority_how": "classes and character-origins-feats are re-typed from the C23 packet's accepted proposals. magic-items was last changed by C16: its render is pinned by SHA and identity, both equal to the recorded anchor, and the builder refuses any other file",
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: follow the SRD; prefer the player-favorable reading where there is no real tradeoff. Ingestion types only what the SRD states"
+ },
+ "schema_delta": {
+  "new_families": [
+   "ability_check_bonus",
+   "fall_damage_reduction",
+   "heroic_inspiration_turn_gain",
+   "kill_temporary_hit_points",
+   "slowed_descent",
+   "turn_start_hit_point_regain",
+   "uses_until_rest",
+   "zero_hit_point_alternative"
+  ],
+  "new_value_objects": [],
+  "new_vocabulary": {},
+  "new_vocabulary_members": {},
+  "reused_families": [
+   "action_economy",
+   "advantage"
+  ],
+  "reused_value_objects": [
+   "ClassLevelMultiple",
+   "RollSpec"
+  ],
+  "reused_vocabulary": [
+   "AbilityScore",
+   "ActionCost",
+   "AdvantageState",
+   "RestKind",
+   "RollActor",
+   "RollContext",
+   "Skill"
+  ],
+  "to": "5d-representation-schema-36"
+ },
+ "status": "RAW CANDIDATE: not accepted, recorded or published",
+ "supersedes_deferrals": [
+  {
+   "deferred_by": "C19 and C23 not_in_this_candidate (Heroic Warrior: a start-of-turn gain is a different trigger from heroic_inspiration_gain's rest)",
+   "file": "classes.md",
+   "lines": [
+    4807
+   ],
+   "why": "M1 needs it: a Champion 10's turn starts without the Heroic Inspiration it may give itself (AC1 heroic_warrior, silent). C24 types it with its own family, heroic_inspiration_turn_gain, leaving heroic_inspiration_gain unchanged"
+  },
+  {
+   "deferred_by": "C20 not_in_this_candidate (Orc Relentless Endurance: zero_hit_point_save_option is a save tied to an active effect and is not claimed to fit)",
+   "file": "character-origins.md",
+   "lines": [
+    323
+   ],
+   "why": "M1 needs it: lethal damage to an Orc is refused (relentless_endurance). C24 types it with its own families, zero_hit_point_alternative and uses_until_rest, leaving zero_hit_point_save_option unchanged"
+  }
+ ]
+}

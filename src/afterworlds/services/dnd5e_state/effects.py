@@ -36,6 +36,7 @@ from afterworlds.models.dnd5e_state import (
     CreatureState,
     DeathState,
     Dnd5eCharacterState,
+    GrantSource,
     RestAnchors,
     UsageCounter,
 )
@@ -68,14 +69,22 @@ def _hp(state: _State, effect: SheetEffect, value: object) -> _State:
 
 def _temporary_hp(state: _State, effect: SheetEffect, value: object) -> _State:
     """Temporary hit points: ``set`` only (damage absorbs them; code derives
-    the remaining amount)."""
+    the remaining amount). A bare integer keeps the recorded source; a gain
+    is ``{"amount", "source"}`` and records what granted them (CRD Issue 15d,
+    Dark One's Blessing): they replace any held, never stack."""
     hp = state.hit_points
     if hp is None or effect.operation != "set":
         raise ValueError("temporary_hp: needs recorded hit points and a set")
+    source = hp.temporary_source
+    if isinstance(value, dict):
+        if set(value) != {"amount", "source"}:
+            raise ValueError("temporary_hp: a gain is exactly an amount and a source")
+        source = GrantSource.model_validate(value["source"])
+        value = value["amount"]
     amount = _int(value, effect.target)
     if amount < 0:
         raise ValueError("temporary_hp cannot be negative")
-    source = hp.temporary_source if amount else None
+    source = source if amount else None
     return state.model_copy(
         update={
             "hit_points": hp.model_copy(

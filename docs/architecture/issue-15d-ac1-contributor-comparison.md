@@ -840,3 +840,108 @@ engineering readings, see "C23 current status" in
   and C22 guards above, and the proposed M4 silent rows. Heroic Warrior's
   case stays `silent`: begin_turn gives no Heroic Inspiration, though a held
   one now rerolls.
+
+## C24 batch (16 December 2026)
+
+This supersedes the sections above where they differ. The comparison runs
+on the selected C24 (schema 36, projection
+`6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57`), after the C24 runtime changes
+(Champion and Order checks, falls, the WS-D guards, Orc Relentless
+Endurance, Dark One's Blessing, start-turn aura roster discovery and the
+hidden-roll preferences). It closes no row and activates nothing.
+
+**Catalogue.** 93 rows, 309 dispositioned hits, 274 probe cases: 41
+executed, 95 refused naming the contributor, 9 refused by another named
+refusal, 129 silent.
+
+**Scan addition.** `character_rolls` gained `\(\w[\w' ]*\) checks?\b`
+(skill-named checks). Thaumaturge (classes.md:2176) and Magician
+(classes.md:3450) matched no earlier pattern, so the comparison could not
+see them; they are now rows. The four other new hits are Jack of All
+Trades' example (its row), Druidic's DC (new reason
+`check_dc_definition`), Fast Hands (`other_family`: action economy) and Use Magic
+Device scrolls (`spellcasting`).
+
+**Probe additions.** `weapon_attack` takes `weapon` and `ability` (a
+Finesse dagger); `begin_turn` takes `in_combat` (a tracked encounter's
+order) and `answer`; `fall` takes `encounter` and `answer` (a decision
+source answering the player's question); a character takes `pick` (a
+recorded option such as an Eldritch Invocation). New cases are appended,
+so index-addressed controls keep their meaning.
+
+**Row changes from the runtime guards.**
+
+| Row | Now | Source |
+| --- | --- | --- |
+| `sneak_attack` | Dagger (Finesse) refuses; Fighter with the same dagger and a Rogue's Club roll | classes.md:6966 |
+| `stroke_of_luck` | A Rogue 20's Club attack refuses naming it (no longer masked); Rogue 19 rolls | classes.md:7050 |
+| `goliath_attack` | Fire (and unrecorded) refuse; Cloud rolls | character-origins.md:263-269 |
+| `multiple_heads`, `death_burst` | Guarded; conservative over-holds kept as findings (Hydra below its maximum; a holder under character treatment) | monsters-A-Z.md:9763, :10982 |
+| `absorption` | Guarded below the maximum; at it the typed Immunity executes | monsters-A-Z.md:6285 |
+| `aura_of_protection` | A dying Paladin's own death save rolls: the aura is inactive while Incapacitated | classes.md:5623 |
+| `aura_of_authority`, `start_turn_bystander_auras` | Holders are found on the encounter roster as well as among the Turn's subjects. With the range unstated, the GameMaster is asked (`auras_in_range`, naming no combatant) before any die; a named holder refuses; stated out of range, the Turn runs. Residual finding: outside an encounter only the Turn's subjects are seen | monsters-A-Z.md:9519, :6748 |
+| `greater_magic_resistance` | A forced save refuses (magic-ness unrecorded); over-hold kept as a finding | monsters-A-Z.md:13797 |
+| `creature_evasion` | Executed | monsters-A-Z.md:543 |
+| `creature_start_turn_triggers` | Guarded (Berserk; Barbed Hide by evidence) | monsters-A-Z.md:1163 |
+| `damage_side_effects` | Freeze and Aversion to Fire guarded; Bound and Confer Fire Resistance stay findings | monsters-A-Z.md:15129 |
+| `gift_of_the_protectors` | Probed through a recorded pick: refuses when the damage can drop the holder | classes.md:9050 |
+| `dark_ones_blessing` | A hit that cannot drop its target rolls; a lethal one refuses until `target_is_enemy` is stated; no Fiend Patron rolls. The bystander clause stays an open finding | classes.md:9682 |
+| `thaumaturge`, `magician` | New rows. Religion/Nature and Arcana refuse naming the Order (C24: the role is not recorded on the probe); History and a Wizard roll. Execution is witnessed in the Champion/Order tests, not here | classes.md:2176, :3450 |
+
+**Row changes from C24's typed facts (observed on the selection).**
+
+| Row | Now | Source |
+| --- | --- | --- |
+| `remarkable_athlete` | Initiative executed (Advantage); Athletics masked by Tactical Mind | classes.md:4797 |
+| `heroic_warrior` | Old case relabelled inapplicable (outside combat). In combat: asked, `gained` or `declined`, both executed; Champion 9 and already inspired, silent. A hidden turn start never asks: the stored `heroic_warrior_hidden_turn` decides (witnessed in the hidden-preference tests, not probed here) | classes.md:4807 |
+| `heroic_rally` | Executed | classes.md:4819 |
+| `slow_fall` | Outside an encounter: used (taken 0) or declined (taken 7), both executed. In an encounter, or with no reader or decision source: refused by name (open finding) | classes.md:5117 |
+| `ring_of_feather_falling` | Executed (20-foot fall, no damage) | magic-items.md:3568 |
+| `relentless_endurance` | A wolf's bite on the acting Orc: used (1 Hit Point, use spent) or declined, both executed; a Human, silent. The bare damage seam carries no offer, so its cases still refuse (open finding for routes without an offer) | character-origins.md:323 |
+| `dark_ones_blessing` | With `target_is_enemy`: an enemy kill gains Temporary Hit Points; a non-enemy records `not_an_enemy` | classes.md:9682 |
+
+**Order role.** The bonus applies when the sheet proves the role: one
+extra cantrip cited as the role's, a level-0 `cantrip_known` on the class's
+bound spell list (`checks._role_recorded`). Neither the setup writer nor the
+prompt asks the GameMaster to cite the role, so a sheet without it refuses
+`MISSING_STATE` ("record the role") and has no repair route. This is open
+for the setup owner.
+
+The earlier `unrecorded_invocation` reason was stale (invocations are
+recorded as choices); `classes.md:9068` now takes `familiar_damage_held`.
+The Aboleth's Mucus Cloud (`monsters-A-Z.md:77`) is an end-of-turn trigger
+(`end_turn`). The Limits entry "invocations are not recorded" is
+superseded.
+
+**New controlled negatives.** `test_bypassing_the_inactive_aura_switch_is_reported`
+(with `bystanders.settled_incapacitated` bypassed, the Paladin's death save
+refuses naming the aura again, so its silence is the switch's) and
+`test_bypassing_creature_evasion_is_reported` (with `_evasion` unread, the
+Assassin's case is an omission), and `test_dropping_the_order_bonuses_is_reported`
+(with `ORDER_CHECK_BONUSES` empty, both Order rows' first cases are
+omissions). `test_dropping_an_attack_contributor_is_reported` now drops
+Sneak Attack from a real Finesse attack. Two controls are re-seated for
+C24 (run on C24 only): the fall control also bypasses `falls._slow_fall`
+and `falls._descent`, and the turn-start control also bypasses
+`champion._rally`, because once typed the executor, not the untyped guard,
+applies.
+
+**Regression tests updated with the guards.**
+* `test_creature_clauses.py`: the Gibbering Mouther Turn is now refused
+  first by Gibbering, at the wizard's turn start. A second parameter
+  bypasses only that hold and still asserts the zero-HP refusal before any
+  die.
+* `test_save_contributor_discovery.py`: a dying Paladin's own death save
+  rolls (classes.md:5623). With the inactive-aura switch bypassed, the hold
+  naming the aura returns.
+* `test_m1_contributor_turns.py`: the delivered Sneak Attack case uses a
+  Finesse dagger, and Heroic Rally's former fail-closed case is replaced by
+  `test_a_bloodied_champion_18_rallies_as_its_turn_begins`.
+
+**Evidence (focused diagnostics only, C24).** The comparison, its
+controls and the M1 contributor Turns pass on the C24 binding, together
+with the Order evidence (`test_order_cantrip_evidence.py`) and the falls
+and Fiend seam suites. See "C24 current status" in
+`issue-15d-srd-playability.md`.
+
+**Not run:** the full suite, coverage, pip-audit, detect-secrets and CI.

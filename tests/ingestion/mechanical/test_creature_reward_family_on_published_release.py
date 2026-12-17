@@ -136,9 +136,11 @@ def test_a_held_template_kill_pays_nothing(
 ) -> None:
     """The engine records each of these dead by its generic monster death
     (for the Zombie, after a Critical Hit, which Undead Fortitude excludes;
-    for the Stalker, a hit that skipped its Invisible Disadvantage). These
-    assert today's damage path and change when it executes the trait. The
-    claim is refused and nothing is written."""
+    for the Stalker, a hit that skipped its Invisible Disadvantage), except
+    the Mephit: C24 holds damage that can kill a Death Burst holder before
+    any die, so the throw is refused and the Mephit lives. These assert
+    today's damage path and change when it executes the trait. The claim is
+    refused and nothing is written."""
     story = play.story(DiceHandling.AI_ROLLS)
     beast = play.creature(story, template=template, hp=2, name="Beast")
     if template == "monsters.zombies.zombie":
@@ -148,9 +150,30 @@ def test_a_held_template_kill_pays_nothing(
             dagger_kill(stack, gm, story, b)
 
         fight(play, gm, monkeypatch, story, (beast,), kill=critical_kill)
+        assert play.hp(beast)[1] == 0
+    elif template == "monsters.mephits.dust_mephit":
+
+        def held_throw(stack: Stack, gm: GM, story: Story_, b: UUID) -> None:
+            before = stack.hp(b)
+            thrown = scripted_dice(monkeypatch, lambda e: (15,) if "d20" in e else (4,))
+            gm.append([begin(story), thrown_dagger(stack, story, b, "shown")])
+            result = stack.turn(story, "I throw my dagger.")
+            assert result.disposition is PipelineDisposition.PIPELINE_ERROR, result
+            why = result.pipeline_error_summary or ""
+            burst = "monsters.mephits.dust_mephit/Death Burst resolves when it dies"
+            assert f"[unsupported_capability] {burst}" in why, result
+            assert thrown == []
+            assert stack.hp(b) == before
+            # Nothing of the refused Turn committed: its turn still begins.
+            gm.append([begin(story)])
+            begun = stack.turn(story, "I hold my dagger.")
+            assert begun.disposition is PipelineDisposition.DELIVERED, begun
+
+        fight(play, gm, monkeypatch, story, (beast,), kill=held_throw)
+        assert play.hp(beast)[1] == 2
     else:
         battle(play, gm, monkeypatch, story, beast)
-    assert play.hp(beast)[1] == 0
+        assert play.hp(beast)[1] == 0
     why = "a defeat is not proved (template not reviewed)"
     refused(play, gm, story, solo(story, beast), caplog, why)
 

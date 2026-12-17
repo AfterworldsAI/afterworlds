@@ -44,7 +44,7 @@ from tests.pipeline.orchestrator.test_relentless_fall_turn import (
 )
 from tests.pipeline.rpg.test_ac1_contributor_comparison import _character
 from tests.pipeline.rpg.test_creature_attacks import _bite
-from tests.pipeline.rpg.test_weapon_attacks import CLUB, _creature, hands_for
+from tests.pipeline.rpg.test_weapon_attacks import CLUB, DAGGER, _creature, hands_for
 
 
 class _Pass:
@@ -112,21 +112,24 @@ def _foe(goblin: TurnCreature) -> SubjectReference:
     return SubjectReference(kind="creature", subject_id=goblin.subject_id)
 
 
-def _club_attack(goblin: TurnCreature) -> dict[str, Any]:
+def _club_attack(goblin: TurnCreature, weapon: Any = CLUB) -> dict[str, Any]:
+    selection: dict[str, Any] = {
+        "weapon_item_id": str(weapon.item_id),
+        "target": {"kind": "creature", "subject_id": str(goblin.subject_id)},
+        "range": "within_reach",
+        "cover": "none",
+        "attacker_light": "bright",
+        "target_light": "bright",
+        "hands": hands_for(weapon).model_dump(mode="json"),
+    }
+    if weapon is DAGGER:  # a Finesse attack names its ability
+        selection["ability"] = "dexterity"
     return {
-        "check_label": "Club attack",
+        "check_label": "Club attack" if weapon is CLUB else "Dagger attack",
         "subsystem_tag": "attack",
         "visibility": "shown",
         "operation": "weapon_attack",
-        "weapon_attack": {
-            "weapon_item_id": str(CLUB.item_id),
-            "target": {"kind": "creature", "subject_id": str(goblin.subject_id)},
-            "range": "within_reach",
-            "cover": "none",
-            "attacker_light": "bright",
-            "target_light": "bright",
-            "hands": hands_for(CLUB).model_dump(mode="json"),
-        },
+        "weapon_attack": selection,
     }
 
 
@@ -138,6 +141,8 @@ def _turns(rig: spatial._Rig, goblin: TurnCreature, path: str) -> list[dict[str,
         return [_start_encounter(me, foe)]
     if path == "attack":
         return [_edge("begin_turn", me), _club_attack(goblin)]
+    if path == "finesse_attack":
+        return [_edge("begin_turn", me), _club_attack(goblin, DAGGER)]
     slash = _json(_bite(goblin, rig.sheet, entry="Scimitar"))
     return [_edge("begin_turn", foe), slash, _edge("end_turn", foe)]
 
@@ -163,8 +168,10 @@ CASES = [
         "Retaliation",
         id="damage-retaliation-outside-an-encounter",
     ),
+    # Sneak Attack needs a Finesse or a Ranged weapon (classes.md:6966): a
+    # dagger attack; a Rogue's Club attack rolls (the AC1 sneak_attack row).
     pytest.param(
-        "attack",
+        "finesse_attack",
         {"cls": "classes.rogue", "level": 1},
         "sneak_attack",
         id="attack-sneak-attack",
@@ -175,12 +182,11 @@ CASES = [
         "thiefs_reflexes",
         id="initiative-thiefs-reflexes",
     ),
-    pytest.param(
-        "begin_turn",
-        {"cls": "classes.fighter", "level": 18, "sub": "classes.fighter.champion"},
-        "heroic_rally",
-        id="begin-turn-heroic-rally",
-    ),
+    # Historical: ``begin-turn-heroic-rally`` (a Bloodied Champion 18's
+    # begin_turn failed closed naming ``heroic_rally``) held while C23 left
+    # Heroic Rally untyped. C24 types it and ``champion.certain`` executes the
+    # regain, so that Turn now plays: see
+    # test_a_bloodied_champion_18_rallies_as_its_turn_begins below.
 ]
 
 
@@ -192,9 +198,9 @@ def test_a_held_contributor_fails_the_turn_closed_before_any_die(
     spec: dict[str, Any],
     names: str,
 ) -> None:
-    if path == "begin_turn":
-        spec = {**spec, "hp": 3}  # Bloodied, above 0
     rig, adjudication, goblin = _story(session_factory, monkeypatch, spec)
+    if path == "finesse_attack":
+        adjudication.items = (DAGGER,)
     try:
         before = _stored(rig).stored.revision
         told: dict[RollVisibility, str] = {}
@@ -331,6 +337,41 @@ def test_a_breath_on_an_unrecorded_dragonborn_refuses_before_any_die(
 # creature cannot attack outside its own, so nothing can leave the Champion
 # Bloodied between the preflight and its begin. The AC1 ``heroic_rally``
 # probes drive ``resolve_roll``, which reaches that guard with no preflight.
+
+
+def test_a_bloodied_champion_18_rallies_as_its_turn_begins(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ordinary play replacing the retired ``begin-turn-heroic-rally`` refusal:
+    a Bloodied Champion 18 with 3 Hit Points begins its turn, and Heroic Rally
+    (``classes.md``:4819) regains 5 plus its Constitution modifier, with no
+    die, written to the sheet and the audit."""
+    spec = {
+        "cls": "classes.fighter",
+        "level": 18,
+        "sub": "classes.fighter.champion",
+        "hp": 3,
+    }
+    rig, adjudication, goblin = _story(session_factory, monkeypatch, spec)
+    try:
+        adjudication.rolls = _turns(rig, goblin, "begin_turn")
+        result = rig.turn("I steady myself.")
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        assert adjudication.dice is not None
+        assert adjudication.dice.roll.call_args_list == []
+        [rally] = [
+            json.loads(r.modifiers_json)["heroic_rally"]
+            for r in spatial._audit_rows(rig)
+            if "heroic_rally" in json.loads(r.modifiers_json)
+        ]
+        assert rally["feature"] == "classes.fighter.champion.survivor/heroic_rally"
+        hp = _stored(rig).stored.state.hit_points
+        assert hp is not None
+        assert rally["before"] == 3 and hp.current == rally["after"] >= 3 + 5 - 1
+    finally:
+        rig.orch.close()
 
 
 def test_a_fighter_2_enters_an_encounter_on_a_delivered_turn(

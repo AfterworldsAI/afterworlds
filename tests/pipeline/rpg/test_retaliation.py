@@ -1,8 +1,9 @@
 """CRD Issue 15d (#231 Owner choice A): Berserker Retaliation, offered to the
 player after qualifying creature damage (``classes.md``:365).
 
-Every executing case reads the recorded, selected release (C23), checked to
-carry exactly the schema-35 Retaliation and Unarmed Strike payloads of
+Every executing case reads the recorded, selected release (C24, which keeps
+C23's facts here), checked to carry exactly the C23 Retaliation and Unarmed
+Strike payloads of
 ``test_retaliation_and_reroll_facts``. The historical C22, pinned, types only
 Retaliation's progression entry, so its damage stays held there.
 
@@ -99,7 +100,7 @@ UNARMED_FACTS = {
 
 @lru_cache(maxsize=1)
 def typed_index() -> AuthorityIndex:
-    """The recorded, selected release (C23), unchanged, once its Retaliation
+    """The recorded, selected release (C24), unchanged, once its Retaliation
     and Unarmed Strike facts are checked to be exactly C23's."""
     base = selected_index()
     found = base.component(retaliation.RETALIATION, "retaliation")

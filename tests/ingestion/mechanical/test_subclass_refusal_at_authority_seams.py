@@ -1013,6 +1013,7 @@ NESTED_TUPLE_FIELDS = [
 #: list. Each is witnessed by a real container -- see
 #: :func:`_source_backed_container` -- not by its name.
 SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
+    "AbilityCheckBonusFact.skills",
     "AbilityIncreaseChoiceFact.abilities",
     "AbilityIncreaseChoiceFact.patterns",
     "AbilityIncreaseRuleFact.patterns",
@@ -1244,6 +1245,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "UnarmoredArmorClassFact.adds_modifiers",
     "UsageLimitRuleFact.also_regain",
     "UsageLimitRuleFact.regain",
+    "UsesUntilRestFact.regained_on_finishing",
     "WeaponCategories.categories",
     "WeaponMasteryChoiceFact.categories",
     "WeaponMasteryChoiceFact.count_by_level",
@@ -1322,8 +1324,12 @@ _ACCEPTED_SOURCES = (
     # Strike's effect choice fills ``options``.
     ("classes.barbarian.path_of_the_berserker.retaliation", "retaliation"),
     ("glossary.unarmed_strike", "effect_choice"),
+    # Schema 36's (C24): Thaumaturge fills ``skills``; the Orc's Relentless
+    # Endurance fills ``regained_on_finishing``.
+    ("classes.cleric.divine_order", "thaumaturge"),
+    ("character_origins.orc", "relentless_endurance"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c23.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c24.json"
 
 
 @cache

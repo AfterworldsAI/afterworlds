@@ -56,7 +56,7 @@ rule's component and schema, so play reads it as any other mastery choice.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from afterworlds.ingestion.mechanical.representation import (
     CharacterAdvancementRowFact,
@@ -83,12 +83,20 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.pipeline.rpg import grants, proficiency_legality
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.rerolls import HIDDEN_NATURAL_1
 from afterworlds.services.dnd5e_state.authority import (
     AuthorityIndex,
     component_schema_id,
 )
+from afterworlds.services.dnd5e_state.errors import (
+    FailureCode,
+    InvalidStateError,
+    StateFailure,
+)
 from afterworlds.services.dnd5e_state.validation import (
     KNOWN_COUNT_ENTITLEMENTS,
+    heroic_inspiration_preference_offered,
+    heroic_warrior_preference_offered,
     primal_strength_options,
 )
 
@@ -100,7 +108,12 @@ __all__ = [
     "SPECIES_LEVEL_GRANTS",
     "LevelChoices",
     "LevelPicks",
+    "SUBCLASS_KEY",
     "MasteryChoice",
+    "SubclassFinding",
+    "eligibility_failures",
+    "eligibility_revision_failures",
+    "entry_failures",
     "gain_refusal",
     "gained",
     "gained_state",
@@ -110,6 +123,9 @@ __all__ = [
     "picks_refusal",
     "reached_level",
     "strength_refusal",
+    "subclass_failures",
+    "subclass_findings",
+    "subclass_removed",
     "thresholds",
 ]
 
@@ -404,11 +420,16 @@ def _facts[F](index: AuthorityIndex, record_key: str, kind: type[F]) -> list[F]:
 
 
 def _entry_refusal(
-    index: AuthorityIndex, state: Dnd5eCharacterState, class_key: str
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    class_key: str,
+    current: tuple[str, ...] | None = None,
 ) -> str | None:
     """Why *state* does not qualify for a first level in *class_key*: it is
     not a class of the bound package, or the bound Multiclassing
-    prerequisite is unstated or unmet."""
+    prerequisite is unstated or unmet. *current* names the classes held at
+    entry when they are not *state*'s (a stored sheet's earlier classes);
+    scores are always read from the whole of *state*."""
     if index.kind(class_key) is not RecordKind.CLASS:
         return "That is not a class in this story's Rules Package."
     title = _title(class_key)
@@ -421,7 +442,11 @@ def _entry_refusal(
     rule = rules[0]
     whose = [class_key] if rule.of_new_class else []
     if rule.of_current_classes:
-        whose += [c.class_record_key for c in state.classes or ()]
+        whose += (
+            list(current)
+            if current is not None
+            else [c.class_record_key for c in state.classes or ()]
+        )
     short: list[str] = []
     for key in whose:
         primary = _facts(index, key, ClassPrimaryAbilityFact)
@@ -454,10 +479,268 @@ def _entry_refusal(
         return (
             f"A first level in {title} needs a score of at least "
             f"{rule.minimum_score} in the primary ability of the new class and "
-            f"of each current class; this character falls short for "
+            f"of each current class; this character {_FALLS_SHORT} "
             f"{', '.join(short)}."
         )
     return None
+
+
+_FALLS_SHORT = "falls short for"
+
+
+def _subclass_level(index: AuthorityIndex, class_key: str) -> int | None:
+    """The class level at which *class_key*'s progression gives its subclass
+    (``<class>.<class>_subclass``, level 3 for all twelve SRD classes,
+    ``classes.md`` "Level 3: ... Subclass"), or ``None`` when unstated."""
+    entitlement = f"{class_key}.{class_key.rsplit('.', 1)[-1]}_subclass"
+    levels = [
+        e.level
+        for e in index.progression(class_key)
+        if e.entitlement_key == entitlement
+    ]
+    return levels[0] if len(levels) == 1 else None
+
+
+#: The prefix of a subclass finding's key on the player's repair surface.
+SUBCLASS_KEY = "subclass:"
+
+
+@dataclass(frozen=True)
+class SubclassFinding:
+    """A recorded subclass the player may remove: premature (the class level
+    has not reached it) or foreign (not a subclass of its class under this
+    binding, as after an override removed or moved it)."""
+
+    class_key: str
+    subclass_key: str
+    problem: str
+    evidence: str
+
+    @property
+    def key(self) -> str:
+        return f"{SUBCLASS_KEY}{self.class_key}"
+
+    @property
+    def label(self) -> str:
+        return f"{_printed(self.subclass_key)} subclass of {_title(self.class_key)}"
+
+
+def _subclass_faults(
+    index: AuthorityIndex, state: Dnd5eCharacterState, missing: bool = False
+) -> list[tuple[StateFailure, SubclassFinding | None]]:
+    out: list[tuple[StateFailure, SubclassFinding | None]] = []
+    for c in state.classes or ():
+        key, sub = c.class_record_key, c.subclass_record_key
+        path = f"classes[{key}].subclass_record_key"
+        title = _title(key)
+        at = _subclass_level(index, key)
+        if sub is not None and (
+            index.record(sub) is None or not index.is_member(key, sub)
+        ):
+            detail = f"{sub} is not a {title} subclass under this Rules Package"
+            out.append(
+                (
+                    StateFailure(FailureCode.INCONSISTENT, path, detail),
+                    SubclassFinding(
+                        key,
+                        sub,
+                        detail,
+                        f"a {title} subclass this Rules Package states",
+                    ),
+                )
+            )
+        elif at is None:
+            if sub is not None:
+                out.append(
+                    (
+                        StateFailure(
+                            FailureCode.MISSING_AUTHORITY,
+                            path,
+                            f"this Rules Package states no level at which {title} "
+                            "gains its subclass, so the recorded subclass cannot "
+                            "be judged",
+                        ),
+                        None,
+                    )
+                )
+        elif sub is not None and c.level < at:
+            detail = (
+                f"{title} gains its subclass at level {at}; this character is "
+                f"{title} {c.level}"
+            )
+            out.append(
+                (
+                    StateFailure(FailureCode.INCONSISTENT, path, detail),
+                    SubclassFinding(
+                        key, sub, detail, f"{title} level {at}; choose it again then"
+                    ),
+                )
+            )
+        elif missing and sub is None and c.level >= at:
+            out.append(
+                (
+                    StateFailure(
+                        FailureCode.MISSING_STATE,
+                        path,
+                        f"{title} {c.level} has gained its subclass (at level "
+                        f"{at}); record the subclass chosen",
+                    ),
+                    None,
+                )
+            )
+    return out
+
+
+def subclass_failures(
+    index: AuthorityIndex, state: Dnd5eCharacterState, *, missing: bool = False
+) -> tuple[StateFailure, ...]:
+    """CRD Issue 15d AC2: each recorded subclass is one of its class's and
+    gained (the class level reaches the progression's subclass entry); with
+    *missing*, also that a class past that level records one (a new
+    character's, and a revision's, never an established sheet's on review:
+    it has no picker to answer with). The effective entry decides; a binding
+    that states none leaves a recorded subclass unjudgeable."""
+    return tuple(f for f, _ in _subclass_faults(index, state, missing))
+
+
+def subclass_findings(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[SubclassFinding, ...]:
+    """The premature or foreign subclasses the player may remove. A missing
+    one is a choice still to make, so it is named, never offered here."""
+    return tuple(f for _, f in _subclass_faults(index, state) if f is not None)
+
+
+def subclass_removed(
+    index: AuthorityIndex, state: Dnd5eCharacterState, remove: tuple[str, ...]
+) -> tuple[Dnd5eCharacterState, tuple[str, ...]]:
+    """*state* with the subclasses the player named (keys of
+    :func:`subclass_findings`) cleared, and what changed. A Heroic Warrior
+    preference the removal leaves unoffered is cleared with it, since the
+    validator would refuse the write; one another source still offers
+    (Resourceful's reroll) is kept. Every other choice and grant is kept as
+    recorded (one a removed subclass alone gave is then named by its own
+    review)."""
+    from afterworlds.pipeline.rpg.champion import HEROIC_WARRIOR
+
+    if not remove:
+        return state, ()
+    if len(set(remove)) != len(remove):
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.INCONSISTENT, "classes", "a subclass is named twice"
+                ),
+            )
+        )
+    offered = {f.key: f for f in subclass_findings(index, state)}
+    unknown = [k for k in remove if k not in offered]
+    if unknown:
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "classes",
+                    "a subclass named for removal is not one the player may remove",
+                ),
+            )
+        )
+    named = {offered[k].class_key: offered[k] for k in remove}
+    classes = tuple(
+        (
+            c.model_copy(update={"subclass_record_key": None})
+            if c.class_record_key in named
+            else c
+        )
+        for c in state.classes or ()
+    )
+    after = state.model_copy(update={"classes": classes})
+    lines = [f"{f.label} removed: {f.problem}" for f in named.values()]
+    if any(HEROIC_WARRIOR.startswith(f.subclass_key + ".") for f in named.values()):
+        for field, still_offered, what in (
+            (
+                "heroic_warrior_hidden_turn",
+                heroic_warrior_preference_offered,
+                "Heroic Warrior's hidden-turn preference",
+            ),
+            (
+                "heroic_inspiration_hidden_reroll",
+                heroic_inspiration_preference_offered,
+                "Heroic Inspiration's hidden-roll preference",
+            ),
+        ):
+            if getattr(after, field) is not None and not still_offered(index, after):
+                after = after.model_copy(update={field: None})
+                lines.append(f"{what} cleared: it came with the removed subclass")
+    return after, tuple(lines)
+
+
+def entry_failures(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    entered: frozenset[str] | None = None,
+) -> tuple[StateFailure, ...]:
+    """The Multiclassing prerequisite for each class entered after the first
+    (``level_history`` order), as :func:`gain_refusal` judges an entry, or
+    only those in *entered* (a revision's new classes). For new characters and
+    new entries only: an established sheet's historical entry is never judged
+    again on today's scores. A binding that types no prerequisite (before
+    C15) is not judged."""
+    out: list[StateFailure] = []
+    if len(_facts(index, MULTICLASSING, MulticlassPrerequisiteFact)) != 1:
+        return ()
+    # Scores come from the whole sheet: an increase a later class gave is
+    # validated against the classes that grant it.
+    order = list(dict.fromkeys(state.level_history or ()))
+    for n, key in enumerate(order[1:], start=1):
+        if entered is not None and key not in entered:
+            continue
+        refusal = _entry_refusal(index, state, key, tuple(order[:n]))
+        if refusal is not None:
+            out.append(
+                StateFailure(
+                    # shortcut: the code is read from the refusal's wording;
+                    # give _entry_refusal a typed outcome if its text changes.
+                    (
+                        FailureCode.INCONSISTENT
+                        if _FALLS_SHORT in refusal
+                        else FailureCode.MISSING_AUTHORITY
+                    ),
+                    f"classes[{key}]",
+                    refusal,
+                )
+            )
+    return tuple(out)
+
+
+def eligibility_failures(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[StateFailure, ...]:
+    """A new character's subclass and class entries (setup). The GM
+    proposes the whole sheet, subclass included, so a missing one is named."""
+    return subclass_failures(index, state, missing=True) + entry_failures(index, state)
+
+
+def eligibility_revision_failures(
+    index: AuthorityIndex, stored: Dnd5eCharacterState, proposed: Dnd5eCharacterState
+) -> tuple[StateFailure, ...]:
+    """What replacing *stored* with *proposed* newly makes ineligible: a
+    subclass fault at a path the stored sheet did not have (so a legal
+    subclass is never dropped), and the prerequisite of a class *proposed*
+    enters. A sheet stored before these checks is not refused for what it
+    already was."""
+    before = {f.path for f in subclass_failures(index, stored, missing=True)}
+    held = {c.class_record_key for c in stored.classes or ()}
+    entered = frozenset(
+        c.class_record_key
+        for c in proposed.classes or ()
+        if c.class_record_key not in held
+    )
+    return tuple(
+        f
+        for f in subclass_failures(index, proposed, missing=True)
+        if f.path not in before
+    ) + (entry_failures(index, proposed, entered) if entered else ())
 
 
 def _entry_grants(index: AuthorityIndex, class_key: str) -> str | None:
@@ -610,6 +893,13 @@ class LevelChoices:
     #: raging (#231 Owner ruling on hidden checks); none chosen is the usual
     #: ability for each.
     strength_options: tuple[Skill, ...] = ()
+    #: The level first gains a source of Heroic Inspiration with its standing
+    #: hidden-roll preference (Heroic Warrior, #231); one already offered
+    #: (Resourceful) keeps its recorded choice and is not asked again.
+    heroic_preference: bool = False
+    #: The level gains Heroic Warrior: its standing hidden-turn preference
+    #: (#231 Owner guidance), asked of every gainer, Human or not.
+    warrior_preference: bool = False
 
     @property
     def fallback(self) -> bool:
@@ -639,6 +929,12 @@ class LevelPicks:
     #: The standing hidden-check preference: skills (values) of
     #: ``strength_options`` made with Strength; the rest keep their ability.
     primal_strength: tuple[str, ...] = ()
+    #: With ``heroic_preference``: spend Heroic Inspiration on a hidden D20
+    #: Test's natural 1 (``HIDDEN_NATURAL_1``); ``None`` saves it.
+    heroic_inspiration_hidden_reroll: str | None = None
+    #: With ``warrior_preference``: decline Heroic Warrior's Heroic
+    #: Inspiration as a hidden turn begins (``"decline"``); ``None`` takes it.
+    heroic_warrior_hidden_turn: str | None = None
 
     def specialization(self) -> SkillSpecialization:
         """The fallback answer as recorded; raises pydantic's
@@ -767,7 +1063,18 @@ def level_choices(
         1,
     )
     found = _level_choices(index, state, class_key, level)
-    return found if isinstance(found, LevelChoices) else None
+    if isinstance(found, str):
+        return None
+    raised = _raised(state, class_key)
+    if not heroic_inspiration_preference_offered(
+        index, state
+    ) and heroic_inspiration_preference_offered(index, raised):
+        found = replace(found or LevelChoices(), heroic_preference=True)
+    if not heroic_warrior_preference_offered(
+        index, state
+    ) and heroic_warrior_preference_offered(index, raised):
+        found = replace(found or LevelChoices(), warrior_preference=True)
+    return found
 
 
 def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
@@ -784,6 +1091,26 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
         return None
     if refused := strength_refusal(found.strength_options, picks.primal_strength):
         return refused
+    if picks.heroic_inspiration_hidden_reroll not in (
+        None,
+        *((HIDDEN_NATURAL_1,) if found.heroic_preference else ()),
+    ):
+        return (
+            "This level offers no Heroic Inspiration hidden-roll preference to set."
+            if not found.heroic_preference
+            else "Heroic Inspiration's hidden-roll preference is to reroll a "
+            "natural 1, or unset to save it."
+        )
+    if picks.heroic_warrior_hidden_turn not in (
+        None,
+        *(("decline",) if found.warrior_preference else ()),
+    ):
+        return (
+            "This level offers no Heroic Warrior hidden-turn preference to set."
+            if not found.warrior_preference
+            else "Heroic Warrior's hidden-turn preference is to decline, or "
+            "unset to gain Heroic Inspiration."
+        )
     if found.subclasses and picks.subclass not in found.subclasses:
         named = ", ".join(_printed(k) for k in found.subclasses)
         return f"Choose this level's subclass: {named}."
@@ -1013,6 +1340,19 @@ def gained(
         )
         result = result.model_copy(update={"primal_strength_skills": strength})
         told.append(_strength_told(strength))
+    if picks.heroic_inspiration_hidden_reroll is not None:
+        result = result.model_copy(
+            update={"heroic_inspiration_hidden_reroll": HIDDEN_NATURAL_1}
+        )
+        told.append(
+            "Hidden D20 Tests rolling a natural 1 spend Heroic Inspiration to "
+            "reroll (Heroic Warrior)"
+        )
+    if picks.heroic_warrior_hidden_turn is not None:
+        result = result.model_copy(update={"heroic_warrior_hidden_turn": "decline"})
+        told.append(
+            "Hidden turns begin without taking Heroic Warrior's Heroic Inspiration"
+        )
     return result, tuple(told)
 
 

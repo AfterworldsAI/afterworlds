@@ -986,6 +986,15 @@ class Dnd5eCharacterState(_SharedState):
     #: hidden roll never asks; with ``reroll_natural_1`` a natural 1 on the
     #: d20 of a hidden D20 Test is rerolled, and absent it is saved.
     heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
+    #: Relentless Endurance's standing hidden-drop preference (CRD Issue 15d,
+    #: #231 Owner guidance: set at acquisition), chosen at setup. A hidden drop
+    #: to 0 never asks; with ``use`` the trait is used, and absent the limited
+    #: use is saved for later.
+    relentless_endurance_hidden_drop: Literal["use"] | None = None
+    #: Heroic Warrior's standing hidden-turn preference (as above), set when
+    #: the feature is gained. A hidden ``begin_turn`` never asks; absent the
+    #: free Heroic Inspiration is taken, and with ``decline`` it is not.
+    heroic_warrior_hidden_turn: Literal["decline"] | None = None
     saving_throw_proficiencies: tuple[SavingThrowGrant, ...] | None = None
     weapon_proficiencies: tuple[WeaponProficiencyGrant, ...] | None = None
     armor_training: tuple[ArmorTrainingGrant, ...] | None = None

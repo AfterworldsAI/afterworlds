@@ -352,7 +352,7 @@ def test_setup_offers_no_preference_where_play_would_refuse_the_reroll() -> None
     )
 
     human: Any = SimpleNamespace(
-        species=SimpleNamespace(record_key="character_origins.human")
+        species=SimpleNamespace(record_key="character_origins.human"), classes=()
     )
     assert heroic_inspiration_preference_offered(Index(), human)  # type: ignore[arg-type]
     overridden: Any = Index(overridden=frozenset({"play.d20_tests"}))

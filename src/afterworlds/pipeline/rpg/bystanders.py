@@ -47,6 +47,9 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AURAS",
+    "OFF_WHILE_INCAPACITATED",
+    "settled_incapacitated",
+    "working",
     "ZERO_HP_AURAS",
     "allies",
     "aura_holders",
@@ -76,8 +79,65 @@ ZERO_HP_AURAS: frozenset[str] = frozenset(
 )
 
 
+#: Auras their holder's Incapacitated condition switches off: the Paladin's
+#: ("inactive while you have the Incapacitated condition", classes.md:5623;
+#: Courage and Devotion work only "in your Aura of Protection") and
+#: Countercharm, taken as a Reaction (:876). Improve Fate states no action,
+#: so it stays.
+OFF_WHILE_INCAPACITATED: frozenset[str] = frozenset(
+    {
+        "classes.paladin.aura_of_protection",
+        "classes.paladin.aura_of_courage",
+        "classes.paladin.oath_of_devotion.aura_of_devotion",
+        "classes.bard.countercharm",
+    }
+)
+
+
 def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
     return AdjudicationRefusal(kind, detail)
+
+
+_INCAPACITATING = frozenset(
+    {
+        ConditionKind.INCAPACITATED,
+        ConditionKind.PARALYZED,
+        ConditionKind.PETRIFIED,
+        ConditionKind.STUNNED,
+        ConditionKind.UNCONSCIOUS,
+    }
+)
+
+
+def settled_incapacitated(subject: TurnSubject) -> bool:
+    """*subject* is Incapacitated by a condition no edge of this Turn can
+    end: an untimed instance (a drop to 0's Unconscious). A timed one may
+    lapse at an earlier edge, and unread conditions are no answer."""
+    if subject.index is None:
+        return False
+    try:
+        off = any(
+            e.condition is ConditionKind.INCAPACITATED
+            for e in effective(subject, subject.index)
+        )
+    except AdjudicationRefusal:
+        return False
+    return off and any(
+        c.condition in _INCAPACITATING and c.ends is None
+        for c in subject.stored.state.conditions or ()
+    )
+
+
+def working(
+    holder: TurnSubject, held: set[str], unsettled: frozenset[str] = frozenset()
+) -> set[str]:
+    """The *held* auras working now: all of them unless the holder is
+    settled Incapacitated (:func:`settled_incapacitated`) and the Turn
+    cannot change its state (*unsettled*, subject ids); then none of
+    :data:`OFF_WHILE_INCAPACITATED`."""
+    if str(holder.subject_id) in unsettled or not settled_incapacitated(holder):
+        return held
+    return held - OFF_WHILE_INCAPACITATED
 
 
 def _key(subject: TurnSubject) -> tuple[str, str]:
@@ -247,18 +307,24 @@ def check_auras(
     savers: list[tuple[str, str]],
     in_range: tuple[SubjectRef, ...] | None,
     relevant: frozenset[str] = AURAS,
+    unsettled: frozenset[str] = frozenset(),
+    also: frozenset[str] = frozenset(),
 ) -> None:
     """Refuse a save an aura held by another creature could change: the
     GameMaster names which holders' auras cover the savers; a covering aura
     is not executed here. *relevant*: the auras that can change these saves
-    (a holder of only others is no question)."""
+    (a holder of only others is no question). A holder whose relevant auras
+    are all switched off (:func:`working`; *unsettled*: subject ids the Turn
+    could change) is no question either. *also*: other ids the same list
+    may name (a combatant's held trait, :func:`.prose_holds.check_covering`)."""
     from afterworlds.pipeline.rpg.saves import _held_keys
 
     others = [h for h in holders if ("character", str(h.subject_id)) not in savers]
     changing = [
         h
         for h in others
-        if h.index is not None and _held_keys(h, h.index, AURAS) & relevant
+        if h.index is not None
+        and working(h, _held_keys(h, h.index, AURAS) & relevant, unsettled)
     ]
     if not savers or not changing:
         return
@@ -268,7 +334,7 @@ def check_auras(
             "name which of these aura holders cover the savers (an empty list if "
             "none): " + ", ".join(str(h.subject_id) for h in changing),
         )
-    known = {str(h.subject_id) for h in others}
+    known = {str(h.subject_id) for h in others} | also
     for ref in in_range:
         if str(ref.subject_id) not in known:
             raise _refuse(

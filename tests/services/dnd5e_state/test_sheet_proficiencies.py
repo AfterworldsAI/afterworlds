@@ -37,6 +37,7 @@ from afterworlds.models.dnd5e_state import (
     ClassLevel,
     Dnd5eCharacterState,
     GrantSource,
+    HitPointDicePool,
     HitPointGain,
     OriginSelection,
     SkillGrant,
@@ -111,6 +112,10 @@ def _fighter_rogue() -> Dnd5eCharacterState:
             ),
             "level_history": (FIGHTER, ROGUE),
             "hit_point_gains": (LEVEL_1, HitPointGain(method="fixed")),
+            "hit_point_dice": (
+                *(base.hit_point_dice or ()),
+                HitPointDicePool(die=DieSize.D8, total=1, expended=0),
+            ),
         }
     )
     state = with_legal_grants(real_index(), with_xp(state, 300))
@@ -1013,13 +1018,20 @@ def test_owner_decision_b_through_the_players_repair(
 
     entry = f"{ROGUE}.as_a_multiclass_character"
     full = _rogue_barbarian((*("classes.barbarian",) * 3, ROGUE), Skill.STEALTH)
+    assert full.ability_scores is not None
     open_rogue = full.model_copy(
         update={
             "skill_proficiencies": tuple(
                 g
                 for g in full.skill_proficiencies or ()
                 if g.source.record_key != entry
-            )
+            ),
+            # Legal entry into Rogue: Barbarian's Strength 13 and a d8 for it.
+            "ability_scores": full.ability_scores.model_copy(update={"strength": 13}),
+            "hit_point_dice": (
+                *(full.hit_point_dice or ()),
+                HitPointDicePool(die=DieSize.D8, total=1, expended=0),
+            ),
         }
     )
     story, sheet = in_story(table, srd_content, open_rogue)

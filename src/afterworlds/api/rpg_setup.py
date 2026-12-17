@@ -84,13 +84,13 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
         else []
     )
     candidate = setup.candidate
-    strength, persistent, heroic = (
+    strength, persistent, heroic, endurance, warrior = (
         rpg_setup.preference_offers(
             session, setup.selected_package_uuid, candidate.proposal, now=now()
         )
         if candidate is not None
         and state.setup_phase is RpgSetupPhase.CHARACTER_CREATION
-        else ((), False, False)
+        else ((), False, False, False, False)
     )
     bases = (
         rpg_setup.base_armor_class_offers(
@@ -123,6 +123,8 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
                 primal_strength_options=[s.value for s in strength],
                 persistent_rage_preference_offered=persistent,
                 heroic_inspiration_preference_offered=heroic,
+                relentless_endurance_preference_offered=endurance,
+                heroic_warrior_preference_offered=warrior,
                 base_armor_class_options=list(bases),
             )
             if candidate is not None

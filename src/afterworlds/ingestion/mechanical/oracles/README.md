@@ -13,7 +13,27 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c23.json`** (SHA-256 `feef6b38…224c`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c24.json`** (SHA-256 `b7216657…acdb`)
+— the CRD Issue 15d C24 successor for the same official-order release at
+representation schema 36 (`4b003105…7952`, registered lift
+`5d-lift-schema-35-to-36`), oracle identity `2752ad81…f367`,
+projection `6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57`. On 16 December 2026 Codex approved C24 for
+recording (the native packet at `d16b6780`, preview SHA-256 `ad7fa0f4…`)
+under the Owner's standing delegation to approve recordings of verified SRD
+data; the Owner did not approve it personally.
+`review-15d-m1/recording-c24/record_successor.py` recorded it natively on the
+C23 successor (2026-12-16 UTC): the `magic-items`, `character-origins-feats`
+and `classes` batches were excised and their exact approved C24 proposals
+accepted in their place, adding 12 facts on 9 components (Remarkable
+Athlete, Heroic Warrior, Heroic Rally, Thaumaturge, Magician, Slow Fall,
+Dark One's Blessing, the Orc's Relentless Endurance and the Ring of Feather
+Falling). Only the touched batches' reviewer, time and rule differ from the
+reviewed preview (`ad7fa0f4…`, a simulation, preserved); the other
+twenty-one batches' rows equal C23's. Record:
+`review-15d-m1/recording-c24/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c23.json`** (SHA-256
+`feef6b38…224c`). What follows describes it as it was accepted
 — the CRD Issue 15d C23 successor for the same official-order release at
 representation schema 35 (`be0a9e57…5787`, registered lift
 `5d-lift-schema-34-to-35`), oracle identity `a2893720…20c7`, projection

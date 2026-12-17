@@ -2,7 +2,7 @@
 
 Status: milestone 1 in progress. Nothing here is merged, published or activated.
 Only the Owner closes #231. The current binding and branch status are in
-"C21: current status (13 December 2026)", which supersedes the binding
+"C24 current status (16 December 2026)", which supersedes the binding
 statements in earlier sections; those sections stay as dated records.
 
 ## Evidence binding
@@ -1776,6 +1776,155 @@ each.
 
 **Not claimed.** Row closures, CI or full gates, publication, activation,
 milestone 1 completion and Owner acceptance.
+
+## C24 current status (16 December 2026)
+
+This supersedes the C23 status above where they differ, including its
+"Still held" list and its statement that `15b-d20-18` would not move again.
+It closes no milestone or inventory row and activates nothing. For each
+contributor's guard and probe, see the "C24 batch" section of
+`issue-15d-ac1-contributor-comparison.md`.
+
+**Binding.** C24 is recorded and selected
+(`srd-5-2-1-corpus-8781d4e0-a3b-c24.json`, `b7216657…acdb`, schema 36,
+projection `6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57`). C23 (`feef6b38…224c`)
+is superseded by digest and kept byte for byte. Codex approved C24 under the
+Owner's standing delegation for recordings of verified SRD data; the Owner
+did not approve it personally
+(`review-15d-m1/recording-c24/codex-approval-2026-12-16.md`).
+`capability.CERTIFIED_RELEASE` names C24, with `15b-d20-19` /
+`15b-manifest-15` (`-18`/`-14` are on `main`). Two governing sets grow with
+the code: `begin_turn` (Bloodied and the Hit Point ceiling, for Heroic
+Rally) and `weapon_attack` (no stacking of Temporary Hit Points, for Dark
+One's Blessing).
+
+**Inventory.** `inventory.json` binds C24, written by the C24 migration
+(`review-15d-m1/m1-combat-contributors/inventory/`) with its pins in
+`test_srd_inventory.py`. The write ran all 1020 linked IDs (all passed) and
+rejected the stale C23 control. A refresh then updated the Orc, Heroic
+Warrior, Thaumaturge and Magician notes and links for the hidden-roll
+preferences and the Order role checks, changing no disposition. It holds
+5803 rows: 86 `guarded_refusal` (85 → 86, Heroic Warrior) and 5717 `open`.
+No row is `playable`. C24 adds and retires no identity.
+
+**What C24 delivers (9 components, 12 facts).** Executed means a witnessed
+result in the named path; rows stay open.
+
+| Component | Executed | Still guarded or open |
+| --- | --- | --- |
+| `classes.fighter.champion.remarkable_athlete/remarkable_athlete` (Fighter 3) | Advantage on Initiative | Athletics masked by Tactical Mind (M2); the critical-hit move masked by Improved Critical |
+| `classes.fighter.champion.heroic_warrior/heroic_warrior` (Fighter 10) | Turn start in a tracked encounter without Heroic Inspiration: shown, asked (gain or decline); hidden, never asked, the stored `heroic_warrior_hidden_turn` decides (absent: gained; `decline`: not). Persisted; a later roll in the Turn can spend it | A dying Champion 10 refuses before the death save |
+| `classes.fighter.champion.survivor/heroic_rally` (Fighter 18) | Bloodied at 1+ HP: regain 5 + Constitution modifier at turn start, capped at the maximum, in preview and Turn | Changed Bloodied or ceiling rule refuses |
+| `classes.cleric.divine_order/thaumaturge`, `classes.druid.primal_order/magician` | + max(1, Wisdom modifier) on Intelligence (Arcana, Religion / Nature) when the role is proven: one extra cantrip, cited as the role's, a level-0 `cantrip_known` on the class's bound spell list | Neither role: `MISSING_STATE`; both, off-list, levelled or two cited: `INVALID_SELECTION`; no bound list: `MISSING_AUTHORITY`; an override of the class: `INCOMPATIBLE_CERTIFICATION` |
+| `classes.monk.slow_fall/slow_fall` (Monk 4) | Outside a tracked encounter: Reaction asked; 5 × Monk level off before Resistance; 0 damage, no Prone | In a tracked encounter, or with no decision source: refused by name |
+| `magic_items.ring_of_feather_falling/ring_of_feather_falling` | Worn and attuned, fall ≤ 60 ft: no damage, lands standing | Deeper falls (multi-round descent, #211) |
+| `character_origins.orc/relentless_endurance` | Drop to 0, not killed outright, use left, on a creature's attack on the acting Orc and on falls: shown, asked; hidden, the stored `relentless_endurance_hidden_drop` decides (absent: saved; `use`: 1 HP). Once per Long Rest; with Relentless Rage, Rage first | Routes that cannot ask that player (another character's weapon attack; a non-acting Orc) keep the `most` refusal. Save-effect route has no linked witness |
+| `classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing` (Warlock 3) | The holder's own weapon-attack hit that drops a creature the GameMaster names an enemy: Charisma modifier + Warlock level (min 1) Temporary Hit Points; larger kept; a different source is the player's choice when shown | Lethal hit with `target_is_enemy` unstated: `MISSING_STATE`. The 10-foot bystander clause: refused by name (no field states who stands within 10 ft) |
+
+Also from the C24 runtime guards (no new authority): Sneak Attack refuses
+only Finesse or Ranged attacks; Goliath attacks refuse only Fire, Frost, Hill
+or no recorded ancestry; Creature Evasion executes; several creature traits
+(Multiple Heads, Death Burst, Absorption below the maximum, Aura of
+Authority, start-turn auras and triggers, Freeze, Aversion to Fire) moved
+from silent to guarded. A dying Paladin's own aura is inactive, so its death
+save rolls.
+
+**Delivered-Turn witnesses (orchestrator).** Champion (`test_champion_turn.py`:
+Heroic Warrior asked, persisted, stale resubmit and replayed resume refused;
+Thaumaturge bonus), falls (`test_falls_c24_turn.py`: Slow Fall and the Ring),
+Orc (`test_relentless_endurance_c24_turn.py`: used, declined, spent), Fiend
+(`test_fiend_turn.py`: gain persists after reload, choice of held source,
+rollback, no double grant) and `test_m1_contributor_turns.py` (Heroic Rally
+now heals; Sneak Attack with a Finesse dagger refuses by name).
+
+**Hidden-roll preferences.** `heroic_warrior_hidden_turn` and
+`relentless_endurance_hidden_drop` are set where their feature is gained
+(setup, or the level that gains it) through the setup and sheet services,
+API and UI; `heroic_inspiration_hidden_reroll` (spending on a hidden natural
+1) is now also offered at Champion 10. A hidden roll never asks. Absent =
+gain for Heroic Warrior applies the Owner's standing hidden-roll guidance as
+relayed (ADR-015b); it is an engineering reading, not a personal Owner
+decision. Witnesses: `test_hidden_acquisition_preferences.py`,
+`test_setup_hidden_acquisition_preferences.py`,
+`test_hidden_heroic_warrior_turn.py`,
+`test_hidden_relentless_endurance_turn.py`. The linked
+`test_a_hidden_begin_turn_refuses_rather_than_reveal_the_offer` keeps its
+node ID; it now asserts the gain.
+
+**Playtest boundaries.**
+* Champion features are reachable by setup only: advancement reviews
+  Fighter 2 and 5, not 3, 10 or 18. The level-gain preference offers are
+  wired and tested beneath that refusal, unlinked.
+* An Order role is proven only by a cantrip cited as the role's. Neither
+  the setup writer nor the prompt asks the GameMaster to cite it, so a
+  Thaumaturge recorded under `classes.cleric` refuses those checks
+  `MISSING_STATE`, with no repair route.
+* Slow Fall plays only outside a tracked encounter; the Ring only to 60 ft.
+* Relentless Endurance plays only on routes that can ask the Orc's player,
+  or on hidden drops by the stored preference.
+* Hidden-roll preferences are set at gain only (no standing editor).
+* Superseded, kept as dated text: the C23 section's "held" or "silent"
+  statements for Dark One's Blessing, Remarkable Athlete, Heroic Rally,
+  Slow Fall, the Ring and Heroic Warrior; and, for AC2, "Milestone 1
+  status" ("every other field is untouched", "subclass gain-level …
+  validation") and the "AC2 fields not started" list under "Player sheet
+  repair and gaining a level" (Hit Point Dice, multiclass pooling and
+  subclass gain level are now judged; see `review-15d-m1/m1-ac2/README.md`).
+
+**Residuals for the next batch.**
+* Dark One's Blessing bystander clause (needs a GameMaster fact: holders
+  within 10 ft and enmity; prompt contract change).
+* Slow Fall in a tracked encounter (the mover's Reaction read and spent with
+  the fall); Ring falls deeper than 60 ft (#211).
+* Relentless Endurance on routes that cannot ask (over-refusal).
+* Order role: the setup writer and prompt citing the role, and a repair
+  route for existing sheets. Class cantrips are not checked against the
+  class list (AC2). A cantrip both known from the class and cited for the
+  role is accepted (player-favorable). Any override of the Cleric or Druid
+  record refuses the bonus (conservative over-refusal).
+* Priority findings still bare `open` (partial):
+  * Aura of Devotion: no witness isolates it;
+  * Aura of Protection: its bonus is not executed;
+  * the Troll's traits: Regeneration executes, the rest of the row is
+    partial;
+  * Heroic Inspiration's other gains: the GameMaster's award and
+    Resourceful.
+
+  The other 19 priority rows are `guarded_refusal`. The Sneak Attack,
+  Stroke of Luck, Thief's Reflexes, Goliath ancestry and Defensive Tactics
+  rows still refuse their applicable cases. The rest execute where the row
+  notes say.
+* AC1 findings kept open: start-turn and Aura of Authority holders outside
+  an encounter (only the Turn's subjects are seen; in an encounter the
+  roster is read and the GameMaster states range); Bound and Confer Fire Resistance; Gift of the Protectors
+  for other named creatures; Multiple Heads below the maximum and Death
+  Burst under character treatment (over-holds); Greater Magic Resistance on
+  nonmagical effects (over-hold); falls bypass the prose preflight.
+* Not typed in C24, precise refusals kept: Stroke of Luck, Thief's
+  Reflexes, Goliath Stone's Endurance and Storm's Thunder reactions, Sneak
+  Attack's extra damage, Hunter 7/15, Aura of Protection/Courage bonuses.
+* AC2 dependencies: species senses, size and languages, and character
+  condition immunities are typed in neither C23 nor C24; an established sheet
+  missing a subclass has no picker.
+* Unwitnessed clauses: Orc save-effect route; Blessing on a Graze,
+  Opportunity Attack, Retaliation or Cleave; Goliath Storm, Frost, Hill and
+  none (code only); Heroic Warrior re-offer on a later turn.
+
+**Evidence (focused diagnostics).**
+* Inventory: the migration's linked run (1020 passed,
+  `review-15d-m1/m1-combat-contributors/inventory/README.md`), plus the
+  refreshed rows' linked IDs.
+* Focused suites on the C24 binding: Champion and Order, Orc and the
+  preferences, the delivered Turns (Champion, Orc, falls, Fiend, Order,
+  both hidden preferences), M1 contributor Turns, the AC1 comparison, the
+  inventory checks other than the full linked-evidence check (which the
+  migration ran) and AC2 derived legality all pass. Details are in
+  `.claude-pr/c24-scratch/docs.md` and the peer notes beside it.
+* Frontend: 244 of 244 tests pass on Node 22.24.0.
+
+**Not claimed.** Row closures, M1 completion, CI or full gates (full suite,
+coverage, pip-audit, detect-secrets), Codex review, publication, activation
+and Owner acceptance.
 
 ## Surfaced for the Owner
 

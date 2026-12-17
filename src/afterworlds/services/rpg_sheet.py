@@ -156,6 +156,8 @@ def _judge_revision(
         + proficiency_legality.revision_failures(index, stored, state)
         + armor_class_legality.revision_failures(index, stored, state)
         + trait_legality.revision_failures(index, stored, state)
+        + sheet_legality.derived_revision_failures(index, stored, state)
+        + advancement.eligibility_revision_failures(index, stored, state)
     )
     if failures:
         raise InvalidStateError(failures)
@@ -286,6 +288,13 @@ class LevelOffer:
     #: the level (#231 Owner ruling on hidden checks), sent as
     #: ``primal_strength``; none chosen keeps each skill's usual ability.
     primal_strength_options: tuple[Skill, ...] = ()
+    #: The level first gains Heroic Warrior's Heroic Inspiration: its standing
+    #: hidden-roll preference, sent as ``heroic_inspiration_hidden_reroll``;
+    #: unset saves it (#231).
+    heroic_inspiration_preference_offered: bool = False
+    #: The level gains Heroic Warrior: its standing hidden-turn preference,
+    #: sent as ``heroic_warrior_hidden_turn``; unset gains it (#231).
+    heroic_warrior_preference_offered: bool = False
 
 
 #: The picks of :class:`advancement.LevelPicks`, as stored and returned.
@@ -299,6 +308,8 @@ _PICKS = (
     "domain",
     "forgo",
     "primal_strength",
+    "heroic_inspiration_hidden_reroll",
+    "heroic_warrior_hidden_turn",
 )
 #: Removal keys :mod:`trait_legality` owns (``trait_legality.key``).
 _TRAIT_KEYS = tuple(f"{name}:" for name in trait_legality.FIELDS)
@@ -335,6 +346,8 @@ class DieRequest:
     domain: str | None = None
     forgo: bool = False
     primal_strength: tuple[str, ...] = ()
+    heroic_inspiration_hidden_reroll: str | None = None
+    heroic_warrior_hidden_turn: str | None = None
     #: What those picks record, in words, as reviewed when the request was made.
     grants: tuple[str, ...] = ()
 
@@ -370,6 +383,8 @@ class LevelGain:
     domain: str | None = None
     forgo: bool = False
     primal_strength: tuple[str, ...] = ()
+    heroic_inspiration_hidden_reroll: str | None = None
+    heroic_warrior_hidden_turn: str | None = None
     grants: tuple[str, ...] = ()
 
 
@@ -429,6 +444,9 @@ class SheetReview:
     #: a held source, or that conflict (``trait_legality``): the player keeps
     #: or removes each (repair ``remove`` by ``trait_legality.key``).
     trait_findings: tuple[trait_legality.TraitFinding, ...] = ()
+    #: Recorded subclasses not gained yet or not the class's: the player
+    #: removes each (repair ``remove`` by ``SubclassFinding.key``) or keeps it.
+    subclass_findings: tuple[advancement.SubclassFinding, ...] = ()
     #: Primal Knowledge's choice is open and every skill it offers is held:
     #: the earlier choices' picks that may move to it (Owner ruling).
     exchanges: tuple[proficiency_legality.Exchange, ...] = ()
@@ -556,6 +574,8 @@ def _offers(
                 primal_knowledge_fallback=picks.fallback,
                 primal_knowledge_specialize=picks.specialize,
                 primal_strength_options=picks.strength_options,
+                heroic_inspiration_preference_offered=picks.heroic_preference,
+                heroic_warrior_preference_offered=picks.warrior_preference,
             )
         )
     return tuple(offers)
@@ -720,11 +740,18 @@ def _full_repair(
                 )
             )
         return state, held, (), ()
-    # Speed and damage-response removals are judged on the sheet as stored.
+    # Subclass, Speed and damage-response removals are judged on the sheet as
+    # stored.
+    subclasses = tuple(k for k in remove if k.startswith(advancement.SUBCLASS_KEY))
+    state, dropped = advancement.subclass_removed(index, state, subclasses)
+    remove = tuple(k for k in remove if k not in subclasses)
     traits = tuple(k for k in remove if k.startswith(_TRAIT_KEYS))
     state, removed = trait_legality.edited(index, state, traits)
+    removed = dropped + removed
     state, added = trait_legality.repaired(index, state)
     removed += added
+    state, derived = sheet_legality.derived_repaired(index, state)
+    removed += derived
     remove = tuple(k for k in remove if k not in traits)
     state, changes = proficiency_legality.repaired(index, state)
     state, edits, warnings = proficiency_legality.edited(
@@ -1033,6 +1060,10 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     problems = sheet_legality.hit_point_failures(index, state)
     grant_problems = proficiency_legality.grant_failures(index, state)
     trait_problems = trait_legality.failures(index, state)
+    trait_problems += sheet_legality.derived_failures(index, state)
+    # An established sheet's class entries are never judged again on today's
+    # scores (``advancement.entry_failures`` is for setup and new entries).
+    subclass_problems = advancement.subclass_failures(index, state)
     waiting = _held_event(session, story_id, stored) is not None
     proposal = None
     if (
@@ -1092,8 +1123,12 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         die_request=_open_die_request(session, story_id, stored),
         grant_problems=grant_problems
         + armor_class_legality.failures(index, state)
-        + trait_problems,
+        + trait_problems
+        + subclass_problems,
         trait_findings=() if closed else trait_legality.findings(index, state),
+        subclass_findings=(
+            () if closed else advancement.subclass_findings(index, state)
+        ),
         # Nothing is offered while the GameMaster's ruling waits, or when the
         # repair on offer is one (it writes no field, so takes no pick).
         choices=() if closed else proficiency_legality.open_choices(index, base),
@@ -1540,6 +1575,12 @@ def advance(
         if getattr(state, k) != getattr(after, k)
         and (k != "classes" or picks.subclass is not None)
     ]
+    # Scalars, so kept apart from ``_dump``'s tuples.
+    moved = [
+        p
+        for p in ("heroic_inspiration_hidden_reroll", "heroic_warrior_hidden_turn")
+        if getattr(state, p) != getattr(after, p)
+    ]
     _append(
         session,
         story_id,
@@ -1558,12 +1599,14 @@ def advance(
                 "hit_point_dice": _dump(state.hit_point_dice),
                 "usage_counters": _dump(state.usage_counters),
                 **{k: _dump(getattr(state, k)) for k in granted},
+                **{p: getattr(state, p) for p in moved},
             },
             "after": {
                 "hit_points": _hit_points_json(after),
                 "hit_point_dice": _dump(after.hit_point_dice),
                 "usage_counters": _dump(after.usage_counters),
                 **{k: _dump(getattr(after, k)) for k in granted},
+                **{p: getattr(after, p) for p in moved},
             },
         },
         now=now,

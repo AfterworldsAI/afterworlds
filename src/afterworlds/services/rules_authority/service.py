@@ -338,6 +338,7 @@ class RulesAuthorityService:
             records=selected,
             members=tuple(m for m in authority.members if m[0] in read),
             readings=tuple(r for r in authority.readings if r[0] in read),
+            spell_lists=tuple(s for s in authority.spell_lists if s[0] in keys),
         )
 
     # -- Views --------------------------------------------------------------

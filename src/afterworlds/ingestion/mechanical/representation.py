@@ -3633,6 +3633,22 @@ class FactFamily(StrEnum):
     EFFECT_OPTION_CHOICE = "effect_option_choice"
     #: Schema 35. An attack whose bonus and damage are printed formulas.
     FORMULA_ATTACK = "formula_attack"
+    #: Schema 36, CRD Issue 15d C24. Heroic Inspiration gained at turn start.
+    HEROIC_INSPIRATION_TURN_GAIN = "heroic_inspiration_turn_gain"
+    #: Schema 36. Hit Points regained at the start of the subject's turns.
+    TURN_START_HIT_POINT_REGAIN = "turn_start_hit_point_regain"
+    #: Schema 36. A bonus to some ability checks equal to an ability modifier.
+    ABILITY_CHECK_BONUS = "ability_check_bonus"
+    #: Schema 36. An amount a feature subtracts from fall damage.
+    FALL_DAMAGE_REDUCTION = "fall_damage_reduction"
+    #: Schema 36. Hit Points the subject may drop to instead of 0.
+    ZERO_HIT_POINT_ALTERNATIVE = "zero_hit_point_alternative"
+    #: Schema 36. A fixed number of uses regained on finishing a rest.
+    USES_UNTIL_REST = "uses_until_rest"
+    #: Schema 36. Temporary Hit Points gained when an enemy drops to 0.
+    KILL_TEMPORARY_HIT_POINTS = "kill_temporary_hit_points"
+    #: Schema 36. A fall slowed to a rate, with no damage on landing.
+    SLOWED_DESCENT = "slowed_descent"
 
 
 # ---------------------------------------------------------------------------
@@ -8378,6 +8394,169 @@ class FormulaAttackFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class HeroicInspirationTurnGainFact:
+    """Schema 36 (CRD Issue 15d C24): the subject may give itself Heroic
+    Inspiration when it starts its turn without it, only ``during_combat``
+    when so stated. Heroic Warrior: *"During combat, you can give yourself
+    Heroic Inspiration whenever you start your turn without it."*
+
+    **Why not** :class:`HeroicInspirationGainFact`: its ``on_finishing`` is a
+    rest and is required; widening it would change an accepted family.
+    *"without it"* is this trigger's own condition, not the limit's: the
+    limit (:class:`HeroicInspirationLimitFact`) settles a gain while holding
+    one, which this trigger never makes. Sits only on a class feature, at
+    most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HEROIC_INSPIRATION_TURN_GAIN
+
+    during_combat: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class TurnStartHitPointRegainFact:
+    """Schema 36 (CRD Issue 15d C24): at the start of each of its turns the
+    subject regains ``base`` plus its ``adds_modifier`` modifier in Hit
+    Points, if it is Bloodied (when ``while_bloodied``) and has at least
+    ``minimum_hit_points``. Heroic Rally: *"At the start of each of your turns,
+    you regain Hit Points equal to 5 plus your Constitution modifier if you are
+    Bloodied and have at least 1 Hit Point."*
+
+    **Why not** :class:`HealingFact`: it states dice or a flat amount, with no
+    modifier term and no trigger. **Why not**
+    :class:`CreatureRegenerationFact`: a stat block's fixed amount, with its
+    suppression. Sits only on a class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.TURN_START_HIT_POINT_REGAIN
+
+    base: int
+    adds_modifier: AbilityScore
+    while_bloodied: bool
+    minimum_hit_points: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class AbilityCheckBonusFact:
+    """Schema 36 (CRD Issue 15d C24): the subject's ``ability`` checks with any
+    of ``skills`` gain a bonus equal to its ``modifier`` modifier, at least
+    ``minimum``. Thaumaturge: *"a bonus to your Intelligence (Arcana or
+    Religion) checks. The bonus equals your Wisdom modifier (minimum of
+    +1)."*
+
+    **Why not** :class:`CreatureSkillBonus`: a stat block's printed flat
+    total. **Why not** :class:`DerivedQuantityFact`: a time quantity. Every
+    skill is governed by ``ability`` and named once, in printed order. Sits
+    only on a class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ABILITY_CHECK_BONUS
+
+    ability: AbilityScore
+    skills: tuple[Skill, ...]
+    modifier: AbilityScore
+    minimum: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class FallDamageReductionFact:
+    """Schema 36 (CRD Issue 15d C24): the damage the subject takes from a fall
+    is reduced by ``reduced_by``. Slow Fall: *"reduce any damage you take from
+    the fall by an amount equal to five times your Monk level."* The Reaction
+    it is taken with is the accepted ``action_economy`` beside it.
+
+    **Why not** :class:`DamageModificationFact`: a factor on Falling's own
+    record (*"halved"*), not an amount another feature subtracts. Sits only on
+    a class feature, at most once per component; that the class record is a
+    class of this release is relational."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FALL_DAMAGE_REDUCTION
+
+    reduced_by: ClassLevelMultiple
+
+
+@dataclass(frozen=True, kw_only=True)
+class ZeroHitPointAlternativeFact:
+    """Schema 36 (CRD Issue 15d C24): when the subject is reduced to 0 Hit
+    Points but not killed outright, it may drop to ``hit_points`` instead. Orc
+    Relentless Endurance: *"When you are reduced to 0 Hit Points but not killed
+    outright, you can drop to 1 Hit Point instead."*
+
+    **An option** (*"you can"*). *"Not killed outright"* defers to the
+    Instant Death rules, their own facts. **Why not**
+    :class:`ZeroHitPointSaveOptionFact`: a save against a DC while an effect is
+    active. **Why not** :class:`ZeroHitPointSaveFact`: a stat block clause
+    with a damage-plus DC. Its limit, where printed, is
+    :class:`UsesUntilRestFact` beside it. Sits only on a species, class
+    feature or feat."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ZERO_HIT_POINT_ALTERNATIVE
+
+    hit_points: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class UsesUntilRestFact:
+    """Schema 36 (CRD Issue 15d C24): the subject may use the component's
+    effect ``uses`` times, then not again until it finishes one of
+    ``regained_on_finishing``. Relentless Endurance: *"Once you use this
+    trait, you can't do so again until you finish a Long Rest."*
+
+    **Why not** :class:`FeatureUsesFact`: its count is a class table column.
+    **Why not** :class:`UsageLimitRuleFact`: its kinds are the stat block
+    notations. **Why not** :class:`ResourceRecoveryFact`: its
+    ``resource_key`` is a bare string nothing resolves. ``regained_on_finishing``
+    is non-empty and in :class:`RestKind` order. Sits only on a species, class
+    feature or feat."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.USES_UNTIL_REST
+
+    uses: int
+    regained_on_finishing: tuple[RestKind, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class KillTemporaryHitPointsFact:
+    """Schema 36 (CRD Issue 15d C24): when the subject reduces an enemy to 0
+    Hit Points, it gains Temporary Hit Points equal to its ``modifier``
+    modifier plus ``plus_level``, at least ``minimum``; and the same when
+    someone else reduces an enemy within ``also_others_within_ft`` feet of it
+    (when set). Dark One's Blessing: *"When you reduce an enemy to 0 Hit
+    Points, you gain Temporary Hit Points equal to your Charisma modifier plus
+    your Warlock level (minimum of 1 Temporary Hit Point). You also gain this
+    benefit if someone else reduces an enemy within 10 feet of you to 0 Hit
+    Points."*
+
+    **What it deliberately does not state.** Who is an enemy (the scene's),
+    and keeping or replacing Temporary Hit Points already held (the general
+    rule's). **Why not** :class:`HealingFact`: Temporary Hit Points are not
+    healing. Sits only on a class feature, at most once per component; that
+    the class record is a class of this release is relational."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.KILL_TEMPORARY_HIT_POINTS
+
+    modifier: AbilityScore
+    plus_level: ClassLevelMultiple
+    minimum: int
+    also_others_within_ft: int | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class SlowedDescentFact:
+    """Schema 36 (CRD Issue 15d C24): when the subject falls it descends
+    ``feet_per_round`` feet per round and takes no damage from falling.
+    Ring of Feather Falling: *"When you fall while wearing this ring, you
+    descend 60 feet per round and take no damage from falling."*
+
+    **No damage is the family's meaning**, as the printed sentence pairs
+    the rate with it. Wearing and attunement are the item's, read where
+    the sheet records them. **Why not** :class:`FallDamageReductionFact`:
+    an amount a feature subtracts, taken with a Reaction. Sits only on a
+    magic item, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.SLOWED_DESCENT
+
+    feet_per_round: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -9623,6 +9802,14 @@ MechanicalFact = (
     | AttackReachFact
     | EffectOptionChoiceFact
     | FormulaAttackFact
+    | HeroicInspirationTurnGainFact
+    | TurnStartHitPointRegainFact
+    | AbilityCheckBonusFact
+    | FallDamageReductionFact
+    | ZeroHitPointAlternativeFact
+    | UsesUntilRestFact
+    | KillTemporaryHitPointsFact
+    | SlowedDescentFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -14101,6 +14288,13 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     # A reach in feet, and the damage formula's printed base (1).
     AttackReachFact: {"reach_feet": 1},
     FormulaAttackFact: {"damage_base": 0},
+    # Schema 36 (CRD Issue 15d C24): printed amounts, floors, counts, a distance.
+    TurnStartHitPointRegainFact: {"base": 1, "minimum_hit_points": 1},
+    AbilityCheckBonusFact: {"minimum": 1},
+    ZeroHitPointAlternativeFact: {"hit_points": 1},
+    UsesUntilRestFact: {"uses": 1},
+    KillTemporaryHitPointsFact: {"minimum": 1, "also_others_within_ft": 1},
+    SlowedDescentFact: {"feet_per_round": 1},
 }
 
 
@@ -14729,6 +14923,20 @@ def _rule_effect_option_choice(fact: EffectOptionChoiceFact) -> list[str]:
     return []
 
 
+def _rule_ability_check_bonus(fact: AbilityCheckBonusFact) -> list[str]:
+    if not _in_order(fact.skills, list(Skill)) or any(
+        SKILL_ABILITY[s] is not fact.ability for s in fact.skills
+    ):
+        return ["a check bonus names each skill of its ability once, in skill order"]
+    return []
+
+
+def _rule_uses_until_rest(fact: UsesUntilRestFact) -> list[str]:
+    if not _in_order(fact.regained_on_finishing, list(RestKind)):
+        return ["uses come back on finishing each named rest once, in rest order"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -14781,6 +14989,9 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.DAMAGE_TRIGGERED_ATTACK: _rule_damage_triggered_attack,
     FactFamily.DIE_REROLL: _rule_die_reroll,
     FactFamily.EFFECT_OPTION_CHOICE: _rule_effect_option_choice,
+    # Schema 36 (CRD Issue 15d C24), likewise.
+    FactFamily.ABILITY_CHECK_BONUS: _rule_ability_check_bonus,
+    FactFamily.USES_UNTIL_REST: _rule_uses_until_rest,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -15116,6 +15327,30 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_35_FACT_CLASSES}
+)
+
+#: The eight families schema 36 admitted (CRD Issue 15d C24), on the same terms.
+_SCHEMA_36_FACT_CLASSES: tuple[type[Any], ...] = (
+    HeroicInspirationTurnGainFact,
+    TurnStartHitPointRegainFact,
+    AbilityCheckBonusFact,
+    FallDamageReductionFact,
+    ZeroHitPointAlternativeFact,
+    UsesUntilRestFact,
+    KillTemporaryHitPointsFact,
+    SlowedDescentFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_36_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_36_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_36_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -15470,7 +15705,16 @@ assert (
 #: ``resource_expenditure``. No field on any accepted family and no
 #: component key, so every accepted fact key and provenance coordinate has
 #: the same canonical form under 34 and 35.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-35"
+#:
+#: Version ``36`` admits eight fact families (CRD Issue 15d C24):
+#: :class:`HeroicInspirationTurnGainFact`, :class:`TurnStartHitPointRegainFact`,
+#: :class:`AbilityCheckBonusFact`, :class:`FallDamageReductionFact`,
+#: :class:`ZeroHitPointAlternativeFact`, :class:`UsesUntilRestFact`,
+#: :class:`KillTemporaryHitPointsFact` and :class:`SlowedDescentFact`.
+#: No vocabulary member, no value object,
+#: no field on any accepted family and no component key, so every accepted fact
+#: key and provenance coordinate has the same canonical form under 35 and 36.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-36"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -16196,6 +16440,11 @@ def _introductions() -> tuple[_Introduction, ...]:
             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_35)
             for member in members
         )
+    # Schema 36 adds seven families and nothing else.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_36)
+        for family in _SCHEMA_36_FAMILIES
+    )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -17316,6 +17565,13 @@ _SCHEMA_35_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
     for member in members
 )
 
+SCHEMA_36 = "5d-representation-schema-36"
+
+#: The eight families schema 36 admitted, CRD Issue 15d C24.
+_SCHEMA_36_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_36_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -17411,6 +17667,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_33_FAMILIES, SCHEMA_33),
     (_SCHEMA_34_FAMILIES, SCHEMA_34),
     (_SCHEMA_35_FAMILIES, SCHEMA_35),
+    (_SCHEMA_36_FAMILIES, SCHEMA_36),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -18115,6 +18372,43 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_33,
             SCHEMA_34,
             SCHEMA_35,
+        }
+    ),
+    SCHEMA_36: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
+            SCHEMA_31,
+            SCHEMA_32,
+            SCHEMA_33,
+            SCHEMA_34,
+            SCHEMA_35,
+            SCHEMA_36,
         }
     ),
 }

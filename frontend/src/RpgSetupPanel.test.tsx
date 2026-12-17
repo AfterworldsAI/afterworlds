@@ -109,6 +109,8 @@ describe("RpgSetupPanel (ADR-015c)", () => {
       problems: ["missing_state at ability_scores: not recorded"],
       persistent_rage_preference_offered: false,
       heroic_inspiration_preference_offered: false,
+      relentless_endurance_preference_offered: false,
+      heroic_warrior_preference_offered: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSetup.mockResolvedValue(
@@ -196,6 +198,8 @@ describe("RpgSetupPanel (ADR-015c)", () => {
           notes: [note],
           persistent_rage_preference_offered: false,
           heroic_inspiration_preference_offered: false,
+          relentless_endurance_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           schema_version: 1,
         },
       }),
@@ -232,6 +236,8 @@ describe("RpgSetupPanel (ADR-015c)", () => {
         primal_strength_options: ["perception", "stealth", "survival"],
         persistent_rage_preference_offered: true,
         heroic_inspiration_preference_offered: false,
+        relentless_endurance_preference_offered: false,
+        heroic_warrior_preference_offered: false,
         schema_version: 1,
       },
     });
@@ -250,6 +256,8 @@ describe("RpgSetupPanel (ADR-015c)", () => {
           problems: [],
           persistent_rage_preference_offered: false,
           heroic_inspiration_preference_offered: true,
+          relentless_endurance_preference_offered: false,
+          heroic_warrior_preference_offered: false,
           schema_version: 1,
         },
       }),
@@ -271,6 +279,77 @@ describe("RpgSetupPanel (ADR-015c)", () => {
         heroic_inspiration_hidden_reroll: "reroll_natural_1",
       }),
     );
+  });
+
+  function hidden(endurance: boolean, warrior: boolean): RpgSetupView {
+    return view({
+      phase: "character_creation",
+      selected_package_uuid: PKG,
+      candidate: {
+        revision: 4,
+        path: "gm_led",
+        sheet: [],
+        unresolved: [],
+        problems: [],
+        persistent_rage_preference_offered: false,
+        heroic_inspiration_preference_offered: false,
+        relentless_endurance_preference_offered: endurance,
+        heroic_warrior_preference_offered: warrior,
+        schema_version: 1,
+      },
+    });
+  }
+
+  it("sets the hidden-drop and hidden-turn preferences, conserving and gaining by default", async () => {
+    mocks.getRpgSetup.mockResolvedValue(hidden(true, true));
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    const conserve = await screen.findByRole("radio", {
+      name: "Save it for later",
+    });
+    const gain = screen.getByRole("radio", { name: "Gain Heroic Inspiration" });
+    expect(conserve).toBeChecked();
+    expect(gain).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenLastCalledWith(STORY, 4, {
+        primal_strength: [],
+      }),
+    );
+  });
+
+  it("sends use and decline when the player chooses them", async () => {
+    mocks.getRpgSetup.mockResolvedValue(hidden(true, true));
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    fireEvent.click(
+      await screen.findByRole("radio", {
+        name: "Use it: drop to 1 Hit Point instead",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Start the turn without it" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 4, {
+        primal_strength: [],
+        relentless_endurance_hidden_drop: "use",
+        heroic_warrior_hidden_turn: "decline",
+      }),
+    );
+  });
+
+  it("asks neither where neither feature is gained", async () => {
+    mocks.getRpgSetup.mockResolvedValue(hidden(false, false));
+    renderPanel();
+    await screen.findByRole("button", { name: "Accept character" });
+    expect(screen.queryByText(/Relentless Endurance/)).toBeNull();
+    expect(screen.queryByText(/Heroic Warrior/)).toBeNull();
   });
 
   it("sets Primal Knowledge and Persistent Rage preferences as the features are gained, saving for later by default", async () => {

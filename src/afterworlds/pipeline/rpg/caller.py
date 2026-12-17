@@ -865,7 +865,14 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "For begin_turn of a dying subject: which"
                                 " creatures marked save_aura in the scene have"
                                 " it within an aura that covers it (an empty"
-                                " list if none). Null otherwise."
+                                " list if none). In an encounter, for"
+                                " begin_turn, saving_throw or"
+                                " death_saving_throw (and in an attack's or"
+                                " save effect's own auras_in_range): also the"
+                                " combatants whose aura reaches the subject as"
+                                " its turn begins, or that count the roller"
+                                " as an ally within the aura's range. Null"
+                                " when not asked."
                             )
                         },
                         "riding": {

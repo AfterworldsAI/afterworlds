@@ -2954,6 +2954,10 @@ export interface components {
             persistent_rage_hidden_initiative?: "regain_expended_uses" | null;
             /** Heroic Inspiration Hidden Reroll */
             heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
+            /** Relentless Endurance Hidden Drop */
+            relentless_endurance_hidden_drop?: "use" | null;
+            /** Heroic Warrior Hidden Turn */
+            heroic_warrior_hidden_turn?: "decline" | null;
             /** Base Armor Class */
             base_armor_class?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience") | null;
             /**
@@ -3017,6 +3021,16 @@ export interface components {
              * @default false
              */
             heroic_inspiration_preference_offered: boolean;
+            /**
+             * Relentless Endurance Preference Offered
+             * @default false
+             */
+            relentless_endurance_preference_offered: boolean;
+            /**
+             * Heroic Warrior Preference Offered
+             * @default false
+             */
+            heroic_warrior_preference_offered: boolean;
             /** Base Armor Class Options */
             base_armor_class_options?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience")[];
             /**
@@ -3112,6 +3126,10 @@ export interface components {
             forgo: boolean;
             /** Primal Strength */
             primal_strength?: string[];
+            /** Heroic Inspiration Hidden Reroll */
+            heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
+            /** Heroic Warrior Hidden Turn */
+            heroic_warrior_hidden_turn?: "decline" | null;
             /** Grants */
             grants?: string[];
             /**
@@ -3322,6 +3340,10 @@ export interface components {
             forgo: boolean;
             /** Primal Strength */
             primal_strength?: string[];
+            /** Heroic Inspiration Hidden Reroll */
+            heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
+            /** Heroic Warrior Hidden Turn */
+            heroic_warrior_hidden_turn?: "decline" | null;
             /** Grants */
             grants?: string[];
             /**
@@ -3372,6 +3394,16 @@ export interface components {
             primal_knowledge_specialize?: components["schemas"]["RpgSpecializationOptionDTO"][];
             /** Primal Strength Options */
             primal_strength_options?: string[];
+            /**
+             * Heroic Inspiration Preference Offered
+             * @default false
+             */
+            heroic_inspiration_preference_offered: boolean;
+            /**
+             * Heroic Warrior Preference Offered
+             * @default false
+             */
+            heroic_warrior_preference_offered: boolean;
             /**
              * Schema Version
              * @default 1
@@ -3595,6 +3627,10 @@ export interface components {
             specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /** Primal Strength */
             primal_strength?: string[];
+            /** Heroic Inspiration Hidden Reroll */
+            heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
+            /** Heroic Warrior Hidden Turn */
+            heroic_warrior_hidden_turn?: "decline" | null;
             /**
              * Schema Version
              * @default 1

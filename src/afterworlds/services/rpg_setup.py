@@ -52,7 +52,10 @@ from afterworlds.pipeline.rpg import (
     sheet_legality,
     trait_legality,
 )
-from afterworlds.pipeline.rpg.advancement import strength_refusal
+from afterworlds.pipeline.rpg.advancement import (
+    eligibility_failures,
+    strength_refusal,
+)
 from afterworlds.pipeline.rpg.setup_writer import (
     CharacterProposalResult,
     ConfigurationSummaryResult,
@@ -71,8 +74,10 @@ from afterworlds.services.dnd5e_state.validation import (
     base_armor_class_of,
     character_readiness,
     heroic_inspiration_preference_offered,
+    heroic_warrior_preference_offered,
     persistent_rage_preference_offered,
     primal_strength_options,
+    relentless_endurance_preference_offered,
     validate_character,
 )
 
@@ -85,6 +90,8 @@ PLAYER_PREFERENCES = (
     "primal_strength_skills",
     "persistent_rage_hidden_initiative",
     "heroic_inspiration_hidden_reroll",
+    "relentless_endurance_hidden_drop",
+    "heroic_warrior_hidden_turn",
 )
 
 
@@ -252,6 +259,9 @@ def _judge(
     failures += armor_class_legality.failures(index, state)
     # Recorded Speeds and damage responses: standing grants of held sources.
     failures += trait_legality.failures(index, state)
+    # Hit Point Dice and creature type; a subclass and each class entered.
+    failures += sheet_legality.derived_failures(index, state)
+    failures += eligibility_failures(index, state)
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     notes = list(proficiency_legality.overlap_notes(index, state))
     return binding.model_dump(mode="json"), problems, notes
@@ -263,24 +273,28 @@ def preference_offers(
     proposal: dict[str, Any],
     *,
     now: str,
-) -> tuple[tuple[Skill, ...], bool, bool]:
+) -> tuple[tuple[Skill, ...], bool, bool, bool, bool]:
     """The standing preferences *proposal*'s features are gained with (#231):
-    Primal Knowledge's skills that may use Strength in hidden checks, whether
-    Persistent Rage's hidden-Initiative preference is offered, and whether
-    Heroic Inspiration's hidden-roll preference is (Resourceful). None when
-    the proposal or its binding cannot be read (its problems say why)."""
+    Primal Knowledge's skills that may use Strength in hidden checks, then
+    whether each hidden-roll preference is offered: Persistent Rage's
+    hidden Initiative, Heroic Inspiration's reroll (Resourceful or Heroic
+    Warrior), Relentless Endurance's hidden drop and Heroic Warrior's hidden
+    turn. None when the proposal or its binding cannot be read (its problems
+    say why)."""
     if package_uuid is None:
-        return (), False, False
+        return (), False, False, False, False
     try:
         binding = current_binding(session, package_uuid, now=now)
         state = Dnd5eCharacterState.model_validate(proposal)
     except (BindingRefusedError, ValidationError):
-        return (), False, False
+        return (), False, False, False, False
     index = authority_index(session, binding, now=now)
     return (
         primal_strength_options(index, state),
         persistent_rage_preference_offered(index, state),
         heroic_inspiration_preference_offered(index, state),
+        relentless_endurance_preference_offered(index, state),
+        heroic_warrior_preference_offered(index, state),
     )
 
 
@@ -586,13 +600,16 @@ def accept_character(
     persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None,
     base_armor_class: BaseArmorClassChoice | None = None,
     heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None,
+    relentless_endurance_hidden_drop: Literal["use"] | None = None,
+    heroic_warrior_hidden_turn: Literal["decline"] | None = None,
 ) -> None:
     """Record the displayed candidate as the story's character, with the
     Sojourner's standing preferences for the features it gains (#231):
     *primal_strength* (skill values of the offered Primal Knowledge skills)
     *persistent_rage_hidden_initiative* (absent: saved for later) and
     *heroic_inspiration_hidden_reroll* (absent: saved; kept across Long
-    Rests), and,
+    Rests), *relentless_endurance_hidden_drop* (absent: saved) and
+    *heroic_warrior_hidden_turn* (absent: gained), and,
     where the candidate's base AC calculations differ, the Sojourner's own
     *base_armor_class* (CRD Issue 15d AC2: required then, and it replaces any
     the GM's candidate recorded; refused where nothing is offered). A
@@ -648,7 +665,7 @@ def accept_character(
     if problems:
         raise SetupInvalidError("the character is not ready to accept", problems)
     assert setup.selected_package_uuid is not None  # noqa: S101 -- no problems
-    options, persistent, heroic = preference_offers(
+    options, persistent, heroic, endurance, warrior = preference_offers(
         session, setup.selected_package_uuid, candidate.proposal, now=now
     )
     if refused := strength_refusal(options, primal_strength):
@@ -661,7 +678,18 @@ def accept_character(
     if heroic_inspiration_hidden_reroll is not None and not heroic:
         raise SetupInvalidError(
             "This character has not gained Resourceful with a Heroic "
-            "Inspiration reroll, so it has no hidden-roll preference to set."
+            "Inspiration reroll, or Heroic Warrior, so it has no hidden-roll "
+            "preference to set."
+        )
+    if relentless_endurance_hidden_drop is not None and not endurance:
+        raise SetupInvalidError(
+            "This character has no Relentless Endurance, so it has no "
+            "preference to set for it."
+        )
+    if heroic_warrior_hidden_turn is not None and not warrior:
+        raise SetupInvalidError(
+            "This character has not gained Heroic Warrior, so it has no "
+            "preference to set for it."
         )
     bases = base_armor_class_offers(
         session, setup.selected_package_uuid, candidate.proposal, now=now
@@ -683,6 +711,8 @@ def accept_character(
             ),
             "persistent_rage_hidden_initiative": persistent_rage_hidden_initiative,
             "heroic_inspiration_hidden_reroll": heroic_inspiration_hidden_reroll,
+            "relentless_endurance_hidden_drop": relentless_endurance_hidden_drop,
+            "heroic_warrior_hidden_turn": heroic_warrior_hidden_turn,
             **(
                 {"base_armor_class": base_armor_class_of(base_armor_class)}
                 if base_armor_class is not None

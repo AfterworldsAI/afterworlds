@@ -683,6 +683,12 @@ class RpgCharacterCandidateDTO(BaseModel):
     #: Whether Heroic Inspiration's hidden-roll preference is offered
     #: (Resourceful gained, the reroll typed).
     heroic_inspiration_preference_offered: bool = False
+    #: Whether Relentless Endurance's hidden-drop preference is offered (an
+    #: Orc, the trait typed).
+    relentless_endurance_preference_offered: bool = False
+    #: Whether Heroic Warrior's hidden-turn preference is offered (gained,
+    #: its turn-start gain typed).
+    heroic_warrior_preference_offered: bool = False
     #: Only One Base AC: where the candidate's base Armor Class calculations
     #: give different results, the ones the Sojourner chooses between on
     #: Accept (sent as ``base_armor_class``, then required); empty otherwise.
@@ -751,6 +757,11 @@ class RpgAcceptCharacterRequest(BaseModel):
     persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None
     #: Omitted: Heroic Inspiration is saved on hidden rolls.
     heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
+    #: Omitted: Relentless Endurance is saved on a hidden drop to 0.
+    relentless_endurance_hidden_drop: Literal["use"] | None = None
+    #: Omitted: Heroic Warrior's Heroic Inspiration is taken as a hidden turn
+    #: begins.
+    heroic_warrior_hidden_turn: Literal["decline"] | None = None
     #: The Sojourner's base Armor Class, one of the candidate's
     #: ``base_armor_class_options``: required when it offers any.
     base_armor_class: BaseArmorClassChoice | None = None
@@ -975,6 +986,14 @@ class RpgLevelOfferDTO(BaseModel):
     #: The skills (values) whose hidden checks the player may set to Strength
     #: while raging, sent as ``primal_strength``; unset keeps the usual ability.
     primal_strength_options: list[str] = Field(default_factory=list)
+    #: The level first gains Heroic Warrior's Heroic Inspiration: whether a
+    #: hidden D20 Test's natural 1 spends it to reroll, sent as
+    #: ``heroic_inspiration_hidden_reroll``; unset saves it (#231).
+    heroic_inspiration_preference_offered: bool = False
+    #: The level gains Heroic Warrior: whether its Heroic Inspiration is
+    #: declined as a hidden turn begins, sent as ``heroic_warrior_hidden_turn``;
+    #: unset gains it (#231).
+    heroic_warrior_preference_offered: bool = False
     schema_version: Literal[1] = 1
 
 
@@ -1003,6 +1022,8 @@ class RpgDieRequestDTO(BaseModel):
     domain: str | None = None
     forgo: bool = False
     primal_strength: list[str] = Field(default_factory=list)
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
+    heroic_warrior_hidden_turn: Literal["decline"] | None = None
     #: What those picks record, in words.
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
@@ -1037,6 +1058,8 @@ class RpgLevelGainDTO(BaseModel):
     domain: str | None = None
     forgo: bool = False
     primal_strength: list[str] = Field(default_factory=list)
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
+    heroic_warrior_hidden_turn: Literal["decline"] | None = None
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
@@ -1181,6 +1204,12 @@ class RpgSheetAdvanceRequest(BaseModel):
     primal_strength: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
         default_factory=list, max_length=10
     )
+    #: With ``heroic_inspiration_preference_offered``: spend Heroic
+    #: Inspiration on a hidden D20 Test's natural 1; unset saves it.
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
+    #: With ``heroic_warrior_preference_offered``: decline Heroic Warrior's
+    #: Heroic Inspiration as a hidden turn begins; unset gains it.
+    heroic_warrior_hidden_turn: Literal["decline"] | None = None
     schema_version: Literal[1] = 1
 
 

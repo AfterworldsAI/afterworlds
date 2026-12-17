@@ -205,6 +205,32 @@
 > preference set at acquisition, ledger and contest composition, and its ordering with Group 18. It is
 > inert under any binding that does not type the rerolls. Groups 1 to 18 are otherwise unchanged.
 
+> **Status note (2026-12-15, C24 player choices for CRD Issue 15d / #231 M1 — proposed):** C24's
+> optional benefits add no lifecycle mechanism. Each is an ordinary pending decision (Group 16,
+> 15b-35) of the operation that offers it, replayed from the ledger on resume. Each is inert under a
+> binding that does not type it; there its earlier refusal stands.
+> - Heroic Warrior (`begin_turn` in combat): gain or decline.
+> - Relentless Endurance (a drop to 0, after Relentless Rage's question): use or drop.
+> - Dark One's Blessing (Temporary Hit Points already held from another source): take or keep.
+> - Slow Fall (a damaging fall outside a tracked encounter, after the fall's die and its rerolls):
+>   use or take full damage.
+>
+> Hidden rolls never ask (ADR-015 Decision 5):
+> - Falls are always shown.
+> - A hidden drop follows the standing preference the player sets at setup
+>   (`relentless_endurance_hidden_drop`). Absent, the limited use is saved; `use` spends it.
+> - A hidden Blessing keeps the Temporary Hit Points already held.
+> - A hidden `begin_turn` with Heroic Warrior's offer pending follows the standing preference set
+>   where the feature is gained, at setup or at the level (`heroic_warrior_hidden_turn`). Absent,
+>   the free Heroic Inspiration is gained; `decline` refuses it. The gain is then certain, so it is
+>   previewed for the Turn's later operations. This settles the earlier open question under the
+>   Owner's standing #231 guidance, as relayed for this work: set preferences at acquisition,
+>   and favour the player where there is no tradeoff.
+>
+> In each case the shown operation still asks. The record notes `chosen_by: standing_preference`.
+>
+> Groups 1 to 18 are unchanged.
+
 ---
 
 ## Central Invariant
@@ -383,7 +409,7 @@ narrowly. It must be the certified release with exactly S1's override set (`over
 S1's accepted identity (`802ea038…`). Even then, a governing reroll component, or any of its facts,
 that an override supplied or changed still refuses. Any other override of a governing record
 refuses: a changed S1, a further override, or one on `character_origins.halfling`. The pins are
-re-checked whenever the certified release moves; they held across C23's recording.
+re-checked whenever the certified release moves; they held across C23's and C24's recordings.
 
 1. **Where.** In the shared dice path (`SequenceDice`), right after the holder's die is drawn or
    accepted and before any caller reads it, on the holder's turn or off it. Operations bind the holders

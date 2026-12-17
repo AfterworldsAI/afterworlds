@@ -1,0 +1,9 @@
+governing-components.json 0fe17db6103a9b569ae5dda354f561952f6052d1d03391cdcfc42807985c37cf
+executable operations: 25
+governing sets moved from C23: none
+fingerprints moved from C23: none
+components changed from C23: ['character_origins.orc/relentless_endurance', 'classes.cleric.divine_order/thaumaturge', 'classes.druid.primal_order/magician', 'classes.fighter.champion.heroic_warrior/heroic_warrior', 'classes.fighter.champion.remarkable_athlete/remarkable_athlete', 'classes.fighter.champion.survivor/heroic_rally', 'classes.monk.slow_fall/slow_fall', 'classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing', 'magic_items.ring_of_feather_falling/ring_of_feather_falling']
+record templates digest moved: ['character_origins.orc', 'classes.cleric.divine_order', 'classes.druid.primal_order', 'classes.fighter.champion.heroic_warrior', 'classes.fighter.champion.remarkable_athlete', 'classes.fighter.champion.survivor', 'classes.monk.slow_fall', 'classes.warlock.fiend_patron.dark_ones_blessing', 'magic_items.ring_of_feather_falling']
+pins differing from evidence: none
+packet's (its own head): []
+recertification passed

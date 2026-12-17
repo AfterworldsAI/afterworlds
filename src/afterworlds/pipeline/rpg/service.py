@@ -50,6 +50,7 @@ from afterworlds.mapper import coords
 from afterworlds.mapper.models import Token
 from afterworlds.models.context import AssembledContext
 from afterworlds.models.dnd5e_state import (
+    Encounter,
     ReadiedAction,
     ReadyResponse,
     ReadyTrigger,
@@ -100,6 +101,8 @@ from afterworlds.pipeline.rpg import (
     economy,
     encounter_rewards,
     encounters,
+    fiend,
+    prose_holds,
     reactions,
     rerolls,
     retaliation,
@@ -192,6 +195,9 @@ class UnknownPromptError(ValueError):
 
 
 _EDGE_OPERATIONS = ("begin_turn", "end_turn")
+#: The acting character's own saving throws (#231 M1, WS-D: an Aura of
+#: Authority covers an ally's).
+_SHEET_SAVES = ("saving_throw", "death_saving_throw")
 #: Encounter operations (issue #211 M2), checked against the coordination's
 #: encounter state like edges.
 _ENCOUNTER_OPERATIONS = (
@@ -1009,9 +1015,10 @@ def _moves_alone(
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"{proposal.check_label!r} could ask the Sojourner their Relentless "
-                "Rage choice before a creature's move later in the Turn, and the "
-                "Turn can pause for them only after its last move: put the move "
-                "first, or play the rest in a later Turn",
+                "Endurance or Relentless Rage choice before a creature's move "
+                "later in the Turn, and the Turn can pause for them only after "
+                "its last move: put the move first, or play the rest in a later "
+                "Turn",
             )
         shown_reroll = rerolling and proposal.visibility is not RollVisibility.HIDDEN
         if not (player_rolls or shown_reroll) or index > last_move:
@@ -1213,6 +1220,12 @@ class _CountingDice:
     def __init__(self, inner: DiceService) -> None:
         self._inner = inner
         self.rolled = 0
+
+    @property
+    def operation_hidden(self) -> bool:
+        """The wrapped sequence's flag: a hidden operation's optional benefit
+        follows the standing preference rather than asking (#231 C24)."""
+        return getattr(self._inner, "operation_hidden", False) is True
 
     def roll(self, expression: str) -> DiceResult:
         self.rolled += 1
@@ -2596,6 +2609,7 @@ class RpgAdjudicationPassService:
             # Taken before the scans: a change after it fails the commit.
             discovery = (story_id, self._discovery_reader(story_id))
         self._load_bounded(story_id, sheet, proposals, subjects)
+        self._load_blessing_holders(story_id, sheet, proposals, subjects)
         standing = coordination.document.encounter if coordination else None
         # CRD Issue 15d: no roll reads the encounter's sunlight finding
         # unasked. Each operation carries the GameMaster's determination for
@@ -2660,7 +2674,22 @@ class RpgAdjudicationPassService:
             rerolls.preflight(sheet, subjects, sequences=decisions)
         if decisions:
             _decisions_offered(proposals)
-        aura_holders = self._auras(story_id, sheet, proposals, subjects, delivered)
+        # #231 M1, WS-D: a combatant's start-of-turn aura or Aura of Authority.
+        covering = self._roster_holds(
+            story_id, sheet, proposals, subjects, standing, delivered
+        )
+        aura_holders = self._auras(
+            story_id,
+            sheet,
+            proposals,
+            subjects,
+            delivered,
+            frozenset(
+                str(s.subject_id)
+                for s in subjects.values()
+                if prose_holds.roster_holder(s)
+            ),
+        )
         # One subject's hand facts agree across the turn's operations: none
         # changes grip, so a difference is a contradiction.
         hands = {
@@ -2688,6 +2717,8 @@ class RpgAdjudicationPassService:
         changed: set[tuple[str, str]] = set()
         # Orcs above 0 Hit Points an earlier operation can damage.
         damaged: set[tuple[str, str]] = set()
+        # Subjects an earlier operation can damage or grapple (prose holds).
+        touched: set[tuple[str, str]] = set()
         # Subjects an earlier operation could change in a way a move's price
         # reads: `changed`, less a turn the mover opens without a death save
         # (issue #211 M2b3c1), which leaves it as the Turn read it.
@@ -2718,6 +2749,28 @@ class RpgAdjudicationPassService:
                     f"{RELENTLESS_ENDURANCE} turns on Hit Points an earlier "
                     "operation of this turn can lower; it needs a later turn",
                 )
+            # Likewise a held prose trait (#231 M1, WS-D, prose_holds).
+            held = touched & self._adapter.prose_held_targets(proposal, sheet, subjects)
+            # And a drop Dark One's Blessing turns on (#231 M1, C24, fiend).
+            blessed = touched & fiend.judged_on_hit_points(proposal, sheet, subjects)
+            if blessed:
+                kind, subject_id = sorted(blessed)[0]
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r} can drop {kind} {subject_id}, whose "
+                    f"drop to 0 {fiend.DARK_ONES_BLESSING} turns on was judged on Hit "
+                    "Points an earlier operation of this turn can lower; state "
+                    "target_is_enemy on the attacker's own attack, or use a later turn",
+                )
+            touched |= self._adapter.prose_touched(proposal)
+            if held:
+                kind, subject_id = sorted(held)[0]
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r} reaches {kind} {subject_id}, whose "
+                    "held trait was judged on Hit Points or a grapple an earlier "
+                    "operation of this turn can change; it needs a later turn",
+                )
             if proposal.creature_move is not None:
                 mover = proposal.creature_move.mover
                 mover_key: tuple[str, str] = (mover.kind, str(mover.subject_id))
@@ -2737,6 +2790,7 @@ class RpgAdjudicationPassService:
             if saving:
                 # "Out of range" of each aura holder is consumed too.
                 spatial |= aura_holders
+            spatial |= covering.get(offset, set())
             effect = proposal.creature_save_effect
             if effect is not None and effect.follows_move:
                 # A committed move's own effect (issue #211): code found its
@@ -3648,10 +3702,12 @@ class RpgAdjudicationPassService:
         proposals: list[RollProposal],
         subjects: dict[tuple[str, str], TurnSubject],
         delivered: int = 0,
+        also: frozenset[str] = frozenset(),
     ) -> set[tuple[str, str]]:
         """Refuse, before any die, a save another creature's aura could
         change (:mod:`.bystanders`). Holders are found in the whole story and
-        read like any other subject, so their revisions are rechecked."""
+        read like any other subject, so their revisions are rechecked.
+        *also*: combatant holders ``auras_in_range`` may name too."""
         forcing = []
         dropped: set[tuple[str, str]] = set()
         for p in proposals:
@@ -3671,6 +3727,13 @@ class RpgAdjudicationPassService:
         for holder in holders:
             if holder.sheet_id != sheet.sheet_id:
                 subjects.setdefault(("character", str(holder.sheet_id)), holder)
+        # A holder the Turn could change (an edge ending its condition) is
+        # read as active: its Incapacitated reading may not last (#231 M1).
+        unsettled = frozenset(
+            subject_id
+            for p in proposals
+            for _, subject_id in self._adapter.lifecycle_changes(p)
+        )
         for proposal, savers, relevant in forcing[delivered:]:
             selection = (
                 proposal.weapon_attack
@@ -3686,8 +3749,138 @@ class RpgAdjudicationPassService:
                     else proposal.auras_in_range
                 ),
                 relevant,
+                unsettled,
+                also,
             )
         return {("character", str(h.subject_id)) for h in holders}
+
+    def _roster_holds(
+        self,
+        story_id: UUID,
+        sheet: TurnCharacter,
+        proposals: list[RollProposal],
+        subjects: dict[tuple[str, str], TurnSubject],
+        standing: Encounter | None,
+        delivered: int,
+    ) -> dict[int, set[tuple[str, str]]]:
+        """Refuse, before any die, a turn start or roll another combatant's
+        held trait can change (#231 M1, WS-D, :func:`.prose_holds.
+        check_covering`). Holders are the encounter roster's creatures and
+        the Turn's subjects, read like any other subject so their revisions
+        are rechecked; outside an encounter only the Turn's subjects are
+        seen. A Barbed Hide holder's grappled combatants are added the same
+        way for its turn start. Returns, by offset after *delivered*, the
+        holders whose range each operation's ``auras_in_range`` stated."""
+        rolls: list[tuple[str | None, set[str]]] = []
+        dropped: set[tuple[str, str]] = set()
+        for p in proposals:
+            rollers = {i for _, i in self._aura_savers(p, sheet, subjects, dropped)}
+            dropped |= self._adapter.lifecycle_changes(p)
+            if p.weapon_attack is not None or p.operation in _SHEET_SAVES:
+                rollers.add(str(sheet.subject_id))
+            if p.creature_attack is not None:
+                rollers.add(str(p.creature_attack.attacker.subject_id))
+            starting = (
+                str(p.subject.subject_id)
+                if p.operation == "begin_turn" and p.subject is not None
+                else None
+            )
+            rolls.append((starting, rollers))
+        rolls = rolls[delivered:]
+        if not any(starting or rollers for starting, rollers in rolls):
+            return {}
+        # A Barbed Hide holder beginning its turn: any combatant, character
+        # too, may be the creature it grapples (``prose_holds.refuse_turn_start``).
+        barbed = [
+            s
+            for starting, _ in rolls
+            if starting is not None
+            and (s := subjects.get(("creature", starting))) is not None
+            and prose_holds.barbed(s)
+        ]
+        for entry in standing.order if standing is not None else ():
+            key = (entry.subject.kind, str(entry.subject.subject_id))
+            mine = key[0] == "character" and key[1] in {
+                str(sheet.subject_id),
+                str(sheet.sheet_id),
+            }
+            if mine or key in subjects or (key[0] != "creature" and not barbed):
+                continue
+            try:
+                if self._subject_loader is None:
+                    raise LookupError("no subject reader is wired")
+                combatant = self._subject_loader(
+                    story_id,
+                    SubjectRef(
+                        kind="creature" if key[0] == "creature" else "character",
+                        subject_id=entry.subject.subject_id,
+                    ),
+                )
+            except Exception as exc:  # noqa: BLE001 - fail closed, unnamed
+                # Its held trait would otherwise be omitted silently; the
+                # detail names no combatant the player may not have met.
+                raise AdjudicationRefusal(
+                    RefusalKind.MISSING_STATE,
+                    "a combatant of the encounter could not be read, so whether "
+                    "its trait changes this Turn is unknown",
+                ) from exc
+            if prose_holds.roster_holder(combatant) or any(
+                prose_holds.grappled_by(combatant, b) for b in barbed
+            ):
+                subjects[key] = combatant
+        holders = [s for s in subjects.values() if prose_holds.roster_holder(s)]
+        covering: dict[int, set[tuple[str, str]]] = {}
+        for offset, (proposal, (starting, rollers)) in enumerate(
+            zip(proposals[delivered:], rolls, strict=True)
+        ):
+            selection = (
+                proposal.weapon_attack
+                or proposal.creature_attack
+                or proposal.creature_save_effect
+            )
+            asked = prose_holds.check_covering(
+                holders,
+                starting,
+                rollers,
+                (selection or proposal).auras_in_range,
+            )
+            covering[offset] = {("creature", i) for i in asked}
+        return covering
+
+    def _load_blessing_holders(
+        self,
+        story_id: UUID,
+        sheet: TurnCharacter,
+        proposals: list[RollProposal],
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> None:
+        """Add every other story character that has gained Dark One's
+        Blessing when the Turn can deal damage (#231 M1, :mod:`.fiend`), read
+        like any other subject, so a drop it turns on is never omitted."""
+        if self._aura_loader is None or not any(
+            p.weapon_attack or p.creature_attack or p.creature_save_effect
+            for p in proposals
+        ):
+            # shortcut: without the story reader only the characters the Turn
+            # names are seen; production wires it (pipeline_wiring).
+            return
+        for character in self._aura_loader(story_id):
+            if character.sheet_id == sheet.sheet_id:
+                continue
+            if character.index is None:
+                if any(
+                    cl.subclass_record_key == "classes.warlock.fiend_patron"
+                    for cl in character.stored.state.classes or ()
+                ):
+                    raise AdjudicationRefusal(
+                        RefusalKind.MISSING_AUTHORITY,
+                        f"character {character.subject_id}'s authority is not "
+                        f"resolved, so whether its {fiend.DARK_ONES_BLESSING} "
+                        "turns on this damage is unknown",
+                    )
+                continue
+            if fiend.holds(character):
+                subjects.setdefault(("character", str(character.subject_id)), character)
 
     def _aura_holders(self, story_id: UUID) -> list[TurnCharacter]:
         """The story's aura holders, or a refusal when they can't be read."""

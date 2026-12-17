@@ -192,6 +192,7 @@ def srd_content(table: Table) -> Iterator[Callable[..., None]]:  # noqa: F811
                 binding=binding,
                 records=records,
                 members={**own.members, **srd.members},
+                spell_lists={**own.spell_lists, **srd.spell_lists},
             )
         seeded.append(binding)
 

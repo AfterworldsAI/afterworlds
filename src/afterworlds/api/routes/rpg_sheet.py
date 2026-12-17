@@ -30,10 +30,17 @@ from afterworlds.api.dto import (
     RpgSheetViewDTO,
 )
 from afterworlds.api.errors import API_ERROR_RESPONSES
+from afterworlds.api.rpg_sheet import RpgSheet
 
 router = APIRouter(
     prefix="/api/stories", tags=["rpg-sheet"], route_class=AdmittedWorkerRoute
 )
+
+
+def _sheet(request: Request) -> RpgSheet:
+    # Remotely a ScopedSeam: it forwards RpgSheet's methods, same signatures.
+    sheet: RpgSheet = request.app.state.rpg_sheet
+    return sheet
 
 
 @router.get(
@@ -43,7 +50,7 @@ router = APIRouter(
 )
 async def get_rpg_sheet(story_id: UUID, request: Request) -> RpgSheetViewDTO:
     # The read can commit a retained binding version: its worker owns a lease.
-    return await run_admitted_worker(None, request.app.state.rpg_sheet.view, story_id)
+    return await run_admitted_worker(None, _sheet(request).view, story_id)
 
 
 @router.post(
@@ -57,9 +64,7 @@ async def repair_rpg_sheet(
     request: Request,
     lock: asyncio.Lock = Depends(get_story_lock),
 ) -> RpgSheetViewDTO:
-    return await run_under_story_lock(
-        lock, request.app.state.rpg_sheet.repair, story_id, body
-    )
+    return await run_under_story_lock(lock, _sheet(request).repair, story_id, body)
 
 
 @router.post(
@@ -73,9 +78,7 @@ async def advance_rpg_sheet(
     request: Request,
     lock: asyncio.Lock = Depends(get_story_lock),
 ) -> RpgSheetViewDTO:
-    return await run_under_story_lock(
-        lock, request.app.state.rpg_sheet.advance, story_id, body
-    )
+    return await run_under_story_lock(lock, _sheet(request).advance, story_id, body)
 
 
 @router.post(
@@ -91,7 +94,7 @@ async def set_rpg_primal_preference(
 ) -> RpgSheetViewDTO:
     # Between checks only: under the turn lock, like every sheet change.
     return await run_under_story_lock(
-        lock, request.app.state.rpg_sheet.primal_preference, story_id, body
+        lock, _sheet(request).primal_preference, story_id, body
     )
 
 
@@ -108,5 +111,5 @@ async def set_rpg_base_armor_class(
 ) -> RpgSheetViewDTO:
     # Between rolls only: an incoming attack reads it and never asks.
     return await run_under_story_lock(
-        lock, request.app.state.rpg_sheet.base_armor_class, story_id, body
+        lock, _sheet(request).base_armor_class, story_id, body
     )

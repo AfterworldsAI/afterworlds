@@ -32,10 +32,14 @@ from afterworlds.ingestion.mechanical.representation import (
     ConditionEffectKind,
     ConditionKind,
     CreatureEntryUsageFact,
+    CreatureSaveDamageOverrideFact,
     CreatureSaveEffectFact,
     DamageModificationFact,
     DamageType,
     EntrySection,
+    SaveDamageOverride,
+    SaveDamageResult,
+    SaveDamageScope,
     SaveSuccess,
     UsageKind,
 )
@@ -50,7 +54,7 @@ from afterworlds.models.rpg import (
     RollProposal,
     SheetEffect,
 )
-from afterworlds.pipeline.rpg import familiars
+from afterworlds.pipeline.rpg import familiars, prose_holds
 from afterworlds.pipeline.rpg.attacks import _SIZES_UP_TO, _size, subject_key
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -60,7 +64,7 @@ from afterworlds.pipeline.rpg.capability import (
     certify,
     governing_fingerprint,
 )
-from afterworlds.pipeline.rpg.conditions import established
+from afterworlds.pipeline.rpg.conditions import effective, established
 from afterworlds.pipeline.rpg.damage import (
     DamageTaken,
     fixed_part,
@@ -539,6 +543,53 @@ def _enemy_cohort(
         )
 
 
+def _evasion(
+    target: TurnSubject, fact: CreatureSaveEffectFact
+) -> tuple[str, SaveDamageOverride] | None:
+    """*target*'s typed Evasion (``creature_save_damage_override``,
+    monsters-A-Z.md:543) where it governs this half-damage effect's save and
+    its holder is not ruled out (*"can't use this trait if it has the
+    Incapacitated condition"*); a predicate not executed here refuses."""
+    if not isinstance(target, TurnCreature) or target.index is None:
+        return None
+    for f in facts_of(target.index, template_of(target)):
+        if not isinstance(f, CreatureSaveDamageOverrideFact):
+            continue
+        override = f.save_damage_override
+        if (
+            override.save is not fact.save
+            or override.on is not SaveDamageScope.HALF_DAMAGE_EFFECTS
+        ):
+            continue
+        when = f.applies_when
+        where = f"{template_of(target)}/{f.entry}"
+        # Only the holder's own condition is executed.
+        if when is not None and (
+            when.subject_not is None
+            or any(
+                getattr(when, name) is not None
+                for name in (
+                    "stated",
+                    "subject_bloodied",
+                    "ally_not",
+                    "ally_within_ft_of_target",
+                    "target_missing_hit_points",
+                    "attack",
+                )
+            )
+        ):
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{where}'s circumstance is not executable here",
+            )
+        if when is not None and any(
+            e.condition is when.subject_not for e in effective(target, target.index)
+        ):
+            return None
+        return where, override
+    return None
+
+
 def _imposed(fact: CreatureSaveEffectFact) -> frozenset[ConditionKind]:
     rider = fact.failure_effect
     if rider is None or rider.condition is None:
@@ -600,6 +651,8 @@ def prepare(
     saves: list[PreparedSave] = []
     template = source.stored.state.template_record_key
     familiars.require_present(source)
+    read = {**subjects, ("character", str(actor.subject_id)): actor}
+    prose_holds.refuse_familiar_effect(source, read)
     for ref in sel.targets:
         target = _subject(subjects, actor, ref)
         if target is not None:
@@ -645,7 +698,17 @@ def prepare(
         # after hidden damage (#231 Owner ruling A), naming nothing hidden.
         relentless = target is actor
         most = most_damage(fact.failure_damage, critical=False)
-        from afterworlds.pipeline.rpg import retaliation
+        from afterworlds.pipeline.rpg import fiend, retaliation
+
+        # A bystander's Dark One's Blessing (#231 M1, C24), before any die.
+        fiend.refuse_before(
+            target,
+            most,
+            source,
+            actor,
+            subjects,
+            types=[t.damage_type for t in fact.failure_damage],
+        )
 
         within = (
             None
@@ -688,6 +751,9 @@ def prepare(
             for kind in _imposed(fact):
                 condition_immune(target, kind)
         assert fact.dc is not None
+        # Prose holds on the saver (#231 M1, WS-D).
+        prose_holds.refuse_magic_resistance(target)
+        prose_holds.refuse_authority(target)
         saves.append(
             prepare_save(
                 target, fact.save, fact.dc, f"{template}/{sel.entry}", _imposed(fact)
@@ -706,6 +772,8 @@ def prepare(
         if len(found) != 1:
             raise _refuse(RefusalKind.MISSING_AUTHORITY, "no typed half damage rule")
         half = found[0]
+        for target in targets:
+            _evasion(target, fact)  # an unexecuted shape refuses before any die
     return PreparedSaveEffect(
         source,
         fact,
@@ -779,12 +847,24 @@ def roll(
         if once is None:
             result["damage_rolled"] = [a for a, _ in parts]
         own = parts
+        half = prepared.half
+        halved = (
+            []
+            if half is None
+            else [
+                (a * half.factor.numerator // half.factor.denominator, t)
+                for a, t in parts
+            ]
+        )
         if rolled.succeeded:
-            if prepared.half is None:
-                own = []
-            else:
-                f = prepared.half.factor
-                own = [(a * f.numerator // f.denominator, t) for a, t in parts]
+            own = halved
+        evasion = _evasion(target, fact) if half is not None else None
+        if evasion is not None:
+            # Evasion's own results replace the effect's (#231 M1, typed).
+            entry, override = evasion
+            chosen = override.success if rolled.succeeded else override.failure
+            own = [] if chosen is SaveDamageResult.NO_DAMAGE else halved
+            result["evasion"] = entry
         hit: DamageTaken | None = None
         if own:
             (first, first_type), *rest = own
