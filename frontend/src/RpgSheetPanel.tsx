@@ -1324,8 +1324,14 @@ export default function RpgSheetPanel({
                 disabled={locked}
               >
                 <legend>
-                  {choice.source}: choose {choice.remaining} {choice.kind}{" "}
-                  proficiency
+                  {choice.source}: choose {choice.remaining} {choice.kind}
+                  {/* Origin, Order role and class cantrip choices (#231 AC2)
+                      are not proficiencies. */}
+                  {choice.options.every((o) =>
+                    /^(origin_choice|order_role|class_cantrip):/.test(o.key),
+                  )
+                    ? ""
+                    : " proficiency"}
                 </legend>
                 {choice.options.map((option) => {
                   const on = picked.includes(option.key);

@@ -17,6 +17,8 @@ type Preferences = {
   endure: boolean;
   declineWarrior: boolean;
   baseAc: BaseAc | null;
+  // Origin picks by choice source (option keys), sent before Accept.
+  origin: Record<string, string>;
 };
 
 /**
@@ -188,8 +190,10 @@ export default function RpgSetupPanel({
           endure: false,
           declineWarrior: false,
           baseAc: null,
+          origin: {},
         };
   const baseAcOptions = view.candidate?.base_armor_class_options ?? [];
+  const originChoices = view.candidate?.origin_choices ?? [];
 
   return (
     <section className="rpg-setup" aria-label="RPG setup">
@@ -306,6 +310,63 @@ export default function RpgSetupPanel({
                   <p>
                     Accept to keep these choices, or ask the GM (or submit a
                     revised sheet) to choose again.
+                  </p>
+                </div>
+              )}
+              {originChoices.length > 0 && (
+                <div className="rpg-setup-origin">
+                  {originChoices.map((choice) => (
+                    <fieldset key={choice.source}>
+                      <legend>
+                        Choose your {choice.kind} ({choice.source}); it decides
+                        this character's Speed or resistances
+                      </legend>
+                      {choice.options.map((option) => (
+                        <label key={option.key}>
+                          <input
+                            type="radio"
+                            name={`setup-origin-${choice.source}`}
+                            value={option.key}
+                            checked={prefs.origin[choice.source] === option.key}
+                            disabled={locked}
+                            onChange={() =>
+                              setPicked({
+                                ...prefs,
+                                origin: {
+                                  ...prefs.origin,
+                                  [choice.source]: option.key,
+                                },
+                              })
+                            }
+                          />
+                          {option.label}
+                        </label>
+                      ))}
+                    </fieldset>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={
+                      locked ||
+                      originChoices.some((c) => !prefs.origin[c.source])
+                    }
+                    onClick={() =>
+                      operate(() =>
+                        api.chooseOrigin(
+                          storyId,
+                          prefs.revision,
+                          originChoices.flatMap(
+                            (c) => prefs.origin[c.source] ?? [],
+                          ),
+                        ),
+                      )
+                    }
+                  >
+                    Record my choice
+                  </button>
+                  <p>
+                    The candidate is updated with your choice for you to review
+                    before you accept it.
                   </p>
                 </div>
               )}

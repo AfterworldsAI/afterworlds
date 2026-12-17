@@ -37,6 +37,7 @@ A kind the phase does not allow, or a malformed envelope, fails the turn as a ty
   - The candidate stores the untrusted proposal, its `path` and `unresolved` notes, and the problems code found.
   - It also stores the exact binding that code validated it under.
   - Problems come from schema parsing, `validate_character`, `character_readiness`, references, and the binding's current status.
+  - **Origin choice** (CRD Issue 15d, #231 AC2): the candidate also lists the origin choices its binding offers and the proposal does not record (a Dragonborn's ancestry, a Tiefling's legacy, an Elf's lineage), with every lawful option. Only the Sojourner's explicit pick through `POST origin-choice` records one; neither the GM nor code infers it from a wanted effect. A pick mints candidate revision *n+1* under the same rules as a re-judgement after package selection: it names the `expected_candidate_revision` it was based on, applies only the grants the pick newly determines, and is judged again under the selected package's current binding.
 
 The accepted mechanical state lives only in the CRD Issue 2b character service, never in this metadata, in session fields or in the Story Bible.
 
@@ -49,6 +50,7 @@ These are thin routes under `/api/stories/{id}/rpg/setup`. Each runs under the e
 | `GET` | Phase, play status, available packages, selection, world target, candidate (readable sheet and problems), accepted character, configuration |
 | `POST confirm-world {expected_world_revision}` | `world_setup → character_creation` when the current target matches |
 | `POST rules-package {package_uuid}` | Records a selection of an enabled, published, non-quarantined `d20` package whose binding currently resolves |
+| `POST origin-choice {expected_candidate_revision, choose}` | During `character_creation`, records the Sojourner's pick of offered origin choices on the current candidate as revision *n+1* (Decision 2). The candidate's selected package and binding own it, as for package selection: a stale revision (including a repeat of an applied pick) or moved authority is a `409`; an unoffered pick or two picks for one choice is a `422`; either writes nothing (CRD Issue 15d, #231) |
 | `POST accept-character {expected_candidate_revision}` | Revalidates the candidate under the current exact binding. `create_character`, `readiness` and the adapter's `is_adjudicable` must all pass. Then `character_creation → play_configuration`, in one transaction |
 | `POST complete {expected_configuration_revision}` | Confirms exactly the configuration the GM's delivered `configuration_summary` presented, at that revision. Rechecks the accepted character and its binding, then sets `setup_phase=complete`, `play_status=in_play` atomically. No scene is generated |
 

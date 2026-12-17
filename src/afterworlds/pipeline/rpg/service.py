@@ -2760,7 +2760,8 @@ class RpgAdjudicationPassService:
                     f"{proposal.check_label!r} can drop {kind} {subject_id}, whose "
                     f"drop to 0 {fiend.DARK_ONES_BLESSING} turns on was judged on Hit "
                     "Points an earlier operation of this turn can lower; state "
-                    "target_is_enemy on the attacker's own attack, or use a later turn",
+                    "target_is_enemy on the attacker's own attack, or "
+                    "enemies_within_10_feet on another's damage, or use a later turn",
                 )
             touched |= self._adapter.prose_touched(proposal)
             if held:

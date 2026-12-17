@@ -1,0 +1,14 @@
+$ venv/Scripts/python.exe review-15d-m1/m1-protections/recert/governing_components.py
+governing-components.json 38a516d78f0ca2a8fc8557d6c00e3857c138f4c05e6169919b1b2bbadd084ecc
+binding: {'package_uuid': '1299484e-c72d-509b-bd8d-d0169ee1f8d2', 'release_version': '5.2.1-corpus.8781d4e0-a3b', 'projection_uuid': '6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57', 'override_set_uuid': '521a6242-e6bc-5e76-9564-323c4c0deacb'}
+versions: {'base': {'manifest': '15b-manifest-15', 'adapter': '15b-d20-19'}, 'head': {'manifest': '15b-manifest-16', 'adapter': '15b-d20-20'}}
+executable operations: 25
+moved creature_attack: +[['play.damage_and_healing', 'no_stacking_temporary']] -[]
+  396ff78c252e87af6f993d700c39339832f5f4690b918dc42a27f978f111d23c -> c0dda41421466b9c23278e51a159dc4c68471beb1808f92c88c149758a559a78
+moved creature_save_effect: +[['play.damage_and_healing', 'no_stacking_temporary']] -[]
+  dcd9befc58b461d0c49e6db05f2651925f457dd2df9c0a8be316ed72ba8ef4ef -> 5859189fc1c1ee4ed9ca694a6110e0b40bc5fc271023f9985fa7f7e8b5f2f409
+pins differing from evidence: none
+recertification passed
+
+(The first run, before the re-pin, wrote the same entries and refused with
+"re-pin ['creature_attack', 'creature_save_effect']"; this run is after it.)

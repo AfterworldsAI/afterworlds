@@ -1926,6 +1926,104 @@ node ID; it now asserts the gain.
 coverage, pip-audit, detect-secrets), Codex review, publication, activation
 and Owner acceptance.
 
+## M1 protections integration (17 December 2026; `crd-15d/m1-protections`)
+
+This supersedes the C24 status above where they differ; that section is kept
+as dated text. Its "`-18`/`-14` are on `main`" is now `-19`/`-15` (#252,
+`fdf3e992`). Nothing here is published or activated, and no row closes.
+Evidence index: `review-15d-m1/m1-protections/README.md`.
+
+**Binding.** Still the selected C24 (schema 36, projection
+`6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57`); `CERTIFIED_RELEASE` is unchanged.
+Adapter `15b-d20-20`, manifest `15b-manifest-16`. Two governing sets grow
+with the code: `creature_attack` and `creature_save_effect` now govern
+`play.damage_and_healing/no_stacking_temporary`, because both now grant Dark
+One's Blessing to a bystander holder. No other fingerprint moved
+(`review-15d-m1/m1-protections/recert/`).
+
+**Combat (`review-15d-m1/m1-fall-drop/README.md`).**
+* Dark One's Blessing's bystander clause executes on a weapon attack, a
+  creature attack and a creature save effect, from the GameMaster's
+  `enemies_within_10_feet` (prompt contract v46), and on a Retaliation.
+  Unstated where another's drop is possible, the operation refuses before
+  any die, naming nobody. Each named holder other than the reducer is
+  certified for the operation under its own binding (`fiend.refuse_before`):
+  a holder whose binding changes the no-stacking rule refuses
+  `INCOMPATIBLE_CERTIFICATION` before any die; one stated out of range is
+  not read.
+* A fall's damage runs the creature-damage preflight before its die
+  (Gift of the Protectors, a condition's or active effect's damage
+  response, Relentless Rage and Orc readiness). This closes the C24
+  residual "falls bypass the prose preflight" for the Turn's character.
+* Slow Fall in a tracked encounter still refuses, now before the fall's
+  die.
+
+**Sheets and setup (`review-15d-m1/m1-ac2/README.md` batch 2 and "Later on
+this branch"; `review-15d-m1/m1-origin-setup/README.md`).**
+* Invented grants from a source that types none are named and removable.
+* `advance` runs the whole revision gate before any die.
+* Missing origin choices (Draconic Ancestry, Elven Lineage, Fiendish
+  Legacy) are named. On an existing sheet the player picks one through
+  sheet repair (preview, confirm, reload). At GM-led setup the Sojourner
+  picks one on the setup screen (`POST /{story_id}/rpg/setup/origin-choice`,
+  `RpgSetupPanel`); the pick becomes a new candidate revision, and Accept
+  stores it. ADR-015c records the operation. The setup writer prompt (v2)
+  records a choice only as the Sojourner states it.
+* A pick replaces an incompatible origin grant only with the player's
+  confirmation: it removes a recorded species entry that only the pick makes
+  wrong (Cold Resistance when Red is picked; an Elf's 30 ft. when Wood Elf
+  is), listed in the preview or the candidate's notes and written only on
+  confirmation or Accept. Nothing is inferred from a recorded effect. This
+  is an engineering reading surfaced for review, not an Owner Decision.
+* The Divine/Primal Order role is judged at setup and on existing sheets by
+  the readers play uses (`pipeline/rpg/order_roles.py`). Neither role,
+  both, an off-list role cantrip or two citing cantrips are named; a
+  cantrip cited to the class proves no role. An existing sheet offers the
+  role through repair, and a class-cited cantrip off the class's list is
+  named and replaceable. The revision gate refuses only a new Order fault.
+  This replaces the C24 residual "Order role: the setup writer and prompt
+  citing the role, and a repair route for existing sheets" and the
+  playtest boundary "with no repair route".
+
+**Inventory.** The refresh tool and its data are in
+`review-15d-m1/m1-protections/inventory/`. They rebind every proof to
+`-20`/`-16`. The no-stacking row's certificate inputs become `creature_attack`,
+`creature_save_effect` and `weapon_attack`. Four notes and their links are
+updated: Dark One's Blessing, Slow Fall, fall damage, and Gift of the
+Protectors (still partial). No disposition changes (86 `guarded_refusal`,
+5717 `open`). The Dark One's Blessing row includes seven holder-binding
+IDs (declared injected controls). The final evidence run linked 1113 IDs,
+ran the 296 affected ones with none failing and wrote 5803 rows
+(`.claude-pr/c25-scratch/proof-write.log`); the other 817 links are
+carried, not rerun.
+
+**Boundary surfaced.** A Sojourner's fall has no manifest certificate. Its
+shared rules are fact-shape checked, and its features are certified per
+subject. Certifying the move with an operation needs an Owner decision.
+
+**Residuals.** These are carried from the C24 status, less the closed
+bystander clause, fall preflight and Order-role routes:
+* a non-acting holder's keep-or-take: no route asks that player, so the
+  operation refuses before any die; no default has been decided;
+* the 10-foot statement is the GameMaster's and is not cross-checked
+  against the map (#211);
+* Slow Fall in a tracked encounter (refused before the die);
+* the opportunity-trigger move has no delivered-Turn witness of the fall
+  guard;
+* the generic fall-refusal wording;
+* a level gain reaching the Order revision gate has no database witness
+  (the fixtures stop earlier at `level_history`);
+* an established sheet missing a subclass has no picker.
+
+**Evidence (focused diagnostics).** The runs listed in the three READMEs
+above. In integration: `frontend/src/api/schema.ts` regenerated from
+`dump_openapi_schema` through `openapi-typescript`; the frontend suite on
+Node 22, 250 passed; the API, GM-led setup (including remote access) and
+sheet-route tests, 85 passed.
+
+**Not claimed.** Row closures, M1 completion, CI or full gates, Codex
+review, publication, activation and Owner acceptance.
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal

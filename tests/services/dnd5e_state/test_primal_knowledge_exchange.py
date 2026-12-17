@@ -317,6 +317,8 @@ def _soldier_ranger(
             "skill_proficiencies": (),
             "saving_throw_proficiencies": (),
             "hit_point_gains": (LEVEL_1,),
+            # The builders' class Fire Bolt: the Ranger list has no cantrips.
+            "spell_access": (),
         }
     )
     state = with_legal_grants(index, pl.with_grants(state, picks))

@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from typing import Any
+from uuid import uuid4
 
 import pytest
 import sqlalchemy as sa
@@ -186,6 +187,151 @@ def test_held_temporary_hit_points_are_the_players_question_answered_once(
     assert blessing["result"] == ("replaced" if taken else "kept")
     assert points.temporary == (blessing["amount"] if taken else 1)
     assert points.temporary_source == (OWN if taken else None)
+
+
+# -- Someone else's drop within 10 feet (#231 M1) -----------------------------
+
+
+@pytest.fixture()
+def beside(session_factory: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
+    """A wizard's Turn (the reroll world) in a story with a second, stored
+    Fiend Warlock 3 the story reader returns, as production's does; the
+    wolf at 1 Hit Point."""
+    from afterworlds.models.character_sheet import RpgCharacterSheetBase
+    from afterworlds.persistence.crud.character_sheet import create_rpg_base_sheet
+    from afterworlds.services.dnd5e_state.turn import TurnCharacter
+    from tests.pipeline.orchestrator.test_spatial_turn import NOW
+
+    index = fiend_index()
+    world = reroll._world(session_factory, monkeypatch, index=index, species=None)
+    state = legal_character(index, "classes.warlock", 3, subclass=FIEND)
+    holder_id = uuid4()
+    with session_factory() as s:
+        create_rpg_base_sheet(
+            s,
+            RpgCharacterSheetBase(
+                sheet_id=holder_id,
+                story_id=world.rig.story_id,
+                character_name="Morwen",
+                created_at=NOW,
+                updated_at=NOW,
+            ),
+        )
+        state_store.create_character_state(s, holder_id, state, index.binding, now="t")
+        wolf = state_store.get_creature(s, world.wolf)
+        assert wolf is not None and wolf.state.hit_points is not None
+        points = wolf.state.hit_points.model_copy(update={"current": 1})
+        state_store.save_state(
+            s,
+            "creature",
+            world.wolf,
+            wolf.state.model_copy(update={"hit_points": points}),
+            expected_revision=wolf.revision,
+            expected_binding=wolf.binding,
+            now="t",
+        )
+        s.commit()
+
+    def story(_story: Any) -> list[Any]:
+        with session_factory() as s:
+            stored = state_store.get_character(s, holder_id)
+        assert stored is not None
+        return [world.adjudication.character(), TurnCharacter(stored, (), (), index)]
+
+    world.adjudication.service._aura_loader = story  # noqa: SLF001
+    world.holder_id = holder_id  # type: ignore[attr-defined]
+    try:
+        yield world
+    finally:
+        world.rig.orch.close()
+
+
+def _holder_hp(world: _World) -> Any:
+    with world.rig.session_factory() as s:
+        stored = state_store.get_character(s, world.holder_id)  # type: ignore[attr-defined]
+    assert stored is not None
+    return stored
+
+
+def _wizard_swings(world: _World, **facts: Any) -> Any:
+    club = _club(world)
+    club["weapon_attack"].update(facts)
+    world.adjudication.rolls = [reroll._edge("begin_turn", world.me), club]
+    _delivered(world.rig.turn("I swing my club at the wolf."))
+    assert _options(world) == ["knock_out", "no_knock_out"]
+    return world.answer("no_knock_out")
+
+
+def _beside(world: _World) -> list[dict[str, Any]]:
+    holder = {"kind": "character", "subject_id": str(world.holder_id)}  # type: ignore[attr-defined]
+    return [{"character": holder, "enemy": reroll._ref(world.foe)}]
+
+
+def test_a_story_holders_bystander_gain_persists_once(
+    beside: _World, faces: list[int]  # noqa: F811
+) -> None:
+    world = beside
+    revision = _holder_hp(world).revision
+    ready = _wizard_swings(world, enemies_within_10_feet=_beside(world))
+    assert _holder_hp(world).revision == revision  # nothing lands first
+    writer = world.rig.orch._writer_service  # noqa: SLF001
+    writer.raise_exc = RuntimeError("writer down")
+    failed = world.resume(ready.sequence_id)
+    assert failed.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert _holder_hp(world).revision == revision and world.wolf_hp() == 1
+    writer.raise_exc = None
+    drawn = list(world.drawn)
+    _delivered(world.resume(ready.sequence_id))
+    assert world.drawn == drawn and world.wolf_hp() == 0
+    points = _holder_hp(world).state.hit_points
+    assert points.temporary >= 1 and points.temporary_source == OWN
+    # The acting wizard gains nothing; a replay grants nothing again.
+    assert world.state().hit_points.temporary == 0
+    again = world.resume(ready.sequence_id)
+    assert again.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert _holder_hp(world).state.hit_points == points
+
+
+def test_a_holder_changed_before_delivery_rolls_the_whole_turn_back(
+    beside: _World, faces: list[int]  # noqa: F811
+) -> None:
+    """Compare-and-swap on the holder the Turn read: a write between the
+    answer and delivery fails the Turn closed, the wolf untouched."""
+    world = beside
+    ready = _wizard_swings(world, enemies_within_10_feet=_beside(world))
+    with world.rig.session_factory() as s:
+        stored = state_store.get_character(s, world.holder_id)  # type: ignore[attr-defined]
+        assert stored is not None
+        state_store.save_state(
+            s,
+            "character",
+            stored.subject_id,
+            stored.state,
+            expected_revision=stored.revision,
+            expected_binding=stored.binding,
+            now="t2",
+        )
+        s.commit()
+    revision = _holder_hp(world).revision
+    failed = world.resume(ready.sequence_id)
+    assert failed.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert world.wolf_hp() == 1
+    assert _holder_hp(world).revision == revision
+    assert _holder_hp(world).state.hit_points.temporary == 0
+
+
+def test_another_characters_drop_unstated_is_refused_before_any_die(
+    beside: _World, faces: list[int]  # noqa: F811
+) -> None:
+    world = beside
+    world.adjudication.rolls = [reroll._edge("begin_turn", world.me), _club(world)]
+    refused = world.rig.turn("I swing my club at the wolf.")
+    assert refused.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert world.drawn == [] and _audit(world) == [] and world.wolf_hp() == 1
+    assert any(
+        "enemies_within_10_feet" in str(e) for e in world.adjudication.raised
+    ), world.adjudication.raised
+    assert str(world.holder_id) not in str(refused.pipeline_error_summary)  # type: ignore[attr-defined]
 
 
 def test_a_drop_without_the_enemy_fact_is_refused_before_any_die(

@@ -398,17 +398,18 @@ def test_a_fall_onto_a_slow_fall_monk_fails_the_turn_closed(
     monkeypatch: pytest.MonkeyPatch,
     rolled: list[str],  # noqa: F811 (the imported fixture)
 ) -> None:
-    """The move's own die is drawn (the mapper rolls it with the move); the
-    fall then refuses before any effect: no sequence, map revision, sheet
-    change or audit row."""
+    """The fall refuses before its die (#231 M1, the move's dice guarded),
+    naming no hidden pit: no die, sequence, map revision, sheet change or
+    audit row; the precise refusal is logged."""
     monk = _character({"cls": "classes.monk", "level": 4})
     for rig, sequences in _turned(session_factory, monkeypatch, _Prepares(), monk):
         before, hp = rig.revisions(), _hp(_stored(rig))
         result = rig.turn("I walk over to the mill door.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-        assert "slow_fall" in (result.pipeline_error_summary or "")
+        summary = result.pipeline_error_summary or ""
+        assert "nothing was rolled" in summary and "slow_fall" not in summary
         assert sequences.current(rig.story_id) is None
         assert rig.revisions() == before
         assert _hp(_stored(rig)) == hp
         assert spatial._audit_rows(rig) == []
-        assert rolled == ["1d6"]
+        assert rolled == []

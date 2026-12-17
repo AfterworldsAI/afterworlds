@@ -308,6 +308,7 @@ def preflight(
     reaction_spent: bool = False,
     within_5_feet: bool | None = None,
     retaliation: bool = False,
+    creature: bool = True,
 ) -> None:
     """Every refusal :func:`take_damage` could raise for *target* and
     *damage_type*, raised now, before any die is rolled: the recorded state the
@@ -324,7 +325,9 @@ def preflight(
     rules out Retaliation (:data:`RETALIATION`). A hidden roll rules out no
     Reaction: an eligible one is held here, before any die. *retaliation*:
     the route offers Retaliation to the damaged character's player after the
-    damage (:mod:`.retaliation`, typed under the binding), so it is not held."""
+    damage (:mod:`.retaliation`, typed under the binding), so it is not held.
+    *creature*: the damage is a creature's roll; ``False`` for a fall (#231
+    M1), which no Reaction to a creature's damage roll can answer."""
     familiars.no_zero_hp_path(target, "damage")
     index = target.index
     if index is None:
@@ -368,11 +371,15 @@ def preflight(
     done = rage.executed(target)  # its Resistance is a damage response
     if isinstance(target, TurnCharacter):
         rage.before_damage(target, relentless)
-        # Every preflight caller's damage is a creature's roll (falls are not).
-        reacting = sorted(_held_features(target, index) & CREATURE_DAMAGE_REACTIONS)
+        # A creature's damage roll; a fall (creature=False) is none.
+        reacting = (
+            sorted(_held_features(target, index) & CREATURE_DAMAGE_REACTIONS)
+            if creature
+            else []
+        )
         if within_5_feet is False or retaliation:
             reacting = [r for r in reacting if r != RETALIATION]
-        if storms_thunder(target.stored.state):
+        if creature and storms_thunder(target.stored.state):
             reacting.append("character_origins.goliath/giant_ancestry")
         if attack == "ranged":
             reacting += active_items(target, REACTION_ITEMS)

@@ -135,8 +135,19 @@ __all__ = [
 #: changed too (Champion turn starts and Initiative, the Order check
 #: bonus, Relentless Endurance, Slow Fall, the Ring of Feather Falling,
 #: narrowed and new contributor holds), so the adapter version moves.
-MANIFEST_VERSION = "15b-manifest-15"
-ADAPTER_VERSION = "15b-d20-19"
+#: CRD Issue 15d (#231) M1 protections, still on C24: ``-15`` and ``-19``
+#: are on ``main``. ``creature_attack`` and ``creature_save_effect`` now
+#: grant Dark One's Blessing to a bystander holder the GameMaster names
+#: within 10 feet (``enemies_within_10_feet``), whose Temporary Hit Points
+#: don't stack: that rule joins both governing sets, so both fingerprints
+#: move and the manifest version moves. Runtime behaviour changed too (the
+#: bystander clause on all three damaging routes, a fall's damage preflight
+#: and Slow Fall's encounter refusal before the fall's die), so the adapter
+#: version moves. A Sojourner's fall is certified by no operation (the
+#: move is the mapper's, #211): its shared reads are fact-shape checked
+#: (``damage._one``, ``movement`` citations) and its features per subject.
+MANIFEST_VERSION = "15b-manifest-16"
+ADAPTER_VERSION = "15b-d20-20"
 
 
 class RefusalKind(StrEnum):
@@ -488,6 +499,8 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 #: :func:`certify_template`) in no shared governing set, so no governing
 #: set moved with the data (``review-15d-m1/recording-c24/recert/``); the two
 #: fingerprints that moved, moved with the code (see MANIFEST_VERSION).
+#: The M1 protections then widened two more governing sets on the same C24
+#: with the code alone (``review-15d-m1/m1-protections/recert/``).
 #: C23 was itself recertified from C22
 #: (projection ``b5bfe933-…``): C23 adds 11 facts on 8 components. Heroic
 #: Inspiration's reroll and cost and the one-die limit under Advantage or
@@ -722,10 +735,14 @@ MANIFEST: dict[Operation, Capability] = {
             "Strength Bludgeoning; the Fiend Warlock's own reduction of an "
             "enemy to 0 gives Dark One's Blessing's Temporary Hit Points (C24; "
             "never stacked, the player choosing on a shown roll over another "
-            "source's). Not yet: sight that needs a sense's range; an "
-            "Unarmed Strike outside Retaliation, its Grapple and Shove; the "
-            "Blessing for another's reduction within 10 feet (refused before "
-            "any die)"
+            "source's), and a holder the GameMaster names within 10 feet of "
+            "an enemy this attack drops (enemies_within_10_feet, #231 M1) "
+            "gains it as the reducer would. Not yet: sight that needs a "
+            "sense's range; an Unarmed Strike outside Retaliation, its "
+            "Grapple and Shove; the Blessing where another's drop is "
+            "possible and enemies_within_10_feet is unstated, or a "
+            "non-acting holder already holds another source's Temporary Hit "
+            "Points (refused before any die)"
         ),
         fingerprint="cbd21f923100997ff28878b727c662a4010ecfee7aaed84704ab59f3a3c413ec",  # noqa: E501  # pragma: allowlist secret
     ),
@@ -821,7 +838,9 @@ MANIFEST: dict[Operation, Capability] = {
             "attack entries admitted by the code-owned roster (roster.py); a "
             "target character or creature; the GameMaster's approved contextual "
             "facts (range band, cover, light, named enemies or allies within 5 "
-            "feet, a charge, a follow-up attack, a Multiattack composition)"
+            "feet, a charge, a follow-up attack, a Multiattack composition, "
+            "and which characters each damaged creature is an enemy of and "
+            "within 10 feet of: enemies_within_10_feet)"
         ),
         effects=(
             "hit, miss or Critical Hit against the target's AC; each damage term "
@@ -838,11 +857,17 @@ MANIFEST: dict[Operation, Capability] = {
             "Retaliation offered after it (C23, a weapon_attack; untyped, that "
             "damage is held); an Orc dropped to 0 offered Relentless "
             "Endurance (C24: 1 Hit Point instead, once per Long Rest; a hidden "
-            "drop saves it). Not executed (refused): speed "
+            "drop saves it); a Fiend Warlock 3+ named within 10 feet of an "
+            "enemy the attack drops gains Dark One's Blessing (C24, #231 M1; "
+            "never stacked: the acting holder asked on a shown roll, a hidden "
+            "one keeping what is held). Not executed (refused before any "
+            "die): that drop possible with enemies_within_10_feet unstated, "
+            "or a non-acting holder holding another source's Temporary Hit "
+            "Points; speed "
             "changes, forced movement, legendary actions, a type or species not "
             "established (creature_types.py)"
         ),
-        fingerprint="396ff78c252e87af6f993d700c39339832f5f4690b918dc42a27f978f111d23c",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="c0dda41421466b9c23278e51a159dc4c68471beb1808f92c88c149758a559a78",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SAVE_EFFECT: Capability(
         Operation.CREATURE_SAVE_EFFECT,
@@ -851,7 +876,7 @@ MANIFEST: dict[Operation, Capability] = {
             "a continuing creature and one of its printed save-effect entries; "
             "the targets the GameMaster selects in its area (OD-15c-1); each "
             "target's save under its own binding; the entry's usage (Recharge, "
-            "X/Day)"
+            "X/Day); enemies_within_10_feet, as for a creature attack"
         ),
         effects=(
             "damage rolled once: full on a failure, halved on a success when "
@@ -860,12 +885,15 @@ MANIFEST: dict[Operation, Capability] = {
             "GameMaster's enemies; a damaged character's Berserker Retaliation "
             "offered after it (C23, a weapon_attack; untyped, that damage is "
             "held); an Orc's Relentless Endurance as for a creature attack "
-            "(C24); a typed creature Evasion. Not executed (refused): "
+            "(C24); Dark One's Blessing for each holder named within 10 feet "
+            "of an enemy it drops, as for a creature attack, applied holder "
+            "by holder (a second gain the larger kept, never stacked); a "
+            "typed creature Evasion. Not executed (refused): "
             "creature-type, "
             "sight, environment or trigger predicates, formula DCs, failure "
             "effects beyond a condition"
         ),
-        fingerprint="dcd9befc58b461d0c49e6db05f2651925f457dd2df9c0a8be316ed72ba8ef4ef",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="5859189fc1c1ee4ed9ca694a6110e0b40bc5fc271023f9985fa7f7e8b5f2f409",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SPECIES: Capability(
         Operation.CREATURE_SPECIES,
@@ -1255,7 +1283,8 @@ def _governing(
             *_AMMUNITION_SUPPLIES,
             *_BLOODIED_PROCEDURE,
             # Dark One's Blessing (#231 M1, C24): kept or taken, never
-            # stacked (the feature is per-subject).
+            # stacked (the feature is per-subject), the holder's own drop or
+            # a bystander's; the creature routes govern it too.
             (_DAMAGE, "no_stacking_temporary"),
         ),
         # A steed's own turn reads Find Steed's placement (#231 M1, D2 a);
@@ -1283,6 +1312,8 @@ def _governing(
             # A target's Retaliation is offered only while its Reaction is
             # unspent (#231 M1, C23); creature_attack governs it already.
             ("glossary.reaction", "reaction"),
+            # A bystander's Dark One's Blessing (#231 M1): never stacked.
+            (_DAMAGE, "no_stacking_temporary"),
         ),
         Operation.CREATURE_ATTACK: (
             *_CREATURE_ATTACK_PROCEDURE,
@@ -1292,6 +1323,8 @@ def _governing(
             *_BLOODIED_PROCEDURE,
             *_CREATURE_TYPES,
             *_REACTION_PROCEDURE,
+            # A bystander's Dark One's Blessing (#231 M1): never stacked.
+            (_DAMAGE, "no_stacking_temporary"),
         ),
         Operation.CREATURE_SPECIES: _CREATURE_TYPES[:-1],
         Operation.CONTEST: (*_CONTEST_PROCEDURE, *_ECONOMY_PROCEDURE),

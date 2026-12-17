@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from afterworlds.api.dto import (
     RpgCharacterCandidateDTO,
     RpgConfigurationTargetDTO,
+    RpgGrantChoiceDTO,
+    RpgGrantOptionDTO,
     RpgRulesPackageOptionDTO,
     RpgSetupConfigurationDTO,
     RpgSetupViewDTO,
@@ -28,6 +30,7 @@ from afterworlds.api.story_bootstrap import require_released_mode
 from afterworlds.models.enums import RpgSetupPhase, StoryMode
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
 from afterworlds.persistence.crud.story import get_story
+from afterworlds.pipeline.rpg import trait_legality
 from afterworlds.services import rpg_setup
 from afterworlds.services.dnd5e_state import store as character_store
 
@@ -100,6 +103,14 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
         and state.setup_phase is RpgSetupPhase.CHARACTER_CREATION
         else ()
     )
+    origins = (
+        rpg_setup.origin_choice_offers(
+            session, setup.selected_package_uuid, candidate.proposal, now=now()
+        )
+        if candidate is not None
+        and state.setup_phase is RpgSetupPhase.CHARACTER_CREATION
+        else ()
+    )
     return RpgSetupViewDTO(
         phase=state.setup_phase.value,
         play_status=state.play_status.value,
@@ -126,6 +137,21 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
                 relentless_endurance_preference_offered=endurance,
                 heroic_warrior_preference_offered=warrior,
                 base_armor_class_options=list(bases),
+                origin_choices=[
+                    RpgGrantChoiceDTO(
+                        source=f"{o.source.record_key}/{o.source.component_key}",
+                        kind=o.vocabulary.replace("_", " "),
+                        remaining=1,
+                        options=[
+                            RpgGrantOptionDTO(
+                                key=trait_legality.choice_key(o.vocabulary, v),
+                                label=v.replace("_", " ").title(),
+                            )
+                            for v in o.values
+                        ],
+                    )
+                    for o in origins
+                ],
             )
             if candidate is not None
             else None

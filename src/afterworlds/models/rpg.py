@@ -108,6 +108,18 @@ class HandFacts(BaseModel):
     free_hands: Literal[0, 1, 2]
 
 
+class EnemyNear(BaseModel):
+    """The GameMaster's fact (CRD Issue 15d, #231 M1) that *enemy*, a
+    creature an operation can damage, is *character*'s enemy and within 10
+    feet of it, for a rule that turns on another's drop of such a creature
+    (Dark One's Blessing, ``classes.md``:9682). Code derives neither."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    character: SubjectRef
+    enemy: SubjectRef
+
+
 class WeaponAttackSelection(BaseModel):
     """The GameMaster's selections for one ``weapon_attack``: identities and
     approved contextual facts only, never a number. Code validates each
@@ -170,6 +182,10 @@ class WeaponAttackSelection(BaseModel):
     #: for a rule that turns on it (an attack roll against an enemy extends
     #: Rage, CRD Issue 15d). Code derives no allegiance; null: not stated.
     target_is_enemy: bool | None = None
+    #: CRD Issue 15d (#231 M1): each character (other than the attacker) to
+    #: whom the target is an enemy within 10 feet (:class:`EnemyNear`; an
+    #: empty list: none). Null: not stated.
+    enemies_within_10_feet: tuple[EnemyNear, ...] | None = None
     #: CRD Issue 15d (#231): an Unarmed Strike instead of a weapon, with the
     #: effect option the attacker chose (``glossary.unarmed_strike``).
     unarmed_strike: (
@@ -214,6 +230,9 @@ class CreatureAttackSelection(BaseModel):
     #: attack against it"*): it directly follows that attack, against its
     #: target, and takes no action of its own.
     follows_up: bool = False
+    #: CRD Issue 15d (#231 M1): each character to whom the target is an
+    #: enemy within 10 feet (:class:`EnemyNear`; an empty list: none).
+    enemies_within_10_feet: tuple[EnemyNear, ...] | None = None
 
 
 class CreatureSaveEffectSelection(BaseModel):
@@ -242,6 +261,10 @@ class CreatureSaveEffectSelection(BaseModel):
     #: feet of the source when its effect reaches them (an empty list: none),
     #: for a rule that turns on it (Retaliation). Null: not stated.
     targets_within_5_feet: tuple[SubjectRef, ...] | None = None
+    #: CRD Issue 15d (#231 M1): each pair of a character and a target that
+    #: is that character's enemy within 10 feet of it (:class:`EnemyNear`;
+    #: an empty list: none).
+    enemies_within_10_feet: tuple[EnemyNear, ...] | None = None
 
 
 class LifecycleAttestation(BaseModel):
@@ -1910,6 +1933,7 @@ __all__ = [
     "CreatureMoveSelection",
     "DerivedRollTermResult",
     "DiceResult",
+    "EnemyNear",
     "MechanicalDecisionEventPayload",
     "MechanicalDecisionOption",
     "MechanicalDecisionOptionSnapshot",

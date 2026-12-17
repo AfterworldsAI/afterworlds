@@ -2075,15 +2075,64 @@
      "target_is_enemy": false,
      "shows": "\"result\": \"not_an_enemy\"",
      "note": "not an enemy: recorded, nothing gained"
+    },
+    {
+     "role": "applicable",
+     "kind": "bystander_drop",
+     "expect": "refused_naming",
+     "holder": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "note": "someone else's reduction (a wolf's bite drops a goblin), enemies_within_10_feet unstated: MISSING_STATE naming the feature, not the holder or the goblin, before any die"
+    },
+    {
+     "role": "applicable",
+     "kind": "bystander_drop",
+     "expect": "executed",
+     "holder": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "near": true,
+     "shows": [
+      "\"clause\": \"within_10_feet\"",
+      "\"result\": \"gained\""
+     ],
+     "note": "stated an enemy within 10 feet: the holder gains as the reducer would"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "bystander_drop",
+     "expect": "silent",
+     "holder": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "sub": "classes.warlock.fiend_patron"
+     },
+     "near": false,
+     "note": "stated none within 10 feet (or not its enemy): the bite plays, nothing gained"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "bystander_drop",
+     "expect": "silent",
+     "holder": {
+      "cls": "classes.warlock",
+      "level": 2
+     },
+     "note": "no Fiend Patron: unstated, the same bite plays"
     }
    ],
-   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: fiend.refuse_before (bystander clause: distance and enemy facts)",
-   "guard": "Typed (C24 kill_temporary_hit_points): the holder's own attack that can drop its target needs the GameMaster's target_is_enemy before any die, then grants Charisma modifier + Warlock level Temporary Hit Points (no stacking: the player chooses where held from another source). A hit that cannot drop rolls; a non-Fiend rolls. The bystander clause (another reducer within 10 feet) refuses naming the holder: no distance or enemy fact exists (fiend.refuse_before; test_fiend_c24.py).",
+   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: fiend.refuse_before / fiend.bystander_gains (bystander clause: the GameMaster's enemies_within_10_feet)",
+   "guard": "Typed (C24 kill_temporary_hit_points): the holder's own attack that can drop its target needs the GameMaster's target_is_enemy before any die, then grants Charisma modifier + Warlock level Temporary Hit Points (no stacking: the player chooses where held from another source). A hit that cannot drop rolls; a non-Fiend rolls. Someone else's damage (weapon attack, creature attack, creature save effect) that can drop a creature with an eligible story holder needs enemies_within_10_feet before any die (MISSING_STATE naming no character or creature); a named holder gains after the final outcome, recorded on the operation. A non-acting holder already holding another source's Temporary Hit Points refuses before any die (its player cannot be asked; no default invented).",
    "evidence": [
     "tests/pipeline/rpg/test_fiend_c24.py",
     "tests/pipeline/orchestrator/test_fiend_turn.py"
    ],
-   "finding": "Open legal case: Dark One's Blessing from someone else's reduction within 10 feet refuses (no distance or enemy fact for a bystander holder)."
+   "finding": "Residual: a non-acting holder already holding another source's Temporary Hit Points refuses (keep-or-take is that player's choice and no route asks a non-acting player). The 10-foot attestation is the GameMaster's; no map cross-check (#211)."
   },
   "gift_of_the_protectors": {
    "source": "classes.md:9050",
@@ -2140,9 +2189,39 @@
      "amount": 5,
      "most": 100,
      "note": "no invocation recorded"
+    },
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "species": "human",
+      "hp": 5,
+      "pick": [
+       "classes.warlock.eldritch_invocation_options.gift_of_the_protectors"
+      ]
+     },
+     "note": "a fall's damage (2d6, most 12) that can drop the holder: refused before the fall's die (#231 M1: falls had skipped the damage preflight); through the Turn the refusal is generic (a hidden pit) and the cause logged"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "fall",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.warlock",
+      "level": 3,
+      "species": "human",
+      "hp": 30,
+      "pick": [
+       "classes.warlock.eldritch_invocation_options.gift_of_the_protectors"
+      ]
+     },
+     "note": "a fall that cannot drop it lands"
     }
    ],
-   "guard": "Damage that can drop the holder to 0 refuses before any die naming the invocation (prose_holds; raw recorded picks are read, so an invalid sheet cannot fail it open).",
+   "guard": "Damage that can drop the holder to 0, a fall's included, refuses before any die naming the invocation (prose_holds; raw recorded picks are read, so an invalid sheet cannot fail it open).",
    "finding": "Residual: other creatures whose names are on the page are not recorded, so only the holder itself is guarded."
   },
   "magic_items": {
@@ -3788,7 +3867,7 @@
      },
      "encounter": true,
      "answer": "slow_fall",
-     "note": "in a tracked encounter the fall cannot read or spend the Reaction"
+     "note": "in a tracked encounter the fall cannot read or spend the Reaction; refused before the fall's die (falls.slow_fall_ready), generic through the Turn"
     },
     {
      "role": "applicable",
@@ -3808,8 +3887,8 @@
      "note": "declined: the full 7"
     }
    ],
-   "guard": "Executed outside an encounter (C24 fall_damage_reduction + Reaction): asked, and if used reduces the fall's damage by 5 x Monk level before Resistance. Refuses by name in a tracked encounter or with no reader or decision source.",
-   "finding": "Open legal case: Slow Fall in a tracked encounter refuses (the fall path cannot read the mover's Reaction or record it spent; fall.md).",
+   "guard": "Executed outside an encounter (C24 fall_damage_reduction + Reaction): asked, and if used reduces the fall's damage by 5 x Monk level before Resistance. Refuses in a tracked encounter or with no reader or decision source, before the fall's die (#231 M1: the move's dice are guarded, orchestrator._fall_guarded); the Turn's summary names nothing (the pit is hidden) and the precise refusal is logged.",
+   "finding": "Open legal case: Slow Fall in a tracked encounter refuses (the fall path cannot read the mover's Reaction or record it spent; fall.md). Not safely supported in M1: the move commits coordination in the same Turn, and the paused fall would need that read carried and the Reaction spent at resume.",
    "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: service._with_fall Reaction read and spend"
   },
   "ring_of_feather_falling": {

@@ -27,13 +27,19 @@ Points."*
   source, the player decides on a shown operation; a hidden one never asks
   and keeps what is held (the standing preference an Owner change would add
   lands in :func:`_hidden_choice`). The gain records its source.
-* **Someone else's reduction within 10 feet**: no field states which holders
-  stand within 10 feet of a creature dropped by another, or whether it is
-  their enemy. Until one exists, damage another reducer deals that could drop
-  a creature other than an eligible holder refuses before any die, naming the
-  holder (:func:`refuse_before`); a holder of the typed feature without the
-  clause is no question. An earlier operation of the Turn lowering that Hit
-  Point reading is refused by the service (:func:`judged_on_hit_points`).
+* **Someone else's reduction within 10 feet** (#231 M1): the GameMaster
+  states, on the damaging operation, which characters each damaged creature
+  is an enemy of and within 10 feet of (``enemies_within_10_feet``, pairs;
+  :class:`~afterworlds.models.rpg.EnemyNear`). Unstated where another's
+  damage could drop a creature near an eligible holder, the operation
+  refuses before any die, naming neither holder nor creature
+  (:func:`refuse_before`). A named holder gains as the reducer would, after
+  the damage's final outcome (:func:`bystander_gains`). Its keep-or-take is
+  asked only of the acting character's player; a non-acting holder already
+  holding another source's Temporary Hit Points refuses before any die (no
+  one can ask that player; no default is invented). An earlier operation of
+  the Turn lowering the Hit Point reading is refused by the service
+  (:func:`judged_on_hit_points`).
 * Untyped (recorded C23): the holder's own attack that could drop its target
   refuses before any die; one that cannot rolls.
 """
@@ -49,10 +55,12 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageResponseKind,
     DamageType,
 )
-from afterworlds.models.rpg import RollProposal, SheetEffect
+from afterworlds.models.rpg import EnemyNear, RollProposal, SheetEffect, SubjectRef
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
+    Operation,
     RefusalKind,
+    certify,
     certify_template,
 )
 from afterworlds.pipeline.rpg.defense import damage_responses
@@ -72,6 +80,8 @@ __all__ = [
     "Terms",
     "after_reduction",
     "amount",
+    "bystander_gains",
+    "check_near",
     "holds",
     "judged_on_hit_points",
     "reduced",
@@ -270,40 +280,66 @@ def refuse_before(
     actor: TurnCharacter,
     subjects: Mapping[tuple[str, str], TurnSubject],
     *,
+    operation: Operation,
     types: Iterable[DamageType | None],
     light: str | None = None,
     enemy: bool | None = None,
-) -> None:
+    near: tuple[EnemyNear, ...] | None = None,
+) -> tuple[TurnCharacter, ...]:
     """Before any die of damage of *types* *reducer* deals *victim*
     (totalling at most *most* before the victim's responses): everything the
     feature's grant reads, and the refusals where it cannot be executed.
     *enemy*: the GameMaster's ``target_is_enemy``, for the reducer's own
-    weapon attack. Nothing is asked when the damage cannot drop *victim*."""
+    weapon attack; *near*: its ``enemies_within_10_feet``. Nothing is asked
+    when the damage cannot drop *victim*. Returns the holders other than
+    the reducer that *near* names for *victim*, which gain at its drop
+    (:func:`bystander_gains`), whatever the Hit Points read; each is
+    certified for *operation* under its own binding."""
     concerned = [
         h
         for h in _holders(actor, subjects)
         if _key(h) != _key(victim) and _relevant(h, _key(h) == _key(reducer))
     ]
+    named = tuple(
+        h
+        for h in concerned
+        if _key(h) != _key(reducer)
+        and near is not None
+        and _named(near, h, victim)
+        and terms(h.index) is not None  # type: ignore[arg-type]
+    )
+    for h in named:
+        # Its gain executes this operation's no-stacking rule under its own
+        # binding, as the attacker's and target's are certified (AC5).
+        certify(operation, h.index)  # type: ignore[arg-type]
     if not concerned or not _could_drop(victim, most, types, light):
-        return
+        return named
     for holder in concerned:
         own = _key(holder) == _key(reducer)
+        if not own and near is not None and not _named(near, holder, victim):
+            continue  # stated: not an enemy within 10 feet of the victim
         assert holder.index is not None  # noqa: S101 - holds() read it
         if terms(holder.index) is None:
             raise _refuse(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"{_WHERE} gives character {holder.subject_id} Temporary Hit "
-                "Points when this damage can drop an enemy to 0 Hit Points and "
-                "is not executable under this binding",
+                f"{_WHERE} gives a character Temporary Hit Points when this "
+                "damage can drop an enemy to 0 Hit Points and is not "
+                "executable under this binding",
             )
         if not own:
-            raise _refuse(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"{_WHERE}: no fact states whether character {holder.subject_id} "
-                "is within 10 feet of a creature this damage can drop to 0 Hit "
-                "Points, or whether it is that character's enemy, so its "
-                "Temporary Hit Points are not executable here",
-            )
+            if near is None:
+                # Names no character and no creature: the roster or the
+                # damaged creature may be one the player has not met.
+                raise _refuse(
+                    RefusalKind.MISSING_STATE,
+                    f"this damage can drop a creature to 0 Hit Points, which "
+                    f"gives Temporary Hit Points ({_WHERE}) to a character it "
+                    "is an enemy of within 10 feet: state enemies_within_10_feet "
+                    "(an empty list if none)",
+                )
+            if _key(holder) in {_key(h) for h in named}:
+                _bystander_ready(holder, actor)
+            continue
         if enemy is None:
             raise _refuse(
                 RefusalKind.MISSING_STATE,
@@ -316,6 +352,110 @@ def refuse_before(
                 RefusalKind.MISSING_STATE, "the attacker records no hit points"
             )
         amount(holder, terms(holder.index))  # type: ignore[arg-type]
+    return named
+
+
+def _ref_key(ref: SubjectRef) -> tuple[str, str]:
+    return ref.kind, str(ref.subject_id)
+
+
+def _named(near: Iterable[EnemyNear], holder: TurnSubject, victim: TurnSubject) -> bool:
+    return any(
+        _ref_key(p.character) == _key(holder) and _ref_key(p.enemy) == _key(victim)
+        for p in near
+    )
+
+
+def check_near(
+    near: tuple[EnemyNear, ...] | None, damaged: Iterable[SubjectRef]
+) -> None:
+    """Validate the GameMaster's ``enemies_within_10_feet``: each pair names
+    a character and, as its enemy, a creature this operation damages, never
+    the character itself, and no pair twice."""
+    if near is None:
+        return
+    targets = {_ref_key(r) for r in damaged}
+    seen: set[tuple[tuple[str, str], tuple[str, str]]] = set()
+    for pair in near:
+        key = (_ref_key(pair.character), _ref_key(pair.enemy))
+        if (
+            pair.character.kind != "character"
+            or key[1] not in targets
+            or key[0] == key[1]
+            or key in seen
+        ):
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "enemies_within_10_feet pairs a character with a creature this "
+                "operation damages, once each",
+            )
+        seen.add(key)
+
+
+def _unaskable(holder: TurnCharacter, actor: TurnCharacter | None) -> bool:
+    """Whether *holder*'s keep-or-take would need a player no one can ask:
+    a holder other than the acting character, already holding Temporary Hit
+    Points from another (or an unrecorded) source."""
+    hp = holder.stored.state.hit_points
+    mine = actor is not None and _key(holder) == _key(actor)
+    if mine or hp is None or not hp.temporary:
+        return False
+    source = hp.temporary_source
+    return source is None or source.record_key != DARK_ONES_BLESSING
+
+
+def _bystander_ready(holder: TurnCharacter, actor: TurnCharacter) -> None:
+    """Everything a named holder's gain reads, before any die."""
+    if holder.stored.state.hit_points is None:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            "a character this damage can give Temporary Hit Points records no "
+            "hit points",
+        )
+    assert holder.index is not None  # noqa: S101 - holds() read it
+    amount(holder, terms(holder.index))  # type: ignore[arg-type]
+    if _unaskable(holder, actor):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{_WHERE}: a character other than the acting one could gain "
+            "Temporary Hit Points while holding others, and which to keep is "
+            "that character's player's choice, which this Turn cannot ask",
+        )
+
+
+def bystander_gains(
+    holders: Iterable[TurnCharacter],
+    before: TurnSubject,
+    outcome: str,
+    actor: TurnCharacter | None,
+    dice: object,
+    *,
+    hidden: bool = False,
+) -> tuple[tuple[SheetEffect, ...], tuple[dict[str, object], ...]]:
+    """Each named *holders*' gain (:func:`refuse_before`) after another's
+    damage to *before* (the creature as it stood) ended in *outcome*: none
+    unless it reduced the creature to 0 Hit Points. Each record names the
+    holder; it rides on the operation's own record and visibility."""
+    if not reduced(before, outcome):
+        return (), ()
+    effects: list[SheetEffect] = []
+    records: list[dict[str, object]] = []
+    for holder in holders:
+        assert holder.index is not None  # noqa: S101 - holds() read it
+        found = terms(holder.index)
+        if found is None or found.within_ft is None or _unaskable(holder, actor):
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{_WHERE}: a drop the check before the dice did not settle",
+            )
+        gained, record = _grant(holder, found, dice, hidden=hidden)
+        effects.extend(gained)
+        records.append(
+            {"holder": {"kind": "character", "subject_id": str(holder.subject_id)}}
+            | record
+            | {"clause": "within_10_feet"}
+        )
+    return tuple(effects), tuple(records)
 
 
 def judged_on_hit_points(
@@ -326,18 +466,23 @@ def judged_on_hit_points(
     """The victims of *proposal*'s damage whose feature question its
     preflight judged on the Turn's Hit Points: an eligible holder other than
     the victim could gain from their drop, and no stated fact settles it (the
-    holder's own attack names ``target_is_enemy``). An earlier operation of
-    the Turn lowering that reading needs a later turn (the service)."""
+    holder's own attack names ``target_is_enemy``; another's operation names
+    ``enemies_within_10_feet``, unless the holder's keep-or-take could not
+    be asked). An earlier operation of the Turn lowering that reading needs
+    a later turn (the service)."""
     weapon, creature = proposal.weapon_attack, proposal.creature_attack
     effect = proposal.creature_save_effect
     if weapon is not None:
         reducer, refs = _key(actor), [weapon.target]
+        near = weapon.enemies_within_10_feet
     elif creature is not None:
         reducer = (creature.attacker.kind, str(creature.attacker.subject_id))
         refs = [creature.target]
+        near = creature.enemies_within_10_feet
     elif effect is not None:
         reducer = (effect.source.kind, str(effect.source.subject_id))
         refs = list(effect.targets)
+        near = effect.enemies_within_10_feet
     else:
         return set()
     holders = _holders(actor, subjects)
@@ -350,6 +495,18 @@ def judged_on_hit_points(
                 continue
             if own and weapon is not None and weapon.target_is_enemy is not None:
                 continue
+            if not own and near is not None:
+                named = any(
+                    _ref_key(p.character) == _key(holder) and _ref_key(p.enemy) == key
+                    for p in near
+                )
+                settled = (
+                    holder.index is not None
+                    and terms(holder.index) is not None
+                    and not _unaskable(holder, actor)
+                )
+                if not named or settled:
+                    continue
             found.add(key)
     return found
 
@@ -414,12 +571,25 @@ def after_reduction(
             f"{_WHERE}: this attack dropped its target to 0 Hit Points, which "
             "the check before its dice did not settle",
         )
+    if not enemy:
+        return (), {
+            "feature": _WHERE,
+            "authority": found.authority,
+            "result": "not_an_enemy",
+        }
+    return _grant(holder, found, dice, hidden=hidden)
+
+
+def _grant(
+    holder: TurnCharacter, found: Terms, dice: object, *, hidden: bool
+) -> tuple[tuple[SheetEffect, ...], dict[str, object]]:
+    """*holder*'s gain from one qualifying drop: its effects and record.
+    Its keep-or-take is asked of *holder*'s player (shown), or keeps what
+    is held (hidden)."""
     record: dict[str, object] = {
         "feature": _WHERE,
         "authority": found.authority,
     }
-    if not enemy:
-        return (), {**record, "result": "not_an_enemy"}
     hp = holder.stored.state.hit_points
     if hp is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the attacker records no hit points")

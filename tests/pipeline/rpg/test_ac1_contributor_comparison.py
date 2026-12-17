@@ -497,6 +497,34 @@ def _creature_attack(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _bystander_drop(case: dict[str, Any]) -> dict[str, Any]:
+    """During *holder*'s Turn a wolf's bite drops a goblin (2 Hit Points).
+    *near*: whether the GameMaster states the holder an enemy of the goblin
+    within 10 feet (``enemies_within_10_feet``; absent: unstated)."""
+    from afterworlds.models.rpg import EnemyNear
+
+    holder = _character(case["holder"])
+    wolf = _creature({"creature": "animals.wolf", "hp": 11})
+    goblin = _creature({"creature": "monsters.goblins.goblin_warrior", "hp": 2})
+    facts: dict[str, Any] = {}
+    if "near" in case:
+        pair = EnemyNear(character=_ref(holder), enemy=_ref(goblin))
+        facts["enemies_within_10_feet"] = (pair,) if case["near"] else ()
+    record = _resolve(
+        _bite(wolf, goblin, **facts),
+        holder,
+        {_key(wolf): wolf, _key(goblin): goblin},
+        _dice((19,), (3,)),
+    )
+    gains = [e.target for e in record.sheet_effects if e.target == "temporary_hp"]
+    provenance = json.loads(record.modifiers_json)
+    return {
+        "bystanders": provenance.get("dark_ones_blessing_bystanders", []),
+        "gains": gains,
+        "changed": bool(gains),
+    }
+
+
 def _weapon_attack(case: dict[str, Any]) -> dict[str, Any]:
     """*weapon*: the wielded weapon's record (a Club by default); *ability*:
     the attack's stated ability (a Finesse weapon needs one);
@@ -672,7 +700,9 @@ def _initiative(case: dict[str, Any]) -> dict[str, Any]:
 def _fall(case: dict[str, Any]) -> dict[str, Any]:
     """A rolled 20-foot fall (2d6 for 7) landing on the character.
     *encounter*: whether it falls in a tracked encounter (``None``: no
-    reader); *answer*: the player's answer to a fall question."""
+    reader); *answer*: the player's answer to a fall question. The checks
+    the Turn runs before the fall's die (``falls.fall_preflight``,
+    ``falls.slow_fall_ready``; #231 M1) run first, as the move's dice do."""
     fall = FallRoll(
         depth_ft=20,
         expression="2d6",
@@ -681,9 +711,12 @@ def _fall(case: dict[str, Any]) -> dict[str, Any]:
         prone=True,
         encounter=case.get("encounter"),
     )
+    mover = _character(case["subject"])
+    falls.fall_preflight(mover, fall.depth_ft, fall.expression, prone=fall.prone)
+    falls.slow_fall_ready(mover, fall.expression, fall.encounter)
     dice = _Answering(None, case["answer"]) if "answer" in case else None
     record, _ = falls.fall_record(
-        fall, _character(case["subject"]), gm_cheating=False, dice=dice  # type: ignore[arg-type]
+        fall, mover, gm_cheating=False, dice=dice  # type: ignore[arg-type]
     )
     facts = json.loads(record.modifiers_json)
     return {"facts": facts, "changed": facts["damage"]["taken"] != fall.total}
@@ -726,6 +759,7 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "death_save": _death_save,
     "damage": _damage,
     "creature_attack": _creature_attack,
+    "bystander_drop": _bystander_drop,
     "weapon_attack": _weapon_attack,
     "creature_damage": _creature_damage,
     "breath_on_creature": _breath_on_creature,

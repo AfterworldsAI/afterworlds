@@ -634,13 +634,16 @@ def test_the_turn_refuses_the_fall_and_leaves_nothing_pending(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch, rolled: list[str]
 ) -> None:
     """Through the Turn: the fall refuses typed, nothing is asked, the move
-    and the sheet are untouched and no sequence waits for an answer."""
+    and the sheet are untouched and no sequence waits for an answer. It is
+    refused before the fall's die, naming no pit; the cause is logged."""
     barbarian = _prone_immune(_raging(11, current=AT))
     for rig, sequences in _turned(session_factory, monkeypatch, _Prepares(), barbarian):
         before = rig.revisions()
         result = rig.turn("I walk over to the mill door.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-        assert "could not be adjudicated" in (result.pipeline_error_summary or "")
+        summary = result.pipeline_error_summary or ""
+        assert "nothing was rolled" in summary and "prone" not in summary, summary
+        assert rolled == []
         assert sequences.current(rig.story_id) is None
         assert rig.revisions() == before
         assert _hp(_stored(rig)) == AT
