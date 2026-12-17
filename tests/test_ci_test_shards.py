@@ -34,6 +34,38 @@ def test_every_collected_file_is_in_exactly_one_shard(project: Path) -> None:
     assert sorted(selected) == ["suffixed_test.py", "test_prefixed.py"]
 
 
+def test_eight_shards_hold_every_file_once_first_files_leading() -> None:
+    shards = _load()
+    light = [f"tests/test_light_{index}.py" for index in range(40)]
+    first = list(shards.FIRST)
+    # The serial order collects the heavyweight files last, as on CI.
+    files = light[:20] + [n for n in shards.WEIGHTS if n not in first] + light[20:]
+    files += first
+    groups = shards.shards(files, 8)
+    placed = [name for group in groups for name in group]
+    assert len(groups) == 8 and all(groups)
+    assert len(placed) == len(set(placed)) and sorted(placed) == sorted(files)
+    for group in groups:
+        leading = [name for name in group if name in first]
+        assert group[: len(leading)] == leading
+        rest = group[len(leading) :]
+        assert rest == [name for name in files if name in rest]
+    assert all(name in shards.WEIGHTS for name in first)
+
+
+def test_a_first_file_leads_its_shard_from_collection(project: Path) -> None:
+    (project / "tests").mkdir()
+    for name in ("test_installed_remote_runtime.py", "test_alpha.py"):
+        (project / "tests" / name).write_text("def test_it():\n    pass\n")
+    selected = _load().main(["1", "0"], root=project).splitlines()
+    assert selected == [
+        "tests/test_installed_remote_runtime.py",
+        "suffixed_test.py",
+        "test_prefixed.py",
+        "tests/test_alpha.py",
+    ]
+
+
 def test_an_empty_shard_is_refused(project: Path) -> None:
     with pytest.raises(SystemExit, match="shard 2 of 3 is empty"):
         _load().main(["3", "2"], root=project)
