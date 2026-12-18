@@ -180,6 +180,32 @@ def _view(
                 ],
             )
             for c in review.choices
+        ]
+        + [
+            RpgGrantChoiceDTO(
+                source=pl.where(c.source),
+                kind=c.vocabulary.replace("_", " "),
+                remaining=1,
+                options=[
+                    RpgGrantOptionDTO(
+                        key=trait_legality.choice_key(c.vocabulary, v),
+                        label=v.replace("_", " ").title(),
+                    )
+                    for v in c.values
+                ],
+            )
+            for c in review.origin_choices
+        ]
+        + [
+            RpgGrantChoiceDTO(
+                source=c.source,
+                kind=c.kind,
+                remaining=1,
+                options=[
+                    RpgGrantOptionDTO(key=o.key, label=o.label) for o in c.options
+                ],
+            )
+            for c in review.order_choices
         ],
         grant_findings=[
             RpgGrantFindingDTO(

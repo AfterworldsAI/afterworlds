@@ -422,6 +422,9 @@ class PreparedAttack:
     #: The proposal is hidden from the player: nothing may be asked after
     #: its dice (Dark One's Blessing's keep-or-take, :mod:`.fiend`).
     hidden: bool = False
+    #: Other characters the GameMaster names, for whom the target is an
+    #: enemy within 10 feet: they gain at its drop (:mod:`.fiend`, #231 M1).
+    bystanders: tuple[TurnCharacter, ...] = ()
 
     @property
     def expression(self) -> str:
@@ -451,6 +454,8 @@ class RolledAttack:
     #: target to 0 Hit Points (:mod:`.fiend`).
     blessing_effects: tuple[SheetEffect, ...] = ()
     blessing_result: dict[str, object] | None = None
+    #: Bystanders' Dark One's Blessing at that drop (#231 M1).
+    bystander_results: tuple[dict[str, object], ...] = ()
 
     @property
     def total(self) -> int:
@@ -504,6 +509,11 @@ class RolledAttack:
                 **(
                     {"dark_ones_blessing": self.blessing_result}
                     if self.blessing_result
+                    else {}
+                ),
+                **(
+                    {"dark_ones_blessing_bystanders": list(self.bystander_results)}
+                    if self.bystander_results
                     else {}
                 ),
                 "ammunition": p.ammunition,
@@ -1573,7 +1583,8 @@ def prepare(
     )
     # Dark One's Blessing, the attacker's or a bystander's (#231 M1, C24):
     # before any die, only where this hit (or its Graze) could drop the target.
-    fiend.refuse_before(
+    fiend.check_near(sel.enemies_within_10_feet, (sel.target,))
+    named_near = fiend.refuse_before(
         target,
         _most(
             proposal, actor, target, unarmed, dice, flat, modifier, ability, always=True
@@ -1581,9 +1592,11 @@ def prepare(
         actor,
         actor,
         subjects,
+        operation=Operation.WEAPON_ATTACK,
         types=(damage_type,),
         light=sel.target_light,
         enemy=sel.target_is_enemy,
+        near=sel.enemies_within_10_feet,
     )
     knockout = knockout_rule(target) if sel.knock_out or not ranged else None
     if sel.knock_out and (
@@ -1683,6 +1696,7 @@ def prepare(
         knockout_available=knockout_available,
         raging=raged,
         hidden=proposal.visibility is RollVisibility.HIDDEN,
+        bystanders=named_near,
     )
 
 
@@ -1907,6 +1921,11 @@ def roll(
             if isinstance(grazed, dict)
             else None
         )
+        others = (
+            _bystanders(prepared, actor, str(grazed["outcome"]), dice)
+            if isinstance(grazed, dict)
+            else ((), ())
+        )
         return RolledAttack(
             prepared,
             attack.raw_rolls,
@@ -1917,8 +1936,9 @@ def roll(
             mastery_result=result,
             rage_effects=rage_effects,
             rage_result=rage_result,
-            blessing_effects=blessed[0] if blessed else (),
+            blessing_effects=(*(blessed[0] if blessed else ()), *others[0]),
             blessing_result=blessed[1] if blessed else None,
+            bystander_results=others[1],
         )
     rage_bonus = prepared.raging.damage_bonus if prepared.raging else 0
     d = prepared.damage_dice
@@ -1974,6 +1994,7 @@ def roll(
     )
     # On the final outcome: a knockout or a survival effect is no drop to 0.
     blessed = _blessing(prepared, actor, taken.outcome, dice)
+    others = _bystanders(prepared, actor, taken.outcome, dice)
     return RolledAttack(
         prepared,
         attack.raw_rolls,
@@ -1986,8 +2007,9 @@ def roll(
         result,
         rage_effects,
         rage_result,
-        blessed[0] if blessed else (),
+        (*(blessed[0] if blessed else ()), *others[0]),
         blessed[1] if blessed else None,
+        others[1],
     )
 
 
@@ -2001,6 +2023,21 @@ def _blessing(
         prepared.target,
         outcome,
         prepared.selection.target_is_enemy,
+        dice,
+        hidden=prepared.hidden,
+    )
+
+
+def _bystanders(
+    prepared: PreparedAttack, actor: TurnCharacter, outcome: str, dice: DiceService
+) -> tuple[tuple[SheetEffect, ...], tuple[dict[str, object], ...]]:
+    """The named bystanders' Dark One's Blessing after this attack's damage
+    ended in *outcome* (:func:`.fiend.bystander_gains`, #231 M1)."""
+    return fiend.bystander_gains(
+        prepared.bystanders,
+        prepared.target,
+        outcome,
+        actor,
         dice,
         hidden=prepared.hidden,
     )

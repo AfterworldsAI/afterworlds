@@ -1,7 +1,9 @@
 # M1 AC2 batch: remaining sheet-legality cases (CRD Issue 15d, #231)
 
-Local, uncommitted, on `crd-15d/m1-combat-contributors` over C23 (`9f4438ed`).
-Not in a PR, not run in CI, not published. Focused diagnostics only.
+Batch 1 was written on `crd-15d/m1-combat-contributors` over C23
+(`9f4438ed`) and is in `fdf3e992` (#252). Batch 2 and the later work it
+points to are on `crd-15d/m1-protections`. Not published. Focused
+diagnostics only.
 
 **Update, 16 December 2026.** C24 is now recorded and selected (`4a0b94af`),
 so the binding gap described under "Evidence" no longer applies.
@@ -191,14 +193,15 @@ These earlier batches (below) were not rerun on C24 except as listed above.
   and `checks.py`:898, not touched here).
 * Peer AC1 edits were live in this worktree during these runs.
 
-## For the Owner to run (worktree venv, needs `httpx2`)
+## HTTP and published cases (batch 1, history)
 
-The Owner reports 123 HTTP/published cases passing before the last edits.
-Since then, setup names a missing subclass at level 3+ (`missing=True` in
-`eligibility_failures`), so rerun these. Any fixture proposing a level 3+
-character without a subclass is expected to fail by name
-(`missing_state at classes[…].subclass_record_key`). Rerun them once one
-binding resolves (C24 recorded and C23 superseded, or C23 pinned as above).
+The Owner reported 123 HTTP/published cases passing before batch 1's last
+edits. After them, setup names a missing subclass at level 3+ (`missing=True`
+in `eligibility_failures`); a fixture proposing a level 3+ character without
+a subclass fails by name (`missing_state at classes[…].subclass_record_key`).
+The later API, GM-led setup (including remote access) and sheet-route run on
+`crd-15d/m1-protections` (85 passed) is recorded in
+`../m1-protections/README.md`.
 `test_creature_reward_family_on_published_release.py::test_a_held_template_kill_pays_nothing[on_death_effect]`
 failed once (`PIPELINE_ERROR`) in a 16-minute run that overlapped the C24
 oracle landing. Its other cases passed. A rerun pinned to C23 errored at
@@ -209,7 +212,7 @@ the C24 recording settles. Unresolved and not attributed. In play, AC2 code
 is reached only through `revise_character` (e.g. an XP award), and there it
 refuses only faults a change newly adds or worsens.
 
-Not run here: `httpx2` is absent from the shared interpreter.
+Not run in batch 1 (`httpx2` was absent from the shared interpreter):
 * `tests/api/test_setup.py`
 * `tests/api/test_rpg_sheet_routes.py` (the `grant_findings` mapping)
 * `tests/api/test_crd22_review_round2.py`
@@ -222,9 +225,101 @@ Not run here: `httpx2` is absent from the shared interpreter.
 Also not run: the full suite and coverage, the frontend, CI. Graphify refresh
 was denied by the session's permission layer.
 
-## Stale statements (not edited here)
+## Batch 2: grant evidence (16 December 2026, C24)
 
-`docs/architecture/issue-15d-srd-playability.md`:
+On `crd-15d/m1-protections` at `fdf3e992`. Focused diagnostics only.
+
+| Case (C24, before) | Result | Disposition |
+| --- | --- | --- |
+| E1 resistance or Speed citing a held source that types none of the kind (Human fire resistance from `character_origins.human/speed`; Barbarian swim Speed from `classes.barbarian`) | accepted at setup and review; play refused it (`defense._explained`, Speed hold) | **patched**: invented (`trait_legality._types_none`), named, removable |
+| E2 the same entry after an applied override stripped its source's typed grant (Dwarven Resilience) | accepted | **patched**: invented, "(an applied override changed it)"; nothing owed |
+| E3 Dragonborn / Elf / Tiefling recording no Draconic Ancestry / Elven Lineage / Fiendish Legacy | accepted with any of the species' resistances, or a 35 ft. Elf | **patched**: `missing_state` on the field it decides; offered to the player; picked through repair |
+| E4 `advance` judged only the proficiency half of the revision gate before preview, a server die or a stored player request | a gain the full gate refuses would be refused only after its die (a player's open request then blocks every other gain) | **patched**: whole gate on the fixed-value level first. Real witness **not found**: a gain adds its class's die to the stated and recorded pools alike (a wrong pool never moves further), and a level needing a subclass takes the pick; proved by a controlled test only |
+
+Rules applied:
+* **Types none = grants none, binding-level.** C22's scope (`review-15d-m1/candidate-c22/README.md`) typed every standing Speed and Resistance a species, class feature or feat gives. So on a binding typing the family anywhere, a held source with none of it grants none; a binding typing none (C21 and earlier) stays unjudged. Rage (active only), conditional and relational cases keep their earlier rulings. Override-*added* grants are judged as the effective authority states them (play still refuses overridden records, `certify_template`).
+* **Origin choice.** Derived from the species' typed grants' `chosen` (`ORIGIN_CHOICE_SOURCES` vocabularies), not a hand list. Gnome and Goliath key no typed grant, so nothing is owed for them here. The review's `grant_choices` carries it (`kind` "draconic ancestor", keys `origin_choice:<vocabulary>:<value>`, every value the vocabulary admits); repair's existing `choose` takes one key. The pick is applied before the determined-omission repair, so one request records the choice, adds the grant it determines and removes a recorded species entry only the pick makes wrong ("removed: the choice replaces it"), all in the preview. A pick not offered, a second value or a stale revision is refused unwritten. Class-side options (Elemental Affinity) stay unrequired.
+* Existing sheets: the revision gate refuses only new faults, so a stored Elf without a lineage still gains a level (tested). **Behavior change:** such an Elf's moves are now held (`SPEED_UNVALIDATED`) until the pick, as any Speed fault already was; a Dragonborn's or Tiefling's covered damage already refused ("records no choice").
+* **Reading for the Owner to confirm (engineering, not an Owner Decision):** the module's rule is that nothing recorded is removed for the player (Q4). A pick is the one exception: a species entry that only the pick makes wrong (a stored Cold Resistance when Red is picked; an Elf's 30 when Wood Elf is) is removed in the same request, listed in the preview and written only on confirmation. Without it the pick could never pass the revision gate (it would add that entry's fault), and the entry could not be offered for removal beforehand because it is legal until the pick.
+* **SRD premise checked:** every "You have Resistance to …" / Speed grant in `classes.md`, `character-origins.md` and `feats.md` maps to a typed C22–C24 grant (`GRANT_BASELINE`), Rage (while active), or C22's activated list (Draconic Flight, Large Form, Dragon Wings, Superior Defense). No standing grant is untyped, so no package fact is needed.
+
+Changed: `src/afterworlds/pipeline/rpg/trait_legality.py`, `src/afterworlds/services/rpg_sheet.py` (`_full_repair`, `SheetReview.origin_choices`, `review`, `advance`), `src/afterworlds/api/rpg_sheet.py` (`grant_choices` mapping; no DTO or route changed). New: `tests/services/dnd5e_state/test_trait_grant_evidence.py`.
+
+Evidence (`python -m pytest -q --no-cov -p no:randomly -o pythonpath="src ."`, rtk-summarized; `afterworlds` imported from this worktree):
+* new file: 33 passed, including a stored Dragonborn's Cold Resistance removed and Fire added by picking Red (preview, then exactly `choices` and `damage_responses` written); the revision gate refusing an invented entry and a dropped lineage with the sheet unchanged; every value of the three vocabularies (16 alternatives) accepted with a sibling's grant replaced; setup refusal and acceptance (real database); the seam's view, preview (unchanged reload), 422 for an unoffered or doubled pick, 409 stale, confirm at revision 2 with reload; Elf move held then 35 ft.; Dragonborn fire refused then resisted; a stored Elf without lineage advancing; the advance gate refusing preview, server die and player request with no event written.
+* Controlled negatives: with `_types_none` or `_unchosen_faults` bypassed the cases pass unnamed; with the old proficiency-only advance gate the advance test fails (run, then reverted).
+* Regressions: sheet suites (trait, derived, advancement, repair, proficiencies, revision, base AC, Primal Knowledge, proficiency legality, rest) 465 passed; grant runtime, C19 guards, preferences, saves, reroll turn, play guards 301 passed; movement/spatial/damage 170 passed; setup, orchestrator service, correction and award Turns, Order cantrips, subclass seams, Rage 1386 passed.
+* Black, Ruff clean; mypy strict clean (`--follow-imports=silent`) on the three source files.
+
+* `test_srd_inventory.py`: 49 passed, 1 failed: `test_the_checked_in_inventory_passes_the_development_check`, because its linked published-release evidence (e.g. `test_creature_rest_on_published_release.py`) cannot import `httpx2` here (collection error, confirmed by running it alone). Environmental, not attributed to this batch. `test_sheet_grant_facts.py`, `test_state_validation.py`: passed (222 with the trait files). `test_certification.py` was not completed (stopped at the time limit).
+
+Not run: `tests/api` and the published-release suites (no `httpx2`), the frontend (the panel renders `grant_choices` generically; not exercised with an origin choice), the full suite, coverage, pip-audit, detect-secrets, CI. Graphify refresh was denied by the permission layer.
+
+Residuals as batch 2 left them (the "Later on this branch" section below
+supersedes the setup, Order role and frontend items):
+* Senses, size, languages and character condition immunities: not AC2's five fields; typed in no release (unchanged).
+* Class-side choices no sheet records (Elemental Affinity, Fiendish Resilience's rest pick): unrequired, any offered option accepted.
+* Magic-item Speed/Resistance/AC: runtime-derived, not recorded (C22 Q4).
+* Established sheet missing a subclass: still no picker.
+* By-name setup failures expected of older fixtures: a Dragonborn, Tiefling or Elf without its choice fails setup with `missing_state at damage_responses` or `missing_state at speeds`; a resistance or Speed recorded from a source that grants none, `inconsistent at …` "grants none under this binding".
+* No new package fact was needed: every judged case reads C22–C24 facts. No preview prepared.
+
+## Later on this branch: setup choices and the Order role
+
+Detail and evidence: `../m1-origin-setup/README.md`. Focused diagnostics,
+not acceptance.
+
+* **Origin choice at GM-led setup.** The setup view offers every value of a
+  missing Draconic Ancestry, Elven Lineage or Fiendish Legacy
+  (`origin_choices`, the same offers as sheet repair). The Sojourner's pick
+  (`POST /{story_id}/rpg/setup/origin-choice`, `RpgChooseOriginRequest`)
+  becomes a new candidate revision that the Sojourner reviews; Accept
+  stores it. An unoffered, doubled or empty pick is refused (422), a stale
+  revision or moved authority is refused (409), and nothing is written.
+  The setup writer prompt (v2) records a choice only as the Sojourner
+  states it and leaves an unanswered origin choice to the screen. ADR-015c
+  records the operation. `frontend/src/api/schema.ts` is generated
+  (`dump_openapi_schema`, then `openapi-typescript`).
+* **Player-confirmed replacement of an incompatible origin grant.** On the
+  sheet and at setup alike, a pick records the choice, adds the grants it
+  determines and removes a recorded species entry that only the pick makes
+  wrong (a stored Cold Resistance when Red is picked; an Elf's 30 ft. when
+  Wood Elf is). Each removal is listed in the preview (sheet) or the
+  candidate's notes (setup) and is written only on the player's
+  confirmation or Accept. Nothing else recorded is removed for the player,
+  and nothing is inferred from a recorded effect. This is an engineering
+  reading surfaced for review, not an Owner Decision.
+* **Order role at setup and on existing sheets** (`pipeline/rpg/order_roles.py`).
+  A Cleric's Divine Order or a Druid's Primal Order is judged by the same
+  readers play uses: neither role recorded is `missing_state at
+  spell_access`; an off-list role cantrip, two cantrips citing the role or
+  both roles are named. A cantrip cited to the class proves no role. Setup
+  names the fault (`order_role_failures`). An existing sheet offers one role
+  choice through the repair it already has (preview, confirm, reload); a
+  pick replaces what either role recorded and lists each removal. A
+  class-cited cantrip off the class's list is named and can be replaced by a
+  list cantrip. The revision gate (`revise_character`, `repair`, `advance`)
+  refuses only a new Order fault. Judged only where the binding types the
+  bonus (C24); earlier bindings are neither judged nor offered.
+* **Frontend.** `RpgSetupPanel` offers the origin choice ("Record my
+  choice"); `RpgSheetPanel` labels origin and Order choices without
+  "proficiency". Panel tests cover the origin choice at setup and on the
+  sheet and the Order role on the sheet.
+
+Residuals:
+* A level gain that reaches the Order revision gate has no database witness:
+  the fixtures' level gains stop earlier at `level_history`. The gate is
+  proved by the pure `revision_failures` test and the shared
+  `_judge_revision` wiring.
+* At setup, if the GameMaster lists an origin choice in `unresolved`
+  despite prompt v2, that item stays a problem after the pick and Accept
+  waits for a new proposal (pinned by a test).
+* Established sheet missing a subclass: still no picker.
+
+## Earlier statements now superseded
+
+These lines of `docs/architecture/issue-15d-srd-playability.md` are dated
+text, marked superseded in its C24 status ("Playtest boundaries"):
 * :247–250: "every other field is untouched" and "subclass gain-level …
   validation";
 * :749: Hit Point Dice listed among the repairs not offered;

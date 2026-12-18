@@ -25,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from afterworlds.ingestion.mechanical.representation import RecordKind, Skill
-from afterworlds.models.dnd5e_state import Dnd5eCharacterState
+from afterworlds.models.dnd5e_state import Dnd5eCharacterState, SpeedGrant
 from afterworlds.models.enums import (
     RpgPlayStatus,
     RpgSetupPhase,
@@ -48,6 +48,7 @@ from afterworlds.persistence.orm.rules_package import RulesPackageORM
 from afterworlds.persistence.orm.story import ArcORM, ChapterORM
 from afterworlds.pipeline.rpg import (
     armor_class_legality,
+    order_roles,
     proficiency_legality,
     sheet_legality,
     trait_legality,
@@ -64,9 +65,15 @@ from afterworlds.pipeline.rpg.setup_writer import (
 )
 from afterworlds.services.dnd5e_state import service as character_service
 from afterworlds.services.dnd5e_state import store as character_store
-from afterworlds.services.dnd5e_state.authority import authority_index, current_binding
+from afterworlds.services.dnd5e_state.authority import (
+    AuthorityIndex,
+    authority_index,
+    current_binding,
+)
 from afterworlds.services.dnd5e_state.errors import (
     BindingRefusedError,
+    InvalidStateError,
+    StateFailure,
     StateServiceError,
 )
 from afterworlds.services.dnd5e_state.validation import (
@@ -262,9 +269,19 @@ def _judge(
     # Hit Point Dice and creature type; a subclass and each class entered.
     failures += sheet_legality.derived_failures(index, state)
     failures += eligibility_failures(index, state)
+    # The Order role the Sojourner chose and the class cantrips (#231).
+    failures += order_role_failures(index, state)
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     notes = list(proficiency_legality.overlap_notes(index, state))
     return binding.model_dump(mode="json"), problems, notes
+
+
+def order_role_failures(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[StateFailure, ...]:
+    """CRD Issue 15d (#231): the Divine/Primal Order role and the class
+    cantrips, as :mod:`.order_roles` judges them for setup and the sheet."""
+    return order_roles.failures(index, state)
 
 
 def preference_offers(
@@ -501,6 +518,13 @@ def render_setup_block(
             lines.append(f"current_candidate_revision: {setup.candidate.revision}")
             lines += [f"candidate_problem: {p}" for p in setup.candidate.problems]
             lines += [f"candidate_note: {n}" for n in setup.candidate.notes]
+            # The choices as recorded (the Sojourner's own picks included),
+            # for a later proposal to keep verbatim (#231 AC2).
+            if recorded := setup.candidate.proposal.get("choices"):
+                lines.append(
+                    "candidate_choices: "
+                    + json.dumps(recorded, separators=(",", ":"), sort_keys=True)
+                )
     if state.setup_phase is RpgSetupPhase.PLAY_CONFIGURATION:
         lines += [
             f"session_type: {state.session_type.value}",
@@ -588,6 +612,131 @@ def select_package(
             }
         )
     _save_setup(session, node_id, setup.model_copy(update=update))
+
+
+def origin_choice_offers(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    *,
+    now: str,
+) -> tuple[trait_legality.OriginChoice, ...]:
+    """The origin choices the candidate leaves unmade that decide one of its
+    typed Speeds or resistances (Draconic Ancestry, Elven Lineage, Fiendish
+    Legacy), for the Sojourner to make; empty when none, and when the
+    proposal or its binding cannot be read."""
+    if package_uuid is None:
+        return ()
+    try:
+        binding = current_binding(session, package_uuid, now=now)
+        state = Dnd5eCharacterState.model_validate(proposal)
+    except (BindingRefusedError, ValidationError):
+        return ()
+    return trait_legality.origin_choices(
+        authority_index(session, binding, now=now), state
+    )
+
+
+def _traits(state: Dnd5eCharacterState) -> list[trait_legality.Trait]:
+    return [g for name in trait_legality.FIELDS for g in getattr(state, name) or ()]
+
+
+def choose_origin(
+    session: Session,
+    story_id: UUID,
+    expected_candidate_revision: int,
+    picks: tuple[str, ...],
+    *,
+    now: str,
+) -> None:
+    """Record the Sojourner's own origin picks (keys of
+    :func:`origin_choice_offers`) on the displayed candidate, as a new
+    candidate revision the Sojourner reviews before Accept (#231 AC2).
+
+    Only what the pick decides changes: the choice, the grants it now
+    determines, and a species entry it makes wrong (the sheet repair's
+    rule, :func:`.trait_legality.chosen`); each is listed in the candidate's
+    notes. Nothing else the GM omitted is filled in. A pick not offered,
+    two for one choice, a stale revision or moved authority changes
+    nothing."""
+    state = _state(session, story_id)
+    if state.setup_phase is not RpgSetupPhase.CHARACTER_CREATION:
+        raise SetupConflictError(
+            f"an origin choice is made during character creation, not"
+            f" {state.setup_phase.value}"
+        )
+    node_id = _require_node(session, story_id)
+    setup = load_setup(session, node_id)
+    candidate = setup.candidate
+    if candidate is None or candidate.revision != expected_candidate_revision:
+        raise SetupConflictError(
+            "the character candidate changed; review the latest candidate first"
+        )
+    if setup.selected_package_uuid is None:
+        raise SetupInvalidError("select a supported Rules Package first")
+    if not picks:
+        raise SetupInvalidError("choose one of the offered values")
+    try:
+        binding = current_binding(session, setup.selected_package_uuid, now=now)
+        proposed = Dnd5eCharacterState.model_validate(candidate.proposal)
+    except BindingRefusedError as exc:
+        raise SetupConflictError(f"rules authority unavailable: {exc}") from exc
+    except ValidationError as exc:
+        raise SetupInvalidError("the candidate is not a readable sheet") from exc
+    if binding.model_dump(mode="json") != candidate.binding:
+        raise SetupConflictError(
+            "the Rules Package authority changed since this candidate was shown"
+        )
+    index = authority_index(session, binding, now=now)
+    try:
+        picked, changes = trait_legality.chosen(index, proposed, picks)
+    except InvalidStateError as exc:
+        raise SetupInvalidError(
+            "that is not an origin choice offered for this candidate",
+            [str(f) for f in exc.failures],
+        ) from exc
+    # Add only the grants the pick determines: what was already omitted
+    # stays the GM's to propose (it is listed among the problems).
+    omitted = set(
+        map(trait_legality.key, _traits(trait_legality.repaired(index, proposed)[0]))
+    )
+    recorded = set(map(trait_legality.key, _traits(picked)))
+    added = [
+        g
+        for g in _traits(trait_legality.repaired(index, picked)[0])
+        if trait_legality.key(g) not in recorded | omitted
+    ]
+    fields = {name: list(getattr(picked, name) or ()) for name in trait_legality.FIELDS}
+    for grant in added:
+        fields[
+            "speeds" if isinstance(grant, SpeedGrant) else "damage_responses"
+        ].append(grant)
+    result = picked.model_copy(update={k: tuple(v) for k, v in fields.items()})
+    changes += tuple(f"{trait_legality.describe(g)} added" for g in added)
+    proposal = result.model_dump(mode="json")
+    judged, problems, notes = _judge(
+        session, setup.selected_package_uuid, proposal, candidate.unresolved, now=now
+    )
+    revision = setup.candidate_revision + 1
+    _save_setup(
+        session,
+        node_id,
+        setup.model_copy(
+            update={
+                "candidate_revision": revision,
+                "candidate": candidate.model_copy(
+                    update={
+                        "revision": revision,
+                        "proposal": proposal,
+                        "problems": problems,
+                        "notes": [f"Chosen by the Sojourner: {c}" for c in changes]
+                        + notes,
+                        "binding": judged,
+                    }
+                ),
+            }
+        ),
+    )
 
 
 def accept_character(
@@ -814,11 +963,14 @@ __all__ = [
     "apply_envelope",
     "available_packages",
     "base_armor_class_offers",
+    "choose_origin",
     "complete_setup",
     "configuration_changed",
     "configuration_snapshot",
     "confirm_world",
     "load_setup",
+    "order_role_failures",
+    "origin_choice_offers",
     "render_setup_block",
     "select_package",
     "validate_candidate",

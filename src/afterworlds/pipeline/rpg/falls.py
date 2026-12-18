@@ -11,6 +11,8 @@ mover's authority (``damage.take_damage``) and writes nothing itself.
 from __future__ import annotations
 
 import json
+import logging
+import re
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -34,7 +36,11 @@ from afterworlds.pipeline.rpg.capability import (
     certify_template,
 )
 from afterworlds.pipeline.rpg.conditions import cannot_act
-from afterworlds.pipeline.rpg.damage import take_damage, with_relentless_rage
+from afterworlds.pipeline.rpg.damage import (
+    preflight,
+    take_damage,
+    with_relentless_rage,
+)
 from afterworlds.pipeline.rpg.defense import (
     _held_features,
     active_items,
@@ -45,6 +51,7 @@ from afterworlds.pipeline.rpg.dice import (
     DecisionOption,
     DecisionRequest,
     decide,
+    parse_expression,
     request,
 )
 from afterworlds.pipeline.rpg.ids import new_id
@@ -54,8 +61,12 @@ from afterworlds.services.dnd5e_state.turn import TurnCharacter
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from afterworlds.models.rpg import DiceResult
+    from afterworlds.pipeline.rpg.dice import DiceService, RollRequest
     from afterworlds.pipeline.rpg.steps import SequenceDice
     from afterworlds.services.dnd5e_state.authority import AuthorityIndex
+
+_log = logging.getLogger(__name__)
 
 #: Damage outcomes after which nothing lands Prone.
 _DEAD = frozenset({"died", "died_massive_damage", "died_by_attack", "already_dead"})
@@ -208,6 +219,155 @@ def refuse_fall_contributors(mover: TurnCharacter) -> None:
         )
 
 
+def _deeper(descent: int, depth_ft: int) -> None:
+    """Refuse a fall deeper than the Ring's one round of descent."""
+    if depth_ft > descent:
+        # The move puts the mover at the bottom now; a descent of more than
+        # one round's feet would land in a later round.
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the mover's {RING} slows its descent to {descent} ft per round: "
+            f"a {depth_ft}-ft fall lands in a later round, which this route "
+            "does not track",
+        )
+
+
+def _damage_checks(mover: TurnCharacter, most: int) -> None:
+    """Everything the fall's damage (at most *most*) reads that a creature's
+    damage reads too (:func:`.damage.preflight`: Gift of the Protectors at a
+    drop, a condition's or an active effect's damage response, Relentless
+    Rage and Endurance, the species, feature and item contributors), bar the
+    Reactions to a creature's roll (#231 M1: falls had skipped it)."""
+    preflight(mover, DamageType.BLUDGEONING, relentless=True, most=most, creature=False)
+
+
+def _most(expression: str) -> int:
+    count, sides, _, _ = parse_expression(expression)
+    return count * sides
+
+
+def fall_preflight(
+    mover: TurnCharacter, depth_ft: int, expression: str, *, prone: bool
+) -> None:
+    """Before a fall's die (#231 M1): every refusal :func:`fall_record`
+    could raise that does not turn on the die, judged on the most the die
+    can show. Slow Fall's Reaction is checked by :func:`slow_fall_ready`
+    where the move's encounter is known."""
+    if not expression:
+        return
+    refuse_fall_contributors(mover)
+    index = mover.index
+    assert index is not None  # noqa: S101 — checked just above
+    descent = _descent(mover, index)
+    if descent is not None:
+        _deeper(descent, depth_ft)
+        return  # "take no damage from falling": nothing more is read
+    most = _most(expression)
+    _damage_checks(mover, most)
+    if prone:
+        _prone_authority(mover)
+        try:
+            condition_immune(mover, ConditionKind.PRONE)
+        except AdjudicationRefusal:
+            # Needed only where damage is taken and the mover lives: a fall
+            # can always deal some, so this refuses before the die.
+            if _takes(mover, most):
+                raise
+
+
+def _takes(mover: TurnCharacter, amount: int) -> bool:
+    return (
+        take_damage(
+            mover, amount, DamageType.BLUDGEONING, critical=False, relentless=True
+        ).taken
+        > 0
+    )
+
+
+def slow_fall_ready(
+    mover: TurnCharacter, expression: str, encounter: bool | None
+) -> None:
+    """Before a fall's die: refuse where Slow Fall would be offered and the
+    fall route cannot take its Reaction (:func:`_slow_fall_answer`): in a
+    tracked encounter, or where the Turn did not establish one."""
+    index = mover.index
+    if not expression or index is None or encounter is False:
+        return
+    if _descent(mover, index) is not None or _slow_fall(mover, index) is None:
+        return
+    state = mover.stored.state
+    down = (state.death_state is not None and state.death_state.dead) or (
+        state.hit_points is None or state.hit_points.current <= 0
+    )
+    if down or cannot_act(mover, ActionCost.REACTION) is not None:
+        return
+    if _takes(mover, _most(expression)):
+        _slow_fall_unreadable(encounter)
+
+
+def _slow_fall_unreadable(encounter: bool | None) -> None:
+    where = (
+        "in a tracked encounter, where this fall cannot read the mover's "
+        "Reaction or record it spent"
+        if encounter
+        else "where the Turn did not establish whether an encounter tracks "
+        "the mover's Reaction"
+    )
+    raise AdjudicationRefusal(
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        f"{SLOW_FALL}/slow_fall is taken with a Reaction; the mover falls {where}",
+    )
+
+
+_FALL_LABEL = re.compile(r"Falling (\d+) ft")
+
+
+def fall_depth(described: RollRequest) -> int | None:
+    """The depth of the fall *described* is the die of (exactly as
+    :func:`.movement.fall_request` describes it), or ``None``."""
+    found = _FALL_LABEL.fullmatch(described.label)
+    if found is None:
+        return None
+    depth = int(found.group(1))
+    return depth if described == fall_request(depth, described.roller) else None
+
+
+class FallRefused(AdjudicationRefusal):
+    """A fall refused before its die, naming nothing: the fall is into a
+    hidden pit, which a refusal naming it would disclose (#231 M1). The
+    precise refusal is the cause, and is logged."""
+
+
+class FallGuard:
+    """The move's dice (issue #211), checking the mover's fall protections
+    before the fall's die is drawn (#231 M1). *check* receives the fall's
+    roller, depth and expression and raises a refusal; every die passes
+    through to *dice* unchanged."""
+
+    def __init__(
+        self,
+        dice: DiceService,
+        check: Callable[[tuple[str, str], int, str], None],
+    ) -> None:
+        self._dice = dice
+        self._check = check
+
+    def roll(self, expression: str) -> DiceResult:
+        return self._dice.roll(expression)
+
+    def roll_described(self, expression: str, described: RollRequest) -> DiceResult:
+        depth = fall_depth(described)
+        if depth is not None:
+            try:
+                self._check(described.roller, depth, expression)
+            except AdjudicationRefusal as exc:
+                _log.warning("a fall was refused before its die: %s", exc)
+                raise FallRefused(
+                    exc.kind, "the move could not be resolved; nothing was rolled"
+                ) from exc
+        return request(self._dice, expression, described)
+
+
 def _slow_fall_answer(
     fall: FallRoll,
     mover: TurnCharacter,
@@ -242,17 +402,7 @@ def _slow_fall_answer(
     if down or cannot_act(mover, ActionCost.REACTION) is not None:
         return fall.total, record | {"result": "not_offered", "reason": "cannot_react"}
     if fall.encounter is not False:
-        where = (
-            "in a tracked encounter, where this fall cannot read the mover's "
-            "Reaction or record it spent"
-            if fall.encounter
-            else "where the Turn did not establish whether an encounter tracks "
-            "the mover's Reaction"
-        )
-        raise AdjudicationRefusal(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"{SLOW_FALL}/slow_fall is taken with a Reaction; the mover falls {where}",
-        )
+        _slow_fall_unreadable(fall.encounter)
     if dice is None or getattr(type(dice), "decide", None) is None:
         raise AdjudicationRefusal(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -332,17 +482,12 @@ def fall_record(
         refuse_fall_contributors(mover)
         assert mover.index is not None  # noqa: S101 — checked just above
         descent = _descent(mover, mover.index)
-        if descent is not None and fall.depth_ft > descent:
-            # The move puts the mover at the bottom now; a descent of more
-            # than one round's feet would land in a later round.
-            raise AdjudicationRefusal(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"the mover's {RING} slows its descent to {descent} ft per round: "
-                f"a {fall.depth_ft}-ft fall lands in a later round, which this "
-                "route does not track",
-            )
-        if descent is None:
+        if descent is not None:
+            _deeper(descent, fall.depth_ft)
+        else:
             slow = _slow_fall(mover, mover.index)
+            if fall.total > 0:
+                _damage_checks(mover, fall.total)
     effects: list[SheetEffect] = []
     damage: dict[str, object] | None = None
     outcome = "none"
@@ -353,11 +498,7 @@ def fall_record(
     # cannot settle Prone refuses before Relentless Rage is ever asked.
     immune: bool | AdjudicationRefusal = False
     if fall.prone:
-        if not _prone_needs_damage(mover):
-            raise AdjudicationRefusal(
-                RefusalKind.MISSING_AUTHORITY,
-                "glossary.falling › prone_on_landing: not Prone on any damage",
-            )
+        _prone_authority(mover)
         try:
             immune = condition_immune(mover, ConditionKind.PRONE)
         except AdjudicationRefusal as exc:
@@ -526,6 +667,14 @@ def writer_view(record: ResolvedAdjudicationRecord) -> WriterAdjudicationView:
         ),
         total=record.total,
     )
+
+
+def _prone_authority(mover: TurnCharacter) -> None:
+    if not _prone_needs_damage(mover):
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_AUTHORITY,
+            "glossary.falling › prone_on_landing: not Prone on any damage",
+        )
 
 
 def _prone_needs_damage(mover: TurnCharacter) -> bool:

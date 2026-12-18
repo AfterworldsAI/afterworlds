@@ -231,6 +231,25 @@
 >
 > Groups 1 to 18 are unchanged.
 
+> **Status note (2026-12-17, M1 protections for CRD Issue 15d / #231 — proposed):** still C24; no
+> new lifecycle mechanism. Adapter `15b-d20-20`, manifest `15b-manifest-16` (`-19`/`-15` are on
+> `main`).
+> - Dark One's Blessing for someone else's drop: the keep-or-take is the same ordinary pending
+>   decision of the damaging operation (`weapon_attack`, `creature_attack` or
+>   `creature_save_effect`), asked only of the acting character's player, replayed from the ledger
+>   on resume. A hidden operation keeps what is held. A non-acting holder already holding another
+>   source's Temporary Hit Points is refused before any die: no route asks that player, and no
+>   default is invented. Who stands within 10 feet is the GameMaster's private fact
+>   (`enemies_within_10_feet`, prompt contract v46); unstated where it could matter, the operation
+>   refuses before any die naming no character or creature.
+> - Falls: a fall's protections are checked before the fall's die (the move's dice are guarded).
+>   A refusal there names nothing, since the pit is hidden. Slow Fall's question is unchanged and
+>   still offered only outside a tracked encounter.
+> - Certification: `creature_attack` and `creature_save_effect` now govern
+>   `play.damage_and_healing/no_stacking_temporary`, as `weapon_attack` already did; both
+>   fingerprints moved. A Sojourner's fall is certified by no manifest operation (the move is the
+>   mapper's); this is recorded as a boundary, not changed here.
+
 ---
 
 ## Central Invariant

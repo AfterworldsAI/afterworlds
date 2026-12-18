@@ -37,6 +37,25 @@ _SUBJECT_SCHEMA: dict[str, Any] = {
 _SUBJECT_LIST: dict[str, Any] = {
     "oneOf": [{"type": "array", "items": _SUBJECT_SCHEMA}, {"type": "null"}]
 }
+#: Character/enemy pairs within 10 feet (``models.rpg.EnemyNear``; null:
+#: not stated), CRD Issue 15d (#231 M1).
+_ENEMIES_NEAR: dict[str, Any] = {
+    "oneOf": [
+        {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "character": _SUBJECT_SCHEMA,
+                    "enemy": _SUBJECT_SCHEMA,
+                },
+                "required": ["character", "enemy"],
+                "additionalProperties": False,
+            },
+        },
+        {"type": "null"},
+    ]
+}
 #: One sunlight determination (CRD Issue 15d): combatants sharing a position,
 #: their exposure, and the conditions relied on.
 _SUNLIGHT_CALL_SCHEMA: dict[str, Any] = {
@@ -111,6 +130,7 @@ _CREATURE_ATTACK_SCHEMA: dict[str, Any] = {
             "oneOf": [{"type": "boolean"}, {"type": "null"}]
         },
         "follows_up": {"type": "boolean"},
+        "enemies_within_10_feet": _ENEMIES_NEAR,
     },
     "required": [
         "attacker",
@@ -189,6 +209,7 @@ _WEAPON_ATTACK_SCHEMA: dict[str, Any] = {
         },
         "cleave_within_5_feet": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
         "target_is_enemy": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
+        "enemies_within_10_feet": _ENEMIES_NEAR,
         "push_ft": {"oneOf": [{"type": "integer", "enum": [5, 10]}, {"type": "null"}]},
         "thrown": {"type": "boolean"},
         "ability": {
@@ -417,6 +438,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                         "enemies_in_area": _SUBJECT_LIST,
                                         "follows_move": {"type": "boolean"},
                                         "targets_within_5_feet": _SUBJECT_LIST,
+                                        "enemies_within_10_feet": _ENEMIES_NEAR,
                                     },
                                     "required": ["source", "entry", "targets"],
                                     "additionalProperties": False,
@@ -438,6 +460,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " feet of the creature when its effect reaches"
                                 " them ([] for none), stated whenever the"
                                 " Sojourner's character is a target."
+                                " enemies_within_10_feet: each {character,"
+                                " enemy} pair where a target is that story"
+                                " character's enemy within 10 feet of it ([]"
+                                " for none), stated when the engine asks."
                             ),
                         },
                         "creature_move": {

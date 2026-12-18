@@ -21,6 +21,7 @@ from afterworlds.api.deps import (
 )
 from afterworlds.api.dto import (
     RpgAcceptCharacterRequest,
+    RpgChooseOriginRequest,
     RpgCompleteSetupRequest,
     RpgConfirmWorldRequest,
     RpgSelectRulesPackageRequest,
@@ -114,6 +115,32 @@ async def accept_character(
             heroic_inspiration_hidden_reroll=body.heroic_inspiration_hidden_reroll,
             relentless_endurance_hidden_drop=body.relentless_endurance_hidden_drop,
             heroic_warrior_hidden_turn=body.heroic_warrior_hidden_turn,
+        ),
+    )
+
+
+@router.post(
+    "/{story_id}/rpg/setup/origin-choice",
+    response_model=RpgSetupViewDTO,
+    responses=API_ERROR_RESPONSES,
+)
+async def choose_origin(
+    story_id: UUID,
+    body: RpgChooseOriginRequest,
+    request: Request,
+    lock: asyncio.Lock = Depends(get_story_lock),
+) -> RpgSetupViewDTO:
+    return await run_under_story_lock(
+        lock,
+        run_setup_operation,
+        request.app.state.session_factory,
+        story_id,
+        lambda s: rpg_setup.choose_origin(
+            s,
+            story_id,
+            body.expected_candidate_revision,
+            tuple(body.choose),
+            now=now(),
         ),
     )
 

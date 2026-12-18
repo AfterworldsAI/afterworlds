@@ -317,6 +317,21 @@ export const api = {
       },
     ),
 
+  // The Sojourner's own origin pick (an offered option key): a new candidate
+  // revision to review before Accept.
+  chooseOrigin: (
+    storyId: string,
+    expectedCandidateRevision: number,
+    choose: string[],
+  ) =>
+    request<RpgSetupView>(`/api/stories/${storyId}/rpg/setup/origin-choice`, {
+      method: "POST",
+      body: JSON.stringify({
+        expected_candidate_revision: expectedCandidateRevision,
+        choose,
+      }),
+    }),
+
   // Confirms exactly what the GM's summary presented, at its revision.
   completeRpgSetup: (storyId: string, expectedConfigurationRevision: number) =>
     request<RpgSetupView>(`/api/stories/${storyId}/rpg/setup/complete`, {

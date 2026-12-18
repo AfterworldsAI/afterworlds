@@ -22,6 +22,13 @@ training failure the sheet did not carry, so it is never handed a player's
 sheet. A repair also puts right what the sheet's sources determine about its
 proficiencies and training (:func:`proficiency_legality.repaired`).
 
+A Cleric's or Druid's Order role and its class-list cantrips
+(:mod:`~afterworlds.pipeline.rpg.order_roles`, #231 AC2) follow the same
+rules: the review names a missing or invalid role, or a class cantrip off the
+class's list, and offers the lawful picks; the repair makes only the picks
+the player names; and every revision, repair and level gain is refused only
+for an Order fault the stored sheet did not already carry.
+
 A repair whose corrected maximum a recorded reduction would leave at 0 or
 less is not the player's to finish (Owner ruling of 2026-12-07): confirming it
 records a held correction, and the GameMaster verifies the reduction in the
@@ -75,6 +82,7 @@ from afterworlds.pipeline.rpg import (
     advancement,
     armor_class_legality,
     encounter_rewards,
+    order_roles,
     proficiency_legality,
     sheet_legality,
     trait_legality,
@@ -158,6 +166,7 @@ def _judge_revision(
         + trait_legality.revision_failures(index, stored, state)
         + sheet_legality.derived_revision_failures(index, stored, state)
         + advancement.eligibility_revision_failures(index, stored, state)
+        + order_roles.revision_failures(index, stored, state)
     )
     if failures:
         raise InvalidStateError(failures)
@@ -444,6 +453,14 @@ class SheetReview:
     #: a held source, or that conflict (``trait_legality``): the player keeps
     #: or removes each (repair ``remove`` by ``trait_legality.key``).
     trait_findings: tuple[trait_legality.TraitFinding, ...] = ()
+    #: Origin choices a species' Speed or damage resistance depends on that
+    #: the sheet does not record: the player picks one (repair ``choose`` by
+    #: ``trait_legality.choice_key``).
+    origin_choices: tuple[trait_legality.OriginChoice, ...] = ()
+    #: A Divine/Primal Order role recorded wrongly or not at all, and class
+    #: cantrips off the class's bound list (``order_roles``): the player
+    #: picks one option of each (repair ``choose`` by its key).
+    order_choices: tuple[order_roles.Choice, ...] = ()
     #: Recorded subclasses not gained yet or not the class's: the player
     #: removes each (repair ``remove`` by ``SubclassFinding.key``) or keeps it.
     subclass_findings: tuple[advancement.SubclassFinding, ...] = ()
@@ -748,6 +765,16 @@ def _full_repair(
     traits = tuple(k for k in remove if k.startswith(_TRAIT_KEYS))
     state, removed = trait_legality.edited(index, state, traits)
     removed = dropped + removed
+    # An origin pick first, so the grants it determines are added with it.
+    origins = tuple(k for k in choose if k.startswith(trait_legality.CHOICE_PREFIX))
+    choose = tuple(k for k in choose if k not in origins)
+    state, picked = trait_legality.chosen(index, state, origins)
+    removed += picked
+    # An Order role or a class cantrip in place of an off-list one.
+    orders = tuple(k for k in choose if k.startswith(order_roles.PREFIXES))
+    choose = tuple(k for k in choose if k not in orders)
+    state, roles = order_roles.chosen(index, state, orders)
+    removed += roles
     state, added = trait_legality.repaired(index, state)
     removed += added
     state, derived = sheet_legality.derived_repaired(index, state)
@@ -1061,6 +1088,7 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     grant_problems = proficiency_legality.grant_failures(index, state)
     trait_problems = trait_legality.failures(index, state)
     trait_problems += sheet_legality.derived_failures(index, state)
+    trait_problems += order_roles.failures(index, state)
     # An established sheet's class entries are never judged again on today's
     # scores (``advancement.entry_failures`` is for setup and new entries).
     subclass_problems = advancement.subclass_failures(index, state)
@@ -1126,6 +1154,8 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         + trait_problems
         + subclass_problems,
         trait_findings=() if closed else trait_legality.findings(index, state),
+        origin_choices=() if closed else trait_legality.origin_choices(index, state),
+        order_choices=() if closed else order_roles.choices(index, state),
         subclass_findings=(
             () if closed else advancement.subclass_findings(index, state)
         ),
@@ -1475,15 +1505,31 @@ def advance(
         weapon_mastery=weapon_mastery,
         **{k: getattr(picks, k) for k in _PICKS},
     )
-    # The proficiencies the level records do not depend on its Hit Points:
-    # judged by the revision gate's grant half now, before any die or stored
-    # request (the whole gate runs again on the gained state).
+    # What the level records does not depend on its die but for the maximum,
+    # which ``stated_maximum`` takes from the result: the whole revision gate
+    # runs now on the fixed value, before any die, preview or stored request,
+    # so a gain is never refused after its die is cast (and again on the
+    # gained state at confirmation).
     granted_state, told = advancement.gained(
         index, state, class_record_key, FIXED_GAIN, weapon_mastery, picks
     )
-    failures = proficiency_legality.revision_failures(index, state, granted_state)
-    if failures:
-        raise InvalidStateError(failures)
+    fixed_maximum, _ = sheet_legality.stated_maximum(index, granted_state)
+    if fixed_maximum is None:
+        failures = proficiency_legality.revision_failures(index, state, granted_state)
+        if failures:
+            raise InvalidStateError(failures)
+    else:
+        _judge_revision(
+            index,
+            state,
+            granted_state.model_copy(
+                update={
+                    "hit_points": state.hit_points.model_copy(
+                        update={"maximum": fixed_maximum}
+                    )
+                }
+            ),
+        )
     preview = replace(preview, grants=told)
     stored_picks = {
         k: list(v) if isinstance(v, tuple) else v

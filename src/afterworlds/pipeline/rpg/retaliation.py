@@ -554,6 +554,7 @@ _SCENE = {
     "auras_in_range",
     "target_within_5_feet",
     "target_is_enemy",
+    "enemies_within_10_feet",
     "hands",
 }
 

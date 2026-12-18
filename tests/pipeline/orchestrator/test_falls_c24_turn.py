@@ -206,8 +206,10 @@ def test_the_turn_refuses_slow_fall_where_its_reaction_is_not_handled(
     rolled: list[str],
     fighting: bool,
     says: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Nothing is asked or written, the map unmoved."""
+    """Refused before the fall's die: nothing drawn, asked or written, the
+    map unmoved; the summary names no pit (the precise cause is logged)."""
     hero = monk(4)
     reader = _fighting(hero) if fighting else None
     for rig, sequences in _rig(session_factory, monkeypatch, hero, reader=reader):
@@ -215,11 +217,130 @@ def test_the_turn_refuses_slow_fall_where_its_reaction_is_not_handled(
         result = rig.turn("I walk over to the mill door.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
         summary = result.pipeline_error_summary or ""
-        assert falls.SLOW_FALL in summary and says in summary, summary
+        assert "nothing was rolled" in summary, summary
+        assert "fall" not in summary.lower() and falls.SLOW_FALL not in summary
+        assert falls.SLOW_FALL in caplog.text and says in caplog.text
+        assert rolled == []
         assert sequences.current(rig.story_id) is None
         assert rig.revisions() == before
         assert _hp(_stored(rig)) == 30
         assert spatial._audit_rows(rig) == []
+
+
+def test_the_pre_die_checks_pass_falls_they_do_not_concern(
+    rolled: list[str],
+) -> None:
+    """Inapplicable controls (the fixed-document encounter rig cannot commit
+    a move, so at the guard): no Slow Fall in an encounter, Slow Fall out of
+    one, and a ringed monk in one. A described die that is no fall, and a
+    fall onto someone other than the Turn's character, pass the guard
+    unchecked (the latter is refused after the move, as before)."""
+    from afterworlds.models.enums import RollPurpose
+    from afterworlds.pipeline.rpg.dice import RollRequest
+    from afterworlds.pipeline.rpg.movement import fall_request
+
+    for hero, encounter in ((wizard(), True), (monk(4), False)):
+        falls.slow_fall_ready(hero, "1d6", encounter)
+        falls.fall_preflight(hero, 10, "1d6", prone=True)
+    ringed = monk(4)
+    ringed = dataclasses.replace(ringed, items=(ring(ringed),))
+    falls.slow_fall_ready(ringed, "1d6", True)
+    mover = monk(4)  # would refuse its own fall: no reader
+    checked: list[object] = []
+    guard = falls.FallGuard(SystemRandomDiceService(), lambda *a: checked.append(a))
+    me = ("character", str(mover.sheet_id))
+    other = RollRequest(purpose=RollPurpose.DAMAGE, roller=me, label="Falling far")
+    assert guard.roll_described("1d20", other).chosen == 6
+    assert guard.roll("1d4").chosen == 6
+    assert checked == [] and rolled == ["1d20", "1d4"]
+    wrapped = orchestrator._fall_guarded(  # noqa: SLF001
+        SystemRandomDiceService(), _scene(), lambda: mover
+    )
+    someone = ("character", str(uuid4()))
+    assert wrapped.roll_described("1d6", fall_request(10, someone)).chosen == 6
+    with pytest.raises(falls.FallRefused):
+        wrapped.roll_described("1d6", fall_request(10, me))
+    assert rolled == ["1d20", "1d4", "1d6"]
+
+
+def _scene() -> Any:
+    """The scene fields the guard reads: the mover's rules and encounter
+    (``None``: no reader)."""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        mover=SimpleNamespace(
+            rules=SimpleNamespace(fall_leaves_prone=True),
+            profile=SimpleNamespace(encounter=None),
+        )
+    )
+
+
+def test_a_petrified_movers_fall_refuses_before_its_die() -> None:
+    """A condition whose damage response is unexecuted (Petrified's
+    Resistance) is read before the die, as a creature's damage reads it."""
+    from afterworlds.models.dnd5e_state import ConditionInstance
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+
+    stone = monk(
+        1,
+        conditions=(
+            ConditionInstance(
+                instance_id="stone",
+                condition=ConditionKind.PETRIFIED,
+                visibility="visible",  # type: ignore[arg-type]
+            ),
+        ),
+    )
+    with pytest.raises(AdjudicationRefusal) as caught:
+        falls.fall_preflight(stone, 10, "1d6", prone=True)
+    assert "petrified" in caught.value.detail
+    falls.fall_preflight(monk(1), 10, "1d6", prone=True)  # the control
+
+
+def _warded(hp: int) -> TurnCharacter:
+    """A level-1 monk (no Slow Fall) at *hp*, holding Gift of the
+    Protectors, whose prose holds a drop to 0 it could answer."""
+    from afterworlds.pipeline.rpg import prose_holds
+    from tests.pipeline.rpg.test_prose_holds import _pick
+
+    return _pick(monk(1, hp=hp), prose_holds.GIFT_OF_THE_PROTECTORS)  # type: ignore[no-any-return]
+
+
+@pytest.mark.parametrize("guarded", [True, False], ids=["guarded", "bypassed"])
+def test_a_fall_that_could_drop_a_gift_holder_refuses_before_its_die(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    rolled: list[str],
+    guarded: bool,
+) -> None:
+    """Falls had skipped the damage preflight (#231 M1): the 1d6 could drop
+    the 3-HP holder. Guarded, nothing is drawn; the controlled negative
+    (the guard bypassed) draws the die and is refused only after it, by
+    the fall record's backstop. Either way nothing is written."""
+    if not guarded:
+        monkeypatch.setattr(orchestrator, "_fall_guarded", lambda d, *_a: d)
+    for rig, sequences in _rig(session_factory, monkeypatch, _warded(3)):
+        before = rig.revisions()
+        result = rig.turn("I walk over to the mill door.")
+        assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+        assert rolled == ([] if guarded else ["1d6"])
+        assert sequences.current(rig.story_id) is None
+        assert rig.revisions() == before and _hp(_stored(rig)) == 3
+        assert spatial._audit_rows(rig) == []
+
+
+def test_a_fall_that_cannot_drop_the_gift_holder_lands(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, rolled: list[str]
+) -> None:
+    """The inapplicable control: at 30 HP the most the die can show (6)
+    cannot drop it, so nothing is held and the fall lands."""
+    for rig, _ in _rig(session_factory, monkeypatch, _warded(30)):
+        result = rig.turn("I walk over to the mill door.")
+        assert (
+            result.disposition is PipelineDisposition.DELIVERED
+        ), result.pipeline_error_summary
+        assert rolled == ["1d6"] and _hp(_stored(rig)) == 24
 
 
 def _ask(rig: spatial._Rig, sequences: ActionResolutionService) -> Any:

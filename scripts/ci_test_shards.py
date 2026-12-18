@@ -143,7 +143,16 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/test_ingestion.py": 32,
     "tests/pipeline/orchestrator/test_relentless_fall_turn.py": 32,
     "tests/persistence/test_alembic.py": 31,
+    # Run 153479689579 (shard 3), 15:53:45.97 to 16:09:01.79: its qualified
+    # provisioning subprocess alone took 873 s.
+    "tests/test_installed_remote_runtime.py": 916,
 }
+
+#: Files that run before the rest of their shard. The installed-artifact
+#: provisioning subprocess twice lost its runner when it started last, after the
+#: shard's session caches and temporary databases had built up; the cause is not
+#: proven, so it runs first instead.
+FIRST: tuple[str, ...] = ("tests/test_installed_remote_runtime.py",)
 
 
 def collected_files(root: Path) -> list[str]:
@@ -170,8 +179,9 @@ def shards(files: list[str], count: int) -> list[list[str]]:
         lightest = loads.index(min(loads))
         loads[lightest] += WEIGHTS.get(name, 5.0)
         groups[lightest].append(name)
-    # Each shard keeps the serial run's module order.
-    return [sorted(group, key=files.index) for group in groups]
+    # Each shard keeps the serial run's module order, FIRST files leading.
+    order = {name: (name not in FIRST, position) for position, name in enumerate(files)}
+    return [sorted(group, key=order.__getitem__) for group in groups]
 
 
 def main(argv: list[str], root: Path = ROOT) -> str:

@@ -1466,8 +1466,23 @@ class OrchestratorService:
                         _spatial.route_text(_scene, triggers),
                     )
                 else:
+                    # CRD Issue 15d (#231 M1): a fall's protections are
+                    # checked on the mover as read before its die.
+                    _guarded = _fall_guarded(
+                        _move_dice,
+                        _scene,
+                        lambda: (
+                            None
+                            if self._rpg_adjudication_service is None
+                            else (
+                                _pre_sheet
+                                if _pre_sheet is not None
+                                else self._resolve_rpg_turn(story_id)[1]
+                            )
+                        ),
+                    )
                     movement, move_ms = _timed(
-                        lambda: _spatial.resolve(_scene, dice=_move_dice)
+                        lambda: _spatial.resolve(_scene, dice=_guarded)
                     )
                     latency["rpg_movement"] = move_ms
             except Exception as exc:  # noqa: BLE001
@@ -1733,9 +1748,17 @@ class OrchestratorService:
                         (t for t in triggers if t.trigger_id == adj_result.stopped_by),
                         None,
                     )
+                    # CRD Issue 15d (#231 M1): the fall's protections, on the
+                    # mover as this Turn's records leave it, before its die.
+                    _after = adj_result
+                    _guarded = _fall_guarded(
+                        _move_dice,
+                        _scene,
+                        lambda: None if sheet is None else _fall_mover(sheet, _after),
+                    )
                     try:
                         movement, move_ms = _timed(
-                            lambda: _spatial.resolve(_scene, dice=_move_dice, stop=stop)
+                            lambda: _spatial.resolve(_scene, dice=_guarded, stop=stop)
                         )
                         latency["rpg_movement"] = move_ms
                     except Exception as exc:  # noqa: BLE001
@@ -7209,6 +7232,57 @@ def _rpg_resolution_failure(exc: Exception) -> str:
     return f"RPG session/sheet resolution failed: {exc}"
 
 
+def _fall_mover(
+    sheet: TurnCharacter, adj_result: AdjudicationPassResult
+) -> TurnCharacter:
+    """The Turn's character as the Turn's other records leave it: what its
+    fall reads (and a sequence, resumed, reads)."""
+    from afterworlds.services.dnd5e_state.turn import with_effects
+
+    return with_effects(sheet, _own_effects(sheet, adj_result))
+
+
+def _own_effects(
+    sheet: TurnCharacter, adj_result: AdjudicationPassResult
+) -> list[SheetEffect]:
+    return [
+        e
+        for r in adj_result.proposals
+        for e in r.sheet_effects
+        if e.subject_kind in (None, "character")
+        and e.subject_id in (None, sheet.sheet_id)
+    ]
+
+
+def _fall_guarded(
+    dice: DiceService,
+    scene: SceneTurn,
+    mover_of: Callable[[], TurnCharacter | None],
+) -> DiceService:
+    """The move's dice, refusing a fall before its die where the mover's
+    protections cannot settle it (CRD Issue 15d, #231 M1,
+    :class:`.falls.FallGuard`). A fall onto anyone but the Turn's character
+    is refused after the move by :func:`_with_fall`, as before."""
+    from afterworlds.pipeline.rpg.falls import (
+        FallGuard,
+        fall_preflight,
+        slow_fall_ready,
+    )
+
+    def check(roller: tuple[str, str], depth_ft: int, expression: str) -> None:
+        mover = mover_of()
+        if mover is None or scene.mover is None:
+            return
+        if roller != ("character", str(mover.sheet_id)):
+            return
+        fall_preflight(
+            mover, depth_ft, expression, prone=scene.mover.rules.fall_leaves_prone
+        )
+        slow_fall_ready(mover, expression, scene.mover.profile.encounter)
+
+    return FallGuard(dice, check)
+
+
 def _with_fall(
     adj_result: AdjudicationPassResult,
     movement: MoveOutcome,
@@ -7262,13 +7336,7 @@ def _with_fall(
     # the Turn read them; their order against a Rage entered or ended, or a
     # rest moved, by another record is not recorded. A Rage only extended or
     # attested still stands either way.
-    mine = [
-        e
-        for r in adj_result.proposals
-        for e in r.sheet_effects
-        if e.subject_kind in (None, "character")
-        and e.subject_id in (None, sheet.sheet_id)
-    ]
+    mine = _own_effects(sheet, adj_result)
     raged = {
         op: {
             json.loads(e.value_json).get("instance_id")

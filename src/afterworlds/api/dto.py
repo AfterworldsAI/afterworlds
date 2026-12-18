@@ -693,6 +693,23 @@ class RpgCharacterCandidateDTO(BaseModel):
     #: give different results, the ones the Sojourner chooses between on
     #: Accept (sent as ``base_armor_class``, then required); empty otherwise.
     base_armor_class_options: list[BaseArmorClassChoice] = Field(default_factory=list)
+    #: Origin choices the candidate leaves unmade that decide its Speed or
+    #: resistances (#231 AC2): the Sojourner picks one value of each through
+    #: ``origin-choice``, which records it as a new candidate revision.
+    origin_choices: list[RpgGrantChoiceDTO] = Field(default_factory=list)
+    schema_version: Literal[1] = 1
+
+
+class RpgChooseOriginRequest(BaseModel):
+    """The Sojourner's own origin picks (option keys of the candidate's
+    ``origin_choices``), against the displayed candidate revision."""
+
+    model_config = {"extra": "forbid"}
+
+    expected_candidate_revision: StrictInt
+    choose: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(
+        min_length=1, max_length=5
+    )
     schema_version: Literal[1] = 1
 
 

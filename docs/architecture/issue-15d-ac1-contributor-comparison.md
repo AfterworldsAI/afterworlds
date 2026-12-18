@@ -945,3 +945,40 @@ and Fiend seam suites. See "C24 current status" in
 `issue-15d-srd-playability.md`.
 
 **Not run:** the full suite, coverage, pip-audit, detect-secrets and CI.
+
+## M1 protections (17 December 2026; `crd-15d/m1-protections`)
+
+This supersedes the C24 batch where they differ. It is still the selected
+C24 (no new release). The runtime is adapter `15b-d20-20`, manifest
+`15b-manifest-16` (`-19`/`-15` are on `main` from #252). It closes no row
+and activates nothing. Runtime detail and limits:
+`review-15d-m1/m1-fall-drop/README.md`. Certification and inventory:
+`review-15d-m1/m1-protections/README.md`.
+
+**Catalogue.** 93 rows (unchanged), 280 probe cases (+6): 42 executed, 97
+refused naming the contributor, 9 refused by another named refusal, 132
+silent. The hits are unchanged.
+
+**Probe addition.** `bystander_drop`: a wolf's bite drops a goblin, with an
+optional Fiend Warlock holder and the GameMaster's `near` statement
+(`enemies_within_10_feet`). The `fall` probe now runs the move's pre-die
+seam (`falls.fall_preflight`, `slow_fall_ready`) before the die.
+
+| Row | Now | Source |
+| --- | --- | --- |
+| `dark_ones_blessing` | Someone else's drop: unstated, refused before any die naming the feature, not the holder or the goblin; stated within 10 feet, executed (`within_10_feet`, `gained`); stated none, or no Fiend Patron, silent. Each named holder is certified for the operation under its own binding: a changed no-stacking rule refuses before any die (weapon, bite, breath, Retaliation), and a holder stated out of range is not read (`test_fiend_c24.py`). Residual findings: a non-acting holder already holding another source's Temporary Hit Points refuses (no route asks that player); the 10-foot statement is not cross-checked against the map (#211) | classes.md:9682 |
+| `gift_of_the_protectors` | A fall's damage that can drop the holder refuses before the fall's die (falls had skipped the damage preflight); a fall that cannot drop it lands | classes.md:9050 |
+| `slow_fall` | In a tracked encounter, still refused, now before the fall's die; through the Turn the summary is generic (a hidden pit) and the cause is logged. The open finding stays: not safely supported in M1 (the move commits coordination in the same Turn) | classes.md:5117 |
+
+The C24 batch's "falls bypass the prose preflight" residual (listed in the
+playability doc's C24 status) is closed for the Turn's character. The guard
+reads the sheet before adjudication, so a same-Turn record that lowers Hit
+Points first can still refuse after the die; the Turn fails closed either
+way.
+
+**Evidence (focused diagnostics only).** Runtime runs:
+`review-15d-m1/m1-fall-drop/results.md`. The inventory refresh runs every
+linked ID in the test files changed since `fdf3e992`, the AC1 comparison test
+among them; its final run, with the seven holder-binding IDs, ran 296 with
+none failing (`review-15d-m1/m1-protections/README.md`). **Not run:** the full suite,
+coverage, pip-audit, detect-secrets and CI.

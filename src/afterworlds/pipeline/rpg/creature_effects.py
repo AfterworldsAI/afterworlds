@@ -48,7 +48,7 @@ from afterworlds.models.dnd5e_state import (
     TurnCoordination,
     UsageCounter,
 )
-from afterworlds.models.enums import RollPurpose
+from afterworlds.models.enums import RollPurpose, RollVisibility
 from afterworlds.models.rpg import (
     CreatureSaveEffectSelection,
     RollProposal,
@@ -270,6 +270,13 @@ class PreparedSaveEffect:
     #: creature a committed move entered in turn), so each target's damage
     #: is rolled on its own.
     per_target: bool = False
+    #: By target: the characters the GameMaster names, for whom it is an
+    #: enemy within 10 feet, who gain at its drop (:mod:`.fiend`, #231 M1);
+    #: and the acting character, whose player alone can be asked.
+    bystanders: tuple[tuple[TurnCharacter, ...], ...] = ()
+    actor: TurnCharacter | None = None
+    #: A hidden operation: the gain keeps what is held, asking nothing.
+    hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -649,6 +656,10 @@ def prepare(
         )
     targets: list[TurnSubject] = []
     saves: list[PreparedSave] = []
+    from afterworlds.pipeline.rpg import fiend
+
+    fiend.check_near(sel.enemies_within_10_feet, sel.targets)
+    blessed: list[tuple[TurnCharacter, ...]] = []
     template = source.stored.state.template_record_key
     familiars.require_present(source)
     read = {**subjects, ("character", str(actor.subject_id)): actor}
@@ -698,16 +709,20 @@ def prepare(
         # after hidden damage (#231 Owner ruling A), naming nothing hidden.
         relentless = target is actor
         most = most_damage(fact.failure_damage, critical=False)
-        from afterworlds.pipeline.rpg import fiend, retaliation
+        from afterworlds.pipeline.rpg import retaliation
 
         # A bystander's Dark One's Blessing (#231 M1, C24), before any die.
-        fiend.refuse_before(
-            target,
-            most,
-            source,
-            actor,
-            subjects,
-            types=[t.damage_type for t in fact.failure_damage],
+        blessed.append(
+            fiend.refuse_before(
+                target,
+                most,
+                source,
+                actor,
+                subjects,
+                operation=Operation.CREATURE_SAVE_EFFECT,
+                types=[t.damage_type for t in fact.failure_damage],
+                near=sel.enemies_within_10_feet,
+            )
         )
 
         within = (
@@ -784,6 +799,9 @@ def prepare(
         half,
         template_digests(source, *targets),
         per_target=trample,
+        bystanders=tuple(blessed),
+        actor=actor,
+        hidden=proposal.visibility is RollVisibility.HIDDEN,
     )
 
 
@@ -837,7 +855,16 @@ def roll(
     saves: list[RolledSave] = []
     taken: list[DamageTaken | None] = []
     results: list[dict[str, object]] = []
-    for target, save in zip(prepared.targets, prepared.saves, strict=True):
+    from afterworlds.pipeline.rpg import fiend
+
+    # Each bystander as its earlier gains in this effect leave it (#231 M1).
+    holders: dict[object, TurnCharacter] = {}
+    named_ids = {h.subject_id for hs in prepared.bystanders for h in hs}
+    for index, (target, save) in enumerate(
+        zip(prepared.targets, prepared.saves, strict=True)
+    ):
+        # A holder also caught by the effect takes it as its gains left it.
+        target = holders.get(target.subject_id, target)
         # Each target entered in turn has its own damage roll (M2c3), made
         # before its save, as the one roll for all is made before theirs.
         parts = damage() if once is None else once
@@ -884,7 +911,23 @@ def roll(
             )
             effects.extend(hit.effects)
             result["damage"] = hit.provenance()
+            named = [
+                holders.get(h.subject_id, h)
+                for h in (prepared.bystanders[index] if prepared.bystanders else ())
+            ]
+            # On the final outcome, after every survival effect.
+            gained, granted = fiend.bystander_gains(
+                named, target, hit.outcome, prepared.actor, dice, hidden=prepared.hidden
+            )
+            for holder in named:
+                mine = [e for e in gained if e.subject_id == holder.subject_id]
+                holders[holder.subject_id] = with_effects(holder, mine)
+            effects.extend(gained)
+            if granted:
+                result["dark_ones_blessing_bystanders"] = list(granted)
             target = with_effects(target, list(hit.effects))
+            if isinstance(target, TurnCharacter) and target.subject_id in named_ids:
+                holders[target.subject_id] = target
         taken.append(hit)
         rider = fact.failure_effect
         died = target.stored.state.death_state is not None and (

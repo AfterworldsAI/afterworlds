@@ -10,10 +10,11 @@ feature tests: ``test_champion_c24``, ``test_falls_c24``,
 The shared rules two of them execute are governing components of the
 operation that executes them, moved with the code on every successor alike:
 Heroic Rally's Bloodied predicate and Hit Point ceiling (``begin_turn``) and
-Dark One's Blessing's no-stacking of Temporary Hit Points
-(``weapon_attack``). A change refuses that operation before any die, a
-removed component is missing authority, and an operation that does not read
-the rule stays certified.
+Dark One's Blessing's no-stacking of Temporary Hit Points (``weapon_attack``;
+since the M1 protections also ``creature_attack`` and
+``creature_save_effect``, which grant it to a bystander holder). A change
+refuses that operation before any die, a removed component is missing
+authority, and an operation that does not read the rule stays certified.
 """
 
 from __future__ import annotations
@@ -150,31 +151,39 @@ def test_a_changed_bloodied_rule_refuses_the_turn_start() -> None:
     _certified(Operation.END_TURN, changed)
 
 
-# Dark One's Blessing in weapon_attack: Temporary Hit Points don't stack.
+# Dark One's Blessing: Temporary Hit Points don't stack. The holder's own drop
+# is a weapon_attack; since the M1 protections a bystander holder named within
+# 10 feet also gains on a creature attack or save effect (fiend.bystander_gains).
+_GRANTING = (
+    Operation.WEAPON_ATTACK,
+    Operation.CREATURE_ATTACK,
+    Operation.CREATURE_SAVE_EFFECT,
+)
+#: Operations that grant no Blessing (no drop by damage): certified controls.
+_NOT_GRANTING = (Operation.BEGIN_TURN, Operation.END_TURN, Operation.REST)
 
 
-def test_the_weapon_attack_governs_the_no_stacking_rule() -> None:
+def test_every_route_granting_the_blessing_governs_the_no_stacking_rule() -> None:
     index = real_index()
-    assert NO_STACKING in set(_governing(index, Operation.WEAPON_ATTACK))
-    # Another's reduction refuses before any die: those operations never grant.
-    for operation in (
-        Operation.CREATURE_ATTACK,
-        Operation.CREATURE_SAVE_EFFECT,
-        Operation.BEGIN_TURN,
-    ):
+    for operation in _GRANTING:
+        assert NO_STACKING in set(_governing(index, operation)), operation
+    for operation in _NOT_GRANTING:
         assert NO_STACKING not in set(_governing(index, operation)), operation
 
 
-def test_a_changed_no_stacking_rule_refuses_the_weapon_attack_only() -> None:
+def test_a_changed_no_stacking_rule_refuses_every_granting_route() -> None:
     # Prose-bound in C23 and C24 (no facts to remove): an override is the change.
     changed = _with_component(
         real_index(), *NO_STACKING, supplied_by_override_id="house-rule"
     )
-    _refused(Operation.WEAPON_ATTACK, changed, RefusalKind.INCOMPATIBLE_CERTIFICATION)
-    for operation in (Operation.CREATURE_ATTACK, Operation.BEGIN_TURN):
+    for operation in _GRANTING:
+        _refused(operation, changed, RefusalKind.INCOMPATIBLE_CERTIFICATION)
+    for operation in _NOT_GRANTING:
         _certified(operation, changed)
-    _refused(
-        Operation.WEAPON_ATTACK,
-        _without(real_index(), *NO_STACKING),
-        RefusalKind.MISSING_AUTHORITY,
-    )
+
+
+def test_a_granting_route_without_the_no_stacking_rule_is_missing_authority() -> None:
+    removed = _without(real_index(), *NO_STACKING)
+    for operation in _GRANTING:
+        _refused(operation, removed, RefusalKind.MISSING_AUTHORITY)
+    _certified(Operation.BEGIN_TURN, removed)

@@ -55,7 +55,7 @@ from afterworlds.ingestion.mechanical.representation import (
     TurnWhich,
 )
 from afterworlds.models.dnd5e_state import TurnCoordination
-from afterworlds.models.enums import ConditionVisibility, RollPurpose
+from afterworlds.models.enums import ConditionVisibility, RollPurpose, RollVisibility
 from afterworlds.models.rpg import CreatureAttackSelection, RollProposal, SheetEffect
 from afterworlds.pipeline.rpg import (
     bystanders,
@@ -158,6 +158,13 @@ class PreparedCreatureAttack:
     #: type it was decided from (C8): known before any die.
     rider_excluded: str | None = None
     rider_target: creature_types.TargetType | None = None
+    #: Characters the GameMaster names, for whom the target is an enemy
+    #: within 10 feet: they gain at its drop (:mod:`.fiend`, #231 M1); the
+    #: acting character, whose player alone can be asked.
+    bystanders: tuple[TurnCharacter, ...] = ()
+    actor: TurnCharacter | None = None
+    #: A hidden operation: the gain keeps what is held, asking nothing.
+    hidden: bool = False
 
     @property
     def advantaged(self) -> bool:
@@ -185,6 +192,9 @@ class RolledCreatureAttack:
     rider_effects: tuple[SheetEffect, ...] = ()
     rider: dict[str, object] | None = None
     clauses: dict[str, object] | None = None
+    #: Bystanders' Dark One's Blessing at the target's drop (#231 M1).
+    blessing_effects: tuple[SheetEffect, ...] = ()
+    blessings: tuple[dict[str, object], ...] = ()
 
     @property
     def total(self) -> int:
@@ -198,7 +208,11 @@ class RolledCreatureAttack:
 
     @property
     def effects(self) -> tuple[SheetEffect, ...]:
-        return (*(e for d in self.damage for e in d.effects), *self.rider_effects)
+        return (
+            *(e for d in self.damage for e in d.effects),
+            *self.rider_effects,
+            *self.blessing_effects,
+        )
 
     def provenance_json(self) -> str:
         p = self.prepared
@@ -231,6 +245,11 @@ class RolledCreatureAttack:
                 "clauses": self.clauses,
                 "certificate": p.certificate.as_json(),
                 "templates": p.templates,
+                **(
+                    {"dark_ones_blessing_bystanders": list(self.blessings)}
+                    if self.blessings
+                    else {}
+                ),
             },
             sort_keys=True,
         )
@@ -775,14 +794,17 @@ def prepare(
     from afterworlds.pipeline.rpg import fiend, retaliation
 
     # A bystander's Dark One's Blessing (#231 M1, C24), before any die.
-    fiend.refuse_before(
+    fiend.check_near(sel.enemies_within_10_feet, (sel.target,))
+    named_near = fiend.refuse_before(
         target,
         most,
         attacker,
         actor,
         subjects,
+        operation=Operation.CREATURE_ATTACK,
         types=[t.damage_type for t in dealt],
         light=sel.target_light,
+        near=sel.enemies_within_10_feet,
     )
 
     # Typed, the Sojourner's Retaliation is offered after the damage (#231
@@ -841,6 +863,9 @@ def prepare(
         rider_excluded=excluded,
         rider_target=typed,
         rider_charged=rider_charged,
+        bystanders=named_near,
+        actor=actor,
+        hidden=proposal.visibility is RollVisibility.HIDDEN,
     )
 
 
@@ -1225,6 +1250,17 @@ def roll(
         target, result, dice, critical=critical, parts=tuple(parts)
     )
     taken = [result]
+    from afterworlds.pipeline.rpg import fiend
+
+    # On the final outcome, after every survival effect (#231 M1).
+    blessing = fiend.bystander_gains(
+        prepared.bystanders,
+        target,
+        result.outcome,
+        prepared.actor,
+        dice,
+        hidden=prepared.hidden,
+    )
     # The hit effect sees what the damage left.
     target = with_effects(target, list(result.effects))
     effects, rider = _rider(prepared, target, dice, coordination)
@@ -1241,6 +1277,7 @@ def roll(
         (*spent, *effects),
         rider,
         clauses,
+        *blessing,
     )
 
 
