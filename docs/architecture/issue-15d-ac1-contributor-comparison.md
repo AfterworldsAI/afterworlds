@@ -982,3 +982,159 @@ linked ID in the test files changed since `fdf3e992`, the AC1 comparison test
 among them; its final run, with the seven holder-binding IDs, ran 296 with
 none failing (`review-15d-m1/m1-protections/README.md`). **Not run:** the full suite,
 coverage, pip-audit, detect-secrets and CI.
+
+## M1 combat completion (18 December 2026; `crd-15d/m1-playtest-readiness`)
+
+This supersedes the M1 protections section where they differ. Still the
+selected C24, with no new release, manifest or adapter version. It closes no row
+and activates nothing. Detail: `review-15d-m1/m1-playtest-combat/README.md`.
+
+**Catalogue.** 94 rows (+1), 309 hits (unchanged), 302 probe cases (+22): 43
+executed, 111 refused naming the contributor, 6 refused by another named
+refusal and 142 silent. The only applicable-silent case left is
+`superior_defense[0]` (an unoffered optional activation, M4 proposed).
+`damage_side_effects[0]` damaged the Shield Guardian itself, which Bound never
+changes; it is now `inapplicable`, and the row's real paths are recorded as
+`not_probed` (see Residual findings).
+
+**Probe additions.** `creature_attack` takes `selection` (further selection
+facts: a ranged entry's band, `hostiles_within_5_feet`). `aura_route` takes a
+saver `struck_by` (attacker, entry, selection), so an ally's no-save condition
+reaches the service's aura check.
+
+| Row | Now | Source |
+| --- | --- | --- |
+| `aura_of_devotion` | Isolated. The holder's Charmed save names it beside Aura of Protection (a save refusal now names every relevant contributor). A Sprite's Enchanting Bow, which charms with no save, refuses before any die on a Devotion Paladin 7 and on an ally the GameMaster names in its aura. Before this batch both were charmed silently. A Paladin 6 is charmed; out of range, or with a Paladin 6 holder, no question is asked | classes.md:5978 |
+| `aura_of_protection` | Holder's own save on the delivered route: a Ghoul's Claw save on a Paladin 6 refuses before any die; Paladin 5 rolls. Bonus not executed: C24 types nothing for it | classes.md:5625 |
+| `aura_of_courage` | An Oni's Nightmare Ray (Frightened on a hit, no save) refuses before any die on a Paladin 10 and on an ally the GameMaster names in its aura; a Paladin 9, or a holder out of range, lets the ray run | classes.md:5635 |
+| `mindless_rage` | The Sprite's charm on a raging Berserker 6 refuses before any die; not raging, it is charmed. A Rage entered earlier in the Turn is seen by the later preflight (`adapter.preview_effects`) | classes.md:361 |
+| `loathsome_limbs` (new; hit was `-end_turn`) | Guarded by a Slashing cap, before the die and on the rolled hit: Slashing runs only on a Troll at its maximum with a bound under 15 (a Critical Hit counted), so the Slashing a turn executes stays under 15; other damage is never held by it. A second damaging operation on a Troll in one Turn needs a later turn (`prose_holds.state_held`). Recorded over-hold with finding and owner (case 7; see Residual findings) | monsters-A-Z.md:17246 |
+| `heroic_inspiration` | Evidence now lists the Resourceful gain tests (`test_rest.py`, the published-release Rage tests). The GameMaster's award has no route | rules-glossary.md |
+| `holy_nimbus`, `survivor_defy_death` | Named beside Aura of Protection and Indomitable; they were masked | classes.md:5988, :4817 |
+
+**Controlled negatives.** `test_dropping_aura_of_devotion_is_reported`: with
+it dropped from the save contributors, the Charmed save still refuses
+through Aura of Protection but stops naming it. With its Immunity also dropped,
+the Sprite charms the holder and the ally; both are reported as omissions. Also
+`test_bypassing_loathsome_limbs_is_reported`.
+
+**Residual findings.** For a forced save, the aura check still uses every
+aura (`bystanders.AURAS`), not those relevant to the save. This is moot while
+Aura of Protection refuses; once it executes, an ally's non-Charmed save near a
+Devotion Paladin would over-refuse. The Immunities are code-held, because C24
+types none. Loathsome Limbs over-holds, for want of a per-turn Slashing record.
+A d8 or larger Slashing weapon never runs against a Troll, and a d6 one runs
+only with a modifier of +2 or less. After any damage, all Slashing is held
+until the Troll regenerates to its maximum. Owner: `#231` combat engine (an M2
+successor's per-turn record). Bound (damage to the amulet's wearer) and Confer
+Fire Resistance (the Nightmare's rider) change another subject's damage, and
+no state or GameMaster fact names a wearer or rider. The `auras_in_range`
+contract does not cover them, so guarding them is a prompt-contract change for
+the orchestrator owner; it was not built here. The dying Champion 10
+case is verified as refused before the death save, naming Indomitable (a death
+save is a saving throw).
+
+**Evidence (focused diagnostics only).** See the README. **Not run:** the full
+suite, coverage, pip-audit, detect-secrets and CI.
+
+## M1 AC1 reconciliation after peer integrations (18 December 2026)
+
+This reconciles the catalogue with the peers' integrations (falls, fall
+certification, bystander damage, priority defenses, and the AC2 subclass
+check). It still uses the selected C24, on adapter `15b-d20-21` and manifest
+`15b-manifest-17` (the batch's certification change). The "M1 combat
+completion" section's "no new … manifest or adapter version" holds for that
+slice alone. This section closes no row and activates nothing.
+Node IDs are kept. Cases are only appended, except where a case is relabelled
+in place below. It supersedes the section above where they differ, and it
+replaces that section's Bound/Confer residual.
+
+**Catalogue.** 94 rows, 309 hits, 326 probe cases (+24):
+* 46 executed;
+* 122 refused naming the contributor;
+* 9 refused by another named refusal;
+* 149 silent.
+
+**No applicable case is silent.**
+
+Four inapplicable cases still refuse by name, as recorded over-holds with a
+finding and an owner: `loathsome_limbs[7]`, `relentless_endurance[3]`,
+`death_burst[3]` and `greater_magic_resistance[1]`.
+
+**Probe additions** (`test_ac1_contributor_comparison.py`):
+* **`fall` takes `encounter_read`.** It is the stored encounter the Turn
+  commits against: the mover in or out of its Initiative order, with the
+  Reaction free or `spent`. The probe hands it to `falls.slow_fall_ready`
+  (before the die) and to `falls.fall_record`, as the Turn does.
+* **`shared_damage` is new.** It runs Bound or Confer Fire Resistance through
+  `RpgAdjudicationPassService` with the peers' rig
+  (`test_shared_damage._play`). The holder is stored in the story and the Turn
+  never names it.
+  * Routes: weapon attack, creature attack (a Bite, or Fire Hooves) and
+    creature save effect.
+  * The GameMaster's `auras_in_range` is either named, empty or unstated.
+  * The refusal deliberately names nothing, because it reaches the player. The
+    probe therefore **attributes it by removal**: the same Turn, without the
+    holder's `SHARED_DAMAGE` entry, must roll. Otherwise the refusal is
+    someone else's and is classified `refused_other`.
+* **The subject spec takes `focus_expended`**, which spends Focus Points from
+  the class counter.
+
+| Row | Now | Source |
+| --- | --- | --- |
+| `slow_fall` | **Executed in a tracked encounter.** Cases 5–9 run with the Turn's coordination read (`falls.reaction_spent_in`, m1-playtest-falls). <br>• Asked and used: the Reaction is recorded spent, `rule:glossary.reaction` is in its authorities, and the 7 damage is reduced to 0. <br>• Declined: the full 7. <br>• Reaction already spent: `not_offered` and the full 7, with no question. <br>• Mover outside the Initiative order: refused by name before the die. <br>• Monk 3: lands in full. <br>Case 3 (no read handed) stays as the unreadable control. The earlier "cannot read or spend the Reaction" finding is removed. | classes.md:5117 |
+| `damage_side_effects` | **Bound and Confer Fire Resistance are guarded** (`prose_holds.check_shared_damage`, m1-playtest-bystanders). Cases 4–14: <br>• A named holder, or an unstated list, refuses before any die on all three routes. <br>• These run: an empty list, damage to the holder itself, Piercing beside a named nightmare, and Acid beside a nightmare. <br>`not_probed` is removed. Execution stays open (package successor). Damaging falls are guarded for Bound too, before the fall's die, by `prose_holds.fall_shared` from `orchestrator._fall_guarded` on both move paths. That guard is witnessed in `tests/pipeline/orchestrator/test_shared_damage_fall_turn.py` (m1-playtest-bystanders, follow-up 2), not by an AC1 probe case. | monsters-A-Z.md:15129, :12322 |
+| `superior_defense` | **Guarded**, previously silent (`adapter.refuse_superior_defense`, below). <br>• Case 0 and its appended cases: an eligible Monk 18 (Open Hand) refuses before any die, by name, at preflight and resolution. This holds in and out of an encounter, and at exactly 3 Focus Points left. <br>• Silent: a Monk 17; a Monk 18 with 2 Focus Points left; Incapacitated; Stunned. <br>• Dying: the death save refuses for Disciplined Survivor; Superior Defense is not named. | classes.md:5173 |
+| `stroke_of_luck` | **Subjects record the Thief** (a Rogue 20 must record a subclass, #231 AC2). <br>• Every applicable case still refuses by name. <br>• On an attack, Stroke of Luck is named first, ahead of Sneak Attack (the guard text is corrected). <br>• Initiative (case 5) cannot fail, so Stroke of Luck is not named there; it is now `refused_other`, masked by Thief's Reflexes. <br>Evidence: `test_m1_priority_defenses.py`. | classes.md:7050 |
+| `studied_attacks`, `superior_critical` | **Subjects record the Champion.** The attack refusal now names every contributor (`attacks.py`), as saves already did. <br>• A Champion 13 names Improved Critical and Studied Attacks. <br>• A Champion 15 also names Superior Critical (`superior_critical[0]`, previously `refused_other`). <br>• Controls: a Champion 12 names only Improved Critical, and a Champion 14 names no Superior Critical. | classes.md:4775, :4811 |
+| `relentless_rage` | **The Barbarian 11 records the Berserker.** <br>• Case 0 states the damage source is not within 5 feet, so Retaliation cannot answer and the non-raging drop is ordinary. <br>• Within 5 feet, or unstated, Retaliation refuses by name (probe-verified). | classes.md:315 |
+| `night_spirit`, `defensive_tactics`, `stones_endurance`, `storms_thunder`, `goliath_attack` | **Evidence only:** `tests/pipeline/orchestrator/test_m1_priority_defenses.py` (Shadowy Form, Hunter, Goliath Turn witnesses). | |
+
+**Superior Defense guard** (`adapter.refuse_superior_defense`, called from
+`_refuse_turn_start_features` beside Heroic Rally):
+* **Source** (classes.md:5173): "At the start of your turn, you can expend 3
+  Focus Points ... for 1 minute or until you have the Incapacitated condition."
+* **C24 types none of it.**
+* **When it refuses:** an eligible character's turn start. Eligible means the
+  character holds the feature, is not Incapacitated (which would end the
+  effect at once), and has 3 Focus Points left, or a Focus counter the guard
+  cannot read.
+* **Why refuse:** the activation is the player's choice, and no route offers
+  it. Starting the turn without it would play a wrong turn.
+
+**Controlled negatives (new):**
+* `test_bypassing_shared_damage_is_reported`:
+  `damage_side_effects[4, 5, 6, 7, 10, 11]` are reported as omissions.
+* `test_bypassing_superior_defense_is_reported`: `[0, 1, 2]` are reported as
+  omissions.
+* `test_dropping_studied_attacks_is_reported`: the attack still refuses (for
+  Improved Critical) but stops naming Studied Attacks.
+* `test_the_encounter_slow_fall_turns_on_the_read`: told the Reaction is spent,
+  the "used" case is no longer offered.
+
+**Residual findings.**
+* **Superior Defense is refused, not executed.** Every eligible Monk 18 turn
+  start refuses. Executing it needs a typed fact, a turn-start offer (prompt
+  contract) and an active-effect record. A standing preference, like
+  Persistent Rage's, would need a sheet field (sheets owner).
+* **Initiative evidence for Stroke of Luck.** A legal Rogue 20 is a Thief, so
+  Initiative evidence for Stroke of Luck stays masked by Thief's Reflexes.
+* **Shared-damage refusals name nothing.** They are attributed by removal, not
+  by text.
+* **Falls and shared damage.** A damaging fall within 60 ft of a living
+  Shield Guardian's token (any route square) is refused before the die, not
+  executed. Measuring the whole route can over-refuse. The `fall` probe has no
+  Bound case; the evidence is `test_shared_damage_fall_turn.py` (m1-playtest-bystanders).
+* **Unchosen Fiend Warlock bystanders.** A Warlock 3+ with no subclass, or a
+  foreign one, now counts as a possible Dark One's Blessing holder
+  (`fiend.may_hold`, `test_unchosen_fiend_bystander.py`). The
+  `dark_ones_blessing` row's probe cases do not enumerate it.
+* **Other rows unchanged.** Other catalogue rows with class subjects of level 3
+  or higher and no recorded subclass were not changed here, because their
+  probes still match. They are not legal sheets, but no AC2 refusal reaches
+  them on the probed paths.
+
+**Evidence (focused diagnostics only).** The AC1 comparison,
+`test_shared_damage.py` and `test_m1_priority_defenses.py`: **270 passed**.
+The probe-versus-catalogue diff reports no mismatches. **Not run:** the full
+suite, coverage, pip-audit, detect-secrets, CI and the inventory check.

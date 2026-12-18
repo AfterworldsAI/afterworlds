@@ -143,7 +143,12 @@ from afterworlds.pipeline.rpg.dice import (
     decide,
     request,
 )
-from afterworlds.pipeline.rpg.grants import ability_score, gained_by, weapon_mastery
+from afterworlds.pipeline.rpg.grants import (
+    ability_score,
+    gained_by,
+    refuse_unchosen_subclass,
+    weapon_mastery,
+)
 from afterworlds.pipeline.rpg.hands import check_weapon_grip
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import (
@@ -1300,6 +1305,8 @@ def prepare(
         # Luck, typed, is the dice path's post-roll reroll (CRD Issue 15d,
         # #231 M1); no other Halfling trait changes an attack.
         contributors = contributors - {"character_origins.halfling"}
+    # A subclass the sheet leaves unchosen could hold one (#231 AC2).
+    refuse_unchosen_subclass(index, state, contributors.__contains__)
     held = _held(index, state)
     ancestry = _chosen(state, "giant_ancestry")
     if GOLIATH in held and ancestry and ancestry <= _GOLIATH_ATTACKLESS:
@@ -1308,9 +1315,11 @@ def prepare(
         held.discard(GOLIATH)
     found = sorted(held & contributors - {SNEAK_ATTACK})
     if found:
+        # Every one is named, so a subclass feature found first (Improved
+        # Critical) cannot hide another (Studied Attacks, #231 M1), as saves.
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"{found[0]} can change this attack and is not executable here",
+            f"{', '.join(found)} can change this attack and is not executable here",
         )
 
     # The weapon, or an Unarmed Strike (CRD Issue 15d, #231).
@@ -1597,6 +1606,10 @@ def prepare(
         light=sel.target_light,
         enemy=sel.target_is_enemy,
         near=sel.enemies_within_10_feet,
+    )
+    # Another creature's Bound or Confer Fire Resistance (#231 M1).
+    prose_holds.check_shared_damage(
+        target, (damage_type,), subjects.values(), sel.auras_in_range
     )
     knockout = knockout_rule(target) if sel.knock_out or not ranged else None
     if sel.knock_out and (

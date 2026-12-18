@@ -15,7 +15,8 @@ read instead where one exists (Death Burst's ``clause_trigger``).
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+from typing import TYPE_CHECKING
 
 from afterworlds.ingestion.mechanical.representation import (
     ClauseTriggerFact,
@@ -36,6 +37,9 @@ from afterworlds.services.dnd5e_state.turn import (
     TurnSubject,
 )
 
+if TYPE_CHECKING:
+    from afterworlds.mapper.models import Square, Token
+
 __all__ = [
     "ABSORPTION",
     "AURA_OF_AUTHORITY",
@@ -43,11 +47,16 @@ __all__ = [
     "DAMAGE_TRIGGERED",
     "GIFT_OF_THE_PROTECTORS",
     "INVESTMENT",
+    "LOATHSOME_LIMBS",
     "MULTIPLE_HEADS",
+    "SHARED_DAMAGE",
+    "SHARED_IN_RANGE",
     "START_TURN_AURAS",
     "START_TURN_SELF",
     "barbed",
     "check_covering",
+    "check_shared_damage",
+    "fall_shared",
     "dies_trigger",
     "drop_sensitive",
     "grappled_by",
@@ -57,9 +66,12 @@ __all__ = [
     "refuse_damage",
     "refuse_drop",
     "refuse_familiar_effect",
+    "refuse_limbs",
     "refuse_magic_resistance",
     "refuse_turn_start",
     "roster_holder",
+    "shared_in_range",
+    "shares_damage",
     "state_held",
 ]
 
@@ -75,6 +87,10 @@ INVESTMENT = _INVOCATION + "investment_of_the_chain_master"
 #: "Whenever the hydra takes 25 damage or more on a single turn, one of its
 #: heads dies" (:9763). No state records a turn's damage or the heads.
 MULTIPLE_HEADS = {_M + "hydra.hydra": 25}
+#: "If the troll ends any turn Bloodied and took 15+ Slashing damage during
+#: that turn, one of the troll's limbs is severed" (:17246). No state records
+#: a turn's Slashing damage, a limb or the 4/Day uses.
+LOATHSOME_LIMBS = {_M + "troll.troll": 15}
 #: Damage of one type that changes the creature beyond its Hit Points.
 DAMAGE_TRIGGERED: dict[str, tuple[str, DamageType]] = {
     _M + "flesh_golem.flesh_golem": ("Aversion to Fire", DamageType.FIRE),  # :6278
@@ -121,6 +137,22 @@ START_TURN_AURAS: dict[str, tuple[str, bool]] = {
     _M + "pit_fiend.pit_fiend": ("Fear Aura", True),  # :13196
     _M + "sea_hag.sea_hag": ("Vile Appearance", False),  # :14880
 }
+#: Another creature's trait changing the damage a creature it covers takes
+#: (#231 M1): (entry, the one damage type it changes, ``None``: any). No state
+#: records an amulet's wearer, a rider or the grant, so the GameMaster names
+#: the holder in ``auras_in_range`` when it covers the damaged creature
+#: (:func:`check_shared_damage`).
+SHARED_DAMAGE: dict[str, tuple[str, DamageType | None]] = {
+    # "If the guardian is within 60 feet of the amulet's wearer, half of any
+    # damage the wearer takes (round up) is transferred to the guardian" (:15129).
+    _M + "shield_guardian.shield_guardian": ("Bound", None),
+    # "can grant Resistance to Fire damage to a rider while it is on the
+    # nightmare" (:12322).
+    _M + "nightmare.nightmare": ("Confer Fire Resistance", DamageType.FIRE),
+}
+#: The holders whose cover is a spatial fact a move can falsify (Bound's 60
+#: feet); a rider stays on its mount.
+SHARED_IN_RANGE = frozenset({_M + "shield_guardian.shield_guardian"})
 #: The creature's own turn-start roll or damage: Berserk "whenever the golem
 #: starts its turn Bloodied" (:3789, :6280); Barbed Hide on "any creature it
 #: is grappling or any creature grappling it" (:1163).
@@ -193,9 +225,11 @@ def dies_trigger(target: TurnSubject) -> str | None:
 
 def drop_sensitive(target: TurnSubject) -> bool:
     """Whether a held trait of *target* turns on how much damage it takes."""
+    template = _template(target) or ""
     return (
         dies_trigger(target) is not None
-        or (_template(target) or "") in MULTIPLE_HEADS
+        or template in MULTIPLE_HEADS
+        or template in LOATHSOME_LIMBS
         or _picked(target, GIFT_OF_THE_PROTECTORS)
     )
 
@@ -265,6 +299,29 @@ def refuse_drop(target: TurnSubject, most: int | None, factor: int = 1) -> None:
         )
 
 
+def refuse_limbs(target: TurnSubject, slashing: int | None) -> None:
+    """Refuse Slashing damage that could set up Loathsome Limbs: 15+ Slashing
+    in a turn the troll ends Bloodied (*slashing*: the hit's Slashing bound,
+    ``0`` none, ``None`` unknown). Slashing runs only on a troll at its
+    maximum (no damage yet this turn) and under the threshold, so the Slashing
+    a turn executes stays under 15 and the Bloodied clause is never reached;
+    other damage is never held (it cannot add Slashing).
+
+    shortcut: "at its maximum" stands for "no damage yet this turn"; healing
+    a troll mid-turn would break that. Upgrade with a per-turn Slashing record,
+    which would also lift the over-hold on a damaged troll."""
+    template = _template(target) or ""
+    threshold = LOATHSOME_LIMBS.get(template)
+    hp = target.stored.state.hit_points
+    if threshold is None or hp is None or _dead(target) or slashing == 0:
+        return
+    if hp.current < hp.maximum or slashing is None or slashing >= threshold:
+        raise _unsupported(
+            f"{template}/Loathsome Limbs turns on the Slashing damage it takes in "
+            "a turn, which is not recorded, and is not executable here"
+        )
+
+
 def refuse_contact(target: TurnSubject, contact: bool) -> None:
     """Refuse an attack whose hit touches a Corrosive Form holder (*contact*:
     any attack but fired ammunition)."""
@@ -296,9 +353,127 @@ def refuse_authority(roller: TurnSubject) -> None:
 
 def roster_holder(subject: TurnSubject) -> bool:
     """Whether *subject* holds a trait that changes another combatant's turn
-    start or roll (:func:`check_covering`)."""
+    start or roll (:func:`check_covering`), or the damage another takes
+    (:func:`check_shared_damage`)."""
     template = _template(subject) or ""
-    return template in START_TURN_AURAS or template in AURA_OF_AUTHORITY
+    return (
+        template in START_TURN_AURAS
+        or template in AURA_OF_AUTHORITY
+        or template in SHARED_DAMAGE
+    )
+
+
+def shares_damage(subject: TurnSubject) -> bool:
+    """Whether *subject* holds a :data:`SHARED_DAMAGE` trait. Reads the
+    recorded template before certifying it, so any subject can be asked."""
+    state = subject.stored.state
+    recorded = getattr(state, "template_record_key", None)
+    return recorded in SHARED_DAMAGE and _template(subject) == recorded
+
+
+def _ref_key(ref: SubjectRef) -> tuple[str, str]:
+    return ref.kind, str(ref.subject_id)
+
+
+def check_shared_damage(
+    victim: TurnSubject,
+    types: Iterable[DamageType | None],
+    subjects: Iterable[TurnSubject],
+    in_range: Iterable[SubjectRef] | None,
+) -> None:
+    """Refuse, before any die, damage of *types* to *victim* another
+    creature's :data:`SHARED_DAMAGE` trait can change: Bound for any damage,
+    Confer Fire Resistance for Fire (``None`` in *types*: chosen at use).
+    The GameMaster's *in_range* names each holder that covers *victim* (the
+    guardian within 60 feet of the amulet's wearer; the nightmare that
+    granted its rider the Resistance); unnamed, it does not. Damage to the
+    holder itself is no question. Details name neither holder, trait nor
+    effect: they reach the player (the Turn's error summary), and the holder
+    may be a creature the player has not met; the GameMaster's scene marks
+    each holder (``damage_cover``)."""
+    kinds = set(types)
+    asked: set[tuple[str, str]] = set()
+    for holder in subjects:
+        if not isinstance(holder, TurnCreature):
+            continue
+        if holder.subject_id == victim.subject_id or not shares_damage(holder):
+            continue
+        if _dead(holder):  # as every held trait here: a dead holder's is off
+            continue
+        _, kind = SHARED_DAMAGE[template_of(holder)]
+        if kind is None or kind in kinds or None in kinds:
+            asked.add(("creature", str(holder.subject_id)))
+    if not asked:
+        return
+    if in_range is None:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE,
+            "another creature's trait may change this damage; state "
+            "auras_in_range (an empty list if none covers it)",
+        )
+    if asked & {_ref_key(r) for r in in_range}:
+        raise _unsupported(
+            "a covering creature's trait changes this damage and is not "
+            "executable here"
+        )
+
+
+#: Bound's printed distance (:15129), for a fall, where no GameMaster states
+#: the range: only a guardian farther than this from every square the fall
+#: can land on is out of it.
+BOUND_RANGE_FT = 60
+
+
+def fall_shared(
+    holders: Iterable[TurnSubject],
+    route: Sequence[Square] | None,
+    tokens: Iterable[Token],
+) -> None:
+    """Refuse, before the die of a fall that can damage the mover, a fall a
+    :data:`SHARED_DAMAGE` trait could change: no GameMaster names a wearer
+    for a fall, so the map decides, as :func:`.bystanders.fall_auras` does.
+    A living holder of a trait that changes Bludgeoning damage (Bound; not
+    Confer Fire Resistance), with no token on the mover's map, or placed
+    farther than :data:`BOUND_RANGE_FT` from every square of *route* (where
+    the fall lands), is out of range; placed only coarsely, or within it, or
+    with no detailed *route* to measure, it refuses. Details name nothing."""
+    from afterworlds.mapper.geometry import distance_to_token_ft
+
+    placed = {t.ref: t for t in tokens}
+    for holder in holders:
+        if not isinstance(holder, TurnCreature) or not shares_damage(holder):
+            continue
+        _, kind = SHARED_DAMAGE[template_of(holder)]
+        if _dead(holder) or kind not in (None, DamageType.BLUDGEONING):
+            continue
+        token = placed.get(f"creature:{holder.subject_id}")
+        if token is None:
+            continue
+        if token.square is None or not route:
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                "where another creature stands is known only coarsely, so whether "
+                "its trait changes this fall's damage is unknown",
+            )
+        near = (distance_to_token_ft(s, token) for s in route)
+        if any(d is None or d <= BOUND_RANGE_FT for d in near):
+            raise _unsupported(
+                "another creature's trait can change this fall's damage and is "
+                "not executable here"
+            )
+
+
+def shared_in_range(subjects: Iterable[TurnSubject]) -> set[tuple[str, str]]:
+    """The :data:`SHARED_IN_RANGE` holders among *subjects*: a damaging
+    operation's ``auras_in_range`` states their range, so an earlier
+    operation moving one makes it stale."""
+    return {
+        ("creature", str(s.subject_id))
+        for s in subjects
+        if isinstance(s, TurnCreature)
+        and shares_damage(s)
+        and s.stored.state.template_record_key in SHARED_IN_RANGE
+    }
 
 
 def check_covering(

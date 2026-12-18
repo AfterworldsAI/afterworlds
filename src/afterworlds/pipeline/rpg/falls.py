@@ -14,7 +14,7 @@ import json
 import logging
 import re
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NoReturn
 
 from afterworlds.ingestion.mechanical.representation import (
     ActionCost,
@@ -24,15 +24,19 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageOutcome,
     DamageType,
 )
+from afterworlds.models.dnd5e_state import SubjectReference
 from afterworlds.models.enums import ConditionVisibility, RollVisibility
 from afterworlds.models.rpg import (
+    ReactionRef,
     ResolvedAdjudicationRecord,
     SheetEffect,
+    SubjectRef,
     WriterAdjudicationView,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     RefusalKind,
+    certify_fall,
     certify_template,
 )
 from afterworlds.pipeline.rpg.conditions import cannot_act
@@ -56,11 +60,13 @@ from afterworlds.pipeline.rpg.dice import (
 )
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.movement import FallRoll, fall_request
+from afterworlds.services.dnd5e_state.coordination import reaction_spent
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
+    from afterworlds.models.dnd5e_state import TurnCoordination
     from afterworlds.models.rpg import DiceResult
     from afterworlds.pipeline.rpg.dice import DiceService, RollRequest
     from afterworlds.pipeline.rpg.steps import SequenceDice
@@ -82,18 +88,28 @@ def fall_operation(
     dice: SequenceDice,
     *,
     gm_cheating: bool,
+    coordination: TurnCoordination | None = None,
+    records: Sequence[ResolvedAdjudicationRecord] = (),
 ) -> tuple[ResolvedAdjudicationRecord, WriterAdjudicationView]:
     """The fall as one operation of an action-resolution sequence (CRD Issue
     15d): its die on the sequence's ledger, then :func:`fall_record` with
     the sequence as decision source, so Relentless Rage's question pauses
     durably. *fall* gives the depth, expression and Prone; its die is the
     one *dice* serves (the move's own roll, accepted when the sequence
-    began, then from the ledger), never rolled again."""
+    began, then from the ledger), never rolled again. *coordination* and
+    *records*: see :func:`reaction_spent_in`."""
     if not fall.expression:  # too short to roll: no die, no damage
         return fall_record(fall, mover, gm_cheating=gm_cheating, dice=dice)
     result = request(dice, fall.expression, fall_request(fall.depth_ft, dice.actor))
     rolled = replace(fall, raw_rolls=tuple(result.raw_rolls), total=result.chosen)
-    return fall_record(rolled, mover, gm_cheating=gm_cheating, dice=dice)
+    return fall_record(
+        rolled,
+        mover,
+        gm_cheating=gm_cheating,
+        dice=dice,
+        coordination=coordination,
+        records=records,
+    )
 
 
 #: What changes a fall's damage beyond the mover's damage responses (CRD
@@ -105,6 +121,11 @@ def fall_operation(
 #: holder refuses before any effect.
 SLOW_FALL = "classes.monk.slow_fall"
 RING = "magic_items.ring_of_feather_falling"
+#: The fall's own rule (its damage dice and Prone on landing), certified
+#: against an override before the fall's die (#231 M1).
+FALLING = "glossary.falling"
+#: Slow Fall's Reaction on the fall record (``ReactionRef.trigger_id``).
+SLOW_FALL_TRIGGER = "slow_fall:fall"
 FALL_FEATURES = frozenset({SLOW_FALL})
 FALL_ITEMS = frozenset({RING})
 #: Slow Fall's options: use the Reaction, or take the fall's full damage.
@@ -219,6 +240,21 @@ def refuse_fall_contributors(mover: TurnCharacter) -> None:
         )
 
 
+def _certified(index: AuthorityIndex, damaged: bool) -> dict[str, object]:
+    """The fall's certificate, or a refusal where the runtime is not
+    certified for the rules it reads (#231 M1): its own rule on every rolled
+    fall, and the damage rules where it deals damage (*damaged*), each a
+    pinned set (:func:`.capability.certify_fall`: another release, or an
+    override of a governing component), and any override of the fall's own
+    record (:func:`.capability.certify_template`)."""
+    certify_template(index, FALLING)
+    found = [certify_fall(index, "fall")]
+    if damaged:
+        found.append(certify_fall(index, "fall_damage"))
+    head = {k: v for k, v in found[0].items() if k not in ("rules", "fingerprint")}
+    return head | {"fingerprints": {c["rules"]: c["fingerprint"] for c in found}}
+
+
 def _deeper(descent: int, depth_ft: int) -> None:
     """Refuse a fall deeper than the Ring's one round of descent."""
     if depth_ft > descent:
@@ -259,6 +295,7 @@ def fall_preflight(
     index = mover.index
     assert index is not None  # noqa: S101 — checked just above
     descent = _descent(mover, index)
+    _certified(index, damaged=descent is None)
     if descent is not None:
         _deeper(descent, depth_ft)
         return  # "take no damage from falling": nothing more is read
@@ -275,6 +312,17 @@ def fall_preflight(
                 raise
 
 
+def fall_damages(mover: TurnCharacter, expression: str) -> bool:
+    """Whether a fall rolling *expression* can damage *mover*, as read
+    (#231 M1: a trait changing the damage a creature takes bears only then):
+    a die to roll, no descent (Feather Fall's "no damage"), and some damage
+    left after the mover's responses."""
+    index = mover.index
+    if not expression or index is None or _descent(mover, index) is not None:
+        return False
+    return _takes(mover, _most(expression))
+
+
 def _takes(mover: TurnCharacter, amount: int) -> bool:
     return (
         take_damage(
@@ -284,12 +332,60 @@ def _takes(mover: TurnCharacter, amount: int) -> bool:
     )
 
 
+def reaction_spent_in(
+    mover: TurnCharacter,
+    document: TurnCoordination | None,
+    records: Sequence[ResolvedAdjudicationRecord] = (),
+) -> bool:
+    """Whether *mover*'s Reaction is spent in the encounter *document* (the
+    coordination the Turn commits against) tracks, for Slow Fall. Refuses
+    where it cannot be judged: no encounter recorded, the mover outside its
+    Initiative order, or another record of this Turn (*records*) taking the
+    mover's Reaction, whose order against the fall is not established."""
+    me = SubjectReference(kind="character", subject_id=mover.sheet_id)
+    encounter = None if document is None else document.encounter
+    if encounter is None:
+        _slow_fall_unreadable(True)
+    assert document is not None and encounter is not None  # noqa: S101 — refused
+    assert mover.index is not None  # noqa: S101 — read with Slow Fall
+    certify_fall(mover.index, "slow_fall_reaction")  # the Reaction it spends
+    if me not in {e.subject for e in encounter.order}:
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE,
+            f"{SLOW_FALL}/slow_fall is taken with a Reaction; the mover is not in "
+            "the tracked encounter's Initiative order",
+        )
+    if any(
+        r.reaction is not None
+        and r.reaction.taken
+        and (r.reaction.reactor.kind, r.reaction.reactor.subject_id)
+        == ("character", mover.sheet_id)
+        for r in records
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{SLOW_FALL}/slow_fall is taken with a Reaction, which another record "
+            "of this Turn takes; their order against the fall is not established",
+        )
+    return reaction_spent(document, me)
+
+
 def slow_fall_ready(
-    mover: TurnCharacter, expression: str, encounter: bool | None
+    mover: TurnCharacter,
+    expression: str,
+    encounter: bool | None,
+    read: (
+        Callable[
+            [], tuple[TurnCoordination | None, Sequence[ResolvedAdjudicationRecord]]
+        ]
+        | None
+    ) = None,
 ) -> None:
-    """Before a fall's die: refuse where Slow Fall would be offered and the
-    fall route cannot take its Reaction (:func:`_slow_fall_answer`): in a
-    tracked encounter, or where the Turn did not establish one."""
+    """Before a fall's die: refuse where Slow Fall would be offered and its
+    Reaction cannot be judged (:func:`_slow_fall_answer`): where the Turn did
+    not establish whether an encounter tracks it, or, in a tracked encounter,
+    where *read* (the Turn's coordination and its records so far) cannot
+    settle it (:func:`reaction_spent_in`)."""
     index = mover.index
     if not expression or index is None or encounter is False:
         return
@@ -301,14 +397,18 @@ def slow_fall_ready(
     )
     if down or cannot_act(mover, ActionCost.REACTION) is not None:
         return
-    if _takes(mover, _most(expression)):
+    if not _takes(mover, _most(expression)):
+        return
+    if encounter is None or read is None:
         _slow_fall_unreadable(encounter)
+    if encounter:
+        reaction_spent_in(mover, *read())
 
 
-def _slow_fall_unreadable(encounter: bool | None) -> None:
+def _slow_fall_unreadable(encounter: bool | None) -> NoReturn:
     where = (
-        "in a tracked encounter, where this fall cannot read the mover's "
-        "Reaction or record it spent"
+        "in a tracked encounter the Turn's coordination does not record, so "
+        "this fall cannot read the mover's Reaction or record it spent"
         if encounter
         else "where the Turn did not establish whether an encounter tracks "
         "the mover's Reaction"
@@ -375,16 +475,21 @@ def _slow_fall_answer(
     authorities: dict[str, str],
     dice: SequenceDice | None,
     needs_prone: Callable[[int], None],
+    coordination: TurnCoordination | None,
+    records: Sequence[ResolvedAdjudicationRecord],
 ) -> tuple[int, dict[str, object]]:
     """The fall's damage as Slow Fall's question leaves it, and its record.
     Offered (``classes.md``:5117 "you can take a Reaction") when the full
     damage would be taken and the mover can react; everything either answer
     needs is settled first, so nothing refuses after the choice.
 
-    Its Reaction is tracked only in an encounter, where this route can
-    neither read it nor record it spent: there, or where the Turn did not
-    establish the encounter (``fall.encounter``), the fall refuses. The
-    reduction applies before Resistance (``playing-the-game.md``:1189)."""
+    Its Reaction is tracked only in an encounter (``fall.encounter``): there
+    it is read from *coordination*, the document the Turn commits against
+    (:func:`reaction_spent_in`); spent, nothing is offered. Used, the record
+    carries the Reaction, spent with the delivering Turn until the start of
+    the mover's next turn. Where the Turn did not establish the encounter,
+    the fall refuses. The reduction applies before Resistance
+    (``playing-the-game.md``:1189)."""
     record: dict[str, object] = {
         "feature": f"{SLOW_FALL}/slow_fall",
         "reduction": reduction,
@@ -401,8 +506,18 @@ def _slow_fall_answer(
         return fall.total, record | {"result": "not_offered", "reason": "no_damage"}
     if down or cannot_act(mover, ActionCost.REACTION) is not None:
         return fall.total, record | {"result": "not_offered", "reason": "cannot_react"}
-    if fall.encounter is not False:
-        _slow_fall_unreadable(fall.encounter)
+    if fall.encounter is None:
+        _slow_fall_unreadable(None)
+    if fall.encounter:
+        taken = reaction_spent_in(mover, coordination, records)
+        assert mover.index is not None  # noqa: S101 — read with Slow Fall
+        reaction = certify_fall(mover.index, "slow_fall_reaction")["fingerprint"]
+        record["authorities"] = authorities | {"rule:glossary.reaction": reaction}
+        if taken:
+            return fall.total, record | {
+                "result": "not_offered",
+                "reason": "reaction_spent",
+            }
     if dice is None or getattr(type(dice), "decide", None) is None:
         raise AdjudicationRefusal(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -429,7 +544,8 @@ def _slow_fall_answer(
     )
     if chosen == USE_SLOW_FALL:
         # Outside an encounter no Reaction is tracked (coordination.reaction_spent).
-        return reduced, record | {"result": "used", "reaction": "not_tracked"}
+        spent = "spent" if fall.encounter else "not_tracked"
+        return reduced, record | {"result": "used", "reaction": spent}
     if chosen == FULL_DAMAGE:
         return fall.total, record | {"result": "declined"}
     raise AdjudicationRefusal(
@@ -470,18 +586,26 @@ def fall_record(
     *,
     gm_cheating: bool,
     dice: SequenceDice | None = None,
+    coordination: TurnCoordination | None = None,
+    records: Sequence[ResolvedAdjudicationRecord] = (),
 ) -> tuple[ResolvedAdjudicationRecord, WriterAdjudicationView]:
     """The fall's record and Writer view for *mover*, or a typed refusal
     (``AdjudicationRefusal``) when its authority can't settle the damage.
     *dice*: a sequence's decision source, which offers Relentless Rage's
     save at a drop to 0 (:func:`.damage.with_relentless_rage`); without
-    one, that drop refuses (the save is never silently skipped)."""
+    one, that drop refuses (the save is never silently skipped).
+    *coordination* and *records*: where Slow Fall's Reaction is read in an
+    encounter (:func:`reaction_spent_in`)."""
     descent: int | None = None
     slow: tuple[int, dict[str, str]] | None = None
+    certificate: dict[str, object] | None = None
     if fall.expression:  # a fall too short to roll has no damage to change
         refuse_fall_contributors(mover)
         assert mover.index is not None  # noqa: S101 — checked just above
         descent = _descent(mover, mover.index)
+        certificate = _certified(
+            mover.index, damaged=descent is None and fall.total > 0
+        )
         if descent is not None:
             _deeper(descent, fall.depth_ft)
         else:
@@ -489,6 +613,7 @@ def fall_record(
             if fall.total > 0:
                 _damage_checks(mover, fall.total)
     effects: list[SheetEffect] = []
+    reaction: ReactionRef | None = None
     damage: dict[str, object] | None = None
     outcome = "none"
     taken = 0
@@ -532,7 +657,7 @@ def fall_record(
         amount, asked = fall.total, None
         if slow is not None:
             amount, asked = _slow_fall_answer(
-                fall, mover, slow[0], slow[1], dice, needs_prone
+                fall, mover, slow[0], slow[1], dice, needs_prone, coordination, records
             )
         if amount > 0:
             result = take_damage(
@@ -556,6 +681,13 @@ def fall_record(
             damage = {"taken": 0, "outcome": "none"}
         if asked is not None:
             damage["slow_fall"] = asked
+            if asked.get("reaction") == "spent":
+                # Committed with the delivering Turn (_commit_turn_edges).
+                reaction = ReactionRef(
+                    trigger_id=SLOW_FALL_TRIGGER,
+                    reactor=SubjectRef(kind="character", subject_id=mover.sheet_id),
+                    taken=True,
+                )
     prone = "not_applicable"
     if fall.prone:
         if taken == 0:
@@ -606,6 +738,7 @@ def fall_record(
                 "prone": prone,
                 "source_refs": ["glossary.falling"],
                 **({"templates": templates} if templates else {}),
+                **({"certificate": certificate} if certificate else {}),
             },
             sort_keys=True,
         ),
@@ -614,6 +747,7 @@ def fall_record(
         sheet_effects=tuple(effects),
         source="ai",
         gm_cheating_at_roll=gm_cheating,
+        reaction=reaction,
     )
     return record, writer_view(record)
 

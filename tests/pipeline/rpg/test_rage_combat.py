@@ -1523,17 +1523,38 @@ def test_relentless_rage_refuses_damage_on_a_route_not_offering_it() -> None:
     ``test_relentless_persistent_rage``). Not raging, the trample is taken
     with no question. (A Dexterity save effect on a Barbarian 2+ has Danger
     Sense's Advantage: ``test_danger_sense``.)"""
+
+    def berserker(character: TurnCharacter) -> TurnCharacter:
+        # A Barbarian 11 records its subclass (#231 AC2).
+        return _with_state(
+            character,
+            classes=tuple(
+                c.model_copy(
+                    update={
+                        "subclass_record_key": "classes.barbarian.path_of_the_berserker"
+                    }
+                )
+                for c in character.stored.state.classes or ()
+            ),
+        )
+
     with pytest.raises(AdjudicationRefusal) as caught:
-        damage.preflight(_raging(level=11), DamageType.BLUDGEONING)
+        damage.preflight(berserker(_raging(level=11)), DamageType.BLUDGEONING)
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert rage.RELENTLESS_RAGE in caught.value.detail
-    damage.preflight(_raging(level=11), DamageType.BLUDGEONING, relentless=True)
-    calm = _barbarian(level=11, index=selected_index())
+    # Not a creature's damage roll, so no Reaction (Retaliation) answers it.
+    damage.preflight(
+        berserker(_raging(level=11)),
+        DamageType.BLUDGEONING,
+        relentless=True,
+        creature=False,
+    )
+    calm = berserker(_barbarian(level=11, index=selected_index()))
     [target] = json.loads(_trampled(calm).modifiers_json)["targets"]
     assert target["damage"]["taken"] == 7
     assert "relentless_rage" not in target["damage"]
     # The take_damage backstop still refuses a drop to 0 with no preflight.
-    raging = _raging(level=11)
+    raging = berserker(_raging(level=11))
     hp = raging.stored.state.hit_points
     assert hp is not None
     low = _with_state(raging, hit_points=hp.model_copy(update={"current": 3}))

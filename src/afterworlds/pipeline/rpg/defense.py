@@ -78,7 +78,11 @@ from afterworlds.pipeline.rpg.capability import (
     certify_template,
     require_grant_baseline,
 )
-from afterworlds.pipeline.rpg.grants import ability_score, gained_by
+from afterworlds.pipeline.rpg.grants import (
+    ability_score,
+    gained_by,
+    refuse_unchosen_subclass,
+)
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.pipeline.rpg.proficiency_legality import armor_training
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -398,6 +402,10 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"the target's magic item {item.record_key} is not executable here",
             )
+    # A subclass the sheet leaves unchosen could hold one (#231 AC2).
+    refuse_unchosen_subclass(
+        index, character.stored.state, ARMOR_CLASS_CONTRIBUTORS.__contains__
+    )
     held = _held_features(character, index) & ARMOR_CLASS_CONTRIBUTORS
     armored = bool(_worn_armor(character, index))
     shielded = any(
@@ -610,6 +618,9 @@ def refuse_damage_contributors(
     trait, types = _species_damage(state)
     if damage_type in types:
         raise unsupported(f"species trait {trait}")
+    refuse_unchosen_subclass(
+        index, state, lambda k: damage_type in DAMAGE_CONTRIBUTORS.get(k, ())
+    )
     held = _held_features(character, index)
     for key, reaches in sorted(DAMAGE_CONTRIBUTORS.items()):
         if key in held and damage_type in reaches:
@@ -664,6 +675,18 @@ def grant_responses(
     assert index is not None
     state = character.stored.state
     records = [state.species.record_key] if state.species is not None else []
+
+    def covers(key: str) -> bool:
+        record = index.record(key)
+        return any(
+            isinstance(ef.fact, DamageResponseGrantFact)
+            and _covers(ef.fact, damage_type)
+            for c in (record.components if record is not None else ())
+            for ef in c.facts
+        )
+
+    # A subclass the sheet leaves unchosen could grant one (#231 AC2).
+    refuse_unchosen_subclass(index, state, covers)
     held = sorted(_held_features(character, index))
     # A held grant an override removed leaves nothing below to certify.
     require_grant_baseline(index, records + held, ("damage_response_grant",))
@@ -799,11 +822,62 @@ def damage_responses(
     )
 
 
+#: Class features giving their holder Immunity to a condition, untyped under
+#: C24 (#231 M1): Aura of Devotion and Aura of Courage, inactive while the
+#: holder is Incapacitated (classes.md:5978, :5635, :5623), and Mindless Rage
+#: while raging (:361). An ally's coverage is :func:`.bystanders.condition_targets`'.
+CONDITION_IMMUNITY_FEATURES: dict[str, frozenset[ConditionKind]] = {
+    "classes.paladin.oath_of_devotion.aura_of_devotion": frozenset(
+        {ConditionKind.CHARMED}
+    ),
+    "classes.paladin.aura_of_courage": frozenset({ConditionKind.FRIGHTENED}),
+    "classes.barbarian.path_of_the_berserker.mindless_rage": frozenset(
+        {ConditionKind.CHARMED, ConditionKind.FRIGHTENED}
+    ),
+}
+
+
+def refuse_feature_immunity(character: TurnCharacter, condition: ConditionKind) -> None:
+    """Refuse, naming it, a held feature of *character* that gives it Immunity
+    to *condition* now: no binding types these, so applying the condition
+    would be wrong and skipping it unproven."""
+    from afterworlds.pipeline.rpg import rage
+    from afterworlds.pipeline.rpg.bystanders import working
+    from afterworlds.pipeline.rpg.saves import _held_keys
+
+    assert character.index is not None  # noqa: S101 — read before any die
+    raging = rage.active(character) is not None
+    # A subclass the sheet leaves unchosen could hold one (#231 AC2).
+    refuse_unchosen_subclass(
+        character.index,
+        character.stored.state,
+        lambda k: condition in CONDITION_IMMUNITY_FEATURES.get(k, ())
+        and (raging or k != "classes.barbarian.path_of_the_berserker.mindless_rage")
+        and bool(working(character, {k})),
+    )
+    held = _held_keys(
+        character, character.index, frozenset(CONDITION_IMMUNITY_FEATURES)
+    )
+    if rage.active(character) is None:
+        held.discard("classes.barbarian.path_of_the_berserker.mindless_rage")
+    held = working(character, held)  # the auras are off while Incapacitated
+    found = sorted(
+        k for k in held if condition in CONDITION_IMMUNITY_FEATURES.get(k, ())
+    )
+    if found:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the target's {', '.join(found)} gives it Immunity to the "
+            f"{condition.value} condition and is not executable here",
+        )
+
+
 def condition_immune(target: TurnSubject, condition: ConditionKind) -> bool:
     """Whether *target* is immune to *condition*: a creature template's typed,
     unqualified immunity, or one its conditions state (Petrified: Poisoned).
     A character's recorded immunity is not validated against its source here,
-    so it refuses."""
+    so it refuses, as does an untyped feature's
+    (:func:`refuse_feature_immunity`)."""
     from afterworlds.pipeline.rpg.conditions import effective
 
     index = target.index
@@ -828,6 +902,7 @@ def condition_immune(target: TurnSubject, condition: ConditionKind) -> bool:
             f"the target's recorded {condition.value} immunity is not validated "
             "against its source here",
         )
+    refuse_feature_immunity(target, condition)
     return False
 
 

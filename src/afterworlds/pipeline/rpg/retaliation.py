@@ -101,6 +101,10 @@ from afterworlds.pipeline.rpg.capability import (
 from afterworlds.pipeline.rpg.conditions import cannot_act
 from afterworlds.pipeline.rpg.defense import _held_features, facts_of
 from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest
+from afterworlds.pipeline.rpg.grants import (
+    refuse_unchosen_subclass,
+    unchosen_subclass_features,
+)
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.coordination import reaction_spent
 from afterworlds.services.dnd5e_state.turn import (
@@ -194,6 +198,15 @@ def holds(actor: TurnCharacter) -> bool:
     """Whether *actor* has gained Retaliation (its progression entry)."""
     index = actor.index
     return index is not None and RETALIATION in _held_features(actor, index)
+
+
+def _may_hold(actor: TurnCharacter) -> bool:
+    """Whether *actor*'s sheet leaves unchosen a subclass that would have
+    gained Retaliation by now (#231 AC2)."""
+    index = actor.index
+    return index is not None and RETALIATION in unchosen_subclass_features(
+        index, actor.stored.state
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -402,7 +415,8 @@ def check_turn(
         if is_offer(proposal):
             _check_offer(proposals, index, actor, subjects, documents.get(index))
             continue
-        if not _on_actor(proposal, actor) or not holds(actor):
+        held = holds(actor)
+        if not _on_actor(proposal, actor) or not (held or _may_hold(actor)):
             continue
         creature = _creature_of(proposal)
         assert creature is not None  # noqa: S101 — _on_actor
@@ -410,9 +424,15 @@ def check_turn(
         within = _distance(proposal, actor, subjects)
         if within is False or not _can_answer(actor, document):
             continue
-        assert actor.index is not None  # noqa: S101 — holds
+        assert actor.index is not None  # noqa: S101 — holds / _may_hold
         if not typed(actor.index):
             continue  # held by the damage route's own preflight, as before
+        if not held:
+            # Typed, the damage preflight leaves Retaliation to this check, so
+            # an unchosen Berserker subclass refuses here (#231 AC2).
+            refuse_unchosen_subclass(
+                actor.index, actor.stored.state, RETALIATION.__eq__
+            )
         where = (
             f"{proposal.check_label!r} can damage the Sojourner's character "
             "from within 5 feet, where their Retaliation can answer it"

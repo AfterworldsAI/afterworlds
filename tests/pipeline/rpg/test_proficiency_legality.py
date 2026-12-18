@@ -551,10 +551,16 @@ PRIMAL = GrantSource(
 )
 
 
+BERSERKER = "classes.barbarian.path_of_the_berserker"
+
+
 def _barbarian_3(primal: Skill, background: str | None = None) -> Dnd5eCharacterState:
-    """A Barbarian 3 whose Primal Knowledge pick is *primal*."""
+    """A Barbarian 3 (Path of the Berserker) whose Primal Knowledge pick is
+    *primal*."""
     index = real_index()
-    base = complete_character(index, "classes.barbarian", 3, hit_die=DieSize.D12)
+    base = complete_character(
+        index, "classes.barbarian", 3, hit_die=DieSize.D12, subclass=BERSERKER
+    )
     if background is not None:
         base = base.model_copy(
             update={"background": OriginSelection(record_key=background)}
@@ -649,7 +655,9 @@ def _rogue_barbarian(order: tuple[str, ...], rogue_pick: Skill) -> Dnd5eCharacte
     choice (level 1 or multiclass) including *rogue_pick*, and Primal
     Knowledge choosing Intimidation."""
     index = real_index()
-    base = complete_character(index, "classes.barbarian", 3, hit_die=DieSize.D12)
+    base = complete_character(
+        index, "classes.barbarian", 3, hit_die=DieSize.D12, subclass=BERSERKER
+    )
     state = base.model_copy(
         update={
             "classes": (
@@ -810,6 +818,8 @@ def _twice_skilled(
         cls,
         4,
         hit_die=DieSize.D12 if cls == "classes.barbarian" else DieSize.D6,
+        # A level 4 character has gained its subclass (level 3).
+        subclass={c: s for c, s, _ in CLASSES}[cls],
     )
     sources = (
         SKILLED_FROM[0],

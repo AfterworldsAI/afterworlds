@@ -795,17 +795,6 @@ def prepare(
 
     # A bystander's Dark One's Blessing (#231 M1, C24), before any die.
     fiend.check_near(sel.enemies_within_10_feet, (sel.target,))
-    named_near = fiend.refuse_before(
-        target,
-        most,
-        attacker,
-        actor,
-        subjects,
-        operation=Operation.CREATURE_ATTACK,
-        types=[t.damage_type for t in dealt],
-        light=sel.target_light,
-        near=sel.enemies_within_10_feet,
-    )
 
     # Typed, the Sojourner's Retaliation is offered after the damage (#231
     # Owner choice A; the Turn's check requires the offer), like Relentless.
@@ -827,6 +816,26 @@ def prepare(
     for term in terms:
         assert term.damage_type is not None
         check(term.damage_type)
+    # After the target's own preflight, which names an untyped Rage first:
+    # these read the target's damage responses.
+    named_near = fiend.refuse_before(
+        target,
+        most,
+        attacker,
+        actor,
+        subjects,
+        operation=Operation.CREATURE_ATTACK,
+        types=[t.damage_type for t in dealt],
+        light=sel.target_light,
+        near=sel.enemies_within_10_feet,
+    )
+    # Another creature's Bound or Confer Fire Resistance (#231 M1).
+    prose_holds.check_shared_damage(
+        target,
+        [t.damage_type for t in dealt],
+        (attacker, *subjects.values()),
+        sel.auras_in_range,
+    )
     rider_save = _check_rider(
         fact.hit_effect, attacker, target, fact.entry, fact.hit_damage, excluded
     )

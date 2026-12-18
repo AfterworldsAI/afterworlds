@@ -30,6 +30,7 @@ from afterworlds.pipeline.rpg import (
     creature_clauses,
     creature_effects,
     encounters,
+    prose_holds,
     specialty,
 )
 from afterworlds.pipeline.rpg.capability import TOOL_COMPONENTS, AdjudicationRefusal
@@ -52,6 +53,10 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
     if isinstance(subject, TurnCreature):
         out["name"] = subject.stored.display_name
         out["template"] = state.template_record_key  # type: ignore[union-attr]
+        # #231 M1: it can change the damage a creature it covers takes.
+        shared = prose_holds.SHARED_DAMAGE.get(out["template"])  # type: ignore[call-overload]
+        if shared is not None:
+            out["damage_cover"] = shared[0]
         if subject.index is not None:
             facts = facts_of(subject.index, out["template"])  # type: ignore[arg-type]
             out["attack_entries"] = sorted(

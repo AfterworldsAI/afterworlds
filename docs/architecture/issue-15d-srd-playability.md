@@ -1,9 +1,11 @@
 # CRD Issue 15d — Full SRD 5.2.1 playability in RPG Mode (#231)
 
-Status: milestone 1 in progress. Nothing here is merged, published or activated.
-Only the Owner closes #231. The current binding and branch status are in
-"C24 current status (16 December 2026)", which supersedes the binding
-statements in earlier sections; those sections stay as dated records.
+Status: milestone 1 in progress. Nothing is published or activated, and no
+milestone is accepted. Only the Owner closes #231. #253 (M1 protections) is
+merged at `6512ce5c`. The current branch and evidence status are in
+"M1 playtest readiness (18 December 2026)". It supersedes "C24 current
+status (16 December 2026)" and "M1 protections integration" where they
+differ; earlier sections stay as dated records.
 
 ## Evidence binding
 
@@ -206,6 +208,9 @@ carried over there, not compared. The statement above still holds for
 inventory rows, and neither AC1 nor milestone 1 is complete.
 
 ## Milestone 1 status
+
+*Dated.* For the current M1 status, see "M1 playtest readiness (18 December
+2026)".
 
 Delivered in the first PR: the inventory, its CI and release checks, and the
 v1 scope in Construction Readiness and ADR-015 Decision 7. The 23 priority
@@ -2023,6 +2028,139 @@ sheet-route tests, 85 passed.
 
 **Not claimed.** Row closures, M1 completion, CI or full gates, Codex
 review, publication, activation and Owner acceptance.
+
+## M1 playtest readiness (18 December 2026; `crd-15d/m1-playtest-readiness`)
+
+This section supersedes the two above where they differ.
+
+**Evidence baseline.** `6512ce5c` (#253 merged) plus this batch, as
+delivered in its PR. Results named below are focused diagnostics, run by
+each slice while the batch was integrated. They are not the PR's CI, which
+is the integrated evidence, and nothing here anticipates its result.
+
+Evidence index and exit matrix: `review-15d-m1/m1-playtest/README.md`.
+
+**Binding.** Still the selected C24; `CERTIFIED_RELEASE` is unchanged.
+* The batch moves to adapter `15b-d20-21` and manifest `15b-manifest-17`
+  (`review-15d-m1/m1-playtest-cert/`).
+* The certification recheck reports that no executable operation's
+  governing set moved from `6512ce5c`.
+
+**What the batch adds.**
+
+*Combat* (`review-15d-m1/m1-playtest-combat/`):
+* Aura of Devotion is isolated: a save refusal names every relevant
+  contributor.
+* A no-save Charmed or Frightened rider on an immune holder, or on a
+  covered ally, is refused before any die. This covers Aura of Devotion,
+  Aura of Courage and Mindless Rage; before, each was applied silently.
+* Aura of Protection has a witness for the holder's own save.
+* Loathsome Limbs is guarded by a Slashing cap, and the cap over-holds.
+* Superior Defense (Monk 18) was silent; it is now refused at an eligible
+  turn start.
+
+*Bystanders* (`review-15d-m1/m1-playtest-bystanders/`):
+* Bound and Confer Fire Resistance are refused before any die on weapon
+  attacks, creature attacks and creature save effects, from the
+  GameMaster's `auras_in_range`. `docs/prompts/rpg_adjudication.md` moves
+  to v47.
+* A damaging fall within 60 ft of a living Shield Guardian is refused before
+  the fall's die, on both move paths.
+* A Warlock 3+ with no subclass, or a foreign one, counts as a possible Dark
+  One's Blessing bystander.
+
+*AC1* (`issue-15d-ac1-contributor-comparison.md`, "M1 AC1 reconciliation
+after peer integrations"):
+* 94 rows, 326 cases. No applicable case is silent.
+* Four over-holds are recorded, each with a finding and an owner.
+* The comparison with the shared-damage and priority-defense files: 270
+  passed (focused diagnostic).
+
+*Falls* (`review-15d-m1/m1-playtest-falls/`):
+* Slow Fall executes in a tracked encounter, spending the mover's actual
+  Reaction.
+* The opportunity-trigger move has a delivered-Turn witness of the fall
+  guard.
+
+*Fall certification* (`review-15d-m1/m1-playtest-cert/`):
+* A fall is certified by pinned component sets (`capability.FALL_RULES`),
+  adapter-owned, under no new manifest operation.
+* This replaces the Owner decision that "M1 protections integration"
+  listed as needed. That README surfaces it as an engineering reading for
+  review.
+
+*Sheets* (`review-15d-m1/m1-playtest-sheet/`):
+* A legacy sheet missing a subclass picks one through sheet repair.
+* A class feature recorded as a subclass is named.
+* The Order gate is witnessed on a real level gain.
+* Play refuses a subclass feature whose holding is unknown, pointing to
+  repair.
+
+*Crosswalk defenses* (`review-15d-m1/m1-priority-defenses/`):
+* The production move pricer dropped the character's holdings. That is
+  fixed, so armor changed between moves now reprices live.
+* Delivered-Turn witnesses now cover:
+  * Shadowy Form's light and Psychic/Radiant exceptions;
+  * Defensive Tactics;
+  * Goliath ancestries;
+  * Monk 2 Unarmored Defense;
+  * Stroke of Luck.
+
+*Playtest* (`tests/ingestion/mechanical/test_m1_playtest_on_published_release.py`;
+1 passed as a focused diagnostic). It plays the issue's M1 Owner playtest
+path through HTTP on a temporary published C24 store:
+* Create, refusing an inconsistent and then an invented sheet at Accept.
+* Start a fight with the Archmage, which the pre-correction roster refused.
+* A formerly silent Poison defense.
+* Repair a grant and a maximum. Both are test-only seeded legacy sheets,
+  because no product route makes a new sheet that needs repair.
+* Advance to level 2. The stale `409` and the player-invalid `422` are
+  kept apart, and Speed, Armor Class, resistances, proficiencies and Hit
+  Points are read back through the play readers.
+
+**Inventory.**
+* At `6512ce5c`: 5803 rows (86 `guarded_refusal`, 5717 `open`), with proofs
+  bound to `-20`/`-16`.
+* The batch's refresh (`review-15d-m1/m1-playtest-inventory/`) rebinds to
+  `-21`/`-17` and links the batch's witnesses.
+* If the refresh's checks pass, three rows move from `open` to
+  `guarded_refusal`: Aura of Devotion, Aura of Protection and the Troll.
+  That gives 89 `guarded_refusal` and 5714 `open`. Those counts hold only
+  once the refresh has run and passed.
+* Heroic Inspiration stays `open`.
+
+**Open against the M1 exit wording.**
+* Refused, not executed. The auras need typed facts in a reviewed
+  successor:
+  * Aura of Devotion's Immunity;
+  * Aura of Protection's bonus;
+  * Loathsome Limbs, which also over-holds Slashing;
+  * Superior Defense;
+  * Bound and Confer Fire Resistance.
+* Heroic Inspiration: the GameMaster's award has no route.
+* Refused, not executed:
+  * Goliath use or decline;
+  * Stroke of Luck's replacement.
+* Masked, not refused by their own rule:
+  * Shadowy Form in Darkness;
+  * Monk 3+ Unarmored Defense;
+  * Remarkable Athlete's Athletics.
+* Sheet repair on the player path serves only legacy sheets. Setup and the
+  revision gate refuse every fault it repairs, so the playtest's repair
+  steps use test-only seeding.
+* No authorized store for live-GM play on C24, and no evidence of live
+  prompts.
+
+**Sibling notes.** Several slice notes record peer gaps as open that later
+slices in this batch closed. This section and the AC1 reconciliation
+supersede them:
+* "falls do not call the check" (bystanders, combat);
+* `not_probed` for Bound and Confer;
+* `superior_defense` applicable-silent;
+* the AC1 failures they observed mid-integration.
+
+**Not claimed.** Row closures, the M1 exit, Owner acceptance, CI or full
+gates, Codex review, publication and activation.
 
 ## Surfaced for the Owner
 

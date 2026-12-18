@@ -386,6 +386,10 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "feats.boon_of_irresistible_offense/overwhelming_strike",
         "feats.grappler/attack_advantage",
         "monsters.parts_of_a_stat_block/initiative",
+        # Guarded at M1 playtest readiness (review-15d-m1/m1-playtest-inventory/).
+        "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion",
+        "classes.paladin.aura_of_protection/aura_of_protection",
+        "monsters.troll.troll/traits",
     }
     # Nothing in 15d is closed yet.
     assert not [r for r in inventory["rows"] if r["disposition"] in inv.CLOSED]

@@ -229,6 +229,10 @@ def _results() -> dict[str, tuple[bool, bool, str | None]]:
         facts: dict[str, Any] = {"target_within_5_feet": True}
         if fact.kind is CreatureAttackRange.RANGED:
             facts = {"range": "within_normal_range", "hostiles_within_5_feet": ()}
+        # True negative: the wizard wears no Bound amulet and rides no
+        # nightmare, so no shared-damage trait covers it (test_shared_damage
+        # proves the unstated list refuses).
+        facts["auras_in_range"] = ()
         try:
             if creature_clauses.plan(
                 creature, fact

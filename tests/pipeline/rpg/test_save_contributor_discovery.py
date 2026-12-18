@@ -15,6 +15,7 @@ import dataclasses
 from functools import partial
 from typing import Any
 from unittest.mock import MagicMock
+from uuid import uuid4
 
 import pytest
 
@@ -25,6 +26,8 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.models.dnd5e_state import (
     ConditionInstance,
+    Encounter,
+    InitiativeEntry,
     OriginSelection,
     TurnCoordination,
 )
@@ -34,10 +37,11 @@ from afterworlds.models.enums import (
     RollVisibility,
 )
 from afterworlds.models.rpg import DiceResult, RollProposal, SubjectRef
-from afterworlds.pipeline.rpg import bystanders, lifecycle, saves
+from afterworlds.pipeline.rpg import bystanders, lifecycle, mastery, saves
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.coordination import StoredCoordination
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
@@ -49,8 +53,9 @@ from tests.pipeline.rpg.test_adjudication_service import (
     _make_session,
 )
 from tests.pipeline.rpg.test_creature_attacks import _bite, _ref
-from tests.pipeline.rpg.test_rage import _barbarian
+from tests.pipeline.rpg.test_rage import _barbarian, _with_state
 from tests.pipeline.rpg.test_regeneration import CHARACTER, TROLL, _down
+from tests.pipeline.rpg.test_relentless_persistent_rage import berserker
 from tests.pipeline.rpg.test_turn_sequencing import actor_turn
 from tests.pipeline.rpg.test_weapon_attacks import _creature
 from tests.rpg_characters import srd_character
@@ -416,6 +421,25 @@ def _paladin() -> TurnCharacter:
     return _pc("classes.paladin", PALADIN)
 
 
+def _barbarian_11(raging: bool = False) -> TurnCharacter:
+    """A legal Barbarian 11: its subclass recorded from level 3 (the SRD's
+    Berserker, #231 AC2), so it holds Retaliation."""
+    found = _barbarian(level=11, raging=raging)
+    return _with_state(found, classes=berserker(found))
+
+
+def _reaction_spent(wolf: TurnCreature, hero: TurnCharacter) -> TurnCoordination:
+    """The wolf's begun encounter turn with *hero*'s Reaction already taken:
+    Retaliation cannot answer the bite, so the save's aura check is reached
+    (the AC1 comparison's and the sequence test's state)."""
+    it, me = mastery.reference(wolf), mastery.reference(hero)
+    order = tuple(InitiativeEntry(subject=s, total=t) for s, t in ((it, 20), (me, 10)))
+    document = TurnCoordination(encounter=Encounter(encounter_id=uuid4(), order=order))
+    document, _ = coordination.apply_edge(document, "begin", it, begun_this_turn=False)
+    document, _ = coordination.take_reaction(document, me)
+    return document
+
+
 @pytest.mark.parametrize(
     ("named", "kind"),
     [(None, RefusalKind.MISSING_STATE), ("holder", RefusalKind.UNSUPPORTED_CAPABILITY)],
@@ -490,12 +514,13 @@ def test_relentless_rages_save_an_aura_covers_refuses_before_any_die(
     named: str | None, kind: RefusalKind
 ) -> None:
     paladin, wolf = _paladin(), _creature()
-    raging = _barbarian(level=11, raging=True)
+    raging = _barbarian_11(raging=True)
     in_range = None if named is None else (_ref(paladin),)
     refusal, dice = _refused_turn(
         raging,
         _bite(wolf, raging, auras_in_range=in_range),
         [paladin],
+        document=_reaction_spent(wolf, raging),
         subjects=(wolf, raging),
     )
     assert refusal.kind is kind, refusal
@@ -614,30 +639,43 @@ def test_a_calm_barbarian_bitten_needs_no_aura_answer() -> None:
     """Inapplicable control: not raging, no zero-HP save, so the bite
     resolves with the Paladin's aura unnamed."""
     paladin, wolf = _paladin(), _creature()
-    calm = _barbarian(level=11)
-    result, dice = _turn(calm, _bite(wolf, calm), [paladin], subjects=(wolf, calm))
+    calm = _barbarian_11()
+    result, dice = _turn(
+        calm,
+        _bite(wolf, calm),
+        [paladin],
+        document=_reaction_spent(wolf, calm),
+        subjects=(wolf, calm),
+    )
     assert dice.roll.called and result is not None
 
 
 def test_a_hidden_roll_is_guarded_the_same_way() -> None:
     paladin, wolf = _paladin(), _creature()
-    raging = _barbarian(level=11, raging=True)
+    raging = _barbarian_11(raging=True)
     hidden = _bite(wolf, raging).model_copy(
         update={"visibility": RollVisibility.HIDDEN}
     )
-    refusal, dice = _refused_turn(raging, hidden, [paladin], subjects=(wolf, raging))
+    refusal, dice = _refused_turn(
+        raging,
+        hidden,
+        [paladin],
+        document=_reaction_spent(wolf, raging),
+        subjects=(wolf, raging),
+    )
     assert refusal.kind is RefusalKind.MISSING_STATE
     dice.roll.assert_not_called()
 
 
 def test_an_unread_aura_holder_refuses_rather_than_omits() -> None:
     paladin, wolf = _paladin(), _creature()
-    raging = _barbarian(level=11, raging=True)
+    raging = _barbarian_11(raging=True)
     unread = dataclasses.replace(paladin, index=None)
     refusal, dice = _refused_turn(
         raging,
         _bite(wolf, raging, auras_in_range=()),
         [unread],
+        document=_reaction_spent(wolf, raging),
         subjects=(wolf, raging),
     )
     assert refusal.kind is RefusalKind.MISSING_AUTHORITY

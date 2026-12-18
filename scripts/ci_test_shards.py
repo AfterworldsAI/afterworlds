@@ -146,6 +146,14 @@ WEIGHTS: dict[str, float] = {
     # Run 153479689579 (shard 3), 15:53:45.97 to 16:09:01.79: its qualified
     # provisioning subprocess alone took 873 s.
     "tests/test_installed_remote_runtime.py": 916,
+    # Provisional, not CI-observed: local Windows runs of new modules that build
+    # the module-scoped published-release store (g1_store) themselves, like the
+    # *_on_published_release files above (about 400 to 1050 s on CI). The
+    # local/CI ratio is unmeasured; replace with CI figures once a run logs them.
+    # Cold local run, 1007 s.
+    "tests/ingestion/mechanical/test_m1_playtest_on_published_release.py": 1007,
+    # Local runs, 5 tests: 976 s (first), 638 s (latest).
+    "tests/ingestion/mechanical/test_armor_speed_on_published_release.py": 640,
 }
 
 #: Files that run before the rest of their shard. The installed-artifact

@@ -177,8 +177,9 @@ def _drop(
     character: TurnCharacter, dice: Any, amount: int | None = None, **kw: Any
 ) -> damage.DamageTaken:
     """Fire damage one past its Hit Points (or *amount*), on a route that
-    offers the drop's choices."""
-    damage.preflight(character, DamageType.FIRE, relentless=True)
+    offers the drop's choices; not a creature's damage roll (so no Reaction
+    such as Retaliation answers it)."""
+    damage.preflight(character, DamageType.FIRE, relentless=True, creature=False)
     taken = damage.take_damage(
         character,
         _hp(character) + 1 if amount is None else amount,

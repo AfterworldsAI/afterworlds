@@ -105,6 +105,51 @@ def _refuse_turn_start_features(subject: object) -> None:
     its holder is Bloodied with at least 1 Hit Point. Typed (C24), it is
     executed by :func:`.champion.begin` instead."""
     champion.refuse_untyped_rally(subject)
+    refuse_superior_defense(subject)
+
+
+#: Monk 18 (classes.md:5173): "At the start of your turn, you can expend 3
+#: Focus Points to bolster yourself against harm for 1 minute or until you
+#: have the Incapacitated condition." C24 types none of it.
+SUPERIOR_DEFENSE = "classes.monk.superior_defense"
+_SUPERIOR_DEFENSE_COST = 3
+
+
+def refuse_superior_defense(subject: object) -> None:
+    """Refuse, before any die, a turn start whose character could activate
+    Superior Defense (#231 M1): it holds the feature, is not Incapacitated
+    (which would end it at once) and has 3 Focus Points left, or a Focus
+    counter this cannot read. The option is the player's; no route offers
+    it, and starting the turn without it would play a wrong turn."""
+    from afterworlds.pipeline.rpg.conditions import effective
+    from afterworlds.pipeline.rpg.saves import _held_keys
+
+    if not isinstance(subject, TurnCharacter) or subject.index is None:
+        return
+    state = subject.stored.state
+    if SUPERIOR_DEFENSE not in _held_keys(subject, subject.index, frozenset()):
+        return
+    if any(
+        e.condition is ConditionKind.INCAPACITATED
+        for e in effective(subject, subject.index)
+    ):
+        return
+    focus = [
+        c
+        for c in state.usage_counters or ()
+        if c.entitlement_key == "focus_points" and c.item_id is None
+    ]
+    if (
+        len(focus) == 1
+        and focus[0].maximum is not None
+        and focus[0].maximum - focus[0].expended < _SUPERIOR_DEFENSE_COST
+    ):
+        return
+    raise AdjudicationRefusal(
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        f"{SUPERIOR_DEFENSE} can be activated as this turn begins (3 Focus Points) "
+        "and is not executable here",
+    )
 
 
 def _edge_subject(

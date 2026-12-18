@@ -36,6 +36,10 @@ from afterworlds.models.rpg import RollProposal, SubjectRef
 from afterworlds.pipeline.rpg import familiars
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.conditions import cannot_act, effective
+from afterworlds.pipeline.rpg.grants import (
+    refuse_unchosen_subclass,
+    unchosen_subclass_features,
+)
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
     TurnCreature,
@@ -47,7 +51,9 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AURAS",
+    "IMMUNITY_AURAS",
     "OFF_WHILE_INCAPACITATED",
+    "condition_targets",
     "settled_incapacitated",
     "working",
     "ZERO_HP_AURAS",
@@ -77,6 +83,16 @@ AURAS: frozenset[str] = frozenset(
 ZERO_HP_AURAS: frozenset[str] = frozenset(
     {"classes.paladin.aura_of_protection", "feats.boon_of_fate"}
 )
+
+
+#: The :data:`AURAS` giving allies in them Immunity to a condition (#231 M1):
+#: Aura of Devotion's Charmed (classes.md:5978), Aura of Courage's Frightened
+#: (:5635). A hit applying it with no save changes no save, so these alone
+#: are asked of its target (:func:`condition_targets`).
+IMMUNITY_AURAS: dict[str, ConditionKind] = {
+    "classes.paladin.oath_of_devotion.aura_of_devotion": ConditionKind.CHARMED,
+    "classes.paladin.aura_of_courage": ConditionKind.FRIGHTENED,
+}
 
 
 #: Auras their holder's Incapacitated condition switches off: the Paladin's
@@ -267,6 +283,37 @@ def zero_hp_savers(
     return out
 
 
+def condition_targets(
+    proposal: RollProposal, subjects: dict[tuple[str, str], TurnSubject]
+) -> tuple[list[tuple[str, str]], frozenset[str]]:
+    """The target of a creature's hit that applies a condition with no save
+    (a Sprite's Enchanting Bow: Charmed, monsters-A-Z.md), and the
+    :data:`IMMUNITY_AURAS` that would make it immune; nothing when no such
+    aura bears on the conditions the hit can apply. A rider with a save is
+    a forced save (:meth:`.adapter.D20RulesSystemAdapter.savers`)."""
+    from afterworlds.pipeline.rpg import creature_attacks
+
+    attack = proposal.creature_attack
+    if attack is None:
+        return [], frozenset()
+    creature = subjects.get((attack.attacker.kind, str(attack.attacker.subject_id)))
+    if not isinstance(creature, TurnCreature):
+        return [], frozenset()
+    try:
+        rider = creature_attacks._attack_fact(creature, attack.entry).hit_effect
+    except AdjudicationRefusal:
+        return [], frozenset()  # the operation's own preflight refuses it
+    applied = set()
+    if rider is not None and rider.condition is not None:
+        applied.add(rider.condition.condition)
+        if rider.linked is not None:
+            applied.add(rider.linked.condition.condition)
+    relevant = frozenset(k for k, c in IMMUNITY_AURAS.items() if c in applied)
+    if not relevant:
+        return [], frozenset()
+    return [(attack.target.kind, str(attack.target.subject_id))], relevant
+
+
 def fall_auras(
     holders: list[TurnCharacter], mover: TurnCharacter, tokens: Iterable[Token]
 ) -> None:
@@ -309,6 +356,7 @@ def check_auras(
     relevant: frozenset[str] = AURAS,
     unsettled: frozenset[str] = frozenset(),
     also: frozenset[str] = frozenset(),
+    what: str = "this save",
 ) -> None:
     """Refuse a save an aura held by another creature could change: the
     GameMaster names which holders' auras cover the savers; a covering aura
@@ -319,20 +367,28 @@ def check_auras(
     may name (a combatant's held trait, :func:`.prose_holds.check_covering`)."""
     from afterworlds.pipeline.rpg.saves import _held_keys
 
+    def unchosen(h: TurnCharacter) -> frozenset[str]:
+        # Auras of a subclass the holder's sheet leaves unchosen (#231 AC2).
+        assert h.index is not None  # noqa: S101 - callers checked
+        return frozenset(unchosen_subclass_features(h.index, h.stored.state)) & AURAS
+
     others = [h for h in holders if ("character", str(h.subject_id)) not in savers]
     changing = [
         h
         for h in others
         if h.index is not None
-        and working(h, _held_keys(h, h.index, AURAS) & relevant, unsettled)
+        and working(
+            h, (_held_keys(h, h.index, AURAS) | unchosen(h)) & relevant, unsettled
+        )
     ]
     if not savers or not changing:
         return
     if in_range is None:
         raise _refuse(
             RefusalKind.MISSING_STATE,
-            "name which of these aura holders cover the savers (an empty list if "
-            "none): " + ", ".join(str(h.subject_id) for h in changing),
+            f"name which of these aura holders cover {what}, in auras_in_range "
+            "(an empty list if none): "
+            + ", ".join(str(h.subject_id) for h in changing),
         )
     known = {str(h.subject_id) for h in others} | also
     for ref in in_range:
@@ -341,8 +397,24 @@ def check_auras(
                 RefusalKind.INVALID_SELECTION, f"{ref.subject_id} holds no such aura"
             )
     if {str(r.subject_id) for r in in_range} & {str(h.subject_id) for h in changing}:
+        covering = {str(r.subject_id) for r in in_range}
+        for h in changing:
+            if str(h.subject_id) in covering and h.index is not None:
+                live = working(h, set(unchosen(h) & relevant), unsettled)
+                refuse_unchosen_subclass(h.index, h.stored.state, live.__contains__)
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
-            "an aura held by another creature can change this save and is not "
-            "executable here",
+            f"an aura held by another creature can change {what} and is not "
+            "executable here: "
+            + ", ".join(
+                sorted(
+                    k
+                    for h in changing
+                    if str(h.subject_id) in {str(r.subject_id) for r in in_range}
+                    and h.index is not None
+                    for k in working(
+                        h, _held_keys(h, h.index, AURAS) & relevant, unsettled
+                    )
+                )
+            ),
         )

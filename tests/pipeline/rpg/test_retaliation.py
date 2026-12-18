@@ -126,9 +126,11 @@ def _berserker(
     index: AuthorityIndex | None = None,
     items: tuple[Any, ...] = (CLUB,),
     temporary: int = 0,
+    level: int = 10,
+    subclass: str | None = BERSERKER,
 ) -> TurnCharacter:
     index = index or typed_index()
-    state = legal_character(index, "classes.barbarian", 10, subclass=BERSERKER)
+    state = legal_character(index, "classes.barbarian", level, subclass=subclass)
     # The builder's d6 Hit Die leaves 7: enough to stand through a Multiattack.
     hp = state.hit_points
     assert hp is not None
@@ -511,6 +513,56 @@ def test_an_eligible_hit_without_a_legal_offer_is_refused(
     caught = _refusal(hero, proposals, wolf, other)
     assert caught.kind in (RefusalKind.INVALID_SELECTION, RefusalKind.MISSING_STATE)
     assert detail.lower() in caught.detail.lower()
+
+
+def _outside(creature: TurnCreature) -> TurnCoordination:
+    """The creature's turn begun with no encounter running."""
+    doc, _ = coordination.apply_edge(
+        TurnCoordination(), "begin", _ref(creature), begun_this_turn=False
+    )
+    assert doc.encounter is None
+    return doc
+
+
+@pytest.mark.parametrize("in_encounter", [False, True])
+def test_an_unchosen_subclass_barbarian_10_refuses_a_bite_pointing_to_repair(
+    in_encounter: bool,
+) -> None:
+    """Retaliation is the Berserker's (Barbarian 10): a sheet recording no
+    subclass may hold it. Typed, the damage preflight leaves it to the
+    Turn's check, which must refuse rather than resolve the bite silently
+    (#231 AC2), in an encounter or out of one."""
+    hero, wolf = _berserker(subclass=None), _creature(hp=40)
+    document = None if in_encounter else _outside(wolf)
+    caught = _refusal(hero, [_bite(wolf, hero)], wolf, document=document)
+    assert caught.kind is RefusalKind.MISSING_STATE
+    assert "records no subclass" in caught.detail
+    assert retaliation.RETALIATION in caught.detail
+
+
+def test_an_unchosen_subclass_barbarian_9_is_bitten_outside_an_encounter() -> None:
+    """Below Retaliation's gain level nothing is unsettled: the bite plays."""
+    hero, wolf = _berserker(subclass=None, level=9), _creature(hp=40)
+    dice = _Table((), (19,))
+    [hit] = _play(hero, [_bite(wolf, hero)], dice, wolf, document=_outside(wolf))
+    assert dice.asked == [] and json.loads(hit.modifiers_json)["hit"] is True
+
+
+def test_an_unchosen_subclass_barbarian_10_beyond_5_feet_plays() -> None:
+    """Retaliation answers only damage from within 5 feet: a reach attack
+    stated from 10 feet away is not one it could answer."""
+    hero, centaur = _berserker(subclass=None), _centaur()
+    dice = _Table((), (19,))
+    pike = _bite(centaur, hero, entry="Pike", target_within_5_feet=False)
+    [hit] = _play(hero, [pike], dice, centaur, document=_outside(centaur))
+    assert dice.asked == [] and json.loads(hit.modifiers_json)["hit"] is True
+
+
+def test_a_recorded_berserker_outside_an_encounter_still_refuses_as_before() -> None:
+    hero, wolf = _berserker(), _creature(hp=40)
+    caught = _refusal(hero, [_bite(wolf, hero)], wolf, document=_outside(wolf))
+    assert caught.kind is RefusalKind.INVALID_SELECTION
+    assert "only in an encounter" in caught.detail
 
 
 def test_without_a_sequence_the_player_cannot_be_asked() -> None:

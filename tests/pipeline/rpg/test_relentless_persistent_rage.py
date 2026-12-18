@@ -186,7 +186,27 @@ def _raging(
     hp = character.stored.state.hit_points
     assert hp is not None
     return _with_state(
-        character, hit_points=hp.model_copy(update={"maximum": 80, "current": current})
+        character,
+        hit_points=hp.model_copy(update={"maximum": 80, "current": current}),
+        classes=berserker(character),
+    )
+
+
+def berserker(character: TurnCharacter) -> tuple[Any, ...]:
+    """The Barbarian's classes with its subclass recorded from level 3 (the
+    SRD's one, Path of the Berserker): a legal sheet past its subclass level
+    records one, and play refuses what an unchosen one could change (#231)."""
+    return tuple(
+        (
+            c.model_copy(
+                update={
+                    "subclass_record_key": "classes.barbarian.path_of_the_berserker"
+                }
+            )
+            if c.level >= 3
+            else c
+        )
+        for c in character.stored.state.classes or ()
     )
 
 
@@ -248,8 +268,9 @@ class _Decider:
 
 
 def _drop(character: TurnCharacter, dice: Any, extra: int = 1) -> Any:
-    """Fire damage *extra* beyond its Hit Points (no resistance)."""
-    damage.preflight(character, DamageType.FIRE, relentless=True)
+    """Fire damage *extra* beyond its Hit Points (no resistance), not a
+    creature's damage roll (so no Reaction such as Retaliation answers it)."""
+    damage.preflight(character, DamageType.FIRE, relentless=True, creature=False)
     taken = damage.take_damage(
         character,
         _hp(character) + extra,
@@ -1290,8 +1311,18 @@ def test_a_turn_with_a_sequence_pauses_for_relentless_after_the_bites_dice(
     the Turn pauses for the player's answer; nothing is applied yet. Hidden
     (Owner ruling A), the player's view of the question is the same and
     names nothing of the bite."""
-    from afterworlds.models.dnd5e_state import ActiveTurn, SubjectReference
+    from uuid import uuid4
+
+    from afterworlds.models.dnd5e_state import (
+        ActiveTurn,
+        Encounter,
+        InitiativeEntry,
+        ReactionSpent,
+        SubjectReference,
+        TurnBoundEnd,
+    )
     from afterworlds.models.enums import DiceHandling
+    from afterworlds.pipeline.rpg import mastery
     from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
     from afterworlds.pipeline.rpg.steps import decision_view
     from afterworlds.services.dnd5e_state.coordination import StoredCoordination
@@ -1305,8 +1336,20 @@ def test_a_turn_with_a_sequence_pauses_for_relentless_after_the_bites_dice(
 
     barbarian, wolf = _raging(11, current=3), _wolf()
     wolf_ref = SubjectReference(kind="creature", subject_id=wolf.subject_id)
+    # A Barbarian 11 records its subclass (#231 AC2), whose Retaliation can
+    # answer the bite with a Reaction: in an encounter where that Reaction is
+    # already spent this round, nothing but Relentless Rage is asked.
+    me = mastery.reference(barbarian)
+    order = tuple(
+        InitiativeEntry(subject=s, total=t) for s, t in ((wolf_ref, 20), (me, 10))
+    )
+    spent = ReactionSpent(subject=me, ends=TurnBoundEnd(boundary="start", of=me))
     document = TurnCoordination(
-        active=ActiveTurn(subject=wolf_ref, instance=5), next_instance=6
+        active=ActiveTurn(subject=wolf_ref, instance=5),
+        next_instance=6,
+        encounter=Encounter(
+            encounter_id=uuid4(), order=order, reactions_spent=(spent,)
+        ),
     )
     bite = _bite(wolf, barbarian).model_dump(mode="json", exclude_none=True)
     bite["visibility"] = visibility

@@ -141,7 +141,10 @@ class WeaponAttackSelection(BaseModel):
     #: the attacker and isn't Incapacitated (``play.combat/close_combat``).
     hostiles_within_5_feet: tuple[SubjectRef, ...] | None = None
     #: The story's save-affecting aura holders whose aura covers a creature
-    #: this attack forces to save (an empty list: none in range).
+    #: this attack forces to save, or the target of a no-save Charmed or
+    #: Frightened hit; and (#231 M1) the creatures whose Bound or Confer Fire
+    #: Resistance covers the damaged creature (an empty list: none). The same
+    #: contract holds on the creature routes' ``auras_in_range``.
     auras_in_range: tuple[SubjectRef, ...] | None = None
     #: Whether the attacker is within 5 feet of the target, for a rule that
     #: turns on it (Prone, and Paralyzed's or Unconscious's automatic

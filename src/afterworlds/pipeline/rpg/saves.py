@@ -59,7 +59,11 @@ from afterworlds.pipeline.rpg.capability import (
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
-from afterworlds.pipeline.rpg.grants import ability_score, gained_by
+from afterworlds.pipeline.rpg.grants import (
+    ability_score,
+    gained_by,
+    refuse_unchosen_subclass,
+)
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.pipeline.rpg.proficiency_legality import save_proficiency
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -480,12 +484,27 @@ def refuse_contributors(
         return
     character = subject.stored.state
     held = _held_keys(subject, index, extra) - executed_features
-    if rage.active(subject) is None:
-        held -= _WHILE_RAGING
+    off: frozenset[str] = (
+        frozenset() if rage.active(subject) is not None else _WHILE_RAGING
+    )
     from afterworlds.pipeline.rpg.bystanders import settled_incapacitated
 
     if settled_incapacitated(subject):
-        held -= _OFF_WHILE_INCAPACITATED
+        off |= _OFF_WHILE_INCAPACITATED
+    held -= off
+    # A subclass the sheet leaves unchosen could hold one (#231 AC2).
+    refuse_unchosen_subclass(
+        index,
+        character,
+        lambda k: k not in off
+        and (
+            k in extra
+            or (
+                k in SAVE_CONTRIBUTORS
+                and _relevant(SAVE_CONTRIBUTORS[k], ability, imposes)
+            )
+        ),
+    )
     found = sorted(
         k
         for k in held & SAVE_CONTRIBUTORS.keys()
@@ -493,7 +512,9 @@ def refuse_contributors(
     )
     found += sorted(held & extra)
     if found:
-        raise unsupported(f"feature or feat {found[0]}")
+        # Every one is named, so one found first (Aura of Protection) cannot
+        # hide another (Aura of Devotion on a Charmed save, #231 M1).
+        raise unsupported(f"feature or feat {', '.join(found)}")
     if character.species is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the saver records no species")
     if rerolls.luck_executable(character.species.record_key, index):

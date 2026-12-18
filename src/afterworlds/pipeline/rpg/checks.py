@@ -83,7 +83,12 @@ from afterworlds.pipeline.rpg.dice import (
     decide,
     request,
 )
-from afterworlds.pipeline.rpg.grants import ability_score, chosen_option, gained_by
+from afterworlds.pipeline.rpg.grants import (
+    ability_score,
+    chosen_option,
+    gained_by,
+    refuse_unchosen_subclass,
+)
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.pipeline.rpg.proficiency_legality import (
     skill_proficiency,
@@ -775,6 +780,8 @@ def _refuse_contributors(
     if unexecuted:
         raise unsupported(f"active effect {unexecuted[0].source.record_key}")
     contributors = (CHECK_CONTRIBUTING_FEATURES | extra) - done.features - inapplicable
+    # A subclass the sheet leaves unchosen could hold one (#231 AC2).
+    refuse_unchosen_subclass(index, state, contributors.__contains__)
     found = sorted(_features(state, index, contributors) & contributors)
     found += sorted(
         f.feat_record_key

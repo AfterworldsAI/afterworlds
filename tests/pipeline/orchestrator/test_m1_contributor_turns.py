@@ -43,8 +43,17 @@ from tests.pipeline.orchestrator.test_relentless_fall_turn import (
     rolled,  # noqa: F401 (the backend-dice fixture)
 )
 from tests.pipeline.rpg.test_ac1_contributor_comparison import _character
+from tests.pipeline.rpg.test_ac1_contributor_comparison import (
+    _creature as _ac1_creature,
+)
 from tests.pipeline.rpg.test_creature_attacks import _bite
-from tests.pipeline.rpg.test_weapon_attacks import CLUB, DAGGER, _creature, hands_for
+from tests.pipeline.rpg.test_weapon_attacks import (
+    CLUB,
+    DAGGER,
+    _creature,
+    _wielded,
+    hands_for,
+)
 
 
 class _Pass:
@@ -413,3 +422,154 @@ def test_a_fall_onto_a_slow_fall_monk_fails_the_turn_closed(
         assert _hp(_stored(rig)) == hp
         assert spatial._audit_rows(rig) == []
         assert rolled == []
+
+
+def _faces(monkeypatch: pytest.MonkeyPatch, faces: dict[str, int]) -> None:
+    def roll(self: object, expression: str) -> DiceResult:
+        [face] = [v for die, v in faces.items() if die in expression]
+        return DiceResult(expression=expression, raw_rolls=(face,), chosen=face)
+
+    monkeypatch.setattr(SystemRandomDiceService, "roll", roll)
+
+
+def _enchanting_bow(sprite: TurnCreature, target: Any) -> dict[str, Any]:
+    return _json(
+        _bite(
+            sprite,
+            target,
+            entry="Enchanting Bow",
+            range="within_normal_range",
+            hostiles_within_5_feet=(),
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("spec", "names"),
+    [
+        pytest.param(
+            {
+                "cls": "classes.paladin",
+                "level": 7,
+                "sub": "classes.paladin.oath_of_devotion",
+                "species": "human",
+            },
+            "aura_of_devotion",
+            id="aura-of-devotion",
+        ),
+        pytest.param(
+            {
+                "cls": "classes.barbarian",
+                "level": 6,
+                "sub": "classes.barbarian.path_of_the_berserker",
+                "raging": True,
+            },
+            "mindless_rage",
+            id="mindless-rage",
+        ),
+    ],
+)
+def test_a_no_save_charm_on_an_immune_holder_fails_closed_before_any_die(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    spec: dict[str, Any],
+    names: str,
+) -> None:
+    """m1-playtest-combat: a Sprite's Enchanting Bow charms on a hit with no
+    save, so Aura of Protection cannot mask it. Aura of Devotion
+    (classes.md:5978) and a raging Berserker's Mindless Rage (:361) give
+    Immunity to Charmed, untyped under C24: the Turn fails closed before any
+    die, naming it, with nothing written (it was charmed before)."""
+    sprite = _creature("monsters.sprite.sprite", hp=10)
+    rig, adjudication, _ = _story(session_factory, monkeypatch, spec, sprite)
+    try:
+        foe = _foe(sprite)
+        bow = _enchanting_bow(sprite, rig.sheet)
+        _refused_before_any_die(
+            rig,
+            adjudication,
+            [_edge("begin_turn", foe), bow, _edge("end_turn", foe)],
+            names,
+        )
+    finally:
+        rig.orch.close()
+
+
+def test_a_paladin_6_is_charmed_by_the_same_turn(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Negative control: a Devotion Paladin 6 (Aura of Protection only, which
+    changes no save here) is hit and charmed: the real pass rolls and records
+    the Charmed rider. This rig never stores the Sprite, so the commit of a
+    condition naming it as its referent fails afterwards; that is the rig's
+    limit, not the guard's (the AC1 aura_of_devotion[4] case shows the
+    applied effect)."""
+    _faces(monkeypatch, {"d20": 15})
+    sprite = _creature("monsters.sprite.sprite", hp=10)
+    spec = {
+        "cls": "classes.paladin",
+        "level": 6,
+        "sub": "classes.paladin.oath_of_devotion",
+        "species": "human",
+    }
+    rig, adjudication, _ = _story(session_factory, monkeypatch, spec, sprite)
+    try:
+        foe = _foe(sprite)
+        bow = _enchanting_bow(sprite, rig.sheet)
+        adjudication.rolls = [_edge("begin_turn", foe), bow, _edge("end_turn", foe)]
+        result = rig.turn("I hold my ground.")
+        assert adjudication.raised == [], result.pipeline_error_summary
+        assert adjudication.dice is not None
+        assert adjudication.dice.roll.call_args_list != []
+        assert "conditions[" in str(result.pipeline_error_summary)  # the rig's limit
+    finally:
+        rig.orch.close()
+
+
+LONGSWORD = _wielded("equipment.weapons.longsword")
+SICKLE = _wielded("equipment.weapons.sickle")
+
+
+@pytest.mark.parametrize(
+    ("hp", "weapon", "runs"),
+    [
+        pytest.param(40, LONGSWORD, False, id="longsword-bloodied"),
+        pytest.param(94, LONGSWORD, False, id="longsword-unhurt"),
+        pytest.param(94, SICKLE, True, id="sickle-unhurt"),
+    ],
+)
+def test_a_longsword_on_a_troll_and_loathsome_limbs(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    hp: int,
+    weapon: Any,
+    runs: bool,
+) -> None:
+    """m1-playtest-combat: Loathsome Limbs (monsters-A-Z.md:17246) severs a
+    limb when the Troll ends a turn Bloodied after 15+ Slashing; no state
+    records that, so Slashing runs only on a Troll at its maximum with a bound
+    under 15: a Longsword (a Critical Hit can deal 16+) fails the Turn closed
+    before any die, naming it, Bloodied or not; a Sickle (at most 8 + 3 on a
+    Critical Hit) on an unhurt Troll is rolled by the real pass (this rig
+    never stores the Troll, so the commit of its Hit Points fails afterwards:
+    the rig's limit)."""
+    _faces(monkeypatch, {"d20": 15, "d8": 3, "d4": 3})
+    troll = _ac1_creature({"creature": "monsters.troll.troll", "hp": hp, "max_hp": 94})
+    # Fighter 2: below the subclass, whose Improved Critical holds every
+    # Champion 3+ attack (an unchosen one refuses, #231 AC2).
+    rig, adjudication, _ = _story(
+        session_factory, monkeypatch, {"cls": "classes.fighter", "level": 2}, troll
+    )
+    adjudication.items = (weapon,)
+    try:
+        proposals = [_edge("begin_turn", _me(rig)), _club_attack(troll, weapon)]
+        if not runs:
+            _refused_before_any_die(rig, adjudication, proposals, "Loathsome Limbs")
+            return
+        adjudication.rolls = proposals
+        result = rig.turn("I swing.")
+        assert adjudication.raised == [], result.pipeline_error_summary
+        assert adjudication.dice is not None
+        assert adjudication.dice.roll.call_args_list != []
+    finally:
+        rig.orch.close()

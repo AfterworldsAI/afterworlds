@@ -34,7 +34,7 @@ from afterworlds.pipeline.rpg.capability import (
     certify_template,
 )
 from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, decide
-from afterworlds.pipeline.rpg.grants import ability_score
+from afterworlds.pipeline.rpg.grants import ability_score, refuse_unchosen_subclass
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 
 __all__ = [
@@ -88,6 +88,11 @@ def _held(character: TurnCharacter, feature: str) -> bool:
     return False
 
 
+def _unchosen(character: TurnCharacter, feature: str) -> None:
+    assert character.index is not None  # noqa: S101 - callers checked
+    refuse_unchosen_subclass(character.index, character.stored.state, feature.__eq__)
+
+
 def _fact(character: TurnCharacter, part: tuple[str, str], family: str) -> object:
     """The one fact of *family* on *part*, or ``None`` when untyped."""
     index = character.index
@@ -121,6 +126,9 @@ def _rally(
         return None
     state = character.stored.state
     hp = state.hit_points
+    if hp is not None and hp.current >= 1 and damage.bloodied(character):
+        # An unchosen subclass could hold it (#231 AC2).
+        _unchosen(character, HEROIC_RALLY)
     if hp is None or not _held(character, HEROIC_RALLY):
         return None
     fact = _fact(character, _RALLY, "turn_start_hit_point_regain")
@@ -173,6 +181,9 @@ def _warrior(
     # ``None`` is an unready sheet, refused before play; ``True`` holds one.
     if character.stored.state.heroic_inspiration is not False:
         return None
+    if _in_combat(character, coordination):
+        # An unchosen subclass could hold it (#231 AC2).
+        _unchosen(character, HEROIC_WARRIOR)
     if not _held(character, HEROIC_WARRIOR):
         return None
     fact = _fact(character, _WARRIOR, "heroic_inspiration_turn_gain")

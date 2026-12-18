@@ -27,7 +27,7 @@ scope (#191): only grants an operation consumes are validated.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from itertools import permutations
 
@@ -45,6 +45,7 @@ from afterworlds.ingestion.mechanical.representation import (
     GrantContext,
     MulticlassProficiencyGrantFact,
     MulticlassSkillProficiencyChoiceFact,
+    ProgressionEntryFact,
     QualifiedWeaponCategory,
     RangeClass,
     SavingThrowProficiencyGrantFact,
@@ -92,8 +93,12 @@ __all__ = [
     "armor_training",
     "chosen_option",
     "gained_by",
+    "gain_level",
     "mastery_kind_refusal",
+    "refuse_unchosen_subclass",
     "save_proficiency",
+    "subclasses",
+    "unchosen_subclass_features",
     "skill_proficiency",
     "tool_proficiency",
     "weapon_mastery",
@@ -112,6 +117,87 @@ def gained_by(index: AuthorityIndex, feature: str, class_level: int) -> bool:
         e.level for e in index.progression(feature) if e.entitlement_key == feature
     ]
     return not levels or min(levels) <= class_level
+
+
+def gain_level(index: AuthorityIndex, key: str) -> int | None:
+    """The one level *key*'s record states it is gained at, or ``None``."""
+    record = index.record(key)
+    levels = {
+        f.fact.level
+        for c in (record.components if record is not None else ())
+        for f in c.facts
+        if isinstance(f.fact, ProgressionEntryFact)
+    }
+    return levels.pop() if len(levels) == 1 else None
+
+
+def subclasses(index: AuthorityIndex, class_key: str) -> tuple[str, ...]:
+    """*class_key*'s subclasses under the binding: its members whose own
+    members state the level each is gained at. A class feature (Action
+    Surge) is a member of the class too, so membership alone is not enough."""
+    return tuple(
+        sorted(
+            m
+            for m in index.members.get(class_key, ())
+            if index.record(m) is not None
+            and any(gain_level(index, k) is not None for k in index.members.get(m, ()))
+        )
+    )
+
+
+def unchosen_subclass_features(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> dict[str, AdjudicationRefusal]:
+    """The subclass features the sheet leaves unsettled, each with its
+    refusal (#231 AC2): a class that has reached a feature of a subclass the
+    binding states for it, but records no subclass, or one that is not among
+    them (a class feature such as Action Surge, a foreign subclass). Whether
+    the character has the feature is then unknown, so an operation it could
+    change refuses until the sheet's repair records the subclass. Below the
+    feature's gain level, or under a binding that states no subclass for the
+    class (an older binding), nothing is unsettled."""
+    out: dict[str, AdjudicationRefusal] = {}
+    for cl in state.classes or ():
+        stated = subclasses(index, cl.class_record_key)
+        recorded = cl.subclass_record_key
+        if not stated or recorded in stated:
+            continue
+        if recorded is None:
+            kind, why = (
+                RefusalKind.MISSING_STATE,
+                f"{cl.class_record_key} level {cl.level} records no subclass",
+            )
+        else:
+            kind, why = (
+                RefusalKind.INVALID_SELECTION,
+                f"{cl.class_record_key} records {recorded}, which is not one of "
+                "its subclasses under this Rules Package",
+            )
+        for sub in stated:
+            for key in index.members.get(sub, ()):
+                if gained_by(index, key, cl.level):
+                    out.setdefault(
+                        key,
+                        AdjudicationRefusal(
+                            kind,
+                            f"{why}, so whether {key} changes this is unknown; "
+                            "choose the subclass in the character sheet's repair "
+                            "first",
+                        ),
+                    )
+    return out
+
+
+def refuse_unchosen_subclass(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    bears: Callable[[str], bool],
+) -> None:
+    """Refuse when a feature :func:`unchosen_subclass_features` names *bears*
+    on the operation; an operation none bears on proceeds."""
+    for key, refusal in sorted(unchosen_subclass_features(index, state).items()):
+        if bears(key):
+            raise refusal
 
 
 def _invalid(detail: str) -> AdjudicationRefusal:

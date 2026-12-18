@@ -250,6 +250,43 @@
 >   fingerprints moved. A Sojourner's fall is certified by no manifest operation (the move is the
 >   mapper's); this is recorded as a boundary, not changed here.
 
+> **Status note (2026-12-18, M1 playtest readiness for CRD Issue 15d / #231 — proposed):** still C24;
+> no new lifecycle mechanism. Adapter `15b-d20-21`, manifest `15b-manifest-17` (`-20`/`-16` are on
+> `main`). This supersedes the Slow Fall clauses of the two notes above; their text is kept as history.
+> - Slow Fall in a tracked encounter: the same ordinary pending decision of the fall (Group 16), now
+>   also offered in an encounter. The Reaction is read from the coordination the Turn commits
+>   against, before the fall's die. A Reaction already spent means no offer. A Reaction another
+>   record of the same Turn takes refuses, because their order is not established. Used, the fall's
+>   record carries the Reaction and the delivering Turn's edge commit spends it until the start of
+>   the mover's next turn, atomically with the damage, Prone and audit (the Group 18 edge-commit path
+>   an Opportunity Attack's Reaction takes). A paused fall in an encounter rests on that
+>   coordination and on its subjects' exact bindings: either changed before the answer, the answer
+>   is refused before any effect, and the re-resolved fall re-certifies its rules.
+> - Fall certification: a fall stays an adapter-owned consequence of the mapper's move, not a
+>   manifest operation and not a mapper operation. Its shared rules are pinned per branch
+>   (`capability.FALL_RULES`, `FALL_FINGERPRINTS`) and certified where each branch first reads
+>   them, before the fall's die (the move's guarded dice) and again in the record's backstop:
+>   - `fall`: every component of `glossary.falling` and the reroll rules (Heroic Inspiration may
+>     reroll the fall's own die), on every rolled fall;
+>   - `fall_damage`: the damage, save, check/reroll, Hit Point ceiling and condition rules, where
+>     the fall deals damage (never under the Ring);
+>   - `slow_fall_reaction`: `glossary.reaction`, where Slow Fall is judged in a tracked encounter.
+>
+>   Another release, an override of a governing component or a removed one refuses the fall with
+>   nothing rolled or written. A set the branch does not read is not certified, so its override
+>   does not refuse that fall. Per-subject records (Slow Fall and its Monk source, the Ring, Rage,
+>   Relentless Rage and Endurance) stay certified per read. The fall's record carries a
+>   `certificate` (versions, exact binding with its override set, and the fingerprint of each set it
+>   read). Slow Fall's provenance names the Reaction rule. Records written before this carry none
+>   and replay unchanged. No operation's governing set or fingerprint moved
+>   (`review-15d-m1/m1-playtest-cert/`).
+> - Combat refusals, each before any die and naming what it holds: a creature's hit applying
+>   Charmed or Frightened with no save to an ally an Aura of Devotion or Courage could cover (the
+>   GameMaster's `auras_in_range`); a held feature giving untyped Immunity to the applied condition
+>   (those auras, Mindless Rage while raging); damage that could set up a Troll's Loathsome Limbs
+>   (no state records a turn's Slashing damage; its AC1 comparison row is unresolved at this
+>   writing); and every save contributor found, not only the first. They add no pending decision.
+
 ---
 
 ## Central Invariant

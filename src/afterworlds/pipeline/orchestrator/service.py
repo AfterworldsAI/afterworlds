@@ -138,7 +138,10 @@ if TYPE_CHECKING:
         WritingOocConfigExtractorService,
     )
     from afterworlds.pipeline.writing.visible_state import WritingVisibleStateService
-    from afterworlds.services.dnd5e_state.coordination import AppliedEdge
+    from afterworlds.services.dnd5e_state.coordination import (
+        AppliedEdge,
+        StoredCoordination,
+    )
     from afterworlds.services.dnd5e_state.turn import RpgTurnHold, TurnCharacter
 from afterworlds.pipeline._stable_prefix_renderer import RenderedBlock
 from afterworlds.pipeline.branching.scene_map import (
@@ -1480,6 +1483,9 @@ class OrchestratorService:
                                 else self._resolve_rpg_turn(story_id)[1]
                             )
                         ),
+                        # No record of the Turn precedes this move.
+                        lambda: (self._coordination_now(story_id).document, ()),
+                        self._fall_shared(story_id),
                     )
                     movement, move_ms = _timed(
                         lambda: _spatial.resolve(_scene, dice=_guarded)
@@ -1755,6 +1761,13 @@ class OrchestratorService:
                         _move_dice,
                         _scene,
                         lambda: None if sheet is None else _fall_mover(sheet, _after),
+                        lambda: (
+                            (
+                                _after.coordination or self._coordination_now(story_id)
+                            ).document,
+                            _after.proposals,
+                        ),
+                        self._fall_shared(story_id),
                     )
                     try:
                         movement, move_ms = _timed(
@@ -1835,6 +1848,25 @@ class OrchestratorService:
                     assert _scene is not None  # noqa: S101 — set with movement
                     assert self._spatial is not None  # noqa: S101 — set with _scene
                     _landed = self._spatial.scene_after(_scene, movement).truth.tokens
+                    if movement.fall.encounter and adj_result.coordination is None:
+                        # CRD Issue 15d (#231 M1): a fall in an encounter
+                        # reads Slow Fall's Reaction from the coordination the
+                        # Turn then commits against (its move included).
+                        try:
+                            adj_result = adj_result.model_copy(
+                                update={
+                                    "coordination": self._coordination_now(story_id)
+                                }
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            return self._pipeline_error(
+                                intent_result,
+                                latency,
+                                turn_start,
+                                f"the turn coordination could not be read: {exc}",
+                                input_safety_result=input_safety,
+                                planner_result=planner_result,
+                            )
                     fell = _with_fall(
                         adj_result,
                         movement,
@@ -6159,6 +6191,14 @@ class OrchestratorService:
             )
         return persisted
 
+    def _coordination_now(self, story_id: UUID) -> StoredCoordination:
+        """The story's turn coordination as stored, read in its own session
+        (a fall's Slow Fall Reaction, CRD Issue 15d)."""
+        from afterworlds.services.dnd5e_state import coordination
+
+        with self._session_factory() as session:
+            return coordination.read(session, story_id)
+
     @staticmethod
     def _commit_move(
         session: Session, story_id: UUID, moved: EncounterMove, turn_id: UUID
@@ -6368,6 +6408,14 @@ class OrchestratorService:
             pass_latency_breakdown=dict(latency),
             stable_prefix_cache_warmed=cache_warmed,
         )
+
+    def _fall_shared(self, story_id: UUID) -> Callable[[Any, Any], None] | None:
+        """The pre-die Bound check of a fall (#231 M1), on the adjudication
+        service's story reader; none without the service."""
+        check = getattr(self._rpg_adjudication_service, "fall_shared", None)
+        if check is None:
+            return None
+        return lambda route, tokens: check(story_id, route, tokens)
 
     def _pipeline_error(
         self,
@@ -7258,13 +7306,22 @@ def _fall_guarded(
     dice: DiceService,
     scene: SceneTurn,
     mover_of: Callable[[], TurnCharacter | None],
+    read: Callable[[], tuple[TurnCoordination | None, tuple[Any, ...]]] | None = None,
+    shared: Callable[[Any, Any], None] | None = None,
 ) -> DiceService:
     """The move's dice, refusing a fall before its die where the mover's
     protections cannot settle it (CRD Issue 15d, #231 M1,
-    :class:`.falls.FallGuard`). A fall onto anyone but the Turn's character
-    is refused after the move by :func:`_with_fall`, as before."""
+    :class:`.falls.FallGuard`). *read*: the coordination the Turn commits
+    against and its records so far, for Slow Fall's Reaction in an
+    encounter (:func:`.falls.reaction_spent_in`), read only when asked.
+    *shared*: another creature's trait on the fall's damage (Bound), given
+    the squares the fall can land on (``None``: not detailed) and the map's
+    tokens (``RpgAdjudicationPassService.fall_shared``), asked only of a
+    fall that can damage the mover. A fall onto anyone but the Turn's
+    character is refused after the move by :func:`_with_fall`, as before."""
     from afterworlds.pipeline.rpg.falls import (
         FallGuard,
+        fall_damages,
         fall_preflight,
         slow_fall_ready,
     )
@@ -7278,7 +7335,11 @@ def _fall_guarded(
         fall_preflight(
             mover, depth_ft, expression, prone=scene.mover.rules.fall_leaves_prone
         )
-        slow_fall_ready(mover, expression, scene.mover.profile.encounter)
+        slow_fall_ready(mover, expression, scene.mover.profile.encounter, read)
+        if shared is not None and fall_damages(mover, expression):
+            intent = scene.intent
+            route = None if intent is None or intent.coarse_hop else intent.route
+            shared(route, scene.truth.tokens)
 
     return FallGuard(dice, check)
 
@@ -7374,6 +7435,9 @@ def _with_fall(
     from afterworlds.services.dnd5e_state.turn import with_effects
 
     fall = movement.fall
+    # CRD Issue 15d (#231 M1): in an encounter, Slow Fall's Reaction is read
+    # from the coordination this Turn commits against (the caller supplies it).
+    read = adj_result.coordination if fall.encounter else None
     # CRD Issue 15d: the fall is one operation of a sequence, so a decision
     # its damage asks (Relentless Rage at a drop to 0) pauses durably: the
     # move's own die is that operation's first step, accepted as rolled and
@@ -7416,7 +7480,14 @@ def _with_fall(
         if relentless_asked(fall, mover):
             auras(mover)
         with dice.operation(0, False):
-            record, view = fall_operation(fall, mover, dice, gm_cheating=gm_cheating)
+            record, view = fall_operation(
+                fall,
+                mover,
+                dice,
+                gm_cheating=gm_cheating,
+                coordination=read.document if read is not None else None,
+                records=adj_result.proposals,
+            )
         record = rerolls.claim(record, dice, 0)
         dice.unclaimed()
     except PlayerInputRequired as pause:
@@ -7424,7 +7495,9 @@ def _with_fall(
         start = SequenceStart(
             sequence_id=dice.sequence_id,
             proposals=(),
-            reads=PreparedTurn([], sheet, {}, None, None, {}).reads(),
+            # In an encounter the sequence rests on the coordination too; it
+            # is re-read when the sequence starts, after this Turn's edges.
+            reads=PreparedTurn([], sheet, {}, read, None, {}).reads(),
             gm_cheating=gm_cheating,
             player_rolls=player_rolls,
             records=(),

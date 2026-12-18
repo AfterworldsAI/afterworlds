@@ -711,20 +711,6 @@ def prepare(
         most = most_damage(fact.failure_damage, critical=False)
         from afterworlds.pipeline.rpg import retaliation
 
-        # A bystander's Dark One's Blessing (#231 M1, C24), before any die.
-        blessed.append(
-            fiend.refuse_before(
-                target,
-                most,
-                source,
-                actor,
-                subjects,
-                operation=Operation.CREATURE_SAVE_EFFECT,
-                types=[t.damage_type for t in fact.failure_damage],
-                near=sel.enemies_within_10_feet,
-            )
-        )
-
         within = (
             None
             if near is None
@@ -743,6 +729,28 @@ def prepare(
                 # Typed, offered after the damage (#231 Owner choice A).
                 retaliation=relentless and retaliation.typed(target.index),
             )
+        # A bystander's Dark One's Blessing (#231 M1, C24), before any die,
+        # after the target's own preflight: it reads the target's damage
+        # responses, which refuse by name there first (an untyped Rage).
+        blessed.append(
+            fiend.refuse_before(
+                target,
+                most,
+                source,
+                actor,
+                subjects,
+                operation=Operation.CREATURE_SAVE_EFFECT,
+                types=[t.damage_type for t in fact.failure_damage],
+                near=sel.enemies_within_10_feet,
+            )
+        )
+        # Another creature's Bound or Confer Fire Resistance (#231 M1).
+        prose_holds.check_shared_damage(
+            target,
+            [t.damage_type for t in fact.failure_damage],
+            (source, *subjects.values()),
+            sel.auras_in_range,
+        )
         # The target's immunity to each condition a failure imposes, read
         # before any die (it can refuse for an unvalidated recorded one).
         # "a creature that has the Prone condition" (Trample): read from the

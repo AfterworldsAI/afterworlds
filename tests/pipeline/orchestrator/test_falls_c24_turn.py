@@ -9,7 +9,9 @@ action-resolution sequence, answered and resumed as Relentless Rage's is.
 Whether the fall is in an encounter is what the spatial Turn read
 (``SpatialTurnService._priced`` → ``MoverProfile.encounter`` →
 ``FallRoll.encounter``): with a coordination reader and no encounter, Slow
-Fall is asked; in an encounter, or with no reader wired, it refuses.
+Fall is asked; with no reader wired, or an encounter the Turn's stored
+coordination does not record, it refuses. A tracked encounter's Reaction is
+read and spent through the Turn in ``test_falls_encounter_turn.py``.
 """
 
 from __future__ import annotations
@@ -104,19 +106,24 @@ def _rig(
     *,
     wears_ring: bool = False,
     reader: Any = OUTSIDE,
+    index: Any = None,
+    rig_args: dict[str, Any] | None = None,
 ) -> Iterator[Rig]:
-    """The mill rig with *hero* seeded and read under the C24 index (with
-    its Ring, worn and attuned, when *wears_ring*), its sequence service
-    reading the stored character the same way; *reader*: the spatial
-    Turn's coordination reader (``None``: none wired)."""
+    """The mill rig with *hero* seeded and read under the C24 index (or
+    *index*; with its Ring, worn and attuned, when *wears_ring*), its
+    sequence service reading the stored character the same way; *reader*:
+    the spatial Turn's coordination reader (``None``: none wired);
+    *rig_args*: the rig's map, adjudication and subject loader instead."""
     assert hero.stored.binding.mechanical_projection_uuid == CERTIFIED_RELEASE[2]
     monkeypatch.setattr(spatial, "srd_character", lambda: hero)
     rig = spatial._make_rig(
-        session_factory, adjudication=_Prepares(), coordination_reader=reader
+        session_factory,
+        coordination_reader=reader,
+        **(rig_args or {"adjudication": _Prepares()}),
     )
 
     def read(stored: Any) -> TurnCharacter:
-        sheet = TurnCharacter(stored, (), (), c24_index())
+        sheet = TurnCharacter(stored, (), (), index or c24_index())
         return dataclasses.replace(sheet, items=(ring(sheet),)) if wears_ring else sheet
 
     resolver = rig.orch._rpg_session_resolver  # noqa: SLF001
@@ -209,7 +216,10 @@ def test_the_turn_refuses_slow_fall_where_its_reaction_is_not_handled(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Refused before the fall's die: nothing drawn, asked or written, the
-    map unmoved; the summary names no pit (the precise cause is logged)."""
+    map unmoved; the summary names no pit (the precise cause is logged).
+    ``in-an-encounter``: the spatial reader reports an encounter the
+    story's stored coordination (which the Turn commits against) does not
+    record, so the Reaction cannot be judged."""
     hero = monk(4)
     reader = _fighting(hero) if fighting else None
     for rig, sequences in _rig(session_factory, monkeypatch, hero, reader=reader):

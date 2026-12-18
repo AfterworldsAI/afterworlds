@@ -109,8 +109,14 @@ __all__ = [
     "LevelChoices",
     "LevelPicks",
     "SUBCLASS_KEY",
+    "SUBCLASS_PICK",
+    "SUBCLASS_PREFERENCE",
+    "SUBCLASS_PREFIXES",
+    "UNRECORDED_ACQUISITIONS",
     "MasteryChoice",
+    "SubclassChoice",
     "SubclassFinding",
+    "SubclassOption",
     "eligibility_failures",
     "eligibility_revision_failures",
     "entry_failures",
@@ -123,9 +129,12 @@ __all__ = [
     "picks_refusal",
     "reached_level",
     "strength_refusal",
+    "subclass_choices",
+    "subclass_chosen",
     "subclass_failures",
     "subclass_findings",
     "subclass_removed",
+    "subclasses",
     "thresholds",
 ]
 
@@ -488,6 +497,11 @@ def _entry_refusal(
 _FALLS_SHORT = "falls short for"
 
 
+# Shared with play's subclass guard (:func:`.grants.unchosen_subclass_features`).
+_gain_level = grants.gain_level
+subclasses = grants.subclasses
+
+
 def _subclass_level(index: AuthorityIndex, class_key: str) -> int | None:
     """The class level at which *class_key*'s progression gives its subclass
     (``<class>.<class>_subclass``, level 3 for all twelve SRD classes,
@@ -534,9 +548,7 @@ def _subclass_faults(
         path = f"classes[{key}].subclass_record_key"
         title = _title(key)
         at = _subclass_level(index, key)
-        if sub is not None and (
-            index.record(sub) is None or not index.is_member(key, sub)
-        ):
+        if sub is not None and sub not in subclasses(index, key):
             detail = f"{sub} is not a {title} subclass under this Rules Package"
             out.append(
                 (
@@ -577,13 +589,24 @@ def _subclass_faults(
                 )
             )
         elif missing and sub is None and c.level >= at:
+            stated = bool(subclasses(index, key))
             out.append(
                 (
                     StateFailure(
-                        FailureCode.MISSING_STATE,
+                        (
+                            FailureCode.MISSING_STATE
+                            if stated
+                            else FailureCode.MISSING_AUTHORITY
+                        ),
                         path,
-                        f"{title} {c.level} has gained its subclass (at level "
-                        f"{at}); record the subclass chosen",
+                        (
+                            f"{title} {c.level} has gained its subclass (at level "
+                            f"{at}); record the subclass chosen"
+                            if stated
+                            else f"{title} {c.level} has gained its subclass (at "
+                            f"level {at}), and this Rules Package states no {title} "
+                            "subclass to choose"
+                        ),
                     ),
                     None,
                 )
@@ -596,10 +619,10 @@ def subclass_failures(
 ) -> tuple[StateFailure, ...]:
     """CRD Issue 15d AC2: each recorded subclass is one of its class's and
     gained (the class level reaches the progression's subclass entry); with
-    *missing*, also that a class past that level records one (a new
-    character's, and a revision's, never an established sheet's on review:
-    it has no picker to answer with). The effective entry decides; a binding
-    that states none leaves a recorded subclass unjudgeable."""
+    *missing*, also that a class past that level records one (setup, a
+    revision, and an established sheet's review, which offers the pick:
+    :func:`subclass_choices`). The effective entry decides; a binding that
+    states none leaves a recorded subclass unjudgeable."""
     return tuple(f for f, _ in _subclass_faults(index, state, missing))
 
 
@@ -607,7 +630,8 @@ def subclass_findings(
     index: AuthorityIndex, state: Dnd5eCharacterState
 ) -> tuple[SubclassFinding, ...]:
     """The premature or foreign subclasses the player may remove. A missing
-    one is a choice still to make, so it is named, never offered here."""
+    one is a choice still to make (:func:`subclass_choices`), not offered
+    here."""
     return tuple(f for _, f in _subclass_faults(index, state) if f is not None)
 
 
@@ -673,6 +697,216 @@ def subclass_removed(
                 after = after.model_copy(update={field: None})
                 lines.append(f"{what} cleared: it came with the removed subclass")
     return after, tuple(lines)
+
+
+#: Repair ``choose`` keys for a subclass a class has gained but the sheet
+#: does not record, and for a standing preference its features bring.
+SUBCLASS_PICK = "subclass_pick:"
+SUBCLASS_PREFERENCE = "subclass_preference:"
+SUBCLASS_PREFIXES = (SUBCLASS_PICK, SUBCLASS_PREFERENCE)
+
+#: What a subclass feature has the character choose or learn when gained
+#: that a sheet does not record yet, reviewed against ``classes.md``
+#: (December 2026). Picking the subclass records the subclass alone; each
+#: of these is named in the preview, never recorded or executed. A feature
+#: not listed is read in play from the class level and the subclass, or its
+#: record is put right by the repair that follows the pick (Thief's Climb
+#: Speed, Draconic Resilience's Hit Points). Choices typed as grants
+#: (College of Lore's skills) are offered by the sheet afterwards.
+UNRECORDED_ACQUISITIONS: Mapping[str, str] = {
+    "classes.bard.college_of_lore.magical_discoveries": "two spells you learn",
+    "classes.cleric.life_domain.life_domain_spells": "always-prepared spells",
+    "classes.druid.circle_of_the_land.circle_of_the_land_spells": (
+        "the spells of the land you choose at each Long Rest"
+    ),
+    "classes.fighter.champion.additional_fighting_style": (
+        "a Fighting Style feat of your choice, which this Rules Package does "
+        "not type well enough to certify"
+    ),
+    "classes.paladin.oath_of_devotion.oath_of_devotion_spells": (
+        "always-prepared spells"
+    ),
+    "classes.ranger.hunter.hunters_prey": "a feature option of your choice",
+    "classes.sorcerer.draconic_sorcery.draconic_spells": "always-prepared spells",
+    "classes.sorcerer.draconic_sorcery.elemental_affinity": (
+        "a damage type of your choice and its Resistance"
+    ),
+    "classes.warlock.fiend_patron.fiend_spells": "always-prepared spells",
+    "classes.wizard.evoker.evocation_savant": "spells added to your spellbook",
+}
+
+#: Standing preferences a subclass feature is gained with (#231 Owner
+#: guidance: set at acquisition): the field, its one value, whether *state*
+#: offers it, and what setting it means.
+_SUBCLASS_PREFERENCES = (
+    (
+        "heroic_warrior_hidden_turn",
+        "decline",
+        heroic_warrior_preference_offered,
+        "Begin hidden turns without taking Heroic Warrior's Heroic Inspiration",
+    ),
+    (
+        "heroic_inspiration_hidden_reroll",
+        HIDDEN_NATURAL_1,
+        heroic_inspiration_preference_offered,
+        "Spend Heroic Inspiration to reroll a hidden D20 Test's natural 1",
+    ),
+)
+
+
+def preference_label(field: str) -> str:
+    """What setting a subclass preference means, for the player."""
+    return next(said for f, _, _, said in _SUBCLASS_PREFERENCES if f == field)
+
+
+@dataclass(frozen=True)
+class SubclassOption:
+    """One subclass the player may record for a class that has gained it:
+    what its gained features leave unrecorded, and the standing preferences
+    recording it newly offers."""
+
+    class_key: str
+    subclass_key: str
+    unrecorded: tuple[str, ...]
+    preferences: tuple[str, ...]
+    #: Typed proficiency choices the subclass opens (College of Lore's
+    #: skills), made with the pick by their grant keys: the revision gate
+    #: refuses the pick without them.
+    choices: tuple[proficiency_legality.OpenChoice, ...] = ()
+
+    @property
+    def key(self) -> str:
+        return f"{SUBCLASS_PICK}{self.class_key}:{self.subclass_key}"
+
+    @property
+    def label(self) -> str:
+        return _printed(self.subclass_key)
+
+    @property
+    def class_label(self) -> str:
+        return _title(self.class_key)
+
+    def preference_key(self, field: str) -> str:
+        return f"{SUBCLASS_PREFERENCE}{self.subclass_key}:{field}"
+
+
+@dataclass(frozen=True)
+class SubclassChoice:
+    """A class past its subclass level recording none."""
+
+    class_key: str
+    options: tuple[SubclassOption, ...]
+
+    @property
+    def label(self) -> str:
+        return _title(self.class_key)
+
+
+def _with_subclass(
+    state: Dnd5eCharacterState, class_key: str, subclass_key: str
+) -> Dnd5eCharacterState:
+    return state.model_copy(
+        update={
+            "classes": tuple(
+                (
+                    c.model_copy(update={"subclass_record_key": subclass_key})
+                    if c.class_record_key == class_key
+                    else c
+                )
+                for c in state.classes or ()
+            )
+        }
+    )
+
+
+def subclass_choices(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[SubclassChoice, ...]:
+    """The subclass each class past its subclass level and recording none
+    may record: every subclass the binding states under the class
+    (:func:`subclasses`). Nothing is chosen for the player."""
+    out: list[SubclassChoice] = []
+    opened: set[GrantSource] | None = None
+    for c in state.classes or ():
+        at = _subclass_level(index, c.class_record_key)
+        if c.subclass_record_key is not None or at is None or c.level < at:
+            continue
+        if opened is None:
+            opened = {o.source for o in proficiency_legality.open_choices(index, state)}
+        options = []
+        for sub in subclasses(index, c.class_record_key):
+            picked = _with_subclass(state, c.class_record_key, sub)
+            unrecorded = tuple(
+                f"{_printed(feature)} ({_title(c.class_record_key)} {level}): "
+                f"{what} is not recorded"
+                for feature, what in UNRECORDED_ACQUISITIONS.items()
+                if feature in index.members.get(sub, ())
+                and (level := _gain_level(index, feature)) is not None
+                and level <= c.level
+            )
+            preferences = tuple(
+                field
+                for field, _, offered, _ in _SUBCLASS_PREFERENCES
+                if not offered(index, state) and offered(index, picked)
+            )
+            choices = tuple(
+                o
+                for o in proficiency_legality.open_choices(index, picked)
+                if o.source not in opened
+            )
+            options.append(
+                SubclassOption(
+                    c.class_record_key, sub, unrecorded, preferences, choices
+                )
+            )
+        if options:
+            out.append(SubclassChoice(c.class_record_key, tuple(options)))
+    return tuple(out)
+
+
+def _refused(detail: str) -> InvalidStateError:
+    return InvalidStateError(
+        (StateFailure(FailureCode.INCONSISTENT, "classes", detail),)
+    )
+
+
+def subclass_chosen(
+    index: AuthorityIndex, state: Dnd5eCharacterState, keys: tuple[str, ...]
+) -> tuple[Dnd5eCharacterState, tuple[str, ...], tuple[str, ...]]:
+    """*state* with the player's subclass picks and the preferences offered
+    with them (keys of :func:`subclass_choices`) recorded, what changed, and
+    what the picked subclasses' features leave unrecorded. A key not offered,
+    named twice, two subclasses for one class, or a preference without its
+    subclass is refused and nothing is done. An unset preference keeps its
+    default (Heroic Warrior's Heroic Inspiration taken; a natural 1 kept)."""
+    if not keys:
+        return state, (), ()
+    if len(set(keys)) != len(keys):
+        raise _refused("a subclass choice is named twice")
+    options = {o.key: o for c in subclass_choices(index, state) for o in c.options}
+    picks = [options.get(k) for k in keys if k.startswith(SUBCLASS_PICK)]
+    if None in picks:
+        raise _refused("a subclass named is not one the sheet offers")
+    chosen = [o for o in picks if o is not None]
+    if len({o.class_key for o in chosen}) != len(chosen):
+        raise _refused("one subclass is chosen for each class")
+    preferences = {
+        o.preference_key(field): (o, field) for o in chosen for field in o.preferences
+    }
+    named = [k for k in keys if k.startswith(SUBCLASS_PREFERENCE)]
+    if any(k not in preferences for k in named):
+        raise _refused("a preference named is not one the subclass chosen offers")
+    told: list[str] = []
+    for o in chosen:
+        state = _with_subclass(state, o.class_key, o.subclass_key)
+        told.append(f"{_title(o.class_key)} subclass {o.label} chosen")
+    meaning = {field: (value, said) for field, value, _, said in _SUBCLASS_PREFERENCES}
+    for key in named:
+        field = preferences[key][1]
+        value, said = meaning[field]
+        state = state.model_copy(update={field: value})
+        told.append(said)
+    return state, tuple(told), tuple(u for o in chosen for u in o.unrecorded)
 
 
 def entry_failures(

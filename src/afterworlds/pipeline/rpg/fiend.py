@@ -65,7 +65,12 @@ from afterworlds.pipeline.rpg.capability import (
 )
 from afterworlds.pipeline.rpg.defense import damage_responses
 from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, decide
-from afterworlds.pipeline.rpg.grants import ability_score, gained_by
+from afterworlds.pipeline.rpg.grants import (
+    ability_score,
+    gained_by,
+    refuse_unchosen_subclass,
+    unchosen_subclass_features,
+)
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
@@ -84,6 +89,7 @@ __all__ = [
     "check_near",
     "holds",
     "judged_on_hit_points",
+    "may_hold",
     "reduced",
     "refuse_before",
     "terms",
@@ -273,6 +279,18 @@ def _holders(
     return list(seen.values())
 
 
+def may_hold(subject: object) -> bool:
+    """Whether *subject* is a character whose sheet leaves unsettled a
+    subclass that could hold the feature (#231 AC2): :func:`refuse_before`
+    refuses for it where a drop is possible."""
+    return (
+        isinstance(subject, TurnCharacter)
+        and subject.index is not None
+        and DARK_ONES_BLESSING
+        in unchosen_subclass_features(subject.index, subject.stored.state)
+    )
+
+
 def refuse_before(
     victim: TurnSubject,
     most: int | None,
@@ -312,6 +330,21 @@ def refuse_before(
         # Its gain executes this operation's no-stacking rule under its own
         # binding, as the attacker's and target's are certified (AC5).
         certify(operation, h.index)  # type: ignore[arg-type]
+    if _could_drop(victim, most, types, light):
+        # A Warlock whose sheet leaves its subclass unchosen could hold the
+        # feature (#231 AC2): the reducer, or one *near* does not rule out.
+        for s in (actor, *subjects.values()):
+            if not isinstance(s, TurnCharacter) or s.index is None:
+                continue
+            own = _key(s) == _key(reducer)
+            if _key(s) == _key(victim) or (
+                not own and near is not None and not _named(near, s, victim)
+            ):
+                continue
+            if own or _relevant(s, own):
+                refuse_unchosen_subclass(
+                    s.index, s.stored.state, DARK_ONES_BLESSING.__eq__
+                )
     if not concerned or not _could_drop(victim, most, types, light):
         return named
     for holder in concerned:
@@ -508,6 +541,23 @@ def judged_on_hit_points(
                 if not named or settled:
                     continue
             found.add(key)
+        # An unsettled subclass refuses only where the read Hit Points allow a
+        # drop (:func:`refuse_before`), unless *near* rules the character out.
+        for s in (actor, *subjects.values()):
+            if key in found or not may_hold(s) or _key(s) == key:
+                continue
+            own = _key(s) == reducer
+            if own or (
+                _relevant(s, own)  # type: ignore[arg-type]
+                and (
+                    near is None
+                    or any(
+                        _ref_key(p.character) == _key(s) and _ref_key(p.enemy) == key
+                        for p in near
+                    )
+                )
+            ):
+                found.add(key)
     return found
 
 

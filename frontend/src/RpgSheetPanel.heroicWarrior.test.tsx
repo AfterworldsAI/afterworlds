@@ -267,3 +267,96 @@ describe("AC2 subclass findings on an established sheet", () => {
     expect(screen.queryByText(/proficiencies and training/)).toBeNull();
   });
 });
+
+describe("AC2 missing subclass on an established sheet", () => {
+  const PICK = "subclass_pick:classes.fighter:classes.fighter.champion";
+  const TURN =
+    "subclass_preference:classes.fighter.champion:heroic_warrior_hidden_turn";
+
+  it("sends the pick with an optional preference and shows what is unrecorded", async () => {
+    const sheet = view({
+      level: 10,
+      grant_problems: [
+        {
+          code: "missing_state",
+          path: "classes[classes.fighter].subclass_record_key",
+          detail:
+            "Fighter 10 has gained its subclass (at level 3); record the subclass chosen",
+          schema_version: 1,
+        },
+      ],
+      grant_choices: [
+        {
+          source: "Fighter",
+          kind: "subclass",
+          remaining: 1,
+          options: [{ key: PICK, label: "Champion", schema_version: 1 }],
+          schema_version: 1,
+        },
+        {
+          source: "Fighter subclass Champion",
+          kind: "standing preference (optional, with this subclass)",
+          remaining: 1,
+          options: [
+            {
+              key: TURN,
+              label:
+                "Begin hidden turns without taking Heroic Warrior's Heroic Inspiration",
+              schema_version: 1,
+            },
+          ],
+          schema_version: 1,
+        },
+      ],
+    });
+    const unrecorded =
+      "Additional Fighting Style (Fighter 7): a Fighting Style feat of your choice, which this Rules Package does not type well enough to certify is not recorded";
+    mocks.getRpgSheet.mockResolvedValue(sheet);
+    mocks.repairRpgSheet.mockResolvedValue({
+      ...sheet,
+      proposal: {
+        maximum_from: 76,
+        maximum_to: 76,
+        current_from: 76,
+        current_to: 76,
+        maximum_reduction: 0,
+        held: false,
+        grants: [
+          "Fighter subclass Champion chosen",
+          "Begin hidden turns without taking Heroic Warrior's Heroic Inspiration",
+        ],
+        unrecorded: [unrecorded],
+        schema_version: 1,
+      },
+    });
+    renderPanel();
+    // A subclass, not a proficiency.
+    expect(await screen.findByText("Fighter: choose 1 subclass")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Champion"));
+    fireEvent.click(screen.getByLabelText(/Begin hidden turns without taking/));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review sheet changes" }),
+    );
+    await waitFor(() =>
+      expect(mocks.repairRpgSheet).toHaveBeenLastCalledWith(STORY, {
+        expected_sheet_revision: 1,
+        hit_point_evidence: null,
+        choose: [PICK, TURN],
+        confirm: false,
+      }),
+    );
+    expect(
+      await screen.findByText("The sheet cannot record these yet:"),
+    ).toBeTruthy();
+    expect(screen.getByText(unrecorded)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm repair" }));
+    await waitFor(() =>
+      expect(mocks.repairRpgSheet).toHaveBeenLastCalledWith(STORY, {
+        expected_sheet_revision: 1,
+        hit_point_evidence: null,
+        choose: [PICK, TURN],
+        confirm: true,
+      }),
+    );
+  });
+});

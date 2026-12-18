@@ -54,6 +54,10 @@ ONI = "monsters.oni.oni"
 GUARDIAN = "monsters.shield_guardian.shield_guardian"
 WOLF = "animals.wolf"
 ACID, FIRE, SLASHING = DamageType.ACID, DamageType.FIRE, DamageType.SLASHING
+#: A drop that cannot set up Loathsome Limbs (15+ Slashing in a turn ending
+#: Bloodied, monsters-A-Z.md:17246, held by prose_holds.refuse_limbs): these
+#: tests are about Regeneration, so the type is incidental (m1-playtest-combat).
+BLUDGEONING = DamageType.BLUDGEONING
 
 
 def _fact(hit_points: int, troll: bool) -> CreatureRegenerationFact:
@@ -135,7 +139,7 @@ def test_the_superseded_c20_types_no_regeneration(template: str) -> None:
 
 
 def test_typed_regeneration_lifts_the_hold_but_misty_escape_keeps_it() -> None:
-    damage.preflight(_creature(template=TROLL), SLASHING)
+    damage.preflight(_creature(template=TROLL), BLUDGEONING)
     damage.preflight(_creature(template=LIMB), FIRE)
     with pytest.raises(AdjudicationRefusal):
         damage.preflight(_creature(template="monsters.vampires.vampire"), SLASHING)
@@ -178,7 +182,7 @@ def test_a_troll_reduced_to_0_falls_unconscious_and_lives(
     aside: it falls Unconscious (the general rule) and is not dead."""
     troll = _at(TROLL, 5)
     critical = kwargs.pop("critical", False)
-    taken = damage.take_damage(troll, amount, SLASHING, critical=critical, **kwargs)
+    taken = damage.take_damage(troll, amount, BLUDGEONING, critical=critical, **kwargs)
     assert taken.outcome == "unconscious_regenerating"
     after = _after(troll, taken.effects).stored.state
     assert after.hit_points.current == 0  # type: ignore[union-attr]
@@ -192,10 +196,46 @@ def test_a_troll_reduced_to_0_falls_unconscious_and_lives(
     assert body_state(_after(troll, taken.effects)) == "incapacitated"
 
 
+@pytest.mark.parametrize("current", [5, 0])
+def test_slashing_that_can_set_up_loathsome_limbs_is_held(current: int) -> None:
+    """The same drops by Slashing are held, before and at resolution: the
+    Troll would end the turn Bloodied with Slashing taken that no state
+    records (m1-playtest-combat; the AC1 loathsome_limbs row)."""
+    troll = _at(TROLL, current, treatment=CHARACTER)
+    for check in (
+        lambda: damage.preflight(troll, SLASHING, most=20),
+        lambda: damage.take_damage(troll, 20, SLASHING, critical=False),
+    ):
+        with pytest.raises(AdjudicationRefusal) as caught:
+            check()
+        assert "Loathsome Limbs" in caught.value.detail
+
+
+def test_loathsome_limbs_caps_slashing_and_never_holds_other_damage() -> None:
+    """Slashing runs only from the maximum and under 15, so other damage can
+    always finish the Troll's turn Bloodied (no deadlock on a chipped Troll)."""
+    troll = _at(TROLL, 84, treatment=CHARACTER)
+    damage.preflight(troll, SLASHING, most=14)
+    cut = _after(troll, damage.take_damage(troll, 14, SLASHING, critical=False).effects)
+    damage.preflight(cut, BLUDGEONING, most=60)
+    damage.take_damage(cut, 60, BLUDGEONING, critical=False)  # into Bloodied
+    for check in (
+        lambda: damage.preflight(troll, SLASHING, most=15),
+        lambda: damage.preflight(cut, SLASHING, most=1),
+        # a secondary Slashing part on a hit that is mostly Bludgeoning
+        lambda: damage.take_damage(
+            cut, 5, BLUDGEONING, critical=False, more=((1, SLASHING),)
+        ),
+    ):
+        with pytest.raises(AdjudicationRefusal) as caught:
+            check()
+        assert "Loathsome Limbs" in caught.value.detail
+
+
 @pytest.mark.parametrize("critical", [False, True])
 def test_damage_at_0_is_no_death_save_failure_and_no_death(critical: bool) -> None:
     troll = _at(TROLL, 0, treatment=CHARACTER)
-    taken = damage.take_damage(troll, 200, SLASHING, critical=critical)
+    taken = damage.take_damage(troll, 200, BLUDGEONING, critical=critical)
     assert taken.outcome == "damaged_at_0_regenerating"
     assert taken.effects == ()
     fire = damage.take_damage(troll, 3, FIRE, critical=critical)
@@ -256,9 +296,9 @@ def _with(subject: TurnCreature, *conditions: Any, **hp: int) -> TurnCreature:
 
 
 def _down(template: str, **state: Any) -> TurnCreature:
-    """*template* dropped from 5 to 0 by Slashing: Unconscious by its fall."""
+    """*template* dropped from 5 to 0 by Bludgeoning: Unconscious by its fall."""
     creature = _at(template, 5, **state)
-    fell = damage.take_damage(creature, 10, SLASHING, critical=False)
+    fell = damage.take_damage(creature, 10, BLUDGEONING, critical=False)
     assert fell.outcome == "unconscious_regenerating"
     return _after(creature, fell.effects)
 
@@ -375,7 +415,7 @@ def test_a_dead_troll_does_nothing_and_an_ordinary_creature_has_no_trait() -> No
 def test_independent_trolls_keep_their_own_marks() -> None:
     a, b = _at(TROLL, 40), _at(TROLL, 40)
     a = _after(a, damage.take_damage(a, 5, FIRE, critical=False).effects)
-    b = _after(b, damage.take_damage(b, 5, SLASHING, critical=False).effects)
+    b = _after(b, damage.take_damage(b, 5, BLUDGEONING, critical=False).effects)
     assert damage.regenerate(a)[1]["result"] == "suppressed"  # type: ignore[index]
     assert damage.regenerate(b)[1]["result"] == "regenerated"  # type: ignore[index]
 

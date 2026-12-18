@@ -371,17 +371,35 @@
       "species": "human"
      },
      "in_range": true
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {"cls": "classes.paladin", "level": 6, "species": "human"},
+     "attacker": "monsters.ghoul.ghoul",
+     "entry": "Claw",
+     "note": "the holder's own save on the delivered route: the Claw's Constitution save, refused before any die"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {"cls": "classes.paladin", "level": 5, "species": "human"},
+     "attacker": "monsters.ghoul.ghoul",
+     "entry": "Claw",
+     "note": "Paladin 5: no aura yet, the Claw's save rolls"
     }
    ],
    "evidence": [
     "tests/pipeline/rpg/test_save_contributor_discovery.py"
    ],
-   "note": "Protected, not executed. An ally's aura now refuses a dying subject's turn-start death save before any die, through the service's discovery (savers() plus bystanders.zero_hp_savers). The #231 priority finding is a precise tested refusal; its bonus is still open for final playability (#231 M1 family: roll alterations, bystanders and turn triggers). A holder named out of range, or a Paladin 5 (no aura yet, Human so no species trait answers), rolls."
+   "note": "Protected, not executed (m1-playtest-combat: C24 types nothing for the aura, so its bonus has no authority to execute; the holder's own save on a delivered creature-attack route refuses before any die, cases 7-8). An ally's aura now refuses a dying subject's turn-start death save before any die, through the service's discovery (savers() plus bystanders.zero_hp_savers). The #231 priority finding is a precise tested refusal; its bonus is still open for final playability (#231 M1 family: roll alterations, bystanders and turn triggers). A holder named out of range, or a Paladin 5 (no aura yet, Human so no species trait answers), rolls."
   },
   "aura_of_courage": {
    "source": "classes.md:5635",
    "quote": "Immunity to the Frightened condition",
-   "path": "save",
+   "path": "save, creature attack",
    "names": [
     "classes.paladin.aura_of_courage"
    ],
@@ -409,8 +427,173 @@
      },
      "ability": "wisdom",
      "masked_by": "classes.paladin.aura_of_protection"
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {"cls": "classes.paladin", "level": 10, "species": "human"},
+     "attacker": "monsters.oni.oni",
+     "entry": "Nightmare Ray",
+     "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
+     "note": "Frightened on a hit with no save (monsters-A-Z.md Oni): the Immunity is held before any die"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {"cls": "classes.paladin", "level": 9, "species": "human"},
+     "attacker": "monsters.oni.oni",
+     "entry": "Nightmare Ray",
+     "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
+     "note": "a Paladin 9 has no Aura of Courage: the ray runs"
+    },
+    {
+     "role": "applicable",
+     "kind": "aura_route",
+     "expect": "refused_naming",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "struck_by": {
+       "attacker": "monsters.oni.oni",
+       "entry": "Nightmare Ray",
+       "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []}
+      }
+     },
+     "holder": {"cls": "classes.paladin", "level": 10, "species": "human"},
+     "in_range": true,
+     "note": "an ally struck by the ray inside a Paladin 10's aura: refused before any die naming Aura of Courage"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "struck_by": {
+       "attacker": "monsters.oni.oni",
+       "entry": "Nightmare Ray",
+       "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []}
+      }
+     },
+     "holder": {"cls": "classes.paladin", "level": 10, "species": "human"},
+     "in_range": false,
+     "note": "the holder out of range: the ray runs"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "struck_by": {
+       "attacker": "monsters.oni.oni",
+       "entry": "Nightmare Ray",
+       "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []}
+      }
+     },
+     "holder": {"cls": "classes.paladin", "level": 9, "species": "human"},
+     "in_range": true,
+     "note": "a Paladin 9 holds no Aura of Courage: the ray runs"
     }
-   ]
+   ],
+   "note": "m1-playtest-combat: defense.refuse_feature_immunity names the Immunity on a no-save creature hit; bystanders.IMMUNITY_AURAS names an in-range holder for an ally struck by one (the aura_of_devotion aura_route cases show the shared path)"
+  },
+  "loathsome_limbs": {
+   "source": "monsters-A-Z.md:17246",
+   "quote": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn",
+   "path": "creature damage",
+   "names": [
+    "Loathsome Limbs"
+   ],
+   "finding": "Loathsome Limbs over-holds, before any die, because no per-turn Slashing record exists. (1) Slashing runs only on a Troll at its maximum with a bound under 15, and the bound counts a Critical Hit, so a d8 or larger Slashing weapon (Longsword, Battleaxe, Greatsword...) never runs against a Troll, and a d6 one only with a modifier of +2 or less. (2) After any damage, all Slashing is held until the Troll is back at its maximum, which in a live fight is likely the rest of the fight. (3) A second damaging operation on a Troll in one Turn needs a later turn (prose_holds.state_held), Slashing or not. Fire, Acid and other damage run; Regeneration is unchanged",
+   "owner": "#231 combat engine: a per-turn Slashing damage record on the creature state (M2 successor) lifts it",
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "refused_naming",
+     "subject": {"creature": "monsters.troll.troll", "hp": 50, "max_hp": 94},
+     "damage_type": "slashing",
+     "amount": 10,
+     "most": 10,
+     "note": "a damaged Troll: its earlier damage may be this turn's Slashing, so Slashing is held before any die"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {"creature": "monsters.troll.troll", "hp": 78, "max_hp": 94},
+     "damage_type": "bludgeoning",
+     "amount": 40,
+     "most": 40,
+     "note": "other damage adds no Slashing, and the Slashing a turn executes stays under 15 (it runs only from the maximum and under 15), so this cannot complete the trigger"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "target": {"creature": "monsters.troll.troll", "hp": 40, "max_hp": 94},
+     "weapon": "equipment.weapons.longsword",
+     "note": "the delivered weapon route: a Longsword on a Bloodied Troll"
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "refused_naming",
+     "subject": {"creature": "monsters.troll.troll", "hp": 94},
+     "damage_type": "slashing",
+     "amount": 16,
+     "most": 16,
+     "note": "16 Slashing from the maximum: later damage this turn could leave it Bloodied, so it is held"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {"creature": "monsters.troll.troll", "hp": 94},
+     "damage_type": "slashing",
+     "amount": 10,
+     "most": 10,
+     "note": "at its maximum (no damage yet) and under 15"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "executed",
+     "subject": {"creature": "monsters.troll.troll", "hp": 0, "max_hp": 94, "down": true},
+     "damage_type": "fire",
+     "amount": 6,
+     "most": 6,
+     "shows": "regeneration_suppressed",
+     "note": "Fire on a downed Troll: already Bloodied, adds no Slashing; Regeneration's suppression applies"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "target": {"creature": "monsters.troll.troll", "hp": 94},
+     "weapon": "equipment.weapons.longsword",
+     "note": "a Longsword on an unhurt Troll: a Critical Hit can deal 15+ Slashing, which later damage this turn could complete, so it is held before any die"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "refused_naming",
+     "subject": {"creature": "monsters.troll.troll", "hp": 90, "max_hp": 94},
+     "damage_type": "slashing",
+     "amount": 10,
+     "most": 10,
+     "note": "over-hold when the 4 damage was an earlier turn's: no state records which turn's damage it was"
+    }
+   ],
+   "note": "m1-playtest-combat: guarded, not executed. No state records a turn's Slashing damage, the severed limbs, the Exhaustion they cause or the 4/Day uses, and no route creates the Troll Limb. prose_holds.refuse_limbs caps Slashing, before any die and again on the rolled hit: Slashing runs only on a Troll at its maximum (no damage yet this turn) with a bound under 15, so a turn's executed Slashing stays under 15 and the trigger cannot be reached; other damage is never held. Recorded over-hold (case 7, finding and owner): Slashing on a Troll damaged in an earlier turn is held until it is back at its maximum. Before this batch the trait was silent (dispositioned as an end-of-turn trigger)."
   },
   "aura_of_devotion": {
    "source": "classes.md:5978",
@@ -423,7 +606,7 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_other",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.paladin",
       "level": 7,
@@ -433,8 +616,7 @@
      "ability": "wisdom",
      "imposes": [
       "charmed"
-     ],
-     "masked_by": "classes.paladin.aura_of_protection"
+     ]
     },
     {
      "role": "inapplicable",
@@ -465,12 +647,110 @@
      "imposes": [
       "charmed"
      ]
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 7,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "attacker": "monsters.sprite.sprite",
+     "entry": "Enchanting Bow",
+     "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
+     "note": "the hit charms with no save, so Aura of Protection cannot mask it: Aura of Devotion's Immunity alone bears (before the change, Charmed was applied)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "attacker": "monsters.sprite.sprite",
+     "entry": "Enchanting Bow",
+     "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
+     "note": "Paladin 6: Aura of Protection only, which changes no save here; Charmed applies"
+    },
+    {
+     "role": "applicable",
+     "kind": "aura_route",
+     "expect": "refused_naming",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "struck_by": {
+       "attacker": "monsters.sprite.sprite",
+       "entry": "Enchanting Bow",
+       "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []}
+      }
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 7,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "in_range": true,
+     "note": "an ally in the aura: the GameMaster names the holder in range, refused before any die naming Aura of Devotion"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "struck_by": {
+       "attacker": "monsters.sprite.sprite",
+       "entry": "Enchanting Bow",
+       "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []}
+      }
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 7,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "in_range": false
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "struck_by": {
+       "attacker": "monsters.sprite.sprite",
+       "entry": "Enchanting Bow",
+       "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []}
+      }
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 6,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "in_range": true,
+     "note": "a Paladin 6's Aura of Protection changes no save here: no aura question"
     }
    ],
    "evidence": [
     "tests/pipeline/rpg/test_save_contributor_discovery.py"
    ],
-   "note": "#231 priority finding \"prove a level-3 Devotion Paladin can save\": a Human Devotion Paladin 3 now rolls its Charmed save. Subclass contributors are held from their typed gain level (grants.gained_by in saves._held_keys). The builder's default Elf would answer Fey Ancestry first, so the below-level cases are Human. At 7 the hold returns, masked by Aura of Protection (6), which is found first."
+   "note": "#231 priority finding \"prove a level-3 Devotion Paladin can save\": a Human Devotion Paladin 3 now rolls its Charmed save. Subclass contributors are held from their typed gain level (grants.gained_by in saves._held_keys). The builder's default Elf would answer Fey Ancestry first, so the below-level cases are Human. From 7 the hold returns. m1-playtest-combat: the save refusal names every relevant contributor, so Aura of Devotion is named beside Aura of Protection (case 0), and a hit that charms with no save (a Sprite's Enchanting Bow) isolates it: on the holder (case 3, refused before any die; Paladin 6 is charmed, case 4) and on an ally the GameMaster names in the aura (case 5; out of range or a Paladin 6 holder asks nothing, cases 6-7). Before this batch the bow charmed both silently. Not executed: C24 types no Immunity for it."
   },
   "holy_nimbus": {
    "source": "classes.md:5988",
@@ -483,15 +763,14 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_other",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.paladin",
       "level": 20,
       "sub": "classes.paladin.oath_of_devotion",
       "species": "human"
      },
-     "ability": "wisdom",
-     "masked_by": "classes.paladin.aura_of_protection"
+     "ability": "wisdom"
     },
     {
      "role": "inapplicable",
@@ -506,7 +785,7 @@
      "ability": "wisdom"
     }
    ],
-   "note": "Held from Paladin 20 (typed gain level); a Human Devotion Paladin 3 rolls. Masked at 20 by Aura of Protection, found first."
+   "note": "Held from Paladin 20 (typed gain level); a Human Devotion Paladin 3 rolls. At 20 it is named beside Aura of Protection (m1-playtest-combat: every relevant contributor is named; it was masked, found second)."
   },
   "rogue_evasion": {
    "source": "classes.md:7016",
@@ -545,6 +824,9 @@
    "names": [
     "stroke_of_luck"
    ],
+   "evidence": [
+    "tests/pipeline/orchestrator/test_m1_priority_defenses.py"
+   ],
    "cases": [
     {
      "role": "applicable",
@@ -552,6 +834,7 @@
      "expect": "refused_naming",
      "subject": {
       "cls": "classes.rogue",
+      "sub": "classes.rogue.thief",
       "level": 20
      },
      "ability": "wisdom"
@@ -562,6 +845,7 @@
      "expect": "silent",
      "subject": {
       "cls": "classes.rogue",
+      "sub": "classes.rogue.thief",
       "level": 19
      },
      "ability": "wisdom"
@@ -572,6 +856,7 @@
      "expect": "refused_naming",
      "subject": {
       "cls": "classes.rogue",
+      "sub": "classes.rogue.thief",
       "level": 20,
       "species": "human"
      }
@@ -582,6 +867,7 @@
      "expect": "refused_naming",
      "subject": {
       "cls": "classes.rogue",
+      "sub": "classes.rogue.thief",
       "level": 20,
       "species": "human"
      },
@@ -595,6 +881,7 @@
      "masked_by": "classes.rogue.reliable_talent",
      "subject": {
       "cls": "classes.rogue",
+      "sub": "classes.rogue.thief",
       "level": 20,
       "species": "human"
      },
@@ -604,13 +891,15 @@
     {
      "role": "inapplicable",
      "kind": "initiative",
-     "expect": "silent",
+     "expect": "refused_other",
+     "masked_by": "classes.rogue.thief.thiefs_reflexes",
      "subject": {
       "cls": "classes.rogue",
+      "sub": "classes.rogue.thief",
       "level": 20,
       "species": "human"
      },
-     "note": "an Initiative roll has no DC and cannot fail; refused before this batch"
+     "note": "an Initiative roll has no DC and cannot fail, so Stroke of Luck is not named; a Rogue 20 records its subclass (the SRD's is the Thief, #231 AC2), whose Thief's Reflexes changes the first round's Initiative and refuses by name"
     },
     {
      "role": "applicable",
@@ -618,6 +907,7 @@
      "expect": "refused_naming",
      "attacker_subject": {
       "cls": "classes.rogue",
+      "sub": "classes.rogue.thief",
       "level": 20,
       "species": "human"
      },
@@ -633,6 +923,7 @@
      "expect": "silent",
      "attacker_subject": {
       "cls": "classes.rogue",
+      "sub": "classes.rogue.thief",
       "level": 19,
       "species": "human"
      },
@@ -643,7 +934,7 @@
      "note": "Stroke of Luck is gained at 20"
     }
    ],
-   "guard": "Every save, death save, check and attack of a Rogue 20 refuses before any die (saves.SAVE_CONTRIBUTORS, checks.CHECK_CONTRIBUTING_FEATURES, attacks.ATTACK_CONTRIBUTORS; Sneak Attack and Reliable Talent are named first where they apply). Initiative, which cannot fail, rolls. Its use count is not recorded (#231 M1 guarded refusal)."
+   "guard": "Every save, death save, check and attack of a Rogue 20 refuses before any die (saves.SAVE_CONTRIBUTORS, checks.CHECK_CONTRIBUTING_FEATURES, attacks.ATTACK_CONTRIBUTORS). On an attack Stroke of Luck is named first, ahead of Sneak Attack (attacks.py names every non-Sneak contributor before the Finesse/Ranged Sneak Attack check; Turn witness: test_m1_priority_defenses.py::test_a_rogues_attack_and_stroke_of_luck); on a skill check Reliable Talent is named first. Initiative cannot fail, so Stroke of Luck is not named there; a Rogue 20's Thief's Reflexes refuses it. Its use count is not recorded (#231 M1 guarded refusal)."
   },
   "dark_ones_own_luck": {
    "source": "classes.md:9719",
@@ -1030,8 +1321,11 @@
    ],
    "owner": "#231 M1 (priority finding), family: Roll alterations, bystanders and turn triggers; seam: save/roll decision path",
    "evidence": [
-    "tests/pipeline/orchestrator/test_reroll_turn.py"
-   ]
+    "tests/pipeline/orchestrator/test_reroll_turn.py",
+    "tests/pipeline/rpg/test_rest.py",
+    "tests/ingestion/mechanical/test_rage_on_published_release.py"
+   ],
+   "note": "m1-playtest-combat: the gain is covered too. Resourceful (HeroicInspirationGainFact on a Long Rest) executes in rest._resourceful (test_rest.py, and on the published release). The GameMaster's award (playing-the-game.md:423) is prose with no route; it needs a prompt-contract and manifest change (orchestrator and certification owners)."
   },
   "bardic_inspiration": {
    "source": "classes.md:818",
@@ -1139,7 +1433,7 @@
   "mindless_rage": {
    "source": "classes.md:361",
    "quote": "Immunity to the Charmed and Frightened conditions while your Rage is active",
-   "path": "save",
+   "path": "save, creature attack",
    "names": [
     "mindless_rage"
    ],
@@ -1172,9 +1466,38 @@
      "imposes": [
       "frightened"
      ]
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 6,
+      "sub": "classes.barbarian.path_of_the_berserker",
+      "raging": true
+     },
+     "attacker": "monsters.sprite.sprite",
+     "entry": "Enchanting Bow",
+     "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
+     "note": "a hit that charms with no save: before this batch Charmed was applied"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.barbarian",
+      "level": 6,
+      "sub": "classes.barbarian.path_of_the_berserker"
+     },
+     "attacker": "monsters.sprite.sprite",
+     "entry": "Enchanting Bow",
+     "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
+     "note": "not raging: Charmed applies"
     }
    ],
-   "guard": "A raging Berserker 6's save against Charmed or Frightened refuses before any die (saves.SAVE_CONTRIBUTORS, held only while raging); not raging, it rolls (#231 guarded refusal)."
+   "guard": "A raging Berserker 6's save against Charmed or Frightened refuses before any die (saves.SAVE_CONTRIBUTORS, held only while raging); not raging, it rolls (#231 guarded refusal). m1-playtest-combat: a hit applying Charmed or Frightened with no save refuses before any die while raging (defense.refuse_feature_immunity through condition_immune, cases 2-3); before this batch it applied the condition."
   },
   "relentless_rage": {
    "source": "classes.md:315",
@@ -1194,11 +1517,14 @@
      "expect": "silent",
      "subject": {
       "cls": "classes.barbarian",
+      "sub": "classes.barbarian.path_of_the_berserker",
       "level": 11,
       "hp": 2
      },
      "damage_type": "slashing",
-     "amount": 5
+     "amount": 5,
+     "within_5_feet": false,
+     "note": "a Barbarian 11 records its subclass (the SRD's is the Berserker, #231 AC2); its source is not within 5 feet, so Retaliation cannot answer and the drop is ordinary (within 5 feet, or unstated, Retaliation refuses by name)"
     },
     {
      "role": "applicable",
@@ -1244,13 +1570,12 @@
     {
      "role": "applicable",
      "kind": "death_save",
-     "expect": "refused_other",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.fighter",
       "level": 18,
       "sub": "classes.fighter.champion"
-     },
-     "masked_by": "classes.fighter.indomitable"
+     }
     },
     {
      "role": "inapplicable",
@@ -1275,7 +1600,7 @@
      }
     }
    ],
-   "note": "Held from Fighter 18 (typed gain level); a Champion 3 or 8 rolls its death save. Masked at 18 by Indomitable (9), found first; Survivor's own hold at 18 is proven in test_save_contributor_discovery.py."
+   "note": "Held from Fighter 18 (typed gain level); a Champion 3 or 8 rolls its death save. At 18 it is named beside Indomitable (9) (m1-playtest-combat: every relevant contributor is named; it was masked, found second); Survivor's own hold at 18 is proven in test_save_contributor_discovery.py."
   },
   "heroic_rally": {
    "source": "classes.md:4819",
@@ -1334,15 +1659,69 @@
     {
      "role": "applicable",
      "kind": "begin_turn",
-     "expect": "silent",
+     "expect": "refused_naming",
      "subject": {
       "cls": "classes.monk",
-      "level": 18
-     }
+      "sub": "classes.monk.warrior_of_the_open_hand",
+      "level": 18,
+      "species": "human"
+     },
+     "note": "a Monk 18 with 3 or more Focus Points, not Incapacitated: its turn start refuses before any die, naming Superior Defense (adapter.refuse_superior_defense)"
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "refused_naming",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 18, "species": "human"},
+     "in_combat": true,
+     "note": "the same in a tracked encounter's order"
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "refused_naming",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 18, "species": "human", "focus_expended": 15},
+     "note": "15 of 18 Focus Points spent: exactly 3 left, still eligible"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 17, "species": "human"},
+     "note": "a Monk 17 has no Superior Defense"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 18, "species": "human", "focus_expended": 16},
+     "note": "16 of 18 spent: 2 left, it cannot pay 3"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 18, "species": "human", "conditions": ["incapacitated"]},
+     "note": "Incapacitated: the effect would end at once (classes.md:5173)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 18, "species": "human", "conditions": ["stunned"]},
+     "note": "Stunned (Incapacitated): the same"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "refused_other",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 18, "species": "human", "hp": 0, "conditions": ["unconscious"]},
+     "masked_by": "classes.monk.disciplined_survivor",
+     "note": "dying (0 Hit Points, Unconscious): Superior Defense is not named; the death save refuses for Disciplined Survivor"
     }
    ],
-   "finding": "A Monk 18's turn begins with no Superior Defense option offered (an unoffered optional activation, not a wrong result).",
-   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: begin_turn"
+   "guard": "classes.md:5173, untyped under C24: an eligible Monk 18 (holds it, not Incapacitated, 3 Focus Points left or an unreadable Focus counter) has its turn start refused before any die, by name (adapter.refuse_superior_defense, preflight and resolution), rather than played without the option (#231 M1 guarded refusal, row open)",
+   "owner": "#231 M1 guarded refusal; execution (spend 3 Focus Points, Resistance to all but Force for 1 minute or until Incapacitated) needs a typed fact, a turn-start offer and an active-effect record (combat engine; prompt-contract owner for the offer)"
   },
   "night_spirit": {
    "source": "feats.md:173",
@@ -1350,6 +1729,9 @@
    "path": "damage",
    "names": [
     "feats.boon_of_the_night_spirit"
+   ],
+   "evidence": [
+    "tests/pipeline/orchestrator/test_m1_priority_defenses.py"
    ],
    "cases": [
     {
@@ -1599,6 +1981,9 @@
    "path": "damage",
    "names": [
     "character_origins.goliath"
+   ],
+   "evidence": [
+    "tests/pipeline/orchestrator/test_m1_priority_defenses.py"
    ],
    "cases": [
     {
@@ -2575,7 +2960,9 @@
       "hp": 84
      },
      "damage_type": "slashing",
-     "amount": 6
+     "amount": 6,
+     "most": 6,
+     "note": "the route's bound (a weapon attack's, as case 2): unbounded, Slashing to a Troll is held by Loathsome Limbs (its row)"
     },
     {
      "role": "applicable",
@@ -3208,11 +3595,12 @@
    "names": [
     "Bound",
     "Freeze",
-    "Aversion"
+    "Aversion",
+    "Confer Fire Resistance"
    ],
    "cases": [
     {
-     "role": "applicable",
+     "role": "inapplicable",
      "kind": "creature_damage",
      "expect": "silent",
      "subject": {
@@ -3220,7 +3608,8 @@
       "hp": 142
      },
      "damage_type": "slashing",
-     "amount": 10
+     "amount": 10,
+     "note": "damage to the Guardian itself, which Bound never changes (m1-playtest-combat: relabelled from applicable)"
     },
     {
      "role": "applicable",
@@ -3257,12 +3646,111 @@
      "damage_type": "slashing",
      "amount": 5,
      "most": 5
+    },
+    {
+     "role": "applicable",
+     "kind": "shared_damage",
+     "expect": "refused_naming",
+     "route": "creature_attack",
+     "holder": "monsters.shield_guardian.shield_guardian",
+     "stated": "named",
+     "note": "a wolf's Bite on a possible wearer, the GameMaster naming a stored guardian the Turn does not name (wearer within 60 feet): refused before any die"
+    },
+    {
+     "role": "applicable",
+     "kind": "shared_damage",
+     "expect": "refused_naming",
+     "route": "creature_attack",
+     "holder": "monsters.shield_guardian.shield_guardian",
+     "note": "the same Bite with auras_in_range unstated: MISSING_STATE asks for it"
+    },
+    {
+     "role": "applicable",
+     "kind": "shared_damage",
+     "expect": "refused_naming",
+     "route": "weapon_attack",
+     "holder": "monsters.shield_guardian.shield_guardian",
+     "stated": "named",
+     "note": "the character's own Greatclub on a possible wearer, the guardian named: the weapon_attack route"
+    },
+    {
+     "role": "applicable",
+     "kind": "shared_damage",
+     "expect": "refused_naming",
+     "route": "creature_save_effect",
+     "holder": "monsters.shield_guardian.shield_guardian",
+     "stated": "named",
+     "note": "a wyrmling's Acid Breath on a possible wearer, the guardian named: the creature_save_effect route"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "shared_damage",
+     "expect": "silent",
+     "route": "creature_attack",
+     "holder": "monsters.shield_guardian.shield_guardian",
+     "stated": "empty",
+     "note": "the GameMaster's empty list: no wearer here, or out of 60 feet; the Bite rolls"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "shared_damage",
+     "expect": "silent",
+     "route": "weapon_attack",
+     "holder": "monsters.shield_guardian.shield_guardian",
+     "on_holder": true,
+     "note": "damage to the guardian itself, nothing stated: Bound never changes it"
+    },
+    {
+     "role": "applicable",
+     "kind": "shared_damage",
+     "expect": "refused_naming",
+     "route": "creature_attack",
+     "holder": "monsters.nightmare.nightmare",
+     "fire": true,
+     "stated": "named",
+     "note": "a nightmare's Hooves (Fire) on a possible rider, the GameMaster naming a stored nightmare that granted the Resistance"
+    },
+    {
+     "role": "applicable",
+     "kind": "shared_damage",
+     "expect": "refused_naming",
+     "route": "creature_attack",
+     "holder": "monsters.nightmare.nightmare",
+     "fire": true,
+     "note": "the same Fire with auras_in_range unstated: asked"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "shared_damage",
+     "expect": "silent",
+     "route": "creature_attack",
+     "holder": "monsters.nightmare.nightmare",
+     "stated": "named",
+     "note": "Piercing beside a named nightmare: Confer Fire Resistance changes Fire only"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "shared_damage",
+     "expect": "silent",
+     "route": "weapon_attack",
+     "holder": "monsters.nightmare.nightmare",
+     "on_holder": true,
+     "note": "damage to the nightmare itself: no rider question"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "shared_damage",
+     "expect": "silent",
+     "route": "creature_save_effect",
+     "holder": "monsters.nightmare.nightmare",
+     "note": "Acid beside a nightmare, unstated: not Fire, nothing asked"
     }
    ],
-   "finding": "Shield Guardian's Bound (no amulet-wearer state) and the Nightmare's Confer Fire Resistance (no rider state at damage time) are neither applied nor refused (case 0). Freeze and Aversion to Fire refuse before any die; Corrosive Form refuses contact attacks (test_prose_holds.py).",
-   "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature damage",
+   "finding": "Bound and Confer Fire Resistance are refused, not executed (prose under C24; no wearer, rider or grant state): prose_holds.check_shared_damage asks the GameMaster's auras_in_range on every weapon, creature-attack and save-effect damage near a living stored holder and refuses before any die when one is named (cases 4-14; m1-playtest-bystanders). The detail names no holder because it reaches the player, so the probe attributes each refusal by removing the holder's SHARED_DAMAGE entry (the same Turn then rolls). Falls do not call the check (falls owner). Execution needs a successor typing both traits plus wearer, rider and grant state. Freeze and Aversion to Fire refuse before any die; Corrosive Form refuses contact attacks (test_prose_holds.py).",
+   "owner": "#231 M1 refusal (bystander owner: prose_holds.check_shared_damage); execution: package successor and #231 combat engine; falls: falls owner",
    "evidence": [
-    "tests/pipeline/rpg/test_prose_holds.py"
+    "tests/pipeline/rpg/test_prose_holds.py",
+    "tests/pipeline/rpg/test_shared_damage.py"
    ]
   },
   "engulf_save": {
@@ -3655,6 +4143,7 @@
      "expect": "refused_naming",
      "attacker_subject": {
       "cls": "classes.fighter",
+      "sub": "classes.fighter.champion",
       "level": 13,
       "species": "human"
      },
@@ -3666,19 +4155,22 @@
     {
      "role": "inapplicable",
      "kind": "weapon_attack",
-     "expect": "silent",
+     "expect": "refused_other",
+     "masked_by": "classes.fighter.champion.improved_critical",
      "attacker_subject": {
       "cls": "classes.fighter",
+      "sub": "classes.fighter.champion",
       "level": 12,
       "species": "human"
      },
      "target": {
       "creature": "animals.wolf",
       "hp": 11
-     }
+     },
+     "note": "Studied Attacks is gained at 13 and is not named; the Champion's Improved Critical refuses"
     }
    ],
-   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+   "guard": "Refused before any die naming the contributor. A Fighter 13 records its subclass (the SRD's is the Champion, #231 AC2), whose Improved Critical also refuses: the attack refusal names every contributor (attacks.py), so Improved Critical cannot hide Studied Attacks. The Fighter 12 control names Improved Critical only (#231 M1 guarded refusal, row open)."
   },
   "improved_critical": {
    "source": "classes.md:4793",
@@ -3731,7 +4223,7 @@
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "refused_other",
+     "expect": "refused_naming",
      "attacker_subject": {
       "cls": "classes.fighter",
       "level": 15,
@@ -3742,10 +4234,19 @@
       "creature": "animals.wolf",
       "hp": 11
      },
-     "masked_by": "classes.fighter.champion.improved_critical"
+     "note": "named beside Improved Critical and Studied Attacks: the attack refusal names every contributor (m1 AC1 reconciliation); it was masked by Improved Critical"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "refused_other",
+     "masked_by": "classes.fighter.champion.improved_critical",
+     "attacker_subject": {"cls": "classes.fighter", "sub": "classes.fighter.champion", "level": 14, "species": "human"},
+     "target": {"creature": "animals.wolf", "hp": 11},
+     "note": "a Champion 14 has no Superior Critical: Improved Critical and Studied Attacks are named, not it"
     }
    ],
-   "guard": "Masked by Improved Critical (Champion 3), which every Champion attack names first."
+   "guard": "Refused before any die, by name: the attack refusal names every contributor, so Improved Critical (Champion 3) no longer masks it. Execution needs the crit range typed (row open)."
   },
   "remarkable_athlete": {
    "source": "classes.md:4797",
@@ -3817,6 +4318,10 @@
    "names": [
     "slow_fall"
    ],
+   "evidence": [
+    "tests/pipeline/orchestrator/test_falls_encounter_turn.py",
+    "tests/pipeline/rpg/test_fall_certification.py"
+   ],
    "cases": [
     {
      "role": "applicable",
@@ -3867,7 +4372,7 @@
      },
      "encounter": true,
      "answer": "slow_fall",
-     "note": "in a tracked encounter the fall cannot read or spend the Reaction; refused before the fall's die (falls.slow_fall_ready), generic through the Turn"
+     "note": "in a tracked encounter with no coordination read handed to it: refused before the fall's die (falls.slow_fall_ready). The Turn always hands its read now (cases 5-8); this stays as the unreadable control"
     },
     {
      "role": "applicable",
@@ -3885,11 +4390,73 @@
       "\"taken\": 7"
      ],
      "note": "declined: the full 7"
+    },
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "executed",
+     "subject": {"cls": "classes.monk", "level": 4, "species": "human"},
+     "encounter": true,
+     "encounter_read": {"in_order": true},
+     "answer": "slow_fall",
+     "shows": [
+      "\"result\": \"used\"",
+      "\"reaction\": \"spent\"",
+      "\"rule:glossary.reaction\"",
+      "\"taken\": 0"
+     ],
+     "note": "in a tracked encounter, read from the coordination the Turn commits against (falls.reaction_spent_in): asked, used, the Reaction recorded spent and the 7 reduced to 0 (m1-playtest-falls)"
+    },
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "executed",
+     "subject": {"cls": "classes.monk", "level": 4, "species": "human"},
+     "encounter": true,
+     "encounter_read": {"in_order": true},
+     "answer": "full_damage",
+     "shows": [
+      "\"result\": \"declined\"",
+      "\"taken\": 7"
+     ],
+     "note": "declined in a tracked encounter: the full 7, nothing spent"
+    },
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "executed",
+     "subject": {"cls": "classes.monk", "level": 4, "species": "human"},
+     "encounter": true,
+     "encounter_read": {"in_order": true, "spent": true},
+     "shows": [
+      "\"result\": \"not_offered\"",
+      "\"reason\": \"reaction_spent\"",
+      "\"taken\": 7"
+     ],
+     "note": "the Reaction already spent this round: not offered, the full 7 (no question asked)"
+    },
+    {
+     "role": "applicable",
+     "kind": "fall",
+     "expect": "refused_naming",
+     "subject": {"cls": "classes.monk", "level": 4, "species": "human"},
+     "encounter": true,
+     "encounter_read": {"in_order": false},
+     "answer": "slow_fall",
+     "note": "the mover outside the encounter's Initiative order: whether its Reaction is free cannot be judged, refused before the fall's die by name"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "fall",
+     "expect": "silent",
+     "subject": {"cls": "classes.monk", "level": 3, "species": "human"},
+     "encounter": true,
+     "encounter_read": {"in_order": true},
+     "note": "a Monk 3 has no Slow Fall: the fall lands in full"
     }
    ],
-   "guard": "Executed outside an encounter (C24 fall_damage_reduction + Reaction): asked, and if used reduces the fall's damage by 5 x Monk level before Resistance. Refuses in a tracked encounter or with no reader or decision source, before the fall's die (#231 M1: the move's dice are guarded, orchestrator._fall_guarded); the Turn's summary names nothing (the pit is hidden) and the precise refusal is logged.",
-   "finding": "Open legal case: Slow Fall in a tracked encounter refuses (the fall path cannot read the mover's Reaction or record it spent; fall.md). Not safely supported in M1: the move commits coordination in the same Turn, and the paused fall would need that read carried and the Reaction spent at resume.",
-   "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: service._with_fall Reaction read and spend"
+   "guard": "Executed outside an encounter and in a tracked encounter (C24 fall_damage_reduction + Reaction; the encounter Reaction read from the coordination the Turn commits against and spent with the delivering Turn, falls.reaction_spent_in): asked, and if used reduces the fall's damage by 5 x Monk level before Resistance; a spent Reaction offers nothing. Refuses before the fall's die with no reader or decision source, or with the mover outside the Initiative order (orchestrator._fall_guarded); the Turn's summary names nothing (the pit is hidden) and the precise refusal is logged. Known limit (fails closed, not silent): on a plain move whose later records also take the mover's Reaction, the refusal comes after the move's die with nothing written (m1-playtest-falls Limits).",
+   "owner": "#231 M1, family: Damage, falls and zero-HP triggers; seam: falls.reaction_spent_in (falls owner)"
   },
   "ring_of_feather_falling": {
    "source": "magic-items.md:3568",
@@ -3985,6 +4552,9 @@
    "path": "attack (target)",
    "names": [
     "defensive_tactics"
+   ],
+   "evidence": [
+    "tests/pipeline/orchestrator/test_m1_priority_defenses.py"
    ],
    "cases": [
     {
@@ -4309,6 +4879,9 @@
    "names": [
     "character_origins.goliath"
    ],
+   "evidence": [
+    "tests/pipeline/orchestrator/test_m1_priority_defenses.py"
+   ],
    "cases": [
     {
      "role": "applicable",
@@ -4623,6 +5196,9 @@
    "path": "creature damage",
    "names": [
     "giant_ancestry"
+   ],
+   "evidence": [
+    "tests/pipeline/orchestrator/test_m1_priority_defenses.py"
    ],
    "cases": [
     {
@@ -5008,7 +5584,7 @@
   "monsters-A-Z.md:16635": "magic_resistance",
   "monsters-A-Z.md:16900": "legendary_resistance",
   "monsters-A-Z.md:16902": "magic_resistance",
-  "monsters-A-Z.md:17246": "-end_turn",
+  "monsters-A-Z.md:17246": "loathsome_limbs",
   "monsters-A-Z.md:17248": "regeneration",
   "monsters-A-Z.md:17329": "regeneration",
   "monsters-A-Z.md:17331": "-after_death_narrative",
