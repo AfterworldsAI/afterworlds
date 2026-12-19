@@ -1415,6 +1415,15 @@ def _melee(sel: WeaponAttackSelection) -> bool:
     return sel.range == "within_reach" and not sel.thrown
 
 
+def _damaging(proposal: RollProposal) -> bool:
+    """An operation whose damage another creature's trait can change."""
+    return bool(
+        proposal.weapon_attack
+        or proposal.creature_attack
+        or proposal.creature_save_effect
+    )
+
+
 @dataclass
 class PreparedTurn:
     """A turn's proposals with everything read and checked before any die
@@ -1498,8 +1507,15 @@ class RpgAdjudicationPassService:
             ]
             | None
         ) = None,
+        template_loader: (
+            Callable[[UUID, frozenset[str]], list[TurnSubject]] | None
+        ) = None,
     ) -> None:
         self._adapter = adapter
+        #: Reads every creature of a story recording one of the templates
+        #: (#231 M1: Bound and Confer Fire Resistance holders, wherever they
+        #: stand, :meth:`_load_shared_holders`).
+        self._template_loader = template_loader
         #: Settles the GameMaster's encounter reward (story, sheet, claim) in
         #: the ended encounter it proves in, or refuses (CRD Issue 15d, #231
         #: policy B). Without one a creature reward is refused.
@@ -2610,6 +2626,7 @@ class RpgAdjudicationPassService:
             discovery = (story_id, self._discovery_reader(story_id))
         self._load_bounded(story_id, sheet, proposals, subjects)
         self._load_blessing_holders(story_id, sheet, proposals, subjects)
+        self._load_shared_holders(story_id, proposals, subjects)
         standing = coordination.document.encounter if coordination else None
         # CRD Issue 15d: no roll reads the encounter's sunlight finding
         # unasked. Each operation carries the GameMaster's determination for
@@ -2792,6 +2809,9 @@ class RpgAdjudicationPassService:
                 # "Out of range" of each aura holder is consumed too.
                 spatial |= aura_holders
             spatial |= covering.get(offset, set())
+            if _damaging(proposal):
+                # Bound's 60 feet, stated in its auras_in_range (#231 M1).
+                spatial |= prose_holds.shared_in_range(subjects.values())
             effect = proposal.creature_save_effect
             if effect is not None and effect.follows_move:
                 # A committed move's own effect (issue #211): code found its
@@ -3720,9 +3740,20 @@ class RpgAdjudicationPassService:
                 else bystanders.ZERO_HP_AURAS
             )
             savers = self._aura_savers(p, sheet, subjects, dropped)
-            forcing.append((p, savers, relevant))
+            # A hit applying Charmed or Frightened with no save: only the
+            # auras giving Immunity to it bear on its target (#231 M1).
+            covered, immune = bystanders.condition_targets(p, subjects)
+            forcing.append(
+                (
+                    p,
+                    (
+                        (savers, relevant, "this save"),
+                        (covered, immune, "this condition"),
+                    ),
+                )
+            )
             dropped |= self._adapter.lifecycle_changes(p)
-        if not any(savers for _, savers, _ in forcing):
+        if not any(s for _, asks in forcing for s, _, _ in asks):
             return set()
         holders = self._aura_holders(story_id)
         for holder in holders:
@@ -3735,24 +3766,26 @@ class RpgAdjudicationPassService:
             for p in proposals
             for _, subject_id in self._adapter.lifecycle_changes(p)
         )
-        for proposal, savers, relevant in forcing[delivered:]:
+        for proposal, asks in forcing[delivered:]:
             selection = (
                 proposal.weapon_attack
                 or proposal.creature_attack
                 or proposal.creature_save_effect
             )
-            bystanders.check_auras(
-                holders,
-                savers,
-                (
-                    selection.auras_in_range
-                    if selection is not None
-                    else proposal.auras_in_range
-                ),
-                relevant,
-                unsettled,
-                also,
-            )
+            for savers, relevant, what in asks:
+                bystanders.check_auras(
+                    holders,
+                    savers,
+                    (
+                        selection.auras_in_range
+                        if selection is not None
+                        else proposal.auras_in_range
+                    ),
+                    relevant,
+                    unsettled,
+                    also,
+                    what,
+                )
         return {("character", str(h.subject_id)) for h in holders}
 
     def _roster_holds(
@@ -3869,8 +3902,14 @@ class RpgAdjudicationPassService:
             if character.sheet_id == sheet.sheet_id:
                 continue
             if character.index is None:
+                # A Warlock with no subclass could hold it too (fiend.may_hold),
+                # which an unresolved authority cannot settle (#231 M1).
                 if any(
                     cl.subclass_record_key == "classes.warlock.fiend_patron"
+                    or (
+                        cl.class_record_key == "classes.warlock"
+                        and cl.subclass_record_key is None
+                    )
                     for cl in character.stored.state.classes or ()
                 ):
                     raise AdjudicationRefusal(
@@ -3880,8 +3919,53 @@ class RpgAdjudicationPassService:
                         "turns on this damage is unknown",
                     )
                 continue
-            if fiend.holds(character):
+            if fiend.holds(character) or fiend.may_hold(character):
                 subjects.setdefault(("character", str(character.subject_id)), character)
+
+    def _load_shared_holders(
+        self,
+        story_id: UUID,
+        proposals: list[RollProposal],
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> None:
+        """Add every creature of the story holding Bound or Confer Fire
+        Resistance when the Turn can deal damage (#231 M1,
+        :func:`.prose_holds.check_shared_damage`), read like any other
+        subject, so its revision is rechecked at commit. Unread, the damage
+        it could change fails closed, naming no creature."""
+        if self._template_loader is None or not any(map(_damaging, proposals)):
+            # shortcut: without the story reader only the Turn's subjects
+            # and the encounter's roster are seen; production wires it.
+            return
+        for creature in self._shared_holders(story_id):
+            subjects.setdefault(("creature", str(creature.subject_id)), creature)
+
+    def _shared_holders(self, story_id: UUID) -> list[TurnSubject]:
+        """Every creature of the story recording a :data:`.prose_holds.
+        SHARED_DAMAGE` template; an unreadable one fails closed, unnamed."""
+        assert self._template_loader is not None  # noqa: S101 - callers check
+        try:
+            return self._template_loader(story_id, frozenset(prose_holds.SHARED_DAMAGE))
+        except Exception as exc:  # noqa: BLE001 - fail closed, unnamed
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                "a creature of the story could not be read, so whether its trait "
+                "changes this damage is unknown",
+            ) from exc
+
+    def fall_shared(
+        self,
+        story_id: UUID,
+        route: Sequence[tuple[int, int]] | None,
+        tokens: Iterable[Token],
+    ) -> None:
+        """Refuse, before a damaging fall's die, a fall another creature's
+        Bound could change, from the map (:func:`.prose_holds.fall_shared`)."""
+        if self._template_loader is None:
+            # shortcut: unwired (test rigs) no holder is read; production
+            # wires the story reader (pipeline_wiring).
+            return
+        prose_holds.fall_shared(self._shared_holders(story_id), route, tokens)
 
     def _aura_holders(self, story_id: UUID) -> list[TurnCharacter]:
         """The story's aura holders, or a refusal when they can't be read."""

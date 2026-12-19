@@ -1,0 +1,271 @@
+{
+ "tool_input": {
+  "schema_version": 1,
+  "gm_text": "Here is your Dwarf as written.",
+  "result": {
+   "kind": "character_proposal",
+   "path": "completed_sheet",
+   "character": {
+    "state_schema_version": 1,
+    "hit_points": {
+     "current": 11,
+     "maximum": 11,
+     "temporary": 0,
+     "maximum_reduction": null,
+     "temporary_source": null
+    },
+    "conditions": [],
+    "active_effects": [],
+    "usage_counters": [
+     {
+      "counter_id": "classes.fighter:second_wind",
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": null,
+       "choice_id": null
+      },
+      "item_id": null,
+      "entitlement_key": "second_wind",
+      "maximum": 2,
+      "expended": 0
+     }
+    ],
+    "ability_adjustments": [],
+    "choices": [],
+    "death_state": {
+     "successes": 0,
+     "failures": 0,
+     "stable": false,
+     "dead": false,
+     "stable_recovery": null
+    },
+    "hazards": [],
+    "alignment": "neutral_good",
+    "species": {
+     "record_key": "character_origins.dwarf",
+     "choice_ids": []
+    },
+    "background": {
+     "record_key": "character_origins.sage",
+     "choice_ids": []
+    },
+    "classes": [
+     {
+      "class_record_key": "classes.fighter",
+      "level": 1,
+      "subclass_record_key": null,
+      "hit_die": "d10"
+     }
+    ],
+    "level_history": [
+     "classes.fighter"
+    ],
+    "experience_points": 0,
+    "ability_scores": {
+     "strength": 8,
+     "dexterity": 14,
+     "constitution": 13,
+     "intelligence": 15,
+     "wisdom": 12,
+     "charisma": 10
+    },
+    "skill_proficiencies": [
+     {
+      "skill": "arcana",
+      "expertise": false,
+      "source": {
+       "record_key": "character_origins.sage",
+       "component_key": "skill_proficiencies",
+       "choice_id": null
+      }
+     },
+     {
+      "skill": "history",
+      "expertise": false,
+      "source": {
+       "record_key": "character_origins.sage",
+       "component_key": "skill_proficiencies",
+       "choice_id": null
+      }
+     },
+     {
+      "skill": "acrobatics",
+      "expertise": false,
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     },
+     {
+      "skill": "animal_handling",
+      "expertise": false,
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     }
+    ],
+    "skill_specializations": null,
+    "primal_strength_skills": null,
+    "persistent_rage_hidden_initiative": null,
+    "heroic_inspiration_hidden_reroll": null,
+    "relentless_endurance_hidden_drop": null,
+    "heroic_warrior_hidden_turn": null,
+    "saving_throw_proficiencies": [
+     {
+      "ability": "strength",
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     },
+     {
+      "ability": "constitution",
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     }
+    ],
+    "weapon_proficiencies": [
+     {
+      "category": "simple",
+      "weapon_record_key": null,
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     },
+     {
+      "category": "martial",
+      "weapon_record_key": null,
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     }
+    ],
+    "armor_training": [
+     {
+      "category": "light",
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     },
+     {
+      "category": "medium",
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     },
+     {
+      "category": "heavy",
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     },
+     {
+      "category": "shield",
+      "source": {
+       "record_key": "classes.fighter",
+       "component_key": "core_traits",
+       "choice_id": null
+      }
+     }
+    ],
+    "tool_proficiencies": [
+     {
+      "record_key": "equipment.tools.calligraphers_supplies",
+      "component_key": "calligraphers_supplies",
+      "expertise": false,
+      "source": {
+       "record_key": "character_origins.sage",
+       "component_key": "tool_proficiency",
+       "choice_id": null
+      },
+      "variant": null
+     }
+    ],
+    "languages": [
+     {
+      "language": "common",
+      "source": {
+       "record_key": "character_creation.character_creation",
+       "component_key": null,
+       "choice_id": null
+      }
+     }
+    ],
+    "feats": [
+     {
+      "feat_record_key": "feats.magic_initiate",
+      "source": {
+       "record_key": "character_origins.sage",
+       "component_key": "feat",
+       "choice_id": null
+      },
+      "choice_ids": []
+     }
+    ],
+    "size": "medium",
+    "creature_type": "humanoid",
+    "speeds": [
+     {
+      "mode": "walk",
+      "feet": 30,
+      "source": {
+       "record_key": "character_origins.dwarf",
+       "component_key": "speed",
+       "choice_id": null
+      },
+      "hover": null
+     }
+    ],
+    "senses": [],
+    "damage_responses": [],
+    "condition_immunities": [],
+    "hit_point_dice": [
+     {
+      "die": "d10",
+      "total": 1,
+      "expended": 0
+     }
+    ],
+    "hit_point_gains": [
+     {
+      "method": "level_1",
+      "roll": null
+     }
+    ],
+    "heroic_inspiration": false,
+    "spell_slot_pools": null,
+    "spell_access": null,
+    "currency": {
+     "gp": 15
+    },
+    "rest_anchors": {
+     "last_short_rest_marker": null,
+     "last_long_rest_marker": null,
+     "begun": 0,
+     "episode": null
+    },
+    "base_armor_class": {
+     "source": null
+    }
+   },
+   "unresolved": []
+  }
+ }
+}

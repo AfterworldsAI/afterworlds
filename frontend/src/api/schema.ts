@@ -3716,6 +3716,8 @@ export interface components {
             grants?: string[];
             /** Warnings */
             warnings?: string[];
+            /** Unrecorded */
+            unrecorded?: string[];
             /**
              * Schema Version
              * @default 1

@@ -1325,10 +1325,12 @@ export default function RpgSheetPanel({
               >
                 <legend>
                   {choice.source}: choose {choice.remaining} {choice.kind}
-                  {/* Origin, Order role and class cantrip choices (#231 AC2)
-                      are not proficiencies. */}
+                  {/* Origin, Order role, class cantrip, subclass and subclass
+                      preference choices (#231 AC2) are not proficiencies. */}
                   {choice.options.every((o) =>
-                    /^(origin_choice|order_role|class_cantrip):/.test(o.key),
+                    /^(origin_choice|order_role|class_cantrip|subclass_pick|subclass_preference):/.test(
+                      o.key,
+                    ),
                   )
                     ? ""
                     : " proficiency"}
@@ -1513,6 +1515,19 @@ export default function RpgSheetPanel({
               <p>
                 Both are kept and the proficiency counts once. Confirm to keep
                 this pick, or go back and pick another.
+              </p>
+            </div>
+          )}
+          {(review.proposal.unrecorded ?? []).length > 0 && (
+            <div className="rpg-sheet-warning" role="alert">
+              <p>The sheet cannot record these yet:</p>
+              <ul>
+                {(review.proposal.unrecorded ?? []).map((u) => (
+                  <li key={u}>{u}</li>
+                ))}
+              </ul>
+              <p>
+                They are not applied in play until the sheet can record them.
               </p>
             </div>
           )}

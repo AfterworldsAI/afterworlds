@@ -197,6 +197,11 @@ from afterworlds.services.dnd5e_state.coordination import (
     StoredCoordination,
 )
 from afterworlds.services.dnd5e_state.coordination import read as read_coordination
+from afterworlds.services.dnd5e_state.holdings import (
+    Holder,
+    HolderKind,
+    items_held_by,
+)
 from afterworlds.services.dnd5e_state.store import get_character
 from afterworlds.services.dnd5e_state.turn import (
     RpgTurnHold,
@@ -300,7 +305,10 @@ def _make_spatial_turn_service(
     """Issue #211: the mapper's per-Turn service. The Sojourner's token is
     the party token whose ref names the story's character
     (``character:<sheet id>``); it is priced from the recorded character
-    state and the movement rules of the character's exact bound authority.
+    state, its stored holdings (worn armor and a Shield change its Speed:
+    #231 M1) and the movement rules of the character's exact bound authority.
+    A holdings change after this read fails the Turn's commit recheck
+    (``RpgTurnHold.recheck``).
     The read never commits, so the scene view stays read-only. A move in an
     encounter is priced against the movement left in the mover's turn
     (ADR-015b 15b-48)."""
@@ -315,8 +323,11 @@ def _make_spatial_turn_service(
             if stored is None:
                 return None
             index = authority_index(session, stored.binding, now=_utc_now())
+            items = items_held_by(
+                session, Holder(HolderKind.CHARACTER, stored.sheet_id)
+            )
             return price_character(
-                TurnCharacter(stored=stored, readiness=(), index=index)
+                TurnCharacter(stored=stored, readiness=(), items=items, index=index)
             )
         finally:
             session.rollback()
@@ -610,6 +621,40 @@ def _make_rpg_aura_loader(
     return _load
 
 
+def _make_rpg_template_loader(
+    session_factory: sessionmaker[Session],
+) -> Callable[[UUID, frozenset[str]], list[TurnSubject]]:
+    """Reads every creature of a story recording one of *templates*, so a
+    trait changing another creature's damage is found wherever its holder
+    stands (#231 M1: Bound, Confer Fire Resistance)."""
+
+    def _load(story_id: UUID, templates: frozenset[str]) -> list[TurnSubject]:
+        session = session_factory()
+        try:
+            rows = session.execute(
+                sa.select(
+                    Dnd5eCreatureORM.creature_id, Dnd5eCreatureORM.document
+                ).where(Dnd5eCreatureORM.story_id == str(story_id))
+            ).all()
+            now = _utc_now()
+            found: list[TurnSubject] = []
+            for creature_id, document in rows:
+                if not isinstance(document, dict):
+                    document = json.loads(document)
+                if document.get("template_record_key") in templates:
+                    found.append(
+                        load_turn_creature(
+                            session, story_id, UUID(creature_id), now=now
+                        )
+                    )
+            session.commit()
+            return found
+        finally:
+            session.close()
+
+    return _load
+
+
 def _make_rpg_scene_loader(
     session_factory: sessionmaker[Session],
 ) -> Callable[[UUID, TurnCharacter], str]:
@@ -851,6 +896,7 @@ def build_pipeline(
         aura_loader=_make_rpg_aura_loader(session_factory),
         discovery_reader=_make_rpg_discovery_reader(session_factory),
         reward_reader=_make_rpg_reward_reader(session_factory),
+        template_loader=_make_rpg_template_loader(session_factory),
     )
     rpg_dice = SystemRandomDiceService()
     rpg_sheet_resolver = _make_rpg_session_sheet_resolver(session_factory)

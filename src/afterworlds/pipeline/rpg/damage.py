@@ -71,7 +71,14 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import ConditionVisibility
 from afterworlds.models.rpg import SheetEffect
-from afterworlds.pipeline.rpg import familiars, lifecycle, orc, prose_holds, rest_marks
+from afterworlds.pipeline.rpg import (
+    familiars,
+    grants,
+    lifecycle,
+    orc,
+    prose_holds,
+    rest_marks,
+)
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Operation,
@@ -379,6 +386,18 @@ def preflight(
         )
         if within_5_feet is False or retaliation:
             reacting = [r for r in reacting if r != RETALIATION]
+        if (
+            creature
+            and not reaction_spent
+            and cannot_act(target, ActionCost.REACTION) is None
+        ):
+            # A subclass the sheet leaves unchosen could hold one (#231 AC2).
+            grants.refuse_unchosen_subclass(
+                index,
+                target.stored.state,
+                lambda k: k in CREATURE_DAMAGE_REACTIONS
+                and not (k == RETALIATION and (within_5_feet is False or retaliation)),
+            )
         if creature and storms_thunder(target.stored.state):
             reacting.append("character_origins.goliath/giant_ancestry")
         if attack == "ranged":
@@ -416,6 +435,10 @@ def preflight(
     if DamageResponseKind.IMMUNITY not in responses:
         vulnerable = DamageResponseKind.VULNERABILITY in responses
         prose_holds.refuse_drop(target, most, 2 if vulnerable else 1)
+        if damage_type is DamageType.SLASHING:  # each type is checked in turn
+            prose_holds.refuse_limbs(
+                target, None if most is None else most * (2 if vulnerable else 1)
+            )
     for eff in effective(target, index):
         for fact in facts_of(index, f"glossary.{eff.condition.value}"):
             if isinstance(fact, DamageResponseFact):
@@ -723,6 +746,7 @@ def take_damage(
     deferred = regenerates is not None and _death_deferred(regenerates[1])
     found: list[DamageResponseKind] = []
     taken = 0
+    slashing = 0
     suppressing = False
     for part, part_type in ((amount, damage_type), *more):
         # As the Turn left it: an earlier hit may have put it below its maximum.
@@ -731,12 +755,15 @@ def take_damage(
         found += part_responses
         part_taken = _modified(index, max(0, part), part_responses)
         taken += part_taken
+        slashing += part_taken if part_type is DamageType.SLASHING else 0
         suppressing |= (
             regenerates is not None
             and part_taken > 0
             and part_type in regenerates[1].suppressed_by
         )
     responses = tuple(found)
+    # The hit as rolled, on the troll as the Turn left it.
+    prose_holds.refuse_limbs(target, slashing)
     amount += sum(part for part, _ in more)
     kind: str = "character" if not isinstance(target, TurnCreature) else "creature"
     subject = {"subject_kind": kind, "subject_id": target.subject_id}

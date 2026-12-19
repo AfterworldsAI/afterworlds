@@ -29,6 +29,12 @@ class's list, and offers the lawful picks; the repair makes only the picks
 the player names; and every revision, repair and level gain is refused only
 for an Order fault the stored sheet did not already carry.
 
+A class past its subclass level that records none is named on the review,
+which offers every subclass the binding states for it, with any standing
+preference the pick newly brings (Heroic Warrior's); the repair records only
+the player's pick, then puts right what it determines (a Hit Point increase,
+a Speed) and names what its features leave unrecorded (#231 AC2).
+
 A repair whose corrected maximum a recorded reduction would leave at 0 or
 less is not the player's to finish (Owner ruling of 2026-12-07): confirming it
 records a held correction, and the GameMaster verifies the reduction in the
@@ -232,6 +238,10 @@ class RepairProposal:
     #: A pick another source already gives (Owner option A): legal, both
     #: kept, counted once. Shown before the player confirms.
     warnings: tuple[str, ...] = ()
+    #: What a picked subclass's gained features have the character choose
+    #: or learn that the sheet does not record yet: named, never recorded
+    #: (:data:`advancement.UNRECORDED_ACQUISITIONS`).
+    unrecorded: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -464,6 +474,10 @@ class SheetReview:
     #: Recorded subclasses not gained yet or not the class's: the player
     #: removes each (repair ``remove`` by ``SubclassFinding.key``) or keeps it.
     subclass_findings: tuple[advancement.SubclassFinding, ...] = ()
+    #: Classes past their subclass level recording none: the player picks
+    #: one subclass each, and any standing preference it brings, in one
+    #: repair (``choose`` by ``SubclassOption.key`` / ``preference_key``).
+    subclass_choices: tuple[advancement.SubclassChoice, ...] = ()
     #: Primal Knowledge's choice is open and every skill it offers is held:
     #: the earlier choices' picks that may move to it (Owner ruling).
     exchanges: tuple[proficiency_legality.Exchange, ...] = ()
@@ -727,10 +741,13 @@ def _full_repair(
     exchange: tuple[str, ...] | None = None,
     specialization: SkillSpecialization | None = None,
 ) -> tuple[Dnd5eCharacterState, bool, tuple[str, ...], tuple[str, ...]]:
-    """:func:`_repaired`, then the proficiencies and training the sheet's
-    sources determine, then the player's named picks, removals and Primal
-    Knowledge exchange (:func:`proficiency_legality.edited`): the state,
-    whether it is held, what changed, and the overlap warnings of the picks.
+    """A missing subclass the player picks, with the preferences it brings
+    (first: what it gives, a Hit Point increase or a Speed, is then put
+    right with the rest), :func:`_repaired`, then the proficiencies and
+    training the sheet's sources determine, then the player's named picks,
+    removals and Primal Knowledge exchange (:func:`proficiency_legality.edited`):
+    the state, whether it is held, what changed, and the overlap warnings of
+    the picks.
 
     With no evidence offered and a maximum the sheet cannot establish yet
     (no Hit Point evidence recorded), the Hit Points are left as stored and
@@ -738,14 +755,17 @@ def _full_repair(
     Point refusal stands. A held correction writes no field, so it takes no
     grant change either; picks or removals sent with one are refused."""
     unestablished: InvalidStateError | None = None
+    picks = tuple(k for k in choose if k.startswith(advancement.SUBCLASS_PREFIXES))
+    choose = tuple(k for k in choose if k not in picks)
+    subclassed, chose, _ = advancement.subclass_chosen(index, stored, picks)
     try:
-        state, held = _repaired(index, stored, evidence)
+        state, held = _repaired(index, subclassed, evidence)
     except InvalidStateError as exc:
         if evidence is not None:
             raise
-        state, held, unestablished = stored, False, exc
+        state, held, unestablished = subclassed, False, exc
     if held:
-        if choose or remove or exchange or specialization:
+        if picks or choose or remove or exchange or specialization:
             raise InvalidStateError(
                 (
                     StateFailure(
@@ -764,7 +784,7 @@ def _full_repair(
     remove = tuple(k for k in remove if k not in subclasses)
     traits = tuple(k for k in remove if k.startswith(_TRAIT_KEYS))
     state, removed = trait_legality.edited(index, state, traits)
-    removed = dropped + removed
+    removed = chose + dropped + removed
     # An origin pick first, so the grants it determines are added with it.
     origins = tuple(k for k in choose if k.startswith(trait_legality.CHOICE_PREFIX))
     choose = tuple(k for k in choose if k not in origins)
@@ -795,6 +815,7 @@ def _proposal(
     held: bool,
     grants: tuple[str, ...] = (),
     warnings: tuple[str, ...] = (),
+    unrecorded: tuple[str, ...] = (),
 ) -> RepairProposal:
     assert before.hit_points is not None and after.hit_points is not None
     return RepairProposal(
@@ -806,6 +827,7 @@ def _proposal(
         held=held,
         grants=grants,
         warnings=warnings,
+        unrecorded=unrecorded,
     )
 
 
@@ -1091,7 +1113,8 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     trait_problems += order_roles.failures(index, state)
     # An established sheet's class entries are never judged again on today's
     # scores (``advancement.entry_failures`` is for setup and new entries).
-    subclass_problems = advancement.subclass_failures(index, state)
+    # A missing subclass is named: the review offers the pick.
+    subclass_problems = advancement.subclass_failures(index, state, missing=True)
     waiting = _held_event(session, story_id, stored) is not None
     proposal = None
     if (
@@ -1159,6 +1182,7 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         subclass_findings=(
             () if closed else advancement.subclass_findings(index, state)
         ),
+        subclass_choices=(() if closed else advancement.subclass_choices(index, state)),
         # Nothing is offered while the GameMaster's ruling waits, or when the
         # repair on offer is one (it writes no field, so takes no pick).
         choices=() if closed else proficiency_legality.open_choices(index, base),
@@ -1723,6 +1747,12 @@ def repair(
     state, held, changes, warnings = _full_repair(
         index, stored.state, evidence, choose, remove, exchange, specialization
     )
+    # Judged by ``_full_repair`` already; read again only to name them.
+    unrecorded = advancement.subclass_chosen(
+        index,
+        stored.state,
+        tuple(k for k in choose if k.startswith(advancement.SUBCLASS_PREFIXES)),
+    )[2]
     assert state.hit_points is not None and stored.state.hit_points is not None
     # A repair corrects the maximum, records its evidence or puts right the
     # proficiencies and training; it is not a way to move current Hit Points
@@ -1762,7 +1792,7 @@ def repair(
             expected_revision=expected_revision,
             now=now,
         )
-    return _proposal(stored.state, state, held, changes, warnings)
+    return _proposal(stored.state, state, held, changes, warnings, unrecorded)
 
 
 def set_primal_strength(

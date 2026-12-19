@@ -206,6 +206,53 @@ def _view(
                 ],
             )
             for c in review.order_choices
+        ]
+        + [
+            RpgGrantChoiceDTO(
+                source=c.label,
+                kind="subclass",
+                remaining=1,
+                options=[
+                    RpgGrantOptionDTO(key=o.key, label=o.label) for o in c.options
+                ],
+            )
+            for c in review.subclass_choices
+        ]
+        + [
+            # A choice the subclass opens is made with it, in the same request.
+            RpgGrantChoiceDTO(
+                source=f"{o.class_label} subclass {o.label}: {pl.where(p.source)}",
+                kind=f"{p.kind} (with this subclass)",
+                remaining=p.remaining,
+                options=[
+                    RpgGrantOptionDTO(
+                        key=pl.grant_key(g.grant),
+                        label=pl.describe(g.grant),
+                        overlap=g.overlap,
+                    )
+                    for g in p.options
+                ],
+            )
+            for c in review.subclass_choices
+            for o in c.options
+            for p in o.choices
+        ]
+        + [
+            # A preference is set with its subclass, in the same request.
+            RpgGrantChoiceDTO(
+                source=f"{o.class_label} subclass {o.label}",
+                kind="standing preference (optional, with this subclass)",
+                remaining=1,
+                options=[
+                    RpgGrantOptionDTO(
+                        key=o.preference_key(field),
+                        label=advancement.preference_label(field),
+                    )
+                ],
+            )
+            for c in review.subclass_choices
+            for o in c.options
+            for field in o.preferences
         ],
         grant_findings=[
             RpgGrantFindingDTO(

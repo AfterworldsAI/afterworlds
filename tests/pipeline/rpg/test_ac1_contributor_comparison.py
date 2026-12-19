@@ -74,7 +74,9 @@ from afterworlds.pipeline.rpg import (
     falls,
     lifecycle,
     mastery,
+    prose_holds,
     rerolls,
+    retaliation,
     saves,
 )
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
@@ -88,6 +90,7 @@ from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import RollRequest
 from afterworlds.pipeline.rpg.movement import FallRoll
 from afterworlds.pipeline.rpg.steps import SequenceDice
+from afterworlds.services.dnd5e_state import coordination as coordination_state
 from afterworlds.services.dnd5e_state.store import StoredCreature
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
@@ -104,6 +107,7 @@ from tests.pipeline.rpg.test_rage import (
     _with_state,
     selected_index,
 )
+from tests.pipeline.rpg.test_relentless_persistent_rage import berserker
 from tests.pipeline.rpg.test_rerolls import Scripted
 from tests.pipeline.rpg.test_save_contributor_discovery import _turn
 from tests.pipeline.rpg.test_weapon_attacks import (
@@ -259,7 +263,9 @@ def test_a_grouped_row_has_every_member_typed(row_id: str) -> None:
 
 def _character(spec: dict[str, Any]) -> TurnCharacter:
     if "raging_barbarian" in spec:
-        return _barbarian(level=spec["raging_barbarian"], raging=True)
+        # A legal sheet records its subclass from level 3 (the SRD's Berserker).
+        raging = _barbarian(level=spec["raging_barbarian"], raging=True)
+        return _with_state(raging, classes=berserker(raging))
     index = selected_index()
     state = legal_character(index, spec["cls"], spec["level"], subclass=spec.get("sub"))
     update: dict[str, Any] = {}
@@ -303,6 +309,15 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
             selected=(RecordChoice(record_key=record),),
         )
         update["choices"] = (*update.get("choices", state.choices or ()), picked)
+    if "focus_expended" in spec:  # Focus Points spent from the class counter
+        update["usage_counters"] = tuple(
+            (
+                c.model_copy(update={"expended": spec["focus_expended"]})
+                if c.entitlement_key == "focus_points"
+                else c
+            )
+            for c in state.usage_counters or ()
+        )
     if "heroic_inspiration" in spec:
         update["heroic_inspiration"] = spec["heroic_inspiration"]
     if "hidden_reroll" in spec:
@@ -473,7 +488,14 @@ def _damage(case: dict[str, Any]) -> dict[str, Any]:
 def _creature_attack(case: dict[str, Any]) -> dict[str, Any]:
     target = _character(case["subject"])
     attacker = _creature({"creature": case["attacker"], "hp": 50})
-    proposal = _bite(attacker, target, target_light=case.get("target_light", "bright"))
+    # *selection*: further selection facts (a ranged entry's band, the enemies
+    # within 5 feet of the attacker it needs).
+    proposal = _bite(
+        attacker,
+        target,
+        target_light=case.get("target_light", "bright"),
+        **case.get("selection", {}),
+    )
     assert proposal.creature_attack is not None
     proposal = proposal.model_copy(
         update={
@@ -614,17 +636,49 @@ def _aura_route(case: dict[str, Any]) -> dict[str, Any]:
     *holder* among the story's characters and named in range (or not). The
     save is *saver*'s: a dying character's ``begin_turn`` death save, a
     creature's own ``begin_turn``, or the zero-HP save a wolf's bite brings
-    (Relentless Rage, Undead Fortitude). Rolled means no aura question."""
+    (Relentless Rage, Undead Fortitude), or a condition another creature's
+    hit applies (*struck_by*: its attacker, entry and further selection
+    facts; a Sprite's Enchanting Bow charms with no save). Rolled means no
+    aura question."""
     holder = _character(case["holder"])
     in_range = (_ref(holder),) if case["in_range"] else ()
     saver = case["saver"]
     wizard = _character({"cls": "classes.wizard", "level": 3, "species": "human"})
-    if saver.get("bitten"):
-        wolf = _creature({"creature": "animals.wolf", "hp": 11})
-        target = _subject({k: v for k, v in saver.items() if k != "bitten"})
+    if saver.get("bitten") or "struck_by" in saver:
+        strike = saver.get("struck_by", {})
+        wolf = _creature({"creature": strike.get("attacker", "animals.wolf"), "hp": 11})
+        target = _subject(
+            {k: v for k, v in saver.items() if k not in ("bitten", "struck_by")}
+        )
         sheet = target if isinstance(target, TurnCharacter) else wizard
-        call = (sheet, _bite(wolf, target, auras_in_range=in_range), [holder])
+        proposal = _bite(
+            wolf, target, auras_in_range=in_range, **strike.get("selection", {})
+        )
+        if "entry" in strike:
+            assert proposal.creature_attack is not None
+            proposal = proposal.model_copy(
+                update={
+                    "creature_attack": proposal.creature_attack.model_copy(
+                        update={"entry": strike["entry"]}
+                    )
+                }
+            )
+        call = (sheet, proposal, [holder])
         kw: dict[str, Any] = {"subjects": (wolf, target)}
+        if isinstance(target, TurnCharacter) and retaliation.holds(target):
+            # On the wolf's encounter turn with the Reaction already spent,
+            # Retaliation cannot answer, so the bite reaches the aura check.
+            me, it = mastery.reference(target), mastery.reference(wolf)
+            order = tuple(
+                InitiativeEntry(subject=s, total=t) for s, t in ((it, 20), (me, 10))
+            )
+            document = TurnCoordination(
+                encounter=Encounter(encounter_id=uuid4(), order=order)
+            )
+            document, _ = coordination_state.apply_edge(
+                document, "begin", it, begun_this_turn=False
+            )
+            kw["document"], _ = coordination_state.take_reaction(document, me)
     elif "creature" in saver:
         target = _creature(saver)
         call = (wizard, _edge(target, auras_in_range=in_range), [holder])
@@ -702,7 +756,10 @@ def _fall(case: dict[str, Any]) -> dict[str, Any]:
     *encounter*: whether it falls in a tracked encounter (``None``: no
     reader); *answer*: the player's answer to a fall question. The checks
     the Turn runs before the fall's die (``falls.fall_preflight``,
-    ``falls.slow_fall_ready``; #231 M1) run first, as the move's dice do."""
+    ``falls.slow_fall_ready``; #231 M1) run first, as the move's dice do.
+    *encounter_read*: the Turn's read of the stored encounter it commits
+    against (``in_order``: the mover in its Initiative order; ``spent``: its
+    Reaction already taken), handed to both checks as the Turn does."""
     fall = FallRoll(
         depth_ft=20,
         expression="2d6",
@@ -712,11 +769,31 @@ def _fall(case: dict[str, Any]) -> dict[str, Any]:
         encounter=case.get("encounter"),
     )
     mover = _character(case["subject"])
+    document: TurnCoordination | None = None
+    read = case.get("encounter_read")
+    if read is not None:
+        me = mastery.reference(mover)
+        other = mastery.reference(_creature({"creature": "animals.wolf", "hp": 11}))
+        order = (InitiativeEntry(subject=me if read["in_order"] else other, total=9),)
+        document = TurnCoordination(
+            encounter=Encounter(encounter_id=uuid4(), order=order)
+        )
+        if read.get("spent"):
+            document, _ = coordination_state.take_reaction(document, me)
     falls.fall_preflight(mover, fall.depth_ft, fall.expression, prone=fall.prone)
-    falls.slow_fall_ready(mover, fall.expression, fall.encounter)
+    falls.slow_fall_ready(
+        mover,
+        fall.expression,
+        fall.encounter,
+        None if read is None else (lambda: (document, ())),
+    )
     dice = _Answering(None, case["answer"]) if "answer" in case else None
     record, _ = falls.fall_record(
-        fall, mover, gm_cheating=False, dice=dice  # type: ignore[arg-type]
+        fall,
+        mover,
+        gm_cheating=False,
+        dice=dice,  # type: ignore[arg-type]
+        coordination=document,
     )
     facts = json.loads(record.modifiers_json)
     return {"facts": facts, "changed": facts["damage"]["taken"] != fall.total}
@@ -747,6 +824,69 @@ def _reroll(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _shared_damage(case: dict[str, Any]) -> dict[str, Any]:
+    """Bound or Confer Fire Resistance (``prose_holds.check_shared_damage``)
+    through the adjudication service, the *holder* stored in the story and
+    not named by the Turn (``test_shared_damage._play``). *route*:
+    ``weapon_attack`` (a Fighter 1's Greatclub, Bludgeoning),
+    ``creature_attack`` (a wolf's Bite, Piercing; *fire*: a nightmare's
+    Hooves, Fire) or ``creature_save_effect`` (a wyrmling's Acid Breath);
+    *on_holder*: the damage is the holder's own; *stated*: ``named`` (the
+    GameMaster names the holder in ``auras_in_range``), ``empty`` or absent
+    (unstated). The refusal names nothing (its detail reaches the player),
+    so it is attributed by removal: the same Turn without the holder's
+    ``SHARED_DAMAGE`` entry must roll, or the refusal is someone else's."""
+    from tests.pipeline.rpg import test_shared_damage as shared
+
+    template = case["holder"]
+    fighter = shared._fighter()
+    holder = shared._mob(template, hp=60)
+    wolf = shared._mob("animals.wolf", hp=40)
+    on_holder = bool(case.get("on_holder"))
+    proposal: RollProposal
+    if case["route"] == "weapon_attack":
+        victim = holder if on_holder else wolf
+        proposal, named = shared._swing(victim), (victim,)
+    elif case["route"] == "creature_attack":
+        attacker = shared._nightmare() if case.get("fire") else wolf
+        victim = holder if on_holder else fighter
+        proposal = (
+            shared._hooves(attacker, victim)
+            if case.get("fire")
+            else _bite(attacker, victim)
+        )
+        named = (attacker, *((victim,) if on_holder else ()))
+    else:
+        dragon = _wyrmling()
+        victim = holder if on_holder else wolf
+        proposal, named = _breath(dragon, victim), (dragon, victim)
+    if case.get("stated") == "named":
+        proposal = shared._stating(proposal, holder)
+    elif case.get("stated") == "empty":
+        proposal = shared._stating(proposal)
+    stored = () if on_holder else (holder,)
+
+    def run() -> Any:
+        return shared._play(fighter, [proposal], *named, stored=stored)
+
+    try:
+        dice = run()
+    except AdjudicationRefusal as refusal:
+        entry = prose_holds.SHARED_DAMAGE.pop(template)
+        try:
+            run()
+        except AdjudicationRefusal:
+            raise refusal from None
+        finally:
+            prose_holds.SHARED_DAMAGE[template] = entry
+        raise AdjudicationRefusal(
+            refusal.kind,
+            f"{refusal.detail} [attributed to {entry[0]} by removal: without "
+            "its entry the same Turn rolls]",
+        ) from refusal
+    return {"rolled": dice.roll.called, "changed": False}
+
+
 def _aura_check(case: dict[str, Any]) -> dict[str, Any]:
     holder = _character(case["holder"])
     in_range = (_ref(holder),) if case["in_range"] else ()
@@ -768,6 +908,7 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "aura_route": _aura_route,
     "roster_begin_turn": _roster_begin_turn,
     "aura_check": _aura_check,
+    "shared_damage": _shared_damage,
     "check": _check,
     "initiative": _initiative,
     "fall": _fall,
@@ -998,6 +1139,94 @@ def test_dropping_the_order_bonuses_is_reported(
     monkeypatch.setattr(checks, "ORDER_CHECK_BONUSES", ())
     assert _omitted(compare("thaumaturge"), "thaumaturge[0] applicable check")
     assert _omitted(compare("magician"), "magician[0] applicable check")
+
+
+def test_dropping_aura_of_devotion_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Aura of Devotion isolated (m1-playtest-combat): with it dropped from
+    the save contributors, the holder's Charmed save still refuses, through
+    Aura of Protection, but no longer names it (reported); with its Immunity
+    dropped, the Sprite's no-save charm lands on the holder and on an ally in
+    the aura (omissions)."""
+    aura = "classes.paladin.oath_of_devotion.aura_of_devotion"
+    monkeypatch.delitem(saves.SAVE_CONTRIBUTORS, aura)
+    monkeypatch.delitem(defense.CONDITION_IMMUNITY_FEATURES, aura)
+    monkeypatch.delitem(bystanders.IMMUNITY_AURAS, aura)
+    problems = compare("aura_of_devotion")
+    assert any(
+        p.startswith(
+            "aura_of_devotion[0] applicable save: expected refused_naming, observed "
+            "refused_other"
+        )
+        for p in problems
+    ), problems
+    assert _omitted(problems, "aura_of_devotion[3] applicable creature_attack")
+    assert _omitted(problems, "aura_of_devotion[5] applicable aura_route")
+
+
+def test_bypassing_loathsome_limbs_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(prose_holds, "refuse_limbs", lambda *_: None)
+    problems = compare("loathsome_limbs")
+    for where in ("[0] applicable creature_damage", "[2] applicable weapon_attack"):
+        assert _omitted(problems, f"loathsome_limbs{where}"), problems
+
+
+def test_bypassing_shared_damage_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bound and Confer Fire Resistance (m1-playtest-bystanders): without the
+    check, damage the GameMaster says a holder covers, or does not state,
+    rolls unchanged on every route (omissions)."""
+    monkeypatch.setattr(prose_holds, "check_shared_damage", lambda *_: None)
+    problems = compare("damage_side_effects")
+    for i in (4, 5, 6, 7, 10, 11):
+        assert _omitted(
+            problems, f"damage_side_effects[{i}] applicable shared_damage"
+        ), problems
+
+
+def test_bypassing_superior_defense_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An eligible Monk 18's turn start, unguarded, plays without the option
+    (classes.md:5173): the wrong turn the guard stops (omissions)."""
+    monkeypatch.setattr(adapter, "refuse_superior_defense", lambda *_: None)
+    problems = compare("superior_defense")
+    for i in (0, 1, 2):
+        assert _omitted(
+            problems, f"superior_defense[{i}] applicable begin_turn"
+        ), problems
+
+
+def test_dropping_studied_attacks_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The attack refusal names every contributor: with Studied Attacks
+    dropped, a Champion 13's attack still refuses (Improved Critical) but no
+    longer names it (reported), so naming is not Improved Critical's."""
+    monkeypatch.setattr(
+        attacks,
+        "ATTACK_CONTRIBUTORS",
+        attacks.ATTACK_CONTRIBUTORS - {"classes.fighter.studied_attacks"},
+    )
+    problems = compare("studied_attacks")
+    assert any(
+        p.startswith(
+            "studied_attacks[0] applicable weapon_attack: expected refused_naming, "
+            "observed refused_other"
+        )
+        for p in problems
+    ), problems
+
+
+def test_the_encounter_slow_fall_turns_on_the_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The tracked-encounter cases rest on the Turn's coordination read: told
+    the Reaction is spent whatever it records, the used case is no longer
+    offered (reported)."""
+    monkeypatch.setattr(falls, "reaction_spent_in", lambda *_a, **_k: True)
+    problems = compare("slow_fall")
+    assert any(
+        p.startswith("slow_fall[5] applicable fall: does not show") for p in problems
+    ), problems
 
 
 @pytest.mark.parametrize(

@@ -227,7 +227,7 @@ def test_a_goliaths_attack_is_held_only_for_an_ancestry_that_changes_it(
     goliath = _character(
         {
             "cls": "classes.fighter",
-            "level": 3,
+            "level": 2,  # below the subclass (see _fighter)
             "species": "goliath",
             "choose": ["giant_ancestry", ancestry],
             "items": ["equipment.weapons.club"],
@@ -513,6 +513,17 @@ def test_an_incapacitated_paladins_aura_asks_no_bystander_question() -> None:
         bystanders.check_auras([_paladin()], elsewhere, None)
 
 
+def test_an_unstated_range_asks_about_what_the_aura_changes() -> None:
+    """m1-playtest-combat: an immunity aura over a no-save condition asks for
+    auras_in_range about the condition, not "the savers"."""
+    with pytest.raises(AdjudicationRefusal) as caught:
+        bystanders.check_auras(
+            [_paladin()], [("character", "x")], None, what="this condition"
+        )
+    assert caught.value.kind is RefusalKind.MISSING_STATE
+    assert "cover this condition, in auras_in_range" in caught.value.detail
+
+
 def test_a_holder_changing_this_turn_keeps_its_aura_question() -> None:
     paladin = _paladin(ConditionKind.INCAPACITATED)
     unsettled = frozenset({str(paladin.subject_id)})
@@ -640,10 +651,12 @@ def _many(
 
 
 def _fighter() -> TurnCharacter:
+    # Fighter 2: below the subclass, whose Improved Critical holds every
+    # Champion 3+ attack (an unchosen one refuses, #231 AC2).
     return _character(
         {
             "cls": "classes.fighter",
-            "level": 5,
+            "level": 2,
             "species": "human",
             "items": ["equipment.weapons.club"],
         }
@@ -655,6 +668,9 @@ def _fighter() -> TurnCharacter:
     [
         {"creature": _M + "magmin.magmin", "hp": 15},  # each hit's most is 11
         HYDRA,  # each under 25
+        # Loathsome Limbs: a later hit would be judged on an unhurt Troll
+        # (m1-playtest-combat; held even with no Slashing, the recorded over-hold).
+        {"creature": _M + "troll.troll", "hp": 84},
     ],
 )
 def test_a_second_hit_on_a_held_target_needs_a_later_turn(

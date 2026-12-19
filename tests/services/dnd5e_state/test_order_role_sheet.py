@@ -36,13 +36,22 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
 from afterworlds.pipeline.rpg import checks, order_roles
 from afterworlds.pipeline.rpg.grants import chosen_option
-from afterworlds.services.dnd5e_state.errors import FailureCode, InvalidStateError
+from afterworlds.services.dnd5e_state.errors import (
+    FailureCode,
+    InvalidStateError,
+    StateFailure,
+)
 from tests.pipeline.rpg.test_champion_c24 import c24_index
 from tests.pipeline.rpg.test_order_cantrip_evidence import _access
 from tests.services.dnd5e_state.builders import legal_character
 from tests.services.dnd5e_state.conftest import Table
 from tests.services.dnd5e_state.test_origin_setup import class_cantrip, listed
-from tests.services.dnd5e_state.test_sheet_advancement import advance, with_xp
+from tests.services.dnd5e_state.test_sheet_advancement import (
+    Dice,
+    advance,
+    events,
+    with_xp,
+)
 from tests.services.dnd5e_state.test_sheet_repair import in_story, reloaded
 from tests.services.dnd5e_state.test_sheet_revision import (
     LEVEL_1,
@@ -331,8 +340,8 @@ def test_a_cleric_level_gain_is_refused_before_the_order_gate(
     """Cleric 2 (and a Fighter multiclass) bring choices the sheet cannot
     record yet, so advancement refuses them for that (level_history) before
     the Order gate runs; nothing is written, and the role is still offered.
-    This does not prove the gate on a level gain: that is the pure
-    ``revision_failures`` test, which ``_judge_revision`` calls."""
+    The gate on an actual gain is
+    :func:`test_an_actual_level_gain_runs_the_order_gate` (a Monk level)."""
     unrecorded = with_xp(_cleric(), 300)
     story, sheet = in_story(table, srd_content, unrecorded)
     with pytest.raises(InvalidStateError) as caught:
@@ -342,6 +351,77 @@ def test_a_cleric_level_gain_is_refused_before_the_order_gate(
     view = seam.read_sheet_view(table.factory, story)
     assert _order_problems(view) == [("missing_state", "spell_access")]
     assert [c for c in view.grant_choices if c.source == ORDER]
+
+
+MONK = "classes.monk"
+
+
+def _multiclassing(state: Dnd5eCharacterState) -> Dnd5eCharacterState:
+    """*state* with Dexterity 13 and Wisdom 15, so a first Monk level meets
+    the Multiclassing prerequisite (Monk: Dexterity and Wisdom; Cleric:
+    Wisdom), and 300 XP (level 2)."""
+    scores = state.ability_scores
+    assert scores is not None
+    return with_xp(
+        state.model_copy(
+            update={
+                "ability_scores": scores.model_copy(
+                    update={"dexterity": 13, "wisdom": 15}
+                )
+            }
+        ),
+        300,
+    )
+
+
+def test_an_actual_level_gain_runs_the_order_gate(
+    table: Table, srd_content: Seeder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A legal Thaumaturge Cleric 1 gains a first Monk level in the
+    database: the Order gate judges the gained sheet, the role is kept and
+    play still reads it. A stored Cleric with no role is not refused for
+    what it was. No real gain can add an Order fault (a gain does not touch
+    ``spell_access``), so the refusal is proved by injecting one: nothing is
+    rolled, written or logged."""
+    thaumaturge = _multiclassing(_cleric(_access("thaumaturge", GUIDANCE)))
+    story, sheet = in_story(table, srd_content, thaumaturge)
+    view = seam.read_sheet_view(table.factory, story)
+    assert (view.problems, view.grant_problems) == ([], [])
+    (offer,) = [o for o in view.offers if o.class_record_key == MONK]
+    assert offer.refusal is None
+    real = order_roles.revision_failures
+    judged: list[Dnd5eCharacterState] = []
+
+    def watched(*args: Dnd5eCharacterState) -> tuple[object, ...]:
+        judged.append(args[2])
+        return real(*args)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(order_roles, "revision_failures", watched)
+    advance(table, story, MONK)
+    assert {c.class_record_key for c in judged[-1].classes or ()} == {CLERIC, MONK}
+    revision, after = reloaded(table, sheet)
+    assert revision == 2 and after.level_history == (CLERIC, MONK)
+    assert after.spell_access == thaumaturge.spell_access
+    assert checks._role_recorded(after, c24_index(), ORDER, "thaumaturge", {})
+    assert order_roles.failures(c24_index(), after) == ()
+
+    # Stored without a role: the same gain is not refused for it.
+    unrecorded = _multiclassing(_cleric())
+    story2, sheet2 = in_story(table, srd_content, unrecorded)
+    advance(table, story2, MONK)
+    assert reloaded(table, sheet2)[0] == 2
+
+    # Injected: the gate's refusal stops the gain before any die.
+    injected = StateFailure(FailureCode.INCONSISTENT, "spell_access", "injected")
+    monkeypatch.setattr(order_roles, "revision_failures", lambda *a: (injected,))
+    story3, sheet3 = in_story(table, srd_content, thaumaturge)
+    dice = Dice(4)
+    with pytest.raises(InvalidStateError) as caught:
+        advance(table, story3, MONK, "rolled", dice=dice)
+    assert [f.path for f in caught.value.failures] == ["spell_access"]
+    assert dice.asked == []
+    assert reloaded(table, sheet3) == (1, thaumaturge)
+    assert events(table, story3) == []
 
 
 def test_older_bindings_keep_the_role_unjudged() -> None:

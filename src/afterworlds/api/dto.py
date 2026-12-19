@@ -858,6 +858,9 @@ class RpgSheetRepairProposalDTO(BaseModel):
     #: A pick another source already gives: legal, both kept, counted once.
     #: Shown before confirming; the player may keep it or pick another.
     warnings: list[str] = Field(default_factory=list)
+    #: What a picked subclass's features have the character choose or learn
+    #: that the sheet does not record yet: named, never recorded.
+    unrecorded: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 

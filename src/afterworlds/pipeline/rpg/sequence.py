@@ -1080,6 +1080,23 @@ class ActionResolutionService:
             raise ActionSequenceStateConflictError(
                 f"the sequence's operations no longer pass their checks: {exc}"
             ) from exc
+        if (
+            plan.fall is not None
+            and reads.get("coordination") is not None
+            and prepared.coordination is None
+        ):
+            # CRD Issue 15d (#231 M1): a fall in an encounter rests on the
+            # coordination its Turn left (Slow Fall's Reaction); a fall has
+            # no proposal that would read it, so it is read here, rechecked
+            # before any die (_recheck) and committed against on delivery.
+            from dataclasses import replace
+
+            from afterworlds.services.dnd5e_state import coordination
+
+            with self._factory() as session:
+                prepared = replace(
+                    prepared, coordination=coordination.read(session, story_id)
+                )
         # Compared canonically: the stored reads are JSON (tuples are lists).
         if json.loads(_dump(prepared.reads())) != reads:
             raise ActionSequenceStateConflictError(
@@ -1164,6 +1181,11 @@ class ActionResolutionService:
                         prepared.sheet,
                         dice,
                         gm_cheating=plan.gm_cheating,
+                        coordination=(
+                            None
+                            if prepared.coordination is None
+                            else prepared.coordination.document
+                        ),
                     )
                 records.append(_with_spent(record, dice, fall_op))
         except PlayerInputRequired as exc:

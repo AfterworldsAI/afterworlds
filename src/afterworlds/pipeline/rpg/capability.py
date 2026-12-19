@@ -41,11 +41,15 @@ __all__ = [
     "Capability",
     "CapabilityStatus",
     "Certificate",
+    "FALL_FINGERPRINTS",
+    "FALL_RULES",
     "FIXED_DC_CHECKS",
     "TOOL_COMPONENTS",
     "Operation",
     "RefusalKind",
     "certify",
+    "certify_fall",
+    "fall_governing",
     "governing_fingerprint",
 ]
 
@@ -146,8 +150,22 @@ __all__ = [
 #: version moves. A Sojourner's fall is certified by no operation (the
 #: move is the mapper's, #211): its shared reads are fact-shape checked
 #: (``damage._one``, ``movement`` citations) and its features per subject.
-MANIFEST_VERSION = "15b-manifest-16"
-ADAPTER_VERSION = "15b-d20-20"
+#: CRD Issue 15d (#231) M1 playtest readiness, still on C24: ``-16`` and
+#: ``-20`` are on ``main``. A Sojourner's fall stays an adapter-owned
+#: consequence of the mapper's move, under no operation, but its shared
+#: rules are now pinned per branch (:data:`FALL_RULES`) and certified
+#: before its die (:func:`certify_fall`): the fall's own rule, the damage,
+#: save and condition rules a damaging fall reads, and the Reaction Slow
+#: Fall spends, now executed in a tracked encounter. The manifest gains
+#: those pins and loses a stale exclusion clause, so its version moves; no
+#: operation's governing set or fingerprint moved
+#: (``review-15d-m1/m1-playtest-cert/``). Runtime behaviour changed too
+#: (Slow Fall in an encounter; refusals before any die for a condition hit on
+#: an Aura of Devotion or Courage ally, a held feature's untyped condition
+#: Immunity, and Loathsome Limbs; every save contributor named), so the
+#: adapter version moves.
+MANIFEST_VERSION = "15b-manifest-17"
+ADAPTER_VERSION = "15b-d20-21"
 
 
 class RefusalKind(StrEnum):
@@ -1223,8 +1241,8 @@ EXCLUSIONS: tuple[str, ...] = (
     "Reactions other than Opportunity Attacks and the Sojourner's Ready on "
     "a GameMaster creature's move (a GameMaster creature's Ready, readied "
     "spells, movement and other responses, spell Reactions and feature "
-    "Reactions other than Berserker Retaliation and Slow Fall outside a "
-    "tracked encounter), and "
+    "Reactions other than Berserker Retaliation and Slow Fall; Slow Fall "
+    "where the Turn's other records take the mover's Reaction), and "
     "acting after an interrupted move in the same Turn",
     "a GameMaster creature's move that would draw an Opportunity Attack, and "
     "a creature move in a Turn that pauses for the Sojourner",
@@ -1351,7 +1369,14 @@ def _governing(
             if record_key.startswith(_WEAPON_ATTACK_RECORD_PREFIXES):
                 for c in index.records[record_key].components:
                     yield record_key, c.semantic_key
-    for record_key in CONDITION_RECORDS:
+    yield from _every_component(index, CONDITION_RECORDS)
+
+
+def _every_component(
+    index: AuthorityIndex, record_keys: Iterable[str]
+) -> Iterable[tuple[str, str]]:
+    """Every component of each of *record_keys*, all governing."""
+    for record_key in record_keys:
         record = index.record(record_key)
         if record is None:
             raise AdjudicationRefusal(
@@ -1360,6 +1385,69 @@ def _governing(
             )
         for c in record.components:
             yield record_key, c.semantic_key
+
+
+#: A Sojourner's fall (#231 M1): an adapter-owned consequence of the mapper's
+#: move (#211), executed by :mod:`.falls` under no manifest operation (no
+#: GameMaster names it). Its shared rules are pinned as an operation's
+#: governing set is, per branch, and each is certified where its branch first
+#: reads it, before the fall's die (:func:`certify_fall`):
+#:
+#: * ``fall``: every rolled fall: the fall's own rule (every component of
+#:   ``glossary.falling``: dice per distance, Prone on landing) and the
+#:   reroll rules, since Heroic Inspiration may reroll the fall's own die
+#:   (the shared dice path, even under the Ring);
+#: * ``fall_damage``: a fall dealing damage (not the Ring's): what
+#:   ``damage.take_damage`` reads, Relentless Rage's save at a drop to 0 (the
+#:   check and save procedures, rerolls included) and the Hit Point ceiling
+#:   its success obeys, and every condition record (Prone, Unconscious, any
+#:   the mover has);
+#: * ``slow_fall_reaction``: Slow Fall judged in a tracked encounter: the one
+#:   Reaction it spends, until the start of the mover's next turn.
+#:
+#: Per-subject records (Slow Fall and its Monk source, the Ring, Rage,
+#: Relentless Rage, Relentless Endurance) stay certified per read
+#: (:func:`certify_template`).
+FALL_RULES: dict[str, tuple[tuple[str, str], ...]] = {
+    "fall": (
+        ("play.d20_tests", "heroic_inspiration"),
+        ("play.d20_tests", "rerolls"),
+    ),
+    "fall_damage": (
+        *_CHECK_PROCEDURE,
+        *SAVE_PROCEDURE,
+        (_DAMAGE, "damage_rolls"),
+        (_DAMAGE, "lost_first"),
+        (_DAMAGE, "hit_points"),
+        (_DAMAGE, "falling_unconscious"),
+        (_DAMAGE, "monster_death"),
+        (_DAMAGE, "massive_damage"),
+        (_DAMAGE, "damage_at_0_hit_points"),
+        (_DAMAGE, "stable"),
+        (_DAMAGE, "order_of_application"),
+        (_DAMAGE, "receiving_healing"),
+        ("glossary.resistance", "halving"),
+        ("glossary.vulnerability", "doubling"),
+        ("glossary.immunity", "no_effect"),
+    ),
+    "slow_fall_reaction": (("glossary.reaction", "reaction"),),
+}
+_FALL_RECORDS: dict[str, tuple[str, ...]] = {
+    "fall": ("glossary.falling",),
+    "fall_damage": CONDITION_RECORDS,
+}
+#: Each :data:`FALL_RULES` set's fingerprint under the certified release.
+FALL_FINGERPRINTS: dict[str, str] = {
+    "fall": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",  # noqa: E501  # pragma: allowlist secret
+    "fall_damage": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",  # noqa: E501  # pragma: allowlist secret
+    "slow_fall_reaction": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",  # noqa: E501  # pragma: allowlist secret
+}  # fmt: skip
+
+
+def fall_governing(index: AuthorityIndex, rules: str) -> Iterable[tuple[str, str]]:
+    """Every component governing the fall's *rules* set."""
+    yield from FALL_RULES[rules]
+    yield from _every_component(index, _FALL_RECORDS.get(rules, ()))
 
 
 #: The per-subject grant components the C22 and C23 consumers fold in with no other
@@ -1472,8 +1560,12 @@ def governing_fingerprint(
     index: AuthorityIndex, operation: Operation = Operation.FIXED_DC_CHECK
 ) -> str:
     """Fingerprint of every component governing *operation*."""
+    return _fingerprint(index, _governing(index, operation))
+
+
+def _fingerprint(index: AuthorityIndex, governing: Iterable[tuple[str, str]]) -> str:
     entries = []
-    for record_key, component_key in _governing(index, operation):
+    for record_key, component_key in governing:
         component = index.component(record_key, component_key)
         if component is None:
             raise AdjudicationRefusal(
@@ -1496,18 +1588,7 @@ def certify(operation: Operation, index: AuthorityIndex) -> Certificate:
             f"it waits on {capability.held_by}",
         )
     binding = index.binding
-    release = (
-        binding.package_uuid,
-        binding.release_version,
-        binding.mechanical_projection_uuid,
-    )
-    if release != CERTIFIED_RELEASE:
-        raise AdjudicationRefusal(
-            RefusalKind.INCOMPATIBLE_CERTIFICATION,
-            f"{operation.value} is certified for release {CERTIFIED_RELEASE[1]} "
-            f"projection {CERTIFIED_RELEASE[2]}, not {binding.release_version} "
-            f"projection {binding.mechanical_projection_uuid}",
-        )
+    _require_release(index, operation.value)
     fingerprint = governing_fingerprint(index, operation)
     if fingerprint != capability.fingerprint:
         raise AdjudicationRefusal(
@@ -1526,3 +1607,42 @@ def certify(operation: Operation, index: AuthorityIndex) -> Certificate:
         override_set_uuid=binding.override_set_uuid,
         fingerprint=fingerprint,
     )
+
+
+def _require_release(index: AuthorityIndex, what: str) -> None:
+    """Refuse a binding on another release than the certified one."""
+    b = index.binding
+    if (b.package_uuid, b.release_version, b.mechanical_projection_uuid) != (
+        CERTIFIED_RELEASE
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.INCOMPATIBLE_CERTIFICATION,
+            f"{what} is certified for release {CERTIFIED_RELEASE[1]} "
+            f"projection {CERTIFIED_RELEASE[2]}, not {b.release_version} "
+            f"projection {b.mechanical_projection_uuid}",
+        )
+
+
+def certify_fall(index: AuthorityIndex, rules: str) -> dict[str, str]:
+    """The provenance of a fall's *rules* set (:data:`FALL_RULES`) under
+    *index*, for the fall's record, or a typed refusal: another release, an
+    absent governing component, or one an override changed."""
+    _require_release(index, f"a fall's {rules} rules")
+    fingerprint = _fingerprint(index, fall_governing(index, rules))
+    if fingerprint != FALL_FINGERPRINTS[rules]:
+        raise AdjudicationRefusal(
+            RefusalKind.INCOMPATIBLE_CERTIFICATION,
+            f"a fall's {rules} rules differ from the authority this adapter was "
+            "certified against (an override changed a governing component)",
+        )
+    b = index.binding
+    return {
+        "manifest_version": MANIFEST_VERSION,
+        "adapter_version": ADAPTER_VERSION,
+        "rules": rules,
+        "package_uuid": str(b.package_uuid),
+        "release_version": b.release_version,
+        "projection_uuid": str(b.mechanical_projection_uuid),
+        "override_set_uuid": str(b.override_set_uuid),
+        "fingerprint": fingerprint,
+    }
