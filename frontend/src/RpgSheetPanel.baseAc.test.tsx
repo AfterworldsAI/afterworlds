@@ -40,6 +40,7 @@ function view(overrides: Partial<RpgSheetView> = {}): RpgSheetView {
     asks: [],
     proposal: null,
     correction_held: false,
+    heroic_inspiration_preference_offered: false,
     advancement_available: false,
     advancement_blockers: [],
     base_armor_class_options: ["default", "unarmored_defense"],

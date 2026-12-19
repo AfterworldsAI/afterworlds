@@ -1,0 +1,273 @@
+{
+ "accepted_siblings_unchanged": [
+  "classes.barbarian.rage/rage",
+  "classes.barbarian.relentless_rage/relentless_rage",
+  "classes.monk.superior_defense/superior_defense",
+  "classes.paladin.oath_of_devotion.holy_nimbus/holy_nimbus",
+  "classes.paladin.oath_of_devotion.smite_of_protection/smite_of_protection",
+  "play.d20_tests/heroic_inspiration",
+  "play.d20_tests/only_one_heroic_inspiration"
+ ],
+ "aura_references_resolve_to_the_aura_of_protection": true,
+ "award_keeps_gamemaster_latitude": true,
+ "claimed_spans": {
+  "classes.barbarian.path_of_the_berserker.mindless_rage/mindless_rage:condition_immunity_while_active": [
+   "300cf3fd-eb6a-582f-b740-782907f3a1a6"
+  ],
+  "classes.paladin.aura_expansion/aura_expansion:aura_size_replacement": [
+   "0cc3dd6b-3067-556a-97bf-227ca2313889"
+  ],
+  "classes.paladin.aura_of_courage/aura_of_courage:aura_condition_immunity": [
+   "b57fecb8-a904-5042-8fd6-1c1c8434a122"
+  ],
+  "classes.paladin.aura_of_protection/aura_of_protection:aura_benefit_exclusivity": [
+   "569b84ad-677b-5547-ae75-ef5d9aa9c0c0"
+  ],
+  "classes.paladin.aura_of_protection/aura_of_protection:aura_save_bonus": [
+   "23bab42f-0080-5061-b23f-16044686ffff"
+  ],
+  "classes.paladin.aura_of_protection/aura_of_protection:feature_aura": [
+   "aab654a6-46a4-52ee-b044-79031c91d15f"
+  ],
+  "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion:aura_condition_immunity": [
+   "a1b45b0c-03a9-5a37-9529-eb4b0a6c325c"
+  ],
+  "play.d20_tests/gaining_heroic_inspiration:heroic_inspiration_award": [
+   "aa6df9c5-997e-5c6f-bbb5-acce15f346a7"
+  ]
+ },
+ "claims_added": 8,
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "classes.barbarian.path_of_the_berserker.mindless_rage/mindless_rage",
+  "classes.paladin.aura_expansion/aura_expansion",
+  "classes.paladin.aura_of_courage/aura_of_courage",
+  "classes.paladin.aura_of_protection/aura_of_protection",
+  "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion",
+  "play.d20_tests/gaining_heroic_inspiration"
+ ],
+ "every_other_fact_unchanged": true,
+ "expected_rules_added": 8,
+ "facts_added_equal_the_printed_clauses": {
+  "classes.barbarian.path_of_the_berserker.mindless_rage/mindless_rage": [
+   {
+    "conditions": [
+     "charmed",
+     "frightened"
+    ],
+    "family": "condition_immunity_while_active",
+    "while_active": {
+     "component_key": "rage",
+     "record_key": "classes.barbarian.rage"
+    }
+   }
+  ],
+  "classes.paladin.aura_expansion/aura_expansion": [
+   {
+    "emanation_ft": 30,
+    "family": "aura_size_replacement",
+    "of": {
+     "component_key": "aura_of_protection",
+     "record_key": "classes.paladin.aura_of_protection"
+    }
+   }
+  ],
+  "classes.paladin.aura_of_courage/aura_of_courage": [
+   {
+    "aura": {
+     "component_key": "aura_of_protection",
+     "record_key": "classes.paladin.aura_of_protection"
+    },
+    "condition": "frightened",
+    "family": "aura_condition_immunity"
+   }
+  ],
+  "classes.paladin.aura_of_protection/aura_of_protection": [
+   {
+    "emanation_ft": 10,
+    "family": "feature_aura",
+    "inactive_while_holder_has": "incapacitated"
+   },
+   {
+    "family": "aura_save_bonus",
+    "minimum": 1,
+    "modifier": "charisma"
+   },
+   {
+    "at_most": 1,
+    "beneficiary_chooses": true,
+    "family": "aura_benefit_exclusivity"
+   }
+  ],
+  "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion": [
+   {
+    "aura": {
+     "component_key": "aura_of_protection",
+     "record_key": "classes.paladin.aura_of_protection"
+    },
+    "condition": "charmed",
+    "family": "aura_condition_immunity"
+   }
+  ],
+  "play.d20_tests/gaining_heroic_inspiration": [
+   {
+    "family": "heroic_inspiration_award"
+   }
+  ]
+ },
+ "facts_added_to_mixed": [
+  "classes.barbarian.path_of_the_berserker.mindless_rage/mindless_rage",
+  "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion"
+ ],
+ "handling_changes": {
+  "classes.paladin.aura_expansion/aura_expansion": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.paladin.aura_of_courage/aura_of_courage": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.paladin.aura_of_protection/aura_of_protection": [
+   "prose_bound",
+   "mixed"
+  ],
+  "play.d20_tests/gaining_heroic_inspiration": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-36-to-37",
+ "mindless_rage_waits_on_rage_as_relentless_rage_does": true,
+ "new_family_facts_after": {
+  "aura_benefit_exclusivity": 1,
+  "aura_condition_immunity": 2,
+  "aura_save_bonus": 1,
+  "aura_size_replacement": 1,
+  "condition_immunity_while_active": 1,
+  "feature_aura": 1,
+  "heroic_inspiration_award": 1
+ },
+ "obligations_changed": [
+  "classes.barbarian.path_of_the_berserker.mindless_rage",
+  "classes.paladin.aura_expansion",
+  "classes.paladin.aura_of_courage",
+  "classes.paladin.aura_of_protection",
+  "classes.paladin.oath_of_devotion.aura_of_devotion",
+  "play.d20_tests"
+ ],
+ "other_batches_identical_in_order": 22,
+ "preview_sha256": "97e3e38220680c1194017dc91cb729ec98c74eb845eef6dc853168d146bdbf86",
+ "provenance_before_after": [
+  52507,
+  52515
+ ],
+ "provenance_removed": 0,
+ "recorded_c24_sha256": "b7216657b32f8363c74e52c9a2c9879c0ce6089f299295f923d8f18abb32acdb",
+ "result": "all checks passed",
+ "review_units_changed": [
+  "checks-actions-rests/d20_tests",
+  "classes/oath_of_devotion",
+  "classes/paladin",
+  "classes/path_of_the_berserker"
+ ],
+ "schema": [
+  {
+   "hash": "4b00310536cf2a3d965e241577764e63f8b59e00457d4e2ba9375d49b4c57952",
+   "version": "5d-representation-schema-36"
+  },
+  {
+   "hash": "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac",
+   "version": "5d-representation-schema-37"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "checks-actions-rests",
+  "classes"
+ ],
+ "sources_sha256": {
+  "classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "playing-the-game.md": "7110c6ed7dca81776a346cd03665011aabc7ff11db8d85d6c010e7b7d473de76"
+ },
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches.checks-actions-rests": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records.checks-actions-rests": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 125
+  },
+  "records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1028
+  },
+  "review_unit_records.checks-actions-rests": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 7
+  },
+  "review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 36
+  },
+  "schema_anchors.checks-actions-rests": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
+  "schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ }
+}

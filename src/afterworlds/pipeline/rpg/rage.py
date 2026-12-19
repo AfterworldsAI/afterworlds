@@ -1795,6 +1795,9 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedRage:
                 f"the character has no Rage left ({counter.expended} of "
                 f"{counter.maximum} expended)",
             )
+        from afterworlds.pipeline.rpg.auras import mindless_entry
+
+        mindless_entry(character)  # refuses an untyped Mindless Rage it would end
         return PreparedRage(mode, character, found, certificate, counter=counter)
     if standing is None:
         raise _refuse(
@@ -1997,6 +2000,21 @@ def resolve(
     if standing is not None:
         effects.append(_end(character, standing))
     effects.append(_effect(character, "apply_effect", effect.model_dump_json()))
+    if prepared.mode == "enter":
+        from afterworlds.pipeline.rpg.auras import MINDLESS_RAGE, mindless_entry
+
+        ended = mindless_entry(character)
+        if ended:
+            # Mindless Rage (#231 M1): entering ends a Charmed or Frightened.
+            effects += ended
+            provenance[MINDLESS_RAGE] = sorted(e.target for e in ended)
+            assert character.index is not None  # noqa: S101 — prepare checked
+            provenance["authorities"] = {
+                **prepared.terms.authorities,
+                f"feature:{MINDLESS_RAGE}": certify_template(
+                    character.index, MINDLESS_RAGE
+                ),
+            }
     counter = prepared.counter
     if counter is not None:
         spent = counter.model_copy(

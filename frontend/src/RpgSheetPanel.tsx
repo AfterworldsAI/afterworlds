@@ -735,6 +735,27 @@ export default function RpgSheetPanel({
     }
   }
 
+  // Heroic Inspiration's hidden-roll preference, offered once the GameMaster
+  // has given it; between rolls only, like every sheet change.
+  async function saveHeroicPreference(reroll: boolean) {
+    if (view === null || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await api.setRpgHeroicInspirationPreference(storyId, {
+        expected_sheet_revision: view.sheet_revision,
+        heroic_inspiration_hidden_reroll: reroll ? "reroll_natural_1" : null,
+      });
+      show(updated);
+      setNotice("Hidden-roll preference saved.");
+    } catch (err) {
+      refused(err, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // Between rolls only, like the preference; an attack never asks for it.
   async function saveBaseAc(draft: BaseAcDraft) {
     if (view === null || busy) return;
@@ -1254,6 +1275,34 @@ export default function RpgSheetPanel({
             Save hidden-check preference
           </button>
         </form>
+      )}
+
+      {view.heroic_inspiration != null && (
+        <p className="rpg-sheet-heroic-inspiration">
+          Heroic Inspiration: {view.heroic_inspiration ? "held" : "not held"}
+        </p>
+      )}
+
+      {view.heroic_inspiration_preference_offered && (
+        <fieldset className="rpg-sheet-heroic-preference">
+          <legend>
+            Heroic Inspiration on hidden rolls (optional; you are never asked
+            during a hidden roll)
+          </legend>
+          <label>
+            <input
+              type="checkbox"
+              checked={
+                view.heroic_inspiration_hidden_reroll === "reroll_natural_1"
+              }
+              // A change would write a revision, lapsing the held correction.
+              disabled={locked || held}
+              onChange={(e) => void saveHeroicPreference(e.target.checked)}
+            />
+            Spend Heroic Inspiration to reroll a natural 1 on a hidden D20 Test
+            (unchecked: save it)
+          </label>
+        </fieldset>
       )}
 
       {(view.base_armor_class_options ?? []).length > 0 && (

@@ -53,11 +53,16 @@ from afterworlds.ingestion.mechanical.representation import (
     AmmunitionSupplyFact,
     AttackDamageBonusFact,
     AttackReachFact,
+    AuraBenefitExclusivityFact,
+    AuraConditionImmunityFact,
+    AuraSaveBonusFact,
+    AuraSizeReplacementFact,
     CharacterAdvancementRowFact,
     CheckAbilityOptionFact,
     ClassHitPointsFact,
     ClassPrimaryAbilityFact,
     ComponentDraft,
+    ConditionImmunityWhileActiveFact,
     ConditionSaveAdvantageFact,
     CreatedCreatureTurnFact,
     CreatureExperiencePointsFact,
@@ -82,10 +87,12 @@ from afterworlds.ingestion.mechanical.representation import (
     ExpendableResource,
     FactFamily,
     FallDamageReductionFact,
+    FeatureAuraFact,
     FeatureUseRestorationFact,
     FeatureUsesFact,
     FormulaAttackFact,
     GrantedActivity,
+    HeroicInspirationAwardFact,
     HeroicInspirationGainFact,
     HeroicInspirationLimitFact,
     HeroicInspirationTurnGainFact,
@@ -1338,6 +1345,13 @@ _FEATURE_EFFECT_TYPES: tuple[type, ...] = (
     AbilityCheckBonusFact,
     FallDamageReductionFact,
     KillTemporaryHitPointsFact,
+    # Schema 37 (C25): auras and conditional immunities, at most once each.
+    FeatureAuraFact,
+    AuraSaveBonusFact,
+    AuraBenefitExclusivityFact,
+    AuraSizeReplacementFact,
+    AuraConditionImmunityFact,
+    ConditionImmunityWhileActiveFact,
 )
 #: Schema 32 (CRD Issue 15d C20): each names another class feature's component
 #: by its typed reference, holding the named family where one is required.
@@ -1346,6 +1360,10 @@ _FEATURE_REFERENCE_HOLDS: dict[type, tuple[str, type | None]] = {
     FeatureUseRestorationFact: ("uses_of", FeatureUsesFact),
     EffectDurationReplacementFact: ("of", EffectLastsFact),
     EffectEndsEarlyReplacementFact: ("of", EffectEndsEarlyFact),
+    # Schema 37 (C25): another feature's aura, or the effect it waits on.
+    AuraSizeReplacementFact: ("of", FeatureAuraFact),
+    AuraConditionImmunityFact: ("aura", FeatureAuraFact),
+    ConditionImmunityWhileActiveFact: ("while_active", None),
 }
 #: Schema 31 (CRD Issue 15d C19): rest rules, each only on a glossary rule.
 _REST_RULE_TYPES: tuple[type, ...] = (
@@ -1379,6 +1397,8 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     SlowedDescentFact: (RecordKind.MAGIC_ITEM, "a magic item"),
     EffectOptionChoiceFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
     FormulaAttackFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
+    # Schema 37 (C25): the GameMaster's award, on the general rule printing it.
+    HeroicInspirationAwardFact: (RecordKind.GENERAL_RULE, "a general rule"),
 }
 #: Schema 34 (CRD Issue 15d C22): a character's sheet grants, each only on the
 #: species trait, class feature or feat granting it; any number per component
@@ -1402,6 +1422,11 @@ _DURATION_QUALIFIERS: tuple[type, ...] = (
     EffectEndsEarlyFact,
     EffectExtensionFact,
     EffectMaximumDurationFact,
+)
+#: Schema 37 (C25): an aura's own benefits, beside the ``feature_aura``.
+_AURA_QUALIFIERS: tuple[type, ...] = (
+    AuraSaveBonusFact,
+    AuraBenefitExclusivityFact,
 )
 
 
@@ -1643,6 +1668,10 @@ def feature_effect_placement_violations(
         stated = [f for f in admitted if type(f) is cls]
         if not stated:
             continue
+        if cls in _AURA_QUALIFIERS and not any(
+            type(f) is FeatureAuraFact for f in admitted
+        ):
+            findings.append(f"{where}: {family} sits beside the feature_aura it is of")
         if cls in _DURATION_QUALIFIERS and not lasts:
             findings.append(
                 f"{where}: {family} sits beside the effect_lasts it qualifies"

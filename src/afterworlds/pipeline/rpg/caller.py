@@ -897,8 +897,14 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " save effect's own auras_in_range): also the"
                                 " combatants whose aura reaches the subject as"
                                 " its turn begins, or that count the roller"
-                                " as an ally within the aura's range. Null"
-                                " when not asked."
+                                " as an ally within the aura's range (an Aura"
+                                " of Protection reaches 10 feet, 30 feet from"
+                                " Paladin level 18). Naming a holder applies"
+                                " its aura to the subject, so name only holders"
+                                " allied with it and in reach. Also give it for"
+                                " a Charmed or Frightened roller's check or"
+                                " attack while a story character holds Aura of"
+                                " Courage or Devotion. Null when not asked."
                             )
                         },
                         "riding": {
@@ -1152,6 +1158,36 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " Turn whose rolls array is empty. The Sojourner asking"
                     " for Experience Points is not a reason to award them. A"
                     " level is the Sojourner's to take from their sheet. Null"
+                    " otherwise."
+                ),
+            },
+            "heroic_inspiration_award": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "reason": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400,
+                            },
+                        },
+                        "required": ["reason"],
+                        "additionalProperties": False,
+                    },
+                    {"type": "null"},
+                ],
+                "description": (
+                    "Give the Sojourner's character Heroic Inspiration, for"
+                    " something the story has already established, with your"
+                    " private reason. When is your judgment as the GameMaster"
+                    " (typically something particularly heroic, in character"
+                    " or entertaining); the Sojourner asking for it is never a"
+                    " reason. It goes to the Sojourner's character only. It"
+                    " may ride a Turn with rolls: it lands after them, so it"
+                    " is never spent on this Turn's own dice; if the Turn"
+                    " pauses for the Sojourner, it lands when the Turn's last"
+                    " roll resolves. Not in a Turn with a contest. Null"
                     " otherwise."
                 ),
             },

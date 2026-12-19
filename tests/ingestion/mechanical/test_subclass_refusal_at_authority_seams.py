@@ -1176,6 +1176,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "ClauseZeroHitPointOutcomeFact.duration_of_effects",
     "ClauseZeroHitPointOutcomeFact.ends_effects",
     "ClauseZeroHitPointOutcomeFact.under_predicates",
+    "ConditionImmunityWhileActiveFact.conditions",
     "CreatureAttackFact.hit_damage",
     "CreatureAttackNotationFact.sections",
     "CreatureConditionGrantFact.conditions",
@@ -1328,8 +1329,10 @@ _ACCEPTED_SOURCES = (
     # Endurance fills ``regained_on_finishing``.
     ("classes.cleric.divine_order", "thaumaturge"),
     ("character_origins.orc", "relentless_endurance"),
+    # Schema 37's (C25): Mindless Rage fills ``conditions``.
+    ("classes.barbarian.path_of_the_berserker.mindless_rage", "mindless_rage"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c24.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c25.json"
 
 
 @cache

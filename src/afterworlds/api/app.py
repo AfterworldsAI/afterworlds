@@ -335,7 +335,14 @@ def _wire_app(app: FastAPI, settings: ApiSettings) -> None:
             app.state.access_policy,
             session_factory,
             frozenset(
-                {"view", "repair", "advance", "primal_preference", "base_armor_class"}
+                {
+                    "view",
+                    "repair",
+                    "advance",
+                    "primal_preference",
+                    "base_armor_class",
+                    "heroic_inspiration_preference",
+                }
             ),
             app.state.account_fence,
         )

@@ -57,10 +57,22 @@ from tests.services.dnd5e_state.builders import (
 )
 
 WOLF = "animals.wolf"
-#: The approved CRD Issue 15d C24 successor's projection (schema 36), and
-#: the C23, C22, C21, C20, C19, C18, C17, C16, C15, C14, C13, C12, C11, C10,
-#: C9 and C8 successors superseded by digest before it.
+#: The approved CRD Issue 15d C25 successor's projection (schema 37), and
+#: the C24, C23, C22, C21, C20, C19, C18, C17, C16, C15, C14, C13, C12, C11,
+#: C10, C9 and C8 successors superseded by digest before it.
+C25_PROJECTION = "bca371d8-c6cb-56de-a846-c5a08bf1e119"
+#: The six records whose components C25 typed the award and auras on.
+C25_RECORDS = (
+    "classes.barbarian.path_of_the_berserker.mindless_rage",
+    "classes.paladin.aura_expansion",
+    "classes.paladin.aura_of_courage",
+    "classes.paladin.aura_of_protection",
+    "classes.paladin.oath_of_devotion.aura_of_devotion",
+    "play.d20_tests",
+)
 C24_PROJECTION = "6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57"
+C24_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c24.json"
+C24_ORACLE_IDENTITY = "2752ad8155c9e087826e71159c284065aa4a1e6da35220aacde08d7adc28f367"  # noqa: E501  # pragma: allowlist secret
 #: The nine records whose components C24 typed its 12 facts on.
 C24_RECORDS = (
     "character_origins.orc",
@@ -578,7 +590,7 @@ def test_only_the_nine_c24_records_are_stale_from_c23() -> None:
     """C24 typed 12 facts on 9 components of nine records: a subject
     certificate made on C23 for one of them is stale on C24, and every other
     record keeps its digest."""
-    new, old = real_index(), _superseded_c23_index()
+    new, old = _superseded_c24_index(), _superseded_c23_index()
     assert new.records.keys() == old.records.keys()
     moved = [
         k for k in new.records if certify_template(old, k) != certify_template(new, k)
@@ -586,7 +598,45 @@ def test_only_the_nine_c24_records_are_stale_from_c23() -> None:
     assert sorted(moved) == list(C24_RECORDS)
 
 
-def test_every_executable_operation_certifies_on_the_selected_c24_successor() -> None:
+@cache
+def _superseded_c24_inputs() -> Any:
+    """The superseded C24 successor, loaded from its committed file."""
+    inputs = load_accepted_inputs(COMMITTED_ORACLE_DIR / C24_FILE)
+    assert oracle_identity(inputs.oracle) == C24_ORACLE_IDENTITY
+    return inputs
+
+
+@cache
+def _superseded_c24_index() -> Any:
+    """C24 bound under the projection it derives (not a hand-made identity)."""
+    index = index_for(_superseded_c24_inputs())
+    assert index.binding.mechanical_projection_uuid == UUID(C24_PROJECTION)
+    return index
+
+
+@pytest.mark.parametrize("operation", EXECUTABLE, ids=lambda op: op.value)
+def test_the_superseded_c24_successor_is_refused(operation: Operation) -> None:
+    """A story still bound to C24 is refused every operation before any die,
+    on its projection alone: C25 moved no operation fingerprint
+    (``review-15d-m1/m1-c25-cert/recert/``); nor did C24 from C23."""
+    _refused_as_superseded(
+        _superseded_c24_index(), operation, frozenset(), before_c19=False, from_c23=True
+    )
+
+
+def test_only_the_six_c25_records_are_stale_from_c24() -> None:
+    """C25 typed the award and the auras on six records: a subject
+    certificate made on C24 for one of them is stale on C25, and every other
+    record keeps its digest."""
+    new, old = real_index(), _superseded_c24_index()
+    assert new.records.keys() == old.records.keys()
+    moved = [
+        k for k in new.records if certify_template(old, k) != certify_template(new, k)
+    ]
+    assert sorted(moved) == list(C25_RECORDS)
+
+
+def test_every_executable_operation_certifies_on_the_selected_c25_successor() -> None:
     index = real_index()
     # CRD Issue 15d adds join_encounter, then rage, then rest
     assert len(EXECUTABLE) == 24
@@ -595,10 +645,10 @@ def test_every_executable_operation_certifies_on_the_selected_c24_successor() ->
         index.binding.release_version,
         index.binding.mechanical_projection_uuid,
     ) == CERTIFIED_RELEASE
-    assert CERTIFIED_RELEASE[2] == UUID(C24_PROJECTION)
+    assert CERTIFIED_RELEASE[2] == UUID(C25_PROJECTION)
     for operation in EXECUTABLE:
         certificate = certify(operation, index)
-        assert certificate.projection_uuid == UUID(C24_PROJECTION)
+        assert certificate.projection_uuid == UUID(C25_PROJECTION)
         assert certificate.fingerprint == MANIFEST[operation].fingerprint
 
 
@@ -1274,7 +1324,7 @@ def test_the_contest_certifies_only_with_the_s1_supplement() -> None:
     certificate = certify(Operation.CONTEST, index)
     assert certificate.fingerprint == MANIFEST[Operation.CONTEST].fingerprint
     assert certificate.override_set_uuid == index.binding.override_set_uuid
-    assert certificate.projection_uuid == UUID(C24_PROJECTION)
+    assert certificate.projection_uuid == UUID(C25_PROJECTION)
     # S1 changes no other operation's governing set.
     for operation in EXECUTABLE:
         assert certify(operation, index).fingerprint == MANIFEST[operation].fingerprint

@@ -27,6 +27,7 @@ from afterworlds.api.dto import (
     RpgGrantExchangeDTO,
     RpgGrantFindingDTO,
     RpgGrantOptionDTO,
+    RpgHeroicInspirationPreferenceRequest,
     RpgHitPointAskDTO,
     RpgLevelGainDTO,
     RpgLevelOfferDTO,
@@ -298,6 +299,9 @@ def _view(
         primal_strength=[s.value for s in state.primal_strength_skills or ()],
         base_armor_class_options=list(review.base_armor_class_options),
         base_armor_class=validation.base_armor_class_choice(state),
+        heroic_inspiration=state.heroic_inspiration,
+        heroic_inspiration_hidden_reroll=state.heroic_inspiration_hidden_reroll,
+        heroic_inspiration_preference_offered=review.heroic_preference_offered,
         asks=[RpgHitPointAskDTO(**vars(a)) for a in review.asks],
         proposal=(
             None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))
@@ -481,6 +485,34 @@ def run_primal_preference(
         return _view(review, None)
 
 
+def run_heroic_inspiration_preference(
+    session_factory: sessionmaker[Session],
+    story_id: UUID,
+    body: RpgHeroicInspirationPreferenceRequest,
+) -> RpgSheetViewDTO:
+    """Set Heroic Inspiration's standing hidden-roll preference in its own
+    transaction (#231, a GameMaster's award its acquisition)."""
+    with session_factory() as session:
+        require_rpg_story(session, story_id)
+        try:
+            rpg_sheet.set_heroic_inspiration_preference(
+                session,
+                story_id,
+                body.heroic_inspiration_hidden_reroll,
+                expected_revision=body.expected_sheet_revision,
+                now=now(),
+            )
+            review = rpg_sheet.review(session, story_id, now=now())
+        except StateServiceError as exc:
+            session.rollback()
+            raise _refusal(exc) from exc
+        except Exception:
+            session.rollback()
+            raise
+        session.commit()
+        return _view(review, None)
+
+
 def run_base_armor_class(
     session_factory: sessionmaker[Session],
     story_id: UUID,
@@ -537,3 +569,8 @@ class RpgSheet:
         self, story_id: UUID, body: RpgBaseArmorClassRequest
     ) -> RpgSheetViewDTO:
         return run_base_armor_class(self._factory, story_id, body)
+
+    def heroic_inspiration_preference(
+        self, story_id: UUID, body: RpgHeroicInspirationPreferenceRequest
+    ) -> RpgSheetViewDTO:
+        return run_heroic_inspiration_preference(self._factory, story_id, body)

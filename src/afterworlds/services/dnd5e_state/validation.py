@@ -148,6 +148,30 @@ def heroic_inspiration_preference_offered(
         return False
 
 
+def heroic_inspiration_award_allows_preference(index: AuthorityIndex) -> bool:
+    """Whether the binding lets a character hold Heroic Inspiration's
+    hidden-roll preference through the GameMaster's award (#231): the award
+    typed (C25, ``play.d20_tests/gaining_heroic_inspiration``) and the reroll
+    typed. Any character may be awarded it, so this admits the stored value;
+    the sheet offers it only once an award is on the record
+    (``rpg_sheet.heroic_preference_offered``)."""
+    from afterworlds.pipeline.rpg import inspiration, rerolls
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+
+    gaining = index.component(*inspiration._GAINING)
+    if not inspiration._facts(gaining, inspiration._FAMILY):
+        return False
+    try:
+        return (
+            rerolls._source(
+                index, rerolls._D20_TESTS_RECORD, rerolls.HEROIC, rerolls.HEROIC
+            )
+            is not None
+        )
+    except AdjudicationRefusal:
+        return False
+
+
 def relentless_endurance_preference_offered(
     index: AuthorityIndex, state: Dnd5eCharacterState
 ) -> bool:
@@ -667,13 +691,15 @@ def validate_character(
         )
     if state.heroic_inspiration_hidden_reroll is not None and not (
         heroic_inspiration_preference_offered(index, state)
+        or heroic_inspiration_award_allows_preference(index)
     ):
         out.append(
             _fail(
                 FailureCode.INCONSISTENT,
                 "heroic_inspiration_hidden_reroll",
-                "the character has not gained Resourceful or Heroic Warrior "
-                "with Heroic Inspiration's reroll typed",
+                "the character has not gained Resourceful or Heroic Warrior, "
+                "and the GameMaster's award is not typed, with Heroic "
+                "Inspiration's reroll typed",
             )
         )
     if state.relentless_endurance_hidden_drop is not None and not (

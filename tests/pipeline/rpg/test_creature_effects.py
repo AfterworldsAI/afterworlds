@@ -231,12 +231,16 @@ def test_crossing_a_daily_quota_refuses_before_any_die() -> None:
     ("named", "kind"),
     [
         (None, RefusalKind.MISSING_STATE),  # holders exist, none stated
-        ("paladin", RefusalKind.UNSUPPORTED_CAPABILITY),  # in range: unexecuted
+        # In range, unexecuted: superseded C24 left the aura untyped; on
+        # recorded C25 an override leaves it uncertified (#231 M1).
+        ("paladin", RefusalKind.UNSUPPORTED_CAPABILITY),
         ((), None),  # stated out of range: the save proceeds
+        ("executed", None),  # in range, executed: the save takes its bonus
     ],
 )
 def test_a_save_another_creatures_aura_could_change(named: Any, kind: Any) -> None:
     from afterworlds.models.enums import DiceHandling
+    from afterworlds.pipeline.rpg import auras
     from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
     from tests.pipeline.rpg.test_adjudication_service import (
         _STORY_ID,
@@ -245,13 +249,19 @@ def test_a_save_another_creatures_aura_could_change(named: Any, kind: Any) -> No
         _make_assembled,
         _make_session,
     )
+    from tests.pipeline.rpg.test_award_aura_certification import _feature_overridden
     from tests.pipeline.rpg.test_turn_sequencing import actor_turn
     from tests.rpg_characters import srd_character
     from tests.services.dnd5e_state.builders import complete_character, real_index
 
     dragon, wizard = _wyrmling(), _medium_wizard()
-    paladin = srd_character(complete_character(real_index(), "classes.paladin", 6))
-    in_range = (_ref(paladin),) if named == "paladin" else named
+    index = (
+        _feature_overridden(auras.PROTECTION) if named == "paladin" else real_index()
+    )
+    paladin = srd_character(
+        complete_character(index, "classes.paladin", 6), index=index
+    )
+    in_range = (_ref(paladin),) if named in ("paladin", "executed") else named
     breath = _breath(dragon, wizard)
     assert breath.creature_save_effect is not None
     breath = breath.model_copy(
@@ -283,6 +293,8 @@ def test_a_save_another_creatures_aura_could_change(named: Any, kind: Any) -> No
         result = run()
         # The holder was read with the turn, so its revision is rechecked.
         assert any(s.subject_id == paladin.subject_id for s in result.subjects)
+        covered = "aura_of_protection" in result.proposals[0].modifiers_json
+        assert covered is (named == "executed"), result.proposals[0].modifiers_json
         return
     with pytest.raises(AdjudicationRefusal) as caught:
         run()

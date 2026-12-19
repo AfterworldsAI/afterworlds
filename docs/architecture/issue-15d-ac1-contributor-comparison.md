@@ -1138,3 +1138,79 @@ finding and an owner: `loathsome_limbs[7]`, `relentless_endurance[3]`,
 `test_shared_damage.py` and `test_m1_priority_defenses.py`: **270 passed**.
 The probe-versus-catalogue diff reports no mismatches. **Not run:** the full
 suite, coverage, pip-audit, detect-secrets, CI and the inventory check.
+
+## C25 (19 December 2026; `crd-15d/m1-inspiration-c25`)
+
+This moves the comparison onto the selected, recorded C25 (schema 37,
+projection `bca371d8-c6cb-56de-a846-c5a08bf1e119`, adapter `15b-d20-22`,
+manifest `15b-manifest-18`). C25 types Aura of Protection (with Aura
+Expansion), Aura of Courage, Aura of Devotion and Mindless Rage, and the
+GameMaster's Heroic Inspiration award. It supersedes the sections above
+where they differ, closes no row and activates nothing. The inventory
+migration is `review-15d-m1/m1-c25-inventory/`.
+
+**Probe changes** (`test_ac1_contributor_comparison.py`). They widen what a
+probe reports; they do not change what it runs.
+* **The Aura of Protection bonus is reported** wherever a provenance carries
+  it: a save, a death save (`prepared.aura`), a creature attack's save, and
+  the records of `aura_route`. An Undead Fortitude or Relentless Rage save
+  nests it under `breakdown`.
+* **`_save` reports `immune_to`.** These are the conditions the save would
+  impose that `defense.condition_immune` keeps off. A typed Immunity acts
+  where the condition is applied, not on the roll.
+* **`rider`.** A case names the condition its hit applies. The result has
+  changed only when that condition did not land *and* the record says it met
+  an Immunity. A miss, a target killed outright, or damage changed by another
+  feature (Rage's Resistance) cannot pass for the Immunity.
+* **`aura_route` takes `answer`.** This is the player's answer to an offered
+  question: the Relentless Rage save is never made for the player.
+
+**Fixture changes.**
+* Undead Fortitude cases 4–6 use 5 Hit Points. At 15 the bite left the Zombie
+  standing, so no save was reached.
+* Aura of Courage's struck allies have 40 Hit Points. Otherwise the Nightmare
+  Ray killed the Wizard 3 outright.
+
+| Row | Now (C25) | Was (C24) |
+| --- | --- | --- |
+| `aura_of_protection` | Cases 0, 3, 6, 7 executed, each showing the bonus (`"aura_of_protection": 1` or `[1]`). Case 2 (the dying holder's own death save) stays silent: the aura is inactive while its holder is Incapacitated | refused naming it |
+| `aura_of_courage` | Executed: case 0 (`immune_to` Frightened), case 2 (Oni Nightmare Ray, no save) and case 4 (a named ally). Case 1 is silent (it imposes nothing) | refused naming it |
+| `aura_of_devotion` | Executed: case 0, case 3 (Sprite bow on the holder) and case 5 (on a named ally). New case 8: an ally's non-Charmed save beside a Devotion Paladin 7 takes the bonus and does not refuse (the feared over-refusal does not occur) | refused naming it |
+| `mindless_rage` | Executed: case 0 (`immune_to` Frightened) and case 2 (a Charmed rider on a raging Berserker), judged on the rider | refused naming it |
+| `relentless_rage` | Case 1 executed with the named Paladin's bonus, the player answering the offered save | refused before any die |
+| `undead_fortitude` | Cases 4 and 5 (Zombie, Ogre Zombie) executed with the bonus; case 6 (out of range) is plain | refused before any die |
+| `heroic_inspiration` | No new case. The award is a gain, not a contributor, and is linked as evidence (`test_heroic_inspiration_award_turn.py`, `test_heroic_inspiration_award_on_published_release.py`) | award had no route |
+
+**Controlled negatives.**
+* `test_bypassing_the_inactive_aura_switch_is_reported`: it now also bypasses
+  `auras.active`. Case 2 is reported as `executed`.
+* `test_dropping_aura_of_devotion_is_reported`: it also drops
+  `auras.IMMUNITY`. Cases 0, 3 and 5 are reported as omissions.
+* `test_bypassing_the_aura_bonus_is_reported` (new): with `auras.save_bonus`
+  returning none, these are reported as omissions:
+  * Protection cases 0, 3, 6 and 7;
+  * Relentless Rage case 1;
+  * Undead Fortitude cases 4 and 5.
+* `test_bypassing_the_typed_immunities_is_reported` (new): with `auras.immune`
+  returning false, these are reported as omissions:
+  * Courage cases 0, 2 and 4;
+  * Devotion cases 0, 3 and 5;
+  * Mindless Rage cases 0 and 2.
+* `test_untyping_the_auras_restores_the_refusals_by_name` (new): with
+  `auras.typed` returning false, every executed aura case refuses again by
+  name. Execution is therefore C25's typing, not a fixture that merely stops
+  refusing.
+
+**Residual findings.**
+* **Provenance gap (runtime owner).** A no-save hit met by an Immunity records
+  `rider {"condition": "immune", "result": "applied"}`. It does not say whose
+  Immunity. Courage and Devotion are attributed by the paired cases and the
+  bypass controls.
+* **Range (#211).** `auras_in_range` is the GameMaster's statement. It is not
+  cross-checked against the map, and it is one list per operation.
+
+**Evidence (focused diagnostics only).**
+* The comparison matches all 89 case-bearing rows on C25.
+* All six aura controls pass, as do the earlier controls re-run here.
+* **Not run:** the linked inventory suite, the full suite, coverage, CI and
+  the inventory check.

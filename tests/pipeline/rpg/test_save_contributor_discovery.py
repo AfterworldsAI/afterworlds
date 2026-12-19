@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 from functools import partial
 from typing import Any
 from unittest.mock import MagicMock
@@ -40,6 +41,7 @@ from afterworlds.models.rpg import DiceResult, RollProposal, SubjectRef
 from afterworlds.pipeline.rpg import bystanders, lifecycle, mastery, saves
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.defense import condition_immune
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -139,9 +141,15 @@ def test_a_level_3_devotion_paladin_saves(imposes: frozenset[ConditionKind]) -> 
 
 
 def test_aura_of_devotion_holds_again_from_level_7() -> None:
+    """Held from its gain level 7. Superseded C24 types neither aura: the
+    Charmed save refuses, as before C25. Recorded C25 executes both: the
+    save rolls with Aura of Protection, and Immunity to Charmed comes at 7,
+    not at 6."""
+    from tests.pipeline.rpg.test_certification import _superseded_c24_index
+
     refusal = _refusal(
         lambda: saves.prepare(
-            _pc("classes.paladin", 7, DEVOTION),
+            _pc("classes.paladin", 7, DEVOTION, index=_superseded_c24_index()),
             AbilityScore.WISDOM,
             15,
             "t",
@@ -151,6 +159,15 @@ def test_aura_of_devotion_holds_again_from_level_7() -> None:
     # Aura of Protection (Paladin 6) is found first, in key order.
     assert refusal.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert "aura_of" in refusal.detail
+    seventh = _pc("classes.paladin", 7, DEVOTION)
+    prepared = saves.prepare(
+        seventh, AbilityScore.WISDOM, 15, "t", frozenset({ConditionKind.CHARMED})
+    )
+    assert "aura_of_protection" in prepared.breakdown
+    assert condition_immune(seventh, ConditionKind.CHARMED)
+    assert not condition_immune(
+        _pc("classes.paladin", 6, DEVOTION), ConditionKind.CHARMED
+    )
 
 
 @pytest.mark.parametrize(("level", "held"), [(3, False), (5, False), (6, True)])
@@ -421,6 +438,17 @@ def _paladin() -> TurnCharacter:
     return _pc("classes.paladin", PALADIN)
 
 
+def _unexecuted_paladin() -> TurnCharacter:
+    """A Paladin 6 whose Aura of Protection is not executable here: recorded
+    C25 under an override that keeps its exact payload, so it is not the
+    certified authority (superseded C24 left it untyped). The holds that
+    refused it on C24 refuse it here (#231 M1)."""
+    from afterworlds.pipeline.rpg import auras
+    from tests.pipeline.rpg.test_award_aura_certification import _feature_overridden
+
+    return _pc("classes.paladin", PALADIN, index=_feature_overridden(auras.PROTECTION))
+
+
 def _barbarian_11(raging: bool = False) -> TurnCharacter:
     """A legal Barbarian 11: its subclass recorded from level 3 (the SRD's
     Berserker, #231 AC2), so it holds Retaliation."""
@@ -442,13 +470,32 @@ def _reaction_spent(wolf: TurnCreature, hero: TurnCharacter) -> TurnCoordination
 
 @pytest.mark.parametrize(
     ("named", "kind"),
-    [(None, RefusalKind.MISSING_STATE), ("holder", RefusalKind.UNSUPPORTED_CAPABILITY)],
+    [
+        (None, RefusalKind.MISSING_STATE),
+        ("holder", RefusalKind.UNSUPPORTED_CAPABILITY),  # its aura unexecuted
+        ("executed", None),  # recorded C25: the save takes the bonus
+    ],
 )
 def test_a_death_save_an_aura_covers_refuses_before_any_die(
-    named: str | None, kind: RefusalKind
+    named: str | None, kind: RefusalKind | None
 ) -> None:
-    paladin, down = _paladin(), _dying(_pc("classes.wizard", 3))
+    paladin = _unexecuted_paladin() if named == "holder" else _paladin()
+    down = _dying(_pc("classes.wizard", 3))
     in_range = None if named is None else (_ref(paladin),)
+    if kind is None:
+        result, rolled = _turn(
+            down,
+            _edge(down, auras_in_range=in_range),
+            [paladin],
+            document=TurnCoordination(),
+            subjects=(down,),
+        )
+        assert rolled.roll.called
+        [record] = result.proposals
+        saved = json.loads(record.modifiers_json)
+        assert saved["aura_holder"] == str(paladin.subject_id), saved
+        assert saved["aura_of_protection"] >= 1
+        return
     dice = MagicMock()
     with pytest.raises(AdjudicationRefusal) as caught:
         RpgAdjudicationPassService(
@@ -513,7 +560,10 @@ def test_a_death_save_no_aura_covers_is_rolled(
 def test_relentless_rages_save_an_aura_covers_refuses_before_any_die(
     named: str | None, kind: RefusalKind
 ) -> None:
-    paladin, wolf = _paladin(), _creature()
+    """Named, an unexecuted aura refuses; executed on recorded C25 the save
+    takes its bonus (``test_auras.py``'s Relentless Rage cases)."""
+    paladin = _unexecuted_paladin() if named == "holder" else _paladin()
+    wolf = _creature()
     raging = _barbarian_11(raging=True)
     in_range = None if named is None else (_ref(paladin),)
     refusal, dice = _refused_turn(
@@ -539,7 +589,8 @@ def test_relentless_rages_save_an_aura_covers_refuses_before_any_die(
 def test_undead_fortitudes_save_an_aura_covers_refuses_before_any_die(
     template: str, named: str | None, kind: RefusalKind | None
 ) -> None:
-    paladin, wolf, zombie = _paladin(), _creature(), _zombie(template)
+    paladin = _unexecuted_paladin() if named == "holder" else _paladin()
+    wolf, zombie = _creature(), _zombie(template)
     wizard = _pc("classes.wizard", 3)
     in_range = {None: None, "holder": (_ref(paladin),), "none": ()}[named]
     bite = _bite(wolf, zombie, auras_in_range=in_range)
@@ -578,13 +629,34 @@ def test_a_dying_paladins_own_aura_is_inactive_at_its_death_save(
     (classes.md:5623): a dying Paladin is Incapacitated by an untimed
     Unconscious, so its death save rolls with no aura question. Removal
     control: with that switch bypassed, the hold naming the aura refuses
-    before any die, so the roll is the switch's, not an omission."""
+    before any die, so the roll is the switch's, not an omission.
+
+    On recorded C25 the aura executes: the death save rolls with none of its
+    own bonus, and with the Incapacitated switch bypassed
+    (:func:`.auras.active`) it would carry it, so its absence is the
+    switch's. The hold's removal control runs on an unexecuted aura."""
+    from afterworlds.pipeline.rpg import auras
+
     down = _dying(_paladin())
     result, dice = _turn(
         down, _edge(down), [down], document=TurnCoordination(), subjects=(down,)
     )
     assert dice.roll.called and result is not None
+    [record] = result.proposals
+    assert "aura_of_protection" not in json.loads(record.modifiers_json)
+    with monkeypatch.context() as switched:
+        switched.setattr(auras, "active", lambda _h: True)
+        result, _ = _turn(
+            down, _edge(down), [down], document=TurnCoordination(), subjects=(down,)
+        )
+        [record] = result.proposals
+        assert "aura_of_protection" in json.loads(record.modifiers_json)
 
+    down = _dying(_unexecuted_paladin())
+    result, dice = _turn(
+        down, _edge(down), [down], document=TurnCoordination(), subjects=(down,)
+    )
+    assert dice.roll.called and result is not None
     monkeypatch.setattr(bystanders, "settled_incapacitated", lambda _s: False)
     refusal, dice = _refused_turn(
         down, _edge(down), [down], document=TurnCoordination(), subjects=(down,)

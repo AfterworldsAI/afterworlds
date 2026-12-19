@@ -154,6 +154,9 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/mechanical/test_m1_playtest_on_published_release.py": 1007,
     # Local runs, 5 tests: 976 s (first), 638 s (latest).
     "tests/ingestion/mechanical/test_armor_speed_on_published_release.py": 640,
+    # Cold local runs, each module alone: 2 tests in 492 s, 4 tests in 476 s.
+    "tests/ingestion/mechanical/test_heroic_inspiration_award_on_published_release.py": 492,  # noqa: E501
+    "tests/ingestion/mechanical/test_heroic_inspiration_sheet_on_published_release.py": 476,  # noqa: E501
 }
 
 #: Files that run before the rest of their shard. The installed-artifact

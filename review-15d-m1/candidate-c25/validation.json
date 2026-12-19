@@ -1,0 +1,191 @@
+{
+ "all_checks_pass": true,
+ "candidate_sha256": "3435a95732131d86d15a0b089c6818bc208d7f7dec780b9391d8bee17fca1974",
+ "checks": {
+  "V01 pins_match_the_files": true,
+  "V02 base_is_recorded_c24_at_schema_36": true,
+  "V03 every_c24_fact_is_in_the_base": true,
+  "V04 exactly_the_six_components": true,
+  "V05 each_component_holds_exactly_its_reread_facts_in_order": true,
+  "V06 every_source_quote_is_its_line_and_holds_its_clause": true,
+  "V07 sources_are_the_printed_lines": true,
+  "V08 two_sentence_facts_cite_both_sentences": true,
+  "V09 the_award_types_the_permission_not_the_reasons": true,
+  "V10 batches_are_the_recorded_batches_of_the_bound_spans": true,
+  "V11 targets_are_unconditioned_and_optionless_in_the_base": true,
+  "V12 handling_moves_are_the_four_prose_bound_targets": true,
+  "V13 mixed_targets_keep_only_their_progression_entry": true,
+  "V14 the_award_keeps_its_gamemaster_latitude": true,
+  "V15 record_kinds_for_placement": true,
+  "V16 no_c25_family_in_the_base": true,
+  "V17 aura_references_name_the_aura_of_protection_once_each": true,
+  "V18 mindless_rage_names_rage_as_relentless_rage_does": true,
+  "V19 auras_named_are_gained_after_the_aura_of_protection": true,
+  "V20 the_heroic_inspiration_limit_is_the_accepted_one_left_unchanged": true,
+  "V21 schema_delta_is_37_with_seven_families_and_no_vocabulary": true,
+  "V22 left_prose_is_c24s_plus_exactly_three": true,
+  "V23 no_inherited_left_prose_line_is_typed": true,
+  "V24 c19_and_c17_deferrals_exist_and_are_superseded_by_name": true,
+  "V25 untyped_neighbours_are_named_and_hold_what_they_are_named_for": true,
+  "V26 readings_name_every_open_question": true,
+  "V27 no_owner_decision_claimed": true,
+  "V28 accepted_proposals_of_both_batches_are_on_disk_and_anchored": true
+ },
+ "derive_sha256": "d781bc5071dcc9731ff6924d114a6b59f12a5e823ae8fbe67b9e6625aa2cbc45",
+ "every_mutation_refused": true,
+ "mutations_refused": {
+  "aura_5_feet": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "aura_dropped": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V08 two_sentence_facts_cite_both_sentences",
+   "V17 aura_references_name_the_aura_of_protection_once_each",
+   "V21 schema_delta_is_37_with_seven_families_and_no_vocabulary"
+  ],
+  "aura_inactivity_uncited": [
+   "V08 two_sentence_facts_cite_both_sentences"
+  ],
+  "aura_off_while_unconscious": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "award_clause_takes_the_reasons": [
+   "V09 the_award_types_the_permission_not_the_reasons"
+  ],
+  "award_dropped": [
+   "V04 exactly_the_six_components",
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V09 the_award_types_the_permission_not_the_reasons",
+   "V21 schema_delta_is_37_with_seven_families_and_no_vocabulary"
+  ],
+  "award_moved_to_the_limit": [
+   "V04 exactly_the_six_components",
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V07 sources_are_the_printed_lines",
+   "V09 the_award_types_the_permission_not_the_reasons",
+   "V20 the_heroic_inspiration_limit_is_the_accepted_one_left_unchanged"
+  ],
+  "award_reason_not_kept": [
+   "V14 the_award_keeps_its_gamemaster_latitude"
+  ],
+  "award_with_a_field": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "batches_swapped": [
+   "V10 batches_are_the_recorded_batches_of_the_bound_spans"
+  ],
+  "bonus_minimum_0": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "bonus_wisdom": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "bound_unnamed": [
+   "V25 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "c17_supersede_unnamed": [
+   "V24 c19_and_c17_deferrals_exist_and_are_superseded_by_name"
+  ],
+  "confer_unnamed": [
+   "V25 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "courage_charmed": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "courage_entering_ally_uncited": [
+   "V08 two_sentence_facts_cite_both_sentences"
+  ],
+  "devotion_frightened": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "devotion_names_expansion": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V17 aura_references_name_the_aura_of_protection_once_each"
+  ],
+  "devotion_siblings_unnamed": [
+   "V25 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "dry_run_base": [
+   "V02 base_is_recorded_c24_at_schema_36"
+  ],
+  "edited_quote": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause"
+  ],
+  "exclusivity_dropped": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V21 schema_delta_is_37_with_seven_families_and_no_vocabulary"
+  ],
+  "expansion_20_feet": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "expansion_of_courage": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V17 aura_references_name_the_aura_of_protection_once_each"
+  ],
+  "facts_added_to_mixed_dropped": [
+   "V13 mixed_targets_keep_only_their_progression_entry"
+  ],
+  "glossary_unnamed": [
+   "V25 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "handling_move_dropped": [
+   "V12 handling_moves_are_the_four_prose_bound_targets"
+  ],
+  "holder_chooses": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "left_prose_dropped": [
+   "V22 left_prose_is_c24s_plus_exactly_three"
+  ],
+  "limit_retyped": [
+   "V04 exactly_the_six_components",
+   "V07 sources_are_the_printed_lines",
+   "V20 the_heroic_inspiration_limit_is_the_accepted_one_left_unchanged",
+   "V21 schema_delta_is_37_with_seven_families_and_no_vocabulary"
+  ],
+  "limit_unnamed": [
+   "V25 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "loathsome_limbs_unnamed": [
+   "V25 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "mindless_charmed_only": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "mindless_ending_uncited": [
+   "V08 two_sentence_facts_cite_both_sentences"
+  ],
+  "mindless_on_rage_duration": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order",
+   "V18 mindless_rage_names_rage_as_relentless_rage_does"
+  ],
+  "open_reading_dropped": [
+   "V26 readings_name_every_open_question"
+  ],
+  "owner_ruling_claimed": [
+   "V27 no_owner_decision_claimed"
+  ],
+  "render_not_the_accepted_one": [
+   "V28 accepted_proposals_of_both_batches_are_on_disk_and_anchored"
+  ],
+  "superior_defense_typed": [
+   "V04 exactly_the_six_components",
+   "V07 sources_are_the_printed_lines"
+  ],
+  "superior_defense_unnamed": [
+   "V25 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "two_auras_at_once": [
+   "V05 each_component_holds_exactly_its_reread_facts_in_order"
+  ],
+  "vocabulary_member_added": [
+   "V21 schema_delta_is_37_with_seven_families_and_no_vocabulary"
+  ],
+  "wrong_source_line": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause",
+   "V07 sources_are_the_printed_lines"
+  ]
+ },
+ "reviewed_sha256": "3dd33eb62c018ed6b9aed5ecef7d903819db2dcbd78ac3f543e64b19460c1fcd",
+ "validate_sha256": "f5f47c5d42607520c6dd9158d9952f36cbf628866b915052478ffdcd4684a227"
+}

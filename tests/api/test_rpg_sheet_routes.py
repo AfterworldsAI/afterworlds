@@ -66,6 +66,7 @@ def test_the_player_gains_a_level_and_never_awards_experience(client) -> None:  
         "/api/stories/{story_id}/rpg/sheet": ["get"],
         "/api/stories/{story_id}/rpg/sheet/advance": ["post"],
         "/api/stories/{story_id}/rpg/sheet/base-armor-class": ["post"],
+        "/api/stories/{story_id}/rpg/sheet/heroic-inspiration-preference": ["post"],
         "/api/stories/{story_id}/rpg/sheet/primal-preference": ["post"],
         "/api/stories/{story_id}/rpg/sheet/repair": ["post"],
     }
@@ -102,6 +103,29 @@ def test_the_advance_body_admits_a_class_and_a_method_only(client) -> None:  # t
         assert resp.status_code == 422, extra
         assert resp.json()["error_code"] == "validation_failed"
     resp = client.post(f"/api/stories/{sid}/rpg/sheet/advance", json=base)
+    assert (resp.status_code, resp.json()["error_code"]) == (409, "setup_required")
+
+
+def test_the_heroic_preference_body_never_sets_a_holding(client) -> None:  # type: ignore[no-untyped-def]
+    """#231: the player sets only the hidden-roll preference; Heroic
+    Inspiration itself is the GameMaster's or a rule's to give."""
+    sid = _story(client)
+    base = {"expected_sheet_revision": 1}
+    for extra in (
+        {"heroic_inspiration": True},
+        {"heroic_inspiration_hidden_reroll": "always"},
+        {"heroic_inspiration_preference_offered": True},
+        {"expected_sheet_revision": "1"},
+    ):
+        resp = client.post(
+            f"/api/stories/{sid}/rpg/sheet/heroic-inspiration-preference",
+            json={**base, **extra},
+        )
+        assert resp.status_code == 422, extra
+        assert resp.json()["error_code"] == "validation_failed"
+    resp = client.post(
+        f"/api/stories/{sid}/rpg/sheet/heroic-inspiration-preference", json=base
+    )
     assert (resp.status_code, resp.json()["error_code"]) == (409, "setup_required")
 
 
