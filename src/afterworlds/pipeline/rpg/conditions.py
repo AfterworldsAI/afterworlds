@@ -37,9 +37,31 @@ class Effective:
     origin: str
 
 
-def effective(subject: TurnSubject, index: AuthorityIndex) -> tuple[Effective, ...]:
+#: Conditions an executed aura or Mindless Rage can give Immunity to.
+_AURA_IMMUNE = frozenset({ConditionKind.CHARMED, ConditionKind.FRIGHTENED})
+
+
+def effective(
+    subject: TurnSubject, index: AuthorityIndex, *, raw: bool = False
+) -> tuple[Effective, ...]:
     """Every condition *subject* has, or a typed refusal when it records
-    none."""
+    none. A Charmed or Frightened an executed Immunity covers now has no
+    effect (``rules-glossary.md``:909, :func:`.auras.immune`): it stays
+    recorded and is left out here. *raw*: without that (what an aura's own
+    Incapacitated reading needs)."""
+    found = _effective(subject, index)
+    if raw or not any(e.condition in _AURA_IMMUNE for e in found):
+        return found
+    from afterworlds.pipeline.rpg.auras import immune
+
+    return tuple(
+        e
+        for e in found
+        if e.condition not in _AURA_IMMUNE or not immune(subject, e.condition)
+    )
+
+
+def _effective(subject: TurnSubject, index: AuthorityIndex) -> tuple[Effective, ...]:
     recorded = subject.stored.state.conditions
     if recorded is None:
         raise AdjudicationRefusal(

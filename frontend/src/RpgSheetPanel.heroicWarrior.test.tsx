@@ -40,6 +40,7 @@ function view(overrides: Partial<RpgSheetView> = {}): RpgSheetView {
     asks: [],
     proposal: null,
     correction_held: false,
+    heroic_inspiration_preference_offered: false,
     advancement_available: true,
     advancement_blockers: [],
     schema_version: 1,

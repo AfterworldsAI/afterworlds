@@ -16,9 +16,10 @@ other subject the turn read. An anonymous yes/no never stands in for it.
   that isn't Incapacitated.
 * **Auras** that change another creature's saves (Aura of Protection and its
   kin, Boon of Fate's Improve Fate, Countercharm): code finds every holder in
-  the story; the GameMaster states which cover a saver. A covering aura is
-  not executed here and refuses; a holder named out of range does not. A
-  fall's save has no GameMaster answer: the map after the move decides
+  the story; the GameMaster states which cover a saver. A covering aura
+  typed in its executed shape (:mod:`.auras`, #231 M1) applies to that one
+  saver; any other refuses; a holder named out of range does not. A fall's
+  save has no GameMaster answer: the map after the move decides
   (:func:`fall_auras`).
 
 Who is an enemy or an ally is the GameMaster's identification; code does not
@@ -54,6 +55,7 @@ __all__ = [
     "IMMUNITY_AURAS",
     "OFF_WHILE_INCAPACITATED",
     "condition_targets",
+    "conditioned",
     "settled_incapacitated",
     "working",
     "ZERO_HP_AURAS",
@@ -357,14 +359,18 @@ def check_auras(
     unsettled: frozenset[str] = frozenset(),
     also: frozenset[str] = frozenset(),
     what: str = "this save",
+    among: list[tuple[str, str]] | None = None,
 ) -> None:
     """Refuse a save an aura held by another creature could change: the
-    GameMaster names which holders' auras cover the savers; a covering aura
-    is not executed here. *relevant*: the auras that can change these saves
-    (a holder of only others is no question). A holder whose relevant auras
-    are all switched off (:func:`working`; *unsettled*: subject ids the Turn
-    could change) is no question either. *also*: other ids the same list
-    may name (a combatant's held trait, :func:`.prose_holds.check_covering`)."""
+    GameMaster names which holders' auras cover the savers. A named holder's
+    executed auras (:func:`.auras.executable`, applied by :func:`.auras.cover`)
+    play when it can cover one saver; its unexecuted ones, or one list
+    naming it for several savers, still refuse. *relevant*: the auras that
+    can change these saves (a holder of only others is no question). A
+    holder whose relevant auras are all switched off (:func:`working`;
+    *unsettled*: subject ids the Turn could change) is no question either.
+    *also*: other ids the same list may name (a combatant's held trait,
+    :func:`.prose_holds.check_covering`)."""
     from afterworlds.pipeline.rpg.saves import _held_keys
 
     def unchosen(h: TurnCharacter) -> frozenset[str]:
@@ -383,12 +389,16 @@ def check_auras(
     ]
     if not savers or not changing:
         return
+    from afterworlds.pipeline.rpg import auras
+
     if in_range is None:
         raise _refuse(
             RefusalKind.MISSING_STATE,
             f"name which of these aura holders cover {what}, in auras_in_range "
             "(an empty list if none): "
-            + ", ".join(str(h.subject_id) for h in changing),
+            + ", ".join(
+                f"{h.subject_id} ({auras.reach(h)}-foot aura)" for h in changing
+            ),
         )
     known = {str(h.subject_id) for h in others} | also
     for ref in in_range:
@@ -396,25 +406,122 @@ def check_auras(
             raise _refuse(
                 RefusalKind.INVALID_SELECTION, f"{ref.subject_id} holds no such aura"
             )
-    if {str(r.subject_id) for r in in_range} & {str(h.subject_id) for h in changing}:
-        covering = {str(r.subject_id) for r in in_range}
-        for h in changing:
-            if str(h.subject_id) in covering and h.index is not None:
-                live = working(h, set(unchosen(h) & relevant), unsettled)
-                refuse_unchosen_subclass(h.index, h.stored.state, live.__contains__)
+    covering = {str(r.subject_id) for r in in_range}
+    named = [h for h in changing if str(h.subject_id) in covering]
+    if not named:
+        return
+    for h in named:
+        assert h.index is not None  # noqa: S101 - changing holders have one
+        live = working(h, set(unchosen(h) & relevant), unsettled)
+        refuse_unchosen_subclass(h.index, h.stored.state, live.__contains__)
+    unexecuted = sorted(
+        k
+        for h in named
+        if h.index is not None
+        for k in working(h, _held_keys(h, h.index, AURAS) & relevant, unsettled)
+        - _executed(h, unsettled)
+    )
+    if unexecuted:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"an aura held by another creature can change {what} and is not "
-            "executable here: "
-            + ", ".join(
-                sorted(
-                    k
-                    for h in changing
-                    if str(h.subject_id) in {str(r.subject_id) for r in in_range}
-                    and h.index is not None
-                    for k in working(
-                        h, _held_keys(h, h.index, AURAS) & relevant, unsettled
-                    )
-                )
-            ),
+            "executable here: " + ", ".join(unexecuted),
         )
+    for h in named:
+        # Executed: the operation's one list covers every subject it was
+        # asked about (*among*, every question of the operation; :func:`.auras.
+        # cover`), so it must be asked about one other at most.
+        targets = [
+            s
+            for s in dict.fromkeys(among or savers)
+            if s != ("character", str(h.subject_id))
+        ]
+        if len(targets) > 1:
+            raise _refuse(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"auras_in_range names aura holder {h.subject_id} for an operation "
+                f"with {len(targets)} other savers, and one list cannot say which "
+                "of them its aura covers; this is not executable here",
+            )
+
+
+def _executed(holder: TurnCharacter, unsettled: frozenset[str]) -> frozenset[str]:
+    """The holder's auras executed for another's roll now (C25 as proposed,
+    :func:`.auras.executable`): none while this Turn could change its state
+    (*unsettled*) or while it is Incapacitated by a condition an earlier edge
+    could end, since whether its aura works at the roll is then unknown."""
+    from afterworlds.pipeline.rpg import auras
+
+    if str(holder.subject_id) in unsettled or (
+        not auras.active(holder) and not settled_incapacitated(holder)
+    ):
+        return frozenset()
+    return auras.executable(holder)
+
+
+def conditioned(
+    proposal: RollProposal,
+    sheet: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+    savers: list[tuple[str, str]],
+) -> tuple[list[tuple[str, str]], frozenset[str]]:
+    """The subjects that may roll in *proposal* while already Charmed or
+    Frightened, and the :data:`IMMUNITY_AURAS` that would leave that
+    condition with no effect (#231 M1: *"If a Charmed ally enters the aura,
+    that condition has no effect on that ally while there"*): another
+    holder's is asked like a save (:func:`check_auras`); the roller's own,
+    untyped, refuses (typed, :func:`.conditions.effective` executes it)."""
+    from afterworlds.pipeline.rpg import auras
+
+    rollers = list(savers)
+    if proposal.creature_attack is not None:
+        a = proposal.creature_attack.attacker
+        rollers.append((a.kind, str(a.subject_id)))
+    elif proposal.creature_save_effect is None:
+        rollers.append(("character", str(sheet.subject_id)))
+    out: list[tuple[str, str]] = []
+    relevant: set[str] = set()
+    for key in dict.fromkeys(rollers):
+        subject = sheet if key == _key(sheet) else subjects.get(key)
+        if subject is None or subject.index is None:
+            continue
+        try:
+            has = {e.condition for e in effective(subject, subject.index, raw=True)}
+        except AdjudicationRefusal:
+            continue  # the operation's own preflight refuses it
+        mine = {k for k, c in IMMUNITY_AURAS.items() if c in has}
+        if isinstance(subject, TurnCharacter):
+            # Its own feature of a subclass its sheet leaves unchosen (#231
+            # AC2) could leave the condition with no effect: an aura, or a
+            # Rage's Mindless Rage (whose Immunity :func:`.auras.immune` reads).
+            from afterworlds.pipeline.rpg import rage
+
+            bearing = set(mine)
+            if has & {ConditionKind.CHARMED, ConditionKind.FRIGHTENED} and (
+                rage.active(subject) is not None
+            ):
+                bearing.add(auras.MINDLESS_RAGE)
+            refuse_unchosen_subclass(
+                subject.index, subject.stored.state, bearing.__contains__
+            )
+        if not mine:
+            continue
+        if isinstance(subject, TurnCharacter):
+            own = working(subject, _held_aura_keys(subject) & mine)
+            untyped = own - auras.executable(subject)
+            if untyped:
+                raise _refuse(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"the roller's {', '.join(sorted(untyped))} leaves its "
+                    "condition with no effect and is not executable here",
+                )
+        out.append(key)
+        relevant |= mine
+    return out, frozenset(relevant)
+
+
+def _held_aura_keys(character: TurnCharacter) -> set[str]:
+    from afterworlds.pipeline.rpg.saves import _held_keys
+
+    assert character.index is not None  # noqa: S101 - callers checked
+    return _held_keys(character, character.index, AURAS)

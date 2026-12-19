@@ -24,6 +24,7 @@ from afterworlds.api.deps import (
 )
 from afterworlds.api.dto import (
     RpgBaseArmorClassRequest,
+    RpgHeroicInspirationPreferenceRequest,
     RpgPrimalPreferenceRequest,
     RpgSheetAdvanceRequest,
     RpgSheetRepairRequest,
@@ -95,6 +96,23 @@ async def set_rpg_primal_preference(
     # Between checks only: under the turn lock, like every sheet change.
     return await run_under_story_lock(
         lock, _sheet(request).primal_preference, story_id, body
+    )
+
+
+@router.post(
+    "/{story_id}/rpg/sheet/heroic-inspiration-preference",
+    response_model=RpgSheetViewDTO,
+    responses=API_ERROR_RESPONSES,
+)
+async def set_rpg_heroic_inspiration_preference(
+    story_id: UUID,
+    body: RpgHeroicInspirationPreferenceRequest,
+    request: Request,
+    lock: asyncio.Lock = Depends(get_story_lock),
+) -> RpgSheetViewDTO:
+    # Between rolls only, like every sheet change; a hidden roll never asks.
+    return await run_under_story_lock(
+        lock, _sheet(request).heroic_inspiration_preference, story_id, body
     )
 
 

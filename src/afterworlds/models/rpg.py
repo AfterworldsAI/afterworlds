@@ -807,6 +807,17 @@ class ExperienceAwardProposal(BaseModel):
         return self
 
 
+class HeroicInspirationAwardProposal(BaseModel):
+    """The GameMaster gives the Sojourner's character Heroic Inspiration
+    (CRD Issue 15d, ``playing-the-game.md``:423). The occasion is the
+    GameMaster's; ``reason`` is private, kept with the record. It names no
+    recipient: the story's one character receives it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    reason: str = Field(min_length=1, max_length=400)
+
+
 class AdjudicationProposalOutput(BaseModel):
     """Structured output from the RPG_ADJUDICATION model pass.
 
@@ -822,6 +833,9 @@ class AdjudicationProposalOutput(BaseModel):
     #: CRD Issue 15d: Experience Points the GameMaster awards this Turn. Only
     #: in a Turn that proposes no roll.
     experience_award: ExperienceAwardProposal | None = None
+    #: CRD Issue 15d: Heroic Inspiration the GameMaster gives this Turn. Only
+    #: in a Turn that proposes no roll.
+    heroic_inspiration_award: HeroicInspirationAwardProposal | None = None
     #: CRD Issue 15d (#231, Owner ruling): the acting character's Primal
     #: Knowledge specialty matches what the Turn asks, so the character already
     #: knows it, and understands what any check this Turn conveys about it,
@@ -1926,6 +1940,7 @@ __all__ = [
     "ActionResolutionSequence",
     "AdjudicationProposalOutput",
     "ExperienceAwardProposal",
+    "HeroicInspirationAwardProposal",
     "AdjustmentEventPayload",
     "ContestLinkage",
     "ContestParticipant",

@@ -1133,6 +1133,16 @@ class RpgSheetViewDTO(BaseModel):
     #: between rolls with a ``base-armor-class`` request; an attack never asks.
     base_armor_class_options: list[BaseArmorClassChoice] = Field(default_factory=list)
     base_armor_class: BaseArmorClassChoice | None = None
+    #: Whether the character holds Heroic Inspiration now (null: the sheet
+    #: does not record it). Only the holding: never who gave it or why.
+    heroic_inspiration: bool | None = None
+    #: Heroic Inspiration's standing hidden-roll preference as stored (null:
+    #: saved on hidden rolls, the default).
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
+    #: The character got Heroic Inspiration from the GameMaster and no gain
+    #: source offered the preference: it may be set (or left unset) with a
+    #: ``heroic-inspiration-preference`` request (#231).
+    heroic_inspiration_preference_offered: bool = False
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a
@@ -1245,6 +1255,19 @@ class RpgPrimalPreferenceRequest(BaseModel):
     primal_strength: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
         default_factory=list, max_length=10
     )
+    schema_version: Literal[1] = 1
+
+
+class RpgHeroicInspirationPreferenceRequest(BaseModel):
+    """Set Heroic Inspiration's standing hidden-roll preference when the view
+    offers it (``heroic_inspiration_preference_offered``), against the
+    reviewed revision: ``reroll_natural_1`` spends it on a hidden D20 Test's
+    natural 1; null saves it."""
+
+    model_config = {"extra": "forbid"}
+
+    expected_sheet_revision: StrictInt
+    heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
     schema_version: Literal[1] = 1
 
 

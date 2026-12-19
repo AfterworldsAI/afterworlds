@@ -483,6 +483,12 @@ def refuse_contributors(
         prose_holds.refuse_authority(subject)
         return
     character = subject.stored.state
+    # Typed auras and Mindless Rage (C25 as proposed, #231 M1) are executed
+    # by every save that reaches here: the bonus by :func:`prepare` and the
+    # death save, the Immunities where a condition is applied.
+    from afterworlds.pipeline.rpg import auras
+
+    executed_features |= auras.executable(subject)
     held = _held_keys(subject, index, extra) - executed_features
     off: frozenset[str] = (
         frozenset() if rage.active(subject) is not None else _WHILE_RAGING
@@ -578,7 +584,13 @@ def _character(
     # conditions, or one bringing it (Stunned brings Incapacitated), keeps
     # the Rage held, since applying a condition records no end; execute it
     # when the condition-applying path records that end.
-    kept = raging is not None and rage.kept_through(character, imposes)
+    # Only a standing Rage reads its authority: without one, an override on
+    # Rage never blocks the save (#248).
+    kept = (
+        raging is not None
+        and bool(raging.effects)
+        and rage.kept_through(character, imposes)
+    )
     sensed = _danger_sense(character, index, ability)
     traits, trait_adv, trait_dis, trait_sources = _condition_saves(
         character, index, imposes, ability
@@ -796,6 +808,14 @@ def prepare(
         )
         kind = "character"
     advantage, dis2, failure = condition_modifiers(subject, index, ability)
+    from afterworlds.pipeline.rpg import auras
+
+    aura = auras.save_bonus(subject)
+    if aura is not None:
+        # Aura of Protection, the holder's own or a covering ally's (#231 M1).
+        modifier += aura[0]
+        breakdown = {**breakdown, "aura_of_protection": aura[0]}
+        authorities = {**authorities, **aura[2]}
     return PreparedSave(
         subject_kind=kind,
         subject_id=str(subject.subject_id),

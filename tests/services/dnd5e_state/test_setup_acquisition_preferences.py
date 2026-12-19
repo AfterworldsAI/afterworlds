@@ -136,8 +136,10 @@ def test_the_gm_cannot_author_either_preference(
         f"{field}: the Sojourner sets this preference on Accept; leave it out"
         for field in rpg_setup.PLAYER_PREFERENCES
     ]
-    # A Barbarian without Resourceful has no Heroic Inspiration preference.
-    assert any("heroic_inspiration_hidden_reroll" in p for p in shown.problems[named:])
+    # Where the binding types the GameMaster's award (C25), any character may
+    # come to hold Heroic Inspiration, so the stored preference is admitted
+    # as state (#231); the GameMaster still cannot author it (named above),
+    # and Accept refuses below.
     refused = _refused(table, story, {"expected_candidate_revision": shown.revision})
     assert refused.status_code == 422
     assert _stored(table, story) is None

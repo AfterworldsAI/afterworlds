@@ -31,10 +31,12 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
@@ -65,6 +67,7 @@ from afterworlds.models.rpg import RollProposal
 from afterworlds.pipeline.rpg import (
     adapter,
     attacks,
+    auras,
     bystanders,
     champion,
     checks,
@@ -97,6 +100,7 @@ from afterworlds.services.dnd5e_state.turn import (
     TurnCreature,
     TurnSubject,
 )
+from tests.pipeline.rpg import test_save_contributor_discovery as discovery
 from tests.pipeline.rpg.test_bounded_checks import _op
 from tests.pipeline.rpg.test_creature_attacks import _bite, _ref, _resolve
 from tests.pipeline.rpg.test_creature_effects import _breath, _wyrmling
@@ -429,14 +433,56 @@ class _Answering:
         return self.answer
 
 
+def _keyed(value: Any, key: str) -> list[Any]:
+    """Every value stored under *key* anywhere in *value* (a provenance)."""
+    if isinstance(value, dict):
+        own = [value[key]] if key in value else []
+        return own + [v for x in value.values() for v in _keyed(x, key)]
+    if isinstance(value, list):
+        return [v for x in value for v in _keyed(x, key)]
+    return []
+
+
+#: The one value an executed Aura of Protection leaves in a roll's provenance
+#: (its breakdown key; the holder's digest is under ``authorities``, left out).
+_AURA_BONUS = "aura_of_protection"
+
+
+def _with_aura(out: dict[str, Any], provenance: Any) -> dict[str, Any]:
+    """*out*, plus the Aura of Protection bonus *provenance* carries, if any:
+    absent, the key is too, so a row's name cannot match an empty slot."""
+    found = _keyed(provenance, _AURA_BONUS)
+    return {**out, _AURA_BONUS: found} if found else out
+
+
+def _rider(case: dict[str, Any], effects: Any, provenance: Any) -> dict[str, Any]:
+    """The conditions *effects* apply. With *rider* (the condition the
+    source says the hit or effect applies), the result changed exactly when
+    it did not land *and* the record says it met an Immunity: judged on the
+    rider alone, so damage another feature changes (Rage's resistance), a
+    miss or a target killed outright cannot pass for the Immunity."""
+    applied = sorted({e.target for e in effects if e.operation == "apply_condition"})
+    out: dict[str, Any] = {"applied": applied}
+    if "rider" in case:
+        riders = _keyed(provenance, "rider")
+        met = any(
+            isinstance(r, dict) and r.get("condition") == "immune" for r in riders
+        )
+        out["changed"] = case["rider"] not in applied and met
+    return out
+
+
 def _save(case: dict[str, Any]) -> dict[str, Any]:
+    """The subject's save (``saves.prepare``). *imposes*: the conditions a
+    failure applies; each is also put to the seam that applies it
+    (``defense.condition_immune``), so an Immunity that acts there, not on
+    the roll, is seen: the result changed exactly when one would not land."""
+    subject = _subject(case["subject"])
+    imposes = [ConditionKind(c) for c in case.get("imposes", ())]
     prepared = saves.prepare(
-        _subject(case["subject"]),
-        AbilityScore(case["ability"]),
-        15,
-        "ac1",
-        frozenset(ConditionKind(c) for c in case.get("imposes", ())),
+        subject, AbilityScore(case["ability"]), 15, "ac1", frozenset(imposes)
     )
+    immune = [c.value for c in imposes if defense.condition_immune(subject, c)]
     # Authorities are left out: a digest says a source was read, not that it
     # changed the roll.
     return {
@@ -445,17 +491,20 @@ def _save(case: dict[str, Any]) -> dict[str, Any]:
         "disadvantage": prepared.disadvantage_sources,
         "failure": prepared.automatic_failure,
         "breakdown": prepared.breakdown,
+        "immune_to": immune,
+        "changed": bool(immune),
     }
 
 
 def _death_save(case: dict[str, Any]) -> dict[str, Any]:
     character = _character(case["subject"])
     prepared = lifecycle.prepare(_dying(character))
-    return {
+    out = {
         "expression": prepared.expression,
         "advantage": prepared.advantage_sources,
         "disadvantage": prepared.disadvantage_sources,
     }
+    return {**out, _AURA_BONUS: prepared.aura[0]} if prepared.aura else out
 
 
 def _damage(case: dict[str, Any]) -> dict[str, Any]:
@@ -510,13 +559,16 @@ def _creature_attack(case: dict[str, Any]) -> dict[str, Any]:
     record = _resolve(proposal, target, {_key(attacker): attacker}, dice)
     provenance = json.loads(record.modifiers_json)
     parts = provenance.get("damage") or []
-    return {
+    out = {
         "damage": parts,
         "changed": any(
             p.get("taken") != p.get("rolled") or p.get("outcome") not in _PLAIN
             for p in parts
         ),
+        # *rider*: judged on the condition instead (``_rider``).
+        **_rider(case, record.sheet_effects, provenance),
     }
+    return _with_aura(out, provenance)
 
 
 def _bystander_drop(case: dict[str, Any]) -> dict[str, Any]:
@@ -639,7 +691,10 @@ def _aura_route(case: dict[str, Any]) -> dict[str, Any]:
     (Relentless Rage, Undead Fortitude), or a condition another creature's
     hit applies (*struck_by*: its attacker, entry and further selection
     facts; a Sprite's Enchanting Bow charms with no save). Rolled means no
-    aura question."""
+    aura question. The delivered records show what was executed: an Aura of
+    Protection bonus on the save, and the conditions applied (*rider*: see
+    ``_rider``). *answer*: the saver's player's answer to a question (a
+    Relentless Rage save is offered, never made for the player)."""
     holder = _character(case["holder"])
     in_range = (_ref(holder),) if case["in_range"] else ()
     saver = case["saver"]
@@ -687,8 +742,39 @@ def _aura_route(case: dict[str, Any]) -> dict[str, Any]:
         target = _dying(_character(saver))
         call = (target, _edge(target, auras_in_range=in_range), [holder])
         kw = {"document": TurnCoordination(), "subjects": (target,)}
-    _, dice = _turn(*call, **kw)  # an aura question refuses here
-    return {"rolled": dice.roll.called, "changed": False}
+    with _answering_turn(case.get("answer")):
+        result, dice = _turn(*call, **kw)  # an aura question refuses here
+    effects = [e for p in result.proposals for e in p.sheet_effects]
+    records = [json.loads(p.modifiers_json) for p in result.proposals]
+    out = {
+        "rolled": dice.roll.called,
+        "changed": False,
+        **_rider(case, effects, records),
+    }
+    return _with_aura(out, records)
+
+
+@contextmanager
+def _answering_turn(answer: str | None) -> Iterator[None]:
+    """``_turn``'s dice answering every question with *answer* (``decide``
+    is looked up on the type); ``None``: as ``_turn`` builds them, asking
+    nothing."""
+    if answer is None:
+        yield
+        return
+    plain = discovery._death_dice
+
+    class _Deciding(MagicMock):
+        def decide(self, _request: Any) -> str:
+            return str(answer)
+
+    def deciding() -> MagicMock:
+        dice = _Deciding()
+        dice.roll.side_effect = plain().roll.side_effect
+        return dice
+
+    with patch.object(discovery, "_death_dice", deciding):
+        yield
 
 
 def _roster_begin_turn(case: dict[str, Any]) -> dict[str, Any]:
@@ -1106,13 +1192,14 @@ def test_bypassing_the_inactive_aura_switch_is_reported(
 ) -> None:
     """A dying Paladin 6's own death save is silent because the aura is off
     while its holder is Incapacitated (classes.md:5623), not because the
-    aura went unread: with the switch bypassed, the refusal naming it
-    returns."""
+    aura went unread: with the switch bypassed (C25: ``auras.active``, and
+    the bystander check's), the bonus is wrongly added and reported."""
     monkeypatch.setattr(bystanders, "settled_incapacitated", lambda _s: False)
+    monkeypatch.setattr(auras, "active", lambda _h: True)
     [problem] = compare("aura_of_protection")
     assert problem.startswith(
         "aura_of_protection[2] inapplicable death_save: expected silent, observed "
-        "refused_naming"
+        "executed"
     )
 
 
@@ -1144,25 +1231,95 @@ def test_dropping_the_order_bonuses_is_reported(
 def test_dropping_aura_of_devotion_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Aura of Devotion isolated (m1-playtest-combat): with it dropped from
-    the save contributors, the holder's Charmed save still refuses, through
-    Aura of Protection, but no longer names it (reported); with its Immunity
-    dropped, the Sprite's no-save charm lands on the holder and on an ally in
-    the aura (omissions)."""
+    """Aura of Devotion isolated (m1-playtest-combat, rebound to C25): with it
+    dropped from every list that reads it, including its typed Immunity
+    (``auras.IMMUNITY``), the holder's Charmed save, the Sprite's no-save
+    charm on the holder and on an ally in the aura all land (omissions)."""
     aura = "classes.paladin.oath_of_devotion.aura_of_devotion"
     monkeypatch.delitem(saves.SAVE_CONTRIBUTORS, aura)
     monkeypatch.delitem(defense.CONDITION_IMMUNITY_FEATURES, aura)
     monkeypatch.delitem(bystanders.IMMUNITY_AURAS, aura)
+    monkeypatch.delitem(auras.IMMUNITY, aura)
     problems = compare("aura_of_devotion")
-    assert any(
-        p.startswith(
-            "aura_of_devotion[0] applicable save: expected refused_naming, observed "
-            "refused_other"
-        )
-        for p in problems
-    ), problems
+    assert len(problems) == 3, problems
+    assert _omitted(problems, "aura_of_devotion[0] applicable save")
     assert _omitted(problems, "aura_of_devotion[3] applicable creature_attack")
     assert _omitted(problems, "aura_of_devotion[5] applicable aura_route")
+
+
+def test_bypassing_the_aura_bonus_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no Aura of Protection bonus (C25 ``auras.save_bonus``), the
+    holder's own save, an ally's death save, a GameMaster-named ally's save,
+    a Ghoul Claw save, a Relentless Rage save and both Zombies' Undead
+    Fortitude saves roll without it: every one an omission."""
+    monkeypatch.setattr(auras, "save_bonus", lambda _s: None)
+    expected = {
+        "aura_of_protection": (
+            "[0] applicable save",
+            "[3] applicable aura_route",
+            "[6] applicable aura_route",
+            "[7] applicable creature_attack",
+        ),
+        "relentless_rage": ("[1] applicable aura_route",),
+        "undead_fortitude": ("[4] applicable aura_route", "[5] applicable aura_route"),
+    }
+    for row, wheres in expected.items():
+        problems = compare(row)
+        assert len(problems) == len(wheres), problems
+        for where in wheres:
+            assert _omitted(problems, f"{row}{where}"), problems
+
+
+def test_bypassing_the_typed_immunities_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no typed Immunity (C25 ``auras.immune``), Courage's Frightened,
+    Devotion's Charmed and Mindless Rage's both land, on a failed save, on a
+    no-save hit and on an ally in the aura: every one an omission."""
+    monkeypatch.setattr(auras, "immune", lambda *_: False)
+    expected = {
+        "aura_of_courage": (
+            "[0] applicable save",
+            "[2] applicable creature_attack",
+            "[4] applicable aura_route",
+        ),
+        "aura_of_devotion": (
+            "[0] applicable save",
+            "[3] applicable creature_attack",
+            "[5] applicable aura_route",
+        ),
+        "mindless_rage": ("[0] applicable save", "[2] applicable creature_attack"),
+    }
+    for row, wheres in expected.items():
+        problems = compare(row)
+        assert len(problems) == len(wheres), problems
+        for where in wheres:
+            assert _omitted(problems, f"{row}{where}"), problems
+
+
+def test_untyping_the_auras_restores_the_refusals_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Executed only because C25 types them: with the shapes unread
+    (``auras.typed``), every executed aura case refuses again, before any
+    die, naming the aura (the C24 behaviour), so execution is not read off
+    a fixture that merely stops refusing."""
+    monkeypatch.setattr(auras, "typed", lambda *_: False)
+    for row, executed in {
+        "aura_of_protection": (0, 3, 6, 7),
+        "aura_of_courage": (0, 2, 4),
+        "aura_of_devotion": (0, 3, 5),
+        "mindless_rage": (0, 2),
+        "relentless_rage": (1,),
+        "undead_fortitude": (4, 5),
+    }.items():
+        problems = compare(row)
+        for i in executed:
+            assert any(
+                p.startswith(f"{row}[{i}] applicable")
+                and "expected executed, observed refused_naming" in p
+                for p in problems
+            ), problems
 
 
 def test_bypassing_loathsome_limbs_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:

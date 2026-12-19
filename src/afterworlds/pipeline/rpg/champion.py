@@ -147,7 +147,8 @@ def _rally(
     ability = AbilityScore(str(_value(getattr(fact, "adds_modifier"))))  # noqa: B009
     score, _ = ability_score(character.index, state, ability)
     amount = max(0, getattr(fact, "base") + (score - 10) // 2)  # noqa: B009
-    after = min(hp.maximum, hp.current + amount)
+    # The reduced maximum, as damage.bloodied and damage.regenerate read it.
+    after = min(hp.maximum - (hp.maximum_reduction or 0), hp.current + amount)
     effect = SheetEffect(
         target="current_hp",
         operation="set",

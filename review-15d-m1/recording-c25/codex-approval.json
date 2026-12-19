@@ -1,0 +1,75 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "I, Codex, approve C25 preview SHA256 97e3e38220680c1194017dc91cb729ec98c74eb845eef6dc853168d146bdbf86, oracle identity 64c513fe2938d4d81082920d8be920fad0c11b181a6a8094b71780369b1c4482 under schema 37 on fb8428f3e56b6e3241789481a306ed09ce9fa492, using Owner standing delegation, not personal Owner approval. Record and select this C25 in our worktree now with scoped receipt and verified native reproduction following C24 process. Approval applies only to the verified preview and its source readings, on 2026-12-18 Pacific.",
+  "approval_sentence_source": "Codex's approval, recording instruction and scope sentence, relayed exactly to the recording session on 2026-12-18 (recorded verbatim); not the Owner's words",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-18",
+  "receipt": "review-15d-m1/recording-c25/codex-approval-2026-12-18.md",
+  "receipt_sha256": "a94023180a2237cb51d9abe51d479ae01184273c585b2ee8dad36daaea8012ff",
+  "approved_commit": "fb8428f3e56b6e3241789481a306ed09ce9fa492",
+  "approved_commit_role": "the base revision the uncommitted packet ran on; the packet is bound by on-disk SHA-256",
+  "approved_branch": "crd-15d/m1-inspiration-c25",
+  "recording_branch": "crd-15d/m1-inspiration-c25",
+  "approved_packet": "review-15d-m1/native-c25/",
+  "approved_packet_report_sha256": "dc8ba4e684cc2fcc1852c1d65d34dba1b0353de58fb0b5e31007b2a329b1b744",
+  "approved_delta_report_sha256": "afb53cf56d5a58dd358ac786f0a4eb481db91ab8f7ce6e8820cab7c5098e11e9",
+  "approved_builder_sha256": "d35bd4634e2a4e762f3496e47da10d8dbdd052ed5da4712b877a463cfe82261d",
+  "approved_delta_check_sha256": "467c2862dc185bcddc287850a643e5c81c469717de05a00bb3c5838bef85672f",
+  "schema_patch_sha256": "4e34f4169bd6e3942a1aa530d2e1da1aff1f49f9685ba41db461b356c6651757",
+  "c25_sha256": "3435a95732131d86d15a0b089c6818bc208d7f7dec780b9391d8bee17fca1974",
+  "reviewed_preview_sha256": "97e3e38220680c1194017dc91cb729ec98c74eb845eef6dc853168d146bdbf86",
+  "summary": "types 8 facts on 6 components: the GameMaster's Heroic Inspiration award, Aura of Protection's 10-foot Emanation, Charisma save bonus and one-aura limit, Aura Expansion's 30-foot aura, Aura of Courage's Frightened and Aura of Devotion's Charmed immunity within the aura, and Mindless Rage's Charmed and Frightened immunity while raging",
+  "proposals": {
+    "checks-actions-rests": {
+      "proposal_identity": "404efcc46db6dc641cb9f67058e5a0e69fc46879e750634149cb4a24bfa79cdd",
+      "rendered_sha256": "b8530841447b4ce215a47320dce45bb439f423e2502480876ed7751c0696dfc0"
+    },
+    "classes": {
+      "proposal_identity": "abc143bbe3b5e5199008ba32d38cfdc3b9bcef1e0cd3ffd18a0e9be8de73fdb4",
+      "rendered_sha256": "2bd1ed584d677b776e2db2c8621dcfd57cb1d6e229a6761c2ae5645b183bc640"
+    }
+  },
+  "replaced_proposals": {
+    "checks-actions-rests": {
+      "proposal_identity": "5a0c4b652a3299e521adcae800eb978aff2689edd5325021b7f454ad0da5381f",
+      "rendered_sha256": "d421e77317e92a10b6a21dfde7a12f35056ec581cb761aa8cca4b5ff70046060"
+    },
+    "classes": {
+      "proposal_identity": "226387df83c85316030a0716522f6fc00ac349d19122eb62d9e8c513d83857ec",
+      "rendered_sha256": "e2bb7b778e6fa280be59c47469d4207c0674f1a93bde7ff602eb0fd77fa5b435"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-37",
+    "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac"
+  ],
+  "lift": "5d-lift-schema-36-to-37",
+  "oracle_identity": "64c513fe2938d4d81082920d8be920fad0c11b181a6a8094b71780369b1c4482",
+  "projection": "bca371d8-c6cb-56de-a846-c5a08bf1e119",
+  "projection_payload_hash": "7a32ab40d427a60b065e7e389d1b47595d65172bed0375470b676557cd22d5b4",
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c24.json",
+  "prior_oracle_sha256": "b7216657b32f8363c74e52c9a2c9879c0ce6089f299295f923d8f18abb32acdb",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c25.json",
+  "permits": [
+    "landing schema 37 in src: exactly schema37.patch, the four ingestion files",
+    "recording the C25 successor on the unchanged recorded C24 successor under schema 37",
+    "selecting the recorded C25 successor",
+    "tests of recording and affected ingestion",
+    "verifying native reproduction and publication in a private store copy"
+  ],
+  "does_not_permit": [
+    "git writes (commit, stage)",
+    "pushing",
+    "production publication",
+    "deployment or activation",
+    "merging to main",
+    "rewriting the approved packet or prior oracles",
+    "capability.py versions, governing pins and CERTIFIED_RELEASE",
+    "AC1, the inventory migration, runtime and certification pins",
+    "other agents",
+    "closing #231"
+  ],
+  "boundary": "Approval applies only to the verified preview and its source readings. Recording installs local repository authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the two touched batches. Not publication, deployment or activation. capability.py and CERTIFIED_RELEASE, governing pins, certification tests, the runtime and the inventory belong to a separate worker."
+}

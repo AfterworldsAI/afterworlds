@@ -3182,6 +3182,19 @@ class OrchestratorService:
                 elif delivery is not None:
                     assert sequences is not None  # noqa: S101 — resume requires it
                     sequences.complete(session, delivery, writer_result.turn_id)
+                    award = adj_result.heroic_inspiration_award
+                    if award is not None:
+                        # #231 M1: the paused Turn's award has no event; its
+                        # die-less row joins the ledger's final audit, after
+                        # it, and commits or rolls back with it (ADR-015b).
+                        self._write_rpg_audit(
+                            session,
+                            adj_result.model_copy(update={"proposals": (award,)}),
+                            writer_result.turn_id,
+                            story_id,
+                            rpg_session_id,
+                            rpg_character_id,
+                        )
                 elif (
                     adj_result.sequence is not None
                     and adj_result.sequence.fall is not None
@@ -4206,6 +4219,37 @@ class OrchestratorService:
                         for i, v in enumerate(adj_result.writer_views)
                         if i not in gone
                     ),
+                }
+            )
+        if delivery.award is not None and delivery.due is None:
+            # #231 M1 (ADR-015b): the paused Turn's GameMaster Heroic
+            # Inspiration award, given after the sequence's last operation on
+            # its final delivery, on the holding those operations leave; it
+            # is applied and audited with this Turn, so it lands once.
+            from afterworlds.pipeline.rpg import inspiration
+            from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+
+            try:
+                award, award_view = inspiration.given(
+                    delivery.prepared.sheet,
+                    delivery.award,
+                    adj_result.proposals,
+                    gm_cheating=delivery.gm_cheating,
+                    beside=delivery.records,
+                )
+            except AdjudicationRefusal as exc:
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"adjudication pass failed: {exc}",
+                    planner_skipped=True,
+                )
+            adj_result = adj_result.model_copy(
+                update={
+                    "proposals": (*adj_result.proposals, award),
+                    "writer_views": (*adj_result.writer_views, award_view),
+                    "heroic_inspiration_award": award,
                 }
             )
         if movement is not None:
@@ -7383,6 +7427,26 @@ def _with_fall(
             "a fall in a Turn that starts or completes an action sequence is not"
             " recorded yet"
         )
+    from afterworlds.pipeline.rpg import inspiration
+
+    award = adj_result.heroic_inspiration_award
+    if award is not None:
+        # #231 M1: the award comes after the Turn's operations, so after the
+        # fall too: taken out here (the fall never spends it) and given again
+        # after the fall's record, or by the fall's sequence (ADR-015b).
+        told = [
+            inspiration.writer_view(award, beside_hidden=hidden)
+            for hidden in (False, True)
+        ]
+        adj_result = adj_result.model_copy(
+            update={
+                "proposals": tuple(r for r in adj_result.proposals if r != award),
+                "writer_views": tuple(
+                    v for v in adj_result.writer_views if v not in told
+                ),
+                "heroic_inspiration_award": None,
+            }
+        )
     if any(
         e.target in HIT_POINT_TARGETS
         and e.subject_kind in (None, "character")
@@ -7504,6 +7568,7 @@ def _with_fall(
             steps=tuple(dice.new_steps),
             pause=pause,
             fall=fall_stored(fall),
+            award=None if award is None else inspiration.reason_of(award),
         )
         return adj_result.model_copy(
             update={
@@ -7513,10 +7578,29 @@ def _with_fall(
         )
     except AdjudicationRefusal as exc:
         return f"the fall's damage could not be adjudicated: {exc}"
-    return adj_result.model_copy(
+    fell = adj_result.model_copy(
         update={
             "proposals": (*adj_result.proposals, record),
             "writer_views": (*adj_result.writer_views, view),
+        }
+    )
+    if award is None:
+        return fell
+    try:
+        given, told_now = inspiration.given(
+            sheet,
+            inspiration.reason_of(award),
+            fell.proposals,
+            gm_cheating=award.gm_cheating_at_roll,
+            beside=fell.proposals,
+        )
+    except AdjudicationRefusal as exc:
+        return f"the Heroic Inspiration award could not follow the fall: {exc}"
+    return fell.model_copy(
+        update={
+            "proposals": (*fell.proposals, given),
+            "writer_views": (*fell.writer_views, told_now),
+            "heroic_inspiration_award": given,
         }
     )
 

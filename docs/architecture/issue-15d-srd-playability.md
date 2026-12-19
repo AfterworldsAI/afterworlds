@@ -209,8 +209,9 @@ inventory rows, and neither AC1 nor milestone 1 is complete.
 
 ## Milestone 1 status
 
-*Dated.* For the current M1 status, see "M1 playtest readiness (18 December
-2026)".
+*Dated.* For the current M1 status, see "M1 current status (C25, 19 December
+2026)", which supersedes "M1 playtest readiness (18 December 2026)" where
+they differ.
 
 Delivered in the first PR: the inventory, its CI and release checks, and the
 v1 scope in Construction Readiness and ADR-015 Decision 7. The 23 priority
@@ -2031,7 +2032,9 @@ review, publication, activation and Owner acceptance.
 
 ## M1 playtest readiness (18 December 2026; `crd-15d/m1-playtest-readiness`)
 
-This section supersedes the two above where they differ.
+This section supersedes the two above where they differ. Its binding,
+inventory counts, aura and Heroic Inspiration statements are in turn
+superseded by "M1 current status (C25, 19 December 2026)".
 
 **Evidence baseline.** `6512ce5c` (#253 merged) plus this batch, as
 delivered in its PR. Results named below are focused diagnostics, run by
@@ -2161,6 +2164,188 @@ supersede them:
 
 **Not claimed.** Row closures, the M1 exit, Owner acceptance, CI or full
 gates, Codex review, publication and activation.
+
+## The GameMaster's Heroic Inspiration award (local, `crd-15d/m1-inspiration-c25`)
+
+Supersedes "the GameMaster's award has no route" in the sections above.
+Mechanism, C25 need and shared files: `.claude-pr/m1-award-scratch/award.md`.
+
+**Source.** `playing-the-game.md`:417-425 ("Your GM can give you Heroic
+Inspiration for a variety of reasons"; Only One at a Time) and
+`rules-glossary.md`:865-869 (a duplicate is lost unless given to a player
+character who lacks it). The occasion is GameMaster latitude
+(`play.d20_tests/gaining_heroic_inspiration`): no threshold, count or rate.
+
+**Route.** The adjudication tool carries `heroic_inspiration_award {reason}`, set out in prompt v48 under "Awarding Heroic Inspiration".
+- It has no recipient field, so the award always goes to the story's one character (ADR-015c), and extra fields are refused.
+- It comes **after the Turn's operations**, in the Turn where it is earned, so it never costs an extra Turn.
+
+`pipeline/rpg/inspiration` works in two steps:
+- `check`, before any die, makes every refusal: an untyped award, another release, an override, the limit, or an unrecorded holding. On a refusal the Turn fails and nothing is written.
+- `record`, after resolution, settles only the outcome, on the holding the Turn's own records left (`held_after`):
+  - a same-Turn spend is followed by a **gained** award;
+  - a same-Turn gain makes it **lost**;
+  - it is never spent on the Turn's own dice.
+
+The result is a code-owned record with no die. It is delivered as the Turn's last record, audited, applied and rolled back with the Turn:
+- in a Turn with no roll (Experience Points beside it);
+- beside rolls that resolve without a pause, a move interrupted for a Reaction included;
+- after a fall the move adds: it is taken off before the fall, so the fall's reroll never spends it, and given again after the fall's record (`inspiration.given`).
+
+It is refused, before any die, only beside a contest, whose audit is its participant ledger (Group 17).
+
+The Writer gets fixed code text. Beside a hidden roll, that text does not tell gained from lost. The reason stays in the backend. The spend is unchanged (`rerolls.py`).
+
+**Through a pause (ADR-015b status note, 2026-12-19).** The award no longer vanishes when the Turn pauses for the Sojourner (a reroll, keep-going, any decision or player die):
+- The award waits on the sequence: `SequenceStart.award`, then `_Plan.award` in `plan_json`. That is the only place it is stored before delivery, and it is backend only.
+- Delivery checkpoints give nothing.
+- The final delivery (`_resume`, with `delivery.due` unset) gives it after the last operation:
+  - certification is checked again;
+  - the outcome is settled on the holding the undelivered operations leave;
+  - it is applied with them;
+  - one die-less audit row is written after the ledger's rows (`complete`), in the same transaction.
+- It lands exactly once: the sequence's compare-and-swap completion and the transaction. A failed resume rolls it back, and the retry gives it once. A replay is refused.
+- A fall that asks the Sojourner carries the award on its own sequence.
+- Pre-existing, left as is: a Finesse pre-roll adjustment rebuilds the plan and drops its other optional fields (continuation, route choice, fall). The award is kept explicitly there.
+
+**Authority.** The award executes only on the certified release, with no override, where the bound package types two things:
+- the award on `gaining_heroic_inspiration`;
+- the limit of one on `only_one_heroic_inspiration`.
+
+Recorded C25 types the award as a field-less `heroic_inspiration_award` and keeps `gamemaster_latitude`.
+
+Certification is the certification owner's `capability.certify_award`: the pinned pair `AWARD_RULES`, then the shared record-level override policy, where authentic S1 is accepted.
+- **On C24's content the award refuses by name** (`missing_authority`).
+- C25 published but not yet certified refuses (`incompatible_certification`).
+- No operation's fingerprint moved from C24 to C25 (tested).
+
+**Evidence:** `review-15d-m1/m1-c25-award/README.md`. These are focused diagnostics only, on recorded C25 as certified in `capability` (nothing patched on the positive paths; only the C24, before-certification and malformed negatives patch).
+
+**On the owner's sheet (built in the same working tree).** `RpgSheetViewDTO` carries `heroic_inspiration` (held, not held, or null when unrecorded), the stored `heroic_inspiration_hidden_reroll` and `heroic_inspiration_preference_offered`. A character whose first Heroic Inspiration is a delivered GameMaster award is offered the existing hidden-roll preference through `POST /api/stories/{story_id}/rpg/sheet/heroic-inspiration-preference`:
+- unset by default (save on hidden rolls), never set for the player, and never blocking play or advancement;
+- Resourceful and Heroic Warrior choices made at setup or advancement stand, and the sheet refuses to change them;
+- the view never carries the GameMaster's reason or the award's giver.
+
+Evidence: `review-15d-m1/m1-c25-sheet/README.md`, with `tests/ingestion/mechanical/test_heroic_inspiration_sheet_on_published_release.py` (ownership, stale revision, reload, spent vs held, a second award, an award beside a roll, an existing Resourceful choice, the untyped award), `tests/services/dnd5e_state/test_heroic_inspiration_award_preference.py` and `frontend/src/RpgSheetPanel.heroicInspiration.test.tsx`. The holding is not on the visible-state panel.
+
+**Row.** The C25 inventory migration (`review-15d-m1/m1-c25-inventory/README.md`) links the award and sheet witnesses on `play.d20_tests/gaining_heroic_inspiration`, `glossary.heroic_inspiration/heroic_inspiration` and `only_one_heroic_inspiration`. Its dry run moves `gaining_heroic_inspiration` from `open` to `guarded_refusal`; the glossary row stays `open` (giving a duplicate away has no route). The inventory is not yet written.
+
+## M1 current status (C25, 19 December 2026; `crd-15d/m1-inspiration-c25`)
+
+This supersedes "Milestone 1 status" and "M1 playtest readiness (18 December
+2026)" where they differ. It describes an uncommitted working tree on base
+`fb8428f3` (#254 merged). Every result cited is a focused diagnostic from the
+linked note, not CI, full gates or acceptance.
+
+**Binding.** Recorded C25 is selected and certified in the worktree:
+projection `bca371d8-c6cb-56de-a846-c5a08bf1e119`, oracle
+`srd-5-2-1-corpus-8781d4e0-a3b-c25.json` (`f0bb90a4…d54c`), schema 37,
+adapter `15b-d20-22`, manifest `15b-manifest-18`. C24 (`6f4cce5b-…`) is
+superseded and refused on every executable operation. Codex approved the
+recording under the Owner's standing delegation; the Owner did not approve it
+personally. No operation or fall fingerprint moved; the award pin is
+`e57636d0…52da`. Evidence: `review-15d-m1/recording-c25/README.md`,
+`review-15d-m1/m1-c25-cert/README.md`.
+
+**Integrated on C25.**
+* The GameMaster's Heroic Inspiration award, including through a pause (the
+  section above; `review-15d-m1/m1-c25-award/README.md`).
+* The holding and the awarded character's hidden-roll preference on the
+  owner's sheet (the section above; `review-15d-m1/m1-c25-sheet/README.md`).
+* Aura of Protection, Aura Expansion, Aura of Courage, Aura of Devotion and
+  Mindless Rage now execute where certified and typed in the recorded shape;
+  otherwise they refuse by name before any die
+  (`review-15d-m1/m1-c25-auras/README.md`; admission in
+  `review-15d-m1/m1-c25-cert/README.md`).
+* The four #254 regressions, below (`review-15d-m1/m1-c25-regressions/README.md`).
+* The inventory and AC1 migration, prepared but not written: its dry run
+  touches 18 rows, links 1412 IDs and gives 90 `guarded_refusal` and 5713
+  `open` (`review-15d-m1/m1-c25-inventory/README.md`).
+
+**Ledger exception, proposed for acceptance by merge.** The ADR-015b status
+note of 2026-12-19 (proposed) amends the Final Audit Projection: when a paused
+Turn's final delivery gives the award, it writes one die-less
+`rpg_roll_audit` row after the ledger's rows, in the same transaction, with no
+`RollEventPayload` behind it. While pending, the GameMaster's reason lives
+only in `action_resolution_sequences.plan_json` (key `award`). There is no new
+table, column, migration, event kind or owner. This is the Invariant 11
+tradeoff the award note records; it takes effect only if the Owner accepts it
+with the merge.
+
+**Outstanding M1 checklist (GH #231, "Milestone 1 regression checklist").**
+Each item has a fix and a regression test in this working tree. Each stays
+open until both have merged and the evidence is linked.
+- [ ] **Rage and unrelated saves** (PR #248). `saves.py` reads Rage
+  preservation only while Rage has effects.
+  `tests/pipeline/rpg/test_m1_c25_regressions.py::test_a_rage_override_never_blocks_a_wizards_save[no-condition|paralyzed]`;
+  control `::test_a_rage_override_still_refuses_the_raging_barbarians_save`.
+- [ ] **Resourceful after a Long Rest** (PR #251). `steps.py` resets the
+  spend per operation; `sequence.py` binds fall reroll holders from the state
+  the Turn's records left.
+  `::test_a_long_rest_lets_a_later_operation_spend_heroic_inspiration_again`;
+  controls `::test_a_short_rest_gives_no_heroic_inspiration_back` and
+  `::test_one_operation_still_spends_heroic_inspiration_once`.
+- [ ] **Heroic Rally** (PR #252). `champion.py` caps healing at the reduced
+  maximum. `::test_heroic_rally_stops_at_the_reduced_maximum`; control
+  `::test_heroic_rally_without_a_reduction_heals_in_full`.
+- [ ] **Divine Order repair** (PR #253). `order_roles.py` lets the role's own
+  cantrip stay. `::test_both_roles_recorded_may_keep_the_role_cantrip[thaumaturge|magician]`,
+  `::test_two_cantrips_on_one_role_may_keep_either`,
+  `tests/services/dnd5e_state/test_order_role_retained_cantrip.py::test_both_roles_recorded_keeps_guidance_through_the_sheet`;
+  control `::test_a_cantrip_known_from_a_surviving_source_is_still_excluded`.
+
+**Remaining limitations** (each recorded in the linked note).
+* Award: a contest in the same Turn still refuses it; no delivered witness
+  resumes a checkpointed interrupted move with an award pending, or delivers
+  its later pause (`due`); on a fall's own sequence the neutral hidden wording
+  looks only at that sequence's records; a duplicate is lost unasked
+  (ADR-015c). (`m1-c25-award`)
+* Sheet: with `reroll_natural_1` set, a hidden natural 1 spend shows "not
+  held"; that note asks the Owner whether this is acceptable. A GameMaster-awarded
+  character who later gains Heroic Warrior is offered the preference again at
+  that level. The holding is not on the visible-state panel. (`m1-c25-sheet`)
+* Auras: allegiance is the GameMaster's naming; one `auras_in_range` per
+  operation; no record carries the Immunity's digest when an Immunity or
+  suppression changes an outcome. (`m1-c25-auras`, `m1-c25-cert`)
+* Regressions: no witness of a fall after a spend in one sequence, or of a
+  delivered Turn with a Long Rest between two rolls; the class-cantrip repair
+  offers still exclude every known cantrip. (`m1-c25-regressions`)
+* Inventory: no row is playable; the final migration run is the Owner's.
+* From "M1 playtest readiness", still open: Loathsome Limbs, Superior
+  Defense, Bound and Confer Fire Resistance, Goliath use or decline and
+  Stroke of Luck's replacement are refused, not executed; the three masked
+  defenses; legacy-only sheet repair; no live-GM store or live prompt
+  evidence.
+
+**Superseded statements in sibling notes.**
+* `review-15d-m1/m1-playtest/README.md` and "M1 playtest readiness":
+  "Binding. Still the selected C24", adapter `-21`/manifest `-17`, the
+  inventory counts 89/5714, "Heroic Inspiration: the GameMaster's award has
+  no route", and Aura of Devotion's Immunity and Aura of Protection's bonus
+  as "refused, not executed". C25 binds, the versions are `-22`/`-18`, the
+  prepared counts are 90/5713, the award is routed, and both auras execute.
+* `review-15d-m1/m1-c25-award/README.md`: "Visible holding and the hidden-roll
+  preference … belong to the UI/DTO peer" is built
+  (`m1-c25-sheet`). The three `test_aura_turns.py` neighbour failures were
+  the aura fixture's; the aura note's later run of that file passes.
+* `review-15d-m1/m1-c25-cert/README.md`, "Remaining": the 31
+  `test_auras.py` fixture failures are fixed (`m1-c25-auras`: 182 passed);
+  the inventory rebind to `-22`/`-18` is prepared (`m1-c25-inventory`).
+* `review-15d-m1/recording-c25/README.md`, "Certification": "`auras.py`
+  now checks release authority". The shipped reader dropped its per-reader
+  release check; admission is `certify_template` per feature, and the release
+  is certified once per operation (`m1-c25-cert`).
+* `review-15d-m1/m1-c25-sheet/README.md`, "Gaps": "`c25_selected` patches
+  `CERTIFIED_RELEASE` and `AWARD_FINGERPRINT` until certification lands".
+  Certification has landed; `c25_selected` now asserts the certified values
+  and patches nothing (`m1-c25-award`).
+* `review-15d-m1/m1-c25-auras/README.md`: the `mypy` error at
+  `service.py:1857` in the award block. The award note records a clean full
+  `mypy src/` (379 files) after its last source edit.
+
+**Not claimed.** Row closures, the M1 exit, Owner acceptance of the ledger
+exception or of any milestone, CI or full gates, Codex review, the inventory
+write, publication and activation.
 
 ## Surfaced for the Owner
 

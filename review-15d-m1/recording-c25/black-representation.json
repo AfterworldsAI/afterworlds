@@ -1,0 +1,14 @@
+{
+ "change": "Black formatting only: one dict entry's redundant parenthesised wrap joined onto one line",
+ "file": "src/afterworlds/ingestion/mechanical/representation.py",
+ "sha256_before": "5bcdb376c665a8be0b6ef8d4439bedfe4d3650741de46ea0ee422b45421058c3",
+ "sha256_after": "ad836794f24c485535f7087befb93c6745f09725300774a439eb59ac2660de6b",
+ "ast_identical": true,
+ "schema": [
+  "5d-representation-schema-37",
+  "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac"
+ ],
+ "selected_oracle_identity": "64c513fe2938d4d81082920d8be920fad0c11b181a6a8094b71780369b1c4482",
+ "selected_projection": "bca371d8-c6cb-56de-a846-c5a08bf1e119",
+ "approved_patch_unchanged": "review-15d-m1/native-c25/schema37.patch is not edited; its SANDBOX_PINS name the pre-format file"
+}

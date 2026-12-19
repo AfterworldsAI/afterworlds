@@ -86,6 +86,10 @@ class TurnCharacter:
     #: Instance ids of conditions the preflight projected (an earlier
     #: operation might apply them): never established state.
     speculative: frozenset[str] = frozenset()
+    #: The aura holders the GameMaster named as covering it in the operation
+    #: being checked or resolved (CRD Issue 15d, :func:`.auras.cover`): set
+    #: for that operation alone, never read from the store.
+    aura_cover: tuple[TurnCharacter, ...] = ()
 
     @property
     def sheet_id(self) -> UUID:
@@ -115,6 +119,8 @@ class TurnCreature:
     #: or resolved (CRD Issue 15d): set for that operation alone from the
     #: proposal's own call, never read from the store. ``None`` otherwise.
     in_sunlight: bool | None = None
+    #: As :attr:`TurnCharacter.aura_cover`.
+    aura_cover: tuple[TurnCharacter, ...] = ()
 
     @property
     def subject_id(self) -> UUID:

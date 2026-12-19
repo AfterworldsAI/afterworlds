@@ -224,6 +224,11 @@ class Delivery:
     #: Issue #211 (15b-47): the route the Sojourner was asked for, as
     #: ``RouteChoice.as_json()``, and the option they chose.
     route: tuple[dict[str, Any], str] | None = None
+    #: #231 M1: the pending GameMaster Heroic Inspiration award's reason
+    #: (``_Plan.award``) and the sequence's ``gm_cheating``; the final
+    #: delivery gives it, after the last operation.
+    award: str | None = None
+    gm_cheating: bool = False
 
 
 @dataclass
@@ -259,6 +264,9 @@ class _Plan:
     #: CRD Issue 15d: a fall whose damage asks the Sojourner, resolved as
     #: the operation after the proposals (``SequenceStart.fall``).
     fall: dict[str, Any] | None = None
+    #: #231 M1: a pending GameMaster Heroic Inspiration award's reason
+    #: (``SequenceStart.award``), given on the final delivery.
+    award: str | None = None
 
     @property
     def operations(self) -> int:
@@ -269,6 +277,7 @@ class _Plan:
     def dump(self) -> str:
         return _dump(
             {
+                "award": self.award,
                 "fall": self.fall,
                 "route_choice": self.route_choice,
                 "continuation": (
@@ -304,6 +313,7 @@ class _Plan:
             pending_decision=(int(pending[0]), int(pending[1])) if pending else None,
             route_choice=data.get("route_choice"),
             fall=data.get("fall"),
+            award=data.get("award"),
         )
 
 
@@ -524,6 +534,7 @@ class ActionResolutionService:
             unreached=start.unreached,
             route_choice=start.route_choice,
             fall=start.fall,
+            award=start.award,
         )
         if start.fall is not None and (start.proposals or start.route_choice):
             raise ActionSequenceIntegrityError("a fall's sequence holds the fall alone")
@@ -892,6 +903,8 @@ class ActionResolutionService:
             delivered_through=delivered_through,
             due=due,
             announcement=announced,
+            award=plan.award,
+            gm_cheating=plan.gm_cheating,
         )
 
     def checkpoint(
@@ -1659,6 +1672,7 @@ def _adjusted(plan: _Plan, snapshot: RollInstructionSnapshot, option_id: str) ->
         player_rolls=plan.player_rolls,
         revisions={**plan.revisions, key: snapshot.instruction_revision + 1},
         pending_decision=plan.pending_decision,
+        award=plan.award,
     )
 
 

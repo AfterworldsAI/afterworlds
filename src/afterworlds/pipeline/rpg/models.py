@@ -69,6 +69,11 @@ class AdjudicationPassResult(BaseModel):
     #: (``services.rpg_sheet.ExperienceAward``), in a Turn that resolved no
     #: roll. The orchestrator writes it with the delivery, once per Turn.
     experience_award: Any = None
+    #: CRD Issue 15d: the record of the GameMaster's Heroic Inspiration award
+    #: (``inspiration.record``), after the Turn's operations, in a Turn that
+    #: completed without a pause; once ``adjudicate`` returns it is also the
+    #: last of ``proposals``, so it is applied and audited with them.
+    heroic_inspiration_award: ResolvedAdjudicationRecord | None = None
     #: CRD Issue 15d: the depth of a Primal Knowledge specialty recall.
     specialty_recall: str | None = None
 

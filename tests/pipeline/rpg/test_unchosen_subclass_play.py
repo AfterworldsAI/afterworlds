@@ -205,16 +205,30 @@ def _state(cls: str, level: int) -> Dnd5eCharacterState:
 
 def test_a_paladin_7_in_range_without_a_subclass_refuses_a_charmed_save() -> None:
     """A bystander Paladin 7 whose sheet records no subclass could hold Aura
-    of Devotion: a Charmed save it covers refuses, pointing at its repair;
-    with the Oath of Devotion recorded, the aura is held and refuses as
-    unexecuted, as before."""
+    of Devotion: a Charmed save it covers refuses, pointing at its repair,
+    on superseded C24 and on recorded C25 alike. With the Oath of Devotion
+    recorded, the aura is held: unexecuted on C24, it refuses as before;
+    executed on C25 (#231 M1), the save is no question."""
+    from tests.pipeline.rpg.test_certification import _superseded_c24_index
+
     devotion = "classes.paladin.oath_of_devotion.aura_of_devotion"
-    index = c24_index()
-    for subclass, kind in (
-        (None, RefusalKind.MISSING_STATE),
-        ("classes.paladin.oath_of_devotion", RefusalKind.UNSUPPORTED_CAPABILITY),
+    for index, subclass, kind in (
+        (_superseded_c24_index(), None, RefusalKind.MISSING_STATE),
+        (
+            _superseded_c24_index(),
+            "classes.paladin.oath_of_devotion",
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+        ),
+        # ``c24_index`` reads the selected release, now recorded C25.
+        (c24_index(), None, RefusalKind.MISSING_STATE),
+        (c24_index(), "classes.paladin.oath_of_devotion", None),
     ):
-        state = _state("classes.paladin", 7)
+        state = legal_character(
+            index,
+            "classes.paladin",
+            7,
+            hit_die={c: d for c, _, d in CLASSES}["classes.paladin"],
+        )
         (cl,) = state.classes or ()
         holder = srd_character(
             state.model_copy(
@@ -226,13 +240,20 @@ def test_a_paladin_7_in_range_without_a_subclass_refuses_a_charmed_save() -> Non
             ),
             index=index,
         )
-        with pytest.raises(AdjudicationRefusal) as caught:
+
+        def ask(holder: Any = holder) -> None:
             bystanders.check_auras(
                 [holder],
                 [("character", "saver")],
                 (SubjectRef(kind="character", subject_id=holder.subject_id),),
                 frozenset({devotion}),
             )
+
+        if kind is None:
+            ask()
+            continue
+        with pytest.raises(AdjudicationRefusal) as caught:
+            ask()
         assert caught.value.kind is kind and devotion in caught.value.detail
 
 

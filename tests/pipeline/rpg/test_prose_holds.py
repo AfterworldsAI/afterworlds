@@ -538,10 +538,22 @@ def test_boon_of_fate_is_not_switched_off_by_incapacitation() -> None:
 
 
 def test_a_dying_paladins_own_death_save_rolls() -> None:
+    """Its own aura is inactive while it is Incapacitated: the death save
+    rolls, with none of its bonus. Awake, its saves take the aura (recorded
+    C25 executes it), or refuse naming it where the aura is not executable
+    (an override leaves it uncertified; superseded C24 left it untyped)."""
+    from afterworlds.pipeline.rpg import auras
+    from tests.pipeline.rpg.test_award_aura_certification import _feature_overridden
+
     prepared = lifecycle.prepare(_dying(_paladin()))
-    assert prepared.expression
+    assert prepared.expression and prepared.aura is None
+    awake = saves.prepare(_paladin(), AbilityScore.WISDOM, 15, "held")
+    assert "aura_of_protection" in awake.breakdown
+    uncertified = dataclasses.replace(
+        _paladin(), index=_feature_overridden(auras.PROTECTION)
+    )
     detail = _refused(
-        lambda: saves.prepare(_paladin(), AbilityScore.WISDOM, 15, "held")
+        lambda: saves.prepare(uncertified, AbilityScore.WISDOM, 15, "held")
     )
     assert "aura_of_protection" in detail
 

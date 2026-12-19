@@ -559,6 +559,8 @@ _OPERATION_LABELS = {
     Operation.CREATURE_MOVE.value: "Moves",
     Operation.READY.value: "Readies an action",
     Operation.CLOSE_DOOR.value: "Shuts the door",
+    # The GameMaster's award (pipeline/rpg/inspiration.py): no operation.
+    "heroic_inspiration_award": "Heroic Inspiration",
 }
 
 

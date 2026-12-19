@@ -287,6 +287,42 @@
 >   (no state records a turn's Slashing damage; its AC1 comparison row is unresolved at this
 >   writing); and every save contributor found, not only the first. They add no pending decision.
 
+> **Status note (2026-12-19, the GameMaster's Heroic Inspiration award through a pause, CRD Issue
+> 15d / #231 M1 — proposed):** C25 types the award (`play.d20_tests/gaining_heroic_inspiration`,
+> field-less `heroic_inspiration_award`). The award is not an operation, takes no die and asks
+> nothing. It comes after the Turn's operations and is settled on the holding they leave, so a
+> reroll in the same Turn never spends it. Everything that can refuse it (release, certification,
+> override, typed shape, the limit of one, a recorded holding) is checked before any die.
+> - Not paused: it is the Turn's last record, a die-less `rpg_roll_audit` row written with the
+>   Turn's records, and rolled back with them.
+> - Paused (a reroll, keep-going or any other decision or player die): the award is **kept, not
+>   dropped**. The GameMaster's reason is stored only in the sequence's backend plan
+>   (`action_resolution_sequences.plan_json`, key `award`). No player view, announcement, pending
+>   interaction, Writer pass or log receives it.
+> - Delivery checkpoints (15b-50) give nothing. The final delivery of the sequence gives the award
+>   after the last operation: certification is checked again, the outcome (gained or lost) is
+>   settled on the holding the undelivered operations leave, and the effect is applied with the
+>   rest.
+> - **Amendment to the Final Audit Projection:** in that same transaction, after the ledger's rows
+>   (`complete`), the award writes one die-less `rpg_roll_audit` row with no event behind it. It
+>   is the only row in a final delivery not projected from a `RollEventPayload`.
+> - Exactly once: the sequence's compare-and-swap completion with its transaction. A failed or
+>   refused delivery rolls the award back with everything else and the retry gives it once. A
+>   replayed resume is refused as completed. Certification refused at final delivery fails the
+>   delivery and leaves the sequence ready, as any re-check does.
+> - A fall joining the Turn after adjudication takes the award off and gives it again after the
+>   fall's record, so the fall's reroll never spends it. A fall that asks the Sojourner carries
+>   the award on its own sequence.
+> - A move interrupted for a Reaction completes or pauses as above. Its triggers are code-found
+>   and may be hidden creatures, so they never refuse the award. Evidence for this branch is
+>   service-level only: the completed Turn and `SequenceStart.award` on its pause. No delivered
+>   witness resumes a checkpointed move with an award, or delivers a later pause (`due`) with one
+>   pending. Both run the generic final-delivery and checkpoint code above.
+> - Still refused before any die: a Turn with a contest. Its audit is the participant ledger
+>   (Group 17), which has no place for a die-less row.
+>
+> No new table, column, migration, event kind or owner. Groups 1 to 18 are otherwise unchanged.
+
 ---
 
 ## Central Invariant

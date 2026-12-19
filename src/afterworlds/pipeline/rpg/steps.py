@@ -296,7 +296,10 @@ class SequenceDice:
     #: The next of the operation's accepted rolls, in the order drawn (a
     #: reroll is drawn between its die and the next one).
     _cursor: int = 0
-    #: Holders who expended Heroic Inspiration in this run.
+    #: Holders who expended Heroic Inspiration in the current operation. A
+    #: later operation's holders are bound from state with that expenditure
+    #: applied (:func:`.rerolls.bind`), so one regained meanwhile (a Long
+    #: Rest's Resourceful) is offered again (#251).
     _spent: set[tuple[str, str]] = field(default_factory=set)
     #: This run's dice of the current operation: ``die -> (snapshot, dice)``.
     _served: dict[int, tuple[RollInstructionSnapshot, DiceResult]] = field(
@@ -316,6 +319,7 @@ class SequenceDice:
         self._operation, self._hidden = index, hidden
         self._die = self._decision = self._cursor = 0
         self._served = {}
+        self._spent = set()
         with ids.scoped(ids.derived(self.sequence_id, f"operation:{index}")):
             yield
 
@@ -814,6 +818,10 @@ class SequenceStart:
     #: Rage at a drop to 0), as ``{"depth_ft", "expression", "prone"}``. It
     #: is the sequence's only operation; its die is the first step.
     fall: dict[str, Any] | None = None
+    #: #231 M1: the GameMaster's Heroic Inspiration award this Turn made,
+    #: as its reason (GameMaster-only, backend plan only). It is given after
+    #: the sequence's last operation, on its final delivery (ADR-015b).
+    award: str | None = None
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,

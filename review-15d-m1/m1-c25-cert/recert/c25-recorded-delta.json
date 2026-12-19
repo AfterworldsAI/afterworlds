@@ -1,0 +1,233 @@
+{
+ "award_rules": {
+  "c24": "3579333ebd4de71011bbccea953541be5fc5c94ba720e2b30ee96addb9685406",
+  "c25_preview": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "changed": [
+   [
+    "play.d20_tests",
+    "gaining_heroic_inspiration",
+    "a138eeea07a2c23a8c2b33bb6f384b9ad6eb8cbd4a619ef9764f1a8d43318577"
+   ]
+  ],
+  "pin": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "re_pin_on_selection": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da"
+ },
+ "c24_projection": "6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57",
+ "c25_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c25.json",
+ "c25_oracle_sha256": "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c",
+ "c25_preview_projection": "bca371d8-c6cb-56de-a846-c5a08bf1e119",
+ "components_changed": [
+  "classes.barbarian.path_of_the_berserker.mindless_rage/mindless_rage",
+  "classes.paladin.aura_expansion/aura_expansion",
+  "classes.paladin.aura_of_courage/aura_of_courage",
+  "classes.paladin.aura_of_protection/aura_of_protection",
+  "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion",
+  "play.d20_tests/gaining_heroic_inspiration"
+ ],
+ "fall_rules": {
+  "fall": {
+   "c24": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "c25_preview": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "pin": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355"
+  },
+  "fall_damage": {
+   "c24": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "c25_preview": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "pin": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1"
+  },
+  "slow_fall_reaction": {
+   "c24": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "c25_preview": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "pin": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b"
+  }
+ },
+ "fingerprints_moved": [],
+ "operations": {
+  "begin_turn": {
+   "c24": "cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f",
+   "c25_preview": "cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f",
+   "changed": [],
+   "pin": "cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f"
+  },
+  "close_door": {
+   "c24": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "c25_preview": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "changed": [],
+   "pin": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf"
+  },
+  "contest": {
+   "c24": "787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f",
+   "c25_preview": "787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f",
+   "changed": [],
+   "pin": "787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f"
+  },
+  "creature_attack": {
+   "c24": "c0dda41421466b9c23278e51a159dc4c68471beb1808f92c88c149758a559a78",
+   "c25_preview": "c0dda41421466b9c23278e51a159dc4c68471beb1808f92c88c149758a559a78",
+   "changed": [],
+   "pin": "c0dda41421466b9c23278e51a159dc4c68471beb1808f92c88c149758a559a78"
+  },
+  "creature_move": {
+   "c24": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "c25_preview": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "changed": [],
+   "pin": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579"
+  },
+  "creature_save_effect": {
+   "c24": "5859189fc1c1ee4ed9ca694a6110e0b40bc5fc271023f9985fa7f7e8b5f2f409",
+   "c25_preview": "5859189fc1c1ee4ed9ca694a6110e0b40bc5fc271023f9985fa7f7e8b5f2f409",
+   "changed": [],
+   "pin": "5859189fc1c1ee4ed9ca694a6110e0b40bc5fc271023f9985fa7f7e8b5f2f409"
+  },
+  "creature_species": {
+   "c24": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "c25_preview": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "changed": [],
+   "pin": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1"
+  },
+  "death_saving_throw": {
+   "c24": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "c25_preview": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "changed": [],
+   "pin": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210"
+  },
+  "decline_reaction": {
+   "c24": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "c25_preview": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "changed": [],
+   "pin": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601"
+  },
+  "difficulty_check": {
+   "c24": "899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9",
+   "c25_preview": "899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9",
+   "changed": [],
+   "pin": "899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9"
+  },
+  "end_encounter": {
+   "c24": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "c25_preview": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "changed": [],
+   "pin": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2"
+  },
+  "end_turn": {
+   "c24": "ae8ed90aecf62cfc393458854f1704266893851ad919cb4ef87e10d511e5acb4",
+   "c25_preview": "ae8ed90aecf62cfc393458854f1704266893851ad919cb4ef87e10d511e5acb4",
+   "changed": [],
+   "pin": "ae8ed90aecf62cfc393458854f1704266893851ad919cb4ef87e10d511e5acb4"
+  },
+  "fixed_dc_check": {
+   "c24": "3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c",
+   "c25_preview": "3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c",
+   "changed": [],
+   "pin": "3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c"
+  },
+  "initiative": {
+   "c24": "201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",
+   "c25_preview": "201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",
+   "changed": [],
+   "pin": "201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf"
+  },
+  "join_encounter": {
+   "c24": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "c25_preview": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "changed": [],
+   "pin": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272"
+  },
+  "knockout_recovery": {
+   "c24": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "c25_preview": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "changed": [],
+   "pin": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68"
+  },
+  "leave_encounter": {
+   "c24": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "c25_preview": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "changed": [],
+   "pin": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2"
+  },
+  "rage": {
+   "c24": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "c25_preview": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "changed": [],
+   "pin": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034"
+  },
+  "ready": {
+   "c24": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "c25_preview": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "changed": [],
+   "pin": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2"
+  },
+  "rest": {
+   "c24": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "c25_preview": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "changed": [],
+   "pin": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1"
+  },
+  "stabilize": {
+   "c24": "deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c",
+   "c25_preview": "deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c",
+   "changed": [],
+   "pin": "deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c"
+  },
+  "stable_recovery": {
+   "c24": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "c25_preview": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "changed": [],
+   "pin": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68"
+  },
+  "start_encounter": {
+   "c24": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "c25_preview": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "changed": [],
+   "pin": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272"
+  },
+  "tool_check": {
+   "c24": "86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34",
+   "c25_preview": "86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34",
+   "changed": [],
+   "pin": "86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34"
+  },
+  "weapon_attack": {
+   "c24": "cbd21f923100997ff28878b727c662a4010ecfee7aaed84704ab59f3a3c413ec",
+   "c25_preview": "cbd21f923100997ff28878b727c662a4010ecfee7aaed84704ab59f3a3c413ec",
+   "changed": [],
+   "pin": "cbd21f923100997ff28878b727c662a4010ecfee7aaed84704ab59f3a3c413ec"
+  }
+ },
+ "record_templates_digest_moved": {
+  "classes.barbarian.path_of_the_berserker.mindless_rage": {
+   "c24": "ccadad6fa59895f8044ce861733a72a62719b9363de982367075108bb3013396",
+   "c24_digest_stored_in": [],
+   "c25_preview": "00ccec61687fad875ea2b0006f9cd80c88d0d056a2b7d1ad140ce911d9a6d39b"
+  },
+  "classes.paladin.aura_expansion": {
+   "c24": "c5e4ed0bfddc08b765f005a166eff8aff81cc88a59434008c5bcf9b3757d2f11",
+   "c24_digest_stored_in": [],
+   "c25_preview": "eff1b44400ce92ac6e2c14d8aef0caafa9f834958f6b15985862c22771bfb692"
+  },
+  "classes.paladin.aura_of_courage": {
+   "c24": "0afccb3f6e380a4b77e1a734002eb95d2050dd3824429198a8bf626558a89f5b",
+   "c24_digest_stored_in": [],
+   "c25_preview": "1de4b263772bdfbf103320c132e76ada84e0fd23b0dbcf4b7eb1be0129a7438d"
+  },
+  "classes.paladin.aura_of_protection": {
+   "c24": "d1767565662e94039ea377ab877d3e3cc739520176505bb03b4ff6f068f18348",
+   "c24_digest_stored_in": [],
+   "c25_preview": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+  },
+  "classes.paladin.oath_of_devotion.aura_of_devotion": {
+   "c24": "47f31d6c7681ba91ec09e83630616f2c4dc8ada6e8776c1dc5adbc90bddfb04b",
+   "c24_digest_stored_in": [],
+   "c25_preview": "bd2d34f7c421d854a2bfa9955ef30cc5f36878c18feadaa19a41590db2631a6c"
+  },
+  "play.d20_tests": {
+   "c24": "1ed24318e72a4edd2710ba7683f203b13b85f994ff127fa9ffcb31fd4792d6c1",
+   "c24_digest_stored_in": [],
+   "c25_preview": "7c80548c01dc462b4ba9f222fd9e4698f5d1e94b2d6a89fedf15f363303f07e5"
+  }
+ },
+ "versions": {
+  "adapter": "15b-d20-22",
+  "manifest": "15b-manifest-18"
+ }
+}

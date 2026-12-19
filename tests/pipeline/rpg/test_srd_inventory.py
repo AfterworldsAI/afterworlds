@@ -156,10 +156,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:b7216657b32f8363c74e52c9a2c9879c0ce6089f299295f923d8f18abb32acdb"
+        "sha256:f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c"
     )
-    assert header["projection_uuid"] == "6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57"
-    assert header["representation_schema"] == "5d-representation-schema-36"
+    assert header["projection_uuid"] == "bca371d8-c6cb-56de-a846-c5a08bf1e119"
+    assert header["representation_schema"] == "5d-representation-schema-37"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)
@@ -277,7 +277,7 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         r["id"] for r in inventory["rows"] if r["disposition"] == "guarded_refusal"
     }
     # The two order bonuses (M1), then the Rage batch guarded at C19 and moved
-    # onto the recorded C20, C21, C23, then C24: executed where play reaches
+    # onto the recorded C20, C21, C23, C24, then C25: executed where play reaches
     # it, refused precisely elsewhere, so none closes (review-15d-m1/
     # recording-c19/inventory/, review-15d-m1/recording-c20/inventory/
     # dispositions.py, review-15d-m1/recording-c21/inventory/c21_dispositions.py,
@@ -390,6 +390,8 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion",
         "classes.paladin.aura_of_protection/aura_of_protection",
         "monsters.troll.troll/traits",
+        # Guarded on C25 (review-15d-m1/m1-c25-inventory/): the GameMaster's award.
+        "play.d20_tests/gaining_heroic_inspiration",
     }
     # Nothing in 15d is closed yet.
     assert not [r for r in inventory["rows"] if r["disposition"] in inv.CLOSED]

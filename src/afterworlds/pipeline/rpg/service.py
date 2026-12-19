@@ -37,7 +37,7 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
@@ -90,6 +90,7 @@ from afterworlds.pipeline.provider._models import (
     ProviderToolDefinition,
 )
 from afterworlds.pipeline.rpg import (
+    auras,
     bystanders,
     checks,
     committed,
@@ -102,6 +103,7 @@ from afterworlds.pipeline.rpg import (
     encounter_rewards,
     encounters,
     fiend,
+    inspiration,
     prose_holds,
     reactions,
     rerolls,
@@ -1840,6 +1842,28 @@ class RpgAdjudicationPassService:
                     )
                 }
             )
+        inspired = result.heroic_inspiration_award
+        if inspired is not None and result.sequence is None:
+            # The completed Turn's last record (#231 M1): applied, audited and
+            # rolled back with the Turn; the Writer gets code's words only.
+            result = result.model_copy(
+                update={
+                    "proposals": (*result.proposals, inspired),
+                    "writer_views": (
+                        *result.writer_views,
+                        inspiration.writer_view(
+                            inspired,
+                            beside_hidden=any(
+                                p.visibility is RollVisibility.HIDDEN for p in proposed
+                            )
+                            or any(
+                                r.visibility is RollVisibility.HIDDEN
+                                for r in result.proposals
+                            ),
+                        ),
+                    ),
+                }
+            )
         award = result.experience_award
         # A share of 0 changes nothing the Sojourner owns: nothing to say.
         # An encounter's pool, helpers and defeats are never published
@@ -2018,6 +2042,41 @@ class RpgAdjudicationPassService:
                 RefusalKind.INVALID_SELECTION,
                 "Experience Points are awarded in a Turn that proposes no roll",
             )
+        # #231 M1: the GameMaster's Heroic Inspiration award comes after the
+        # Turn's operations. Everything that could refuse it is checked here,
+        # before any die; it is given when the Turn's last operation resolves
+        # (below), or, if the Turn pauses, by its sequence's final delivery.
+        inspiring = output.heroic_inspiration_award
+        checked = None
+        if inspiring is not None:
+            if any(p.operation == Operation.CONTEST.value for p in proposals):
+                # A contest is audited from its event ledger (Group 17), which
+                # a die-less record does not join.
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    "Heroic Inspiration is not awarded in a Turn with a contest",
+                )
+            checked = inspiration.check(sheet)
+
+        def finished(done: AdjudicationPassResult) -> AdjudicationPassResult:
+            """The Turn, with the award last: settled on the holding its
+            operations left (a spend, a gain). A paused Turn's sequence holds
+            it, privately, for its final delivery (ADR-015b)."""
+            if inspiring is None or checked is None:
+                return done
+            if done.sequence is not None:
+                return done.model_copy(
+                    update={"sequence": replace(done.sequence, award=inspiring.reason)}
+                )
+            given = inspiration.record(
+                sheet,
+                inspiring.reason,
+                checked,
+                held=inspiration.held_after(sheet, done.proposals),
+                gm_cheating=session_state.gm_cheating,
+            )
+            return done.model_copy(update={"heroic_inspiration_award": given})
+
         # #231 Owner ruling: the specialty deepens what the character knows,
         # beside a roll or not; it never touches one (each roll is checked and
         # resolved below exactly as without it).
@@ -2093,29 +2152,33 @@ class RpgAdjudicationPassService:
             }
         )
         if triggers:
-            return self._interrupted(
-                usage,
-                prepared,
-                session_state,
-                dice_service,
-                mover,
-                sequences,
-                frozenset(t.trigger_id for t in triggers if t.last),
-                frozenset(t.trigger_id for t in triggers if t.bars),
+            return finished(
+                self._interrupted(
+                    usage,
+                    prepared,
+                    session_state,
+                    dice_service,
+                    mover,
+                    sequences,
+                    frozenset(t.trigger_id for t in triggers if t.last),
+                    frozenset(t.trigger_id for t in triggers if t.bars),
+                )
             )
         if not sequences:
             records: list[ResolvedAdjudicationRecord] = []
             views = self.resolve_turn(
                 prepared, session_state.gm_cheating, dice_service, records
             )
-            return usage.model_copy(
-                update={
-                    "subjects": tuple(prepared.subjects.values()),
-                    "coordination": prepared.coordination,
-                    "discovery": prepared.discovery,
-                    "proposals": tuple(records),
-                    "writer_views": tuple(views),
-                }
+            return finished(
+                usage.model_copy(
+                    update={
+                        "subjects": tuple(prepared.subjects.values()),
+                        "coordination": prepared.coordination,
+                        "discovery": prepared.discovery,
+                        "proposals": tuple(records),
+                        "writer_views": tuple(views),
+                    }
+                )
             )
         dice = SequenceDice(
             backend=dice_service,
@@ -2165,16 +2228,18 @@ class RpgAdjudicationPassService:
                 # last move (their save against a charge that entered their
                 # space, say) is the same checkpoint: the moves are
                 # delivered, and the die and what follows wait (issue #211).
-                return usage.model_copy(
-                    update={
-                        **read,
-                        "proposals": tuple(records),
-                        "writer_views": (
-                            *(self._adapter.to_writer_view(r) for r in records),
-                            start.announcement(),
-                        ),
-                        "sequence": start,
-                    }
+                return finished(
+                    usage.model_copy(
+                        update={
+                            **read,
+                            "proposals": tuple(records),
+                            "writer_views": (
+                                *(self._adapter.to_writer_view(r) for r in records),
+                                start.announcement(),
+                            ),
+                            "sequence": start,
+                        }
+                    )
                 )
             start = SequenceStart(
                 sequence_id=dice.sequence_id,
@@ -2186,12 +2251,14 @@ class RpgAdjudicationPassService:
                 steps=tuple(dice.new_steps),
                 pause=pause,
             )
-            return usage.model_copy(
-                update={
-                    **read,
-                    "writer_views": (start.announcement(),),
-                    "sequence": start,
-                }
+            return finished(
+                usage.model_copy(
+                    update={
+                        **read,
+                        "writer_views": (start.announcement(),),
+                        "sequence": start,
+                    }
+                )
             )
         dice.unclaimed()
         completed = None
@@ -2205,13 +2272,15 @@ class RpgAdjudicationPassService:
                 records=tuple(records),
                 steps=tuple(dice.new_steps),
             )
-        return usage.model_copy(
-            update={
-                **read,
-                "proposals": tuple(records),
-                "writer_views": tuple(views),
-                "completed_sequence": completed,
-            }
+        return finished(
+            usage.model_copy(
+                update={
+                    **read,
+                    "proposals": tuple(records),
+                    "writer_views": tuple(views),
+                    "completed_sequence": completed,
+                }
+            )
         )
 
     def _sunlight_determined(
@@ -2872,6 +2941,13 @@ class RpgAdjudicationPassService:
             # Dice-free: whether it is in sunlight changes no refusal, so an
             # ``ambiguous`` or ``established`` call stands in as exposed here.
             view_subjects = encounters.lit(view_subjects, exposure)
+            # The aura holders it names cover its savers for it alone (#231 M1).
+            view, view_subjects = auras.cover(
+                proposal,
+                view,
+                view_subjects,
+                self._aura_asked(proposal, view, view_subjects),
+            )
             try:
                 self._adapter.require_supported(
                     proposal,
@@ -3457,19 +3533,28 @@ class RpgAdjudicationPassService:
                     ),
                     counted,
                 )
-                resolved = self._adapter.resolve_roll(
+                # The aura holders it names cover its savers for it alone,
+                # read as they stand now (#231 M1).
+                lit_subjects = encounters.lit(
+                    current_subjects,
+                    {
+                        (f.subject.kind, str(f.subject.subject_id)): f.in_sunlight
+                        for f in found
+                    },
+                )
+                covered, covered_subjects = auras.cover(
                     proposal,
                     current,
+                    lit_subjects,
+                    self._aura_asked(proposal, current, lit_subjects),
+                )
+                resolved = self._adapter.resolve_roll(
+                    proposal,
+                    covered,
                     None,
                     counted,
                     gm_cheating,
-                    encounters.lit(
-                        current_subjects,
-                        {
-                            (f.subject.kind, str(f.subject.subject_id)): f.in_sunlight
-                            for f in found
-                        },
-                    ),
+                    covered_subjects,
                     document,
                 )
             resolved = rerolls.claim(resolved, dice_service, index)
@@ -3743,17 +3828,22 @@ class RpgAdjudicationPassService:
             # A hit applying Charmed or Frightened with no save: only the
             # auras giving Immunity to it bear on its target (#231 M1).
             covered, immune = bystanders.condition_targets(p, subjects)
+            # A roller already Charmed or Frightened: an aura covering it
+            # leaves that condition with no effect (#231 M1).
+            rolling, suppressing = bystanders.conditioned(p, sheet, subjects, savers)
             forcing.append(
                 (
                     p,
                     (
                         (savers, relevant, "this save"),
                         (covered, immune, "this condition"),
+                        (rolling, suppressing, "this roller's condition"),
                     ),
+                    [*savers, *covered, *rolling],
                 )
             )
             dropped |= self._adapter.lifecycle_changes(p)
-        if not any(s for _, asks in forcing for s, _, _ in asks):
+        if not any(s for _, asks, _ in forcing for s, _, _ in asks):
             return set()
         holders = self._aura_holders(story_id)
         for holder in holders:
@@ -3766,7 +3856,7 @@ class RpgAdjudicationPassService:
             for p in proposals
             for _, subject_id in self._adapter.lifecycle_changes(p)
         )
-        for proposal, asks in forcing[delivered:]:
+        for proposal, asks, among in forcing[delivered:]:
             selection = (
                 proposal.weapon_attack
                 or proposal.creature_attack
@@ -3785,8 +3875,34 @@ class RpgAdjudicationPassService:
                     unsettled,
                     also,
                     what,
+                    among,
                 )
         return {("character", str(h.subject_id)) for h in holders}
+
+    def _aura_asked(
+        self,
+        proposal: RollProposal,
+        sheet: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> frozenset[tuple[str, str]]:
+        """The subjects :meth:`_auras` asks *proposal*'s ``auras_in_range``
+        about, the only ones it covers (:func:`.auras.cover`). A turn's own
+        subject is included: its death save may follow a drop the reading
+        before the Turn can't show."""
+        savers = self._aura_savers(proposal, sheet, subjects)
+        covered, _ = bystanders.condition_targets(proposal, subjects)
+        try:
+            rolling, _ = bystanders.conditioned(proposal, sheet, subjects, savers)
+        except AdjudicationRefusal:
+            # Its own untyped aura: refused by :meth:`_auras` before any die;
+            # here it only decides another's cover, which it then has none of.
+            rolling = []
+        begun = (
+            [(proposal.subject.kind, str(proposal.subject.subject_id))]
+            if proposal.operation == "begin_turn" and proposal.subject is not None
+            else []
+        )
+        return frozenset([*savers, *covered, *rolling, *begun])
 
     def _roster_holds(
         self,

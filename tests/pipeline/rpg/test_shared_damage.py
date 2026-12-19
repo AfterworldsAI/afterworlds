@@ -258,9 +258,15 @@ def test_a_save_effect_on_a_possible_wearer_is_asked_and_held() -> None:
     ("named", "kind"),
     [
         ("guardian", RefusalKind.UNSUPPORTED_CAPABILITY),  # Bound, not an aura
-        ("paladin", RefusalKind.UNSUPPORTED_CAPABILITY),  # its save aura
+        # Its save aura, unexecuted: superseded C24 left it untyped; on
+        # recorded C25 an override leaves it uncertified (#231 M1).
+        ("paladin", RefusalKind.UNSUPPORTED_CAPABILITY),
         ("both", RefusalKind.UNSUPPORTED_CAPABILITY),
         ("none", None),
+        # Executed (recorded C25): the Paladin's aura plays and is no damage
+        # cover; with the guardian also named, only the Bound trait refuses.
+        ("executed", None),
+        ("executed_both", RefusalKind.UNSUPPORTED_CAPABILITY),
     ],
 )
 def test_one_list_names_save_auras_and_damage_covers_without_collision(
@@ -269,17 +275,28 @@ def test_one_list_names_save_auras_and_damage_covers_without_collision(
     """A save effect's one ``auras_in_range`` serves both the save auras
     (``bystanders.check_auras``) and the damage covers: the guardian is no
     unknown aura holder, and the Paladin is no damage cover."""
+    from afterworlds.pipeline.rpg import auras
+    from tests.pipeline.rpg.test_award_aura_certification import _feature_overridden
     from tests.pipeline.rpg.test_creature_attacks import _medium_wizard, _ref
     from tests.rpg_characters import srd_character
     from tests.services.dnd5e_state.builders import complete_character, real_index
 
     dragon, wizard, guardian = _wyrmling(), _medium_wizard(), _guardian()
-    paladin = srd_character(complete_character(real_index(), "classes.paladin", 6))
+    index = (
+        real_index()
+        if named.startswith("executed")
+        else _feature_overridden(auras.PROTECTION)
+    )
+    paladin = srd_character(
+        complete_character(index, "classes.paladin", 6), index=index
+    )
     refs = {
         "guardian": (_ref(guardian),),
         "paladin": (_ref(paladin),),
         "both": (_ref(paladin), _ref(guardian)),
         "none": (),
+        "executed": (_ref(paladin),),
+        "executed_both": (_ref(paladin), _ref(guardian)),
     }[named]
     breath = _breath(dragon, wizard)
     assert breath.creature_save_effect is not None
@@ -317,7 +334,9 @@ def test_one_list_names_save_auras_and_damage_covers_without_collision(
     refusal = _caught(run)
     assert refusal.kind is kind, refusal
     assert "holds no such aura" not in refusal.detail
-    assert ("trait changes this damage" in refusal.detail) == (named == "guardian")
+    assert ("trait changes this damage" in refusal.detail) == (
+        named in ("guardian", "executed_both")
+    )
     assert not dice.roll.called
 
 

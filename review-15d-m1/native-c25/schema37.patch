@@ -1,0 +1,562 @@
+diff --git a/src/afterworlds/ingestion/mechanical/projection.py b/src/afterworlds/ingestion/mechanical/projection.py
+--- a/src/afterworlds/ingestion/mechanical/projection.py
++++ b/src/afterworlds/ingestion/mechanical/projection.py
+@@ -126,6 +126,7 @@
+     "SCHEMA_34_VERSION",
+     "SCHEMA_35_VERSION",
+     "SCHEMA_36_VERSION",
++    "SCHEMA_37_VERSION",
+     "UnsupportedSchemaVersionError",
+     "validate_schema_binding",
+ ]
+@@ -674,6 +675,7 @@
+ SCHEMA_34_VERSION = "5d-representation-schema-34"
+ SCHEMA_35_VERSION = "5d-representation-schema-35"
+ SCHEMA_36_VERSION = "5d-representation-schema-36"
++SCHEMA_37_VERSION = "5d-representation-schema-37"
+ 
+ 
+ class LegacySchemaPayloadError(ValueError):
+@@ -1138,6 +1140,16 @@
+     ),
+     # Schema 36 adds seven fact families and no component key, likewise.
+     SCHEMA_36_VERSION: frozenset(
++        {
++            "applies_when",
++            "options",
++            "fact_qualifiers",
++            "recurs",
++            "prose_retention_reason_code",
++        }
++    ),
++    # Schema 37 adds seven fact families and no component key, likewise.
++    SCHEMA_37_VERSION: frozenset(
+         {
+             "applies_when",
+             "options",
+@@ -1214,6 +1226,7 @@
+         SCHEMA_34_VERSION,
+         SCHEMA_35_VERSION,
+         SCHEMA_36_VERSION,
++        SCHEMA_37_VERSION,
+     }
+ )
+ 
+@@ -1253,6 +1266,7 @@
+         SCHEMA_34_VERSION,
+         SCHEMA_35_VERSION,
+         SCHEMA_36_VERSION,
++        SCHEMA_37_VERSION,
+     }
+ )
+ 
+@@ -1288,6 +1302,7 @@
+         SCHEMA_34_VERSION,
+         SCHEMA_35_VERSION,
+         SCHEMA_36_VERSION,
++        SCHEMA_37_VERSION,
+     }
+ )
+ 
+@@ -1316,6 +1331,7 @@
+         SCHEMA_34_VERSION,
+         SCHEMA_35_VERSION,
+         SCHEMA_36_VERSION,
++        SCHEMA_37_VERSION,
+     }
+ )
+ 
+diff --git a/src/afterworlds/ingestion/mechanical/representation.py b/src/afterworlds/ingestion/mechanical/representation.py
+--- a/src/afterworlds/ingestion/mechanical/representation.py
++++ b/src/afterworlds/ingestion/mechanical/representation.py
+@@ -3649,6 +3649,20 @@
+     KILL_TEMPORARY_HIT_POINTS = "kill_temporary_hit_points"
+     #: Schema 36. A fall slowed to a rate, with no damage on landing.
+     SLOWED_DESCENT = "slowed_descent"
++    #: Schema 37, CRD Issue 15d C25. The GameMaster may give Heroic Inspiration.
++    HEROIC_INSPIRATION_AWARD = "heroic_inspiration_award"
++    #: Schema 37. An aura a class feature radiates from its holder.
++    FEATURE_AURA = "feature_aura"
++    #: Schema 37. A bonus to saving throws for the holder and its allies in it.
++    AURA_SAVE_BONUS = "aura_save_bonus"
++    #: Schema 37. How many such auras one creature benefits from, and who picks.
++    AURA_BENEFIT_EXCLUSIVITY = "aura_benefit_exclusivity"
++    #: Schema 37. Another feature's aura becomes a larger Emanation.
++    AURA_SIZE_REPLACEMENT = "aura_size_replacement"
++    #: Schema 37. Immunity to a condition while in another feature's aura.
++    AURA_CONDITION_IMMUNITY = "aura_condition_immunity"
++    #: Schema 37. Immunity to conditions while another feature's effect is active.
++    CONDITION_IMMUNITY_WHILE_ACTIVE = "condition_immunity_while_active"
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -8554,6 +8568,151 @@
+     FAMILY: ClassVar[FactFamily] = FactFamily.SLOWED_DESCENT
+ 
+     feet_per_round: int
++
++
++@dataclass(frozen=True, kw_only=True)
++class HeroicInspirationAwardFact:
++    """Schema 37 (CRD Issue 15d C25): the GameMaster can give the subject
++    Heroic Inspiration. *"Your GM can give you Heroic Inspiration for a variety
++    of reasons."* (``Playing the Game``).
++
++    **What it deliberately does not state.** Whether and why to give it: the
++    printed reasons (*"Typically, GMs award it when you do something
++    particularly heroic, in character, or entertaining"*) are the GameMaster's
++    latitude, kept as prose on the same component under its accepted
++    ``gamemaster_latitude`` reason. Holding more than one is the limit's
++    (:class:`HeroicInspirationLimitFact`). **Why not**
++    :class:`HeroicInspirationGainFact`: a species trait's gain on finishing a
++    rest, required; this gain has no trigger the code can observe. No field:
++    the family is the whole claim. Sits only on a general rule, at most once
++    per component."""
++
++    FAMILY: ClassVar[FactFamily] = FactFamily.HEROIC_INSPIRATION_AWARD
++
++
++@dataclass(frozen=True, kw_only=True)
++class FeatureAuraFact:
++    """Schema 37 (CRD Issue 15d C25): the holder radiates an aura in an
++    ``emanation_ft``-foot Emanation that originates from it, inactive while
++    the holder has ``inactive_while_holder_has``. Aura of Protection: *"You
++    radiate a protective, unseeable aura in a 10-foot Emanation that originates
++    from you. The aura is inactive while you have the Incapacitated
++    condition."*
++
++    What the aura does is its own facts beside it
++    (:class:`AuraSaveBonusFact`, :class:`AuraBenefitExclusivityFact`) or on the
++    features naming it (:class:`AuraSizeReplacementFact`,
++    :class:`AuraConditionImmunityFact`). **Why not** :class:`ClauseAuraFact`:
++    a stat block clause, addressed by entry and section. *"unseeable"* is not
++    stated. Sits only on a class feature, at most once per component."""
++
++    FAMILY: ClassVar[FactFamily] = FactFamily.FEATURE_AURA
++
++    emanation_ft: int
++    inactive_while_holder_has: ConditionKind
++
++
++@dataclass(frozen=True, kw_only=True)
++class AuraSaveBonusFact:
++    """Schema 37 (CRD Issue 15d C25): the holder and its allies in the
++    component's aura gain a bonus to saving throws equal to the holder's
++    ``modifier`` modifier, at least ``minimum``. Aura of Protection: *"You and
++    your allies in the aura gain a bonus to saving throws equal to your
++    Charisma modifier (minimum bonus of +1)."*
++
++    **Who is an ally** is the scene's. **Why not** :class:`AbilityCheckBonusFact`:
++    checks, the subject's own modifier, and no aura. Sits only on a class
++    feature, at most once per component, beside the ``feature_aura`` it is
++    the benefit of."""
++
++    FAMILY: ClassVar[FactFamily] = FactFamily.AURA_SAVE_BONUS
++
++    modifier: AbilityScore
++    minimum: int
++
++
++@dataclass(frozen=True, kw_only=True)
++class AuraBenefitExclusivityFact:
++    """Schema 37 (CRD Issue 15d C25): a creature benefits from at most
++    ``at_most`` auras of this feature at a time, and (``beneficiary_chooses``)
++    the creature chooses which while in them. Aura of Protection: *"If another
++    Paladin is present, a creature can benefit from only one Aura of Protection
++    at a time; the creature chooses which aura while in them."*
++
++    The choice is the beneficiary's, a decision point, not the holders'.
++    **Why not** :class:`HeroicInspirationLimitFact`: a cap on a resource held.
++    Sits only on a class feature, at most once per component, beside the
++    ``feature_aura`` it limits."""
++
++    FAMILY: ClassVar[FactFamily] = FactFamily.AURA_BENEFIT_EXCLUSIVITY
++
++    at_most: int
++    beneficiary_chooses: bool
++
++
++@dataclass(frozen=True, kw_only=True)
++class AuraSizeReplacementFact:
++    """Schema 37 (CRD Issue 15d C25): for the holder of this feature, the aura
++    whose ``feature_aura`` sits on ``of`` is an ``emanation_ft``-foot
++    Emanation instead. Aura Expansion: *"Your Aura of Protection is now a
++    30-foot Emanation."*
++
++    Everything else of the aura stays its own. **Why not**
++    :class:`EffectDurationReplacementFact`: a duration. That ``of`` holds a
++    ``feature_aura`` on another class feature is relational and checked by
++    the representation validator. Sits only on a class feature, at most once
++    per component."""
++
++    FAMILY: ClassVar[FactFamily] = FactFamily.AURA_SIZE_REPLACEMENT
++
++    of: ComponentReference
++    emanation_ft: int
++
++
++@dataclass(frozen=True, kw_only=True)
++class AuraConditionImmunityFact:
++    """Schema 37 (CRD Issue 15d C25): the holder and its allies have Immunity
++    to ``condition`` while in the aura whose ``feature_aura`` sits on
++    ``aura``; and an ally that has ``condition`` when it enters that aura is
++    unaffected by it while there. Aura of Courage: *"You and your allies have
++    Immunity to the Frightened condition while in your Aura of Protection. If
++    a Frightened ally enters the aura, that condition has no effect on that
++    ally while there."*
++
++    **The second sentence is part of the meaning**: the condition is not
++    ended, only without effect while the ally is in the aura. The aura's
++    reach and when it is inactive are the named aura's own. **Why not**
++    :class:`ConditionEffectFact`: a standing immunity an accepted reader
++    credits unconditionally. That ``aura`` holds a ``feature_aura`` on another
++    class feature is relational. Sits only on a class feature, at most once per
++    component."""
++
++    FAMILY: ClassVar[FactFamily] = FactFamily.AURA_CONDITION_IMMUNITY
++
++    condition: ConditionKind
++    aura: ComponentReference
++
++
++@dataclass(frozen=True, kw_only=True)
++class ConditionImmunityWhileActiveFact:
++    """Schema 37 (CRD Issue 15d C25): the subject has Immunity to each of
++    ``conditions`` while the effect of ``while_active`` is active; and if it
++    has one of them when it enters that effect, that condition ends on it.
++    Mindless Rage: *"You have Immunity to the Charmed and Frightened conditions
++    while your Rage is active. If you're Charmed or Frightened when you enter
++    your Rage, the condition ends on you."*
++
++    **The second sentence is part of the meaning**: entering the effect ends
++    the condition, unlike an aura's. **Why not** :class:`ConditionEffectFact`:
++    a standing immunity an accepted reader credits unconditionally.
++    ``conditions`` is non-empty, in :class:`ConditionKind` order. That
++    ``while_active`` names another class feature's component is relational.
++    Sits only on a class feature, at most once per component."""
++
++    FAMILY: ClassVar[FactFamily] = FactFamily.CONDITION_IMMUNITY_WHILE_ACTIVE
++
++    conditions: tuple[ConditionKind, ...]
++    while_active: ComponentReference
+ 
+ 
+ @dataclass(frozen=True, kw_only=True)
+@@ -9810,6 +9969,13 @@
+     | UsesUntilRestFact
+     | KillTemporaryHitPointsFact
+     | SlowedDescentFact
++    | HeroicInspirationAwardFact
++    | FeatureAuraFact
++    | AuraSaveBonusFact
++    | AuraBenefitExclusivityFact
++    | AuraSizeReplacementFact
++    | AuraConditionImmunityFact
++    | ConditionImmunityWhileActiveFact
+ )
+ 
+ _FACT_TYPES: dict[FactFamily, type] = {
+@@ -14295,6 +14461,11 @@
+     UsesUntilRestFact: {"uses": 1},
+     KillTemporaryHitPointsFact: {"minimum": 1, "also_others_within_ft": 1},
+     SlowedDescentFact: {"feet_per_round": 1},
++    # Schema 37 (CRD Issue 15d C25): distances, floors and counts.
++    FeatureAuraFact: {"emanation_ft": 1},
++    AuraSaveBonusFact: {"minimum": 1},
++    AuraBenefitExclusivityFact: {"at_most": 1},
++    AuraSizeReplacementFact: {"emanation_ft": 1},
+ }
+ 
+ 
+@@ -14937,6 +15108,14 @@
+     return []
+ 
+ 
++def _rule_condition_immunity_while_active(
++    fact: ConditionImmunityWhileActiveFact,
++) -> list[str]:
++    if not _in_order(fact.conditions, list(ConditionKind)):
++        return ["an immunity names each condition once, in condition order"]
++    return []
++
++
+ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
+     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
+     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
+@@ -14992,6 +15171,10 @@
+     # Schema 36 (CRD Issue 15d C24), likewise.
+     FactFamily.ABILITY_CHECK_BONUS: _rule_ability_check_bonus,
+     FactFamily.USES_UNTIL_REST: _rule_uses_until_rest,
++    # Schema 37 (CRD Issue 15d C25), likewise.
++    FactFamily.CONDITION_IMMUNITY_WHILE_ACTIVE: (
++        _rule_condition_immunity_while_active
++    ),
+ }
+ 
+ _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
+@@ -15351,6 +15534,29 @@
+ )
+ _FACT_INVARIANTS.update(
+     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_36_FACT_CLASSES}
++)
++
++#: The seven families schema 37 admitted (CRD Issue 15d C25), on the same terms.
++_SCHEMA_37_FACT_CLASSES: tuple[type[Any], ...] = (
++    HeroicInspirationAwardFact,
++    FeatureAuraFact,
++    AuraSaveBonusFact,
++    AuraBenefitExclusivityFact,
++    AuraSizeReplacementFact,
++    AuraConditionImmunityFact,
++    ConditionImmunityWhileActiveFact,
++)
++_FACT_TYPES.update(
++    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_37_FACT_CLASSES}
++)
++_FACT_BUILDERS.update(
++    {
++        cast(FactFamily, cls.FAMILY): _build_declared(cls)
++        for cls in _SCHEMA_37_FACT_CLASSES
++    }
++)
++_FACT_INVARIANTS.update(
++    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_37_FACT_CLASSES}
+ )
+ 
+ #: Every family must declare a builder and an invariant checker. A family added
+@@ -15714,7 +15920,16 @@
+ #: No vocabulary member, no value object,
+ #: no field on any accepted family and no component key, so every accepted fact
+ #: key and provenance coordinate has the same canonical form under 35 and 36.
+-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-36"
++#:
++#: Version ``37`` admits seven fact families (CRD Issue 15d C25):
++#: :class:`HeroicInspirationAwardFact`, :class:`FeatureAuraFact`,
++#: :class:`AuraSaveBonusFact`, :class:`AuraBenefitExclusivityFact`,
++#: :class:`AuraSizeReplacementFact`, :class:`AuraConditionImmunityFact` and
++#: :class:`ConditionImmunityWhileActiveFact`. No vocabulary member, no value
++#: object, no field on any accepted family and no component key, so every
++#: accepted fact key and provenance coordinate has the same canonical form
++#: under 36 and 37.
++REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-37"
+ 
+ 
+ class UnsupportedRepresentationShapeError(TypeError):
+@@ -16444,6 +16659,11 @@
+     rows.extend(
+         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_36)
+         for family in _SCHEMA_36_FAMILIES
++    )
++    # Schema 37 adds seven families and nothing else.
++    rows.extend(
++        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_37)
++        for family in _SCHEMA_37_FAMILIES
+     )
+     rows.extend(
+         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
+@@ -17572,6 +17792,13 @@
+     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_36_FACT_CLASSES
+ )
+ 
++SCHEMA_37 = "5d-representation-schema-37"
++
++#: The seven families schema 37 admitted, CRD Issue 15d C25.
++_SCHEMA_37_FAMILIES: tuple[FactFamily, ...] = tuple(
++    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_37_FACT_CLASSES
++)
++
+ #: The seven families schema 11 admitted, for batch ``speed-1``. One per
+ #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
+ #: Movement and Position print between them, named by member for the same
+@@ -17668,6 +17895,7 @@
+     (_SCHEMA_34_FAMILIES, SCHEMA_34),
+     (_SCHEMA_35_FAMILIES, SCHEMA_35),
+     (_SCHEMA_36_FAMILIES, SCHEMA_36),
++    (_SCHEMA_37_FAMILIES, SCHEMA_37),
+ )
+ 
+ #: Fields a later schema made **required** on a family an earlier schema already
+@@ -18411,6 +18639,44 @@
+             SCHEMA_36,
+         }
+     ),
++    SCHEMA_37: frozenset(
++        {
++            "5d-representation-schema-4",
++            SCHEMA_5,
++            SCHEMA_6,
++            SCHEMA_7,
++            SCHEMA_8,
++            SCHEMA_9,
++            SCHEMA_10,
++            SCHEMA_11,
++            SCHEMA_12,
++            SCHEMA_13,
++            SCHEMA_14,
++            SCHEMA_15,
++            SCHEMA_16,
++            SCHEMA_17,
++            SCHEMA_18,
++            SCHEMA_19,
++            SCHEMA_20,
++            SCHEMA_21,
++            SCHEMA_22,
++            SCHEMA_23,
++            SCHEMA_24,
++            SCHEMA_25,
++            SCHEMA_26,
++            SCHEMA_27,
++            SCHEMA_28,
++            SCHEMA_29,
++            SCHEMA_30,
++            SCHEMA_31,
++            SCHEMA_32,
++            SCHEMA_33,
++            SCHEMA_34,
++            SCHEMA_35,
++            SCHEMA_36,
++            SCHEMA_37,
++        }
++    ),
+ }
+ 
+ _register_post_schema_3(
+diff --git a/src/afterworlds/ingestion/mechanical/schema_lift.py b/src/afterworlds/ingestion/mechanical/schema_lift.py
+--- a/src/afterworlds/ingestion/mechanical/schema_lift.py
++++ b/src/afterworlds/ingestion/mechanical/schema_lift.py
+@@ -149,6 +149,8 @@
+     "SCHEMA_35_VERSION",
+     "SCHEMA_36_HASH",
+     "SCHEMA_36_VERSION",
++    "SCHEMA_37_HASH",
++    "SCHEMA_37_VERSION",
+     "SchemaLiftRecord",
+     "UnknownSchemaLiftError",
+     "lift_for",
+@@ -234,6 +236,8 @@
+ SCHEMA_35_HASH = "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787"  # noqa: E501  # pragma: allowlist secret
+ SCHEMA_36_VERSION = "5d-representation-schema-36"
+ SCHEMA_36_HASH = "4b00310536cf2a3d965e241577764e63f8b59e00457d4e2ba9375d49b4c57952"  # noqa: E501  # pragma: allowlist secret
++SCHEMA_37_VERSION = "5d-representation-schema-37"
++SCHEMA_37_HASH = "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac"  # noqa: E501  # pragma: allowlist secret
+ 
+ 
+ class SchemaLiftError(ValueError):
+@@ -1268,6 +1272,27 @@
+             "never flattened. The policy contract does not move with it."
+         ),
+     ),
++    (SCHEMA_36_VERSION, SCHEMA_36_HASH): SchemaLift(
++        lift_id="5d-lift-schema-36-to-37",
++        from_version=SCHEMA_36_VERSION,
++        from_hash=SCHEMA_36_HASH,
++        to_version=SCHEMA_37_VERSION,
++        to_hash=SCHEMA_37_HASH,
++        rationale=(
++            "Schema 37 admits seven families (CRD Issue 15d C25): "
++            "heroic_inspiration_award, feature_aura, aura_save_bonus, "
++            "aura_benefit_exclusivity, aura_size_replacement, "
++            "aura_condition_immunity and condition_immunity_while_active. "
++            "It adds no vocabulary member, no value object, no field to any "
++            "accepted family and no component key. No accepted component "
++            "states a fact of a new family, so every accepted payload -- and "
++            "its fact key and provenance coordinate -- is byte-identical "
++            "under both contracts, which verify_lift proves element by "
++            "element rather than asserting. A schema-36 declaration carrying "
++            "a new family is refused by the introduction manifest, never "
++            "flattened. The policy contract does not move with it."
++        ),
++    ),
+ }
+ 
+ 
+diff --git a/src/afterworlds/ingestion/mechanical/validation.py b/src/afterworlds/ingestion/mechanical/validation.py
+--- a/src/afterworlds/ingestion/mechanical/validation.py
++++ b/src/afterworlds/ingestion/mechanical/validation.py
+@@ -53,11 +53,16 @@
+     AmmunitionSupplyFact,
+     AttackDamageBonusFact,
+     AttackReachFact,
++    AuraBenefitExclusivityFact,
++    AuraConditionImmunityFact,
++    AuraSaveBonusFact,
++    AuraSizeReplacementFact,
+     CharacterAdvancementRowFact,
+     CheckAbilityOptionFact,
+     ClassHitPointsFact,
+     ClassPrimaryAbilityFact,
+     ComponentDraft,
++    ConditionImmunityWhileActiveFact,
+     ConditionSaveAdvantageFact,
+     CreatedCreatureTurnFact,
+     CreatureExperiencePointsFact,
+@@ -82,10 +87,12 @@
+     ExpendableResource,
+     FactFamily,
+     FallDamageReductionFact,
++    FeatureAuraFact,
+     FeatureUseRestorationFact,
+     FeatureUsesFact,
+     FormulaAttackFact,
+     GrantedActivity,
++    HeroicInspirationAwardFact,
+     HeroicInspirationGainFact,
+     HeroicInspirationLimitFact,
+     HeroicInspirationTurnGainFact,
+@@ -1338,6 +1345,13 @@
+     AbilityCheckBonusFact,
+     FallDamageReductionFact,
+     KillTemporaryHitPointsFact,
++    # Schema 37 (C25): auras and conditional immunities, at most once each.
++    FeatureAuraFact,
++    AuraSaveBonusFact,
++    AuraBenefitExclusivityFact,
++    AuraSizeReplacementFact,
++    AuraConditionImmunityFact,
++    ConditionImmunityWhileActiveFact,
+ )
+ #: Schema 32 (CRD Issue 15d C20): each names another class feature's component
+ #: by its typed reference, holding the named family where one is required.
+@@ -1346,6 +1360,10 @@
+     FeatureUseRestorationFact: ("uses_of", FeatureUsesFact),
+     EffectDurationReplacementFact: ("of", EffectLastsFact),
+     EffectEndsEarlyReplacementFact: ("of", EffectEndsEarlyFact),
++    # Schema 37 (C25): another feature's aura, or the effect it waits on.
++    AuraSizeReplacementFact: ("of", FeatureAuraFact),
++    AuraConditionImmunityFact: ("aura", FeatureAuraFact),
++    ConditionImmunityWhileActiveFact: ("while_active", None),
+ }
+ #: Schema 31 (CRD Issue 15d C19): rest rules, each only on a glossary rule.
+ _REST_RULE_TYPES: tuple[type, ...] = (
+@@ -1379,6 +1397,8 @@
+     SlowedDescentFact: (RecordKind.MAGIC_ITEM, "a magic item"),
+     EffectOptionChoiceFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
+     FormulaAttackFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
++    # Schema 37 (C25): the GameMaster's award, on the general rule printing it.
++    HeroicInspirationAwardFact: (RecordKind.GENERAL_RULE, "a general rule"),
+ }
+ #: Schema 34 (CRD Issue 15d C22): a character's sheet grants, each only on the
+ #: species trait, class feature or feat granting it; any number per component
+@@ -1402,6 +1422,11 @@
+     EffectEndsEarlyFact,
+     EffectExtensionFact,
+     EffectMaximumDurationFact,
++)
++#: Schema 37 (C25): an aura's own benefits, beside the ``feature_aura``.
++_AURA_QUALIFIERS: tuple[type, ...] = (
++    AuraSaveBonusFact,
++    AuraBenefitExclusivityFact,
+ )
+ 
+ 
+@@ -1643,6 +1668,10 @@
+         stated = [f for f in admitted if type(f) is cls]
+         if not stated:
+             continue
++        if cls in _AURA_QUALIFIERS and not any(
++            type(f) is FeatureAuraFact for f in admitted
++        ):
++            findings.append(f"{where}: {family} sits beside the feature_aura it is of")
+         if cls in _DURATION_QUALIFIERS and not lasts:
+             findings.append(
+                 f"{where}: {family} sits beside the effect_lasts it qualifies"
